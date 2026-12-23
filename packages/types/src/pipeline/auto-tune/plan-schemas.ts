@@ -74,6 +74,13 @@ export const RecommendationReasonSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('no-family-build'), format: ModelFormatSchema }),
   /**
+   * Every candidate model recorded as crashed while loading on this device (#1484).
+   * The group is not left empty: the pick is kept, and this says why it is poor.
+   */
+  z.object({ kind: z.literal('all-candidates-crashed') }),
+  /** The group's model is recorded as crashed on this device, and no candidate crashes on none of the group's (#1484). */
+  z.object({ kind: z.literal('crashed-model-kept'), modelId: z.string() }),
+  /**
    * Kept as is (D786): `deviceKey` runs the custom-registry model `modelId` —
    * this device, or an accelerator of the same group (they share one model).
    */

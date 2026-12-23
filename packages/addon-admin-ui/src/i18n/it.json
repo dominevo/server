@@ -13571,9 +13571,11 @@
       "latencyMeasured": "misurato su questo nodo, {{date}}",
       "latencyEstimated": "stimato da {{hardware}}: esegui un benchmark su questo nodo per misurarlo",
       "latencyTable": "dalla tabella delle latenze: esegui un benchmark su questo nodo per misurarla",
-      "modelCrashedOnDevice": "{{node}}: {{modelId}} è andato in crash durante il caricamento su {{deviceKey}} ({{count}} volte): l’Auto tune non lo consiglia su quel dispositivo.",
+      "modelCrashedOnDevice": "{{node}}: {{modelId}} è andato in crash durante il caricamento su {{deviceKey}} ({{count}} volte): l’Auto tune lo scarta finché un altro modello si carica su tutti gli acceleratori del nodo.",
       "modelSuspectOnDevice": "{{node}}: {{modelId}} è andato in crash una volta durante il caricamento su {{deviceKey}}, non confermato: l’Auto tune lo consiglia ancora.",
-      "crashRecordUnreadable": "{{node}}: impossibile leggere i risultati salvati dei caricamenti dei modelli ({{reason}}): il piano è stato creato senza verificare i modelli che vanno in crash."
+      "crashRecordUnreadable": "{{node}}: impossibile leggere i risultati salvati dei caricamenti dei modelli ({{reason}}): il piano è stato creato senza verificare i modelli che vanno in crash.",
+      "allCandidatesCrashed": "Ogni modello candidato risulta andato in crash durante il caricamento su questo dispositivo: il modello del nodo resta e probabilmente qui fallirà.",
+      "crashedModelKept": "{{modelId}} risulta andato in crash durante il caricamento su questo dispositivo e nessun altro modello evita i crash di tutti gli acceleratori: resta quello."
     },
     "cameraCardModel": {
       "provisioningFailedWith": "Provisioning del motore non riuscito: {{error}}",

@@ -10,6 +10,10 @@
  * the pool would do: an unconfirmed `crashed` reads `suspect`, and a verdict
  * whose key no longer matches the model is history (`staleReason`).
  *
+ * Bounded: at most `maxFiles` verdict files and `maxFileBytes` per file are
+ * read, and the answer says when either bound was hit. A model file is
+ * fingerprinted once however many verdict files name it.
+ *
  * Nothing leaves the node that names a path, the models folder or an address:
  * model NAMES only, and the probe's own detail text is scrubbed (a failed
  * read reports the error code, not the path it failed on).
@@ -27,8 +31,25 @@ import {
   type VerdictStaleReason,
 } from '@dominevo/types'
 import { z } from 'zod'
+import type { ModelIdOfStem } from './verdict-model-ids.js'
 
 const MAX_DETAIL_CHARS = 300
+
+/** The bounds of one read. A node holds a handful of models times a handful of devices. */
+export interface VerdictLimits {
+  readonly maxFiles: number
+  readonly maxFileBytes: number
+}
+
+export const DEFAULT_VERDICT_LIMITS: VerdictLimits = { maxFiles: 400, maxFileBytes: 65_536 }
+
+export interface VerdictReaderDeps {
+  /** The catalog id of a verdict file's model (`verdict-model-ids.ts`). */
+  readonly modelIdOf: ModelIdOfStem
+  readonly limits?: VerdictLimits
+  /** Called each time a model file's fingerprint is computed (a spec counts them). */
+  readonly onFingerprint?: () => void
+}
 
 interface FormatSource {
   readonly format: ProbeFormat
@@ -111,13 +132,27 @@ function errorCode(err: unknown): string {
   return 'read-failed'
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** An IPv6 literal: a compressed form (`::`) or a full eight-group one. A clock time (`12:30:45`) is neither. */
+const IPV6 = /(?<![\w:])(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}(?:%\w+)?(?![\w:])/g
+const WINDOWS_PATH = /[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]+\\)*[^\\/:*?"<>|\s]*/g
+const UNC_PATH = /\\\\[^\\\s]+(?:\\[^\\/:*?"<>|\r\n]+)*/g
+const POSIX_PATH = /(?<![\w.:])(?:\/[^/\r\n'"]+(?=\/))*\/[^\s/'"():,;]+/g
+
 function makeScrub(modelsDir: string): (text: string) => string {
   const names = [modelsDir, hostname()].filter((n) => n.length > 2)
+  const redactions = names.map((n) => new RegExp(escapeRegExp(n), 'gi'))
   return (text) => {
     let out = text
-    for (const name of names) out = out.split(name).join('<redacted>')
+    for (const re of redactions) out = out.replace(re, '<redacted>')
     out = out
-      .replace(/(?<![\w.])(?:[A-Za-z]:)?(?:[\\/][^\s'"():,;\\/]+){2,}/g, '<path>')
+      .replace(UNC_PATH, '<path>')
+      .replace(WINDOWS_PATH, '<path>')
+      .replace(POSIX_PATH, '<path>')
+      .replace(IPV6, (m) => (m.includes('::') || m.split(':').length >= 6 ? '<address>' : m))
       .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '<address>')
     return out.length > MAX_DETAIL_CHARS ? `${out.slice(0, MAX_DETAIL_CHARS)}...` : out
   }
@@ -140,24 +175,61 @@ async function statNs(path: string): Promise<{ size: number; mtimeNs: number } |
   }
 }
 
+/** Each model file is looked at once per read, however many verdict files name it. */
+class OnDisk {
+  private readonly files = new Map<string, Promise<{ size: number; mtimeNs: number } | null>>()
+  private readonly packages = new Map<string, Promise<CoremlPrint | null>>()
+
+  constructor(
+    private readonly modelsDir: string,
+    private readonly onFingerprint: () => void,
+  ) {}
+
+  file(name: string): Promise<{ size: number; mtimeNs: number } | null> {
+    const key = basename(name)
+    let found = this.files.get(key)
+    if (found === undefined) {
+      this.onFingerprint()
+      found = statNs(join(this.modelsDir, key))
+      this.files.set(key, found)
+    }
+    return found
+  }
+
+  coreml(model: string): Promise<CoremlPrint | null> {
+    let found = this.packages.get(model)
+    if (found === undefined) {
+      this.onFingerprint()
+      found = coremlOnDisk(this.modelsDir, model)
+      this.packages.set(model, found)
+    }
+    return found
+  }
+}
+
 async function openvinoStale(
-  modelsDir: string,
+  disk: OnDisk,
   recorded: { readonly [file: string]: readonly [number, number] },
 ): Promise<VerdictStaleReason | null> {
   const files = Object.entries(recorded)
   if (files.length === 0) return 'model-missing'
   for (const [name, [size, mtimeNs]] of files) {
-    const now = await statNs(join(modelsDir, basename(name)))
+    const now = await disk.file(name)
     if (now === null) return 'model-missing'
     if (now.size !== size || now.mtimeNs !== mtimeNs) return 'model-changed'
   }
   return null
 }
 
+interface CoremlPrint {
+  readonly kind: string
+  readonly files: number
+  readonly size: number
+  readonly mtimeNs: number
+}
+
 /** The Core ML package fingerprint, computed as the pool computes it (`_coreml_model_fingerprint`). */
-async function coremlFingerprint(
-  path: string,
-): Promise<{ kind: string; files: number; size: number; mtimeNs: number } | null> {
+async function coremlFingerprint(path: string): Promise<CoremlPrint | null> {
   const top = await stat(path, { bigint: true }).catch(() => null)
   if (top === null) return null
   if (!top.isDirectory()) {
@@ -188,71 +260,105 @@ async function coremlFingerprint(
   return { kind: 'dir', files, size, mtimeNs: Number(latest) }
 }
 
+/** The fingerprint of the model as it is on disk now, whichever Core ML extension it has. */
+async function coremlOnDisk(modelsDir: string, model: string): Promise<CoremlPrint | null> {
+  for (const extension of ['.mlpackage', '.mlmodel']) {
+    const now = await coremlFingerprint(join(modelsDir, `${model}${extension}`))
+    if (now !== null) return now
+  }
+  return null
+}
+
 async function coremlStale(
-  modelsDir: string,
+  disk: OnDisk,
   model: string,
   recorded: z.infer<typeof CoremlFingerprintSchema>,
 ): Promise<VerdictStaleReason | null> {
-  for (const extension of ['.mlpackage', '.mlmodel']) {
-    const now = await coremlFingerprint(join(modelsDir, `${model}${extension}`))
-    if (now === null) continue
-    const same =
-      now.kind === recorded.kind &&
-      now.files === recorded.files &&
-      now.size === recorded.size &&
-      now.mtimeNs === recorded.mtimeNs
-    return same ? null : 'model-changed'
-  }
-  return 'model-missing'
+  const now = await disk.coreml(model)
+  if (now === null) return 'model-missing'
+  const same =
+    now.kind === recorded.kind &&
+    now.files === recorded.files &&
+    now.size === recorded.size &&
+    now.mtimeNs === recorded.mtimeNs
+  return same ? null : 'model-changed'
 }
 
+type Timed = AcceleratorVerdictEntry & { readonly writtenAtMs: number }
+type Skipped = AcceleratorVerdictsResultRead['skipped'][number]
+type AcceleratorVerdictsResultRead = Extract<AcceleratorVerdictsResult, { status: 'read' }>
+
 interface Collected {
-  readonly entries: readonly (AcceleratorVerdictEntry & { readonly writtenAtMs: number })[]
-  readonly skipped: readonly { readonly file: string; readonly reason: string }[]
+  readonly entries: readonly Timed[]
+  readonly skipped: readonly Skipped[]
   readonly hadFiles: boolean
+  /** Files left unread because the file bound was reached. */
+  readonly leftUnread: number
 }
 
 async function collect(
   modelsDir: string,
   source: FormatSource,
   scrub: (text: string) => string,
+  deps: VerdictReaderDeps,
+  disk: OnDisk,
+  budget: number,
 ): Promise<Collected | { readonly unreadable: string }> {
+  const limits = deps.limits ?? DEFAULT_VERDICT_LIMITS
   const folder = join(modelsDir, source.folder)
   let names: string[]
   try {
-    names = (await readdir(folder)).filter((n) => n.endsWith(source.suffix))
+    names = (await readdir(folder)).filter((n) => n.endsWith(source.suffix)).toSorted()
   } catch (err: unknown) {
     const code = errorCode(err)
-    return code === 'ENOENT' ? { entries: [], skipped: [], hadFiles: false } : { unreadable: code }
+    return code === 'ENOENT'
+      ? { entries: [], skipped: [], hadFiles: false, leftUnread: 0 }
+      : { unreadable: code }
   }
-  const entries: (AcceleratorVerdictEntry & { readonly writtenAtMs: number })[] = []
-  const skipped: { file: string; reason: string }[] = []
-  for (const name of names.toSorted()) {
+  const entries: Timed[] = []
+  const skipped: Skipped[] = []
+  for (const name of names.slice(0, Math.max(0, budget))) {
     const parts = splitName(name, source.suffix)
     if (parts === null) {
-      skipped.push({ file: name, reason: 'the file name does not carry a model and a device' })
+      skipped.push({
+        file: name,
+        reason: 'the file name does not carry a model and a device',
+        deviceKey: null,
+        model: null,
+      })
       continue
     }
+    const deviceKey = `${source.format}:${parts.device.toLowerCase()}`
+    const whose = { deviceKey, model: parts.model }
     try {
       const path = join(folder, name)
-      const [raw, st] = await Promise.all([readFile(path, 'utf8'), stat(path)])
-      const json: unknown = JSON.parse(raw)
+      const st = await stat(path)
+      if (st.size > limits.maxFileBytes) {
+        skipped.push({
+          file: name,
+          reason: `the file is larger than ${limits.maxFileBytes} bytes and was not read`,
+          ...whose,
+        })
+        continue
+      }
+      const json: unknown = JSON.parse(await readFile(path, 'utf8'))
       const base = {
         model: parts.model,
+        modelId: deps.modelIdOf(source.format, parts.model),
         format: source.format,
         device: parts.device,
-        deviceKey: `${source.format}:${parts.device.toLowerCase()}`,
+        deviceKey,
         writtenAtMs: st.mtimeMs,
       }
       if (source.format === 'openvino') {
         const file = OpenvinoFileSchema.parse(json)
         const parsed = normalise(file, file.key.env ?? null, scrub)
-        const staleReason = await openvinoStale(modelsDir, file.key.model)
+        const staleReason = await openvinoStale(disk, file.key.model)
         entries.push({ ...base, ...parsed, staleReason })
       } else {
         const file = CoremlFileSchema.parse(json)
         const parsed = normalise(file, file.key.os ?? null, scrub)
-        const staleReason = await coremlStale(modelsDir, parts.model, file.key.fingerprint)
+        const staleReason = await coremlStale(disk, parts.model, file.key.fingerprint)
         entries.push({ ...base, ...parsed, staleReason })
       }
     } catch (err: unknown) {
@@ -262,10 +368,16 @@ async function collect(
           err instanceof z.ZodError
             ? 'the file is not a verdict the probes write'
             : errorReason(err),
+        ...whose,
       })
     }
   }
-  return { entries, skipped, hadFiles: names.length > 0 }
+  return {
+    entries,
+    skipped,
+    hadFiles: names.length > 0,
+    leftUnread: Math.max(0, names.length - Math.max(0, budget)),
+  }
 }
 
 function errorReason(err: unknown): string {
@@ -274,41 +386,74 @@ function errorReason(err: unknown): string {
 }
 
 /**
- * A verdict measured under a different runtime than the newest verdict of its
- * format is history: something newer ran, under another OpenVINO / driver /
- * macOS build. The runtime that runs NOW is not known to this process, so the
- * newest written verdict stands in for it.
+ * An OpenVINO env is `<version>|<GPU architecture>`; a failed property read
+ * leaves one part out. Core ML names the macOS build. Only a complete runtime
+ * can be compared: an incomplete one says nothing about a change.
  */
-function markRuntimeChanged(
-  entries: readonly (AcceleratorVerdictEntry & { readonly writtenAtMs: number })[],
-): AcceleratorVerdictEntry[] {
-  const newest = new Map<ProbeFormat, { runtime: string | null; at: number }>()
+function runtimeIsComplete(format: ProbeFormat, runtime: string | null): runtime is string {
+  if (runtime === null || runtime.trim() === '') return false
+  if (format === 'coreml') return true
+  const parts = runtime.split('|')
+  return parts.length === 2 && parts.every((p) => p.trim() !== '')
+}
+
+/**
+ * A verdict measured under a different runtime than the newest COMPLETE-runtime
+ * verdict of its format is history: something newer ran, under another OpenVINO
+ * / driver / macOS build. The runtime that runs NOW is not known to this
+ * process, so that newest verdict stands in for it. A verdict whose own runtime
+ * is incomplete is never marked (a failed property read, likely on a GPU that
+ * crashes, must not turn a current crash into history): the answer says the
+ * runtime could not be compared instead.
+ */
+function markRuntimeChanged(entries: readonly Timed[]): {
+  readonly entries: AcceleratorVerdictEntry[]
+  readonly notes: string[]
+} {
+  const newest = new Map<ProbeFormat, { runtime: string; at: number }>()
+  const incomplete = new Map<ProbeFormat, number>()
   for (const e of entries) {
-    if (e.runtime === null) continue
+    if (!runtimeIsComplete(e.format, e.runtime)) {
+      incomplete.set(e.format, (incomplete.get(e.format) ?? 0) + 1)
+      continue
+    }
     const seen = newest.get(e.format)
     if (seen === undefined || e.writtenAtMs > seen.at) {
       newest.set(e.format, { runtime: e.runtime, at: e.writtenAtMs })
     }
   }
-  return entries.map(({ writtenAtMs: _written, ...entry }) => {
+  const marked = entries.map(({ writtenAtMs: _written, ...entry }) => {
     const current = newest.get(entry.format)?.runtime ?? null
-    const changed = entry.runtime !== null && current !== null && entry.runtime !== current
+    const changed =
+      runtimeIsComplete(entry.format, entry.runtime) &&
+      current !== null &&
+      entry.runtime !== current
     return entry.staleReason === null && changed
-      ? { ...entry, staleReason: 'runtime-changed' }
+      ? { ...entry, staleReason: 'runtime-changed' as const }
       : entry
   })
+  const notes = [...incomplete].map(
+    ([format, count]) =>
+      `The runtime could not be compared for ${count} ${format} verdict${count === 1 ? '' : 's'}: the record names no complete runtime (version and device architecture), so those are kept as they are.`,
+  )
+  return { entries: marked, notes }
 }
 
 /** The saved verdicts of this node, from its models folder. */
 export async function readAcceleratorVerdicts(
   modelsDir: string,
+  deps: VerdictReaderDeps,
 ): Promise<AcceleratorVerdictsResult> {
+  const limits = deps.limits ?? DEFAULT_VERDICT_LIMITS
   const scrub = makeScrub(modelsDir)
-  const all: (AcceleratorVerdictEntry & { readonly writtenAtMs: number })[] = []
-  const skipped: { file: string; reason: string }[] = []
+  const disk = new OnDisk(modelsDir, deps.onFingerprint ?? (() => undefined))
+  const all: Timed[] = []
+  const skipped: Skipped[] = []
   let anyFiles = false
+  let unread = 0
+  let budget = limits.maxFiles
   for (const source of SOURCES) {
-    const found = await collect(modelsDir, source, scrub)
+    const found = await collect(modelsDir, source, scrub, deps, disk, budget)
     if ('unreadable' in found) {
       return {
         status: 'unreadable',
@@ -318,7 +463,17 @@ export async function readAcceleratorVerdicts(
     all.push(...found.entries)
     skipped.push(...found.skipped)
     anyFiles ||= found.hadFiles
+    unread += found.leftUnread
+    budget -= found.entries.length + found.skipped.length
   }
   if (!anyFiles) return { status: 'none-recorded' }
-  return { status: 'read', entries: markRuntimeChanged(all), skipped }
+  const compared = markRuntimeChanged(all)
+  const notes =
+    unread > 0
+      ? [
+          `${unread} more verdict file${unread === 1 ? ' was' : 's were'} not read (the limit is ${limits.maxFiles} files).`,
+          ...compared.notes,
+        ]
+      : compared.notes
+  return { status: 'read', entries: compared.entries, skipped, notes }
 }

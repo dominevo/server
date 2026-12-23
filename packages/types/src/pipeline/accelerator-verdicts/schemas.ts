@@ -37,6 +37,13 @@ export type VerdictStaleReason = z.infer<typeof VerdictStaleReasonSchema>
 export const AcceleratorVerdictEntrySchema = z.object({
   /** The model file's name without its extension; never a path. */
   model: z.string(),
+  /**
+   * The catalog model id this file belongs to, from the catalog's own file
+   * name for the format (never by stripping a prefix). Null: the file is in no
+   * catalog entry any more (a model that was removed or renamed), so no
+   * recommendation can be about it.
+   */
+  modelId: z.string().nullable(),
   format: ProbeFormatSchema,
   /** The device as the verdict file names it (`GPU`, `NPU`, `ane`, ...). */
   device: z.string(),
@@ -59,8 +66,26 @@ export const AcceleratorVerdictsResultSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('read'),
     entries: z.array(AcceleratorVerdictEntrySchema).readonly(),
-    /** Files that were there and could not be used, each with the reason. */
-    skipped: z.array(z.object({ file: z.string(), reason: z.string() })).readonly(),
+    /**
+     * Files that were there and could not be used, each with the reason. A
+     * file whose NAME carries a model and a device says which (`deviceKey`,
+     * `model`); a name that carries neither leaves both null.
+     */
+    skipped: z
+      .array(
+        z.object({
+          file: z.string(),
+          reason: z.string(),
+          deviceKey: z.string().nullable(),
+          model: z.string().nullable(),
+        }),
+      )
+      .readonly(),
+    /**
+     * What the answer could not cover, in words: files left unread because of
+     * a bound, a runtime that could not be compared. Empty when nothing is missing.
+     */
+    notes: z.array(z.string()).readonly(),
   }),
   /** The verdict folders exist or are absent, and hold no verdict file: nothing was ever probed. */
   z.object({ status: z.literal('none-recorded') }),

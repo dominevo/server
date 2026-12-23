@@ -98,6 +98,7 @@ import {
   pipelineRunnerCapability,
 } from '@dominevo/types'
 import { readAcceleratorVerdicts } from './accelerator-verdicts-reader.js'
+import { catalogModelIdOfStem } from './verdict-model-ids.js'
 import { ChildCostRegistry, resolveModelsDir } from '@dominevo/types/node'
 import sharp from 'sharp'
 // Same-package catalog lookup (NOT a cross-addon RPC bypass): pipeline-runner
@@ -3969,7 +3970,9 @@ export default class PipelineRunnerAddon
   /** The model-load verdicts this node saved (D910, D926); read-only, nothing is loaded. */
   async getAcceleratorVerdicts(): Promise<AcceleratorVerdictsResult> {
     try {
-      return await readAcceleratorVerdicts(await resolveModelsDir(this.ctx.nodeDataDir))
+      return await readAcceleratorVerdicts(await resolveModelsDir(this.ctx.nodeDataDir), {
+        modelIdOf: catalogModelIdOfStem,
+      })
     } catch (err: unknown) {
       const code =
         typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : 'failed'

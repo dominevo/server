@@ -204,8 +204,10 @@ describe('support_diagnose_accelerator', () => {
   })
 })
 
-const entry = (model: string, over: object = {}): object => ({
-  model,
+/** `modelId` is the catalog id; the verdict file is named after the model FILE (`dominevo-<id>`). */
+const entry = (modelId: string, over: object = {}): object => ({
+  model: `dominevo-${modelId}`,
+  modelId,
   format: 'openvino',
   device: 'GPU',
   deviceKey: 'openvino:gpu',
@@ -227,10 +229,23 @@ const crashedEntry = (model: string, over: object = {}): object =>
     ...over,
   })
 
-const verdictsOf = (entries: readonly object[], skipped: readonly object[] = []): object => ({
+const verdictsOf = (
+  entries: readonly object[],
+  skipped: readonly object[] = [],
+  notes: readonly string[] = [],
+): object => ({
   status: 'read',
   entries,
   skipped,
+  notes,
+})
+
+const skippedFile = (over: object = {}): object => ({
+  file: 'broken.GPU.ovprobe.json',
+  reason: 'the file is not valid JSON',
+  deviceKey: 'openvino:gpu',
+  model: 'broken',
+  ...over,
 })
 
 function hubWithVerdicts(
@@ -383,6 +398,83 @@ describe('support_diagnose_accelerator: do models load on the device (#1484)', (
     expect(out.verdict).toBe('ok')
     expect(out.modelCheck).toMatchObject({ status: 'not-covered' })
     expect(out.summary).toContain('not that models run')
+  })
+
+  it('a model the catalog no longer lists is listed apart and never makes models-crash', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([
+        crashedEntry('camstack-yolov9m-320-int8', {
+          model: 'camstack-yolov9m-320-int8',
+          modelId: null,
+        }),
+        entry('yolov9t'),
+      ]),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({
+      status: 'recorded',
+      loaded: ['yolov9t'],
+      crashed: [],
+      notInCatalog: ['camstack-yolov9m-320-int8'],
+    })
+    expect(out.summary).toContain('no longer in the catalog')
+  })
+
+  it('names the catalog id of a crashed model, not the verdict file name', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([crashedEntry('yolov9t-320-int8')]))
+    const out = await run(ctx)
+    expect(out.verdict).toBe('models-crash')
+    expect(out.summary).toContain('yolov9t-320-int8')
+    expect(out.summary).not.toContain('dominevo-yolov9t')
+  })
+
+  it('records that could not be read are counted, never read as outdated or as fine', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([], [skippedFile(), skippedFile({ file: 'b' })]))
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'unknown' })
+    expect(out.summary).toContain('2 saved records could not be read')
+    expect(out.summary).not.toMatch(/outdated|No model has been tried/)
+  })
+
+  it('a corrupt file named for the NPU does not touch the GPU check', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([entry('yolov9t')], [skippedFile({ deviceKey: 'openvino:npu' })]),
+    )
+    const out = await run(ctx)
+    expect(out.modelCheck).toMatchObject({ status: 'recorded', loaded: ['yolov9t'] })
+    expect(out.summary).not.toContain('could not be read')
+  })
+
+  it('a corrupt file whose name says nothing counts against every device, beside the readable ones', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([entry('yolov9t')], [skippedFile({ deviceKey: null, model: null })]),
+    )
+    const out = await run(ctx)
+    expect(out.modelCheck).toMatchObject({ status: 'recorded', unreadable: 1 })
+    expect(out.summary).toContain('1 saved record could not be read')
+  })
+
+  it('says the runtime could not be compared when the node says so', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([crashedEntry('yolov9t')], [], ['The runtime could not be compared.']),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('models-crash')
+    expect(out.summary).toContain('runtime could not be compared')
+  })
+
+  it('a node whose runner has no such method keeps its verdict and says the model check could not run', async () => {
+    const { ctx } = hubWithVerdicts(
+      new Error('No procedure found on path "pipelineRunner.getAcceleratorVerdicts"'),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'unavailable' })
+    expect(out.summary).toMatch(/older version|does not offer/)
+    expect(out.summary).toContain('could not be checked')
+    expect(out.summary).not.toContain('No model has been tried')
   })
 
   it('carries the hub facts it already has and states what it does not expose', async () => {

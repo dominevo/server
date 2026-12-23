@@ -81,10 +81,52 @@ describe('Auto tune and models recorded as crashed', () => {
     )
   })
 
-  it('picks nothing for the group (never a crashed model) when every candidate crashed', () => {
+  it('prefers a model that crashes on none of the group devices over a more accurate one that crashes on one', () => {
+    const rec = recommendNode({ node: hub({ 'openvino:npu': [picked ?? ''] }) })
+    expect(rec.acceleratorModelId).not.toBe(picked)
+    expect(rec.devices.flatMap((d) => d.reasons.map((r) => r.kind))).not.toContain(
+      'crashed-model-kept',
+    )
+  })
+
+  it('keeps the pick, and says on which device it crashed, when every candidate crashed somewhere', () => {
+    // GPU refuses every id but the t-models, the NPU refuses the t-models: no
+    // model is crash-free on both. The group still gets a model (never an
+    // empty group), and the plan names the device the pick crashed on.
+    const ids = Object.keys(FORMATS)
+    const rec = recommendNode({
+      node: hub({
+        'openvino:gpu': ids.filter((id) => !id.startsWith('yolov9t')),
+        'openvino:npu': ids.filter((id) => id.startsWith('yolov9t')),
+      }),
+    })
+    expect(rec.acceleratorModelId).toBe(picked)
+    const gpu = rec.devices.find((d) => d.deviceKey === 'openvino:gpu')
+    expect(gpu?.chosen?.modelId).toBe(picked)
+    expect(gpu?.reasons).toContainEqual({ kind: 'crashed-model-kept', modelId: picked })
+    const npu = rec.devices.find((d) => d.deviceKey === 'openvino:npu')
+    expect(npu?.reasons.map((r) => r.kind)).not.toContain('crashed-model-kept')
+  })
+
+  it('gives its own reason, not no-family-build, when every candidate crashed on a device', () => {
     const all = Object.keys(FORMATS)
     const rec = recommendNode({ node: hub({ 'openvino:gpu': all }) })
-    expect(rec.acceleratorModelId).toBeNull()
-    expect(rec.devices.find((d) => d.deviceKey === 'openvino:gpu')?.chosen).toBeNull()
+    expect(rec.acceleratorModelId).toBe(picked)
+    const gpu = rec.devices.find((d) => d.deviceKey === 'openvino:gpu')
+    expect(gpu?.chosen).not.toBeNull()
+    expect(gpu?.reasons).toContainEqual({ kind: 'all-candidates-crashed' })
+    expect(gpu?.reasons.map((r) => r.kind)).not.toContain('no-family-build')
+  })
+
+  it('a model crashed on the GPU stays available to a CPU, which is its own group', () => {
+    const cpuPick = baseline.devices.find((d) => d.deviceKey === 'cpu')?.chosen?.modelId ?? ''
+    const rec = recommendNode({ node: hub({ 'openvino:gpu': [cpuPick] }) })
+    expect(rec.devices.find((d) => d.deviceKey === 'cpu')?.chosen?.modelId).toBe(cpuPick)
+  })
+
+  it('judges a CPU on its own crashes', () => {
+    const cpuPick = baseline.devices.find((d) => d.deviceKey === 'cpu')?.chosen?.modelId ?? ''
+    const rec = recommendNode({ node: hub({ cpu: [cpuPick] }) })
+    expect(rec.devices.find((d) => d.deviceKey === 'cpu')?.chosen?.modelId).not.toBe(cpuPick)
   })
 })

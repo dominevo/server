@@ -13549,9 +13549,11 @@
       "latencyMeasured": "measured on this node, {{date}}",
       "latencyEstimated": "estimated from {{hardware}} — benchmark this node to measure it",
       "latencyTable": "from the latency table — benchmark this node to measure it",
-      "modelCrashedOnDevice": "{{node}}: {{modelId}} crashed while loading on {{deviceKey}} ({{count}} times) — Auto tune does not recommend it there.",
+      "modelCrashedOnDevice": "{{node}}: {{modelId}} crashed while loading on {{deviceKey}} ({{count}} times) — Auto tune passes it over while another model loads on every accelerator of the node.",
       "modelSuspectOnDevice": "{{node}}: {{modelId}} crashed once while loading on {{deviceKey}}, not confirmed — Auto tune still recommends it.",
-      "crashRecordUnreadable": "{{node}}: the saved model-load results could not be read ({{reason}}) — the plan was made without checking for models that crash."
+      "crashRecordUnreadable": "{{node}}: the saved model-load results could not be read ({{reason}}) — the plan was made without checking for models that crash.",
+      "allCandidatesCrashed": "Every candidate model is recorded as crashed while loading on this device; the node's model is kept and is likely to fail here.",
+      "crashedModelKept": "{{modelId}} is recorded as crashed while loading on this device, and no other model avoids every accelerator's crash: it is kept."
     },
     "cameraCardModel": {
       "provisioningFailedWith": "Engine provisioning failed: {{error}}",

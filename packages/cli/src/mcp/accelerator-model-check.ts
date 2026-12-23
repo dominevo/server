@@ -15,6 +15,7 @@ import type { AcceleratorVerdictEntry, AcceleratorVerdictsResult } from '@domine
 import type { Read } from './ops-hub.js'
 
 export interface CrashedModel {
+  /** The catalog model id (never the verdict file's name). */
   readonly model: string
   readonly deviceKey: string
   readonly crashCount: number
@@ -33,10 +34,16 @@ export interface StaleModel {
 export type ModelCheck =
   /** The kind of accelerator has no saved load verdict (only OpenVINO and Core ML probe). */
   | { readonly status: 'not-covered'; readonly note: string }
-  /** The verdicts could not be read: the reason, never "none". */
-  | { readonly status: 'unavailable'; readonly reason: string }
+  /** The verdicts could not be read: the reason, never "none". `olderRunner`: the node may not offer the read at all. */
+  | { readonly status: 'unavailable'; readonly reason: string; readonly olderRunner: boolean }
   /** Nothing was ever tried on this device. */
   | { readonly status: 'none-recorded'; readonly note: string }
+  /** Records exist for this device and none could be read: unknown, never "none" and never "outdated". */
+  | {
+      readonly status: 'unknown'
+      readonly unreadable: number
+      readonly notes: readonly string[]
+    }
   | {
       readonly status: 'recorded'
       readonly loaded: readonly string[]
@@ -44,14 +51,20 @@ export type ModelCheck =
       /** A crash seen but not confirmed: a note, never a verdict. */
       readonly suspect: readonly string[]
       readonly stale: readonly StaleModel[]
-      /** Verdict files that were there and could not be used, each with the reason. */
-      readonly skipped: readonly { readonly file: string; readonly reason: string }[]
+      /** Verdict files of models no catalog entry owns any more: history, never a verdict. */
+      readonly notInCatalog: readonly string[]
+      /** Verdict files of this device (or of no named device) that could not be read. */
+      readonly unreadable: number
+      /** What the node itself says it could not cover (bounds hit, a runtime it could not compare). */
+      readonly notes: readonly string[]
       /** The runtime the current verdicts were measured under; null when none says. */
       readonly runtime: string | null
     }
 
 const NOT_TRIED =
   'No model has been tried on this device yet (the node saved no load verdict for it), so this does not show that models run on it.'
+
+const OLDER_RUNNER = /no procedure|not a function|unknown method|not found/i
 
 export function modelCheckOf(input: {
   readonly covered: boolean
@@ -65,24 +78,36 @@ export function modelCheckOf(input: {
     }
   }
   if (input.read === null || !input.read.ok) {
+    const failed = input.read
     return {
       status: 'unavailable',
-      reason: input.read === null ? 'the verdicts were not requested' : input.read.reason,
+      reason: failed === null ? 'the verdicts were not requested' : failed.reason,
+      olderRunner:
+        failed !== null && (failed.noProvider === true || OLDER_RUNNER.test(failed.reason)),
     }
   }
   const result = input.read.value
-  if (result.status === 'unreadable') return { status: 'unavailable', reason: result.reason }
+  if (result.status === 'unreadable') {
+    return { status: 'unavailable', reason: result.reason, olderRunner: false }
+  }
   if (result.status === 'none-recorded') return { status: 'none-recorded', note: NOT_TRIED }
   const own = result.entries.filter((e) => input.onDevice(e.deviceKey))
-  if (own.length === 0 && result.skipped.length === 0) {
-    return { status: 'none-recorded', note: NOT_TRIED }
+  // A corrupt file counts against the device its NAME carries, or every device when it names none.
+  const unreadable = result.skipped.filter(
+    (f) => f.deviceKey === null || input.onDevice(f.deviceKey),
+  ).length
+  if (own.length === 0) {
+    return unreadable > 0
+      ? { status: 'unknown', unreadable, notes: result.notes }
+      : { status: 'none-recorded', note: NOT_TRIED }
   }
-  const current = own.filter((e) => e.staleReason === null)
-  const stale = own
+  const inCatalog = own.filter((e) => e.modelId !== null)
+  const current = inCatalog.filter((e) => e.staleReason === null)
+  const stale = inCatalog
     .filter((e) => e.staleReason !== null)
     .map(
       (e): StaleModel => ({
-        model: e.model,
+        model: e.modelId ?? e.model,
         deviceKey: e.deviceKey,
         verdict: e.verdict,
         reason: e.staleReason ?? 'stale',
@@ -94,7 +119,11 @@ export function modelCheckOf(input: {
     crashed: current.filter((e) => e.verdict === 'crashed').map(crashed),
     suspect: names(current, 'suspect'),
     stale,
-    skipped: result.skipped,
+    notInCatalog: [
+      ...new Set(own.filter((e) => e.modelId === null).map((e) => e.model)),
+    ].toSorted(),
+    unreadable,
+    notes: result.notes,
     runtime: current.find((e) => e.runtime !== null)?.runtime ?? null,
   }
 }
@@ -102,18 +131,38 @@ export function modelCheckOf(input: {
 function names(entries: readonly AcceleratorVerdictEntry[], verdict: string): readonly string[] {
   return entries
     .filter((e) => e.verdict === verdict)
-    .map((e) => e.model)
+    .map((e) => e.modelId ?? e.model)
     .toSorted()
 }
 
 function crashed(e: AcceleratorVerdictEntry): CrashedModel {
   return {
-    model: e.model,
+    model: e.modelId ?? e.model,
     deviceKey: e.deviceKey,
     crashCount: e.crashCount,
     lastCrashAt: e.lastCrashAtMs === null ? null : new Date(e.lastCrashAtMs).toISOString(),
     detail: e.detail,
   }
+}
+
+function recordsText(count: number): string {
+  return `${count} saved record${count === 1 ? '' : 's'}`
+}
+
+/** What the node could not cover, in words: appended to every sentence about recorded verdicts. */
+export function modelCheckCaveats(check: ModelCheck): string {
+  if (check.status !== 'recorded' && check.status !== 'unknown') return ''
+  const parts: string[] = []
+  if (check.status === 'recorded' && check.notInCatalog.length > 0) {
+    parts.push(
+      `Saved verdicts of models no longer in the catalog (${check.notInCatalog.join(', ')}) say nothing about the models in use.`,
+    )
+  }
+  if (check.status === 'recorded' && check.unreadable > 0) {
+    parts.push(`${recordsText(check.unreadable)} could not be read.`)
+  }
+  parts.push(...check.notes)
+  return parts.join(' ')
 }
 
 /** The sentence about models that goes after "the node offers ...". */
@@ -122,21 +171,29 @@ export function modelCheckSentence(check: ModelCheck): string {
     case 'not-covered':
       return check.note
     case 'unavailable':
-      return `Whether models load on it could not be checked (${check.reason}); this does not show that models run.`
+      return check.olderRunner
+        ? `Whether models load on it could not be checked: this node's pipeline runner does not offer the saved-verdict read (it may run an older version) (${check.reason}); this does not show that models run.`
+        : `Whether models load on it could not be checked (${check.reason}); this does not show that models run.`
     case 'none-recorded':
       return check.note
+    case 'unknown':
+      return `${recordsText(check.unreadable)} could not be read, so whether models load on it is unknown; this does not show that models run. ${check.notes.join(' ')}`.trim()
     case 'recorded': {
       const parts: string[] = []
       if (check.loaded.length > 0) parts.push(`Models that loaded: ${check.loaded.join(', ')}.`)
       if (check.suspect.length > 0) {
         parts.push(`A crash was seen once, not confirmed: ${check.suspect.join(', ')}.`)
       }
-      if (parts.length === 0) {
+      if (check.loaded.length === 0 && check.suspect.length === 0 && check.stale.length > 0) {
         parts.push(
-          'The only saved load verdicts are outdated (the model or the runtime changed since), so no model is shown to run on it.',
+          'The saved load verdicts that could be read are outdated (the model or the runtime changed since), so no model is shown to run on it.',
         )
       }
-      return parts.join(' ')
+      if (parts.length === 0 && check.notInCatalog.length === 0) {
+        parts.push('No saved load verdict that could be read shows a model running on it.')
+      }
+      const caveats = modelCheckCaveats(check)
+      return [...parts, caveats].filter((p) => p !== '').join(' ')
     }
   }
 }

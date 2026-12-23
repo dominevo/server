@@ -87,6 +87,10 @@ export function reasonText(reason: Reason): string {
       return i18n.t('helpers.autoTuneViewModel.noMeasuredData')
     case 'no-family-build':
       return i18n.t('helpers.autoTuneViewModel.noFamilyBuild', { format: reason.format })
+    case 'all-candidates-crashed':
+      return i18n.t('helpers.autoTuneViewModel.allCandidatesCrashed')
+    case 'crashed-model-kept':
+      return i18n.t('helpers.autoTuneViewModel.crashedModelKept', { modelId: reason.modelId })
     case 'kept-custom-pin':
       return i18n.t('helpers.autoTuneViewModel.keptCustomPin', {
         modelId: reason.modelId,

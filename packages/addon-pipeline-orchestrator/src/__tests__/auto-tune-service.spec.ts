@@ -531,8 +531,10 @@ describe('AutoTuneService — node benchmark results (D791)', () => {
 })
 
 describe('AutoTuneService and models recorded as crashed (#1484)', () => {
-  const verdictEntry = (model: string, over: object = {}): AcceleratorVerdictEntry => ({
-    model,
+  /** The verdict file is named after the model FILE; `modelId` is the catalog id (the file name is not it). */
+  const verdictEntry = (modelId: string, over: object = {}): AcceleratorVerdictEntry => ({
+    model: `dominevo-${modelId}`,
+    modelId,
     format: 'openvino',
     device: 'GPU',
     deviceKey: 'openvino:gpu',
@@ -548,6 +550,7 @@ describe('AutoTuneService and models recorded as crashed (#1484)', () => {
     status: 'read',
     entries,
     skipped: [],
+    notes: [],
   })
   const planOf = async (world: World): Promise<AutoTunePlan> =>
     new AutoTuneService(makeDeps(world)).plan({ headroom: 0.4 })
@@ -625,6 +628,39 @@ describe('AutoTuneService and models recorded as crashed (#1484)', () => {
       nodeId: 'agent-a',
       reason: 'the openvino verdict folder could not be read (EACCES)',
     })
+  })
+
+  it('a verdict for a file the catalog no longer lists excludes nothing and warns about nothing', async () => {
+    const baseline = await planOf(newWorld())
+    const plan = await planOf({
+      ...newWorld(),
+      verdicts: {
+        hub: read(
+          verdictEntry('x', { model: 'camstack-yolov9m-640-int8', modelId: null }),
+          verdictEntry('x', {
+            model: 'camstack-other',
+            modelId: null,
+            verdict: 'suspect',
+            crashCount: 1,
+          }),
+        ),
+      },
+    })
+    expect(plan.planHash).toBe(baseline.planHash)
+    expect(plan.warnings).toEqual(baseline.warnings)
+  })
+
+  it('a healthy node (every recorded model loaded) leaves the plan, its hash and its warnings as they were', async () => {
+    const baseline = await planOf(newWorld())
+    const picked = hubModel(baseline) ?? ''
+    const plan = await planOf({
+      ...newWorld(),
+      verdicts: {
+        hub: read(verdictEntry(picked, { verdict: 'ok', crashCount: 0, lastCrashAtMs: null })),
+      },
+    })
+    expect(plan.planHash).toBe(baseline.planHash)
+    expect(plan.warnings).toEqual(baseline.warnings)
   })
 
   it('a node that never probed adds nothing', async () => {

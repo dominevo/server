@@ -58,4 +58,11 @@ describe('auto tune: custom pins', () => {
       warningText({ kind: 'crash-record-unreadable', nodeId: 'hub', reason: 'EACCES' }, nodeName),
     ).toContain('could not be read (EACCES)')
   })
+
+  it('says why a device keeps a model recorded as crashed, never "no YOLOv9 build" (#1484)', () => {
+    expect(reasonText({ kind: 'all-candidates-crashed' })).toMatch(/Every candidate model/)
+    expect(reasonText({ kind: 'crashed-model-kept', modelId: 'yolov9m-640' })).toContain(
+      'yolov9m-640 is recorded as crashed',
+    )
+  })
 })

@@ -34,7 +34,12 @@ import {
   type AcceleratorVerdictsResult,
 } from '@dominevo/types'
 import type { McpContext } from './context.js'
-import { modelCheckOf, modelCheckSentence, type ModelCheck } from './accelerator-model-check.js'
+import {
+  modelCheckCaveats,
+  modelCheckOf,
+  modelCheckSentence,
+  type ModelCheck,
+} from './accelerator-model-check.js'
 import {
   cap,
   readQuery,
@@ -509,7 +514,12 @@ export function diagnoseAccelerator(input: DiagnoseInputs): AcceleratorDiagnosis
           : 'No model is recorded as having loaded.'
       return finish(
         'models-crash',
-        `${offers} But models crash while loading on it: ${crashedText}. ${loadedText}`,
+        [
+          `${offers} But models crash while loading on it: ${crashedText}. ${loadedText}`,
+          modelCheckCaveats(modelCheck),
+        ]
+          .filter((p) => p !== '')
+          .join(' '),
         matchedKeys,
         [
           'The device is offered and enabled, so the container passthrough is not the problem: the crash is in the runtime or driver while the model compiles. Report the runtime and architecture below with the crashed model names.',

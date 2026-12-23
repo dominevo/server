@@ -207,13 +207,14 @@ function loadVerdictWarnings(
     }
     const deviceKeys = new Set(nodes.find((n) => n.nodeId === nodeId)?.devices.map((d) => d.key))
     for (const e of seen.current.toSorted((a, b) => a.model.localeCompare(b.model))) {
-      if (!deviceKeys.has(e.deviceKey)) continue
+      // A file no catalog entry owns any more is nobody's: no plan is about it.
+      if (e.modelId === null || !deviceKeys.has(e.deviceKey)) continue
       if (e.verdict === 'crashed') {
         out.push({
           kind: 'model-crashed-on-device',
           nodeId,
           deviceKey: e.deviceKey,
-          modelId: e.model,
+          modelId: e.modelId,
           crashCount: e.crashCount,
           lastCrashAtMs: e.lastCrashAtMs,
         })
@@ -222,7 +223,7 @@ function loadVerdictWarnings(
           kind: 'model-suspect-on-device',
           nodeId,
           deviceKey: e.deviceKey,
-          modelId: e.model,
+          modelId: e.modelId,
         })
       }
     }
@@ -347,7 +348,7 @@ export class AutoTuneService {
           seen?.kind === 'read'
             ? seen.current
                 .filter((e) => e.verdict === 'crashed' && e.deviceKey === d.key)
-                .map((e) => e.model)
+                .flatMap((e) => (e.modelId === null ? [] : [e.modelId]))
             : []
         return {
           key: d.key,

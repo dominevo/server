@@ -905,6 +905,24 @@ Two readers:
   planned as before with `crash-record-unreadable`. Shares, which are capacity
   and not a pick, never read the verdicts.
 
+Each entry carries the verdict file's `model` stem AND `modelId`, the catalog id
+that file belongs to (`verdict-model-ids.ts`: the catalog's own URL basename per
+format, never a prefix strip; a stem the catalog does not name is `null`). Only
+`modelId` reaches Auto tune; a `null` one is listed apart ("no longer in the
+catalog") and never makes the tool say `models-crash`. A file that could not be
+read stays out of every count except the device its name carries, and with no
+readable entry the model check is `unknown`, not fine. The read is bounded
+(400 files, 64 KiB each) and says so in `notes`. A crash is stale for a runtime
+change only when it is compared with the newest verdict whose runtime is
+complete (OpenVINO version AND GPU architecture); otherwise it stays and a note
+says the runtime could not be compared. The accelerators of a node share one
+model, so the pick prefers a model that crashed on none of the group's enabled
+devices; when none exists the pick is kept and each device gets the reason
+`crashed-model-kept` (or `all-candidates-crashed` when every candidate crashed
+on it), never `no-family-build`. A CPU is its own group and judged on its own
+crashes. An older runner without the method keeps the tool's verdict and the
+text says the model check could not run.
+
 **A benchmark never loads into the live pool** (D910). A one-shot image call
 to `runPipeline` (no `deviceId`, no live frame, no replay — what
 `benchmark.runPipelineTest` sends) gets a separate worker per device

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The generated hooks cover the device form methods
 - Fixed: the power source of a camera, opened from the device card, now sends its command; a refusal from the power source is shown to the operator instead of being ignored
+### Changed
+
+- Regenerated system hooks for the saved accelerator verdict read
 
 ## [0.1.97] - 2026-12-22
 

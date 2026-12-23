@@ -33,8 +33,10 @@
  *     accelerator group — it shares no model with it. A DISABLED Coral stays
  *     out like any disabled device; a Coral is enabled by default (D912).
  *  5b. A model the node records as CRASHED while loading on a device (#1484)
- *     is not a candidate for that device's group; the plan says why
- *     (`model-crashed-on-device`).
+ *     is passed over for that device's group while some candidate crashes on
+ *     none of its devices. When every candidate crashed somewhere the pick is
+ *     kept (never an empty group) and the plan names the device
+ *     (`crashed-model-kept`, `all-candidates-crashed`).
  *  6. A device whose root detector is pinned to a CUSTOM-registry model (a
  *     fine-tune, a canary) is KEPT (D786): no model is chosen for it, so Apply
  *     writes nothing there. One kept accelerator keeps the whole accelerator
@@ -145,10 +147,11 @@ export interface AutoTuneDeviceInput {
    */
   readonly customPinModelId?: string
   /**
-   * Models this node records as CRASHED while loading on this device (the load
-   * probe's confirmed verdict, current, not stale). Never recommended: the
-   * accelerators of a node share one model, so a crash on any of them removes
-   * the model from the group's candidates. Absent = nothing is known to crash.
+   * Catalog ids of the models this node records as CRASHED while loading on
+   * this device (the load probe's confirmed verdict, current, not stale). The
+   * accelerators of a node share one model, so a model that crashed on any of
+   * them is passed over while some model crashes on none; when none exists the
+   * pick is kept and each device it crashed on says so. Absent = nothing known.
    */
   readonly crashedModelIds?: readonly string[]
 }
@@ -234,14 +237,15 @@ function candidatesFor(
   return ids
     .filter((id) =>
       contexts.every(
-        (c) =>
-          c.column[id] !== undefined &&
-          (formatsByModel[id] ?? []).includes(c.device.format) &&
-          c.device.crashedModelIds?.includes(id) !== true,
+        (c) => c.column[id] !== undefined && (formatsByModel[id] ?? []).includes(c.device.format),
       ),
     )
     .map((id) => ({ modelId: id, personRecall: DETECTOR_ACCURACY[id]?.personRecall ?? 0 }))
     .toSorted((a, b) => b.personRecall - a.personRecall || a.modelId.localeCompare(b.modelId))
+}
+
+function crashedOn(ctx: DeviceContext, modelId: string): boolean {
+  return ctx.device.crashedModelIds?.includes(modelId) === true
 }
 
 function totalLatency(contexts: readonly DeviceContext[], modelId: string): number {
@@ -266,6 +270,41 @@ function worstSessions(
 interface GroupPick {
   readonly modelId: string
   readonly reasons: readonly RecommendationReason[]
+  /** What the crash records add to one device's own reasons (device key → reasons). */
+  readonly deviceReasons: ReadonlyMap<string, readonly RecommendationReason[]>
+}
+
+/**
+ * A model that crashed on a device of the group is not a candidate while some
+ * candidate crashes on none of them. When every candidate crashed somewhere
+ * the pick is made as if nothing had crashed and KEPT (an empty group would
+ * leave the node with no model at all); each device it crashed on says so,
+ * and a device every candidate crashed on says that.
+ */
+function crashAwarePool(
+  contexts: readonly DeviceContext[],
+  all: readonly Candidate[],
+): { readonly pool: readonly Candidate[]; readonly forced: boolean } {
+  const clean = all.filter((c) => !contexts.some((ctx) => crashedOn(ctx, c.modelId)))
+  return clean.length > 0 ? { pool: clean, forced: false } : { pool: all, forced: true }
+}
+
+function deviceCrashReasons(
+  contexts: readonly DeviceContext[],
+  all: readonly Candidate[],
+  forced: boolean,
+  chosen: string,
+): ReadonlyMap<string, readonly RecommendationReason[]> {
+  const out = new Map<string, readonly RecommendationReason[]>()
+  if (!forced) return out
+  for (const ctx of contexts) {
+    if (all.length > 0 && all.every((c) => crashedOn(ctx, c.modelId))) {
+      out.set(ctx.device.key, [{ kind: 'all-candidates-crashed' }])
+    } else if (crashedOn(ctx, chosen)) {
+      out.set(ctx.device.key, [{ kind: 'crashed-model-kept', modelId: chosen }])
+    }
+  }
+  return out
 }
 
 /** One model for a group of devices that must agree (step 2–4 of the header). */
@@ -274,7 +313,8 @@ function pickForGroup(
   formatsByModel: Readonly<Record<string, readonly ModelFormat[]>>,
   sizing: Sizing,
 ): GroupPick | null {
-  const candidates = candidatesFor(contexts, formatsByModel)
+  const everyCandidate = candidatesFor(contexts, formatsByModel)
+  const { pool: candidates, forced } = crashAwarePool(contexts, everyCandidate)
   if (candidates.length === 0) return null
   const fitting = candidates.filter((c) => contexts.every((ctx) => fitsOn(ctx, c.modelId, sizing)))
   if (fitting.length === 0) {
@@ -293,6 +333,7 @@ function pickForGroup(
           minSessions: sizing.minSessions,
         },
       ],
+      deviceReasons: deviceCrashReasons(contexts, everyCandidate, forced, lightest.modelId),
     }
   }
   const best = fitting[0]
@@ -318,7 +359,11 @@ function pickForGroup(
       recallDelta: round(best.personRecall - chosen.personRecall),
     })
   }
-  return { modelId: chosen.modelId, reasons }
+  return {
+    modelId: chosen.modelId,
+    reasons,
+    deviceReasons: deviceCrashReasons(contexts, everyCandidate, forced, chosen.modelId),
+  }
 }
 
 function choiceOn(ctx: DeviceContext, modelId: string, sizing: Sizing): DeviceModelChoice | null {
@@ -491,7 +536,10 @@ export function recommendNode(input: {
       const choice = choiceOn(ctx, groupPick.modelId, sizing)
       if (choice === null) continue
       chosenByKey.set(ctx.device.key, choice)
-      reasonsByKey.set(ctx.device.key, deviceReasonsFor(choice, sizing))
+      reasonsByKey.set(ctx.device.key, [
+        ...deviceReasonsFor(choice, sizing),
+        ...(groupPick.deviceReasons.get(ctx.device.key) ?? []),
+      ])
     }
   } else {
     for (const ctx of accelerators) {
@@ -518,6 +566,7 @@ export function recommendNode(input: {
       { kind: 'cpu-device' },
       ...pick.reasons,
       ...deviceReasonsFor(choice, sizing),
+      ...(pick.deviceReasons.get(ctx.device.key) ?? []),
     ])
   }
 
