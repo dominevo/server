@@ -138,12 +138,15 @@ as a ghost, so neither the free edge nor the return fired.
   answer** (`refused`, `failed`, `timed-out`).
 - No answer decides nothing by itself: the entry is retired on the evidence the
   wake carries, and the line says `decidedBy: 'evidence'` with the outcome, the
-  span and `occluded`. The evidence is: five clean absent reads, spanning at
-  least `EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS` (2 s: the 21 Dec departure's empty
-  reads ran 3 s or more, while five reads at 8 fps fit in under a second, which
-  is a night or glare dropout), with nothing of ANOTHER class over the entry on
-  any read of the run. The occluder check runs for every strike, witnessed or
-  not, and its result is carried to the decision. The limit: a box of the SAME
+  clean reads and the clean span. The evidence is: a CLEAN run of at least
+  `absenceMinReads` absent reads, spanning at least
+  `EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS` (2 s: where a parked car really drove off
+  the empty reads ran 3 s or more, while five reads at 8 fps fit in under a
+  second, which is a night or glare dropout). A read with something of ANOTHER
+  class over the entry, and a read that holds the entry again, RESTART the clean
+  run rather than poisoning the strike: a driver who walks to the car and then
+  drives off leaves an empty spot that retires on its own clean run. The check
+  runs for every strike, witnessed or not. The limit: a box of the SAME
   class standing in front is not an occluder, because from the boxes alone it
   cannot be told from the parked car itself (that case is the plain miss rule).
   A look that answered keeps the plain rule (five reads past the gap). Without
@@ -185,6 +188,6 @@ Each of those was verified by reverting the implementing line and confirming the
 assertions fail. No guard script: this is a predicate over time, not a shape.
 
 The amendment: `stationary-occlusion-1376.spec.ts` (the 18 Dec occluded car stays,
-the 21 Dec departure retires and the return appears, pending / timed-out /
+a real departure retires and the return appears, pending / timed-out /
 expired, re-asking) and `frame-admission-confirmation-look.spec.ts` (node
 resolved at dispatch, second node asked once), each red without the change.

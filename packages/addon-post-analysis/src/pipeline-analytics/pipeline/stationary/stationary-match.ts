@@ -145,10 +145,11 @@ export interface StationaryWake {
   readonly strikeAgeMs: number
   /** Consecutive unassociated frames behind a `sustained-absence` wake. */
   readonly absentReads: number
-  /** How long that run of absent reads lasted (observed time). */
-  readonly absentSpanMs?: number
-  /** Something of another class stood over the entry during the run. */
-  readonly occluded?: boolean
+  /** Reads in the CLEAN run behind this wake: absent, and nothing of another
+   *  class over the entry (planning#1376). */
+  readonly cleanReads?: number
+  /** How long that clean run lasted (observed time). */
+  readonly cleanSpanMs?: number
 }
 
 /** Why a read of a pending departure did NOT count as absence (planning#1376). */
@@ -735,37 +736,43 @@ export function partitionDetectionsAgainstRegistry(input: {
       const occluded = isOccluded(entry.bbox, entryClass, detections, detClasses)
       if (strike.witnessedMovement === true && occluded) {
         absenceDeferrals.push({ entryId: entry.id, reason: 'occluded' })
-        // Not counted, but remembered: the run is no longer clean evidence.
-        if (strike.occluded !== true) {
+        // Not counted, and the clean run starts over.
+        if (strike.cleanReads !== undefined) {
           strikeChanges.push({
             entryId: entry.id,
-            strike: { ...strike, occluded: true },
+            strike: {
+              armedAt: strike.armedAt,
+              absentReads: strike.absentReads,
+              witnessedMovement: true,
+            },
             reason: 'absent',
           })
         }
         continue
       }
       const absentReads = strike.absentReads + 1
-      const absentSince = strike.absentSince ?? now
-      const sawOccluder = strike.occluded === true || occluded
+      // An occluded read of a departing-read strike still counts as absent (the
+      // plain rule), but it restarts the clean run; a clean read extends it.
+      const cleanReads = occluded ? 0 : (strike.cleanReads ?? 0) + 1
+      const cleanSince = occluded ? undefined : (strike.cleanSince ?? now)
       if (strikeAgeMs >= departure.confirmMinGapMs && absentReads >= departure.absenceMinReads) {
         woken.push({
           entryId: entry.id,
           cause: 'sustained-absence',
           strikeAgeMs,
           absentReads,
-          absentSpanMs: now - absentSince,
-          occluded: sawOccluder,
+          cleanReads,
+          cleanSpanMs: cleanSince === undefined ? 0 : now - cleanSince,
         })
         continue
       }
       strikeChanges.push({
         entryId: entry.id,
         strike: {
-          ...strike,
+          armedAt: strike.armedAt,
           absentReads,
-          absentSince,
-          ...(sawOccluder ? { occluded: true as const } : {}),
+          ...(strike.witnessedMovement === true ? { witnessedMovement: true as const } : {}),
+          ...(cleanSince === undefined ? {} : { cleanReads, cleanSince }),
         },
         reason: 'absent',
       })

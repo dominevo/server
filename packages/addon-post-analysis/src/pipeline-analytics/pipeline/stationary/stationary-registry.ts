@@ -776,9 +776,9 @@ export class StationaryObjectRegistry {
    * a minimum time ({@link EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS}). A look that
    * answered keeps the plain rule and never asks.
    */
-  private evidenceMissing(wake: StationaryWake): 'occluder' | 'absence-span' | undefined {
-    if (wake.occluded === true) return 'occluder'
-    if ((wake.absentSpanMs ?? 0) < EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS) return 'absence-span'
+  private evidenceMissing(wake: StationaryWake): 'clean-reads' | 'clean-span' | undefined {
+    if ((wake.cleanReads ?? 0) < this.departureConfig.absenceMinReads) return 'clean-reads'
+    if ((wake.cleanSpanMs ?? 0) < EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS) return 'clean-span'
     return undefined
   }
 
@@ -786,7 +786,7 @@ export class StationaryObjectRegistry {
     deviceId: number,
     wake: StationaryWake,
     lookOutcome: ConfirmationLookOutcome,
-    missing: 'occluder' | 'absence-span',
+    missing: 'clean-reads' | 'clean-span',
     timestamp: number,
   ): void {
     if (!this.shouldNote(wake.entryId, `held:${missing}`, timestamp)) return
@@ -799,9 +799,10 @@ export class StationaryObjectRegistry {
           entryId: wake.entryId,
           lookOutcome,
           missing,
-          occluded: wake.occluded === true,
-          absentSpanMs: wake.absentSpanMs ?? 0,
-          minAbsentSpanMs: EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
+          cleanReads: wake.cleanReads ?? 0,
+          minCleanReads: this.departureConfig.absenceMinReads,
+          cleanSpanMs: wake.cleanSpanMs ?? 0,
+          minCleanSpanMs: EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
           absentReads: wake.absentReads,
         },
       },
@@ -825,9 +826,9 @@ export class StationaryObjectRegistry {
           decidedBy: 'evidence',
           absentReads: wake.absentReads,
           absenceMinReads: this.departureConfig.absenceMinReads,
-          absentSpanMs: wake.absentSpanMs ?? 0,
+          cleanReads: wake.cleanReads ?? 0,
+          cleanSpanMs: wake.cleanSpanMs ?? 0,
           strikeAgeMs: wake.strikeAgeMs,
-          occluded: wake.occluded === true,
         },
       },
     )
@@ -872,8 +873,10 @@ export class StationaryObjectRegistry {
    * A look came back with no answer, or its window ended: if the evidence for
    * the retirement was already complete and only waiting for it, decide now. The
    * session that armed the strike has usually ended, so no frame will arrive to
-   * do it. Evidence older than the window is never used, and a held wake that
-   * lacks the evidence stays held (it is released when its strike ends).
+   * do it. Evidence older than the window is never used. A held wake that still
+   * lacks the evidence is released and logged; the strike lives on, and a later
+   * frame's wake (held again while a re-asked look is on its way, decided when
+   * that look or the window answers) retires it once the evidence is complete.
    */
   private retireHeldOnEvidence(entryId: string, outcome: ConfirmationLookOutcome): void {
     const held = this.heldWakes.get(entryId)
@@ -1620,7 +1623,7 @@ export class StationaryObjectRegistry {
                 absentReads < this.departureConfig.absenceMinReads
                   ? 'clean-absent-reads'
                   : 'confirmation',
-              heldEvidenceDropped: lapsed?.absentSince !== undefined,
+              heldEvidenceDropped: lapsed?.cleanSince !== undefined,
             },
           })
           continue

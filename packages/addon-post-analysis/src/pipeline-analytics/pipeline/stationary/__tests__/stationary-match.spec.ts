@@ -301,7 +301,7 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
     expect(res.strikeChanges).toEqual([
       {
         entryId: 'e1',
-        strike: { armedAt: NOW - INDEPENDENT_MS, absentReads: 1, absentSince: NOW },
+        strike: { armedAt: NOW - INDEPENDENT_MS, absentReads: 1, cleanReads: 1, cleanSince: NOW },
         reason: 'absent',
       },
     ])
@@ -325,9 +325,9 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
         cause: 'sustained-absence',
         strikeAgeMs: INDEPENDENT_MS,
         absentReads: DEFAULT_DEPARTURE_CONFIG.absenceMinReads,
-        // The fixture's run started at NOW: a one-read span, no occluder seen.
-        absentSpanMs: 0,
-        occluded: false,
+        // The fixture's clean run started at NOW: a one-read span.
+        cleanReads: 1,
+        cleanSpanMs: 0,
       },
     ])
   })

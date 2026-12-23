@@ -1,5 +1,5 @@
 /**
- * planning#1376 — camera 617, 18-19 Dec: a parked car (oversize entry, areaFrac
+ * planning#1376 — a parked car (oversize entry, areaFrac
  * ~0.335) was retired three times while it never moved, and every retirement
  * flipped the zone free/occupied and sent a notification.
  *
@@ -17,7 +17,7 @@
  *     blocks: the entry is decided on the evidence fixes 1 and 2 already
  *     require, and the decision is logged with what decided it.
  *
- * The 21 Dec departure (same camera): witnessed movement, five clean absent
+ * A later departure in the same scene: witnessed movement, five clean absent
  * reads, every look refused (`not-watching` / `not-attached`) — and the entry
  * stayed as a ghost for 12 minutes because the strike expired unconfirmed.
  */
@@ -33,7 +33,7 @@ import {
   type StationaryEntry,
 } from '../stationary-types.js'
 
-const DEV = 617
+const DEV = 7
 const T0 = 1_789_000_000_000
 const W = 1920
 const H = 1080
@@ -199,8 +199,7 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     expect(decided?.ctx?.tags).toEqual({ deviceId: DEV })
     expect(decided?.ctx?.meta?.['lookOutcome']).toBe('refused')
     expect(decided?.ctx?.meta?.['decidedBy']).toBe('evidence')
-    expect(decided?.ctx?.meta?.['occluded']).toBe(false)
-    expect(Number(decided?.ctx?.meta?.['absentSpanMs'])).toBeGreaterThanOrEqual(
+    expect(Number(decided?.ctx?.meta?.['cleanSpanMs'])).toBeGreaterThanOrEqual(
       EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
     )
     // The car comes back twelve minutes later: the spot is free to be taken.
@@ -323,6 +322,64 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     allSettles[1]?.('answered')
     run([], 8_000 + STEP, 8_400)
     expect(reg.count(DEV)).toBe(0)
+  })
+
+  it('5a: a person walks to the car, the car drives off, the spot reads empty for 3 s, the look is refused: it retires', () => {
+    arm([car(PARTIAL), person(PERSON)])
+    settle('refused')
+    // The driver stands in front of the car for three reads, then both are gone.
+    for (let t = STEP; t <= 3 * STEP; t += STEP) frame(ARM_AT + t, [person(PERSON)])
+    expect(reg.count(DEV)).toBe(1)
+    run([], 4 * STEP, 8_000)
+    expect(reg.count(DEV)).toBe(0)
+    expect(changes).toEqual(['appeared', 'departed'])
+    const decided = lines.find((l) =>
+      l.msg.startsWith('stationary retirement decided on the evidence'),
+    )
+    expect(Number(decided?.ctx?.meta?.['cleanSpanMs'])).toBeGreaterThanOrEqual(
+      EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
+    )
+    expect(Number(decided?.ctx?.meta?.['cleanReads'])).toBeGreaterThanOrEqual(5)
+  })
+
+  it('5b: occluded reads interleaved so that no clean run reaches the minimum span: it stays', () => {
+    arm([car(PARTIAL), person(PERSON)])
+    settle('refused')
+    // One person read, then 1.0 s of clean empty reads, again and again.
+    for (let base = STEP; base < 12_000; base += 1_200) {
+      frame(ARM_AT + base, [person(PERSON)])
+      for (let t = base + STEP; t < base + 1_200; t += STEP) frame(ARM_AT + t, [])
+      settle('refused')
+    }
+    expect(reg.count(DEV)).toBe(1)
+    expect(changes).toEqual(['appeared'])
+  })
+
+  it('5c: a read that holds the entry again restarts the clean run too', () => {
+    arm([car(PARTIAL)])
+    settle('refused')
+    // 1.4 s of empty reads, the car is read again for one frame, 1.4 s more.
+    for (let t = STEP; t <= 1_400; t += STEP) frame(ARM_AT + t, [])
+    frame(ARM_AT + 1_600, [car(PARKED)])
+    expect(reg.strikesFor(DEV)).toEqual([])
+    expect(reg.count(DEV)).toBe(1)
+  })
+
+  it('5d: a refusal that lands before the clean span is complete does not end the matter — a later look decides on the longer evidence', () => {
+    arm([car(PARTIAL), person(PERSON)])
+    // The look is still pending while the driver stands in front for 2 s.
+    run([person(PERSON)], STEP, 2_000)
+    run([], 2_000 + STEP, 3_000)
+    expect(reg.count(DEV)).toBe(1)
+    settle('refused')
+    expect(reg.count(DEV)).toBe(1)
+    // The strike lives on and the look is asked again; frames keep coming.
+    run([], 3_000 + STEP, 5_000)
+    expect(asks).toBe(2)
+    expect(reg.count(DEV)).toBe(1)
+    settle('refused')
+    expect(reg.count(DEV)).toBe(0)
+    expect(changes).toEqual(['appeared', 'departed'])
   })
 
   it('3f: a strike WITHOUT the evidence expires and says which condition was missing', () => {
@@ -481,7 +538,7 @@ describe('a departing-read strike is held to the same occluder check before an e
     expect(reg.count(DEV)).toBe(1)
     const held = lines.find((l) => l.msg.startsWith('stationary retirement held'))
     expect(held?.ctx?.tags).toEqual({ deviceId: DEV })
-    expect(held?.ctx?.meta?.['missing']).toBe('occluder')
+    expect(held?.ctx?.meta?.['missing']).toBe('clean-reads')
   })
 
   it("the same person with a look that ANSWERED: today's rule, it retires", () => {
@@ -490,13 +547,13 @@ describe('a departing-read strike is held to the same occluder check before an e
     expect(reg.count(DEV)).toBe(0)
   })
 
-  it('nobody over the entry: a refused look retires it, and the log says occluded=false', () => {
+  it('nobody over the entry: a refused look retires it, and the log says how long the clean run was', () => {
     settle('refused')
     for (let t = STEP; t <= 8_000; t += STEP) frame(ARM_AT + t, [])
     expect(reg.count(DEV)).toBe(0)
     const decided = lines.find((l) =>
       l.msg.startsWith('stationary retirement decided on the evidence'),
     )
-    expect(decided?.ctx?.meta?.['occluded']).toBe(false)
+    expect(Number(decided?.ctx?.meta?.['cleanReads'])).toBeGreaterThanOrEqual(5)
   })
 })

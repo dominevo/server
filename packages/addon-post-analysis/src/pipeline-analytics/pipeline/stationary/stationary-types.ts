@@ -276,15 +276,16 @@ export interface DepartureStrike {
    *  moving box may be an occluder, so it cannot retire the entry on absence
    *  while something stands over the entry (planning#1376). */
   readonly witnessedMovement?: true
-  /** Observed time of the FIRST read of the current run of absent reads. The
-   *  run's span (now minus this) is what an evidence-only retirement needs: five
-   *  reads can be under a second at 8 fps (planning#1376). Cleared by any read
-   *  that associates with the entry. */
-  readonly absentSince?: number
-  /** Something of another class stood over the entry on a read of the current
-   *  run (planning#1376). Measured on every strike, not only witnessed ones: a
-   *  witnessed strike also defers such a read, a departing-read strike counts it. */
-  readonly occluded?: true
+  /** The CLEAN run (planning#1376): consecutive absent reads with nothing of
+   *  another class over the entry. An occluded read and a read that holds the
+   *  entry both RESTART it, so a person who walked to the car and left does not
+   *  poison what the empty spot shows afterwards. An evidence-only retirement
+   *  needs this run to be long enough in reads and in time; the rule for a look
+   *  that answered keeps `absentReads` alone. */
+  readonly cleanReads?: number
+  /** Observed time of the first read of the clean run. Five reads can be under
+   *  a second at 8 fps, so the run's span (now minus this) is what counts. */
+  readonly cleanSince?: number
 }
 
 /**
@@ -314,11 +315,10 @@ export type ConfirmationLookOutcome = 'answered' | ConfirmationLookNoAnswer
 /**
  * With NO confirming look, the clean absent reads must span at least this long
  * before the registry retires an entry on them alone (planning#1376). Chosen
- * from the two recorded scenes of camera 617: on 21 Dec the departed car's empty
- * reads ran at least 3 s (the held-retirement lines of 07:15:30-33), so 2 s
- * retires it with a second to spare; five reads at the 8 fps this camera can
- * produce are under 1 s, which is the length of a night or glare dropout, so a
- * dropout never reaches it. A look that ANSWERED keeps the plain rule.
+ * from two recorded scenes: where a parked car really drove off, the empty
+ * reads ran at least 3 s, so 2 s retires it with a second to spare; five reads
+ * at the 8 fps a camera can produce are under 1 s, which is the length of a
+ * night or glare dropout, so a dropout never reaches it. A look that ANSWERED keeps the plain rule.
  */
 export const EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS = 2_000
 
