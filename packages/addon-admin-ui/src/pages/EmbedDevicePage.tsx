@@ -14,6 +14,10 @@
  * and reachability: the card drops its name and its own frame — `bare` — and
  * the page is transparent, so the sheet's background shows through).
  *
+ * The app may also ask the page to open the confirmation of one of the device's own actions
+ * (`open-confirm`, a word of `TILE_CONFIRMS`, for the device shown). The card arms the prompt
+ * it already has for that action; the user's tap in it is what runs the command.
+ *
  * Whether the session may act on THIS device is `auth.deviceAccess`: the hub's
  * own scope matcher, over the scopes it enforces, asked about this device id
  * (not the admin flag: a user can be allowed to command devices). A user who
@@ -23,6 +27,7 @@
  */
 import {
   DeviceCardFrameProvider,
+  DeviceConfirmRequestProvider,
   ErrorBox,
   heroLang,
   Skeleton,
@@ -35,6 +40,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/auth-context'
 import { DeviceDetailModule, type DeviceModuleLocale } from '../modules/device-detail'
+import { useHeldConfirmRequest } from './embed-confirm-request'
 import {
   applyEmbedAccessToken,
   embedHostAction,
@@ -114,6 +120,13 @@ export function EmbedDevicePage(): ReactNode {
     if (requestedTheme !== null) setMode(requestedTheme)
   }, [requestedTheme, setMode])
   const inViewer = parseEmbedHost(search.get('host')) === 'viewer'
+  // Unanswered is not "may not": null until the grant is known.
+  const canActuate =
+    access.status === 'pending'
+      ? null
+      : embedCanActuate(access.status === 'success' ? access.data : null, user?.isAdmin === true)
+  const confirmRequest = useHeldConfirmRequest(canActuate, deviceId)
+  const holdConfirm = confirmRequest.hold
   const announced = useRef<number | null>(null)
   // Either report means the skeleton is gone: `true` is the card, `false` is
   // the settled fallback. One post per device; the next device posts again.
@@ -138,9 +151,11 @@ export function EmbedDevicePage(): ReactNode {
         ),
         data,
         search.toString(),
+        deviceId,
       )
       if (action.kind === 'show') navigate(action.path)
       else if (action.kind === 'token') applyEmbedAccessToken(action.token, system)
+      else if (action.kind === 'confirm') holdConfirm(action.word)
     }
     window.addEventListener('message', onMessage)
     document.addEventListener('message', onMessage)
@@ -148,7 +163,7 @@ export function EmbedDevicePage(): ReactNode {
       window.removeEventListener('message', onMessage)
       document.removeEventListener('message', onMessage)
     }
-  }, [navigate, search, system])
+  }, [deviceId, holdConfirm, navigate, search, system])
   // The canvas is painted on <html> (`index.css`); the viewer's sheet is the
   // background here, so the page drops it while it is hosted there.
   useEffect(() => {
@@ -177,25 +192,23 @@ export function EmbedDevicePage(): ReactNode {
       </main>
     )
   }
-  const canActuate = embedCanActuate(
-    access.status === 'success' ? access.data : null,
-    user?.isAdmin === true,
-  )
   return (
     <main className={embedMainClass(theme, inViewer)}>
       <div className={inViewer ? 'h-full w-full' : 'mx-auto w-full max-w-2xl'}>
         <DeviceCardFrameProvider frame={inViewer ? 'bare' : 'card'} fill={inViewer}>
-          <DeviceDetailModule
-            deviceId={deviceId}
-            trpcClient={system.trpcClient}
-            queryClient={queryClient}
-            theme={theme}
-            locale={parseEmbedLocale(search.get('lang')) ?? heroLang(i18n.language)}
-            canActuate={canActuate}
-            showName={!inViewer}
-            onDrawn={onDrawn}
-            onOpenDevice={(id) => navigate(`/embed/device/${String(id)}?${search.toString()}`)}
-          />
+          <DeviceConfirmRequestProvider request={confirmRequest.request}>
+            <DeviceDetailModule
+              deviceId={deviceId}
+              trpcClient={system.trpcClient}
+              queryClient={queryClient}
+              theme={theme}
+              locale={parseEmbedLocale(search.get('lang')) ?? heroLang(i18n.language)}
+              canActuate={canActuate === true}
+              showName={!inViewer}
+              onDrawn={onDrawn}
+              onOpenDevice={(id) => navigate(`/embed/device/${String(id)}?${search.toString()}`)}
+            />
+          </DeviceConfirmRequestProvider>
         </DeviceCardFrameProvider>
       </div>
     </main>

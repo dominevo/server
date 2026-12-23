@@ -1943,6 +1943,12 @@
           "type": "string",
           "optional": true,
           "doc": "Added to the Cancel in place of `buttonClassName` (a large face keeps a compact Cancel)."
+        },
+        {
+          "name": "confirmWord",
+          "type": "TileConfirm",
+          "optional": true,
+          "doc": "The host-requested confirmation this button answers (`TILE_CONFIRMS`): the request arms it, the user still confirms."
         }
       ]
     },
@@ -6895,6 +6901,13 @@
           "doc": ""
         }
       ]
+    },
+    {
+      "name": "DeviceConfirmRequestProvider",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
+      "summary": "Lends the card a host's request to open a confirmation it already has. The request only ARMS the prompt: nothing runs until the user confirms inside it. A request nobody can serve (no such control, or a disabled one) …"
     },
     {
       "name": "DeviceContextProvider",
@@ -24868,6 +24881,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/confirm-dialog.tsx",
       "summary": "`useConfirm`, or undefined where no `ConfirmDialogProvider` is mounted (a control that must then refuse to act unasked)."
+    },
+    {
+      "name": "useConfirmRequest",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
+      "summary": "A control that owns the confirmation for `word` calls `open` when the host asks for it. `enabled` false (no such action right now) leaves the request for a later render."
     },
     {
       "name": "useConnectedCardKind",

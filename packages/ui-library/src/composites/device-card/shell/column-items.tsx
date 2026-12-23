@@ -1,3 +1,4 @@
+import type { TileConfirm } from '@dominevo/types'
 import type { ReactElement, ReactNode } from 'react'
 import { cn } from '../../../lib/cn'
 import type { CardGlyph } from '../icons'
@@ -78,6 +79,7 @@ export interface ColumnArmedButtonProps {
   readonly tone?: CardButtonTone
   readonly disabled?: boolean
   readonly testId?: string
+  readonly confirmWord?: TileConfirm
 }
 
 /** A two-step button in a side column: the first press arms it, Confirm and Cancel stack. */
@@ -93,6 +95,7 @@ export function columnArmedButton(key: string, props: ColumnArmedButtonProps): C
       testId={props.testId}
       buttonClassName={COLUMN_BUTTON_CLASS}
       onConfirm={props.onConfirm}
+      confirmWord={props.confirmWord}
     >
       {props.caption === undefined ? null : (
         <span className="max-w-full truncate">{props.caption}</span>

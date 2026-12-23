@@ -2,12 +2,13 @@
  * Messages between the viewer's device card and this page.
  *
  * The document stays up. The host asks it to show another device or to take a
- * renewed access token; the page answers `card-ready` once that device's card
- * has left its skeleton. A message is accepted only from the native bridge
+ * renewed access token, or to open the confirmation of one of the device's own
+ * actions (`open-confirm`: it never runs anything, the user's tap does); the page
+ * answers `card-ready` once that device's card has left its skeleton. A message is accepted only from the native bridge
  * (a `MessageEvent` with no source window — what the WebView's `postMessage`
  * dispatches) or from the same-origin parent frame.
  */
-import { LocaleSchema } from '@dominevo/types'
+import { LocaleSchema, TILE_CONFIRMS, type TileConfirm } from '@dominevo/types'
 import { z } from 'zod'
 import { replaceAccessToken } from '../lib/admin-session'
 
@@ -27,6 +28,12 @@ export const embedHostMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('set-token'),
     token: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal('open-confirm'),
+    deviceId: z.number().int().positive(),
+    // The widget's closed vocabulary, never a second list.
+    word: z.enum(TILE_CONFIRMS),
   }),
 ])
 
@@ -65,13 +72,27 @@ export type EmbedHostAction =
   | { readonly kind: 'ignore' }
   | { readonly kind: 'show'; readonly path: string }
   | { readonly kind: 'token'; readonly token: string }
+  | { readonly kind: 'confirm'; readonly word: TileConfirm }
 
-/** What the page should do with one host message. Untrusted or invalid is ignored. */
-export function embedHostAction(trusted: boolean, data: unknown, search: string): EmbedHostAction {
+/**
+ * What the page should do with one host message. Untrusted or invalid is ignored, and so is
+ * an `open-confirm` for a device other than `shownDeviceId`.
+ */
+export function embedHostAction(
+  trusted: boolean,
+  data: unknown,
+  search: string,
+  shownDeviceId: number | null,
+): EmbedHostAction {
   if (!trusted) return { kind: 'ignore' }
   const parsed = embedHostMessageSchema.safeParse(data)
   if (!parsed.success) return { kind: 'ignore' }
   if (parsed.data.type === 'set-token') return { kind: 'token', token: parsed.data.token }
+  if (parsed.data.type === 'open-confirm') {
+    return parsed.data.deviceId === shownDeviceId
+      ? { kind: 'confirm', word: parsed.data.word }
+      : { kind: 'ignore' }
+  }
   const params = new URLSearchParams(search)
   params.set('theme', parsed.data.theme)
   params.set('lang', parsed.data.lang)

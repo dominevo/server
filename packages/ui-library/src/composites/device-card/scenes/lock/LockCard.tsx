@@ -84,6 +84,7 @@ function unlockButton(
       tone: model.activity === 'unknown' ? 'default' : 'primary',
       label: t('uiLibrary.deviceCard.lock.unlock', 'Unlock'),
       onConfirm: actions.onUnlock,
+      confirmWord: 'unlock',
     }),
   ]
 }

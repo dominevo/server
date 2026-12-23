@@ -1,3 +1,4 @@
+import { TILE_CONFIRMS } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
   applyEmbedAccessToken,
@@ -60,6 +61,7 @@ describe('EmbedDevicePage host messages', () => {
       true,
       { type: 'show-device', deviceId: 44, theme: 'light', lang: 'it' },
       search,
+      7,
     )
     expect(action).toEqual({
       kind: 'show',
@@ -68,17 +70,17 @@ describe('EmbedDevicePage host messages', () => {
   })
 
   it('takes a renewed token and ignores anything it cannot trust or parse', () => {
-    expect(embedHostAction(true, { type: 'set-token', token: 'next' }, search)).toEqual({
+    expect(embedHostAction(true, { type: 'set-token', token: 'next' }, search, 7)).toEqual({
       kind: 'token',
       token: 'next',
     })
-    expect(embedHostAction(false, { type: 'set-token', token: 'next' }, search)).toEqual({
+    expect(embedHostAction(false, { type: 'set-token', token: 'next' }, search, 7)).toEqual({
       kind: 'ignore',
     })
-    expect(embedHostAction(true, { type: 'show-device', deviceId: 0 }, search)).toEqual({
+    expect(embedHostAction(true, { type: 'show-device', deviceId: 0 }, search, 7)).toEqual({
       kind: 'ignore',
     })
-    expect(embedHostAction(true, embedHostData('not-json'), search)).toEqual({ kind: 'ignore' })
+    expect(embedHostAction(true, embedHostData('not-json'), search, 7)).toEqual({ kind: 'ignore' })
     expect(embedHostData('{"type":"set-token","token":"n"}')).toEqual({
       type: 'set-token',
       token: 'n',
@@ -122,6 +124,56 @@ describe('EmbedDevicePage host messages', () => {
     expect(localStorage.getItem('dominevo_admin_token_expires')).toBeNull()
     expect(system.setToken).toHaveBeenCalledWith('fresh')
     expect(system.reconnect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('EmbedDevicePage open-confirm', () => {
+  const search = 'theme=dark&lang=en&host=viewer'
+  const message = { type: 'open-confirm', deviceId: 7, word: 'unlock' }
+
+  it('asks for the prompt of a word the shown device names', () => {
+    expect(embedHostAction(true, message, search, 7)).toEqual({ kind: 'confirm', word: 'unlock' })
+    // The app sends a JSON string over the bridge.
+    expect(embedHostAction(true, embedHostData(JSON.stringify(message)), search, 7)).toEqual({
+      kind: 'confirm',
+      word: 'unlock',
+    })
+  })
+
+  it('takes every word of TILE_CONFIRMS and no other', () => {
+    for (const word of TILE_CONFIRMS) {
+      expect(embedHostAction(true, { ...message, word }, search, 7)).toEqual({
+        kind: 'confirm',
+        word,
+      })
+    }
+    for (const word of ['open', 'lock', 'Unlock', '', 'unlock ']) {
+      expect(embedHostAction(true, { ...message, word }, search, 7)).toEqual({ kind: 'ignore' })
+    }
+  })
+
+  it('refuses another device, no device shown, and a malformed id', () => {
+    expect(embedHostAction(true, { ...message, deviceId: 8 }, search, 7)).toEqual({
+      kind: 'ignore',
+    })
+    expect(embedHostAction(true, message, search, null)).toEqual({ kind: 'ignore' })
+    expect(embedHostAction(true, { ...message, deviceId: '7' }, search, 7)).toEqual({
+      kind: 'ignore',
+    })
+    expect(embedHostAction(true, { type: 'open-confirm', word: 'unlock' }, search, 7)).toEqual({
+      kind: 'ignore',
+    })
+  })
+
+  it('refuses a message that did not come from the bridge or the same-origin parent', () => {
+    const untrusted = embedHostEventTrusted(
+      { origin: 'http://evil', source: { name: 'frame' } },
+      'http://hub',
+      { name: 'parent' },
+      { name: 'self' },
+    )
+    expect(untrusted).toBe(false)
+    expect(embedHostAction(untrusted, message, search, 7)).toEqual({ kind: 'ignore' })
   })
 })
 

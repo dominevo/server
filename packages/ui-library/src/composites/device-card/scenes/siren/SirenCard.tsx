@@ -196,6 +196,7 @@ function centre({ model, actions, pick, countdown, t }: CentreProps): ReactEleme
         label={t('uiLibrary.deviceCard.siren.sound', 'Sound')}
         disabled={model.commandPending}
         testId="dc-siren-sound"
+        confirmWord="siren"
         buttonClassName={FACE_CLASS}
         cancelClassName={CANCEL_CLASS}
         onConfirm={() => actions.onTrigger(pick)}

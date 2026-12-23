@@ -1,8 +1,9 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useCallback, useState } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { AlarmIllustration, type AlarmLook } from '../../illustrations/AlarmIllustration'
 import { ButtonGroup } from '../../parts/ButtonGroup'
 import { CardButton } from '../../parts/CardButton'
+import { useConfirmRequest } from '../../parts/confirm-request'
 import { type BottomRow, rowButtons, rowCodePad, rowSelector } from '../../shell/bottom-rows'
 import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
@@ -173,6 +174,13 @@ export function AlarmCard({
     else actions.onArm(pending.mode, code)
   }
   const moving = model.activity === 'arming' || model.activity === 'disarming'
+  // The host's "disarm" request opens the same confirmation the Disarmed chip does.
+  const askDisarm = useCallback(() => setPending({ kind: 'disarm' }), [])
+  useConfirmRequest(
+    'disarm',
+    model.canDisarm && !moving && pending === null && selectedMode(model) !== ALARM_DISARMED,
+    askDisarm,
+  )
   return (
     <DeviceCard
       kind="alarm"

@@ -56,7 +56,7 @@ applies-to:
 covers:
   - packages/addon-admin-ui/src/**
   - packages/ui-library/src/**
-last-verified: 2026-12-10
+last-verified: 2026-12-23
 ---
 
 # Admin UI
@@ -257,7 +257,18 @@ this page: its WebView seeds that key with the viewer's access token before the
 page boots and clears the refresh pair (the viewer owns the refresh). A later
 device and a renewed access token are messages the page applies without a new
 document (`show-device`, `set-token`); it posts `card-ready` with the device id
-once that card has left its skeleton. Its web build frames the page only when
+once that card has left its skeleton. A third message, `open-confirm`
+(`{ type, deviceId, word }`, `word` one of `TILE_CONFIRMS`), asks the page to open
+the confirmation the card already has for that action: `unlock` (lock card's
+Unlock), `disarm` (alarm panel's Disarm), `garage-open` / `garage-close` (a
+secure cover's Open / Close, whichever direction it can move) and `siren` (the
+siren's Sound). It is accepted on the same trust rule as the others and only for
+the shown device, only when the session may command it, and it never runs a
+command: the card arms its own two-step prompt (`DeviceConfirmRequestProvider`,
+`ArmedButton.confirmWord`) and the user's tap runs it. A message that arrives
+before the card has drawn the control is held for 10 s and opens at most once;
+a word with no matching control (the lock's door latch has none) does nothing.
+Its web build frames the page only when
 served by the hub (same origin, where an
 existing admin session is left alone) and otherwise opens it in a new tab. On
 web the viewer remembers the token it seeded and its sign-out removes that key

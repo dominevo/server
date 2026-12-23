@@ -1,7 +1,9 @@
+import type { TileConfirm } from '@dominevo/types'
 import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { useUiText } from '../../../contexts/ui-text'
 import type { CardGlyph } from '../icons'
 import { CardButton, type CardButtonTone } from './CardButton'
+import { useConfirmRequest } from './confirm-request'
 
 /** How long an armed action waits for its confirmation. */
 export const ARMED_WINDOW_MS = 5_000
@@ -25,6 +27,8 @@ export interface ArmedButtonProps {
   readonly buttonClassName?: string
   /** Added to the Cancel in place of `buttonClassName` (a large face keeps a compact Cancel). */
   readonly cancelClassName?: string
+  /** The host-requested confirmation this button answers (`TILE_CONFIRMS`): the request arms it, the user still confirms. */
+  readonly confirmWord?: TileConfirm
 }
 
 /**
@@ -45,6 +49,7 @@ export function ArmedButton({
   stacked = false,
   buttonClassName,
   cancelClassName,
+  confirmWord,
 }: ArmedButtonProps): ReactElement {
   const t = useUiText()
   const [armed, setArmed] = useState(false)
@@ -53,6 +58,8 @@ export function ArmedButton({
     const timer = setTimeout(() => setArmed(false), windowMs)
     return () => clearTimeout(timer)
   }, [armed, windowMs])
+  const arm = useCallback(() => setArmed(true), [])
+  useConfirmRequest(confirmWord, disabled !== true, arm)
   const press = useCallback(() => {
     if (!armed) {
       setArmed(true)

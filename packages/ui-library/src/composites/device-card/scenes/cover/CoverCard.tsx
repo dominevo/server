@@ -1,3 +1,4 @@
+import type { TileConfirm } from '@dominevo/types'
 import { type ReactElement, useState } from 'react'
 import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
@@ -140,6 +141,7 @@ function unknownItems(
     label: string,
     glyph: 'up' | 'down' | 'spread' | 'gather',
     run: () => void,
+    confirmWord: TileConfirm,
   ): ColumnItem =>
     secure
       ? columnArmedButton(key, {
@@ -147,11 +149,18 @@ function unknownItems(
           label,
           caption: label,
           onConfirm: run,
+          confirmWord,
           testId: `dc-cover-${key}`,
         })
       : columnButton(key, { glyph, label, testId: `dc-cover-${key}`, onPress: run })
-  const opener = move('open', open, drag === 'x' ? 'spread' : 'up', actions.onOpen)
-  const closer = move('close', close, drag === 'x' ? 'gather' : 'down', actions.onClose)
+  const opener = move('open', open, drag === 'x' ? 'spread' : 'up', actions.onOpen, 'garage-open')
+  const closer = move(
+    'close',
+    close,
+    drag === 'x' ? 'gather' : 'down',
+    actions.onClose,
+    'garage-close',
+  )
   const stop = model.stoppable
     ? [
         columnButton('stop', {
@@ -186,6 +195,7 @@ function mainItems(
           label,
           caption: label,
           onConfirm: run,
+          confirmWord: shut ? 'garage-open' : 'garage-close',
           testId: 'dc-cover-main',
         })
       : columnButton('main', {

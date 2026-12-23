@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- A group post names a member skipped because its notifier no longer belongs to the group owner
 ### Added
 
 - Home and Nodes show a placement badge on a node whose decoding failed or that has no usable inference device, with the detail on click
+
+### Changed
+
+- A group post names a member skipped because its notifier no longer belongs to the group owner
+- The embedded device page opens the confirmation the app asks for (open-confirm) for the shown device; nothing runs until the user confirms
 
 ## [0.1.163] - 2026-12-23
 

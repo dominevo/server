@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device card draws no state caption while its state is not known, instead of a bare dash
 - The location dialog's 24-hour window ends when the dialog is opened, so a reopened dialog no longer shows an old window and a wrong Now
 
+### Changed
+
+- A device card opens its own Unlock, Disarm, garage or siren confirmation when the app asks for it; the user still confirms
+
 ## [0.1.98] - 2026-12-23
 
 ### Changed
