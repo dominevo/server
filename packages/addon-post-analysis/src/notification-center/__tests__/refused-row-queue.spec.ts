@@ -141,14 +141,26 @@ describe('NcRefusedRowQueue (planning#1505)', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('holds ONE timer however many rows are refused, and it does not keep the process alive', () => {
+  it('holds ONE timer however many rows are refused', () => {
     const h = build()
-    const unref = vi.spyOn(globalThis, 'setTimeout')
     const inputs = [row(1), row(2), row(3)]
     h.queue.offer(inputs, refusedAll(inputs), { what: 'notification row' })
     h.queue.offer([row(4)], refusedAll([row(4)]), { what: 'notification row' })
     expect(vi.getTimerCount()).toBe(1)
-    unref.mockRestore()
     h.queue.stop()
+  })
+
+  it('its timer does not keep the process alive', () => {
+    // Real timers: only an un-refed one is missing from the active resources.
+    vi.useRealTimers()
+    const refed = (): number =>
+      process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length
+    const h = build()
+    const before = refed()
+    const inputs = [row(1)]
+    h.queue.offer(inputs, refusedAll(inputs), { what: 'notification row' })
+    const after = refed()
+    h.queue.stop()
+    expect(after).toBe(before)
   })
 })
