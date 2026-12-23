@@ -32,6 +32,7 @@ import { DEVICE_RESTORE_RETRY_DELAYS_MS } from '@dominevo/types/addon'
 export type AccessorySpawnStep =
   | 'allocateDeviceId'
   | 'loadMeta'
+  | 'loadConfig'
   | 'applyInitialMeta'
   | 'loadRuntimeState'
   | 'register'

@@ -83,6 +83,7 @@ import {
   AccessorySpawnRetry,
   AccessorySpawnStepError,
 } from './accessory-spawn-retry.js'
+import { loadDeviceConfigOrRefuse, type DeviceConfigLoadPhase } from './device-config-load.js'
 import { loadDeviceMetaOrRefuse, type DeviceMetaLoadPhase } from './device-meta-load.js'
 import { loadRuntimeStateOrRefuse, type RuntimeStateLoadPhase } from './runtime-state-load.js'
 
@@ -681,6 +682,18 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       { deviceId, stableId, phase },
     )
 
+  /** `loadConfig` that refuses the build or patch instead of answering `{}` (D677). */
+  const loadConfigFor = (
+    deviceId: number,
+    stableId: string | undefined,
+    phase: DeviceConfigLoadPhase,
+  ): Promise<Record<string, unknown>> =>
+    loadDeviceConfigOrRefuse(
+      () => callDeviceManager(api, 'loadConfig', { deviceId }),
+      opts.logger,
+      { deviceId, phase, ...(stableId !== undefined ? { stableId } : {}) },
+    )
+
   /** `loadMeta` that refuses the build instead of answering the placeholder (D677). */
   const loadMetaFor = (
     deviceId: number,
@@ -1196,7 +1209,6 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     if (existing && existing.stableId === childStableId) {
       return existing
     }
-    const empty: Record<string, unknown> = {}
     // Pre-write meta + config only when the row is brand new. The
     // existence check is "does the persisted meta carry a name
     // different from the placeholder (= stableId)?" — set on first
@@ -1293,9 +1305,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       loadRuntimeStateFor(id, childStableId, 'accessory-child').catch((err: unknown) =>
         Promise.reject(new AccessorySpawnStepError('loadRuntimeState', id, err)),
       ),
-      callDeviceManager(api, 'loadConfig', { deviceId: id }).catch(() => empty) as Promise<
-        Record<string, unknown>
-      >,
+      loadConfigFor(id, childStableId, 'accessory-child').catch((err: unknown) =>
+        Promise.reject(new AccessorySpawnStepError('loadConfig', id, err)),
+      ),
       loadMetaFor(id, childStableId, 'accessory-child').catch((err: unknown) =>
         Promise.reject(new AccessorySpawnStepError('loadMeta', id, err)),
       ),
@@ -1589,12 +1601,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       }
       // Hydrate runtime state + persisted config + meta from disk so
       // the BaseDevice constructor wakes up with all three populated.
-      const empty: Record<string, unknown> = {}
       const [initialRuntimeState, persistedConfig, deviceMeta] = await Promise.all([
         loadRuntimeStateFor(id, stableId, 'create'),
-        callDeviceManager(api, 'loadConfig', { deviceId: id }).catch(() => empty) as Promise<
-          Record<string, unknown>
-        >,
+        loadConfigFor(id, stableId, 'create'),
         loadMetaFor(id, stableId, 'create'),
       ])
       const childCtx = buildContext(
@@ -2197,9 +2206,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       if (derived.config === undefined) return
 
       // Merge the patch over the persisted blob; only rebuild on a real change.
-      const current = (await callDeviceManager(api, 'loadConfig', { deviceId }).catch(
-        () => ({}),
-      )) as Record<string, unknown>
+      const current = await loadConfigFor(deviceId, undefined, 'apply-derived-spec')
       const merged: Record<string, unknown> = { ...current, ...derived.config }
       if (JSON.stringify(current) === JSON.stringify(merged)) return
 

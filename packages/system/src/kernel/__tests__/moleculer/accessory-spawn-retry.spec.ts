@@ -62,12 +62,12 @@ function childDevice(ctx: { id: number; stableId: string }): IDevice {
   return device as unknown as IDevice
 }
 
-function spec(suffix: string): AccessoryChildSpec {
+function spec(suffix: string, config: Record<string, unknown> = {}): AccessoryChildSpec {
   return {
     stableIdSuffix: suffix,
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- enum value in a test double
     meta: { type: 'sensor' as DeviceType, name: suffix },
-    config: {},
+    config,
     factory: (ctx) => childDevice(ctx),
   }
 }
@@ -79,6 +79,8 @@ function failingWorld(
   delaysMs: readonly number[] = [5, 5],
   /** How many reads of the failing method answer before the failures begin. */
   answeredFirst = 0,
+  /** A restored child: its stored name (so not a first spawn) and the parent's config for it. */
+  restored: { readonly name: string; readonly config: Record<string, unknown> } | null = null,
 ) {
   let fail = failures
   let answered = answeredFirst
@@ -105,7 +107,7 @@ function failingWorld(
     removeDevice: async () => {},
     getSettingsUISchema: () => ({ sections: [] }),
     applySettingsPatch: async () => {},
-    getAccessoryChildren: () => [spec('vacuum')],
+    getAccessoryChildren: () => [spec('vacuum', restored?.config ?? {})],
     _kernelReprobe: undefined as undefined | (() => Promise<void>),
   }
   const api = {
@@ -124,6 +126,9 @@ function failingWorld(
               fail -= 1
               throw new Error('dial timed out')
             }
+          }
+          if (method === 'loadMeta' && restored !== null && !parentRead) {
+            return { id: KEEP_ID, stableId: KEEP_STABLE, name: restored.name }
           }
           if (method === 'loadRuntimeState' || method === 'loadConfig') return {}
           if (method === 'getChildren') return []
@@ -224,6 +229,27 @@ describe('accessory spawn retry (D347 shape)', () => {
     await until(() => w.registry.getById(KEEP_ID) !== null)
     expect(w.registry.getById(KEEP_ID)?.stableId).toBe(KEEP_STABLE)
     expect(w.registry.getById(PARENT_ID)).not.toBeNull()
+  })
+
+  it('a loadConfig that fails refuses the build and persists nothing; an answered empty config self-heals on the retry', async () => {
+    // The old code read the failure as an empty config and self-healed it,
+    // persisting the parent's projection over the operator's stored fields.
+    const w = failingWorld(1, 'loadConfig', [5, 5], 0, {
+      name: 'Vacuum',
+      config: { host: 'robot.example' },
+    })
+    await w.register()
+    expect(w.registry.getById(KEEP_ID)).toBeNull()
+    expect(w.calls['persistConfig'] ?? 0).toBe(0)
+    expect(w.log.error).toHaveBeenCalledWith(
+      'Accessory child spawn failed',
+      expect.objectContaining({
+        tags: expect.objectContaining({ deviceId: KEEP_ID }),
+        meta: expect.objectContaining({ step: 'loadConfig' }),
+      }),
+    )
+    await until(() => w.registry.getById(KEEP_ID) !== null)
+    expect(w.calls['persistConfig']).toBe(1)
   })
 
   it('gives up after the bound, at ERROR', async () => {

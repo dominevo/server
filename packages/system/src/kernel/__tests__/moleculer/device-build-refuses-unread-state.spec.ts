@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry } from '../../capability-registry.js'
 import { DeviceRegistry } from '../../device-registry.js'
 import { createBrokerDeviceManagerApi } from '../../moleculer/device-cap-proxy.js'
+import { DeviceConfigLoadError } from '../../moleculer/device-config-load.js'
 import { DeviceMetaLoadError } from '../../moleculer/device-meta-load.js'
 import { RuntimeStateLoadError } from '../../moleculer/runtime-state-load.js'
 
@@ -30,6 +31,7 @@ interface World {
   readonly logger: IScopedLogger
   readonly failLoad: { current: boolean }
   readonly failMeta: { current: boolean }
+  readonly failConfig: { current: boolean }
   /** What `loadMeta` answers when it answers: `null` is "no row". */
   readonly storedMeta: { current: Record<string, unknown> | null }
   readonly calls: string[]
@@ -52,6 +54,7 @@ function makeLogger(): IScopedLogger {
 function world(): World {
   const failLoad = { current: false }
   const failMeta = { current: false }
+  const failConfig = { current: false }
   const storedMeta: { current: Record<string, unknown> | null } = { current: null }
   const calls: string[] = []
   const config = new Map<number, Record<string, unknown>>()
@@ -70,7 +73,10 @@ function world(): World {
       if (failLoad.current) throw new Error('hub unreachable')
       return { doorbell: { pressCountSinceStart: 7 } }
     }
-    if (method === 'loadConfig') return config.get(deviceId) ?? {}
+    if (method === 'loadConfig') {
+      if (failConfig.current) throw new Error('store busy')
+      return config.get(deviceId) ?? {}
+    }
     if (method === 'persistConfig' && typeof input === 'object' && input !== null) {
       const data = 'data' in input ? input.data : {}
       if (typeof data === 'object' && data !== null) config.set(deviceId, { ...data })
@@ -119,7 +125,17 @@ function world(): World {
   }
   // Documented type boundary: a structural device double narrowed to the constructor type.
   const Ctor = Device as unknown as DeviceConstructor<IDevice>
-  return { api, logger: makeLogger(), failLoad, failMeta, storedMeta, calls, built, Ctor }
+  return {
+    api,
+    logger: makeLogger(),
+    failLoad,
+    failMeta,
+    failConfig,
+    storedMeta,
+    calls,
+    built,
+    Ctor,
+  }
 }
 
 function deviceApiOf(w: World, registry: DeviceRegistry) {
@@ -254,6 +270,49 @@ describe('a device is never built from a metadata read that did not answer (D677
     await expect(api.applyDerivedSpec(101, { config: { kind: 'B' } })).rejects.toBeInstanceOf(
       DeviceMetaLoadError,
     )
+    expect(registry.getById(101)).toBe(live)
+    expect(w.built).toHaveLength(1)
+  })
+})
+
+describe('a device is never built or patched from a config read that did not answer (D677)', () => {
+  it('create() refuses by name, tagged with the device, and constructs nothing', async () => {
+    const w = world()
+    const registry = new DeviceRegistry()
+    w.failConfig.current = true
+
+    await expect(deviceApiOf(w, registry).create('cam-101', w.Ctor, {})).rejects.toBeInstanceOf(
+      DeviceConfigLoadError,
+    )
+    expect(w.built).toEqual([])
+    expect(registry.getById(101)).toBeNull()
+    expect(w.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('loadConfig failed — device build refused'),
+      expect.objectContaining({
+        tags: { deviceId: 101, stableId: 'cam-101' },
+        meta: { phase: 'create', error: 'store busy' },
+      }),
+    )
+  })
+
+  it('an answered empty config still builds', async () => {
+    const w = world()
+    await deviceApiOf(w, new DeviceRegistry()).create('cam-101', w.Ctor, {})
+    expect(w.built[0]?.persistedConfig).toEqual({})
+  })
+
+  it('applyDerivedSpec whose config read fails persists nothing and keeps the live instance', async () => {
+    const w = world()
+    const registry = new DeviceRegistry()
+    const api = deviceApiOf(w, registry)
+    const live = await api.create('cam-101', w.Ctor, {})
+    const persistedBefore = w.calls.filter((c) => c === 'persistConfig').length
+    w.failConfig.current = true
+
+    await expect(api.applyDerivedSpec(101, { config: { kind: 'B' } })).rejects.toBeInstanceOf(
+      DeviceConfigLoadError,
+    )
+    expect(w.calls.filter((c) => c === 'persistConfig')).toHaveLength(persistedBefore)
     expect(registry.getById(101)).toBe(live)
     expect(w.built).toHaveLength(1)
   })
