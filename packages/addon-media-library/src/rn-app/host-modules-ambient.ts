@@ -338,6 +338,9 @@ declare module 'react-native-video' {
     readonly resizeMode?: 'contain' | 'cover'
     readonly paused?: boolean
     readonly rate?: number
+    /** 0..1, the player's own level (the web build; a phone uses the device volume). */
+    readonly volume?: number
+    readonly muted?: boolean
     readonly subtitleStyle?: { readonly fontSize: number } | undefined
     readonly selectedAudioTrack?: SelectedTrack
     readonly selectedTextTrack?: SelectedTrack

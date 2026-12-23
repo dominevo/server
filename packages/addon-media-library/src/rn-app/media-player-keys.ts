@@ -1,0 +1,124 @@
+/**
+ * media-player-keys — the keyboard of the player on a computer: which key does what, when a key
+ * is not the player's to take (a text field, an open sheet, a browser shortcut), and the volume
+ * steps. Pure: `use-desktop-player` wires it to the page.
+ */
+
+export const KEY_SEEK_MS = 10_000
+export const KEY_SEEK_LONG_MS = 60_000
+export const KEY_VOLUME_STEP = 0.1
+
+export type PlayerKeyAction =
+  | { readonly kind: 'toggle' }
+  | { readonly kind: 'seek'; readonly deltaMs: number }
+  | { readonly kind: 'volume'; readonly delta: number }
+  | { readonly kind: 'mute' }
+  | { readonly kind: 'fullscreen' }
+  | { readonly kind: 'subtitles' }
+  | { readonly kind: 'next' }
+  | { readonly kind: 'exit' }
+
+/** What a key press carries, read off the browser event. */
+export interface PlayerKeyInput {
+  readonly key: string
+  readonly shift: boolean
+  /** Ctrl, Alt or the system key is held: a shortcut of the browser or the system. */
+  readonly modified: boolean
+  /** The focus is in a text field. */
+  readonly typing: boolean
+  /** The focus is inside a dialog or a sheet. */
+  readonly inDialog: boolean
+}
+
+export interface PlayerKeyContext {
+  /** One of the player's own sheets is open. */
+  readonly sheetOpen: boolean
+  readonly locked: boolean
+}
+
+/** The action a key press asks for, or `null` when the key is not the player's. */
+export function playerKeyAction(
+  input: PlayerKeyInput,
+  context: PlayerKeyContext,
+): PlayerKeyAction | null {
+  if (input.typing || input.inDialog || input.modified) return null
+  if (context.sheetOpen || context.locked) return null
+  switch (input.key.length === 1 ? input.key.toLowerCase() : input.key) {
+    case ' ':
+      return { kind: 'toggle' }
+    case 'ArrowLeft':
+      return { kind: 'seek', deltaMs: input.shift ? -KEY_SEEK_LONG_MS : -KEY_SEEK_MS }
+    case 'ArrowRight':
+      return { kind: 'seek', deltaMs: input.shift ? KEY_SEEK_LONG_MS : KEY_SEEK_MS }
+    case 'ArrowUp':
+      return { kind: 'volume', delta: KEY_VOLUME_STEP }
+    case 'ArrowDown':
+      return { kind: 'volume', delta: -KEY_VOLUME_STEP }
+    case 'm':
+      return { kind: 'mute' }
+    case 'f':
+      return { kind: 'fullscreen' }
+    case 's':
+      return { kind: 'subtitles' }
+    case 'n':
+      return { kind: 'next' }
+    case 'Escape':
+      return { kind: 'exit' }
+    default:
+      return null
+  }
+}
+
+/** The part of a focused element the typing test reads. */
+export interface KeyTarget {
+  readonly tagName: string
+  readonly isContentEditable: boolean
+}
+
+const TYPING_TAGS: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
+
+/** Whether the focused element takes text, so a key belongs to it. */
+export function isTypingTarget(target: KeyTarget | null): boolean {
+  if (target === null) return false
+  return target.isContentEditable || TYPING_TAGS.has(target.tagName.toUpperCase())
+}
+
+/** The level after one step, kept inside 0..1 and free of float drift. */
+export function volumeAfterStep(level: number, delta: number): number {
+  return Math.min(1, Math.max(0, Math.round((level + delta) * 100) / 100))
+}
+
+export type VolumeIcon = 'volume-x' | 'volume-1' | 'volume-2'
+
+export function volumeIcon(level: number, muted: boolean): VolumeIcon {
+  if (muted || level <= 0) return 'volume-x'
+  return level < 0.5 ? 'volume-1' : 'volume-2'
+}
+
+/** One row of the keys panel: what it does (a text key) and the keys drawn beside it. */
+export interface PlayerKeyRow {
+  readonly id: string
+  readonly label: string
+  /** A key cap is a glyph, or a text key when the name is a word (`Space`, `Shift`). */
+  readonly caps: readonly PlayerKeyCap[]
+}
+
+export type PlayerKeyCap =
+  | { readonly glyph: string }
+  | { readonly word: 'media.keys.space' | 'media.keys.shift' }
+
+export const PLAYER_KEYS: readonly PlayerKeyRow[] = [
+  { id: 'toggle', label: 'media.keys.toggle', caps: [{ word: 'media.keys.space' }] },
+  { id: 'seek', label: 'media.keys.seek', caps: [{ glyph: '←' }, { glyph: '→' }] },
+  {
+    id: 'seekLong',
+    label: 'media.keys.seekLong',
+    caps: [{ word: 'media.keys.shift' }, { glyph: '←' }, { glyph: '→' }],
+  },
+  { id: 'volume', label: 'media.keys.volume', caps: [{ glyph: '↑' }, { glyph: '↓' }] },
+  { id: 'mute', label: 'media.keys.mute', caps: [{ glyph: 'M' }] },
+  { id: 'fullscreen', label: 'media.keys.fullscreen', caps: [{ glyph: 'F' }] },
+  { id: 'subtitles', label: 'media.keys.subtitles', caps: [{ glyph: 'S' }] },
+  { id: 'next', label: 'media.keys.next', caps: [{ glyph: 'N' }] },
+  { id: 'exit', label: 'media.keys.exit', caps: [{ glyph: 'Esc' }] },
+]

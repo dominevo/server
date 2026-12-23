@@ -87,9 +87,7 @@ describe('a file this device never plays (the stand-in host is an iPhone)', () =
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     act(() => fakeHost.video?.onError?.(new Error('decode')))
     view.again()
-    await view.findByText(
-      'The likely reason: the picture is in a format this phone cannot read.',
-    )
+    await view.findByText('The likely reason: the picture is in a format this phone cannot read.')
     expect(view.getByText('Retry')).toBeTruthy()
   })
 })
@@ -123,7 +121,10 @@ describe('from the beginning', () => {
       'mediaLibrary.getProgress': progress,
     })
     fireEvent.click(await view.findByText('From the beginning'))
-    expect(fakeHost.navCalls).toContainEqual({ method: 'push', args: ['Play', { id: 'm1', at: 0 }] })
+    expect(fakeHost.navCalls).toContainEqual({
+      method: 'push',
+      args: ['Play', { id: 'm1', at: 0 }],
+    })
   })
 
   it('is not offered when there is nothing to resume', async () => {

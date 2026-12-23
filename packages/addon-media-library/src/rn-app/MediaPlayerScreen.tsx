@@ -10,13 +10,7 @@
  */
 import { MediaCannotPlay } from './MediaCannotPlay.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AppState,
-  Platform,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native'
+import { AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Video, {
   type OnAudioTracksData,
   type OnLoadData,
@@ -54,13 +48,19 @@ import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
 import { MediaNextCard } from './MediaNextCard.js'
 import { MediaSkipIntro } from './MediaSkipIntro.js'
 import {
+  PlayerActionButton,
   PlayerActions,
   PlayerTransport,
   SeekHint,
   UnlockLayer,
   VolumeHint,
-  type PlayerAction,
 } from './MediaPlayerControls.js'
+import { playerAction, playerActionRows, type PlayerActionId } from './media-player-actions.js'
+import { volumeAfterStep, type PlayerKeyAction } from './media-player-keys.js'
+import { embeddedTracks, toPlayerTrack } from './media-player-tracks.js'
+import { useDesktopPlayer } from './use-desktop-player.js'
+import { MediaVolumeControl } from './MediaVolumeControl.js'
+import { MediaKeysPanel } from './MediaKeysPanel.js'
 import {
   MediaChaptersSheet,
   MediaSleepSheet,
@@ -92,7 +92,6 @@ import {
   externalSubtitlePath,
   externalTextTrack,
   withExternalTrack,
-  isExternalTrackTitle,
 } from './media-subtitles.js'
 import { useTrickplay } from './use-trickplay.js'
 import {
@@ -125,10 +124,15 @@ import { useMediaT } from './use-media-t.js'
 import type { MediaItemDetail } from './media-model.js'
 import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
 
-/** The controls fade after this long while playing. */
 /** The shortest side from which a screen is a tablet, which keeps its free rotation after the player. */
 const TABLET_MIN_SIDE = 768
+/** A web window at least this wide is a computer: one bottom row, keyboard, full screen. */
+const WIDE_MIN_WIDTH = 720
 
+/** The keys panel sits this far under the top bar. */
+const KEYS_PANEL_TOP = 92
+
+/** The controls fade after this long while playing. */
 export const CONTROLS_HIDE_MS = 3_500
 export interface MediaPlayerScreenProps {
   readonly itemId: string
@@ -190,6 +194,10 @@ export function MediaPlayerScreen({
   const [nextDismissed, setNextDismissed] = useState(false)
   const [sleep, setSleep] = useState<SleepTimer>(SLEEP_OFF)
   const [sleepOpen, setSleepOpen] = useState(false)
+  // A computer's own level: the browser has no device volume to set.
+  const [volume, setVolume] = useState(1)
+  const [muted, setMuted] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
   // Bumped by every touch and pointer move: the controls fade this long after the last one.
   const [activity, setActivity] = useState(0)
   // "Automatic" jumps over the intro once per playback.
@@ -213,6 +221,7 @@ export function MediaPlayerScreen({
   // (the lock is app-wide — the same rule as the camera wall).
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const screenMinSide = Math.min(windowWidth, windowHeight)
+  const wide = Platform.OS === 'web' && windowWidth >= WIDE_MIN_WIDTH
   useEffect(() => {
     if (Platform.OS === 'web') return
     void kitOrientation.unlock()
@@ -506,15 +515,61 @@ export function MediaPlayerScreen({
     nav.back()
   }
 
+  const onKey = (action: PlayerKeyAction): void => {
+    touched()
+    setControls(true)
+    switch (action.kind) {
+      case 'toggle':
+        togglePause()
+        return
+      case 'seek':
+        seekTo(seekTarget(latest.current.positionMs, action.deltaMs, latest.current.durationMs))
+        return
+      case 'volume':
+        setMuted(false)
+        setVolume((level) => volumeAfterStep(level, action.delta))
+        return
+      case 'mute':
+        setMuted((m) => !m)
+        return
+      case 'subtitles':
+        setSubtitleOpen(true)
+        return
+      case 'next':
+        goNext(false)
+        return
+      case 'exit':
+        if (keysOpen) setKeysOpen(false)
+        else close()
+        return
+      case 'fullscreen':
+        return
+    }
+  }
+  const desktop = useDesktopPlayer({
+    enabled: wide,
+    context: {
+      sheetOpen: sheetOpen || speedOpen || subtitleOpen || onlineOpen || chaptersOpen || sleepOpen,
+      locked,
+    },
+    onAction: onKey,
+    onPointer: () => {
+      touched()
+      setControls(true)
+    },
+  })
+
   const gestures = usePlayerGestures({
     enabled: !locked,
-    onSingle: () => setControls((c) => !c),
+    // With a pointer the controls follow its moves, so a click is play / pause.
+    onSingle: wide ? togglePause : () => setControls((c) => !c),
     onSeek: (direction) => {
       haptics.tap()
       seekTo(
         seekTarget(latest.current.positionMs, direction * SEEK_STEP_MS, latest.current.durationMs),
       )
     },
+    onDouble: wide ? desktop.toggleFullscreen : undefined,
   })
 
   // The picture waits for the saved position so the file never starts at 0 first.
@@ -550,7 +605,8 @@ export function MediaPlayerScreen({
 
   const file = detail?.file ?? null
   const verdict = judgePlayability(file, Platform.OS)
-  const loadFailed = item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
+  const loadFailed =
+    item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
   if (loadFailed || failed || !supported || verdict.verdict === 'cannot') {
     const retry = (): void => {
       setFailed(false)
@@ -586,74 +642,47 @@ export function MediaPlayerScreen({
     seekTo(seekTarget(latest.current.positionMs, deltaMs, latest.current.durationMs))
   }
   const sleepLeft = sleepMinutesLeft(sleep, Date.now())
-  const topActions: readonly PlayerAction[] = [
-    {
-      id: 'tracks',
-      icon: 'captions',
-      label: t('media.player.tracks'),
-      onPress: () => setSheetOpen(true),
+  const actionState = {
+    wide,
+    hasChapters: chapters.length > 0,
+    hasNext: nextEpisode !== null,
+    sleeping: sleep.kind !== 'off',
+    pip: wide ? desktop.pipAvailable : pipAvailable(Platform.OS),
+    cast: false,
+    fullscreenAvailable: desktop.fullscreenAvailable,
+    fullscreen: desktop.fullscreen,
+    keysOpen,
+  }
+  const onAction: Readonly<Record<PlayerActionId, () => void>> = {
+    cast: () => undefined,
+    tracks: () => setSheetOpen(true),
+    pip: enterPip,
+    speed: () => setSpeedOpen(true),
+    lock: () => {
+      setControls(false)
+      setLocked(true)
     },
-    ...(pipAvailable(Platform.OS)
-      ? [
-          {
-            id: 'pip',
-            icon: 'picture-in-picture-2',
-            label: t('media.player.pip'),
-            onPress: enterPip,
-          },
-        ]
-      : []),
-  ]
-  const bottomActions: readonly PlayerAction[] = [
-    {
-      id: 'speed',
-      text: speedLabel(speed),
-      label: t('media.player.speed'),
-      onPress: () => setSpeedOpen(true),
-    },
-    {
-      id: 'lock',
-      icon: 'lock',
-      label: t('media.player.lock'),
-      onPress: () => {
-        setControls(false)
-        setLocked(true)
-      },
-    },
-    {
-      id: 'subtitle-style',
-      text: 'Aa',
-      label: t('media.player.subtitleStyle'),
-      onPress: () => setSubtitleOpen(true),
-    },
-    {
-      id: 'sleep',
-      icon: 'moon',
-      label: t('media.player.sleep'),
-      active: sleep.kind !== 'off',
-      onPress: () => setSleepOpen(true),
-    },
-    ...(chapters.length > 0
-      ? [
-          {
-            id: 'chapters',
-            icon: 'list',
-            label: t('media.player.chapters'),
-            onPress: () => setChaptersOpen(true),
-          },
-        ]
-      : []),
-    ...(nextEpisode === null
-      ? []
-      : [
-          {
-            id: 'next',
-            icon: 'skip-forward',
-            label: t('media.player.next'),
-            onPress: () => goNext(false),
-          },
-        ]),
-  ]
+    'subtitle-style': () => setSubtitleOpen(true),
+    sleep: () => setSleepOpen(true),
+    chapters: () => setChaptersOpen(true),
+    next: () => goNext(false),
+    keys: () => setKeysOpen((open) => !open),
+    fullscreen: desktop.toggleFullscreen,
+  }
+  const rows = playerActionRows(actionState)
+  const draw = (id: PlayerActionId) =>
+    playerAction(id, t, actionState, { speed: speedLabel(speed), on: onAction })
+  const topActions = rows.top.map(draw)
+  const bottomActions = rows.bottom.map(draw)
+  const transport = (
+    <PlayerTransport
+      playing={!paused && !ended}
+      onBack={() => skipBy(-SEEK_STEP_MS)}
+      onToggle={togglePause}
+      onForward={() => skipBy(SEEK_STEP_MS)}
+      form={wide ? 'row' : 'centre'}
+    />
+  )
   const subtitle =
     detail === null
       ? ''
@@ -682,6 +711,7 @@ export function MediaPlayerScreen({
           onTextTracks={onTextTracks}
           allowsExternalPlayback
           enterPictureInPictureOnLeave={pipOnLeave(Platform.OS, paused, ended)}
+          {...(wide ? { volume: muted ? 0 : volume, muted } : {})}
           progressUpdateInterval={500}
           onLoad={onLoad}
           onProgress={onProgress}
@@ -734,12 +764,7 @@ export function MediaPlayerScreen({
             actions={topActions}
           />
 
-          <PlayerTransport
-            playing={!paused && !ended}
-            onBack={() => skipBy(-SEEK_STEP_MS)}
-            onToggle={togglePause}
-            onForward={() => skipBy(SEEK_STEP_MS)}
-          />
+          {wide ? <View style={styles.page} pointerEvents="none" /> : transport}
 
           <View
             style={{
@@ -754,7 +779,28 @@ export function MediaPlayerScreen({
               chapters={chapters}
               trickplay={trickplay}
             />
-            <PlayerActions actions={bottomActions} />
+            {wide ? (
+              <PlayerActions
+                actions={bottomActions}
+                leading={
+                  <>
+                    {transport}
+                    {rows.leadingNext ? <PlayerActionButton action={draw('next')} /> : null}
+                    <MediaVolumeControl
+                      level={volume}
+                      muted={muted}
+                      onLevel={(level) => {
+                        setMuted(false)
+                        setVolume(level)
+                      }}
+                      onToggleMute={() => setMuted((m) => !m)}
+                    />
+                  </>
+                }
+              />
+            ) : (
+              <PlayerActions actions={bottomActions} />
+            )}
           </View>
         </View>
       ) : null}
@@ -800,6 +846,15 @@ export function MediaPlayerScreen({
         />
       ) : null}
 
+      {wide && keysOpen && !locked ? (
+        <MediaKeysPanel
+          top={insets.top + KEYS_PANEL_TOP}
+          right={Math.max(insets.right, SPACING['3xl'])}
+          hasNext={nextEpisode !== null}
+          onClose={() => setKeysOpen(false)}
+        />
+      ) : null}
+
       {sheetOpen ? (
         <MediaTrackSheet
           audioTracks={audioTracks}
@@ -819,9 +874,7 @@ export function MediaPlayerScreen({
         <MediaSleepSheet
           choices={sleepChoices(nextEpisode !== null)}
           selected={sleepChoiceOf(sleep)}
-          status={
-            sleepLeft === null ? null : t('media.player.sleepLeft', { count: sleepLeft })
-          }
+          status={sleepLeft === null ? null : t('media.player.sleepLeft', { count: sleepLeft })}
           onPick={(choice) => setSleep(startSleep(choice, Date.now()))}
           onClose={() => setSleepOpen(false)}
         />
@@ -875,32 +928,6 @@ export function MediaPlayerScreen({
 
 const NO_CHAPTERS: NonNullable<MediaItemDetail['chapters']> = []
 const NO_EXTERNAL: NonNullable<MediaItemDetail['externalSubtitles']> = []
-
-/** The file's own text tracks: the one the plugin added for an external subtitle is not among them. */
-function embeddedTracks(
-  tracks: readonly {
-    index: number
-    title?: string
-    language?: string
-    selected?: boolean
-  }[],
-): readonly PlayerTrack[] {
-  return tracks.filter((track) => !isExternalTrackTitle(track.title)).map(toPlayerTrack)
-}
-
-function toPlayerTrack(track: {
-  index: number
-  title?: string
-  language?: string
-  selected?: boolean
-}): PlayerTrack {
-  return {
-    index: track.index,
-    title: track.title,
-    language: track.language,
-    selected: track.selected,
-  }
-}
 
 const styles = StyleSheet.create({
   page: { flex: 1 },

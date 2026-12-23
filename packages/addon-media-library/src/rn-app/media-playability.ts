@@ -105,7 +105,10 @@ export function judgePlayability(file: ProbedFile | null, platform: string): Pla
 }
 
 /** The other kinds of device known to play the file as it is. */
-export function otherPlatformsThatPlay(file: ProbedFile | null, platform: string): readonly string[] {
+export function otherPlatformsThatPlay(
+  file: ProbedFile | null,
+  platform: string,
+): readonly string[] {
   return PLAY_PLATFORMS.filter(
     (other) => other !== platform && judgePlayability(file, other).verdict === 'plays',
   )

@@ -117,13 +117,16 @@ export const StyleSheet = {
   hairlineWidth: 1,
 }
 
+/** The window the specs run in: a phone unless a spec widens it (and puts it back). */
+export const windowSize = { width: 390, height: 844 }
+
 export const useWindowDimensions = (): {
   width: number
   height: number
   scale: number
 } => ({
-  width: 390,
-  height: 844,
+  width: windowSize.width,
+  height: windowSize.height,
   scale: 3,
 })
 export const Dimensions = {

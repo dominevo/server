@@ -43,7 +43,12 @@ export interface FakeHost {
   /** What the hub says about the signed-in user (`auth.me`); the kit's `useKitIsAdmin` reads it. */
   isAdmin: boolean
   /** The props of the last `<Video>` the player rendered, and every source uri it was given. */
-  video: { onError?: (e: unknown) => void } | null
+  video: {
+    onError?: (e: unknown) => void
+    paused?: boolean
+    volume?: number
+    muted?: boolean
+  } | null
   videoSources: string[]
 }
 

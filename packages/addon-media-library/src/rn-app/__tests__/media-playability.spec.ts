@@ -12,7 +12,11 @@ function stream(over: Partial<ProbedStream> & Pick<ProbedStream, 'kind' | 'codec
   return { height: null, ...over }
 }
 
-function file(container: string | null, streams: readonly ProbedStream[], probed = true): ProbedFile {
+function file(
+  container: string | null,
+  streams: readonly ProbedStream[],
+  probed = true,
+): ProbedFile {
   return { container, probed, streams }
 }
 
@@ -93,7 +97,9 @@ describe('deviceKind — the word the message uses for this device', () => {
 describe('resolutionLabel — the plain badge', () => {
   it('reads the picture height as a resolution, 4K from 2160', () => {
     expect(resolutionLabel(H264_AAC_MP4)).toBe('1080p')
-    expect(resolutionLabel(file('mp4', [stream({ kind: 'video', codec: 'hevc', height: 2160 })]))).toBe('4K')
+    expect(
+      resolutionLabel(file('mp4', [stream({ kind: 'video', codec: 'hevc', height: 2160 })])),
+    ).toBe('4K')
   })
   it('is absent when the height is unknown', () => {
     expect(resolutionLabel(null)).toBeNull()

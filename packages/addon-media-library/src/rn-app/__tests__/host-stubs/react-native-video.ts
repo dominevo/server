@@ -12,6 +12,9 @@ export enum SelectedTrackType {
 const Video = (p: {
   readonly source?: { readonly uri?: string }
   readonly onError?: (e: unknown) => void
+  readonly paused?: boolean
+  readonly volume?: number
+  readonly muted?: boolean
 }): null => {
   fakeHost.video = p
   if (p.source?.uri !== undefined && fakeHost.videoSources.at(-1) !== p.source.uri)

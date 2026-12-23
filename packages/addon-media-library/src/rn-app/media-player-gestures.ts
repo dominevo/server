@@ -26,6 +26,11 @@ export interface TapResolverOptions {
   readonly onSingle: () => void
   /** A double tap (or a tap that continues one) on the left (-1) or right (+1) third. */
   readonly onSeek: (direction: SeekDirection) => void
+  /**
+   * A pointer (a computer): two taps anywhere are one double, and no tap seeks. Absent on a touch
+   * screen, where a double tap on a side third seeks.
+   */
+  readonly onDouble?: () => void
   readonly windowMs?: number
 }
 
@@ -43,6 +48,7 @@ export interface TapResolver {
 export function createTapResolver({
   onSingle,
   onSeek,
+  onDouble,
   windowMs = DOUBLE_TAP_MS,
 }: TapResolverOptions): TapResolver {
   let pending: ReturnType<typeof setTimeout> | null = null
@@ -70,6 +76,18 @@ export function createTapResolver({
 
   return {
     tap: (x, width) => {
+      if (onDouble !== undefined) {
+        if (pending !== null) {
+          clearPending()
+          onDouble()
+          return
+        }
+        pending = setTimeout(() => {
+          pending = null
+          onSingle()
+        }, windowMs)
+        return
+      }
       const zone = tapZone(x, width)
       if (zone !== 'centre' && (streakZone === zone || pendingZone === zone)) {
         seek(zone)

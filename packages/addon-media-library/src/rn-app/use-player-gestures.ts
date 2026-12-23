@@ -24,6 +24,8 @@ export interface PlayerGesturesOptions {
   readonly enabled: boolean
   readonly onSingle: () => void
   readonly onSeek: (direction: SeekDirection) => void
+  /** With a pointer: a double click (then no tap seeks). */
+  readonly onDouble?: (() => void) | undefined
 }
 
 export interface PlayerGestures {
@@ -42,9 +44,11 @@ export function usePlayerGestures({
   enabled,
   onSingle,
   onSeek,
+  onDouble,
 }: PlayerGesturesOptions): PlayerGestures {
-  const latest = useRef({ enabled, onSingle, onSeek })
-  latest.current = { enabled, onSingle, onSeek }
+  const latest = useRef({ enabled, onSingle, onSeek, onDouble })
+  latest.current = { enabled, onSingle, onSeek, onDouble }
+  const pointer = onDouble !== undefined
   const size = useRef({ width: 0, height: 0 })
   const [volume, setVolume] = useState<number | null>(null)
   const [seekHint, setSeekHint] = useState<PlayerGestures['seekHint']>(null)
@@ -58,8 +62,9 @@ export function usePlayerGestures({
           setSeekHint({ direction, at: Date.now() })
           latest.current.onSeek(direction)
         },
+        ...(pointer ? { onDouble: () => latest.current.onDouble?.() } : {}),
       }),
-    [],
+    [pointer],
   )
   useEffect(
     () => () => {

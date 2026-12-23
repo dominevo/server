@@ -63,10 +63,7 @@ export interface PlayerActionsProps {
 /** The bottom row of the player. */
 export function PlayerActions({ actions, leading }: PlayerActionsProps): React.JSX.Element {
   return (
-    <View
-      style={leading === undefined ? styles.row : styles.wideRow}
-      testID="media-player-actions"
-    >
+    <View style={leading === undefined ? styles.row : styles.wideRow} testID="media-player-actions">
       {leading === undefined ? null : <View style={styles.group}>{leading}</View>}
       <View style={leading === undefined ? styles.row : styles.group}>
         {actions.map((action) => (
