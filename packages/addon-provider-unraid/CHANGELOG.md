@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notifications section of an Unraid server whose API lacks warnings and alerts reads again: the query sent after dropping a field it lacks no longer carries an unused fragment the server refused.
+
 ## [0.1.6] - 2026-12-11
 
 ### Changed

@@ -43,6 +43,14 @@ function serverLacking(missing: readonly string[], status = 400): FakeServer {
       }))
       return Response.json({ errors }, { status })
     }
+    // A real server validates the whole document: a fragment nothing spreads is refused.
+    const unused = [...query.matchAll(/fragment\s+(\w+)\s+on/g)]
+      .map((m) => m[1])
+      .filter((name) => name !== undefined && !new RegExp(`\\.\\.\\.\\s*${name}\\b`).test(query))
+    if (unused.length > 0) {
+      const errors = unused.map((name) => ({ message: `Fragment "${name}" is never used.` }))
+      return Response.json({ errors }, { status })
+    }
     const data = /UpsList/.test(query)
       ? {
           upsDevices: [
@@ -105,6 +113,15 @@ describe('stripFieldFromQuery', () => {
   })
   it('refuses a name that occurs more than once', () => {
     expect(stripFieldFromQuery('{ a { x } b { x } }', 'x')).toBeNull()
+  })
+  it('drops the fragment definition the removed field was the only user of', () => {
+    const query = 'query Q { n { id w { ...F } y { ...G } } } fragment F on T { a b } fragment G on T { c }'
+    expect(stripFieldFromQuery(query, 'w')).not.toMatch(/fragment F/)
+    expect(stripFieldFromQuery(query, 'w')).toMatch(/fragment G/)
+  })
+  it('keeps a fragment another selection still spreads', () => {
+    const query = 'query Q { n { id w { ...F } x { ...F } } } fragment F on T { a b }'
+    expect(stripFieldFromQuery(query, 'w')).toMatch(/fragment F on T/)
   })
   it('refuses a removal that would leave an empty selection', () => {
     expect(stripFieldFromQuery('{ a { x } b }', 'x')).toBeNull()

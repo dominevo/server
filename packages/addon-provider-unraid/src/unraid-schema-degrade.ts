@@ -61,6 +61,32 @@ function emptySelections(query: string): number {
 }
 
 /**
+ * Drop the fragment definitions nothing spreads any more. A server validates the whole
+ * document and refuses one (`Fragment "X" is never used.`), so a field removed from the
+ * query must take the fragment only it used along. Repeats: dropping one can orphan another.
+ */
+function dropUnusedFragments(query: string): string {
+  let current = query
+  for (;;) {
+    let next = current
+    for (const match of current.matchAll(/fragment\s+(\w+)\s+on\s+\w+\s*\{/g)) {
+      const name = match[1]
+      if (name === undefined) continue
+      const open = match.index + match[0].length - 1
+      const close = closingBrace(current, open)
+      if (close === -1) continue
+      const rest = `${current.slice(0, match.index)}${current.slice(close + 1)}`
+      if (!new RegExp(`\\.\\.\\.\\s*${name}(?![\\w])`).test(rest)) {
+        next = rest
+        break
+      }
+    }
+    if (next === current) return current
+    current = next
+  }
+}
+
+/**
  * Remove the one selection of `field` (with its arguments and sub-selection) from a query.
  * `null` is a refusal: the name occurs more than once (it may belong to another type) or
  * removing it would leave an empty selection, so the caller passes the error through.
@@ -89,7 +115,7 @@ export function stripFieldFromQuery(query: string, field: string): string | null
     end += 1
   }
   const out = `${query.slice(0, start)}${query.slice(end)}`
-  return emptySelections(out) > emptySelections(query) ? null : out
+  return emptySelections(out) > emptySelections(query) ? null : dropUnusedFragments(out)
 }
 
 interface GraphqlBody {
