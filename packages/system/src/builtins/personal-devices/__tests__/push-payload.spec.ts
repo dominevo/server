@@ -8,6 +8,7 @@ import {
   RELAY_PAYLOAD_BUDGET_BYTES,
   buildRelayPush,
   shrinkingPlaintexts,
+  shrinkingSteps,
 } from '../push/push-payload.js'
 import { openEnvelope, phoneKey } from './push-test-support.js'
 
@@ -700,30 +701,78 @@ describe('the open target in the sealed payload (planning#1441)', () => {
     expect(openEnvelope(without.payload.e, key.privateKey)).not.toHaveProperty('open')
   })
 
-  it('counts the open field against the relay budget', async () => {
-    // The longest body that still fits whole without `open`: the same push with `open` must trim.
-    const trimmedAt = async (length: number, withOpen: boolean): Promise<boolean> =>
-      (await send(notification({ body: 'b'.repeat(length), ...(withOpen ? { open } : {}) })))
-        .trimmed
-    let low = 100
-    let high = 3800
+  it('gives open up first: the same push minus open, nothing visible lost', async () => {
+    const typed = { hub: 'https://hub.example.test', k: 'key-1' }
+    const base = (clickUrl: string, withOpen: boolean): CanonicalNotification =>
+      notification({
+        body: 'b'.repeat(900),
+        clickUrl,
+        attachments: [{ mediaType: 'image', url: 'https://hub.test/snap.jpg' }],
+        actions: [
+          { id: 'a', label: 'One', url: 'https://hub.test/a/grant-a?exp=1&sig=s' },
+          { id: 'b', label: 'Two', url: 'https://hub.test/b/grant-b?exp=1&sig=s' },
+          {
+            id: 's',
+            label: 'Snooze',
+            url: 'https://hub.test/s/grant-s',
+            typed: { t: 'SNOOZE', v: 30 },
+          },
+        ],
+        ...(withOpen ? { open } : {}),
+      })
+    const build = (n: CanonicalNotification) =>
+      buildRelayPush({
+        notification: n,
+        publicKeyJwk: key.jwk,
+        keyFingerprint: 'fp',
+        threadId: 'device-7',
+        typed,
+      })
+    // The longest tap url that still fits whole without open.
+    let low = 1
+    let high = 3000
     while (high - low > 1) {
       const mid = Math.floor((low + high) / 2)
-      if (await trimmedAt(mid, false)) high = mid
-      else low = mid
+      const fits = !(await build(base(`https://hub.example.test/${'p'.repeat(mid)}`, false)))
+        .trimmed
+      if (fits) low = mid
+      else high = mid
     }
-    expect(await trimmedAt(low, false)).toBe(false)
-    expect(await trimmedAt(low, true)).toBe(true)
+    const url = `https://hub.example.test/${'p'.repeat(low)}`
+    const without = await build(base(url, false))
+    const withOpen = await build(base(url, true))
+    expect(without.trimmed).toBe(false)
+    expect(withOpen.trimmed).toBe(false)
+    expect(withOpen.step.name).toBe('no-open')
+    expect(withOpen.cutMedia).toEqual([])
+    expect(withOpen.fallback).toEqual({ parked: false, reason: 'not-trimmed' })
+    const sealed = openEnvelope(withOpen.payload.e, key.privateKey)
+    expect(sealed).not.toHaveProperty('open')
+    expect(sealed).not.toHaveProperty('more')
+    const { sentAt: _a, ...sealedRest } = sealed
+    const { sentAt: _b, ...plainRest } = openEnvelope(without.payload.e, key.privateKey)
+    expect(sealedRest).toEqual(plainRest)
   })
 
-  it('gives the open field up with the tap url, before the body is cut past 200 chars', () => {
-    const steps = shrinkingPlaintexts(
-      notification({ body: 'x'.repeat(900), clickUrl: 'https://example.test/t', open }),
+  it('orders the steps full, no-open, then the media cuts; only the full step carries open', () => {
+    const steps = shrinkingSteps(
+      notification({
+        clickUrl: 'https://example.test/t',
+        open,
+        attachments: [
+          { mediaType: 'image', url: 'https://hub.test/a.jpg' },
+          { mediaType: 'video', url: 'https://hub.test/b.mp4' },
+        ],
+      }),
     )
-    expect(steps[0]).toHaveProperty('open')
-    expect(steps.at(-1)).not.toHaveProperty('open')
-    const lastWithTap = steps.findLastIndex((plain) => 'tap' in plain)
-    const lastWithOpen = steps.findLastIndex((plain) => 'open' in plain)
-    expect(lastWithOpen).toBe(lastWithTap)
+    expect(steps.slice(0, 4).map((entry) => entry.name)).toEqual([
+      'full',
+      'no-open',
+      'media-kept-1',
+      'media-kept-0',
+    ])
+    expect(steps.filter((entry) => 'open' in entry.plain).map((entry) => entry.name)).toEqual([
+      'full',
+    ])
   })
 })

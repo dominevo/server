@@ -140,7 +140,7 @@ interface PlainPayload {
   readonly asleep?: boolean
   readonly deviceId?: number
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
-  /** Where the phone's open button goes (planning#1441); shed with the tap, see `shrinkingSteps`. */
+  /** Where the phone's open button goes (planning#1441); the first thing given up, see `shrinkingSteps`. */
   readonly open?: NotificationOpen
   readonly act?: readonly (PlainAction | TypedPlainAction)[]
   /** The hub a typed action posts to, sealed with `k`. */
@@ -314,6 +314,8 @@ export interface ShrinkStep {
   readonly name: string
   readonly dropped: readonly string[]
   readonly plain: PlainPayload
+  /** Costs the phone nothing it shows: the push is not "trimmed" and no `more` pointer rides on it. */
+  readonly lossless?: boolean
 }
 
 export function shrinkingSteps(
@@ -343,6 +345,8 @@ export function shrinkingSteps(
     att: readonly string[]
     act: readonly (PlainAction | TypedPlainAction)[]
     tap: boolean
+    /** The open target rides on the full push only; every later step has given it up. */
+    open?: boolean
     /** The name, icon and colour go before the id does: the id is what files the push under its face. */
     faceLook?: boolean
     /** `sentAt`, `ttl`, `kind`, `asleep`, `deviceId`: given up before the media list is. */
@@ -376,7 +380,7 @@ export function shrinkingSteps(
     // `h` and `k` ride with the typed entries only, so a step that sheds them sheds both.
     ...(typed !== undefined && parts.act.some(isTypedEntry) ? { h: typed.hub, k: typed.k } : {}),
     ...(parts.tap && tap !== undefined ? { tap } : {}),
-    ...(parts.tap && notification.open !== undefined ? { open: notification.open } : {}),
+    ...(parts.open === true && notification.open !== undefined ? { open: notification.open } : {}),
   })
   const body = notification.body
   const mediaCount = att.filter((item) => !isLiveEntry(item)).length
@@ -393,9 +397,20 @@ export function shrinkingSteps(
       step(
         cut === 0 ? 'full' : `media-kept-${keep}`,
         cut === 0 ? [] : [`media x${cut}`],
-        make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
+        make({ body, att: keepFirstMedia(att, keep), act, tap: true, open: cut === 0 }),
       ),
     )
+    // The open target is a convenience: it is given up whole, before any visible content.
+    if (cut === 0 && notification.open !== undefined) {
+      steps.push({
+        ...step(
+          'no-open',
+          ['open target'],
+          make({ body, att: keepFirstMedia(att, keep), act, tap: true }),
+        ),
+        lossless: true,
+      })
+    }
   }
   const noAtt = ['all attachments']
   steps.push(
@@ -489,7 +504,9 @@ export function shrinkingSteps(
   return more === undefined
     ? steps
     : steps.map((entry, index) =>
-        index === 0 ? entry : { ...entry, plain: { ...entry.plain, more } },
+        index === 0 || entry.lossless === true
+          ? entry
+          : { ...entry, plain: { ...entry.plain, more } },
       )
 }
 
@@ -622,7 +639,10 @@ export async function buildRelayPush(input: {
     const payload: RelayPayload = { aps, e, n, f: input.keyFingerprint }
     if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_PAYLOAD_BUDGET_BYTES) continue
     let fallback: MoreFallback = { parked: false, reason: 'not-trimmed' }
-    if (index > 0) {
+    const lossless = shrink.lossless === true
+    // A step that only gave up `open` is the full push still: nothing to fall back from.
+    const trimmed = index > 0 && !lossless
+    if (trimmed) {
       if (input.more === undefined || path === undefined || fullSealed === undefined) {
         fallback = { parked: false, reason: 'no-store' }
       } else {
@@ -641,9 +661,12 @@ export async function buildRelayPush(input: {
       priority: notification.priority <= 2 ? 5 : 10,
       expiration,
       ...(collapseId === undefined ? {} : { collapseId }),
-      trimmed: index > 0,
+      trimmed,
       step: { name: shrink.name, dropped: shrink.dropped },
-      cutMedia: cutMediaOf(notification, index),
+      cutMedia: cutMediaOf(
+        notification,
+        index - steps.slice(0, index + 1).filter((entry) => entry.lossless === true).length,
+      ),
     }
   }
   throw new PayloadTooLargeError()
