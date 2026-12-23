@@ -85,6 +85,9 @@ const REFINED: ReadonlySet<string> = new Set([
   'notification-own-history.markOwnRead',
   // Exactly one of id / ref names the entry (a refine); the seed names neither.
   'notification-own-history.getOwnEntry',
+  // A language tag is a pattern (`it`, `de-AT`); an empty string does not pass it.
+  'ai-assist.generate',
+  'ai-assist.translate',
 ])
 
 interface AuditResult {

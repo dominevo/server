@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1910 of 1926 methods.
+ * Coverage: 1917 of 1933 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -77,6 +77,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "adminUi.getVersion": "The version of the admin UI build served by the hub.",
   "aiActions.listActions": "List the AI draft actions the providers offer, each with its availability.",
   "aiActions.runAction": "Run one action on a description and return a draft of the entity. Saves nothing.",
+  "aiAssist.cancel": "Stop the caller's own run. Never throws; an id that is not theirs changes nothing.",
+  "aiAssist.generate": "Text in, text or a validated value out, on the profile chosen for people.",
+  "aiAssist.getAvailability": "What the hub offers this person, read before any text is sent: no input, so none can travel. A person without the feature reads hub-not-permitted here, as a value.",
+  "aiAssist.getPeopleUsage": "Calls and tokens per person, day and app.",
+  "aiAssist.getPolicy": "The policy and what it amounts to right now.",
+  "aiAssist.setPolicy": "Replace the policy: the profile people are served with, the online-service switch, the bounds.",
+  "aiAssist.translate": "A batch of texts from one language to another: every text or none.",
   "airQualitySensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "alarmPanel.arm": "Arm the alarm panel in the given mode, with a PIN code when it needs one.",
   "alarmPanel.disarm": "Disarm the alarm panel, with a PIN code when it needs one.",

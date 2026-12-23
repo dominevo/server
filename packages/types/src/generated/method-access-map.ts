@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1926 method paths across 257 capabilities.
+ * Coverage: 1933 method paths across 258 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -92,6 +92,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'adminUi.getVersion': { capName: "admin-ui", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'aiActions.listActions': { capName: "ai-actions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'aiActions.runAction': { capName: "ai-actions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'aiAssist.cancel': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist" } as const,
+  'aiAssist.generate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist" } as const,
+  'aiAssist.getAvailability': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'aiAssist.getPeopleUsage': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'aiAssist.getPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'aiAssist.setPolicy': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'aiAssist.translate': { capName: "ai-assist", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "ai.assist" } as const,
   'airQualitySensor.getStatus': { capName: "air-quality-sensor", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'alarmPanel.arm': { capName: "alarm-panel", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'alarmPanel.disarm': { capName: "alarm-panel", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
@@ -1967,6 +1974,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "address-role-source",
   "admin-ui",
   "ai-actions",
+  "ai-assist",
   "air-quality-sensor",
   "alarm-panel",
   "alerts",
@@ -2347,6 +2355,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "address-role-source",
   "admin-ui",
   "ai-actions",
+  "ai-assist",
   "alerts",
   "app-source",
   "apps",
