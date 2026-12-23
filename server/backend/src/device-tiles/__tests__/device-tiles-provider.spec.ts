@@ -1987,6 +1987,34 @@ describe('whose tile choice a read or a run applies', () => {
     expect(from(w, 'resolveControlCall')).toEqual([AC])
   })
 
+  it('the designs follow the choiceFrom of the tile: the read, and a version that moves with the container choice', async () => {
+    const w = world({ containers: true })
+    const version = async (choiceFrom?: number): Promise<string> => {
+      const r = await w.provider.getDeviceDesigns({
+        deviceIds: [AC_CLIMATE],
+        ...(choiceFrom === undefined ? {} : { choiceFrom: { [String(AC_CLIMATE)]: choiceFrom } }),
+        caller: CALLER,
+      })
+      const [entry] = r.designs
+      if (entry === undefined) throw new Error('expected a design')
+      return entry.designVersion
+    }
+    const own = await version()
+    const drawnFromContainer = await version(AC)
+    expect(from(w, 'getDetail')).toEqual([undefined, AC])
+    // Nothing stored yet: the same design, the same version.
+    expect(drawnFromContainer).toBe(own)
+    await w.provider.setTileChoice({
+      deviceId: AC,
+      choice: { primaryValue: 'measurement:power' },
+      caller: CALLER,
+    })
+    expect(await version(AC)).not.toBe(drawnFromContainer)
+    expect(await version()).toBe(own)
+    // A container the caller cannot see is not honoured.
+    expect(await version(OWNED_BY_OTHER)).toBe(own)
+  })
+
   it('the same device asked with no choiceFrom keeps its own, and a container the caller cannot see is not honoured', async () => {
     const w = world({ containers: true })
     await w.provider.getDetail({ deviceId: AC_CLIMATE, caller: CALLER })

@@ -323,11 +323,14 @@ export const deviceTilesCapability = {
      * with the commands and controls its buttons bind. Same visibility and view-only rules as
      * `getDetail`: a device the caller may not see is `unavailable`, one whose read failed is `failed`, one it may see but not act on is
      * drawn with no actions. `known` maps a device id to the `designVersion` the client holds.
+     * `choiceFrom` maps a device id to the `choiceFrom` of the tile it is drawn beside (a tile that
+     * stands in for a container): the design, its version and the commands follow that container's choice.
      */
     getDeviceDesigns: method(
       z.object({
         deviceIds: z.array(DeviceIdSchema).min(1).max(DEVICE_DESIGNS_BATCH_MAX),
         known: z.record(z.string(), z.string().max(64)).optional(),
+        choiceFrom: z.record(z.string(), DeviceIdSchema).optional(),
         locale: localeField,
       }),
       DeviceDesignsResultSchema,

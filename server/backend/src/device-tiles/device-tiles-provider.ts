@@ -644,7 +644,19 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           return
         }
         try {
-          let detail = await hero().getDetail({ deviceId, locale: lang, caller: input.caller })
+          const choiceFrom = choiceOwnerOf(
+            subject,
+            userId,
+            deviceId,
+            input.choiceFrom?.[String(deviceId)],
+          )
+          const own = choiceFrom === undefined ? {} : { choiceFrom }
+          let detail = await hero().getDetail({
+            deviceId,
+            ...own,
+            locale: lang,
+            caller: input.caller,
+          })
           let canActuate = true
           if (detail === null) {
             unavailable.push(deviceId)
@@ -654,12 +666,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             deviceId,
             ref: { kind: 'device', deviceId },
             authority: deviceId,
+            ...own,
           }
           const denied = await deniedDevices([item], [detail.tile], subject, lang)
           if (denied.has(deviceId)) {
             canActuate = false
             detail = await hero().getDetail({
               deviceId,
+              ...own,
               canActuate: false,
               locale: lang,
               caller: input.caller,
@@ -684,9 +698,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           })
           // The design is state-free, so this hash moves only with the structure, the words and the
           // commands of THIS device, never with a value, a selection or which way the primary flips.
-          // The operator's tile choice is part of it: a widget installed before the choice must redraw.
+          // The operator's tile choice that was APPLIED (the container's, when the tile stands in for
+          // one) is part of it: a widget installed before the choice must redraw.
           // Only a STORED choice joins the hash: a device without one keeps the version it always had.
-          const storedChoice = await storedChoiceOf(deviceId)
+          const storedChoice = await storedChoiceOf(choiceFrom ?? deviceId)
           const designVersion = createHash('sha1')
             .update(
               JSON.stringify(
