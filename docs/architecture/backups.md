@@ -155,12 +155,19 @@ stalled build is aborted, its partial file removed, and the `BackupStalledError`
 names the entries the pack has open at that moment (bounded, with their type),
 not a guessed culprit.
 
-A SCHEDULED run that fails, or lands on only some of its destinations, raises one
-alert through the `alerts` cap (`scheduled-backup-alerts.ts`): keyed by schedule
-so the next failure replaces it, it carries the schedule label, a short reason,
-the destinations that refused and the last good backup; the next clean run closes
-it. A failing alert is logged and never changes the backup outcome. Alert texts
-are English, like every other producer's (alerts have no localisation path).
+A SCHEDULED run that fails, or lands on only some of its destinations, raises
+one alert through the `alerts` cap (`scheduled-backup-alerts.ts`), keyed by
+schedule so the next failure replaces it. The text is a plain reason per kind
+(stalled, no destination reached, other) or the display names of the
+destinations that refused, plus the last good backup; the raw error (it can hold
+a host, a share path or an account) stays in the log and on the schedule's
+`lastError`. A partial landing stamps `lastSuccessAt` (an archive exists) and
+never writes `lastError`. Every clean run closes the schedule's alert if one is
+open, whatever the process remembers. A cancelled run is logged as cancelled and
+neither stamps, raises nor closes; a run skipped for having nothing to carry
+claims no success either, so an open alert stays open. A failing alert is logged
+and never changes the backup outcome. Alert texts are English, like every other
+producer's (alerts have no localisation path).
 
 ## Restore
 

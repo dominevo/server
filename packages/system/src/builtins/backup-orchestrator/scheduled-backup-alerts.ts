@@ -13,37 +13,43 @@
 
 import type { Alert } from '@dominevo/types'
 
-/** What one finished scheduled run looked like, as far as an operator cares. */
+/**
+ * Why a whole run failed, as a KIND. The raw error (a host, a share path, an
+ * account) stays in the log and on the schedule; the alert never carries it.
+ */
+export type ScheduledBackupFailureKind = 'stalled' | 'no-destination' | 'other'
+
+const FAILURE_TEXT: Readonly<Record<ScheduledBackupFailureKind, string>> = {
+  stalled: 'The archive build stopped making progress and was aborted.',
+  'no-destination': 'No destination accepted the archive.',
+  other: 'The run failed; the hub log has the details.',
+}
+
+/**
+ * What one finished scheduled run looked like. A cancelled or skipped run is
+ * never reported here: it neither raises nor closes anything.
+ */
 export interface ScheduledBackupOutcome {
   readonly scheduleId: string
   readonly label: string
-  /** The whole run failed (nothing landed anywhere): why, as the error holds it. */
-  readonly error?: string
-  /** Destinations that refused while at least one other accepted the archive. */
-  readonly failedDestinationIds: readonly string[]
+  /** The whole run failed (nothing landed anywhere). */
+  readonly failure?: ScheduledBackupFailureKind
+  /** Destinations that refused while at least one other accepted the archive, by display name. */
+  readonly failedDestinations: readonly string[]
   /** When the last GOOD backup of this schedule finished (ms-epoch), before this run. */
   readonly lastGoodAt?: number
-  /** The schedule carried a `lastError` into this run: an alert may still be open. */
-  readonly hadFailure: boolean
 }
 
 export interface ScheduledBackupAlertsIo {
   raise(alert: Alert): Promise<void>
+  /** Close the schedule's alert if one is open; a no-op otherwise. */
   clear(alertId: string): Promise<void>
   log(message: string, options: { meta: Record<string, unknown> }): void
   now(): number
 }
 
-/** Longest error text an alert carries; the full text stays in the log and the schedule. */
-const REASON_MAX_CHARS = 240
-
 export const scheduledBackupAlertId = (scheduleId: string): string =>
   `backup-schedule-failed:${scheduleId}`
-
-function shortReason(error: string): string {
-  const oneLine = error.replace(/\s+/g, ' ').trim()
-  return oneLine.length <= REASON_MAX_CHARS ? oneLine : `${oneLine.slice(0, REASON_MAX_CHARS)}…`
-}
 
 function lastGoodText(lastGoodAt: number | undefined): string {
   return lastGoodAt === undefined
@@ -52,21 +58,18 @@ function lastGoodText(lastGoodAt: number | undefined): string {
 }
 
 export class ScheduledBackupAlerts {
-  private readonly raised = new Set<string>()
-
   constructor(private readonly io: ScheduledBackupAlertsIo) {}
 
+  /**
+   * A clean run closes the schedule's alert whatever this process remembers
+   * (a restart, or a partial run that left no `lastError`, must not strand it).
+   */
   async report(outcome: ScheduledBackupOutcome): Promise<void> {
     const id = scheduledBackupAlertId(outcome.scheduleId)
-    const failed = outcome.error !== undefined || outcome.failedDestinationIds.length > 0
+    const failed = outcome.failure !== undefined || outcome.failedDestinations.length > 0
     try {
-      if (failed) {
-        await this.io.raise(this.build(id, outcome))
-        this.raised.add(outcome.scheduleId)
-      } else if (this.raised.has(outcome.scheduleId) || outcome.hadFailure) {
-        await this.io.clear(id)
-        this.raised.delete(outcome.scheduleId)
-      }
+      if (failed) await this.io.raise(this.build(id, outcome))
+      else await this.io.clear(id)
     } catch (err) {
       this.io.log('scheduled backup: the alert could not be updated', {
         meta: {
@@ -80,10 +83,11 @@ export class ScheduledBackupAlerts {
 
   private build(id: string, outcome: ScheduledBackupOutcome): Alert {
     const now = this.io.now()
-    const partial = outcome.error === undefined
+    const names = outcome.failedDestinations.join(', ')
+    const partial = outcome.failure === undefined
     const reason = partial
-      ? `Destinations that refused the archive: ${outcome.failedDestinationIds.join(', ')}.`
-      : `Reason: ${shortReason(outcome.error ?? '')}`
+      ? `Destinations that refused the archive: ${names}.`
+      : FAILURE_TEXT[outcome.failure ?? 'other']
     return {
       id,
       category: 'backup',
@@ -99,7 +103,6 @@ export class ScheduledBackupAlerts {
       source: { type: 'backup-schedule', id: outcome.scheduleId },
       metadata: {
         scheduleId: outcome.scheduleId,
-        failedDestinationIds: [...outcome.failedDestinationIds],
         ...(outcome.lastGoodAt !== undefined ? { lastGoodAt: outcome.lastGoodAt } : {}),
       },
     }

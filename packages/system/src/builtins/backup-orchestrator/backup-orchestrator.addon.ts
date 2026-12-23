@@ -53,6 +53,7 @@ import {
   type ArchiveManifest,
   BackupCancelledError,
   BackupSnapshotRefusedError,
+  BackupStalledError,
   DEFAULT_BACKUP_DATABASES,
   type DatabaseOwner,
   SystemBackupService,
@@ -103,7 +104,10 @@ import {
 import { precheckRestoreKey, prepareRestoreArchive } from './restore-archive.js'
 import { type BackupSchedule, BackupScheduleService } from './schedule-store.js'
 import { measureDirectoryFootprint, resolveStagingDir, sweepStagingDir } from './staging-paths.js'
-import { ScheduledBackupAlerts } from './scheduled-backup-alerts.js'
+import {
+  ScheduledBackupAlerts,
+  type ScheduledBackupFailureKind,
+} from './scheduled-backup-alerts.js'
 import { selectBackupTargets } from './write-targets.js'
 
 /**
@@ -348,6 +352,9 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
       await this.ctx.api.alerts.emit.mutate(alert)
     },
     clear: async (alertId) => {
+      // Only an open alert is closed: updating an id nothing raised would write a stub record.
+      const open = await this.ctx.api.alerts.list.query({})
+      if (!open.some((a) => a.id === alertId && a.status === 'active')) return
       await this.ctx.api.alerts.update.mutate({
         alertId,
         patch: { status: 'completed', updatedAt: Date.now() },
@@ -1767,6 +1774,13 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
    * built, no outcome stamped. An owner that cannot answer never skips: the
    * run goes ahead and fails — or succeeds — in the open.
    */
+  /** Display names of backup destinations, falling back to the id; never throws. */
+  private async destinationNames(ids: readonly string[]): Promise<readonly string[]> {
+    if (ids.length === 0) return []
+    const names = new Map((await this.fetchBackupLocations()).map((l) => [l.id, l.displayName]))
+    return ids.map((id) => names.get(id) ?? id)
+  }
+
   private async nothingToCarry(schedule: BackupSchedule): Promise<boolean> {
     const requested = databasesOfSchedule(schedule)
     if (!requested.some((id) => id !== 'settings')) return false
@@ -1817,13 +1831,20 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
    *
    *   - archive landed somewhere → `lastSuccessAt`, `lastError` cleared;
    *   - the run threw, or landed nowhere → `lastError`, no success stamp;
+   *   - the run was cancelled → logged as cancelled, nothing stamped, no alert
+   *     raised or closed (nothing was backed up, and nothing failed);
    *   - the stamp could not be written → logged, named, not swallowed.
+   *
+   * A run that landed on only SOME destinations stamps success (an archive
+   * exists) and raises the partial alert; it never writes `lastError`.
    */
   private async runScheduledBackup(schedule: BackupSchedule, firedAt: number): Promise<void> {
     const destinationIds = [...schedule.locationIds]
     if (await this.nothingToCarry(schedule)) return
     let failure: string | undefined
+    let failureKind: ScheduledBackupFailureKind = 'other'
     let refused: readonly string[] = []
+    let cancelled = false
     try {
       const result = await this.triggerBackup({
         destinations: destinationIds,
@@ -1834,8 +1855,10 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
         retentionCount: schedule.retentionCount,
         ...(schedule.databases ? { databases: [...schedule.databases] } : {}),
       })
+      cancelled = result.cancelled
       if (result.entries.length === 0 && !result.cancelled) {
         failure = `no destination accepted the archive (${destinationIds.join(', ')})`
+        failureKind = 'no-destination'
       }
       // Some destinations refused while another accepted: the run is "succeeded"
       // on the queue, but the operator must still hear about the ones that did not.
@@ -1844,6 +1867,15 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
       }
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err)
+      failureKind = err instanceof BackupStalledError ? 'stalled' : 'other'
+    }
+    if (cancelled) {
+      // Nothing was backed up and nothing failed: no success stamp, no alert raised
+      // or closed, the schedule's last outcome stays as it was.
+      this.ctx.logger.info('Scheduled backup cancelled', {
+        meta: { scheduleId: schedule.id, label: schedule.label, destinationIds },
+      })
+      return
     }
     if (failure === undefined) {
       this.ctx.logger.info('Scheduled backup completed', {
@@ -1867,10 +1899,9 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     await this.scheduledAlerts.report({
       scheduleId: schedule.id,
       label: schedule.label,
-      ...(failure !== undefined ? { error: failure } : {}),
-      failedDestinationIds: failure === undefined ? refused : [],
+      ...(failure !== undefined ? { failure: failureKind } : {}),
+      failedDestinations: failure === undefined ? await this.destinationNames(refused) : [],
       ...(schedule.lastSuccessAt !== undefined ? { lastGoodAt: schedule.lastSuccessAt } : {}),
-      hadFailure: schedule.lastError !== undefined,
     })
     if (!this.schedules) return
     const { lastError: _cleared, ...carried } = schedule

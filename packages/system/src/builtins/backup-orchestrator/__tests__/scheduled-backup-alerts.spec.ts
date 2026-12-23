@@ -28,16 +28,15 @@ function harness(options?: { failRaise?: boolean; failClear?: boolean }) {
 const base: ScheduledBackupOutcome = {
   scheduleId: 's1',
   label: 'nightly',
-  failedDestinationIds: [],
-  hadFailure: false,
+  failedDestinations: [],
 }
 
 describe('the alert of a scheduled backup that did not fully land', () => {
-  it('a failed run raises one alert naming the schedule, a short reason and the last good backup', async () => {
+  it('a failed run raises one alert with a plain reason per kind and the last good backup', async () => {
     const h = harness()
     await h.alerts.report({
       ...base,
-      error: `archive build stalled\nat 9 bytes ${'x'.repeat(600)}`,
+      failure: 'stalled',
       lastGoodAt: Date.parse('2026-12-16T03:00:00.000Z'),
     })
     expect(h.raised).toHaveLength(1)
@@ -45,58 +44,43 @@ describe('the alert of a scheduled backup that did not fully land', () => {
     expect(alert?.id).toBe(scheduledBackupAlertId('s1'))
     expect(alert?.severity).toBe('error')
     expect(alert?.title).toContain('nightly')
-    expect(alert?.message).toContain('archive build stalled at 9 bytes')
-    expect(alert?.message).not.toContain('\n')
-    expect(alert?.message.length).toBeLessThan(400)
+    expect(alert?.message).toContain('stopped making progress')
     expect(alert?.message).toContain('Last good backup: 2026-12-16T03:00:00.000Z')
   })
 
-  it('says so when no good backup is on record', async () => {
+  it.each([
+    ['no-destination', 'No destination accepted the archive'],
+    ['other', 'the hub log has the details'],
+  ] as const)('the %s kind has its own plain text', async (failure, text) => {
     const h = harness()
-    await h.alerts.report({ ...base, error: 'boom' })
+    await h.alerts.report({ ...base, failure })
+    expect(h.raised[0]?.message).toContain(text)
     expect(h.raised[0]?.message).toContain('No good backup of this schedule is on record')
   })
 
   it('a run that reached only some destinations alerts too, naming the ones that refused', async () => {
     const h = harness()
-    await h.alerts.report({ ...base, failedDestinationIds: ['backups:smb'] })
-    expect(h.raised).toHaveLength(1)
+    await h.alerts.report({ ...base, failedDestinations: ['NAS share'] })
     expect(h.raised[0]?.severity).toBe('warning')
-    expect(h.raised[0]?.message).toContain('backups:smb')
+    expect(h.raised[0]?.message).toContain('NAS share')
   })
 
-  it('a clean run raises nothing and closes nothing when nothing was open', async () => {
+  it('every clean run asks to close the schedule alert, independent of what this process remembers', async () => {
     const h = harness()
     await h.alerts.report(base)
     expect(h.raised).toEqual([])
-    expect(h.cleared).toEqual([])
-  })
-
-  it('the next clean run closes the alert this schedule left open', async () => {
-    const h = harness()
-    await h.alerts.report({ ...base, error: 'boom' })
-    await h.alerts.report(base)
     expect(h.cleared).toEqual([scheduledBackupAlertId('s1')])
   })
 
-  it('a clean run after a restart still closes it when the schedule carried a lastError', async () => {
-    const h = harness()
-    await h.alerts.report({ ...base, hadFailure: true })
-    expect(h.cleared).toEqual([scheduledBackupAlertId('s1')])
-  })
-
-  it('an alert that cannot be raised is logged and never throws', async () => {
-    const h = harness({ failRaise: true })
-    await expect(h.alerts.report({ ...base, error: 'boom' })).resolves.toBeUndefined()
-    expect(h.log).toHaveBeenCalledWith(
-      'scheduled backup: the alert could not be updated',
-      expect.objectContaining({ meta: expect.objectContaining({ scheduleId: 's1' }) }),
-    )
-  })
-
-  it('an alert that cannot be closed is logged and never throws', async () => {
-    const h = harness({ failClear: true })
-    await expect(h.alerts.report({ ...base, hadFailure: true })).resolves.toBeUndefined()
-    expect(h.log).toHaveBeenCalled()
+  it('an alert that cannot be raised or closed is logged and never throws', async () => {
+    for (const options of [{ failRaise: true }, { failClear: true }]) {
+      const h = harness(options)
+      const outcome = options.failRaise ? { ...base, failure: 'other' as const } : base
+      await expect(h.alerts.report(outcome)).resolves.toBeUndefined()
+      expect(h.log).toHaveBeenCalledWith(
+        'scheduled backup: the alert could not be updated',
+        expect.objectContaining({ meta: expect.objectContaining({ scheduleId: 's1' }) }),
+      )
+    }
   })
 })

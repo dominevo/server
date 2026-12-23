@@ -1017,6 +1017,9 @@ export class SystemBackupService {
               pending.set(norm, kind)
               return true
             },
+            // A file that vanishes between stat and open errors the whole pack (tar
+            // forwards the entry's error), so the build fails and this map is not read:
+            // no per-entry cleanup is needed for that case.
             onWriteEntry: (writeEntry) => {
               const norm = normalizeArchivePath(writeEntry.path)
               writeEntry.on('end', () => pending.delete(norm))
