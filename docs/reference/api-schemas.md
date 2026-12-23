@@ -997,6 +997,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
+- `readBlocked?`: `{ reason: catch; detail?: string }`
 - `instanceId?`: `string`
 - `providerAddonId?`: `string`
 - `defaultColor`: `string`
@@ -1041,6 +1042,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
+- `readBlocked?`: `{ reason: catch; detail?: string }`
 - `instanceId?`: `string`
 
 ### `CalendarListEventsInputSchema`

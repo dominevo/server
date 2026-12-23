@@ -159,4 +159,95 @@ describe('NcCalendarEventsProducer', () => {
       expect.objectContaining({ meta: expect.objectContaining({ calendarIds: ['cal-down'] }) }),
     )
   })
+
+  describe('a window with an unreadable calendar is not consumed for good', () => {
+    function producerOf(
+      calendars: readonly { id: string; readBlocked?: { reason: string } }[],
+      over: Partial<NcCalendarEventsRule> = {},
+    ) {
+      const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+      const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
+      const warn = vi.fn()
+      const listEvents = vi.fn(async () => [
+        {
+          id: 'e1',
+          calendarId: 'cal-a',
+          title: 'Rifiuti',
+          startMs: NOW + 3_600_000,
+          endMs: NOW + 7_200_000,
+          allDay: false,
+        },
+      ])
+      const producer = new NcCalendarEventsProducer({
+        store: {
+          listEnabled: () => [rule({ calendars: ['cal-a', 'cal-down'], ...over })],
+          markGenerated,
+        } as unknown as NcCalendarEventsStore,
+        outbox: { enqueue } as unknown as NcOutbox,
+        calendars: { listCalendars: async () => calendars, listEvents },
+        texts: new NcTextCatalog({ language: 'it' }),
+        logger: { info: vi.fn(), warn, debug: vi.fn(), error: vi.fn() } as never,
+        now: () => NOW,
+      })
+      return { producer, enqueue, markGenerated, warn, listEvents }
+    }
+    const DOWN = { reason: 'unreachable' }
+
+    it('every calendar in scope blocked: nothing marked generated, no digest, retried, logged once per window', async () => {
+      for (const deliverEmpty of [false, true]) {
+        const t = producerOf(
+          [
+            { id: 'cal-a', readBlocked: DOWN },
+            { id: 'cal-down', readBlocked: DOWN },
+          ],
+          { deliverEmpty },
+        )
+        const first = await t.producer.tick()
+        const second = await t.producer.tick()
+        expect(first).toMatchObject({ sent: 0, empty: 0, skipped: 1 })
+        expect(second).toMatchObject({ sent: 0, empty: 0, skipped: 1 })
+        expect(t.markGenerated).not.toHaveBeenCalled()
+        expect(t.enqueue).not.toHaveBeenCalled()
+        expect(t.listEvents).not.toHaveBeenCalled()
+        expect(t.warn).toHaveBeenCalledTimes(1)
+      }
+    })
+
+    it('recovers: a later tick with the calendars readable delivers the same window', async () => {
+      let down = true
+      let generatedAt: number | undefined
+      const t = producerOf([])
+      const calendars = [{ id: 'cal-a' }, { id: 'cal-down' }]
+      const blocked = calendars.map((c) => ({ ...c, readBlocked: DOWN }))
+      const producer = new NcCalendarEventsProducer({
+        store: {
+          listEnabled: () => [rule({ calendars: ['cal-a', 'cal-down'], generatedAt })],
+          markGenerated: async (_id: string, endMs: number) => {
+            generatedAt = endMs
+            return rule({ generatedAt })
+          },
+        } as unknown as NcCalendarEventsStore,
+        outbox: { enqueue: t.enqueue } as unknown as NcOutbox,
+        calendars: {
+          listCalendars: async () => (down ? blocked : calendars),
+          listEvents: t.listEvents,
+        },
+        texts: new NcTextCatalog({ language: 'it' }),
+        logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never,
+        now: () => NOW,
+      })
+      await producer.tick()
+      expect(t.enqueue).not.toHaveBeenCalled()
+      down = false
+      expect(await producer.tick()).toMatchObject({ sent: 1 })
+      expect(t.enqueue).toHaveBeenCalledTimes(1)
+    })
+
+    it('only some blocked: the readable ones are delivered and the window is marked generated', async () => {
+      const t = producerOf([{ id: 'cal-a' }, { id: 'cal-down', readBlocked: DOWN }])
+      expect(await t.producer.tick()).toMatchObject({ sent: 1, skipped: 0 })
+      expect(t.enqueue).toHaveBeenCalledTimes(1)
+      expect(t.markGenerated).toHaveBeenCalledWith('cal-rule-1', WINDOW_END)
+    })
+  })
 })

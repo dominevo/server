@@ -15,6 +15,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { type GoogleCalendarBody, googleCalendarsEntryKind } from './broker-record-kinds.js'
 import { stampCalendarId } from './google-broker-registry.js'
+import { looksLikeAddress } from './google-calendar-source.js'
 import { asTestResult, type GoogleProbeAnswer } from './google-instances.js'
 
 export const GOOGLE_CALENDAR_INSTANCE_KIND = 'calendar'
@@ -64,7 +65,7 @@ export function selectedCalendarNames(
   for (const row of rows) {
     const { accountId, calendarId, calendarName, name } = row.body
     if (!row.enabled || accountId !== brokerId || calendarId === '') continue
-    const known = calendarName !== '' ? calendarName : name
+    const known = calendarName !== '' && !looksLikeAddress(calendarName) ? calendarName : name
     if (known !== '') out.set(stampCalendarId(accountId, calendarId), known)
   }
   return out
@@ -80,6 +81,7 @@ export async function rememberCalendarName(
   name: string,
 ): Promise<boolean> {
   const store = records.kind(googleCalendarsEntryKind)
+  if (looksLikeAddress(name)) return false
   const stored = await store.get(instanceId)
   if (stored === null || stored.data.calendarName === name) return false
   await store.patch(instanceId, { calendarName: name })

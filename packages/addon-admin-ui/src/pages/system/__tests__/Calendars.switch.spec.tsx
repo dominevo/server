@@ -130,4 +130,30 @@ describe('CalendarsPage with switched-off calendars', () => {
       'holders unreachable',
     )
   })
+
+  it.each([
+    ['sign-in-required', 'needs a new sign-in'],
+    ['unreachable', 'not reachable now'],
+  ] as const)('a listed calendar that cannot be read says why (%s)', (reason, text) => {
+    st.holders = []
+    st.calendars = [
+      {
+        id: 'google-services:g1:work@g',
+        providerAddonId: 'google-services',
+        instanceId: 'cal_a',
+        name: 'Work',
+        source: 'addon',
+        enabled: true,
+        visible: true,
+        defaultColor: '#3B82F6',
+        color: '#3B82F6',
+        writes: [],
+        readBlocked: { reason, detail: 'the sentence' },
+      },
+    ]
+    mount()
+    const badge = screen.getByTestId('calendars-unreadable-google-services:g1:work@g')
+    expect(badge.textContent).toBe(text)
+    expect(badge.getAttribute('title')).toBe('the sentence')
+  })
 })

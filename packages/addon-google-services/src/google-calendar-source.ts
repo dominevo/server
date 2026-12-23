@@ -123,8 +123,8 @@ export interface GoogleCalendarSourceDeps {
   readonly selectedCalendarIds: (brokerId: string) => ReadonlyMap<string, string>
   /**
    * The name each selected calendar of ONE broker is listed under while the account cannot be
-   * asked (stamped id → name): what the record last remembered. Absent: such a row falls back to
-   * its calendar record's own name through the caller, never to the Google id (an address).
+   * asked (stamped id → name): what the record last remembered, else the record's own name. A
+   * name that is an address, and a missing one, read as a neutral name on the row.
    */
   readonly knownCalendarNames?: (brokerId: string) => ReadonlyMap<string, string>
   /** Keep the name Google gave a calendar, after a good read, so it outlives a restart. */
@@ -136,6 +136,17 @@ export interface GoogleCalendarSourceDeps {
 /** What an operator reads on a calendar that is listed but unreadable: no address, host or provider error. */
 const SIGN_IN_REQUIRED_DETAIL = "This calendar's Google account needs a new sign-in."
 const UNREACHABLE_DETAIL = 'Google Calendar did not answer; it is asked again on the next read.'
+
+/** What a blocked calendar is called when no name that is safe to show is known. */
+const NEUTRAL_CALENDAR_NAME = 'Google calendar'
+
+/**
+ * A primary calendar's summary is normally the account address, which must not reach every user
+ * who can list calendars while the account is unreadable.
+ */
+export function looksLikeAddress(name: string): boolean {
+  return /^[^\s@]+@[^\s@]+$/.test(name.trim())
+}
 
 const RECONNECT_HINT = 'Sign out and Sign in again'
 const WRITE_ROLES: ReadonlySet<string> = new Set(['writer', 'owner'])
@@ -386,6 +397,10 @@ export function createGoogleCalendarSource(
       }),
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       const out: CalendarInfo[] = []
+      const safeName = (known: string | undefined): string =>
+        known !== undefined && known.trim() !== '' && !looksLikeAddress(known)
+          ? known
+          : NEUTRAL_CALENDAR_NAME
       const blockedRows = (
         account: GoogleCalendarAccountView,
         selected: ReadonlyMap<string, string>,
@@ -395,8 +410,8 @@ export function createGoogleCalendarSource(
         return [...selected].map(([stamped, instanceId]) => ({
           id: stamped,
           instanceId,
-          // Never the Google id: the primary calendar's id is the account address.
-          name: names.get(stamped) ?? instanceId,
+          // The last name Google gave, else the record's own name; an address is never shown.
+          name: safeName(names.get(stamped)),
           source: 'addon' as const,
           enabled: true,
           writes: [],
@@ -431,6 +446,9 @@ export function createGoogleCalendarSource(
               // Writes only where the account's grant allows them AND the calendar's role does.
               ...writesOf(account.canWriteEvents, c.accessRole),
             })
+            const alreadyKnown =
+              deps.knownCalendarNames?.(account.brokerId).get(stamped) === c.summary
+            if (alreadyKnown || looksLikeAddress(c.summary)) continue
             try {
               await deps.rememberCalendarName?.(instanceId, c.summary)
             } catch (err) {

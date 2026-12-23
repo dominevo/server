@@ -2457,7 +2457,7 @@
 
 ### `calendar-source` → `calendarSource.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:176`
+- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:206`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `calendar`
 - **Archetypes:** internal
 - **Provider interface:** `ICalendarSourceProvider`

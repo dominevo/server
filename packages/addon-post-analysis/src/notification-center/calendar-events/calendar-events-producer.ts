@@ -53,6 +53,8 @@ export interface NcCalendarEventsTickReport {
 
 export class NcCalendarEventsProducer {
   private inFlight = false
+  /** `rule:windowEnd` keys whose unreadable calendars were already logged: once per window, not per tick. */
+  private readonly loggedBlocked = new Set<string>()
   private readonly now: () => number
 
   constructor(private readonly deps: NcCalendarEventsProducerDeps) {
@@ -115,9 +117,18 @@ export class NcCalendarEventsProducer {
       known.filter((c) => c.readBlocked !== undefined).map((c) => c.id),
     )
     if (skipped.length > 0) {
-      this.deps.logger.warn('calendar-events: calendars in scope cannot be read, left out', {
-        meta: { ruleId: rule.id, calendarIds: skipped },
-      })
+      const key = `${rule.id}:${scheduleWindow.endMs}`
+      if (!this.loggedBlocked.has(key)) {
+        this.loggedBlocked.add(key)
+        this.deps.logger.warn('calendar-events: calendars in scope cannot be read, left out', {
+          meta: { ruleId: rule.id, calendarIds: skipped, windowEndMs: scheduleWindow.endMs },
+        })
+      }
+      // Every calendar in scope is blocked: this is not an empty horizon. The window stays owed
+      // and a later tick within the lookback retries it.
+      if (calendarIds.length === 0) {
+        return 'skipped'
+      }
     }
     if (calendarIds.length === 0) {
       this.deps.logger.info('calendar-events: no calendars in scope', {

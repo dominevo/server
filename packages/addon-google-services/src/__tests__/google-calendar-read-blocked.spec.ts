@@ -216,4 +216,64 @@ describe('a configured Google calendar whose events cannot be read stays listed 
     })
     expect(await gone.listCalendars()).toEqual([])
   })
+
+  it('an address-shaped summary is never remembered nor shown while blocked; the fallback is the record name, then a neutral one', async () => {
+    const { instances, w } = await world()
+    await instances.createInstance({
+      id: 'cal_c',
+      name: SECRET_ADDRESS,
+      values: { accountId: 'google_003', calendarId: 'primary' },
+    })
+    const primary = (summary: string) =>
+      apiOf({ listCalendars: async () => [{ id: 'primary', summary, accessRole: 'owner' }] })
+    let rows = await instances.listResolved()
+    const remembered: string[] = []
+    const live = createGoogleCalendarSource({
+      logger: silentLogger(),
+      accounts: () => [account('google_003', { api: primary(SECRET_ADDRESS) })],
+      selectedCalendarIds: (b) => selectedStampedIds(rows).get(b) ?? new Map(),
+      knownCalendarNames: (b) => selectedCalendarNames(rows, b),
+      rememberCalendarName: async (instanceId, name) => {
+        remembered.push(name)
+        await rememberCalendarName(w.records, instanceId, name)
+      },
+    })
+    await live.listCalendars()
+    expect(remembered).toEqual([])
+    rows = await instances.listResolved()
+    expect(rows.find((r) => r.id === 'cal_c')?.body.calendarName).toBe('')
+
+    const blockedSource = (selection: typeof rows) =>
+      createGoogleCalendarSource({
+        logger: silentLogger(),
+        accounts: () => [account('google_003', { connected: false })],
+        selectedCalendarIds: (b) => selectedStampedIds(selection).get(b) ?? new Map(),
+        knownCalendarNames: (b) => selectedCalendarNames(selection, b),
+      })
+    // The record's own name is an address too: neutral name.
+    const neutral = await blockedSource(rows).listCalendars()
+    expect(neutral[0]?.name).toBe('Google calendar')
+    expect(JSON.stringify(neutral)).not.toContain(SECRET_ADDRESS)
+
+    await instances.updateInstance({ id: 'cal_c', name: 'Family', values: {} })
+    rows = await instances.listResolved()
+    expect((await blockedSource(rows).listCalendars())[0]?.name).toBe('Family')
+  })
+
+  it('does not ask the store again when the remembered name already matches', async () => {
+    const { instances } = await world()
+    const rows = await instances.listResolved()
+    const calls: string[] = []
+    const source = createGoogleCalendarSource({
+      logger: silentLogger(),
+      accounts: () => [account('google_001')],
+      selectedCalendarIds: (b) => selectedStampedIds(rows).get(b) ?? new Map(),
+      knownCalendarNames: () => new Map([['google_001:work@g', 'Work']]),
+      rememberCalendarName: async (instanceId) => {
+        calls.push(instanceId)
+      },
+    })
+    await source.listCalendars()
+    expect(calls).toEqual([])
+  })
 })

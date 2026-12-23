@@ -12,6 +12,7 @@ import {
   calendarEventOnLocalDay,
 } from '@dominevo/types'
 import {
+  Badge,
   Button,
   Checkbox,
   Dialog,
@@ -419,18 +420,7 @@ function CalendarLegend({
                   {cal !== null && !cal.enabled
                     ? ` · ${t('systemPage.calendars.unavailableAtSource')}`
                     : ''}
-                  {cal?.readBlocked !== undefined ? (
-                    <span
-                      title={cal.readBlocked.detail}
-                      data-testid={`calendars-unreadable-${cal.id}`}
-                    >
-                      {` · ${t(
-                        cal.readBlocked.reason === 'sign-in-required'
-                          ? 'systemPage.calendars.unreadableSignIn'
-                          : 'systemPage.calendars.unreadableUnreachable',
-                      )}`}
-                    </span>
-                  ) : cal?.writesBlocked !== undefined ? (
+                  {cal?.writesBlocked !== undefined && cal.readBlocked === undefined ? (
                     <span
                       title={cal.writesBlocked.detail}
                       data-testid={`calendars-readonly-${cal.id}`}
@@ -443,6 +433,21 @@ function CalendarLegend({
                     </span>
                   ) : null}
                 </div>
+                {cal?.readBlocked !== undefined ? (
+                  <div className="mt-1">
+                    <Badge
+                      variant={cal.readBlocked.reason === 'sign-in-required' ? 'warning' : 'danger'}
+                      title={cal.readBlocked.detail}
+                      data-testid={`calendars-unreadable-${cal.id}`}
+                    >
+                      {t(
+                        cal.readBlocked.reason === 'sign-in-required'
+                          ? 'systemPage.calendars.unreadableSignIn'
+                          : 'systemPage.calendars.unreadableUnreachable',
+                      )}
+                    </Badge>
+                  </div>
+                ) : null}
               </div>
             </li>
           )
