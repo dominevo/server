@@ -32,6 +32,13 @@ export interface FeatureDeriverDeps {
     entries: readonly DeviceBindingEntry[],
   ) => Promise<boolean>
   /**
+   * The addon that owns the device, as the persisted row records it; `null`
+   * when unknown. The provider fact is "THIS addon serves a cap of the device",
+   * never "some native entry exists": a composer claim binds a composed cap
+   * from boot, long before the device's own provider has registered.
+   */
+  readonly ownerAddonId: (deviceId: number) => string | null
+  /**
    * Is `nodeId` (a binding's routable `providerNodeId`) online? The cluster
    * registry's membership, the answer cap dispatch already trusts; the local
    * node is online by definition. Never a cache of its own.
@@ -64,7 +71,7 @@ export interface FeatureDeriverDeps {
  * device the registry merely could not describe yet (D49). The same holds for
  * an answer that does not carry the device's own provider ONLINE: wrapper
  * entries alone, or natives cached for an agent that went offline, mean
- * "unknown", never "absent" (D315, {@link nativeProviderOnline}).
+ * "unknown", never "absent" (D315, {@link ownerProviderOnline}).
  *
  * The persisted composer claims are the provider fact for a composed cap: a
  * claim bound it from boot (a pending graft is not an absent provider), a
@@ -148,7 +155,9 @@ export class FeatureDeriver {
 
   /** The fleet snapshot's verdict: could this device move? A failed check leaves it for its next event. */
   private async screen(deviceId: number, entries: readonly DeviceBindingEntry[]): Promise<boolean> {
-    if (!nativeProviderOnline(entries, this.deps.nodeOnline)) return false
+    if (!ownerProviderOnline(entries, this.deps.ownerAddonId(deviceId), this.deps.nodeOnline)) {
+      return false
+    }
     try {
       return await this.deps.wouldChange(deviceId, entries)
     } catch (err) {
@@ -193,7 +202,7 @@ export class FeatureDeriver {
     // agent's natives until they are removed. So the gate is the provider
     // itself, answering from a node the registry calls online; otherwise the
     // derived features stay as stored rather than being settled to absent.
-    if (!nativeProviderOnline(entries, this.deps.nodeOnline)) {
+    if (!ownerProviderOnline(entries, this.deps.ownerAddonId(deviceId), this.deps.nodeOnline)) {
       this.deps.logger.debug('feature derive deferred — the device provider is not online', {
         tags: { deviceId },
         meta: { entries: entries.length },
@@ -213,21 +222,28 @@ export class FeatureDeriver {
 }
 
 /**
- * True when the device's own provider serves at least one of its caps and
- * every node it serves them from is online. A native cap is registered only
- * by the process the device lives in, so its `providerNodeId` is where the
- * device runs. This is a liveness question, not routing (D13 untouched).
+ * True when the device's OWNING addon serves at least one of its caps and every
+ * node it serves them from is online. A native cap is registered only by the
+ * process the device lives in, so its `providerNodeId` is where the device
+ * runs (an agent-hosted provider is judged by its real node). This is a
+ * liveness question, not routing (D13 untouched).
  *
- * A device whose own provider serves NO cap (wrapper-only, or a native it
- * only decorates) never derives, on purpose: with no native of its own,
- * nothing can say a feature is absent, so its declared features stay.
+ * An entry counts only when its native provider IS the owner. A composed cap
+ * under a persisted composer claim has the composer as its provider and is
+ * bound from boot, so it says nothing about whether the owner has registered
+ * yet; it counts for a device the composer itself owns. A device whose owner
+ * serves NO cap (wrapper-only, a native it only decorates, owner unknown)
+ * never derives, on purpose: with no native of its own, nothing can say a
+ * feature is absent, so its declared features stay.
  */
-export function nativeProviderOnline(
+export function ownerProviderOnline(
   entries: readonly DeviceBindingEntry[],
+  ownerAddonId: string | null,
   nodeOnline: (nodeId: string) => boolean,
 ): boolean {
+  if (ownerAddonId === null || ownerAddonId.length === 0) return false
   const served = entries.filter(
-    (entry) => entry.nativeAddonId.length > 0 && entry.providerAddonId === entry.nativeAddonId,
+    (entry) => entry.nativeAddonId === ownerAddonId && entry.providerAddonId === ownerAddonId,
   )
   return served.length > 0 && served.every((entry) => nodeOnline(entry.providerNodeId))
 }

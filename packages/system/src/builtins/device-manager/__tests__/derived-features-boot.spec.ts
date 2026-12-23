@@ -90,7 +90,11 @@ function bindingEvent(
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30))
 const NODES = (nodeId: string): boolean => nodeId === 'agent-a'
 
-async function registerDoorbellCamera(h: Harness, stableId: string): Promise<number> {
+async function registerDoorbellCamera(
+  h: Harness,
+  stableId: string,
+  features: readonly string[] = [DeviceFeature.DoorbellButton],
+): Promise<number> {
   const dev = new FakeDevice(stableId)
   h.registry.register('provider-hikvision', asDevice(dev))
   await h.provider.allocateDeviceId({ addonId: 'provider-hikvision', stableId })
@@ -101,21 +105,24 @@ async function registerDoorbellCamera(h: Harness, stableId: string): Promise<num
     type: 'camera',
     name: stableId,
     parentDeviceId: null,
-    features: [DeviceFeature.DoorbellButton],
+    features: [...features],
     config: {},
   })
   return dev.id
 }
 
 /** A camera whose persisted features carry the doorbell, with or without the composer's claim. */
-async function firstBoot(withClaim: boolean): Promise<{ h: Harness; id: number }> {
+async function firstBoot(
+  withClaim: boolean,
+  features?: readonly string[],
+): Promise<{ h: Harness; id: number }> {
   const { bus } = deliveringBus()
   const h = await setup({
     eventBus: bus,
     isNodeRegistered: NODES,
     capabilityRegistry: new CapabilityRegistry(logger()),
   })
-  const id = await registerDoorbellCamera(h, 'cam-615')
+  const id = await registerDoorbellCamera(h, 'cam-615', features)
   if (withClaim) {
     const claimed = await h.deviceState.claimFields({
       deviceId: id,
@@ -234,5 +241,28 @@ describe('derived features and a composed provider that is pending or unknown (p
     expect(
       (await h.provider.getBindings({ deviceId: id })).entries.map((e) => e.capName),
     ).toContain('doorbell')
+  })
+})
+
+describe('a composer claim is not the device provider (planning#1509)', () => {
+  it('boot with a persisted claim and no provider registered yet keeps every stored feature and announces nothing', async () => {
+    // The claim binds `doorbell` from boot, so the device already answers one cap
+    // before its own provider has registered. That is "unknown", not "absent".
+    const both = [DeviceFeature.DoorbellButton, DeviceFeature.PtzAutotrack]
+    const { h: first, id } = await firstBoot(true, both)
+    const { h, emitted } = await reboot(first, { claimsUnreadable: false })
+    await settle()
+    expect(await featuresOf(h, id)).toEqual(both)
+    expect(provisioned(emitted)).toBe(0)
+  })
+
+  it('once the owner provider is online, a cap it does not serve still loses its feature while the claimed one stays', async () => {
+    const both = [DeviceFeature.DoorbellButton, DeviceFeature.PtzAutotrack]
+    const { h: first, id } = await firstBoot(true, both)
+    const { h, bus } = await reboot(first, { claimsUnreadable: false })
+    bus.emit(bindingEvent(id, 'camera-info', 'native-registered', 'provider-hikvision'))
+    await vi.waitFor(async () => {
+      expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
+    })
   })
 })

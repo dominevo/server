@@ -47,7 +47,7 @@ function bindingEvent(
       deviceId,
       capName,
       reason,
-      addonId: 'provider-x',
+      addonId: 'rtsp',
       nodeId: 'agent-a',
       ...(implementedMethods !== undefined ? { implementedMethods } : {}),
     },

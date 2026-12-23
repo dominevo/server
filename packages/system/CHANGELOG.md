@@ -257,6 +257,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A post to a notifier group hands each app member a notification reference of its own, so the push opens the post in the Notifications app
 - A group post is saved before its push leaves, so the open reference never points at nothing
 - Plain error messages (English and Italian) for an Events band without a trigger
+- A camera whose composer claim binds a cap from boot no longer loses its other features when the hub restarts, and the boot feature pass no longer overwrites what a provider registered while it ran
 
 ### Removed
 

@@ -4,7 +4,7 @@
  * in `derived-features.spec.ts` (the addon end to end) and in the types spec.
  */
 import type { DeviceBindingEntry, IEventBus, IScopedLogger, SystemEvent } from '@dominevo/types'
-import { EventCategory } from '@dominevo/types'
+import { COMPOSER_ADDON_ID, EventCategory } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { FeatureDeriver, subscribeFeatureDeriver } from '../feature-deriver.js'
 
@@ -46,6 +46,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -71,6 +72,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -99,6 +101,7 @@ describe('FeatureDeriver', () => {
       },
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -118,6 +121,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: log,
     })
@@ -137,6 +141,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -163,6 +168,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -186,6 +192,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: (nodeId) => nodeId === 'agent-1',
       logger: logger(),
     })
@@ -205,6 +212,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => false,
       logger: logger(),
     })
@@ -230,11 +238,81 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
     expect(apply).not.toHaveBeenCalled()
+  })
+
+  describe('the provider fact is the owning addon (planning#1509)', () => {
+    const composed: DeviceBindingEntry = {
+      capName: 'doorbell',
+      providerAddonId: COMPOSER_ADDON_ID,
+      providerNodeId: 'hub',
+      nativeAddonId: COMPOSER_ADDON_ID,
+    }
+    const build = (owner: string | null, entries: readonly DeviceBindingEntry[]) => {
+      const apply = vi.fn(async () => true)
+      const deriver = new FeatureDeriver({
+        bindingsOf: async () => entries,
+        allBindings: async () => [{ deviceId: 7, entries }],
+        apply,
+        claimsKnown: async () => true,
+        wouldChange: async () => true,
+        ownerAddonId: () => owner,
+        nodeOnline: () => true,
+        logger: logger(),
+      })
+      return { apply, deriver }
+    }
+
+    it('a composer claim alone does not say the owner is online: nothing is derived, by event or by boot', async () => {
+      const { apply, deriver } = build('prov', [composed])
+      await deriver.onBindingsChanged(7)
+      expect(await deriver.reconcileAll()).toBe(0)
+      expect(apply).not.toHaveBeenCalled()
+    })
+
+    it('a device the composer itself owns still derives from its composed caps', async () => {
+      const { apply, deriver } = build(COMPOSER_ADDON_ID, [composed])
+      await deriver.onBindingsChanged(7)
+      expect(apply).toHaveBeenCalledWith(7, [composed])
+    })
+
+    it('with the owner online, a cap that is no longer registered is dropped from the entries it settles from', async () => {
+      const { apply, deriver } = build('prov', [composed, entry('camera-info')])
+      await deriver.onBindingsChanged(7)
+      expect(apply).toHaveBeenCalledWith(7, [composed, entry('camera-info')])
+    })
+
+    it('an unknown owner is unknown, never absent', async () => {
+      const { apply, deriver } = build(null, [entry('ptz')])
+      await deriver.onBindingsChanged(7)
+      expect(apply).not.toHaveBeenCalled()
+    })
+
+    it('an agent-hosted owner is judged by its real node', async () => {
+      const native: DeviceBindingEntry = { ...entry('ptz'), providerNodeId: 'agent-1' }
+      const apply = vi.fn(async () => true)
+      let online = false
+      const deriver = new FeatureDeriver({
+        bindingsOf: async () => [composed, native],
+        allBindings: async () => [],
+        apply,
+        claimsKnown: async () => true,
+        wouldChange: async () => true,
+        ownerAddonId: () => 'prov',
+        nodeOnline: (nodeId) => nodeId === 'hub' || online,
+        logger: logger(),
+      })
+      await deriver.onBindingsChanged(7)
+      expect(apply).not.toHaveBeenCalled()
+      online = true
+      await deriver.onBindingsChanged(7)
+      expect(apply).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('a write that throws is logged against the device and the others still settle', async () => {
@@ -252,6 +330,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: log,
     })
@@ -273,6 +352,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -306,6 +386,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -333,6 +414,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async (deviceId) => deviceId === 2,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -352,6 +434,7 @@ describe('FeatureDeriver', () => {
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -381,6 +464,7 @@ describe('subscribeFeatureDeriver', () => {
         apply: async () => false,
         claimsKnown: async () => true,
         wouldChange: async () => true,
+        ownerAddonId: () => 'prov',
         nodeOnline: () => true,
         logger: logger(),
       }),
@@ -420,6 +504,7 @@ describe('subscribeFeatureDeriver', () => {
       ],
       apply,
       wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       logger: logger(),
     })

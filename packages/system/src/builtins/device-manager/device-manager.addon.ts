@@ -1610,6 +1610,7 @@ export class DeviceManagerAddon extends BaseAddon {
       apply: (deviceId, entries) => metaActions.applyDerivedFeatures(pctx, deviceId, entries),
       wouldChange: (deviceId, entries) =>
         metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries),
+      ownerAddonId: (deviceId) => syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
       nodeOnline: (nodeId) =>
         nodeId === (this.ctx.kernel.localNodeId ?? 'hub') ||
         (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
