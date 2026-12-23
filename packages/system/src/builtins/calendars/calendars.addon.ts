@@ -189,6 +189,7 @@ export class CalendarsAddon extends BaseAddon {
                 ...ev,
                 calendarId: stampId(s.id, ev.calendarId),
                 id: stampId(s.id, ev.id),
+                ...(ev.seriesId !== undefined ? { seriesId: stampId(s.id, ev.seriesId) } : {}),
               }),
             )
           },

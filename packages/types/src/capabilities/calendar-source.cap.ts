@@ -125,6 +125,12 @@ export const CalendarEventSchema = z.object({
   allDay: z.boolean().optional(),
   description: z.string().optional(),
   location: z.string().optional(),
+  /**
+   * Present on an OCCURRENCE of a recurring event: the source's id of the series it belongs to.
+   * Provider-local on `calendar-source`; the aggregator stamps it wherever it stamps `id`. It is
+   * not part of {@link CalendarEventDraft}: an author never supplies it.
+   */
+  seriesId: z.string().min(1).optional(),
 })
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>
 
@@ -143,6 +149,7 @@ export type CalendarListEventsInput = z.infer<typeof CalendarListEventsInputSche
 export const CalendarEventDraftSchema = CalendarEventSchema.omit({
   id: true,
   calendarId: true,
+  seriesId: true,
 })
 export type CalendarEventDraft = z.infer<typeof CalendarEventDraftSchema>
 
@@ -203,6 +210,63 @@ export const CalendarDeleteEventInputSchema = z.object({
 })
 export type CalendarDeleteEventInput = z.infer<typeof CalendarDeleteEventInputSchema>
 
+/**
+ * What an event carries that a plain copy into another calendar does NOT keep (planning#1501). A
+ * copy keeps the title, times, description and location only; these four are lost unless the
+ * source moves the event itself.
+ */
+export const CalendarMoveLossSchema = z.enum(['guests', 'reminders', 'attachments', 'video-link'])
+export type CalendarMoveLoss = z.infer<typeof CalendarMoveLossSchema>
+
+export const CalendarGetEventInputSchema = z.object({
+  calendarId: z.string().min(1),
+  eventId: z.string().min(1),
+})
+export type CalendarGetEventInput = z.infer<typeof CalendarGetEventInputSchema>
+
+export const CalendarGetEventResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    event: CalendarEventSchema,
+    /** The extras this event really has (never what the source merely could hold). */
+    carries: z.array(CalendarMoveLossSchema),
+  }),
+  z.object({
+    ok: z.literal(false),
+    reason: CalendarWriteRefusalReasonSchema,
+    detail: z.string().optional(),
+  }),
+])
+export type CalendarGetEventResult = z.infer<typeof CalendarGetEventResultSchema>
+
+export const CalendarSourceMoveInputSchema = z.object({
+  calendarId: z.string().min(1),
+  eventId: z.string().min(1),
+  targetCalendarId: z.string().min(1),
+})
+export type CalendarSourceMoveInput = z.infer<typeof CalendarSourceMoveInputSchema>
+
+/** The write reasons, plus `not-organizer`: the source refuses because somebody else owns the event. */
+export const CalendarSourceMoveRefusalReasonSchema = z.enum([
+  ...CalendarWriteRefusalReasonSchema.options,
+  'not-organizer',
+])
+export type CalendarSourceMoveRefusalReason = z.infer<typeof CalendarSourceMoveRefusalReasonSchema>
+
+export const CalendarSourceMoveResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    /** The event as it is now, in the target calendar; absent when the source cannot read it back. */
+    event: CalendarEventSchema.optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    reason: CalendarSourceMoveRefusalReasonSchema,
+    detail: z.string().optional(),
+  }),
+])
+export type CalendarSourceMoveResult = z.infer<typeof CalendarSourceMoveResultSchema>
+
 export const calendarSourceCapability = {
   name: 'calendar-source',
   scope: 'system',
@@ -234,6 +298,22 @@ export const calendarSourceCapability = {
     }),
     /** Remove one event. `unsupported` where the source has no such operation. */
     deleteEvent: optionalMethod(CalendarDeleteEventInputSchema, CalendarWriteResultSchema, {
+      auth: 'admin',
+      kind: 'mutation',
+    }),
+    /**
+     * Read ONE event back, with the extras it really carries. Optional: a source without it cannot
+     * be moved from (`unsupported`).
+     */
+    getEvent: optionalMethod(CalendarGetEventInputSchema, CalendarGetEventResultSchema, {
+      auth: 'admin',
+    }),
+    /**
+     * Move one event (or a whole series, by the series id) to another calendar of THIS source with
+     * the source's own move, which keeps everything the event carries. Answers `unsupported` for a
+     * pair it has no move for (two accounts): the aggregator then copies.
+     */
+    moveEvent: optionalMethod(CalendarSourceMoveInputSchema, CalendarSourceMoveResultSchema, {
       auth: 'admin',
       kind: 'mutation',
     }),

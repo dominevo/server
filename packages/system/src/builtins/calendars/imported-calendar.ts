@@ -9,6 +9,8 @@ import {
   type CalendarDeleteEventInput,
   type CalendarEvent,
   type CalendarEventDraft,
+  type CalendarGetEventInput,
+  type CalendarGetEventResult,
   type CalendarInfo,
   type CalendarListEventsInput,
   type CalendarUpdateEventInput,
@@ -475,6 +477,23 @@ export class ImportedCalendars {
     })
   }
 
+  /** One event with the extras it carries: a table row holds none (planning#1501). */
+  async getEvent(input: CalendarGetEventInput): Promise<CalendarGetEventResult> {
+    if (!(await this.listEnabled()).some((c) => c.id === input.calendarId)) {
+      return {
+        ok: false,
+        reason: 'not-found',
+        detail: `no imported calendar '${input.calendarId}'`,
+      }
+    }
+    const rows = await this.loadMinted(input.calendarId)
+    const row = rows[this.locate(input.calendarId, rows, input.eventId)]
+    const event = row === undefined ? null : importedRowToEvent(input.calendarId, row)
+    return event === null
+      ? { ok: false, reason: 'not-found', detail: `no event '${input.eventId}'` }
+      : { ok: true, event, carries: [] }
+  }
+
   source(): ICalendarSourceProvider {
     return {
       ...createImportedCalendarSource({
@@ -484,6 +503,7 @@ export class ImportedCalendars {
       createEvent: (input) => this.createEvent(input),
       updateEvent: (input) => this.updateEvent(input),
       deleteEvent: (input) => this.deleteEvent(input),
+      getEvent: (input) => this.getEvent(input),
     }
   }
 }

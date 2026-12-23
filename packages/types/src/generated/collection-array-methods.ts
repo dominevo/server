@@ -64,12 +64,12 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
  * Per capability, the methods declared `optionalMethod` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *
- * Coverage: 19 caps, 73 methods.
+ * Coverage: 19 caps, 75 methods.
  */
 export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
   "brightness": ["stepBrightness"],
-  "calendar-source": ["createEvent", "deleteEvent", "updateEvent"],
+  "calendar-source": ["createEvent", "deleteEvent", "getEvent", "moveEvent", "updateEvent"],
   "climate-control": ["setFanMode", "setPreset", "setSwingHorizontal", "setSwingVertical", "setTargetHumidity", "setTargetRange"],
   "control": ["first", "last", "next", "previous"],
   "cover": ["setPosition", "setTiltPosition", "stop"],

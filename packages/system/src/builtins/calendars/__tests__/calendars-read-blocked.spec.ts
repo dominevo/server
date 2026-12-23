@@ -160,3 +160,36 @@ describe('CalendarsAddon — a listed calendar whose events cannot be read (plan
     expect(events.map((e) => e.calendarId)).toEqual(['g:a:ok'])
   })
 })
+
+describe('CalendarsAddon — the series id of an occurrence is stamped like its own id (planning#1501)', () => {
+  it('stamps seriesId in the list and leaves a single event without one', async () => {
+    const calendars = await boot([
+      [
+        'g',
+        source(
+          async () => [OK_ROW],
+          async () => [
+            {
+              id: 'e1_20300101',
+              seriesId: 'e1',
+              calendarId: 'a:ok',
+              title: 'Class',
+              startMs: WINDOW.startMs + 1,
+              endMs: WINDOW.startMs + 2,
+            },
+            {
+              id: 'e2',
+              calendarId: 'a:ok',
+              title: 'Dentist',
+              startMs: WINDOW.startMs + 3,
+              endMs: WINDOW.startMs + 4,
+            },
+          ],
+        ),
+      ],
+    ])
+    const events = await calendars.listEvents({ ...WINDOW })
+    expect(events.find((e) => e.id === 'g:e1_20300101')?.seriesId).toBe('g:e1')
+    expect(events.find((e) => e.id === 'g:e2')?.seriesId).toBeUndefined()
+  })
+})

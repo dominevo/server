@@ -210,6 +210,25 @@ describe('ImportedCalendars writes (planning#1393)', () => {
     expect(r?.ok && r.event?.id).toBe(listed[0]?.id)
   })
 
+  it('reads one event back, carrying nothing a copy would lose (planning#1501)', async () => {
+    const { id, source } = await calendar()
+    const made = await source.createEvent?.({ calendarId: id, event: timed })
+    const eventId = made?.ok === true ? (made.event?.id ?? '') : ''
+    expect(await source.getEvent?.({ calendarId: id, eventId })).toMatchObject({
+      ok: true,
+      event: { id: eventId, calendarId: id, title: 'Dentist', startMs: NOON },
+      carries: [],
+    })
+    expect(await source.getEvent?.({ calendarId: id, eventId: 'nope' })).toMatchObject({
+      ok: false,
+      reason: 'not-found',
+    })
+    expect(await source.getEvent?.({ calendarId: 'gone', eventId })).toMatchObject({
+      ok: false,
+      reason: 'not-found',
+    })
+  })
+
   it('creates an all-day event as one UTC-midnight date', async () => {
     const { id, source } = await calendar()
     const start = Date.UTC(2026, 11, 8)

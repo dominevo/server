@@ -494,6 +494,9 @@ export const useCalendarsEditUpdateEvent: typeof trpc.calendarsEdit.updateEvent.
 /** Generated alias around `trpc.calendarsEdit.deleteEvent.useMutation`. */
 export const useCalendarsEditDeleteEvent: typeof trpc.calendarsEdit.deleteEvent.useMutation = /*#__PURE__*/ alias(() => trpc.calendarsEdit.deleteEvent.useMutation)
 
+/** Generated alias around `trpc.calendarsEdit.moveEvent.useMutation`. */
+export const useCalendarsEditMoveEvent: typeof trpc.calendarsEdit.moveEvent.useMutation = /*#__PURE__*/ alias(() => trpc.calendarsEdit.moveEvent.useMutation)
+
 /** Generated alias around `trpc.calendarsRead.listCalendars.useQuery`. */
 export const useCalendarsReadListCalendars: typeof trpc.calendarsRead.listCalendars.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listCalendars.useQuery)
 

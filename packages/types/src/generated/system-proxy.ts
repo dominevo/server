@@ -127,7 +127,7 @@ export interface SystemProxy {
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
-  readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent'>
+  readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent' | 'moveEvent'>
   readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
   readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'listFor' | 'hasLinked' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
@@ -400,6 +400,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     createEvent: (input?: unknown) => dispatch('calendarsEdit', 'createEvent', 'mutation', input),
     updateEvent: (input?: unknown) => dispatch('calendarsEdit', 'updateEvent', 'mutation', input),
     deleteEvent: (input?: unknown) => dispatch('calendarsEdit', 'deleteEvent', 'mutation', input),
+    moveEvent: (input?: unknown) => dispatch('calendarsEdit', 'moveEvent', 'mutation', input),
   }
 
   const calendarsReadInterface = {

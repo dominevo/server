@@ -2242,6 +2242,42 @@ export function createCapRouter_calendarSource(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
       }),
+    getEvent: adminProcedure
+      .input(calendarSourceCapability.methods.getEvent.input.loose())
+      .output(calendarSourceCapability.methods.getEvent.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('calendar-source', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        const fn = p.getEvent
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'calendar-source', method: 'getEvent' },
+            'Capability "calendar-source" provider does not implement "getEvent"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    moveEvent: adminProcedure
+      .input(calendarSourceCapability.methods.moveEvent.input.loose())
+      .output(calendarSourceCapability.methods.moveEvent.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('calendar-source', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        const fn = p.moveEvent
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'calendar-source', method: 'moveEvent' },
+            'Capability "calendar-source" provider does not implement "moveEvent"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 
@@ -2335,6 +2371,15 @@ export function createCapRouter_calendarsEdit(
         const p = resolveProvider('calendars-edit', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.deleteEvent(methodInput as any)
+      }),
+    moveEvent: protectedProcedure
+      .input(calendarsEditCapability.methods.moveEvent.input.loose())
+      .output(calendarsEditCapability.methods.moveEvent.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('calendars-edit', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.moveEvent(methodInput as any)
       }),
   })
 }
