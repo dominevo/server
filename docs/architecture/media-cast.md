@@ -3,6 +3,8 @@ title: Casting library media to a TV — media-cast sessions, the Chromecast pro
 covers:
   - packages/addon-provider-chromecast/**
   - packages/addon-media-library/src/cast/**
+  - packages/addon-media-library/src/rn-app/media-cast.ts
+  - packages/addon-media-library/src/rn-app/use-media-cast.ts
   - packages/types/src/capabilities/media-cast.cap.ts
 last-verified: 2026-12-17
 ---
@@ -130,4 +132,26 @@ silently and writes no progress, so no ghost writes are left behind.
   play as they are and that need no re-encode.
 - **2** — transcoding for the rest.
 - **3** — a DLNA provider on the same `media-cast` capability.
-- The viewer "Play on" sheet follows a mockup; it is not part of this page's scope yet.
+- **4** — "Paused on <device>": resuming on another device what was paused on one. It needs
+  hub work and is not in the app.
+
+## The Media app
+
+The viewer's Media app (`packages/addon-media-library/src/rn-app`) is a client of this
+capability and holds no state of its own:
+
+- **"Play on"** on the movie page, the series page and in the player opens one sheet
+  (`MediaCastSheet`). Each TV reads free, busy, not reachable or cannot play it. Still asking,
+  could not ask and none found are three texts (`castTargetsView`): an unanswered `listTargets`
+  is never shown as "no TV", and the button is hidden only when the hub answered that it has
+  no such capability.
+- The hub says whether a TV can play a file only when `start` is asked. A file refusal
+  (`CAST_REFUSALS`) marks that TV "cannot play it" with the reason in plain words for the rest
+  of the sheet; `busy` asks before `takeOver`; the other refusals are a sentence under the list.
+- **The remote** (`/cast/<sessionId>`, `MediaCastRemoteScreen`) follows `get` and sends
+  `control` and `stop`. "Next episode" is a `start` of the next item with `takeOver`.
+  "Continue here" is `stop` followed by the local player at the position `stop` returned.
+- **"Playing on <TV>"** is a bar at the foot of every Media screen while `list` holds a
+  session that has not ended (`MediaCastBar`); a title's own page shows a banner in its place.
+- The capability has no method to change the audio or subtitles of a running session and none
+  to ask "can this TV play this item" ahead of `start`; the app offers neither.

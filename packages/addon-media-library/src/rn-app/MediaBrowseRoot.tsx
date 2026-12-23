@@ -4,6 +4,7 @@
  * section bar, width-capped on a large window). Home, Series, Movies and Videos are one route; the selector
  * switches the section without growing the stack.
  */
+import { MediaCastBar } from './MediaCastBar.js'
 import React, { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
@@ -91,6 +92,7 @@ export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Elem
         sections={sections}
         initial={route.params.section}
         stateKey={browseStateKey(route.params.section, requestId)}
+        persistent={<MediaCastBar />}
       />
     </View>
   )

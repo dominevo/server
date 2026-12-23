@@ -56,6 +56,7 @@ export type MediaRoute =
   | { readonly name: 'Movie'; readonly params: ItemParams }
   | { readonly name: 'Album'; readonly params: ItemParams }
   | { readonly name: 'Play'; readonly params: PlayParams }
+  | { readonly name: 'Cast'; readonly params: ItemParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
 
@@ -95,6 +96,11 @@ export function albumPath(albumId: string): string {
 export function playPath(itemId: string, atMs?: number): string {
   const base = `/play/${encodeURIComponent(itemId)}`
   return atMs === undefined ? base : `${base}?at=${Math.max(0, Math.round(atMs))}`
+}
+
+/** The remote of a playback on a TV (`id` is the playback's, not the title's). */
+export function castPath(sessionId: string): string {
+  return `/cast/${encodeURIComponent(sessionId)}`
 }
 
 function parseStartAt(query: string): number | null {
@@ -151,12 +157,13 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === '/settings') return { name: 'Settings', params: {} }
-  const m = /^\/(series|movie|album|play)\/([^/]+)$/.exec(clean)
+  const m = /^\/(series|movie|album|play|cast)\/([^/]+)$/.exec(clean)
   if (m === null) return null
   const id = decodeId(m[2])
   if (id === null) return null
   if (m[1] === 'movie') return { name: 'Movie', params: { id } }
   if (m[1] === 'album') return { name: 'Album', params: { id } }
+  if (m[1] === 'cast') return { name: 'Cast', params: { id } }
   if (m[1] === 'play') {
     const at = parseStartAt(query)
     return { name: 'Play', params: at === null ? { id } : { id, at } }

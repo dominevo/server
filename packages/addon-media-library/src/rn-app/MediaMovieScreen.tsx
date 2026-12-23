@@ -15,7 +15,11 @@ import { formatClock, formatDuration, movieEntry, progressFraction } from './med
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
+import { MediaCastBanner } from './components/MediaCastBanner.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
+import { MediaCastBar } from './MediaCastBar.js'
+import { useCastSheet } from './use-cast-sheet.js'
+import { useActiveCast } from './use-media-cast.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
@@ -51,6 +55,9 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const details = useItemDetails(movieId)
   const setWatchlisted = useSetWatchlisted()
   const [infoOpen, setInfoOpen] = useState(false)
+  const cast = useCastSheet()
+  const playing = useActiveCast()
+  const onTv = playing !== null && playing.itemId === movieId ? playing : null
 
   const detail = item.data
   const progress = saved.data ?? null
@@ -75,14 +82,28 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openMenu)
+  const onCast = useLatest((): void =>
+    cast.open({
+      itemId: movieId,
+      title: detail?.title ?? '',
+      positionMs: entry.resume ? entry.positionMs : 0,
+    }),
+  )
+  const castable = cast.offered && detail !== undefined && detail !== null && detail.playable
+  const castLabel = t('media.cast.playOn')
   const hasDetail = detail !== undefined && detail !== null
   const menuLabel = t('media.movie.menu')
   const actions = useMemo(
     () =>
       hasDetail
-        ? [{ id: 'media-movie-menu', icon: 'more', label: menuLabel, onPress: onMenu }]
+        ? [
+            ...(castable
+              ? [{ id: 'media-movie-cast', icon: 'cast', label: castLabel, onPress: onCast }]
+              : []),
+            { id: 'media-movie-menu', icon: 'more', label: menuLabel, onPress: onMenu },
+          ]
         : [],
-    [hasDetail, menuLabel, onMenu],
+    [hasDetail, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
 
@@ -146,6 +167,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
         </Pressable>
 
         <View style={styles.body}>
+          {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
           <View style={styles.ctaRow}>
             {detail !== undefined && detail !== null ? (
               detail.playable && saved.isPending ? null : detail.playable ? (
@@ -237,6 +259,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
         onClose={() => setInfoOpen(false)}
       />
       {watchMenu.sheet}
+      {cast.sheet}
+      <MediaCastBar exceptItemId={movieId} />
     </View>
   )
 }

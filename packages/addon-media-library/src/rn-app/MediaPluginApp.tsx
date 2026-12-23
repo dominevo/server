@@ -1,14 +1,18 @@
 /**
  * MediaPluginApp — the root of the media library's native plugin. It owns a native stack (Browse
- * with the kit's section bar, series and movie pages, the player, search, settings); the host owns the top bar
+ * with the kit's section bar, series and movie pages, the player, the remote of a playback on a TV,
+ * search, settings); the host owns the top bar
  * and the system Back, which pops this stack and yields at its root.
  */
 import React, { useMemo, useRef } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { NavigationContainer, type NavigationContainerRefHandle } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { useHostBack, useKitTheme } from '@dominevo/viewer-kit'
 import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
+import { MediaCastBar } from './MediaCastBar.js'
+import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
@@ -30,13 +34,23 @@ interface RouteProps<TParams> {
   readonly route: { readonly name: string; readonly params: TParams }
 }
 
+/** A page with the "Playing on <TV>" bar over its foot (the series and movie pages place their own). */
+function withCastBar(screen: React.JSX.Element): React.JSX.Element {
+  return (
+    <View style={styles.fill}>
+      {screen}
+      <MediaCastBar />
+    </View>
+  )
+}
+
 function SeriesRoute({ route }: RouteProps<SeriesParams>): React.JSX.Element {
   const { id, season, episode } = route.params
   return <MediaSeriesScreen seriesId={id} season={season} episodeId={episode ?? null} />
 }
 
 function AlbumRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
-  return <MediaAlbumScreen albumId={route.params.id} />
+  return withCastBar(<MediaAlbumScreen albumId={route.params.id} />)
 }
 
 function MovieRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
@@ -54,12 +68,17 @@ function PlayRoute({ route }: RouteProps<PlayParams>): React.JSX.Element {
   )
 }
 
+/** Keyed by the playback: the next episode on the TV is a new one. */
+function CastRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return <MediaCastRemoteScreen key={route.params.id} sessionId={route.params.id} />
+}
+
 function SearchRoute(_props: RouteProps<NoParams>): React.JSX.Element {
-  return <MediaSearchScreen />
+  return withCastBar(<MediaSearchScreen />)
 }
 
 function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
-  return <MediaSettingsScreen />
+  return withCastBar(<MediaSettingsScreen />)
 }
 
 const HOME_PARAMS: BrowseParams = { section: 'home' }
@@ -90,9 +109,14 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
         <Stack.Screen name="Album" component={AlbumRoute} />
         <Stack.Screen name="Movie" component={MovieRoute} />
         <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Cast" component={CastRoute} />
         <Stack.Screen name="Search" component={SearchRoute} />
         <Stack.Screen name="Settings" component={SettingsRoute} />
       </Stack.Navigator>
     </NavigationContainer>
   )
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+})

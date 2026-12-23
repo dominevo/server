@@ -155,6 +155,11 @@ export const SheetModal = (
   p: Kids & { readonly visible?: boolean },
 ): ReturnType<typeof createElement> | null => (p.visible === false ? null : div(p))
 export const PickerSheet = SheetModal
+export const StatusPill = (p: {
+  readonly status: string
+  readonly label?: string
+}): ReturnType<typeof createElement> =>
+  createElement('span', { 'data-status': p.status }, p.label ?? p.status)
 
 export const EmptyState = (p: {
   readonly title: string

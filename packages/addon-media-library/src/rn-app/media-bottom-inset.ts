@@ -5,6 +5,10 @@
  */
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKitBottomInset } from '@dominevo/viewer-kit'
+import { useActiveCast } from './use-media-cast.js'
+
+/** What a page's scroller adds at its end so its last row clears the "Playing on <TV>" bar. */
+export const CAST_BAR_SPACE = 76
 
 /**
  * `base` plus what covers the page's bottom: the kit inset when the host has one (never less than
@@ -20,7 +24,14 @@ export function resolveBottomInset(
     : base + safeAreaBottom
 }
 
-export function useBottomInset(base: number): number {
+/** Where the foot of the page is: what the bar itself sits on. */
+export function useFootInset(base: number): number {
   const insets = useSafeAreaInsets()
   return resolveBottomInset(base, useKitBottomInset, insets.bottom)
+}
+
+/** The padding of a page's scroller: the foot, plus the bar while something plays on a TV. */
+export function useBottomInset(base: number): number {
+  const foot = useFootInset(base)
+  return useActiveCast() === null ? foot : foot + CAST_BAR_SPACE
 }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media app: play a movie or an episode on a TV from its page or the player, with a remote, a "Playing on" bar and "Continue here"; the player says why a file cannot play, and gains From the beginning, an intro skip setting, a sleep timer, Skip credits, 1.75x and, on a computer, keyboard keys, volume and full screen
+
 ## [0.1.46] - 2026-12-23
 
 ### Changed

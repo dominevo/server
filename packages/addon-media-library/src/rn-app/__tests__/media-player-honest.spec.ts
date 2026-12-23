@@ -120,7 +120,7 @@ describe('from the beginning', () => {
       'mediaLibrary.getItem': GOOD,
       'mediaLibrary.getProgress': progress,
     })
-    fireEvent.click(await view.findByText('From the beginning'))
+    fireEvent.click(await view.findByText('Start over'))
     expect(fakeHost.navCalls).toContainEqual({
       method: 'push',
       args: ['Play', { id: 'm1', at: 0 }],
@@ -133,6 +133,6 @@ describe('from the beginning', () => {
       'mediaLibrary.getProgress': null,
     })
     await view.findByText('Play')
-    expect(view.queryByText('From the beginning')).toBeNull()
+    expect(view.queryByText('Start over')).toBeNull()
   })
 })

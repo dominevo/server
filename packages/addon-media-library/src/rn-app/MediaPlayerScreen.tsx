@@ -9,6 +9,7 @@
  * subtitle size and the next episode.
  */
 import { MediaCannotPlay } from './MediaCannotPlay.js'
+import { useCastSheet } from './use-cast-sheet.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Video, {
@@ -241,6 +242,14 @@ export function MediaPlayerScreen({
       }),
     [itemId, writer],
   )
+  // A TV took the title: this device stops its own picture and the remote takes the player's place.
+  const cast = useCastSheet({
+    replace: true,
+    onStarted: () => {
+      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      setPaused(true)
+    },
+  })
 
   // Exit always writes where the person got to.
   useEffect(
@@ -549,7 +558,14 @@ export function MediaPlayerScreen({
   const desktop = useDesktopPlayer({
     enabled: wide,
     context: {
-      sheetOpen: sheetOpen || speedOpen || subtitleOpen || onlineOpen || chaptersOpen || sleepOpen,
+      sheetOpen:
+        cast.isOpen ||
+        sheetOpen ||
+        speedOpen ||
+        subtitleOpen ||
+        onlineOpen ||
+        chaptersOpen ||
+        sleepOpen,
       locked,
     },
     onAction: onKey,
@@ -605,6 +621,12 @@ export function MediaPlayerScreen({
 
   const file = detail?.file ?? null
   const verdict = judgePlayability(file, Platform.OS)
+  const openCast = (): void =>
+    cast.open({
+      itemId,
+      title: detail?.title ?? '',
+      positionMs: latest.current.positionMs,
+    })
   const loadFailed =
     item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
   if (loadFailed || failed || !supported || verdict.verdict === 'cannot') {
@@ -622,18 +644,31 @@ export function MediaPlayerScreen({
           also: otherPlatformsThatPlay(file, Platform.OS),
         })
     return (
-      <MediaCannotPlay
-        top={insets.top}
-        title={copy.title}
-        body={copy.body}
-        footnotes={copy.footnotes}
-        secondary={
-          verdict.verdict === 'cannot' && supported && !loadFailed
-            ? { label: t('media.common.close'), onPress: close }
-            : { label: t('media.common.retry'), onPress: retry }
-        }
-        onClose={close}
-      />
+      <>
+        <MediaCannotPlay
+          top={insets.top}
+          title={copy.title}
+          body={copy.body}
+          footnotes={copy.footnotes}
+          primary={
+            cast.offered && detail !== undefined && detail !== null
+              ? {
+                  label: t('media.cast.playOnATv'),
+                  icon: 'cast',
+                  testID: 'media-cannot-cast',
+                  onPress: openCast,
+                }
+              : null
+          }
+          secondary={
+            verdict.verdict === 'cannot' && supported && !loadFailed
+              ? { label: t('media.common.close'), onPress: close }
+              : { label: t('media.common.retry'), onPress: retry }
+          }
+          onClose={close}
+        />
+        {cast.sheet}
+      </>
     )
   }
 
@@ -648,13 +683,13 @@ export function MediaPlayerScreen({
     hasNext: nextEpisode !== null,
     sleeping: sleep.kind !== 'off',
     pip: wide ? desktop.pipAvailable : pipAvailable(Platform.OS),
-    cast: false,
+    cast: cast.offered,
     fullscreenAvailable: desktop.fullscreenAvailable,
     fullscreen: desktop.fullscreen,
     keysOpen,
   }
   const onAction: Readonly<Record<PlayerActionId, () => void>> = {
-    cast: () => undefined,
+    cast: openCast,
     tracks: () => setSheetOpen(true),
     pip: enterPip,
     speed: () => setSpeedOpen(true),
@@ -922,6 +957,7 @@ export function MediaPlayerScreen({
           onClose={() => setChaptersOpen(false)}
         />
       ) : null}
+      {cast.sheet}
     </View>
   )
 }

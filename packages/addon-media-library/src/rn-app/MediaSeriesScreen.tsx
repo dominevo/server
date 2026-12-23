@@ -73,6 +73,11 @@ import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
+import { MediaCastBanner } from './components/MediaCastBanner.js'
+import { MediaCastBar } from './MediaCastBar.js'
+import { CAST_BAR_SPACE } from './media-bottom-inset.js'
+import { useCastSheet } from './use-cast-sheet.js'
+import { useActiveCast } from './use-media-cast.js'
 
 export const HERO_HEIGHT = 320
 const SEASON_CARD = { width: 100, height: 150 } as const
@@ -220,12 +225,34 @@ export function MediaSeriesScreen({
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openSeriesMenu)
+  const cast = useCastSheet()
+  const playing = useActiveCast()
+  // an episode of this series is on a TV: the page says so itself, in place of the bar
+  const onTv =
+    playing !== null &&
+    (entry?.item.id === playing.itemId ||
+      (episodes.data ?? []).some((episode) => episode.id === playing.itemId))
+      ? playing
+      : null
+  const onCast = useLatest((): void => {
+    if (entry === null) return
+    cast.open({
+      itemId: entry.item.id,
+      title: `${detail?.title ?? ''} · ${episodeCode(entry.item)}`,
+      positionMs: entry.resume ? (entry.item.progress?.positionMs ?? 0) : 0,
+    })
+  })
+  const castable = cast.offered && entry !== null
+  const castLabel = t('media.cast.playOn')
   const hasDetail = detail !== null
   const menuLabel = t('media.watch.seriesMenu')
   const actions = useMemo(
     () =>
       hasDetail
         ? [
+            ...(castable
+              ? [{ id: 'media-series-cast', icon: 'cast', label: castLabel, onPress: onCast }]
+              : []),
             {
               id: 'media-series-menu',
               icon: 'more',
@@ -234,7 +261,7 @@ export function MediaSeriesScreen({
             },
           ]
         : [],
-    [hasDetail, menuLabel, onMenu],
+    [hasDetail, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
 
@@ -301,6 +328,7 @@ export function MediaSeriesScreen({
       </Pressable>
 
       <View style={styles.body}>
+        {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
         <View style={styles.ctaRow}>
           {entry !== null ? (
             <Pressable
@@ -485,7 +513,10 @@ export function MediaSeriesScreen({
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + SPACING['3xl'],
+          paddingBottom:
+            insets.bottom +
+            SPACING['3xl'] +
+            (playing !== null && onTv === null ? CAST_BAR_SPACE : 0),
         }}
         renderItem={({ item: ep }) => (
           <EpisodeRow
@@ -529,6 +560,8 @@ export function MediaSeriesScreen({
         onClose={() => setInfoOpen(false)}
       />
       {watchMenu.sheet}
+      {cast.sheet}
+      <MediaCastBar exceptItemId={onTv?.itemId} />
     </View>
   )
 }
