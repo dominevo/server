@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The camera app is now called Cameras in the app list
+- The web viewer ships 0.1.209.
 
 ## [0.1.227] - 2026-12-23
 
