@@ -401,6 +401,36 @@ describe('FeatureDeriver', () => {
     expect(lastOf2?.caps).toEqual(['camera-info', 'ptz'])
   })
 
+  it('says where a settle came from, and when the boot pass found bindings newer than its fleet read', async () => {
+    const log = logger()
+    const snapshot = [entry('camera-info')]
+    let live: readonly DeviceBindingEntry[] = [entry('camera-info'), entry('ptz')]
+    const deriver = new FeatureDeriver({
+      bindingsOf: async () => live,
+      allBindings: async () => [{ deviceId: 2, entries: snapshot }],
+      apply: async () => true,
+      claimsKnown: async () => true,
+      wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
+      nodeOnline: () => true,
+      logger: log,
+    })
+    await deriver.reconcileAll()
+    expect(log.info).toHaveBeenCalledWith(
+      expect.stringContaining('newer bindings than its fleet read'),
+      expect.objectContaining({ tags: { deviceId: 2 }, meta: { origin: 'boot' } }),
+    )
+    live = [entry('camera-info')]
+    await deriver.onBindingsChanged(2)
+    expect(log.debug).toHaveBeenCalledWith(
+      'feature settle',
+      expect.objectContaining({
+        tags: { deviceId: 2 },
+        meta: expect.objectContaining({ origin: 'event' }),
+      }),
+    )
+  })
+
   it('the fleet read only screens: a device that would not change is never read again, and moved counts the applied ones', async () => {
     const bindingsOf = vi.fn(async () => [entry('ptz')])
     const apply = vi.fn(async () => true)

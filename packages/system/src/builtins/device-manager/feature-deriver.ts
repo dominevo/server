@@ -82,6 +82,15 @@ export interface FeatureDeriverDeps {
  * Writes for one device run one after another and a burst collapses into the
  * run already waiting, so a worker registering twenty caps costs two settles.
  */
+/** What started a settle: the boot reconcile, or a binding event. */
+export type SettleOrigin = 'boot' | 'event'
+
+/** What a boot settle compares its fresh read against: the entries its fleet snapshot carried. */
+interface SettleSource {
+  readonly origin: SettleOrigin
+  readonly snapshot?: readonly DeviceBindingEntry[]
+}
+
 export class FeatureDeriver {
   private readonly tails = new Map<number, Promise<void>>()
   private readonly queued = new Map<number, Promise<boolean>>()
@@ -90,7 +99,7 @@ export class FeatureDeriver {
 
   /** A binding of `deviceId` changed (or may have): settle it after the settles already queued. */
   async onBindingsChanged(deviceId: number): Promise<void> {
-    await this.enqueue(deviceId)
+    await this.enqueue(deviceId, { origin: 'event' })
   }
 
   /**
@@ -99,13 +108,13 @@ export class FeatureDeriver {
    * yet, so it will see everything this caller knows. Resolves `true` when the
    * stored features moved; never rejects.
    */
-  private enqueue(deviceId: number): Promise<boolean> {
+  private enqueue(deviceId: number, source: SettleSource): Promise<boolean> {
     const waiting = this.queued.get(deviceId)
     if (waiting !== undefined) return waiting
     const previous = this.tails.get(deviceId) ?? Promise.resolve()
     const run = previous.then(async () => {
       this.queued.delete(deviceId)
-      return this.settleOne(deviceId)
+      return this.settleOne(deviceId, source)
     })
     this.queued.set(deviceId, run)
     const tail = run.then(
@@ -145,7 +154,7 @@ export class FeatureDeriver {
     let moved = 0
     for (const { deviceId, entries } of all) {
       if (!(await this.screen(deviceId, entries))) continue
-      if (await this.enqueue(deviceId)) moved += 1
+      if (await this.enqueue(deviceId, { origin: 'boot', snapshot: entries })) moved += 1
     }
     this.deps.logger.info('feature reconcile done', {
       meta: { devices: all.length, moved },
@@ -172,7 +181,7 @@ export class FeatureDeriver {
     }
   }
 
-  private async settleOne(deviceId: number): Promise<boolean> {
+  private async settleOne(deviceId: number, source: SettleSource): Promise<boolean> {
     if (!(await this.deps.claimsKnown())) {
       this.deps.logger.info('feature derive deferred — the composer claims are not known yet', {
         tags: { deviceId },
@@ -188,6 +197,16 @@ export class FeatureDeriver {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
       return false
+    }
+    this.deps.logger.debug('feature settle', {
+      tags: { deviceId },
+      meta: { origin: source.origin, entries: entries.length },
+    })
+    if (source.snapshot !== undefined && bindingsKey(source.snapshot) !== bindingsKey(entries)) {
+      this.deps.logger.info('feature reconcile found newer bindings than its fleet read', {
+        tags: { deviceId },
+        meta: { origin: source.origin },
+      })
     }
     return this.applyOne(deviceId, entries)
   }
@@ -246,6 +265,14 @@ export function ownerProviderOnline(
     (entry) => entry.nativeAddonId === ownerAddonId && entry.providerAddonId === ownerAddonId,
   )
   return served.length > 0 && served.every((entry) => nodeOnline(entry.providerNodeId))
+}
+
+/** A stable fingerprint of what the bindings say, to tell a fresh read from an older one. */
+function bindingsKey(entries: readonly DeviceBindingEntry[]): string {
+  return entries
+    .map((e) => `${e.capName}|${e.providerAddonId}|${e.providerNodeId}|${e.nativeAddonId}`)
+    .sort()
+    .join(';')
 }
 
 /** Feed the deriver from the bus; returns the unsubscribe. */
