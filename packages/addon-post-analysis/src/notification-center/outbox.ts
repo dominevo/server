@@ -36,6 +36,7 @@ import {
   type CamProfile,
   type IScopedLogger,
   type NcConfirmExpect,
+  type NcHistoryAttachment,
   type NcLiveOmittedReason,
   type NcLiveTransport,
   type NcMediaImage,
@@ -515,6 +516,12 @@ export interface NcOutboxPayload {
    */
   readonly artifactIds?: readonly string[]
   /**
+   * Every file this delivery attached, by kind, including one the hub could not store (planning#1289).
+   * Written with {@link artifactIds} and projected as `NcHistoryEntry.attachments`. Optional on purpose:
+   * a row written before this field shipped has none.
+   */
+  readonly attachments?: readonly NcHistoryAttachment[]
+  /**
    * The title and body the successful send actually rendered. Frozen so
    * history does not re-render them later. Absent until that send, and on a
    * suppression that returned before a notification was built.
@@ -884,6 +891,7 @@ export type NcDeliverResult =
       readonly liveOmitted?: NcLiveOmittedReason
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
+      readonly attachments?: readonly NcHistoryAttachment[]
       readonly renderedTitle?: string
       readonly renderedBody?: string
     }
@@ -2316,6 +2324,9 @@ export class NcOutbox {
         // overwrote a previous attempt's ids with nothing.
         ...(result.artifactIds !== undefined && result.artifactIds.length > 0
           ? { artifactIds: result.artifactIds }
+          : {}),
+        ...(result.attachments !== undefined && result.attachments.length > 0
+          ? { attachments: result.attachments }
           : {}),
         ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
         ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),

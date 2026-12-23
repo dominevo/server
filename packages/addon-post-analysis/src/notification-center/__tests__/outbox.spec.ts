@@ -341,6 +341,28 @@ describe('NcOutbox', () => {
       expect(row?.['payload']).not.toHaveProperty('artifactIds')
     })
 
+    it('writes every file by kind, including one the hub could not store', async () => {
+      await h.outbox.enqueue([makeInput()])
+      h.setResult({
+        ok: true,
+        artifactIds: ['art-still'],
+        attachments: [{ kind: 'still', artifactId: 'art-still' }, { kind: 'clip' }],
+      })
+      await h.outbox.drainOnce()
+      const row = ncTable(h.world, 'outbox')?.get('rule-1:trk-1:tgt-1')
+      expect(row?.['payload']).toMatchObject({
+        attachments: [{ kind: 'still', artifactId: 'art-still' }, { kind: 'clip' }],
+      })
+    })
+
+    it('does not write attachments when the send recorded none', async () => {
+      await h.outbox.enqueue([makeInput()])
+      h.setResult({ ok: true, attachments: [] })
+      await h.outbox.drainOnce()
+      const row = ncTable(h.world, 'outbox')?.get('rule-1:trk-1:tgt-1')
+      expect(row?.['payload']).not.toHaveProperty('attachments')
+    })
+
     it('does not write an empty artifactIds array', async () => {
       await h.outbox.enqueue([makeInput()])
       h.setResult({ ok: true, artifactIds: [] })

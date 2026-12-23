@@ -3164,6 +3164,22 @@ export type NcHistorySubject = z.infer<typeof NcHistorySubjectSchema>
  * enqueue. `userId?` (per-recipient history) is P2 — no user dimension in
  * P1 (admin scope only).
  */
+/**
+ * What a delivery attached, per file, as the SEND recorded it (planning#1289). The artefact index
+ * answers only for files that still exist; this says what a file WAS once it is gone, and tells the
+ * still from a crop. Order is the order shipped.
+ */
+export const NcHistoryAttachmentKindSchema = z.enum(['still', 'crop', 'gif', 'clip', 'audio'])
+export type NcHistoryAttachmentKind = z.infer<typeof NcHistoryAttachmentKindSchema>
+export const NcHistoryAttachmentSchema = z.object({
+  kind: NcHistoryAttachmentKindSchema,
+  /** Which crop a `crop` is, when the send knew it. */
+  cropOf: z.enum(['person', 'face']).optional(),
+  /** The artefact index id. Absent: the file shipped as bytes only because the hub could not store it. */
+  artifactId: z.string().min(1).optional(),
+})
+export type NcHistoryAttachment = z.infer<typeof NcHistoryAttachmentSchema>
+
 export const NcHistoryEntrySchema = z.object({
   /** Outbox row id — the stable dedup id `ruleId:dedupRef:targetId`. */
   id: z.string(),
@@ -3212,6 +3228,12 @@ export const NcHistoryEntrySchema = z.object({
    * broken link.
    */
   artifactIds: z.array(z.string().min(1)).optional(),
+  /**
+   * Every file the delivery attached, with its kind, INCLUDING one the hub could not store (no
+   * `artifactId`). Absent on a row delivered before this field shipped: its kinds are read from the
+   * artefact library while the files exist, and a missing one has no kind.
+   */
+  attachments: z.array(NcHistoryAttachmentSchema).optional(),
   /**
    * When this row was folded into a group-window summary, the outbox id of
    * that one notification. Absent on a row that was sent as itself.

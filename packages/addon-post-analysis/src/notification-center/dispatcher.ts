@@ -34,6 +34,7 @@ import {
   type MediaFileBytes,
   NC_CLIP_POST_ROLL_DEFAULT_SEC,
   NC_CLIP_PRE_ROLL_DEFAULT_SEC,
+  type NcHistoryAttachment,
   type NcLiveOmittedReason,
   NOTIFIER_GROUP_KIND,
   type NotificationAction,
@@ -48,6 +49,7 @@ import {
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
+import { attachmentRecords, shippedFile, type NcShippedFile } from './attachment-records.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
 import { deliverableNotification } from './deliverable-fields.js'
@@ -300,6 +302,8 @@ interface LiveGrantResult {
 export interface NcBuiltNotification {
   readonly notification: NcNotificationInput
   readonly artifactIds: readonly string[]
+  /** Every file shipped, by kind, including one the hub could not store (planning#1289). */
+  readonly attachmentRecords: readonly NcHistoryAttachment[]
   /** Resolved once, here, and reused by the prompt so the model and the
    *  recipient are told the camera is called the same thing. */
   readonly deviceName: string
@@ -1535,6 +1539,7 @@ export class NcDispatcher {
         // The ids THIS send actually shipped — never re-derived, so a row can
         // only ever name an artefact its own delivery produced.
         ...(artifactIds.length > 0 ? { artifactIds } : {}),
+        ...(built.attachmentRecords.length > 0 ? { attachments: built.attachmentRecords } : {}),
         // Frozen on the outbox row so history reads the sentence that was
         // sent, not one re-rendered later.
         ...(notification.title !== undefined && notification.title.length > 0
@@ -3048,6 +3053,7 @@ export class NcDispatcher {
     return {
       notification,
       artifactIds: resolvedMedia.artifactIds,
+      attachmentRecords: resolvedMedia.attachmentRecords,
       deviceName,
       grouped: resolved.grouped,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
@@ -3124,6 +3130,7 @@ export class NcDispatcher {
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
+      sourceMedia?: NcVerdictSourceMedia
     }>,
   ): Promise<{
     readonly attachments: Array<{
@@ -3134,9 +3141,17 @@ export class NcDispatcher {
       artifactId?: string
     }>
     readonly artifactIds: readonly string[]
+    readonly attachmentRecords: readonly NcHistoryAttachment[]
   }> {
     const index = this.deps.indexArtifact
-    if (index === undefined) return { attachments: [...attachments], artifactIds: [] }
+    const className = entry.payload.subject.className
+    if (index === undefined) {
+      return {
+        attachments: [...attachments],
+        artifactIds: [],
+        attachmentRecords: attachmentRecords(attachments.map(shippedFile), className),
+      }
+    }
     const out: Array<{
       mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
@@ -3145,6 +3160,7 @@ export class NcDispatcher {
       artifactId?: string
     }> = []
     const artifactIds: string[] = []
+    const shipped: NcShippedFile[] = []
     let posterId: string | null = null
     const deviceId = entry.payload.subject.deviceId
     const readerUserIds = await this.mediaReaders(entry, target)
@@ -3179,12 +3195,18 @@ export class NcDispatcher {
           meta: { ruleId: entry.ruleId, targetId: target.id, kind },
         })
         out.push({ ...att })
+        shipped.push(shippedFile(att))
         continue
       }
       artifactIds.push(pub.artifactId)
       out.push({ ...att, artifactId: pub.artifactId })
+      shipped.push({ ...shippedFile(att), artifactId: pub.artifactId })
     }
-    return { attachments: out, artifactIds }
+    return {
+      attachments: out,
+      artifactIds,
+      attachmentRecords: attachmentRecords(shipped, className),
+    }
   }
 
   /**
