@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type {
   NcOwnHistoryEntry,
   NcOwnHistoryMedia,
+  NotificationDeleteOwnResult,
   NotificationMarkOwnReadResult,
   NotificationOwnUnreadResult,
 } from '@dominevo/types'
@@ -72,11 +73,19 @@ export const InboxDeleteResultSchema = z.object({
 
 export const InboxEntryAnswerSchema = z.object({ entry: InboxEntrySchema.nullable() })
 
-// What the cap serves must be readable by the local shape (a field the cap adds or renames stops compiling here).
-type Serves<Cap, Local> = [Cap] extends [Local] ? true : never
+// What the cap serves must be readable by the local shape AND name the same fields: a field the cap adds, renames
+// or drops (optional ones included) stops compiling here, which a one-way assignability check lets through.
+type SameKeys<A, B> = [keyof A] extends [keyof B]
+  ? [keyof B] extends [keyof A]
+    ? true
+    : never
+  : never
+type Serves<Cap, Local> = [Cap] extends [Local] ? SameKeys<Cap, Local> : never
 export const SCHEMAS_READ_THE_CAP: [
   Serves<NcOwnHistoryEntry, InboxEntry>,
+  Serves<NonNullable<NcOwnHistoryEntry['group']>, NonNullable<InboxEntry['group']>>,
   Serves<NcOwnHistoryMedia, InboxMedia>,
   Serves<NotificationOwnUnreadResult, z.infer<typeof InboxUnreadSchema>>,
   Serves<NotificationMarkOwnReadResult, z.infer<typeof InboxMarkResultSchema>>,
-] = [true, true, true, true]
+  Serves<NotificationDeleteOwnResult, z.infer<typeof InboxDeleteResultSchema>>,
+] = [true, true, true, true, true, true]

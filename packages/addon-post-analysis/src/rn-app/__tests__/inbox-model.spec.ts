@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_INBOX_FILTERS,
   INITIAL_PAGING,
+  applyCustomRange,
   buildInboxQuery,
+  flippedBy,
+  restoreIfCurrent,
   formatIsoDay,
   groupByDay,
   groupUnread,
@@ -278,5 +281,63 @@ describe('custom dates', () => {
   it('writes back what it reads', () => {
     expect(formatIsoDay(parseIsoDay('2026-12-03'))).toBe('2026-12-03')
     expect(formatIsoDay(null)).toBe('')
+  })
+})
+
+describe('entries outside the loaded page', () => {
+  it('flippedBy names the entries that change, from the entries themselves', () => {
+    const open = entry('opened-by-link', 1, { read: false })
+    expect(flippedBy([open], true)).toEqual([open])
+    expect(flippedBy([{ ...open, read: true }], true)).toEqual([])
+    expect(flippedBy([entry('no-flag', 1)], true)).toHaveLength(1)
+  })
+})
+
+describe('a rollback after the list changed', () => {
+  const loaded = [entry('a', 30), entry('b', 10)]
+  const gone = [entry('c', 20)]
+  it('puts the rows back while the same query is on screen', () => {
+    expect(restoreIfCurrent(loaded, gone, 'newest', 'q1', 'q1').map((e) => e.id)).toEqual([
+      'a',
+      'c',
+      'b',
+    ])
+  })
+  it('leaves a list alone when its filters changed meanwhile', () => {
+    expect(restoreIfCurrent(loaded, gone, 'newest', 'q1', 'q2')).toBe(loaded)
+  })
+})
+
+describe('the custom period', () => {
+  const base = withFilters({ period: 'week' })
+  it('applies two valid days', () => {
+    const r = applyCustomRange(base, '2026-12-01', '2026-12-10')
+    expect(r.error).toBeNull()
+    expect(r.filters).toMatchObject({
+      period: 'custom',
+      customFrom: new Date(2026, 11, 1).getTime(),
+      customTo: new Date(2026, 11, 10).getTime(),
+    })
+  })
+  it('refuses an end before the start and keeps the filters as they were', () => {
+    const r = applyCustomRange(base, '2026-12-10', '2026-12-01')
+    expect(r.error).toBe('order')
+    expect(r.filters).toBe(base)
+  })
+  it('refuses an invalid day and says which side', () => {
+    expect(applyCustomRange(base, '2026-13-01', '').error).toBe('invalid-from')
+    expect(applyCustomRange(base, '', 'tomorrow').error).toBe('invalid-to')
+    expect(applyCustomRange(base, 'x', '').filters).toBe(base)
+  })
+  it('an open-ended range is a choice, two empty fields are no range', () => {
+    expect(applyCustomRange(base, '2026-12-01', '').filters).toMatchObject({
+      period: 'custom',
+      customTo: null,
+    })
+    expect(applyCustomRange(base, '', '').filters).toMatchObject({
+      period: 'always',
+      customFrom: null,
+      customTo: null,
+    })
   })
 })

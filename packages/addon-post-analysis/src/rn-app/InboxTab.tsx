@@ -13,7 +13,13 @@ import {
   useKitTheme,
   type KitHeaderAction,
 } from '@dominevo/viewer-kit'
-import { ActionSheet, ErrorState, FilterChip } from './kit24.js'
+import {
+  ActionSheet,
+  ErrorState,
+  FilterChip,
+  kitScrollBottomPadding,
+  useKitBottomInset,
+} from './kit24.js'
 import { InboxCard } from './InboxCard.js'
 import { InboxDetailSheet } from './InboxDetail.js'
 import { InboxFilterSheet } from './InboxFilterSheet.js'
@@ -24,6 +30,7 @@ import {
   groupByDay,
   groupUnread,
   hasActiveFilter,
+  inboxQueryKey,
   sheetFilterCount,
   toggleSelected,
   type InboxDay,
@@ -73,7 +80,13 @@ export function InboxTab({
   const list = useInboxList(filters)
   const { paging, setPaging } = list
   const counts = useInboxUnread()
-  const writes = useInboxWrites(paging, setPaging, counts.set, filters.order)
+  const writes = useInboxWrites(
+    paging,
+    setPaging,
+    counts.set,
+    filters.order,
+    inboxQueryKey(filters),
+  )
 
   // The search reaches the hub a moment after the last keystroke.
   useEffect(() => {
@@ -164,6 +177,7 @@ export function InboxTab({
 
   const unreadCount = groupUnread(counts.unread, filters.groupId)
   const view = list.view
+  const bottomInset = useKitBottomInset()
 
   return (
     <NcRefreshContext.Provider value={refresh}>
@@ -199,6 +213,7 @@ export function InboxTab({
             testID="nc-inbox-search"
           />
         </View>
+        {/* scroll-inset-ok: a horizontal chip strip, not a screen scroller */}
         <ScrollView
           horizontal
           style={styles.rowScroll}
@@ -274,7 +289,10 @@ export function InboxTab({
             <FlatList
               data={rows}
               keyExtractor={(r) => (r.kind === 'day' ? `day:${r.day.key}` : r.entry.id)}
-              contentContainerStyle={styles.listContent}
+              contentContainerStyle={[
+                styles.listContent,
+                { paddingBottom: kitScrollBottomPadding(SPACING['3xl'], bottomInset) },
+              ]}
               onEndReached={list.loadMore}
               renderItem={({ item }) =>
                 item.kind === 'day' ? (
@@ -380,6 +398,7 @@ function GroupChips({
   const groups = unread.kind === 'ready' ? unread.groups : []
   return (
     <View>
+      {/* scroll-inset-ok: a horizontal group-chip strip, not a screen scroller */}
       <ScrollView
         horizontal
         style={styles.rowScroll}
@@ -448,7 +467,7 @@ const styles = StyleSheet.create({
   pad: { padding: SCREEN_GUTTER },
   chips: { paddingHorizontal: SCREEN_GUTTER, paddingVertical: SPACING.md, gap: SPACING.md },
   quick: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md, gap: SPACING.md },
-  search: { paddingHorizontal: SCREEN_GUTTER },
+  search: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md },
   counts: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -10,12 +10,13 @@ import {
   INITIAL_PAGING,
   buildInboxQuery,
   inboxQueryKey,
+  flippedBy,
   inboxView,
   mustKeepLoading,
   pagingFailed,
   pagingLoaded,
   removeEntries,
-  restoreEntries,
+  restoreIfCurrent,
   setRead,
   unreadAfter,
   type EntryLookup,
@@ -154,20 +155,26 @@ export function useInboxWrites(
   setPaging: (next: (prev: InboxPaging) => InboxPaging) => void,
   setUnread: (next: (prev: InboxUnread) => InboxUnread) => void,
   order: InboxFilters['order'],
+  queryKey: string,
 ): InboxWrites {
   const client = useCapClient()
   const notice = useNotice()
   const t = useNcT()
   const entriesRef = useRef(paging.entries)
   entriesRef.current = paging.entries
+  /** The loaded copy when there is one (it carries optimistic flips a caller's older object does not). */
+  const latest = useCallback(
+    (entry: InboxEntry): InboxEntry => entriesRef.current.find((e) => e.id === entry.id) ?? entry,
+    [],
+  )
+  const keyRef = useRef(queryKey)
+  keyRef.current = queryKey
 
   const mark = useCallback(
     async (entries: readonly InboxEntry[], read: boolean): Promise<boolean> => {
-      const { changed } = setRead(
-        entriesRef.current,
-        entries.map((e) => e.id),
-        read,
-      )
+      // Judged on the entries handed in: one opened by a delivery link is not in the loaded page, and still
+      // has to reach the hub and move the counters.
+      const changed = flippedBy(entries.map(latest), read)
       if (changed.length === 0) return true
       const ids = changed.map((e) => e.id)
       setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
@@ -182,27 +189,31 @@ export function useInboxWrites(
         return false
       }
     },
-    [client, notice, setPaging, setUnread, t],
+    [client, latest, notice, setPaging, setUnread, t],
   )
 
   const remove = useCallback(
     async (entries: readonly InboxEntry[]): Promise<boolean> => {
       const ids = entries.map((e) => e.id)
+      const issuedKey = keyRef.current
       const { removed } = removeEntries(entriesRef.current, ids)
       setPaging((prev) => ({ ...prev, entries: removeEntries(prev.entries, ids).entries }))
-      const wasUnread = removed.filter((e) => e.read !== true)
+      const wasUnread = entries.map(latest).filter((e) => e.read !== true)
       setUnread((prev) => unreadAfter(prev, wasUnread, -1))
       try {
         InboxDeleteResultSchema.parse(await client.mutate(CAP, 'deleteOwn', { ids }))
         return true
       } catch (err) {
-        setPaging((prev) => ({ ...prev, entries: restoreEntries(prev.entries, removed, order) }))
+        setPaging((prev) => ({
+          ...prev,
+          entries: restoreIfCurrent(prev.entries, removed, order, issuedKey, keyRef.current),
+        }))
         setUnread((prev) => unreadAfter(prev, wasUnread, 1))
         notice({ title: t('app.inbox.deleteFailed'), message: errorText(err) })
         return false
       }
     },
-    [client, notice, order, setPaging, setUnread, t],
+    [client, latest, notice, order, setPaging, setUnread, t],
   )
 
   return useMemo(() => ({ mark, remove }), [mark, remove])

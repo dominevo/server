@@ -6,11 +6,12 @@
  */
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
+import { useKitTheme } from '@dominevo/viewer-kit'
+import { SheetFrame } from './SheetFrame.js'
 import { FilterChip, TextField } from './kit24.js'
 import {
+  applyCustomRange,
   formatIsoDay,
-  parseIsoDay,
   resetSheet,
   sheetFilterCount,
   type InboxFilters,
@@ -18,7 +19,7 @@ import {
   type InboxPeriod,
 } from './inbox-model.js'
 import { ActionButton } from './NcUi.js'
-import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
 const PERIODS: readonly InboxPeriod[] = ['always', 'today', 'week', 'month', 'custom']
@@ -34,37 +35,34 @@ export function InboxFilterSheet({
   readonly filters: InboxFilters
   readonly onChange: (next: InboxFilters) => void
   readonly onClose: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const { colors } = useKitTheme()
   const t = useNcT()
   const [from, setFrom] = useState(formatIsoDay(filters.customFrom))
   const [to, setTo] = useState(formatIsoDay(filters.customTo))
-  const fromDay = parseIsoDay(from)
-  const toDay = parseIsoDay(to)
-  const fromBad = from.trim() !== '' && fromDay === null
-  const toBad = to.trim() !== '' && toDay === null
+  // The chip opens the two fields; the filter itself only moves once they hold a valid range.
+  const [customOpen, setCustomOpen] = useState(filters.period === 'custom')
+  const range = applyCustomRange(filters, from, to)
+  const fromBad = range.error === 'invalid-from'
 
   const edit = (text: string, side: 'from' | 'to'): void => {
+    const nextFrom = side === 'from' ? text : from
+    const nextTo = side === 'to' ? text : to
     if (side === 'from') setFrom(text)
     else setTo(text)
-    const nextFrom = side === 'from' ? parseIsoDay(text) : fromDay
-    const nextTo = side === 'to' ? parseIsoDay(text) : toDay
-    onChange({ ...filters, period: 'custom', customFrom: nextFrom, customTo: nextTo })
+    const next = applyCustomRange(filters, nextFrom, nextTo)
+    if (next.error === null) onChange(next.filters)
   }
+  const toError =
+    range.error === 'order'
+      ? t('app.inbox.sheet.dateOrder')
+      : range.error === 'invalid-to'
+        ? t('app.inbox.sheet.dateInvalid')
+        : null
 
+  if (!visible) return null
   return (
-    <SheetModal
-      visible={visible}
-      onClose={onClose}
-      testID="nc-inbox-filter-sheet"
-      dialogLabel={t('app.inbox.sheet.title')}
-      sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated }]}
-    >
-      <SheetHeader
-        title={t('app.inbox.sheet.title')}
-        onClose={onClose}
-        closeLabel={t('app.close')}
-      />
+    <SheetFrame title={t('app.inbox.sheet.title')} onClose={onClose} testID="nc-inbox-filter-sheet">
       <View style={styles.body}>
         <Text style={[styles.label, { color: colors.foregroundMuted }]}>
           {t('app.inbox.sheet.period')}
@@ -75,19 +73,21 @@ export function InboxFilterSheet({
               key={p}
               raised
               label={t(`app.inbox.sheet.${p}`)}
-              active={filters.period === p}
-              onPress={() =>
-                onChange({
-                  ...filters,
-                  period: p,
-                  customFrom: p === 'custom' ? fromDay : null,
-                  customTo: p === 'custom' ? toDay : null,
-                })
-              }
+              active={p === 'custom' ? customOpen : !customOpen && filters.period === p}
+              onPress={() => {
+                setCustomOpen(p === 'custom')
+                if (p === 'custom') {
+                  const next = applyCustomRange(filters, from, to)
+                  if (next.error === null && next.filters.period === 'custom')
+                    onChange(next.filters)
+                  return
+                }
+                onChange({ ...filters, period: p, customFrom: null, customTo: null })
+              }}
             />
           ))}
         </View>
-        {filters.period === 'custom' ? (
+        {customOpen ? (
           <View style={styles.dates}>
             <View style={styles.date}>
               <TextField
@@ -108,7 +108,7 @@ export function InboxFilterSheet({
                 onChangeText={(v) => edit(v, 'to')}
                 keyboardType="numbers-and-punctuation"
                 maxLength={10}
-                {...(toBad ? { error: t('app.inbox.sheet.dateInvalid') } : {})}
+                {...(toError !== null ? { error: toError } : {})}
               />
             </View>
           </View>
@@ -133,6 +133,7 @@ export function InboxFilterSheet({
             onPress={() => {
               setFrom('')
               setTo('')
+              setCustomOpen(false)
               onChange(resetSheet(filters))
             }}
             disabled={sheetFilterCount(filters) === 0}
@@ -140,17 +141,12 @@ export function InboxFilterSheet({
           <ActionButton label={t('app.inbox.sheet.done')} tone="primary" onPress={onClose} />
         </View>
       </View>
-    </SheetModal>
+    </SheetFrame>
   )
 }
 
 const styles = StyleSheet.create({
-  sheet: {
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    paddingBottom: SPACING.xl,
-  },
-  body: { paddingHorizontal: SPACING.xl, gap: SPACING.lg },
+  body: { gap: SPACING.lg },
   label: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.medium,

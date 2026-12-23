@@ -19,3 +19,6 @@ export const TextField = present(kit.TextField, 'TextField')
 export const SaveDiscardBar = present(kit.SaveDiscardBar, 'SaveDiscardBar')
 export const Button = present(kit.Button, 'Button')
 export const SwatchGrid = present(kit.SwatchGrid, 'SwatchGrid')
+/** The bottom bar's inset (host API 8) and the padding helper (host API 13): a list pads its content by them. */
+export const useKitBottomInset = present(kit.useKitBottomInset, 'useKitBottomInset')
+export const kitScrollBottomPadding = present(kit.kitScrollBottomPadding, 'kitScrollBottomPadding')

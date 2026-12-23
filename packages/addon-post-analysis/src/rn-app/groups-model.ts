@@ -102,14 +102,22 @@ export function lookOf(config: Readonly<Record<string, unknown>>): GroupLook {
   }
 }
 
-/** Colours the look picker offers: the viewer's own tokens, restricted to the one form a group stores (`#RRGGBB`). */
+/** Colours the look picker offers: the viewer's own tokens, restricted to the one form a group stores (`#RRGGBB`), each once. */
 export function storableColors(
   candidates: readonly { readonly id: string; readonly color: string }[],
 ): readonly {
   readonly id: string
   readonly color: string
 }[] {
-  return candidates.filter((c) => HEX_COLOR.test(c.color))
+  // Two tokens can resolve to one colour in the kit (an info blue and a category blue): offer it once, under the first
+  // token. A stored value is the hex itself, so a group that wears the dropped token's colour still reads as chosen.
+  const seen = new Set<string>()
+  return candidates.filter((c) => {
+    const hex = c.color.toLowerCase()
+    if (!HEX_COLOR.test(c.color) || seen.has(hex)) return false
+    seen.add(hex)
+    return true
+  })
 }
 
 // ── Who is in which group, who manages it ───────────────────────────────────
@@ -233,16 +241,30 @@ export function currentMuteChoice(
 // ── This phone, among the person's devices ──────────────────────────────────
 
 /**
- * The kit tells the app only this phone's NAME, not its device id (a gap), so the phone is the one device
- * of the person that carries exactly that name. Zero or several matches: unknown, and the mute is not offered.
+ * Where this phone stands among the person's devices. `found` is the one case the mute is offered; every other
+ * state says why not. `failed` is a read that did not answer: never "not muted" with a live control (D315).
  */
-export function matchThisPhone(
+export type PhoneState =
+  | { readonly kind: 'found'; readonly deviceId: number }
+  | { readonly kind: 'none'; readonly name: string | null }
+  | { readonly kind: 'ambiguous'; readonly name: string }
+  | { readonly kind: 'failed' }
+
+/**
+ * The kit tells the app only this phone's NAME, not its device id (a gap), so the phone is the one device
+ * of the person that carries exactly that name. Zero or several matches: unknown, and the mute says which.
+ */
+export function phoneOf(
   devices: readonly PersonalDeviceRow[],
   deviceName: string | null,
-): number | null {
-  if (deviceName === null) return null
+): PhoneState {
+  if (deviceName === null) return { kind: 'none', name: null }
   const same = devices.filter((d) => d.name === deviceName)
-  return same.length === 1 ? (same[0]?.deviceId ?? null) : null
+  const first = same[0]
+  if (first === undefined) return { kind: 'none', name: deviceName }
+  return same.length === 1
+    ? { kind: 'found', deviceId: first.deviceId }
+    : { kind: 'ambiguous', name: deviceName }
 }
 
 // ── Members a write keeps ───────────────────────────────────────────────────

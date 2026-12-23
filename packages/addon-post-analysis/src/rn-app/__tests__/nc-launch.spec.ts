@@ -18,28 +18,15 @@ import {
 const user = { role: 'user', phone: true } as const
 const admin = { role: 'admin', phone: true } as const
 
-describe('parseLaunch — History pre-filtered to a rule (planning#1198)', () => {
-  it('section=history&rule=<id> opens History filtered to the rule, not its editor', () => {
+describe('parseLaunch — an old History link that names a rule', () => {
+  it('section=history&rule=<id> opens the History unfiltered: the inbox has no rule filter', () => {
     expect(parseLaunch({ section: 'history', rule: 'r1' }, user)).toEqual({
-      ...NO_LAUNCH,
-      section: 'history',
-      historyRule: 'r1',
-    })
-  })
-  it('a blank rule is no filter', () => {
-    expect(parseLaunch({ section: 'history', rule: ' ' }, user)).toEqual({
       ...NO_LAUNCH,
       section: 'history',
     })
   })
   it('a rule without section=history still opens its editor', () => {
-    expect(parseLaunch({ rule: 'r1' }, user)).toMatchObject({ section: 'rules', historyRule: null })
-  })
-  it('its own state key, so the section the person left on does not override it', () => {
-    const a = parseLaunch({ section: 'history', rule: 'r1' }, user)
-    const b = parseLaunch({ section: 'history', rule: 'r2' }, user)
-    expect(launchStateKey(a)).not.toBe(launchStateKey(b))
-    expect(isEmptyLaunch(a)).toBe(false)
+    expect(parseLaunch({ rule: 'r1' }, user)).toMatchObject({ section: 'rules' })
   })
 })
 
@@ -137,7 +124,6 @@ describe('launchForSettingsPage', () => {
       settingsPage: 'alarm',
       rule: null,
       ruleHistory: null,
-      historyRule: null,
       delivery: null,
     })
   })

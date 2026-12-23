@@ -13,10 +13,11 @@ import {
   MuteScopeSchema,
   PersonalDeviceRowSchema,
   buildGroupLists,
-  matchThisPhone,
+  phoneOf,
   type GroupInstance,
   type GroupLists,
   type MuteInputWire,
+  type PhoneState,
   type PersonalDeviceRow,
 } from './groups-model.js'
 import { InboxUnreadSchema } from './inbox-schemas.js'
@@ -29,8 +30,8 @@ export interface GroupsData {
   readonly lists: GroupLists
   readonly instances: readonly GroupInstance[]
   readonly devices: readonly PersonalDeviceRow[]
-  /** This phone among the person's devices; `null` when it cannot be told apart (the mute is then not offered). */
-  readonly phoneDeviceId: number | null
+  /** This phone among the person's devices, or why it is not offered a mute. */
+  readonly phone: PhoneState
   /** The unread counts could not be read: rows show no number. */
   readonly unreadKnown: boolean
 }
@@ -62,17 +63,19 @@ export function useGroups(userId: string): NcData<GroupsData> {
         ? z.array(PersonalDeviceRowSchema).safeParse(devices.value)
         : null
     const deviceList = deviceRows?.success === true ? deviceRows.data : []
-    const phoneDeviceId = matchThisPhone(deviceList, phoneName)
+    let phone: PhoneState =
+      deviceRows?.success === true ? phoneOf(deviceList, phoneName) : { kind: 'failed' }
     let mutes: z.infer<typeof MuteScopeSchema>[] = []
-    if (phoneDeviceId !== null) {
+    if (phone.kind === 'found') {
       try {
         mutes = z
           .array(MuteScopeSchema)
           .parse(
-            await client.query('personalDeviceApp', 'listMyGroups', { deviceId: phoneDeviceId }),
+            await client.query('personalDeviceApp', 'listMyGroups', { deviceId: phone.deviceId }),
           )
       } catch {
-        mutes = []
+        // What this phone mutes is unknown: the page says so and offers a retry instead of a control that claims "not muted".
+        phone = { kind: 'failed' }
       }
     }
     const groupInstances = (instanceRows?.success === true ? instanceRows.data : []).filter(
@@ -89,7 +92,7 @@ export function useGroups(userId: string): NcData<GroupsData> {
       }),
       instances: groupInstances,
       devices: deviceList,
-      phoneDeviceId,
+      phone,
       unreadKnown,
     }
   })

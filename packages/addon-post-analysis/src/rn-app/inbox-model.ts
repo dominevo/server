@@ -238,6 +238,22 @@ export function removeEntries(
   }
 }
 
+/** The entries whose read flag differs from `read`, judged on the entries themselves (one opened by a link is not in the list). */
+export function flippedBy(entries: readonly InboxEntry[], read: boolean): readonly InboxEntry[] {
+  return entries.filter((e) => (e.read === true) !== read)
+}
+
+/** A rollback only touches the list it was taken from: a list whose filters changed meanwhile is left alone. */
+export function restoreIfCurrent(
+  entries: readonly InboxEntry[],
+  removed: readonly InboxEntry[],
+  order: InboxOrder,
+  issuedKey: string,
+  currentKey: string,
+): readonly InboxEntry[] {
+  return issuedKey === currentKey ? restoreEntries(entries, removed, order) : entries
+}
+
 /** Puts removed rows back in the list's own order (by fire time, then id). */
 export function restoreEntries(
   entries: readonly InboxEntry[],
@@ -362,4 +378,29 @@ export function formatIsoDay(at: number | null): string {
   const d = new Date(at)
   const two = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+
+export type CustomRangeError = 'invalid-from' | 'invalid-to' | 'order'
+
+/**
+ * The filters for what the two date fields hold. A text that is not a day, or an end before the start, is an error
+ * and the filters stay as they were: a range that does not parse never turns into an unbounded query.
+ */
+export function applyCustomRange(
+  filters: InboxFilters,
+  fromText: string,
+  toText: string,
+): { readonly filters: InboxFilters; readonly error: CustomRangeError | null } {
+  const from = parseIsoDay(fromText)
+  const to = parseIsoDay(toText)
+  if (fromText.trim() !== '' && from === null) return { filters, error: 'invalid-from' }
+  if (toText.trim() !== '' && to === null) return { filters, error: 'invalid-to' }
+  if (from !== null && to !== null && from > to) return { filters, error: 'order' }
+  if (from === null && to === null) {
+    return {
+      filters: { ...filters, period: 'always', customFrom: null, customTo: null },
+      error: null,
+    }
+  }
+  return { filters: { ...filters, period: 'custom', customFrom: from, customTo: to }, error: null }
 }

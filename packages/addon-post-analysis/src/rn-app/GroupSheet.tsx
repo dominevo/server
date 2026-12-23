@@ -18,10 +18,12 @@ import {
   muteInputFor,
   type GroupRow,
   type MuteChoice,
+  type PhoneState,
 } from './groups-model.js'
 import { ActionButton, Block, CardRow, Muted } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { errorText } from './nc-model.js'
+import type { Translate } from './i18n/index.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
 
 const MUTE_LABELS: Readonly<Record<MuteChoice, string>> = {
@@ -82,9 +84,7 @@ export function GroupSheet({
       testID="nc-group-page"
     >
       <GroupHead row={row} />
-      {row.member ? (
-        <MuteBlock row={row} phoneDeviceId={data.phoneDeviceId} onChanged={onChanged} />
-      ) : null}
+      {row.member ? <MuteBlock row={row} phone={data.phone} onChanged={onChanged} /> : null}
       <ActionButton
         label={t('app.groups.history')}
         icon="history"
@@ -125,13 +125,29 @@ function GroupHead({ row }: { readonly row: GroupRow }): React.JSX.Element {
   )
 }
 
+function phoneStateText(
+  phone: Exclude<PhoneState, { readonly kind: 'found' }>,
+  t: Translate,
+): string {
+  switch (phone.kind) {
+    case 'failed':
+      return t('app.groups.mute.failedRead')
+    case 'ambiguous':
+      return t('app.groups.mute.ambiguous', { name: phone.name })
+    case 'none':
+      return phone.name === null
+        ? t('app.groups.mute.noName')
+        : t('app.groups.mute.none', { name: phone.name })
+  }
+}
+
 function MuteBlock({
   row,
-  phoneDeviceId,
+  phone,
   onChanged,
 }: {
   readonly row: GroupRow
-  readonly phoneDeviceId: number | null
+  readonly phone: PhoneState
   readonly onChanged: () => void
 }): React.JSX.Element {
   const t = useNcT()
@@ -139,11 +155,16 @@ function MuteBlock({
   const notice = useNotice()
   const writes = useGroupWrites()
   const [busy, setBusy] = useState(false)
-  if (phoneDeviceId === null) {
+  if (phone.kind !== 'found') {
     return (
       <Block title={t('app.groups.mute.title')}>
         <CardRow first>
-          <Muted text={t('app.groups.mute.unavailable')} />
+          <View style={styles.mute}>
+            <Muted text={phoneStateText(phone, t)} />
+            {phone.kind === 'failed' ? (
+              <ActionButton label={t('app.retry')} onPress={onChanged} />
+            ) : null}
+          </View>
         </CardRow>
       </Block>
     )
@@ -162,7 +183,7 @@ function MuteBlock({
     if (next === 'custom' || busy) return
     setBusy(true)
     try {
-      await writes.mute(phoneDeviceId, row.id, muteInputFor(next, Date.now()))
+      await writes.mute(phone.deviceId, row.id, muteInputFor(next, Date.now()))
       onChanged()
     } catch (err) {
       notice({ title: t('app.groups.mute.failed'), message: errorText(err) })

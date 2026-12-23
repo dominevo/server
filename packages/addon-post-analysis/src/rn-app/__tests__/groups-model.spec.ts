@@ -7,7 +7,8 @@ import {
   groupDraftOf,
   groupNameProblem,
   groupValues,
-  matchThisPhone,
+  phoneOf,
+  storableColors,
   membersWithDevice,
   muteInputFor,
   sameDraft,
@@ -97,16 +98,16 @@ describe('mute on this phone', () => {
     expect(currentMuteChoice({ muted: true, mutedUntil: NOW + 5 * 86_400_000 }, NOW)).toBeNull()
   })
 
-  it('finds this phone only when exactly one device carries its name', () => {
+  it('says why this phone is not found, and never guesses', () => {
     const devices = [
       { deviceId: 1, name: 'Phone A' },
       { deviceId: 2, name: 'Phone B' },
       { deviceId: 3, name: 'Phone B' },
     ]
-    expect(matchThisPhone(devices, 'Phone A')).toBe(1)
-    expect(matchThisPhone(devices, 'Phone B')).toBeNull()
-    expect(matchThisPhone(devices, 'Nope')).toBeNull()
-    expect(matchThisPhone(devices, null)).toBeNull()
+    expect(phoneOf(devices, 'Phone A')).toEqual({ kind: 'found', deviceId: 1 })
+    expect(phoneOf(devices, 'Phone B')).toEqual({ kind: 'ambiguous', name: 'Phone B' })
+    expect(phoneOf(devices, 'Nope')).toEqual({ kind: 'none', name: 'Nope' })
+    expect(phoneOf(devices, null)).toEqual({ kind: 'none', name: null })
   })
 })
 
@@ -151,5 +152,17 @@ describe('the members a write keeps', () => {
     expect(groupNameProblem('  ')).toBe('empty')
     expect(groupNameProblem('x'.repeat(61))).toBe('long')
     expect(groupNameProblem('Door')).toBeNull()
+  })
+})
+
+describe('the colours a group can wear', () => {
+  it('offers each colour once, the first token that carries it, and only stored forms', () => {
+    const out = storableColors([
+      { id: 'info', color: '#60a5fa' },
+      { id: 'categoryA', color: '#60A5FA' },
+      { id: 'danger', color: '#f87171' },
+      { id: 'weird', color: 'rgb(1,2,3)' },
+    ])
+    expect(out.map((c) => c.id)).toEqual(['info', 'danger'])
   })
 })

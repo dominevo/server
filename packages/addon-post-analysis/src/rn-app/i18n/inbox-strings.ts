@@ -51,6 +51,7 @@ export const INBOX_EN: Readonly<Record<string, string>> = {
   'app.inbox.sheet.to': 'To',
   'app.inbox.sheet.dateHint': 'YYYY-MM-DD',
   'app.inbox.sheet.dateInvalid': 'Use the form YYYY-MM-DD.',
+  'app.inbox.sheet.dateOrder': 'The end day is before the start day: nothing applied.',
   'app.inbox.sheet.order': 'Order',
   'app.inbox.sheet.newest': 'Newest first',
   'app.inbox.sheet.oldest': 'Oldest first',
@@ -97,8 +98,14 @@ export const INBOX_EN: Readonly<Record<string, string>> = {
   'app.groups.mute.tomorrow': 'Tomorrow',
   'app.groups.mute.forever': 'Always',
   'app.groups.mute.hint': 'Only this phone is muted: your other devices still receive it.',
-  'app.groups.mute.unavailable':
-    'This phone could not be told apart from your other devices, so its mute is not available here.',
+  'app.groups.mute.failedRead':
+    'What this phone mutes could not be read, so the mute is not shown.',
+  'app.groups.mute.noName':
+    'This phone has no name the app can read, so its mute is not available. Turn notifications on for this phone in Settings, Phone.',
+  'app.groups.mute.none':
+    'None of your devices is called "{{name}}", so this phone is not set up for notifications. Turn them on in Settings, Phone.',
+  'app.groups.mute.ambiguous':
+    'More than one of your devices is called "{{name}}", so this phone cannot be told apart. Rename one of them in Settings, Phone.',
   'app.groups.mute.failed': 'Could not change the mute',
   'app.groups.history': "View the group's history",
   'app.groups.who': 'Who receives',
@@ -199,6 +206,7 @@ export const INBOX_IT: Readonly<Record<string, string>> = {
   'app.inbox.sheet.to': 'Al',
   'app.inbox.sheet.dateHint': 'AAAA-MM-GG',
   'app.inbox.sheet.dateInvalid': 'Usa la forma AAAA-MM-GG.',
+  'app.inbox.sheet.dateOrder': 'Il giorno finale precede quello iniziale: non applicato.',
   'app.inbox.sheet.order': 'Ordine',
   'app.inbox.sheet.newest': 'Prima le più recenti',
   'app.inbox.sheet.oldest': 'Prima le più vecchie',
@@ -246,8 +254,14 @@ export const INBOX_IT: Readonly<Record<string, string>> = {
   'app.groups.mute.forever': 'Sempre',
   'app.groups.mute.hint':
     'Solo questo telefono è silenziato: gli altri tuoi dispositivi lo ricevono ancora.',
-  'app.groups.mute.unavailable':
-    'Questo telefono non si distingue dagli altri tuoi dispositivi, quindi qui il silenziamento non è disponibile.',
+  'app.groups.mute.failedRead':
+    'Non riesco a leggere cosa silenzia questo telefono, quindi il silenziamento non è mostrato.',
+  'app.groups.mute.noName':
+    "Questo telefono non ha un nome leggibile dall'app, quindi il silenziamento non è disponibile. Attiva le notifiche per questo telefono in Impostazioni, Telefono.",
+  'app.groups.mute.none':
+    'Nessuno dei tuoi dispositivi si chiama "{{name}}", quindi questo telefono non è configurato per le notifiche. Attivale in Impostazioni, Telefono.',
+  'app.groups.mute.ambiguous':
+    'Più di un tuo dispositivo si chiama "{{name}}", quindi questo telefono non si distingue. Rinomina uno dei due in Impostazioni, Telefono.',
   'app.groups.mute.failed': 'Non riesco a cambiare il silenziamento',
   'app.groups.history': 'Vedi la cronologia del gruppo',
   'app.groups.who': 'Chi riceve',

@@ -15,8 +15,6 @@ export interface NcLaunch {
   readonly rule: { readonly family: NcRuleFamilyId; readonly ruleId: string } | null
   /** A rule whose delivery history to open (admin). */
   readonly ruleHistory: string | null
-  /** A rule whose notifications the History / Activity section opens filtered to (`section=history&rule=<id>`). */
-  readonly historyRule: string | null
   /** The `dlv_` reference of a delivery to open (`target=delivery:<ref>`, planning#1441). */
   readonly delivery: string | null
 }
@@ -26,7 +24,6 @@ export const NO_LAUNCH: NcLaunch = {
   settingsPage: null,
   rule: null,
   ruleHistory: null,
-  historyRule: null,
   delivery: null,
 }
 
@@ -63,10 +60,10 @@ export function parseLaunch(
         ? null
         : rawPage
   let section = pick(SECTIONS, params['section'])
-  // `section=history&rule=<id>` is the History filtered to that rule; a `rule` alone is its editor.
-  const historyRule = section === 'history' && page === null && historyId === null ? ruleId : null
+  // A `rule` alone is its editor; with `section=history` it is ignored (the inbox has no rule filter).
+  const toHistory = section === 'history' && page === null && historyId === null
   const rule =
-    ruleId === null || historyRule !== null
+    ruleId === null || toHistory
       ? null
       : { family: pick(FAMILIES, params['ruleFamily']) ?? 'event', ruleId }
   const delivery = parseDeliveryTarget(params['target'])
@@ -74,7 +71,7 @@ export function parseLaunch(
   if (delivery !== null && page === null && rule === null && historyId === null) section = 'history'
   else if (page !== null) section = 'settings'
   else if (rule !== null || historyId !== null) section = 'rules'
-  return { section, settingsPage: page, rule, ruleHistory: historyId, historyRule, delivery }
+  return { section, settingsPage: page, rule, ruleHistory: historyId, delivery }
 }
 
 /** True when the query names nothing the app can open. */
@@ -84,7 +81,6 @@ export function isEmptyLaunch(launch: NcLaunch): boolean {
     launch.settingsPage === null &&
     launch.rule === null &&
     launch.ruleHistory === null &&
-    launch.historyRule === null &&
     launch.delivery === null
   )
 }
@@ -96,7 +92,7 @@ export function isEmptyLaunch(launch: NcLaunch): boolean {
 export function launchStateKey(launch: NcLaunch): string {
   return isEmptyLaunch(launch)
     ? 'notifications'
-    : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}:${launch.historyRule ?? ''}:${launch.delivery ?? ''}`
+    : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}:${launch.delivery ?? ''}`
 }
 
 /**

@@ -71,7 +71,7 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
             style={[
               styles.check,
               {
-                borderColor: selected ? colors.primary : colors.border,
+                borderColor: selected ? colors.primary : colors.foregroundMuted,
                 backgroundColor: selected ? colors.primary : 'transparent',
               },
             ]}
