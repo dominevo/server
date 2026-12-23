@@ -4617,6 +4617,7 @@ export default class PipelineRunnerAddon
         miss: resolved.missReason ?? 'worker-lease-gone',
         handleAgeMs: resolved.handleAgeMs,
         ...(resolved.workerReason !== undefined ? { workerReason: resolved.workerReason } : {}),
+        ...(resolved.lease !== undefined ? { lease: resolved.lease } : {}),
       }
     }
     // Same-process detail crop: encode to JPEG here (the runner encodes in one

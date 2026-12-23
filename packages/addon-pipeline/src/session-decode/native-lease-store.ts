@@ -81,6 +81,17 @@ export interface NativeLeaseStoreOptions {
   readonly onEvict?: (frameId: number) => void
 }
 
+/**
+ * How a held frame stopped being held: the runner released it (`released`, the
+ * ordinary exit), the hold bound pushed it out (`count`), the byte ceiling did
+ * (`memory`), or the whole store was cleared (`cleared`: session closed or
+ * re-dialled).
+ */
+export type LeaseEndReason = 'released' | 'count' | 'memory' | 'cleared'
+
+/** Exits remembered for a later miss to name; bounded so a long session pins nothing. */
+const END_REASON_MEMORY = 512
+
 /** One held frame plus the wall time it was inserted (diagnostics only). */
 interface LeaseEntry<F extends LeasedNativeFrame> {
   readonly frame: F
@@ -105,6 +116,8 @@ export class NativeLeaseStore<F extends LeasedNativeFrame> {
    * counter and not a silent eviction.
    */
   private overflowed = 0
+  /** Why recent frames left the hold, oldest first (bounded by {@link END_REASON_MEMORY}). */
+  private readonly ended = new Map<number, LeaseEndReason>()
 
   constructor(options: NativeLeaseStoreOptions) {
     this.budgetBytes = options.budgetBytes
@@ -161,7 +174,7 @@ export class NativeLeaseStore<F extends LeasedNativeFrame> {
       if (oldest === undefined) break
       if (oldest === frameId) break // never evict the frame just admitted
       this.overflowed += 1
-      this.drop(oldest)
+      this.drop(oldest, this.entries.size > this.maxFrames ? 'count' : 'memory')
       this.onEvict?.(oldest)
     }
     return true
@@ -189,23 +202,41 @@ export class NativeLeaseStore<F extends LeasedNativeFrame> {
    */
   release(frameId: number): boolean {
     const held = this.entries.has(frameId)
-    this.drop(frameId)
+    this.drop(frameId, 'released')
     return held
+  }
+
+  /** How `frameId` left the hold, or `null` when it never was held or the exit is forgotten. */
+  endReason(frameId: number): LeaseEndReason | null {
+    return this.ended.get(frameId) ?? null
   }
 
   /** Free + drop every held frame. Idempotent (re-dial + teardown call it). */
   clear(): void {
-    for (const entry of this.entries.values()) entry.frame.free()
+    for (const [frameId, entry] of this.entries) {
+      entry.frame.free()
+      this.noteEnd(frameId, 'cleared')
+    }
     this.entries.clear()
     this.bytes = 0
   }
 
   /** Free + remove one entry, keeping the byte tally exact. */
-  private drop(frameId: number): void {
+  private drop(frameId: number, reason?: LeaseEndReason): void {
     const entry = this.entries.get(frameId)
     if (!entry) return
+    if (reason !== undefined) this.noteEnd(frameId, reason)
     this.entries.delete(frameId)
     this.bytes -= entry.frame.byteLength
     entry.frame.free()
+  }
+
+  private noteEnd(frameId: number, reason: LeaseEndReason): void {
+    this.ended.delete(frameId)
+    this.ended.set(frameId, reason)
+    if (this.ended.size > END_REASON_MEMORY) {
+      const oldest = this.ended.keys().next().value
+      if (oldest !== undefined) this.ended.delete(oldest)
+    }
   }
 }

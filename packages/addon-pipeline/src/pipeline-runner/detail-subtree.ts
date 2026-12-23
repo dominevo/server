@@ -56,6 +56,7 @@ import {
   faceOutsideParentMeta,
 } from './face-parent-geometry.js'
 import type { NativeCropMiss } from './native-crop-tier.js'
+import { isLeaseWorkerGone } from './lease-miss-cause.js'
 import { refineRootFace } from './root-face-refine.js'
 
 /**
@@ -80,7 +81,9 @@ export interface DetailNotAttachedRefusal {
  * must stop naming it (retire the handle, fall back per its own ladder)
  * rather than re-dispatch the same doomed ask each tick (D688). Every other
  * native miss stays a `null` — the refusal is the registry's own verdict, not a
- * guess from a miss.
+ * guess from a miss. The one other miss that is final: the decode worker that
+ * took the lease is `draining` or `exited` (`isLeaseWorkerGone`), its frames died
+ * with it (planning#1437).
  */
 export interface DetailHandleExpiredRefusal {
   readonly refusal: 'handle-expired'
@@ -725,11 +728,16 @@ export async function runDetailSubtree(
         // was retained for this frame" from "no tile contains this rectangle".
         // Those two have different fixes and shared one word until 2026-09-07.
         nativeWorkerReason: nativeMiss?.workerReason ?? null,
+        nativeWorkerState: nativeMiss?.lease?.workerState ?? null,
       },
     })
     // The registry's refusal is final for THIS handle — say so, typed, so the
     // caller retires it instead of re-asking every tick (D688).
-    if (nativeMiss?.miss === 'handle-expired') {
+    // A miss from a decode worker that has already stopped is final too: it
+    // took the lease's frames with it, so every later ask for this handle is
+    // the same miss (planning#1437). A worker still `live`, or facts nobody
+    // reported, stay a bare null.
+    if (nativeMiss?.miss === 'handle-expired' || isLeaseWorkerGone(nativeMiss?.lease)) {
       return { refusal: 'handle-expired', handleAgeMs: nativeMiss.handleAgeMs }
     }
     return null

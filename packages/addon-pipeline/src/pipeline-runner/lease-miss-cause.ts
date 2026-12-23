@@ -30,3 +30,31 @@ export function suspectLeaseLossCause(
   if (lease.outsideHold) return 'evicted-by-hold'
   return 'unknown'
 }
+
+/**
+ * Is a miss final for its HANDLE because the decode worker that took the lease
+ * is gone? The lease facts name the session that took THIS frame's lease, so a
+ * worker that was replaced or restarted shows up as that session `draining` or
+ * `exited`; the replacement session holds only its own frames, never this one.
+ *
+ *  - `live`      — the worker can still answer: not final (a later ask, a tile
+ *                  or a retry may still serve; the miss is about the frame).
+ *  - `draining`  — teardown was asked: no new crop is served and the kill
+ *                  follows (D652), the leases die with the worker: final.
+ *  - `exited`    — the worker is gone: final.
+ *  - no facts    — the miss never reached a worker (or an older worker did not
+ *                  report them): nothing is known, so nothing is claimed.
+ *                  "Not yet known" must never read as dead (D315).
+ *
+ * Unlike {@link suspectLeaseLossCause} this one decides behaviour (D688).
+ */
+export function isLeaseWorkerGone(lease: NativeCropLeaseFacts | undefined): boolean {
+  if (lease === undefined) return false
+  switch (lease.workerState) {
+    case 'live':
+      return false
+    case 'draining':
+    case 'exited':
+      return true
+  }
+}

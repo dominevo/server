@@ -1631,36 +1631,40 @@ export class DecodeWorkerChild {
    * and one "not retained" hid all of them.
    */
   private tileMissReason(frameId: number, wait: PendingCutWait): string {
+    // HOW the hold let this frame go (planning#1437): a live worker that misses
+    // is told apart by it — pushed out by the count bound or the byte ceiling,
+    // released by the runner, cleared with the session, or never held here.
+    const gone = `frame ${frameId} released (hold exit: ${this.leaseStore.endReason(frameId) ?? 'not held or forgotten'})`
     // A branch that DROPS work names itself. This one gave up on a cut that was
     // still running, which is a different sentence from every other miss here:
     // the pixels existed and the request simply outran the encode.
     if (wait === 'timeout') {
       return (
-        `frame ${frameId} released and its tile cut did not finish within ` +
+        `${gone} and its tile cut did not finish within ` +
         `${TILE_CUT_WAIT_MS} ms — the request outran the encode, not the retention`
       )
     }
     if (!this.tileStore.enabled && !this.sceneStore.enabled) {
-      return `frame ${frameId} released and retention is DISABLED (tileBudgetMb 0, sceneBudgetMb 0)`
+      return `${gone} and retention is DISABLED (tileBudgetMb 0, sceneBudgetMb 0)`
     }
     if (!this.sceneStore.enabled) {
       return (
-        `frame ${frameId} released and no retained subject tile contains the requested ` +
+        `${gone} and no retained subject tile contains the requested ` +
         `rectangle; scene tiles are DISABLED (sceneBudgetMb 0), so a full-frame request ` +
         `cannot be served at all`
       )
     }
     if (!this.tileStore.enabled) {
-      return `frame ${frameId} released and subject tiles are DISABLED (tileBudgetMb 0)`
+      return `${gone} and subject tiles are DISABLED (tileBudgetMb 0)`
     }
     // Two different questions, once one answer: "was anything retained for
     // this frame at all" separates an evicted/never-cut frame from a rectangle
     // no retained tile happens to contain. 40 753 of 40 764 misses on
     // 2026-09-05 carried the same string and could not tell them apart.
     if (this.tileStore.get(frameId).length === 0 && this.sceneStore.get(frameId).length === 0) {
-      return `frame ${frameId} released and no retained tile for this frame`
+      return `${gone} and no retained tile for this frame`
     }
-    return `frame ${frameId} released and no retained subject or scene tile contains the requested rectangle`
+    return `${gone} and no retained subject or scene tile contains the requested rectangle`
   }
 
   /** The GPU-ring, pending-mark, or reserved-slot frame for `frameId`. */
@@ -2663,7 +2667,9 @@ export class DecodeWorkerChild {
 
     const decodeStartedAt = Date.now()
     for await (const frame of decoder.frames(
-      reportFirstPacket(demuxer.packets(videoStream.index), () => this.send({ kind: 'sourceData' })),
+      reportFirstPacket(demuxer.packets(videoStream.index), () =>
+        this.send({ kind: 'sourceData' }),
+      ),
     )) {
       if (this.stopped) {
         // The frame decoded after a drain/stop is nobody's: freed on a drain,

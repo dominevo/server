@@ -58,4 +58,8 @@ describe('scene tile classification (decode-worker-child)', () => {
     expect(src).toContain('no retained tile for this frame')
     expect(src).toContain('no retained subject or scene tile contains the requested rectangle')
   })
+
+  it('names HOW the hold let the frame go, so a miss with a live worker can be explained (planning#1437)', () => {
+    expect(src).toContain('hold exit: ${this.leaseStore.endReason(frameId)')
+  })
 })

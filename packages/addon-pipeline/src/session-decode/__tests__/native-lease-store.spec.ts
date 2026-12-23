@@ -144,3 +144,30 @@ describe('NativeLeaseStore — the HOLD', () => {
     expect(store.ageMs(1)).toBeNull()
   })
 })
+
+describe('NativeLeaseStore — why a frame is no longer held (planning#1437)', () => {
+  it('names the exit per frame: released, count, memory, cleared, and never held', () => {
+    const store = new NativeLeaseStore({ budgetBytes: 250, maxFrames: 2 })
+    store.put(1, mk(100))
+    store.put(2, mk(100))
+    store.put(3, mk(100)) // 3 held > maxFrames 2 → frame 1 leaves by count
+    expect(store.endReason(1)).toBe('count')
+    store.release(2)
+    expect(store.endReason(2)).toBe('released')
+    store.put(4, mk(200)) // 3 + 4 = 300 > 250 → frame 3 leaves by memory
+    expect(store.endReason(3)).toBe('memory')
+    store.clear()
+    expect(store.endReason(4)).toBe('cleared')
+    expect(store.endReason(99)).toBeNull()
+  })
+
+  it('remembers a bounded number of exits, oldest forgotten first', () => {
+    const store = new NativeLeaseStore({ budgetBytes: 1024, maxFrames: 8 })
+    for (let id = 1; id <= 1_000; id += 1) {
+      store.put(id, mk(1))
+      store.release(id)
+    }
+    expect(store.endReason(1_000)).toBe('released')
+    expect(store.endReason(1)).toBeNull()
+  })
+})

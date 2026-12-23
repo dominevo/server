@@ -272,4 +272,71 @@ describe('detail crop-source ladder', () => {
 
     expect(result).toBeNull()
   })
+
+  // planning#1437: 80% of 2 133 native crop misses came from a decode worker that
+  // had already stopped when the session closed, re-asked up to 7 times per handle.
+  // `workerState` is `live | draining | exited`: `draining` (teardown asked, the
+  // kill follows and no new crop is served, D652) and `exited` (the worker is
+  // gone) take the handle's leases with them, so both are final. `live` is a
+  // worker that can still answer, and an ABSENT `lease` (nothing known, a miss
+  // that never reached a worker) claims nothing: both stay a bare `null`.
+  const LEASE_BASE = {
+    sessionId: 3,
+    sessionAgeMs: 4_000,
+    framesSinceFrame: 2,
+    holdFrames: 8,
+    outsideHold: false,
+    openImages: 1,
+  } as const
+
+  function missDeps(lease: object | undefined): DetailSubtreeDeps {
+    return {
+      resolveCropConvention: () => DEFAULT_DETAIL_CROP_CONVENTION,
+      logger: recordingLogger([]),
+      resolveChildSteps: vi.fn().mockReturnValue([makeStep('clip-embedding')]),
+      getNativeCrop: vi.fn().mockResolvedValue({
+        miss: 'worker-lease-gone',
+        handleAgeMs: 1830,
+        ...(lease !== undefined ? { lease } : {}),
+      }),
+      runPipeline: vi.fn(),
+    }
+  }
+
+  const askWithHandle = (deps: DetailSubtreeDeps) =>
+    runDetailSubtree(deps, {
+      deviceId: DEVICE_ID,
+      frameHandle: makeFrameHandle(),
+      parent: makeParent(),
+      steps: ['clip-embedding'],
+    })
+
+  it.each([
+    'draining',
+    'exited',
+  ] as const)('(7) a miss whose decode worker is %s is final for the handle', async (workerState) => {
+    const result = await askWithHandle(missDeps({ ...LEASE_BASE, workerState }))
+    expect(result).toEqual({ refusal: 'handle-expired', handleAgeMs: 1830 })
+  })
+
+  it('(8) a miss with a LIVE worker, or with no lease facts at all, stays a null', async () => {
+    expect(await askWithHandle(missDeps({ ...LEASE_BASE, workerState: 'live' }))).toBeNull()
+    expect(await askWithHandle(missDeps(undefined))).toBeNull()
+  })
+
+  it('(9) the other rungs still recover the media after a worker-gone miss', async () => {
+    const deps = missDeps({ ...LEASE_BASE, workerState: 'exited' })
+    deps.runPipeline = vi.fn().mockResolvedValue(makeFrameResult([]))
+    const fullFrame = await solidJpeg(640, 360)
+    const result = await runDetailSubtree(deps, {
+      deviceId: DEVICE_ID,
+      frameHandle: makeFrameHandle(),
+      frameJpeg: fullFrame.toString('base64'),
+      parent: makeParent(),
+      steps: ['clip-embedding'],
+    })
+    expect(result).not.toBeNull()
+    expect(result).not.toHaveProperty('refusal')
+    expect(deps.runPipeline).toHaveBeenCalledTimes(1)
+  })
 })

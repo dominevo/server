@@ -1,3 +1,5 @@
+import type { NativeCropLeaseFacts } from '../session-decode/video-frame-generator.js'
+
 /** Internal crop source from the decode worker. Public cap cannot name `tile`. */
 export type NativeCropPixelSource = 'lease' | 'tile'
 
@@ -107,4 +109,10 @@ export interface NativeCropMiss {
    * reached to have an opinion).
    */
   readonly workerReason?: string
+  /**
+   * What the decode session knew of the frame's lease at the miss. A worker
+   * that is `draining` or `exited` makes the miss final for the handle (D688);
+   * absent = nothing known, nothing claimed.
+   */
+  readonly lease?: NativeCropLeaseFacts
 }
