@@ -2188,3 +2188,43 @@ describe('the rule editor shows only what the selected targets deliver (#483)', 
     expect(screen.getByTestId('rule-priority')).toBeTruthy()
   })
 })
+
+describe('the Debug tools switch follows the rule kind (planning#1499)', () => {
+  beforeEach(resetHarness)
+
+  async function openPanel(name: string, edit: Partial<NcRule>): Promise<void> {
+    mockKinds = [PUSH_KIND]
+    mockTargets = [target('t1', 'Alerts')]
+    mockRules = [rule({ name, ...edit })]
+    renderPage()
+    await waitFor(() => expect(screen.getByText(name)).toBeTruthy())
+    openRuleRow(name)
+    await waitFor(() => expect(screen.getByText(`Edit ${name}`)).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('rule-target-settings-t1')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('rule-target-settings-t1'))
+    await waitFor(() => expect(screen.getByTestId('rule-target-t1-attachment')).toBeTruthy())
+  }
+
+  it('is absent for a device-events rule', async () => {
+    await openPanel('Offline devices', {
+      delivery: 'system-event',
+      conditions: { systemEvent: { kinds: ['device-offline'] } },
+      media: { attach: 'none' },
+    })
+    expect(screen.queryByTestId('rule-target-t1-debug-tools')).toBeNull()
+  })
+
+  it('is present for a detection rule', async () => {
+    await openPanel('Gate', {})
+    expect(screen.getByTestId('rule-target-t1-debug-tools')).toBeTruthy()
+  })
+
+  it('is present for an alarm rule, which ships its source rule picture', async () => {
+    await openPanel('Alarm bell', {
+      delivery: 'system-event',
+      conditions: { systemEvent: { kinds: ['alarm-triggered'] } },
+      media: { attach: 'none' },
+    })
+    expect(screen.getByTestId('rule-target-t1-debug-tools')).toBeTruthy()
+  })
+})

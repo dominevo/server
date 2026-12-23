@@ -75,6 +75,7 @@ function mount(targetIds: readonly string[], overrides: NcTargetOverrides = {}):
         overrides={overrides}
         targetParams={{}}
         rulePriority={3}
+        debugToolsOffered
         onOverridesChange={onOverridesChange}
         onTargetParamsChange={onTargetParamsChange}
         varsFor={() => undefined}

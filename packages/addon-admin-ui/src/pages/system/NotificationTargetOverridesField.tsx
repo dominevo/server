@@ -59,6 +59,7 @@ export function NotificationTargetOverridesField(props: NotificationTargetOverri
       kinds={kinds}
       overrides={props.overrides}
       rulePriority={props.rulePriority}
+      debugToolsOffered={false}
       onOverridesChange={props.onChange}
       varsFor={varsFor}
     />

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule's picture-capable targets have a Debug tools switch.
 - The fan card on the device page shows oscillation axes inline with span chips and angle steppers; the design gallery lists the fan card and angle arc.
 - The rule editor's Debug tools switch per notifier is offered only for rule kinds that ship a picture (not device events, system events or mixed rules).
+- A rule's picture-capable targets have a Debug tools switch; the rule editor does not show it for device events, system events or mixed rules, which ship no picture.
 
 ## [0.1.163] - 2026-12-23
 
