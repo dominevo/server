@@ -9,6 +9,7 @@
  * input -> `another person's id is not found`.
  */
 import {
+  type NcHistoryAttachment,
   appTargetId,
   NOTIFIER_GROUP_KIND,
   type CapCaller,
@@ -419,6 +420,75 @@ describe('inbox: the first start is persisted, only what came before it arrives 
     const entries = (await w.list(ALICE)).entries
     expect(entries.map((e) => [e.title, e.read])).toEqual([['old-post', true]])
     w.center.stop()
+  })
+})
+
+describe('inbox: the media come from the attachment record of the delivery', () => {
+  const attached = (attachments: readonly NcHistoryAttachment[]): NcDeliverResult => ({
+    ok: true,
+    renderedTitle: 'Title',
+    renderedBody: 'Body',
+    attachments,
+  })
+
+  it('the files by kind, with the crop they are, also after the delivery index forgot the delivery', async () => {
+    const w = await world({ withHook: false })
+    w.outcomes.set(
+      'ev1',
+      attached([
+        { kind: 'still', artifactId: 'art-still' },
+        { kind: 'crop', cropOf: 'person', artifactId: 'art-crop' },
+        { kind: 'clip', artifactId: 'art-clip' },
+      ]),
+    )
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    w.clock.now = T0 + 3 * 86_400_000
+    await w.center.start()
+    const [entry] = (await w.list(ALICE)).entries
+    expect(entry?.media).toEqual([
+      { kind: 'still', ref: 'artifact:art-still' },
+      { kind: 'crop', cropOf: 'person', ref: 'artifact:art-crop' },
+      { kind: 'clip', ref: 'artifact:art-clip' },
+    ])
+    w.center.stop()
+  })
+
+  it('a file the hub could not store is no media item, and the drop is ONE logged line per row with the camera', async () => {
+    const recorded = makeRecordingLogger()
+    const w = await world({ logger: recorded.logger })
+    w.outcomes.set(
+      'ev1',
+      attached([{ kind: 'still', artifactId: 'art-still' }, { kind: 'gif' }, { kind: 'clip' }]),
+    )
+    await w.outbox.enqueue([rowInput('ev1', GROUP)])
+    await w.outbox.drainOnce()
+    expect((await w.list(ALICE)).entries[0]?.media).toEqual([
+      { kind: 'still', ref: 'artifact:art-still' },
+    ])
+    expect((await w.list(BOB)).entries[0]?.media).toHaveLength(1)
+    const dropped = recorded.lines.filter((l) => /not stored/.test(l.message))
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]?.extras?.tags).toEqual({ deviceId: 104 })
+    expect(dropped[0]?.extras?.meta).toMatchObject({ count: 2, kinds: ['gif', 'clip'] })
+  })
+
+  it("a person the delivery was not registered for gets no reference to its files (another person's reference)", async () => {
+    const w = await world({
+      register: (entry, index) =>
+        index.register({
+          deliveryId: entry.id,
+          ownerUserId: ALICE,
+          cameraDeviceId: entry.deviceId,
+          media: [{ kind: 'still', artifactId: 'art-still' }],
+        }),
+    })
+    w.outcomes.set('ev1', attached([{ kind: 'still', artifactId: 'art-still' }]))
+    await w.outbox.enqueue([rowInput('ev1', GROUP)])
+    await w.outbox.drainOnce()
+    expect((await w.list(ALICE)).entries[0]?.media).toEqual([
+      { kind: 'still', ref: 'artifact:art-still' },
+    ])
+    expect((await w.list(BOB)).entries[0]?.media).toBeUndefined()
   })
 })
 

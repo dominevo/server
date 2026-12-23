@@ -3305,7 +3305,9 @@ export const NC_OWN_HISTORY_SEARCH_MAX = 200
 
 /** One media item of a notification the person was sent. */
 export const NcOwnHistoryMediaSchema = z.object({
-  kind: z.enum(['still', 'gif', 'clip', 'audio']),
+  kind: z.enum(['still', 'crop', 'gif', 'clip', 'audio']),
+  /** Which crop a `crop` is, when the send knew it. */
+  cropOf: z.enum(['person', 'face']).optional(),
   /** `artifact:<id>`. */
   ref: z.string().min(1),
 })

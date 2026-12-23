@@ -11,6 +11,7 @@ import {
   type GroupPost,
   type IScopedLogger,
   type NcHistoryEntry,
+  type NcHistoryAttachmentKind,
   type NcOwnHistoryMedia,
 } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
@@ -46,6 +47,12 @@ export function textOf(history: NcHistoryEntry): { readonly title: string; reado
   }
 }
 
+/** What one sent row shows as media: per person, and the files recorded without a stored copy. */
+export interface InboxEntryMedia {
+  readonly dropped: readonly NcHistoryAttachmentKind[]
+  readonly of: (userId: string) => readonly NcOwnHistoryMedia[]
+}
+
 /** The target catalog as one read saw it: whole, or partial because a holder could not be read. */
 export interface InboxCatalog {
   readonly targets: readonly NcTargetRef[]
@@ -55,12 +62,12 @@ export interface InboxCatalog {
   readonly partial: boolean
 }
 
-/** The people one target reaches, from the catalog the hub already holds (never a membership made up here). */
 /** True when a notification was created at or before the install's first start: it arrives read. */
 function isBefore(createdAt: number, readBefore: number | undefined): boolean {
   return readBefore !== undefined && createdAt <= readBefore
 }
 
+/** The people one target reaches, from the catalog the hub already holds (never a membership made up here). */
 export function personsOfTarget(
   targetId: string,
   targets: readonly NcTargetRef[],
@@ -92,7 +99,7 @@ export interface InboxWriterDeps {
   /** The row as the History shows it: the rendered words, the kind. */
   readonly toHistory: (entry: NcOutboxEntry) => NcHistoryEntry
   /** The media of one delivery, while the delivery index still holds it. */
-  readonly mediaOf: (entry: NcOutboxEntry, userId: string) => readonly NcOwnHistoryMedia[]
+  readonly mediaOf: (entry: NcOutboxEntry) => InboxEntryMedia
   /** The `dlv_` reference of one delivery, while the delivery index holds it. */
   readonly refOf?: (entry: NcOutboxEntry) => string | undefined
   readonly logger: IScopedLogger
@@ -147,6 +154,13 @@ export class NcInboxWriter {
       })
       return 0
     }
+    const media = this.deps.mediaOf(entry)
+    if (media.dropped.length > 0) {
+      this.deps.logger.info('inbox: attached files that were not stored are left out of the row', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, count: media.dropped.length, kinds: media.dropped },
+      })
+    }
     const ref = this.deps.refOf?.(entry)
     for (const person of persons) {
       await this.deps.inbox.record({
@@ -156,7 +170,7 @@ export class NcInboxWriter {
         title,
         body,
         kind: history.recordKind,
-        media: this.deps.mediaOf(entry, person.userId),
+        media: media.of(person.userId),
         source: entry.id,
         ...(ref !== undefined ? { refs: [ref] } : {}),
         ...(person.groupId !== undefined ? { groupId: person.groupId } : {}),

@@ -11,6 +11,7 @@ import {
   type INotificationOwnHistoryProvider,
   type IScopedLogger,
   type NcHistoryEntry,
+  type NcHistoryAttachmentKind,
   type NcOwnHistoryMedia,
   type RecordsAccess,
 } from '@dominevo/types'
@@ -20,7 +21,7 @@ import type { GroupPostReader } from '../group-post-history.js'
 import type { NcHistoryQuery, NcOutboxEntry } from '../outbox.js'
 import { buildInboxProvider } from './inbox-provider.js'
 import { NcInboxSync } from './inbox-sync.js'
-import { NcInboxWriter } from './inbox-writer.js'
+import { type InboxEntryMedia, NcInboxWriter } from './inbox-writer.js'
 import { NcPersonInbox } from './person-inbox.js'
 
 /** The retention pass runs this often; each pass is bounded per person by the store. */
@@ -72,7 +73,7 @@ export class NcInboxCenter {
         ? { unreadableHolders: deps.unreadableHolders }
         : {}),
       toHistory: deps.toHistory,
-      mediaOf: (entry, userId) => this.mediaOf(entry, userId),
+      mediaOf: (entry) => this.mediaOf(entry),
       refOf: (entry) => deps.deliveryIndex?.refOf(entry.id),
       logger: deps.logger,
     })
@@ -90,16 +91,52 @@ export class NcInboxCenter {
     })
   }
 
-  private mediaOf(entry: NcOutboxEntry, userId: string): readonly NcOwnHistoryMedia[] {
+  /**
+   * The files of one sent row. The delivery's own record of what it attached (`payload.attachments`)
+   * is the source: it outlives the delivery index and says what a file was. A file recorded without
+   * an artefact id was never stored and cannot open: it is dropped, and the writer logs the drop once
+   * for the row. A row with no record (sent before it existed) falls back to the delivery index.
+   * While the index still holds the delivery, a person it was not registered for gets no reference:
+   * the hub store opens a file only for the readers named at the send (the owners of the target).
+   */
+  private mediaOf(entry: NcOutboxEntry): InboxEntryMedia {
     const index = this.deps.deliveryIndex
     const ref = index?.refOf(entry.id)
-    if (index === undefined || ref === undefined) return []
-    const found = index.lookup(ref, userId)
-    if (!found.ok) return []
-    return found.record.media.map((item) => ({
-      kind: item.kind,
-      ref: artifactPushRef(item.artifactId),
-    }))
+    const mayOpen = (userId: string): boolean => {
+      if (index === undefined || ref === undefined) return true
+      const found = index.lookup(ref, userId)
+      // Only a delivery the index holds for someone else refuses; an expired one cannot say.
+      return found.ok || found.reason !== 'not-owner'
+    }
+    const recorded = entry.payload.attachments
+    if (recorded === undefined || recorded.length === 0) {
+      return {
+        dropped: [],
+        of: (userId) => {
+          if (index === undefined || ref === undefined) return []
+          const found = index.lookup(ref, userId)
+          if (!found.ok) return []
+          return found.record.media.map((item) => ({
+            kind: item.kind,
+            ref: artifactPushRef(item.artifactId),
+          }))
+        },
+      }
+    }
+    const stored: NcOwnHistoryMedia[] = []
+    const dropped: NcHistoryAttachmentKind[] = []
+    for (const file of recorded) {
+      if (file.artifactId === undefined) {
+        dropped.push(file.kind)
+        continue
+      }
+      stored.push({
+        kind: file.kind,
+        ...(file.cropOf !== undefined ? { cropOf: file.cropOf } : {}),
+        ref: artifactPushRef(file.artifactId),
+      })
+    }
+    return { dropped, of: (userId) => (mayOpen(userId) ? stored : []) }
   }
 
   /** The live write: a send is never failed by it, and what it misses the periodic reconcile writes. */

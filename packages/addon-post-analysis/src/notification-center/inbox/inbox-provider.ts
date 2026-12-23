@@ -60,7 +60,9 @@ function entryOf(
     row.sources
       .map((source) => deps.deliveryIndex?.refOf(source))
       .find((candidate) => candidate !== undefined)
-  const still = row.media.find((item) => item.kind === 'still')
+  const still =
+    row.media.find((item) => item.kind === 'still') ??
+    row.media.find((item) => item.kind === 'crop')
   return {
     id: row.id,
     ...(ref !== undefined ? { ref } : {}),

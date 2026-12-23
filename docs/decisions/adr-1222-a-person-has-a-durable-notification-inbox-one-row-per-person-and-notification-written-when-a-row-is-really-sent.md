@@ -82,8 +82,14 @@ There is no subtitle: a notification carries a title and a body, and the inbox k
 A second write path exists next to the outbox, so a send can finish before its inbox write: the reconcile
 is what makes it durable, and it must stay idempotent. A partially failed group send credits every
 owner of a member (the catalog, not the per-member outcome, decides who a group reaches). `actions`
-are not on an entry: the delivery index keeps action codes for 24 h only. Media of a row written after
-its delivery left the index (a late reconcile) is empty. A sent row that is only reconciled after the
+are not on an entry: the delivery index keeps action codes for 24 h only. The media of a row
+come from the delivery's own attachment record (`payload.attachments`: kind, crop, artefact id), so a late
+reconcile has them after the delivery index forgot the delivery; a row sent before that record existed falls
+back to the index, and without it has none. A file recorded with no artefact id was never stored: it is
+left out and logged once per row. The reference opens for the readers the hub store named at the send (the
+owners of the target); while the index holds the delivery a person it was not registered for gets none, and
+past its 24 h the target's owners now are taken as those readers. A reference opens only while the artefact
+lives in the store. A sent row that is only reconciled after the
 reconcile's 30-minute overlap, with a fire time older than that, is not seen again. The outbox backs
 off from 5 s, doubling to a 300 s cap over 8 attempts, so it waits 5+10+20+40+80+160+300 = 615 s
 before counting the attempts' own duration and the initial hold; 30 minutes bounds that with room.
