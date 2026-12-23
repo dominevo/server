@@ -477,6 +477,39 @@ describe('support_diagnose_accelerator: do models load on the device (#1484)', (
     expect(out.summary).not.toContain('No model has been tried')
   })
 
+  it('an unrelated "not found" error is reported as itself, not as an older version', async () => {
+    const { ctx } = hubWithVerdicts(new Error('verdict folder not found on this disk'))
+    const out = await run(ctx)
+    expect(out.modelCheck).toMatchObject({ status: 'unavailable', olderRunner: false })
+    expect(out.summary).toContain('verdict folder not found on this disk')
+    expect(out.summary).not.toMatch(/older version/)
+  })
+
+  it('the signatures a missing method really produces are read as an older runner', async () => {
+    for (const message of [
+      'method "getAcceleratorVerdicts" not found on cap "pipeline-runner"',
+      'Method "getAcceleratorVerdicts" not found on "pipeline-runner"',
+      'Capability "pipeline-runner" has no method "getAcceleratorVerdicts"',
+    ]) {
+      const { ctx } = hubWithVerdicts(new Error(message))
+      const out = await run(ctx)
+      expect(out.modelCheck).toMatchObject({ status: 'unavailable', olderRunner: true })
+    }
+  })
+
+  it('an older runner whose answer lacks modelId/notes is named as an older version to update', async () => {
+    const { ctx } = hubWithVerdicts({
+      status: 'read',
+      entries: [{ model: 'yolov9t', verdict: 'ok' }],
+      skipped: [],
+    })
+    const out = await run(ctx)
+    expect(out.modelCheck).toMatchObject({ status: 'unavailable', olderRunner: true })
+    expect(out.summary).toMatch(/older version/)
+    expect(out.summary).toMatch(/update/i)
+    expect(out.summary).not.toContain('unexpected answer')
+  })
+
   it('carries the hub facts it already has and states what it does not expose', async () => {
     const { ctx } = hubWithVerdicts(verdictsOf([entry('yolov9t')]))
     const out = await run(ctx)

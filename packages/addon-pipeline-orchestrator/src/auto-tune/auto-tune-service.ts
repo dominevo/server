@@ -160,7 +160,12 @@ function boundKeysOf(
 
 /** What one node's saved load verdicts mean for the plan. */
 type NodeLoadVerdicts =
-  | { readonly kind: 'read'; readonly current: readonly AcceleratorVerdictEntry[] }
+  | {
+      readonly kind: 'read'
+      readonly current: readonly AcceleratorVerdictEntry[]
+      /** What the node could not cover (files it could not use, a runtime it could not compare); null when nothing is missing. */
+      readonly caveat: string | null
+    }
   | { readonly kind: 'unreadable'; readonly reason: string }
 
 interface Recommended {
@@ -194,6 +199,18 @@ function storedCustomPins(
   return out
 }
 
+/** What a node's answer could not cover, in words; null when nothing is missing. */
+function verdictCaveat(result: {
+  readonly skipped: readonly unknown[]
+  readonly notes: readonly string[]
+}): string | null {
+  const parts = [...result.notes]
+  if (result.skipped.length > 0) {
+    parts.push(`${result.skipped.length} saved record(s) could not be read.`)
+  }
+  return parts.length === 0 ? null : parts.join(' ')
+}
+
 /** The plan's notes about what the nodes recorded: crashes that excluded a model, suspects, unreadable nodes. */
 function loadVerdictWarnings(
   verdicts: ReadonlyMap<string, NodeLoadVerdicts>,
@@ -204,6 +221,9 @@ function loadVerdictWarnings(
     if (seen.kind === 'unreadable') {
       out.push({ kind: 'crash-record-unreadable', nodeId, reason: seen.reason })
       continue
+    }
+    if (seen.caveat !== null) {
+      out.push({ kind: 'crash-record-unreadable', nodeId, reason: seen.caveat })
     }
     const deviceKeys = new Set(nodes.find((n) => n.nodeId === nodeId)?.devices.map((d) => d.key))
     for (const e of seen.current.toSorted((a, b) => a.model.localeCompare(b.model))) {
@@ -491,11 +511,23 @@ export class AutoTuneService {
         try {
           const result = await read(nodeId)
           if (result.status === 'unreadable') {
+            this.deps.logger.warn(
+              'auto tune: node load verdicts unreadable — planned without them',
+              { tags: { nodeId }, meta: { reason: result.reason } },
+            )
             out.set(nodeId, { kind: 'unreadable', reason: result.reason })
           } else if (result.status === 'read') {
+            const caveat = verdictCaveat(result)
+            if (caveat !== null) {
+              this.deps.logger.warn(
+                'auto tune: node load verdicts partly unusable — planned with what could be read',
+                { tags: { nodeId }, meta: { reason: caveat } },
+              )
+            }
             out.set(nodeId, {
               kind: 'read',
               current: result.entries.filter((e) => e.staleReason === null),
+              caveat,
             })
           }
         } catch (err: unknown) {

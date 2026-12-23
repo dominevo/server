@@ -630,6 +630,53 @@ describe('AutoTuneService and models recorded as crashed (#1484)', () => {
     })
   })
 
+  it('logs one warning per node whose records are unreadable, with the node id and the reason', async () => {
+    const warn = vi.fn()
+    const world: World = {
+      ...newWorld(),
+      verdicts: {
+        'agent-a': { status: 'unreadable', reason: 'the folder could not be read (EACCES)' },
+      },
+    }
+    await new AutoTuneService({
+      ...makeDeps(world),
+      logger: { ...makeSilentLogger(), warn },
+    }).plan({ headroom: 0.4 })
+    const calls = warn.mock.calls.filter(([m]) => String(m).includes('load verdicts'))
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.[1]).toMatchObject({
+      tags: { nodeId: 'agent-a' },
+      meta: { reason: 'the folder could not be read (EACCES)' },
+    })
+  })
+
+  it('records the node could not compare to the current runtime are logged and surfaced in the plan', async () => {
+    const warn = vi.fn()
+    const world: World = {
+      ...newWorld(),
+      verdicts: {
+        hub: {
+          status: 'read',
+          entries: [],
+          skipped: [],
+          notes: ['The runtime could not be compared.'],
+        },
+      },
+    }
+    const plan = await new AutoTuneService({
+      ...makeDeps(world),
+      logger: { ...makeSilentLogger(), warn },
+    }).plan({ headroom: 0.4 })
+    const calls = warn.mock.calls.filter(([m]) => String(m).includes('load verdicts'))
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.[1]).toMatchObject({ tags: { nodeId: 'hub' } })
+    expect(plan.warnings).toContainEqual({
+      kind: 'crash-record-unreadable',
+      nodeId: 'hub',
+      reason: 'The runtime could not be compared.',
+    })
+  })
+
   it('a verdict for a file the catalog no longer lists excludes nothing and warns about nothing', async () => {
     const baseline = await planOf(newWorld())
     const plan = await planOf({

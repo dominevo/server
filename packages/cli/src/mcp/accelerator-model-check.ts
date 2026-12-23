@@ -64,7 +64,19 @@ export type ModelCheck =
 const NOT_TRIED =
   'No model has been tried on this device yet (the node saved no load verdict for it), so this does not show that models run on it.'
 
-const OLDER_RUNNER = /no procedure|not a function|unknown method|not found/i
+/**
+ * What a node without `getAcceleratorVerdicts` answers: tRPC's `No procedure found`, the
+ * cap router's `Capability "x" has no method "y"` and the node dispatchers'
+ * `method "y" not found on cap "x"` / `Method "y" not found on "x"`. A bare "not found" is
+ * any other error and is reported as itself.
+ */
+const MISSING_METHOD = /no procedure found|has no method "|method "[^"]*" not found on (?:cap )?"/i
+
+/** The read's own shape check failed: a runner older than the answer this tool expects (no `modelId` / `notes`). */
+const OLD_SHAPE = /: unexpected answer \(/
+
+const OLD_SHAPE_REASON =
+  "the node's pipeline runner answered in an older format (no model ids or notes in the saved verdicts)"
 
 export function modelCheckOf(input: {
   readonly covered: boolean
@@ -81,9 +93,17 @@ export function modelCheckOf(input: {
     const failed = input.read
     return {
       status: 'unavailable',
-      reason: failed === null ? 'the verdicts were not requested' : failed.reason,
+      reason:
+        failed === null
+          ? 'the verdicts were not requested'
+          : OLD_SHAPE.test(failed.reason)
+            ? OLD_SHAPE_REASON
+            : failed.reason,
       olderRunner:
-        failed !== null && (failed.noProvider === true || OLDER_RUNNER.test(failed.reason)),
+        failed !== null &&
+        (failed.noProvider === true ||
+          MISSING_METHOD.test(failed.reason) ||
+          OLD_SHAPE.test(failed.reason)),
     }
   }
   const result = input.read.value
@@ -172,7 +192,7 @@ export function modelCheckSentence(check: ModelCheck): string {
       return check.note
     case 'unavailable':
       return check.olderRunner
-        ? `Whether models load on it could not be checked: this node's pipeline runner does not offer the saved-verdict read (it may run an older version) (${check.reason}); this does not show that models run.`
+        ? `Whether models load on it could not be checked: this node's pipeline runner does not offer the saved-verdict read as this tool expects it: it runs an older version, so update the node (${check.reason}); this does not show that models run.`
         : `Whether models load on it could not be checked (${check.reason}); this does not show that models run.`
     case 'none-recorded':
       return check.note
