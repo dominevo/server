@@ -5,6 +5,7 @@
  * changed. Every dependency is read through the deps object.
  */
 
+import type { LocationAwareMediaBlobStorage } from '../location-aware-media-storage.js'
 import type { NcResolveApplianceCycleFacts } from '../../notification-center/appliance-cycle.js'
 import type { AddonContext } from '@dominevo/types'
 import type { NcHubArtifactPlane } from '../../notification-center/hub-artifact-plane.js'
@@ -50,6 +51,7 @@ export interface BuildNotificationCenterDeps {
   readonly deviceZones: () => DeviceZoneResolver
   readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ncDeliveryIndex: () => NcDeliveryIndex
+  readonly mediaLocationStorage: () => LocationAwareMediaBlobStorage | null
   readonly ncActionMintUrl: () =>
     | ((input: { id: string; expMs: number }) => Promise<string | null>)
     | null
@@ -123,6 +125,10 @@ export class BuildNotificationCenterBase {
 
   protected get ncArtifactPlane(): NcHubArtifactPlane | null {
     return this.deps.ncArtifactPlane()
+  }
+
+  protected get mediaLocationStorage(): LocationAwareMediaBlobStorage | null {
+    return this.deps.mediaLocationStorage()
   }
 
   protected get ncDeliveryIndex(): NcDeliveryIndex {

@@ -14,6 +14,9 @@ import { z } from 'zod'
 import type { NcTrackAtInstant } from './notification-image.js'
 
 /** How long a set lives after its last registration. */
+/** The media location the frames live under: a tenant of the `artifacts` class, like the retrain frames. */
+export const REVIEW_MEDIA_LOCATION = 'reviewSets'
+
 export const REVIEW_SET_TTL_MS = 24 * 3600_000
 /** The most sets held at once; the oldest go first. */
 export const REVIEW_SET_MAX = 500

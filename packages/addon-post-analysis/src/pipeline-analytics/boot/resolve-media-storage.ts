@@ -12,6 +12,7 @@ import type {
   MediaBlobStorage,
 } from '../location-aware-media-storage.js'
 import { createLocationAwareMediaStorage } from '../location-aware-media-storage.js'
+import { REVIEW_MEDIA_LOCATION } from '../../notification-center/review-set.js'
 import { RETRAIN_MEDIA_LOCATION } from '../retrain/retrain-frame-store.js'
 import {
   GALLERY_MEDIA_LOCATION,
@@ -89,8 +90,9 @@ export class ResolveMediaStorage {
               })
             : // The retrain dataset is the artifacts class's fourth tenant
               // (D781). Its rows' relative paths already carry the top-level
-              // `retrain/` subtree, so the ref maps onto the class ROOT.
-              locationId === RETRAIN_MEDIA_LOCATION
+              // `retrain/` subtree, so the ref maps onto the class ROOT. The review
+              // frames (planning#1499) are the fifth tenant, `review-sets/`, same mapping.
+              locationId === RETRAIN_MEDIA_LOCATION || locationId === REVIEW_MEDIA_LOCATION
               ? this.ctx.api.storage.resolve.query({
                   location: ARTIFACTS_MEDIA_LOCATION,
                   relativePath: '',

@@ -49,6 +49,7 @@ import type {
   NcStateSummaryServiceDeps,
 } from './state-summary/state-summary-service.js'
 import type { NcBatteryCapCensusPort } from './alerts/battery-cap-census.js'
+import type { ReviewSetBlobs } from './review-set-store.js'
 import type { NcSummaryPorts } from './summary/summary-producer.js'
 import type { TimelapseRenderPorts } from './timelapse/timelapse-renderer.js'
 import type {
@@ -113,6 +114,11 @@ export interface NotificationCenterDeps {
    * `ctx.records` — every NC config and ledger kind lives on it, on every node.
    */
   readonly records: RecordsAccess
+  /**
+   * Where review set frames are kept (planning#1499). Absent = no row freezes a review set, and
+   * says so on every send that asked for one.
+   */
+  readonly reviewBlobs?: ReviewSetBlobs
   /**
    * The addon's per-device settings (`ctx.settings`, D870): where the permanent
    * per-camera mute lives, so the central device delete takes it with the device.

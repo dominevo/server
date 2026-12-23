@@ -1,0 +1,135 @@
+/**
+ * Freezing a review set at send time (planning#1499): the clean frame a notification was built
+ * from, the boxes the camera had at that instant and the camera's zones, kept once per
+ * `recordId|deviceId|subjectTrackId` so every recipient and every retry answers on the same picture.
+ *
+ * Runs only AFTER the confirm gate, so a suppressed row writes nothing. Every way it can decline
+ * is a named log line tagged with the camera (D391), and the push goes without a review reference.
+ */
+import type { IScopedLogger } from '@dominevo/types'
+import { readJpegSize } from '../pipeline-analytics/retrain/jpeg-dimensions.js'
+import { isLinkedStillId } from './linked-stills.js'
+import type { NcTrackAtInstant } from './notification-image.js'
+import type { NcOutboxEntry } from './outbox.js'
+import {
+  buildReviewSet,
+  REVIEW_SET_BOX_TOLERANCE_MS,
+  type ReviewSetRow,
+  type ReviewZoneInput,
+} from './review-set.js'
+import type { EnsuredReviewSet } from './review-set-store.js'
+import { isStillShelfId } from './still-shelf.js'
+
+/** The clean stored frame a flagged row's picture was rendered from. */
+export interface NcReviewSource {
+  readonly bytes: Uint8Array
+  readonly timestamp: number
+  /** True when the stored kind already carries a burnt-in box: not a frame to put boxes on. */
+  readonly annotated: boolean
+}
+
+/** What the freeze asks of the store. */
+export interface NcReviewSetPort {
+  ensure(row: ReviewSetRow, bytes: Buffer): Promise<EnsuredReviewSet>
+}
+
+export interface ReviewFreezeDeps {
+  readonly logger: IScopedLogger
+  readonly reviewSets?: NcReviewSetPort
+  readonly getTracksAt?: (
+    deviceId: number,
+    timestamp: number,
+    toleranceMs: number,
+  ) => Promise<readonly NcTrackAtInstant[]>
+  readonly getZones?: (deviceId: number) => Promise<readonly ReviewZoneInput[]>
+  readonly now: () => number
+}
+
+export interface ReviewFreezeInput {
+  readonly entry: NcOutboxEntry
+  readonly source: NcReviewSource | undefined
+  /** The camera the frame is of (the primary image camera), `null` for a composite. */
+  readonly cameraDeviceId: number | null
+}
+
+/** The set id, or null when none was frozen (the reason is logged). */
+export async function freezeReviewSet(
+  deps: ReviewFreezeDeps,
+  input: ReviewFreezeInput,
+): Promise<string | null> {
+  const { entry, source, cameraDeviceId } = input
+  const subjectTrackId = entry.payload.subject.trackId
+  const skip = (reason: string, extra: Record<string, unknown> = {}): null => {
+    deps.logger.info('review set not frozen', {
+      tags: { deviceId: entry.deviceId },
+      meta: {
+        reason,
+        ruleId: entry.ruleId,
+        targetId: entry.targetId,
+        eventId: entry.recordId,
+        ...extra,
+      },
+    })
+    return null
+  }
+  if (deps.reviewSets === undefined) return skip('no-store')
+  if (entry.payload.subject.packagePhase !== undefined) return skip('package-row')
+  if (
+    subjectTrackId === undefined ||
+    isLinkedStillId(subjectTrackId) ||
+    isStillShelfId(subjectTrackId)
+  ) {
+    return skip('no-subject-track')
+  }
+  if (cameraDeviceId === null) return skip('composite-picture')
+  if (source === undefined) return skip('no-source-frame')
+  if (source.annotated) return skip('source-not-clean')
+  const bytes = Buffer.from(source.bytes)
+  const size = readJpegSize(bytes)
+  if (size === null) return skip('frame-unreadable')
+  let tracks: readonly NcTrackAtInstant[] | null = null
+  if (deps.getTracksAt !== undefined) {
+    try {
+      tracks = await deps.getTracksAt(cameraDeviceId, source.timestamp, REVIEW_SET_BOX_TOLERANCE_MS)
+    } catch (err) {
+      deps.logger.warn('review set tracks read failed', {
+        tags: { deviceId: cameraDeviceId },
+        meta: { error: String(err) },
+      })
+    }
+  }
+  let zones: readonly ReviewZoneInput[] | null = null
+  if (deps.getZones !== undefined) {
+    try {
+      zones = await deps.getZones(cameraDeviceId)
+    } catch (err) {
+      deps.logger.warn('review set zones read failed', {
+        tags: { deviceId: cameraDeviceId },
+        meta: { error: String(err) },
+      })
+    }
+  }
+  const built = buildReviewSet({
+    recordId: entry.recordId,
+    deviceId: cameraDeviceId,
+    subjectTrackId,
+    at: source.timestamp,
+    width: size.width,
+    height: size.height,
+    tracks,
+    zones,
+    now: deps.now(),
+  })
+  if (built.notes.length > 0) {
+    deps.logger.info('review set built with gaps', {
+      tags: { deviceId: cameraDeviceId },
+      meta: { notes: built.notes, setId: built.row.id, eventId: entry.recordId },
+    })
+  }
+  try {
+    const ensured = await deps.reviewSets.ensure(built.row, bytes)
+    return ensured.row.id
+  } catch (err) {
+    return skip('write-failed', { error: String(err) })
+  }
+}

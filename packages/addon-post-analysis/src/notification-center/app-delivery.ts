@@ -52,6 +52,8 @@ export function nameMediaByDelivery<
   readonly deliveryId: string
   readonly ownerUserId: string
   readonly cameraDeviceId: number
+  /** The review set this delivery's correction bar answers on; absent = none. */
+  readonly reviewSetId?: string
   readonly notification: N
   readonly index: NcDeliveryIndex
   readonly onLeftOut: (kind: DeliveryMediaKind) => void
@@ -83,6 +85,7 @@ export function nameMediaByDelivery<
     ownerUserId: input.ownerUserId,
     cameraDeviceId: input.cameraDeviceId,
     media,
+    ...(input.reviewSetId === undefined ? {} : { reviewSetId: input.reviewSetId }),
     actionCodes: (input.notification.actions ?? []).flatMap((action) => {
       const url = action.unlock?.url ?? action.url
       const code = url === undefined ? null : actionCodeOfUrl(url)

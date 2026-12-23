@@ -54,6 +54,8 @@ export interface BootHydrationHost {
   readonly deviceStates: NcDeviceStateCache
   readonly evaluationActive: boolean
   kindDeps(): DurableKindDeps
+  /** Deletes a camera's review sets (frames, then rows); absent where none are kept. */
+  readonly dropReviewSets?: (deviceId: number) => Promise<number>
   readonly liveness: NcLivenessLedger
   readonly livenessHoldoff: DeviceLivenessHoldoff
   readonly streamLivenessHoldoff: DeviceLivenessHoldoff
@@ -259,6 +261,7 @@ export async function removeDeviceData(
     {
       ...host.kindDeps(),
       logger: host.logger,
+      ...(host.dropReviewSets !== undefined ? { dropReviewSets: host.dropReviewSets } : {}),
       evictMirrors: (id) => {
         host.liveness.evictDevice(id)
         host.livenessHoldoff.forget(`device:${id}`)

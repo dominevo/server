@@ -4,6 +4,7 @@
  * changed. Every dependency is read through the deps object.
  */
 
+import { reviewSetBlobsOn } from '../../notification-center/review-set-blobs.js'
 import type { CameraOccupancySnapshot, IScopedLogger } from '@dominevo/types'
 import {
   commandOrigin,
@@ -126,6 +127,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       pruneWindows: () => this.pruneWindows(),
       ownHistoryIdKey: () => this.deps.ownHistoryIdKey(),
       records,
+      reviewBlobs: reviewSetBlobsOn(() => this.mediaLocationStorage),
       deviceSettings,
       logger: logger.child('NotificationCenter'),
       // Phase 4 rule→user fan-out: the users, and per device which of them the hub's
@@ -711,6 +713,14 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         getZoneNames: async (deviceId: number) => {
           const zones = await api.zones.listZones.query({ deviceId })
           return zones.map((z) => ({ id: z.id, name: z.name }))
+        },
+        getZones: async (deviceId: number) => {
+          const zones = await api.zones.listZones.query({ deviceId })
+          return zones.flatMap((z) =>
+            Array.isArray(z.polygon)
+              ? [{ id: z.id, name: z.name, polygon: z.polygon.map((pt) => ({ x: pt.x, y: pt.y })) }]
+              : [],
+          )
         },
         getZonePolygons: async (deviceId: number, zoneIds: readonly string[]) => {
           const zones = await api.zones.listZones.query({ deviceId })

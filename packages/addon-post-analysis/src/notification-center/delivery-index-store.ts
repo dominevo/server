@@ -49,6 +49,7 @@ export const PersistedDeliverySchema = z.object({
     actionCodes: z.array(z.string()).optional(),
     liveTransport: NcLiveTransportSchema.optional(),
     liveProfile: CamProfileSchema.optional(),
+    reviewSetId: z.string().min(1).optional(),
   }),
   owners: z.array(z.string().min(1)).min(1),
   registeredAt: z.number(),

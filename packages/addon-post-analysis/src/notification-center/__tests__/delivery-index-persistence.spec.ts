@@ -178,6 +178,20 @@ describe('the index survives a restart', () => {
     expect(after.register({ ...RECORD, ownerUserId: 'carl' })).toBe(first)
   })
 
+  it('a later registration keeps the review set the first one named, also after a restart', async () => {
+    clock.now = T0
+    const world = makeNcRecords()
+    const before = await bootIndex(world)
+    const ref = before.register({ ...RECORD, reviewSetId: 'rs-1' })
+    // The controls / media registrations of the same delivery name no review set.
+    before.register({ ...RECORD, ownerUserId: 'bob', media: [] })
+    expect(before.lookup(ref, 'ann')).toMatchObject({ ok: true, record: { reviewSetId: 'rs-1' } })
+    await settle()
+    clock.now = T0 + 3600_000
+    const after = await bootIndex(world)
+    expect(after.lookup(ref, 'bob')).toMatchObject({ ok: true, record: { reviewSetId: 'rs-1' } })
+  })
+
   it('answers by reference only: the internal delivery id names nothing', async () => {
     clock.now = T0
     const index = await bootIndex(makeNcRecords())

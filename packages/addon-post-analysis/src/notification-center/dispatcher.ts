@@ -58,6 +58,8 @@ import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
+import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
+import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
@@ -318,6 +320,8 @@ export interface NcBuiltNotification {
   readonly grouped: NcGroupedTileSet | null
   /** The rule asked for a live view and this delivery went without it: why (planning#971). */
   readonly liveOmitted?: NcLiveOmittedReason
+  /** The clean frame of a `debugTools` row's picture, for the review set frozen at send (planning#1499). */
+  readonly reviewSource?: NcReviewSource
   /** The SAME notification with the model's sentence placed in its body. `''`
    *  reproduces the body byte-for-byte. */
   readonly withAiText: (aiText: string) => NcNotificationInput
@@ -456,6 +460,8 @@ export interface NcResolvedAttachment {
    * attachment.
    */
   readonly sourceMedia?: NcVerdictSourceMedia
+  /** The clean frame the still was rendered from; lifted like {@link sourceMedia}, only on a flagged row. */
+  readonly reviewSource?: NcReviewSource
 }
 
 /** Everything `resolveAttachments` produced: what ships, and a grouped row's tiles. */
@@ -464,6 +470,8 @@ interface NcResolvedAttachments {
   readonly grouped: NcGroupedTileSet | null
   /** The stored row the SHIPPED still was built from; absent for a mosaic or no still. */
   readonly stillSource?: NcVerdictSourceMedia
+  /** The clean frame of the SHIPPED still, for a `debugTools` row. */
+  readonly reviewSource?: NcReviewSource
 }
 
 /** A grouped row's picture (null: nothing landed) and the stills it was composed from. */
@@ -656,6 +664,13 @@ export interface NcDispatcherDeps {
   readonly getZoneNames?: (
     deviceId: number,
   ) => Promise<ReadonlyArray<{ readonly id: string; readonly name: string }>>
+  /**
+   * The camera's zones with their names and normalised polygons, for the review set frozen on a
+   * `debugTools` row (planning#1499). A throw is a named gap in the set, never a failed send.
+   */
+  readonly getZones?: (deviceId: number) => Promise<readonly ReviewZoneInput[]>
+  /** Where a review set is frozen. Absent = no row freezes one, and says so. */
+  readonly reviewSets?: NcReviewSetPort
   /**
    * The hub's device template renderer (D1021), for the second pass over a
    * rule's authored text. Absent on a node without it: a rule that carries a
@@ -1458,7 +1473,14 @@ export class NcDispatcher {
     try {
       // The app delivery registers first: its opaque reference is what the push names the
       // delivery by, so it is read after the registration and never invented here.
-      const named = await this.byDeliveryId(entry, target, notification)
+      // Frozen at most once per send, by the first app recipient that registers.
+      let frozen: Promise<string | undefined> | undefined
+      const named = await this.byDeliveryId(
+        entry,
+        target,
+        notification,
+        () => (frozen ??= this.reviewSetOf(entry, built)),
+      )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
@@ -2585,10 +2607,37 @@ export class NcDispatcher {
    * list that names the media by path (live reference included); a member of another kind keeps
    * the group's attachments.
    */
+  /**
+   * The review set of a flagged row, frozen once per send and only when an app delivery is about
+   * to register (planning#1499): the confirm gate has passed and a recipient will hold the id.
+   */
+  private reviewSetOf(
+    entry: NcOutboxEntry,
+    built: NcBuiltNotification,
+  ): Promise<string | undefined> {
+    if (entry.payload.targetSettings?.debugTools !== true) return Promise.resolve(undefined)
+    const camera = primaryImageCamera(entry.payload)
+    return freezeReviewSet(
+      {
+        logger: this.deps.logger,
+        ...(this.deps.reviewSets !== undefined ? { reviewSets: this.deps.reviewSets } : {}),
+        ...(this.deps.getTracksAt !== undefined ? { getTracksAt: this.deps.getTracksAt } : {}),
+        ...(this.deps.getZones !== undefined ? { getZones: this.deps.getZones } : {}),
+        now: this.now,
+      },
+      {
+        entry,
+        source: built.reviewSource,
+        cameraDeviceId: camera === 'composite' ? null : camera,
+      },
+    ).then((id) => id ?? undefined)
+  }
+
   private async byDeliveryId(
     entry: NcOutboxEntry,
     target: NcTargetRef,
     notification: NcNotificationInput,
+    reviewSetOf: () => Promise<string | undefined>,
   ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
     if (index === undefined) return notification
@@ -2624,6 +2673,7 @@ export class NcDispatcher {
           deliveryId: entry.id,
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
+          ...reviewField(await reviewSetOf()),
           notification: groupNotification,
           index,
           onLeftOut: leftOut(member.id),
@@ -2637,6 +2687,7 @@ export class NcDispatcher {
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
+      ...reviewField(await reviewSetOf()),
       notification,
       index,
       onLeftOut: leftOut(target.id),
@@ -3105,6 +3156,7 @@ export class NcDispatcher {
       deviceName,
       grouped: resolved.grouped,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
+      ...(resolved.reviewSource !== undefined ? { reviewSource: resolved.reviewSource } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
@@ -3476,6 +3528,7 @@ export class NcDispatcher {
       attachments: out,
       grouped,
       ...(still?.sourceMedia !== undefined ? { stillSource: still.sourceMedia } : {}),
+      ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
     }
   }
 
@@ -4643,6 +4696,7 @@ export class NcDispatcher {
     mime: string
     name: string
     sourceMedia: NcVerdictSourceMedia
+    reviewSource?: NcReviewSource
   } | null> {
     if (entry.payload.media === 'none') return null
     const subject = entry.payload.subject
@@ -4716,6 +4770,15 @@ export class NcDispatcher {
               kind: file.kind,
               ...(file.mediaId < 0 && parcelPool !== null ? { eventInstant: true } : {}),
             },
+            ...(entry.payload.targetSettings?.debugTools === true
+              ? {
+                  reviewSource: {
+                    bytes,
+                    timestamp: file.timestamp,
+                    annotated: isAnnotatedSceneKind(file.kind),
+                  },
+                }
+              : {}),
           }
         }
       } catch (err) {
@@ -4726,6 +4789,10 @@ export class NcDispatcher {
     }
     return null
   }
+}
+
+function reviewField(id: string | undefined): { readonly reviewSetId?: string } {
+  return id === undefined ? {} : { reviewSetId: id }
 }
 
 /** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */

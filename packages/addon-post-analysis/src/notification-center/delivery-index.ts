@@ -77,6 +77,11 @@ export interface DeliveryRegistration {
   readonly liveTransport?: NcLiveTransport
   /** The stream an `hls` live view is cut from. Absent = the default live profile. */
   readonly liveProfile?: CamProfile
+  /**
+   * The review set (the frozen frame, boxes and zones) the push's correction bar answers on
+   * (planning#1499). Frozen when the push is sent; a later registration of the delivery keeps it.
+   */
+  readonly reviewSetId?: string
 }
 
 /** A held delivery: its registration and the one opaque reference the phone names it by. */
@@ -123,6 +128,10 @@ function liveFieldsOf(
     ...(record.liveTransport !== undefined ? { liveTransport: record.liveTransport } : {}),
     ...(record.liveProfile !== undefined ? { liveProfile: record.liveProfile } : {}),
   }
+}
+
+function reviewFieldOf(record: DeliveryRegistration): Pick<DeliveryRecord, 'reviewSetId'> {
+  return record.reviewSetId === undefined ? {} : { reviewSetId: record.reviewSetId }
 }
 
 export class NcDeliveryIndex {
@@ -240,6 +249,7 @@ export class NcDeliveryIndex {
               // The controls reference registers the same delivery with no live fields: it must
               // not erase the transport the live reference froze.
               ...liveFieldsOf(record.liveTransport === undefined ? earlier.record : record),
+              ...reviewFieldOf(record.reviewSetId === undefined ? earlier.record : record),
             },
       owners: new Set([...(earlier?.owners ?? []), record.ownerUserId]),
       registeredAt: earlier?.registeredAt ?? at,

@@ -4541,6 +4541,7 @@ export default class PipelineAnalyticsAddon
       ncArtifactPlane: () => this.ncArtifactPlane,
       ncActionMintUrl: () => this.ncActionMintUrl,
       ncDeliveryIndex: () => this.ncDeliveryIndex,
+      mediaLocationStorage: () => this.mediaLocationStorage,
       sceneProvider: () => this.sceneProvider,
       zoneAnalytics: () => this.zoneAnalytics,
       renderEventMedia: (req) => this.renderEventMedia(req),

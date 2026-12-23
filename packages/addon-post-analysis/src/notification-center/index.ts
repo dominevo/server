@@ -439,6 +439,10 @@ import {
   reportSystemFilterExclusion as runReportSystemFilterExclusion,
 } from './boot-hydration.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
+import { NcReviewSetStore } from './review-set-store.js'
+
+/** How often expired review sets are swept. */
+const REVIEW_SWEEP_INTERVAL_MS = 3600_000
 import type { DepartureFallbackHost } from './departure-fallback.js'
 import {
   departureFallbackMedia as runDepartureFallbackMedia,
@@ -497,6 +501,9 @@ const SCHEDULE_SITE_FIRST_READ_MS = 3_000
 
 export class NotificationCenter implements NcEventConsumer {
   private readonly logger: IScopedLogger
+  /** The frames and boxes a `debugTools` push is answered on (planning#1499); null = not kept here. */
+  private readonly reviewSets: NcReviewSetStore | null
+  private reviewSweepTimer: ReturnType<typeof setInterval> | null = null
   private readonly rules: NcRuleStore
   private readonly outbox: NcOutbox
   private readonly dispatcher: NcDispatcher
@@ -1399,8 +1406,18 @@ export class NotificationCenter implements NcEventConsumer {
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
     const ruleAiAnalyst = this.ruleAiAnalyst
+    this.reviewSets =
+      deps.reviewBlobs === undefined
+        ? null
+        : new NcReviewSetStore({
+            records: deps.records,
+            logger: this.logger.child('review-sets'),
+            blobs: deps.reviewBlobs,
+            ...(deps.now !== undefined ? { now: deps.now } : {}),
+          })
     this.dispatcher = new NcDispatcher({
       ...deps.dispatcher,
+      ...(this.reviewSets !== null ? { reviewSets: this.reviewSets } : {}),
       ...(deps.getPastStill !== undefined ? { getPastStill: deps.getPastStill } : {}),
       logger: this.logger.child('dispatch'),
       texts: this.texts,
@@ -1950,7 +1967,22 @@ export class NotificationCenter implements NcEventConsumer {
     this.unsubscribeSiteModes?.()
     this.unsubscribeSiteModes =
       this.deps.subscribeSiteModesChanged?.(() => void this.scheduleSiteCache.refresh()) ?? null
+    this.startReviewSweep()
     return runStart(this.bootLifecycleHost(), opts)
+  }
+
+  /** Expired review sets go hourly, and once at start (a down hub kept none past its day). */
+  private startReviewSweep(): void {
+    const store = this.reviewSets
+    if (store === null || this.reviewSweepTimer !== null) return
+    const sweep = (): void => {
+      store.prune().catch((err: unknown) => {
+        this.logger.warn('review set sweep failed', { meta: { error: String(err) } })
+      })
+    }
+    sweep()
+    this.reviewSweepTimer = setInterval(sweep, REVIEW_SWEEP_INTERVAL_MS)
+    this.reviewSweepTimer.unref?.()
   }
 
   /**
@@ -2013,6 +2045,8 @@ export class NotificationCenter implements NcEventConsumer {
   async stop(): Promise<void> {
     this.unsubscribeSiteModes?.()
     this.unsubscribeSiteModes = null
+    if (this.reviewSweepTimer !== null) clearInterval(this.reviewSweepTimer)
+    this.reviewSweepTimer = null
     return runStop(this.bootLifecycleHost())
   }
 
@@ -3088,6 +3122,12 @@ export class NotificationCenter implements NcEventConsumer {
         return self.evaluationActive
       },
       kindDeps: () => self.kindDeps(),
+      ...(self.reviewSets !== null
+        ? {
+            dropReviewSets: (deviceId: number) =>
+              self.reviewSets?.removeForDevice(deviceId) ?? Promise.resolve(0),
+          }
+        : {}),
       get liveness() {
         return self.liveness
       },
