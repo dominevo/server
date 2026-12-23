@@ -256,6 +256,11 @@ export interface TileRequest {
   readonly iconOverride?: IconKey | undefined
   readonly notification?: TileNotification | undefined
   /**
+   * The device whose stored tile choice applies (planning#1420): a container drawn as its primary
+   * child keeps the choice on the container. Absent = the device itself.
+   */
+  readonly choiceFrom?: number | undefined
+  /**
    * A linked action's own name and whether it asks for input: an action is no device, nothing is read for it.
    * `at` is the stamp of its link record, so the tile reads the same until the link changes.
    */
@@ -269,6 +274,7 @@ export const TileRequestSchema: z.ZodType<TileRequest> = z.object({
   authority: z.number().int().nonnegative(),
   iconOverride: IconKeySchema.optional(),
   notification: TileNotificationSchema.optional(),
+  choiceFrom: z.number().int().nonnegative().optional(),
   action: z
     .object({ name: z.string(), needsInput: z.boolean(), at: z.number().optional() })
     .optional(),

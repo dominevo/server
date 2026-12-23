@@ -182,6 +182,7 @@ function world(
       if (deviceId === BROKEN && opts.brokenDevice === true) throw new Error('read failed')
       return infos[deviceId] ?? null
     },
+    setTileChoice: async () => undefined,
     getRoleDisplayDefaults: async () => {
       if (opts.roleDefaultsThrow === true) throw new Error('defaults unreadable')
       return { defaults: opts.roleDefaults ?? {} }

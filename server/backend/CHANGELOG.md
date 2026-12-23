@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - POST /api/notify with a token narrower than the whole scope (an administrator's narrow token included) now posts as its own user and reaches only the groups that user owns; a group with no owner, or another person's group, is refused. To post to such a group, use that group's magic code or a full-scope token
 - An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the new copy is built beside the folder and swapped in by two renames, a swap killed half-way (a rollback included) is repaired at the next boot, and a failed manifest write after a swap puts the previous copy back
 - A disabled customization whose target device is gone is logged at debug instead of error.
+- An operator can choose a device's main value and controls: the choice is stored on the device and drawn on every surface
 
 ### Fixed
 

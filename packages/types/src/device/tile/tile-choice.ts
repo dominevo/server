@@ -1,0 +1,212 @@
+/**
+ * What the operator chose for a device's tile (planning#1420): the value it leads with, the control
+ * it leads with, and the other controls. The choice belongs to the DEVICE, not to a widget: every
+ * surface that draws the device (tile, device design, hero, widget, Watch) follows it, because they
+ * all derive from the one projection (`projectDeviceTile`) that applies it.
+ *
+ * Absent = automatic, per field. A key the device no longer has falls back to automatic at render;
+ * the stored choice is never deleted by a read.
+ */
+import { z } from 'zod'
+import { heroPhrase } from '../hero/hero-draft.js'
+import type { Phrase } from '../../i18n/phrase.js'
+import { TileTextSchema, type TileText } from './tile-schema.js'
+import type { TileActionId, TileSecondaryType, TileValueActionId } from './tile-vocabulary.js'
+
+/** The most secondary controls a tile carries. */
+export const TILE_SECONDARY_MAX = 2
+
+const keyField = z.string().min(1).max(80)
+
+/** The stored choice. A field that is absent is automatic; `secondaryControls: []` is "none". */
+export interface TileChoice {
+  /** A value key: `measurement:<quantity>`, `control:<value action>` or `side:<phrase key>`. */
+  readonly primaryValue?: string
+  /** A control id of the toggle kind: the head of a {@link TILE_TOGGLE_GROUPS} group. */
+  readonly primaryControl?: string
+  /** Value action ids (steppers and modes), in order, at most {@link TILE_SECONDARY_MAX}. */
+  readonly secondaryControls?: readonly string[]
+}
+export const TileChoiceSchema: z.ZodType<TileChoice> = z.object({
+  primaryValue: keyField.optional(),
+  primaryControl: keyField.optional(),
+  secondaryControls: z.array(keyField).max(TILE_SECONDARY_MAX).optional(),
+})
+
+/** A change to the stored choice: a field given replaces it, `null` resets it to automatic. */
+export interface TileChoicePatch {
+  readonly primaryValue?: string | null
+  readonly primaryControl?: string | null
+  readonly secondaryControls?: readonly string[] | null
+}
+export const TileChoicePatchSchema: z.ZodType<TileChoicePatch> = z.object({
+  primaryValue: keyField.nullable().optional(),
+  primaryControl: keyField.nullable().optional(),
+  secondaryControls: z.array(keyField).max(TILE_SECONDARY_MAX).nullable().optional(),
+})
+
+/** The stored choice after a patch; `null` when nothing is chosen any more. */
+export function applyTileChoicePatch(
+  stored: TileChoice | null,
+  patch: TileChoicePatch,
+): TileChoice | null {
+  const next: {
+    primaryValue?: string
+    primaryControl?: string
+    secondaryControls?: readonly string[]
+  } = {}
+  const value = patch.primaryValue === undefined ? stored?.primaryValue : patch.primaryValue
+  const control = patch.primaryControl === undefined ? stored?.primaryControl : patch.primaryControl
+  const secondary =
+    patch.secondaryControls === undefined ? stored?.secondaryControls : patch.secondaryControls
+  if (value !== undefined && value !== null) next.primaryValue = value
+  if (control !== undefined && control !== null) next.primaryControl = control
+  if (secondary !== undefined && secondary !== null) next.secondaryControls = [...secondary]
+  return Object.keys(next).length === 0 ? null : next
+}
+
+/** The value key of a measurement. */
+export const measurementValueKey = (quantity: string): string => `measurement:${quantity}`
+/** The value key of a secondary control's current reading. */
+export const controlValueKey = (id: TileValueActionId): string => `control:${id}`
+/** The value key of a side tile, by the key of its label phrase. */
+export const sideValueKey = (labelKey: string): string => `side:${labelKey}`
+
+/**
+ * The toggle controls: each group is one button whose action flips with the state, named by its head.
+ * A chosen head never fights the state: while the automatic primary is a member of the group, the
+ * tile keeps the automatic one (a light chosen as "Power" shows Turn on while off, Turn off while on).
+ */
+export const TILE_TOGGLE_GROUPS: Readonly<Record<string, readonly TileActionId[]>> = {
+  turnOn: ['turnOn', 'turnOff'],
+  lock: ['lock', 'unlock', 'retry'],
+  open: ['open', 'close', 'stop'],
+  sound: ['sound', 'silence'],
+  feed: ['feed', 'cancel'],
+  armAway: ['armAway', 'disarm', 'cancel'],
+  armHome: ['armHome', 'disarm', 'cancel'],
+  armNight: ['armNight', 'disarm', 'cancel'],
+  run: ['run', 'cancel'],
+  start: ['start', 'pause', 'resume'],
+  dock: ['dock'],
+  play: ['play', 'pause'],
+}
+
+/** The head of each toggle group, in the order a picker lists them. */
+export const TILE_TOGGLE_HEADS: readonly TileActionId[] = [
+  'turnOn',
+  'lock',
+  'open',
+  'sound',
+  'feed',
+  'armAway',
+  'armHome',
+  'armNight',
+  'run',
+  'start',
+  'dock',
+  'play',
+]
+
+/** The value action each secondary control type answers to. */
+export const TILE_SECONDARY_VALUE_ACTION: Readonly<Record<TileSecondaryType, TileValueActionId>> = {
+  level: 'setLevel',
+  speed: 'setSpeed',
+  position: 'setPosition',
+  setpoint: 'setSetpoint',
+  modes: 'setMode',
+}
+
+/** How a control is drawn: a button that flips, a stepper, a list of modes. */
+export const TILE_CHOICE_CONTROL_KINDS = ['toggle', 'stepper', 'modes'] as const
+export type TileChoiceControlKind = (typeof TILE_CHOICE_CONTROL_KINDS)[number]
+
+/** Where a control may sit: the primary button, or among the other controls. */
+export const TILE_CHOICE_SLOTS = ['primary', 'secondary'] as const
+export type TileChoiceSlot = (typeof TILE_CHOICE_SLOTS)[number]
+
+export const TILE_CONTROL_LABELS: Readonly<Record<string, Phrase>> = {
+  turnOn: heroPhrase('tile.choice.control.turnOn', 'Power'),
+  lock: heroPhrase('tile.choice.control.lock', 'Lock'),
+  open: heroPhrase('tile.choice.control.open', 'Open and close'),
+  sound: heroPhrase('tile.choice.control.sound', 'Siren'),
+  feed: heroPhrase('tile.choice.control.feed', 'Feed'),
+  armAway: heroPhrase('tile.choice.control.armAway', 'Arm away'),
+  armHome: heroPhrase('tile.choice.control.armHome', 'Arm home'),
+  armNight: heroPhrase('tile.choice.control.armNight', 'Arm night'),
+  run: heroPhrase('tile.choice.control.run', 'Run'),
+  start: heroPhrase('tile.choice.control.start', 'Start and pause'),
+  dock: heroPhrase('tile.choice.control.dock', 'Return to dock'),
+  play: heroPhrase('tile.choice.control.play', 'Play and pause'),
+  setLevel: heroPhrase('tile.choice.control.setLevel', 'Level'),
+  setSpeed: heroPhrase('tile.choice.control.setSpeed', 'Speed'),
+  setPosition: heroPhrase('tile.choice.control.setPosition', 'Position'),
+  setSetpoint: heroPhrase('tile.choice.control.setSetpoint', 'Target'),
+  setMode: heroPhrase('tile.choice.control.setMode', 'Mode'),
+}
+
+/** The label of a measurement that has no reading label of its own. */
+export const TILE_MEASUREMENT_LABELS: Readonly<Record<string, Phrase>> = {
+  contact: heroPhrase('tile.choice.value.contact', 'Contact'),
+  motion: heroPhrase('tile.choice.value.motion', 'Motion'),
+  text: heroPhrase('tile.choice.value.text', 'Status'),
+}
+
+/** One value a tile may lead with. `display` is what it reads now; `null` = not reported. */
+export interface TileChoiceValueOf<T> {
+  readonly key: string
+  readonly label: T
+  readonly display: T | null
+}
+
+/** One control a tile may carry. */
+export interface TileChoiceControlOf<T> {
+  readonly id: string
+  readonly kind: TileChoiceControlKind
+  readonly label: T
+  readonly slots: readonly TileChoiceSlot[]
+}
+
+/** What the automatic rules pick for the device now: the "Automatic (now: …)" row of each choice. */
+export interface TileChoiceAutomaticOf<T> {
+  readonly value: TileChoiceValueOf<T> | null
+  readonly primaryControl: TileChoiceControlOf<T> | null
+  readonly secondaryControls: readonly string[]
+}
+
+/** The stored choice, the keys of it the device no longer has, and what the tile now reads. */
+export interface TileChoiceOptionsOf<T> {
+  readonly deviceId: number
+  readonly stored: TileChoice | null
+  /** The stored keys the device does not offer any more: drawn as automatic, never deleted. */
+  readonly stale: readonly string[]
+  readonly values: readonly TileChoiceValueOf<T>[]
+  readonly controls: readonly TileChoiceControlOf<T>[]
+  readonly automatic: TileChoiceAutomaticOf<T>
+}
+export type TileChoiceOptions = TileChoiceOptionsOf<TileText>
+export type TileChoiceOptionsDraft = TileChoiceOptionsOf<Phrase>
+
+const ValueSchema = z.object({
+  key: z.string(),
+  label: TileTextSchema,
+  display: TileTextSchema.nullable(),
+})
+const ControlSchema = z.object({
+  id: z.string(),
+  kind: z.enum(TILE_CHOICE_CONTROL_KINDS),
+  label: TileTextSchema,
+  slots: z.array(z.enum(TILE_CHOICE_SLOTS)),
+})
+export const TileChoiceOptionsSchema: z.ZodType<TileChoiceOptions> = z.object({
+  deviceId: z.number().int(),
+  stored: TileChoiceSchema.nullable(),
+  stale: z.array(z.string()),
+  values: z.array(ValueSchema),
+  controls: z.array(ControlSchema),
+  automatic: z.object({
+    value: ValueSchema.nullable(),
+    primaryControl: ControlSchema.nullable(),
+    secondaryControls: z.array(z.string()),
+  }),
+})

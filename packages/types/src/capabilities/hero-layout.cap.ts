@@ -10,6 +10,7 @@ import {
   TILE_CALL_REFUSALS,
   TileRequestSchema,
 } from '../device/tile/tile-schema.js'
+import { TileChoiceOptionsSchema } from '../device/tile/tile-choice.js'
 import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 
@@ -144,6 +145,17 @@ export const heroLayoutCapability = {
       { auth: 'protected', role: 'baseline' },
     ),
     /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
+    getTileChoiceOptions: method(
+      z.object({
+        deviceId: z.number().int().nonnegative(),
+        /** The device whose stored choice is read; absent = `deviceId` (a container's own choice). */
+        choiceFrom: z.number().int().nonnegative().optional(),
+        canActuate: z.boolean().optional(),
+        locale: LocaleSchema,
+      }),
+      TileChoiceOptionsSchema.nullable(),
+      { auth: 'protected', role: 'baseline' },
+    ),
     getLayout: method(
       z.object({
         deviceType: z.string(),

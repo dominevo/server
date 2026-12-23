@@ -364,6 +364,7 @@ export async function listAll(
         : {}),
       ...(m.tags !== undefined ? { tags: m.tags } : {}),
       ...(m.display !== undefined ? { display: m.display } : {}),
+      ...(m.tileChoice !== undefined ? { tileChoice: m.tileChoice } : {}),
       ...(m.identifiers !== undefined ? { identifiers: m.identifiers } : {}),
       ...(m.attachedIdentifiers !== undefined
         ? { attachedIdentifiers: m.attachedIdentifiers }
@@ -506,6 +507,7 @@ export async function getDevice(
       : {}),
     ...(m.tags !== undefined ? { tags: m.tags } : {}),
     ...(m.display !== undefined ? { display: m.display } : {}),
+    ...(m.tileChoice !== undefined ? { tileChoice: m.tileChoice } : {}),
     ...(m.identifiers !== undefined ? { identifiers: m.identifiers } : {}),
     ...(m.attachedIdentifiers !== undefined ? { attachedIdentifiers: m.attachedIdentifiers } : {}),
     // Forked-worker accessory children (e.g. HA sensor entities)
@@ -643,6 +645,7 @@ function projectChildren(
         : {}),
       ...(m.tags !== undefined ? { tags: m.tags } : {}),
       ...(m.display !== undefined ? { display: m.display } : {}),
+      ...(m.tileChoice !== undefined ? { tileChoice: m.tileChoice } : {}),
       ...(m.identifiers !== undefined ? { identifiers: m.identifiers } : {}),
       ...(m.attachedIdentifiers !== undefined
         ? { attachedIdentifiers: m.attachedIdentifiers }

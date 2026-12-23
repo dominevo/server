@@ -38,6 +38,11 @@ import {
   resolveHeroModel,
   resolveHeroRow,
   type SwitchOptions,
+  type TileChoice,
+  applyChoiceToHero,
+  staleTileChoiceKeys,
+  tileChoiceOptions,
+  resolveTileText,
 } from '@dominevo/types'
 
 /** What the registry says about the device. */
@@ -51,6 +56,8 @@ export interface HeroDeviceFacts {
   readonly integration?: string | null
   /** What a numeric-sensor measures, as stored at adopt. */
   readonly quantity?: ReadingQuantity | null
+  /** What the operator chose for the device's tile (planning#1420); absent = automatic. */
+  readonly tileChoice?: TileChoice | null
 }
 
 /** The reads the service needs; the addon wires them to `ctx.api`. */
@@ -169,6 +176,9 @@ function whereAsk(locale: string, caller: CapCaller | undefined): WhereAsk | nul
   return caller === undefined ? null : { locale, caller }
 }
 
+/** How often a device's stale-choice line may repeat. */
+const STALE_LOG_EVERY_MS = 10 * 60_000
+
 /** Models built at once for a list; the cap bounds the list, this bounds the fan-out on the registry. */
 const ROW_MODELS_CONCURRENCY = 16
 
@@ -202,10 +212,13 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     canActuate: boolean | undefined,
     /** Who asks, in which language; `null` = the Where row is not asked (a tile, a row, a call with no caller). */
     where: WhereAsk | null = null,
+    /** The device whose stored tile choice applies; absent = the device itself (a container keeps its own). */
+    choiceFrom: number = deviceId,
   ): Promise<{
     readonly draft: Draft<HeroModel>
     readonly changedAt: number | null
     readonly talk: boolean
+    readonly choice: TileChoice | null
   } | null> {
     const { reader, logger } = this.deps
     const device = await reader.device(deviceId)
@@ -240,7 +253,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       where !== null && device.type === DeviceType.PersonalDevice && bound.includes(LOCATION_CAP)
         ? await this.movement(deviceId, where)
         : undefined
-    const draft = buildHeroModel({
+    const choice = await this.choiceOf(deviceId, choiceFrom, device.tileChoice ?? null)
+    const built = buildHeroModel({
       device: {
         id: deviceId,
         type: device.type,
@@ -262,7 +276,103 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       powerSupplySettable,
       ...(movement === undefined ? {} : { movement }),
     })
-    return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound) }
+    const stale = staleTileChoiceKeys(built, choice)
+    if (stale.length > 0) this.logStale(choiceFrom, stale)
+    const draft = applyChoiceToHero(built, choice)
+    return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound), choice }
+  }
+
+  /** The stored choice that applies: the device's own, or the container's when it stands in a child. */
+  private async choiceOf(
+    deviceId: number,
+    choiceFrom: number,
+    own: TileChoice | null,
+  ): Promise<TileChoice | null> {
+    if (choiceFrom === deviceId) return own
+    try {
+      return (await this.deps.reader.device(choiceFrom))?.tileChoice ?? null
+    } catch (error) {
+      this.deps.logger.warn(
+        'tile choice: the stored choice could not be read; drawn as automatic',
+        {
+          tags: { deviceId: choiceFrom },
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        },
+      )
+      return null
+    }
+  }
+
+  /** One line per device and set of stale keys per {@link STALE_LOG_EVERY_MS}, never one per render. */
+  private logStale(deviceId: number, stale: readonly string[]): void {
+    const key = `${deviceId}:${stale.join(',')}`
+    const now = this.deps.now()
+    const last = this.staleLoggedAt.get(key)
+    if (last !== undefined && now - last < STALE_LOG_EVERY_MS) return
+    this.staleLoggedAt.set(key, now)
+    this.deps.logger.warn(
+      'tile choice: the device no longer offers a chosen key; drawn as automatic',
+      {
+        tags: { deviceId },
+        meta: { stale },
+      },
+    )
+  }
+
+  private readonly staleLoggedAt = new Map<string, number>()
+
+  /** The picker's read: candidates, the stored choice and the automatic pick, in the caller's language. */
+  readonly getTileChoiceOptions: IHeroLayoutProvider['getTileChoiceOptions'] = async ({
+    deviceId,
+    choiceFrom,
+    canActuate,
+    locale,
+  }) => {
+    const from = choiceFrom ?? deviceId
+    const built = await this.read(deviceId, canActuate, null, from)
+    if (built === null) return null
+    const lookup = this.deps.lookups(locale)
+    const draft = tileChoiceOptions(
+      built.draft,
+      {
+        ref: { kind: 'device', deviceId: from },
+        authority: from,
+        at: built.changedAt ?? this.deps.now(),
+        talk: built.talk,
+      },
+      built.choice,
+    )
+    const text = (p: Parameters<typeof resolveTileText>[0]) => resolveTileText(p, lookup)
+    return {
+      ...draft,
+      values: draft.values.map((v) => ({
+        ...v,
+        label: text(v.label),
+        display: v.display === null ? null : text(v.display),
+      })),
+      controls: draft.controls.map((c) => ({ ...c, label: text(c.label) })),
+      automatic: {
+        ...draft.automatic,
+        value:
+          draft.automatic.value === null
+            ? null
+            : {
+                ...draft.automatic.value,
+                label: text(draft.automatic.value.label),
+                display:
+                  draft.automatic.value.display === null
+                    ? null
+                    : text(draft.automatic.value.display),
+              },
+        primaryControl:
+          draft.automatic.primaryControl === null
+            ? null
+            : {
+                ...draft.automatic.primaryControl,
+                label: text(draft.automatic.primaryControl.label),
+              },
+      },
+    }
   }
 
   /** The whole hero of one device in the caller's language; `null` = unknown or unreadable (logged). */
@@ -282,6 +392,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           authority: deviceId,
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
+          choice: built.choice,
         }),
         lookup,
       )
@@ -326,7 +437,12 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       )
     }
     try {
-      const built = await this.read(item.deviceId, canActuate)
+      const built = await this.read(
+        item.deviceId,
+        canActuate,
+        null,
+        item.choiceFrom ?? item.deviceId,
+      )
       if (built === null) return null
       return resolveDeviceTile(
         projectDeviceTile(built.draft, {
@@ -334,6 +450,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           authority: item.authority,
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
+          choice: built.choice,
           ...(item.iconOverride === undefined ? {} : { iconOverride: item.iconOverride }),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
         }),
@@ -375,6 +492,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       authority: deviceId,
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
+      choice: built.choice,
     })
     if (!offers(draft, action)) return { status: 'refused', reason: 'stale' }
     const resolved = resolveTileCall(
@@ -418,6 +536,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       authority: deviceId,
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
+      choice: built.choice,
     })
     return {
       status: 'ok',

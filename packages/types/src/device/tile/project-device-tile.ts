@@ -15,7 +15,23 @@ import { heroRemoteOpen } from '../hero/hero-row.js'
 import { phraseText, type Phrase } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
 import { tileIdentityOf, tileStateOf, type TileIdentity } from './tile-identity.js'
-import { tileLookOf, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
+import { tileLookOf, tileLookRows, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
+import {
+  controlValueKey,
+  measurementValueKey,
+  sideValueKey,
+  TILE_CONTROL_LABELS,
+  TILE_MEASUREMENT_LABELS,
+  TILE_SECONDARY_MAX,
+  TILE_SECONDARY_VALUE_ACTION,
+  TILE_TOGGLE_GROUPS,
+  TILE_TOGGLE_HEADS,
+  type TileChoice,
+  type TileChoiceControlOf,
+  type TileChoiceOptionsDraft,
+  type TileChoiceValueOf,
+} from './tile-choice.js'
+import { LEVEL_READING_LABELS } from './level-words.js'
 import {
   DEVICE_TILE_VERSION,
   type DeviceTile,
@@ -28,6 +44,7 @@ import {
   type TileText,
 } from './tile-schema.js'
 import {
+  TILE_ACTION_SOURCES,
   alarmModes,
   tileActionGated,
   tileGuarded,
@@ -38,6 +55,7 @@ import {
   ALARM_MODE_DISARMED,
 } from './tile-sources.js'
 import {
+  TILE_ACTION_IDS,
   TILE_GLYPH_KEYS,
   TILE_SHAPE_OF_KIND,
   type TileActionId,
@@ -61,6 +79,8 @@ export interface TileProjectionContext {
   readonly talk: boolean
   /** The camera's notification choice; only given when the caller asked for it. */
   readonly notification?: TileNotification
+  /** What the operator chose for this device's tile (planning#1420); absent = automatic. */
+  readonly choice?: TileChoice | null | undefined
 }
 
 /** One literal phrase per action: the catalog extraction reads literals, never a built key. */
@@ -292,6 +312,137 @@ export function activityOf(model: Draft<HeroModel>): TileActivity | undefined {
   }
 }
 
+/** What the device offers the tile to lead with, before any choice is applied. */
+export interface TileChoiceParts {
+  readonly values: readonly TileChoiceValueOf<Phrase>[]
+  readonly controls: readonly TileChoiceControlOf<Phrase>[]
+  /** Every secondary control the device has, unsliced, by value action id. */
+  readonly secondaries: readonly { readonly id: string; readonly draft: TileSecondaryDraft }[]
+}
+
+function measurementPhrase(m: Draft<HeroMeasurementOf>): Phrase {
+  return m.unit === null ? m.value : heroValue(`${heroEnglish(m.value)} ${m.unit}`)
+}
+type HeroMeasurementOf = NonNullable<HeroModel['measurement']>
+
+function secondaryDisplay(s: TileSecondaryDraft): Phrase | null {
+  switch (s.type) {
+    case 'level':
+    case 'speed':
+    case 'position':
+      return s.value === null ? null : heroValue(`${s.value}%`)
+    case 'setpoint':
+      return s.value === null ? null : heroValue(`${s.value}${s.unit}`)
+    case 'modes':
+      return s.options.find((o) => o.value === s.current)?.label ?? null
+  }
+}
+
+/** The quantity's own label, a reading label when the hero vocabulary has one. */
+function quantityLabel(quantity: string): Phrase | null {
+  const own: Readonly<Record<string, Phrase | undefined>> = LEVEL_READING_LABELS
+  return own[quantity] ?? TILE_MEASUREMENT_LABELS[quantity] ?? null
+}
+
+/** The first look row of (kind, role) whose primary is `action`: the confirmation it carries. */
+function confirmOfAction(identity: TileIdentity, action: TileActionId): TileActionDraft['confirm'] {
+  const row = tileLookRows().find(
+    (r) => r.kind === identity.kind && r.role === identity.role && r.primary === action,
+  )
+  return row?.confirm ?? null
+}
+
+/** Everything the device offers a tile choice, from the model alone (no state, no look). */
+export function tileChoiceParts(model: Draft<HeroModel>, identity: TileIdentity): TileChoiceParts {
+  const secondaries = TILE_SECONDARY[identity.kind].flatMap((spec) => {
+    const draft = secondaryOf(model, identity, spec)
+    return draft === null ? [] : [{ id: TILE_SECONDARY_VALUE_ACTION[draft.type], draft }]
+  })
+  const values: TileChoiceValueOf<Phrase>[] = []
+  const measurements = model.measurements ?? (model.measurement ? [model.measurement] : [])
+  for (const m of measurements) {
+    const label = quantityLabel(m.quantity)
+    if (label !== null)
+      values.push({ key: measurementValueKey(m.quantity), label, display: measurementPhrase(m) })
+  }
+  for (const s of secondaries) {
+    values.push({
+      key: controlValueKey(TILE_SECONDARY_VALUE_ACTION[s.draft.type]),
+      label: TILE_CONTROL_LABELS[s.id] ?? heroValue(s.id),
+      display: secondaryDisplay(s.draft),
+    })
+  }
+  for (const side of [...model.sideTiles.left, ...model.sideTiles.right]) {
+    const key = sideValueKey(side.label.key)
+    if (!values.some((v) => v.key === key))
+      values.push({ key, label: side.label, display: side.value })
+  }
+  const controls: TileChoiceControlOf<Phrase>[] = []
+  for (const head of TILE_TOGGLE_HEADS) {
+    if (TILE_ACTION_SOURCES[identity.kind][head] === undefined) continue
+    const members = TILE_TOGGLE_GROUPS[head] ?? []
+    const usable = members.some((m) => tileHeroAction(model, identity.kind, m) !== null)
+    if (!usable) continue
+    controls.push({
+      id: head,
+      kind: 'toggle',
+      label: TILE_CONTROL_LABELS[head] ?? heroValue(head),
+      slots: ['primary'],
+    })
+  }
+  for (const s of secondaries) {
+    controls.push({
+      id: s.id,
+      kind: s.draft.type === 'modes' ? 'modes' : 'stepper',
+      label: TILE_CONTROL_LABELS[s.id] ?? heroValue(s.id),
+      slots: ['secondary'],
+    })
+  }
+  return { values, controls, secondaries }
+}
+
+/** The keys of `choice` the device does not offer, judged as if the caller could act (gating is no staleness). */
+export function staleTileChoiceKeys(
+  model: Draft<HeroModel>,
+  choice: TileChoice | null | undefined,
+): readonly string[] {
+  if (choice === null || choice === undefined) return []
+  const identity = tileIdentityOf(model.type, model.role)
+  const parts = tileChoiceParts({ ...model, gated: [] }, identity)
+  const stale: string[] = []
+  if (choice.primaryValue !== undefined && !parts.values.some((v) => v.key === choice.primaryValue))
+    stale.push(choice.primaryValue)
+  if (
+    choice.primaryControl !== undefined &&
+    !parts.controls.some((c) => c.id === choice.primaryControl && c.slots.includes('primary'))
+  )
+    stale.push(choice.primaryControl)
+  for (const id of choice.secondaryControls ?? []) {
+    if (!parts.controls.some((c) => c.id === id && c.slots.includes('secondary'))) stale.push(id)
+  }
+  return stale
+}
+
+/**
+ * The hero a choice leads with: the chosen measurement becomes `measurement` and comes first in
+ * `measurements`. Anything else the hero draws is unaffected.
+ */
+export function applyChoiceToHero(
+  model: Draft<HeroModel>,
+  choice: TileChoice | null | undefined,
+): Draft<HeroModel> {
+  const key = choice?.primaryValue
+  const all = model.measurements
+  if (key === undefined || all === undefined) return model
+  const chosen = all.find((m) => measurementValueKey(m.quantity) === key)
+  if (chosen === undefined) return model
+  return {
+    ...model,
+    measurement: chosen,
+    measurements: [chosen, ...all.filter((m) => m !== chosen)],
+  }
+}
+
 export function projectDeviceTile(
   model: Draft<HeroModel>,
   ctx: TileProjectionContext,
@@ -300,16 +451,45 @@ export function projectDeviceTile(
   const state = tileStateOf(identity, model.state, model.tileState)
   const look = tileLookOf(identity.kind, identity.role, state)
   const live = !OFFLINE_STATES.has(state)
-  const primary = live
-    ? primaryOf(model, identity, look?.primary ?? null, look?.confirm ?? null)
+  const parts = tileChoiceParts(model, identity)
+  const choice = ctx.choice ?? null
+  const chosenControl =
+    choice?.primaryControl === undefined
+      ? undefined
+      : parts.controls.find((c) => c.id === choice.primaryControl && c.slots.includes('primary'))
+  const automaticPrimary = look?.primary ?? null
+  const swapsPrimary =
+    chosenControl !== undefined &&
+    automaticPrimary !== null &&
+    !(TILE_TOGGLE_GROUPS[chosenControl.id] ?? []).includes(automaticPrimary)
+  const automatic = live
+    ? primaryOf(model, identity, automaticPrimary, look?.confirm ?? null)
     : { action: null, gated: false }
-  const secondary = live
-    ? TILE_SECONDARY[identity.kind]
-        .flatMap((spec) => {
-          const s = secondaryOf(model, identity, spec)
-          return s === null ? [] : [s]
+  let primary = automatic
+  if (live && swapsPrimary) {
+    const head = TILE_ACTION_IDS.find((id) => id === chosenControl.id)
+    const promoted =
+      head === undefined ? null : primaryOf(model, identity, head, confirmOfAction(identity, head))
+    if (promoted !== null && (promoted.action !== null || promoted.gated)) primary = promoted
+  }
+  const chosenValue =
+    choice?.primaryValue === undefined
+      ? undefined
+      : parts.values.find((v) => v.key === choice.primaryValue)
+  const chosenSecondary = choice?.secondaryControls
+  const picked =
+    chosenSecondary === undefined
+      ? []
+      : chosenSecondary.flatMap((id) => {
+          const found = parts.secondaries.find((s) => s.id === id)
+          return found === undefined ? [] : [found.draft]
         })
-        .slice(0, 2)
+  const useChosenSecondary =
+    chosenSecondary !== undefined && (chosenSecondary.length === 0 || picked.length > 0)
+  const secondary = live
+    ? useChosenSecondary
+      ? picked.slice(0, TILE_SECONDARY_MAX)
+      : parts.secondaries.map((s) => s.draft).slice(0, TILE_SECONDARY_MAX)
     : []
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
@@ -329,7 +509,7 @@ export function projectDeviceTile(
     iconOverridden: ctx.iconOverride !== undefined,
     name: model.name,
     stateText: model.title,
-    value: valueOf(model, identity),
+    value: chosenValue === undefined ? valueOf(model, identity) : chosenValue.display,
     stateAssumed: model.stateAssumed,
     primary: primary.action,
     primaryGated: primary.gated,
@@ -436,5 +616,51 @@ export function resolveDeviceTile(draft: DeviceTileDraft, lookup: CatalogLookup)
           }
         : s,
     ),
+  }
+}
+
+/** The measurement key the automatic rules lead a kind with, when one does. */
+function automaticValueKey(model: Draft<HeroModel>, identity: TileIdentity): string | null {
+  if (identity.kind === 'sensor-measurement' && model.measurement !== undefined)
+    return measurementValueKey(model.measurement.quantity)
+  const lead = LEAD_QUANTITY[identity.kind]
+  return lead === undefined ? null : measurementValueKey(lead)
+}
+
+/**
+ * What a picker needs for one device: the candidates, the stored choice with its stale keys, and
+ * what the automatic rules pick now (the tile is projected WITHOUT the choice for that).
+ */
+export function tileChoiceOptions(
+  model: Draft<HeroModel>,
+  ctx: TileProjectionContext,
+  stored: TileChoice | null,
+): TileChoiceOptionsDraft {
+  const identity = tileIdentityOf(model.type, model.role)
+  const parts = tileChoiceParts(model, identity)
+  const plain = projectDeviceTile(model, { ...ctx, choice: null })
+  const autoKey = automaticValueKey(model, identity)
+  const autoValue = parts.values.find((v) => v.key === autoKey) ?? null
+  const autoHead =
+    plain.primary === null
+      ? undefined
+      : TILE_TOGGLE_HEADS.find((h) =>
+          (TILE_TOGGLE_GROUPS[h] ?? []).includes(plain.primary?.id ?? 'snapshot'),
+        )
+  return {
+    deviceId: ctx.authority,
+    stored,
+    stale: staleTileChoiceKeys(model, stored),
+    values: parts.values,
+    controls: parts.controls,
+    automatic: {
+      value:
+        autoValue ??
+        (plain.value === null
+          ? null
+          : { key: autoKey ?? '', label: heroValue(''), display: plain.value }),
+      primaryControl: parts.controls.find((c) => c.id === autoHead) ?? null,
+      secondaryControls: plain.secondary.map((x) => TILE_SECONDARY_VALUE_ACTION[x.type]),
+    },
   }
 }

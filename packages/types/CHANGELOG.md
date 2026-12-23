@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add EpisodeTracker, the helper that logs a repeating condition once per episode.
 - A notification delivery records every file it attached by kind (still, crop, GIF, clip, audio), stored or not
 - A personal device's Where row now shows to the owner and to an administrator only; the hero reads carry the signed-in person, and a call with no person draws the card without the row
+- An operator can choose a device's main value and its main and other controls; every tile, design, hero, widget and watch follows (hub side)
 
 ### Fixed
 

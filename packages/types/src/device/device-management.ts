@@ -5,6 +5,7 @@ import type { DeviceType } from './device-type.js'
 import type { ContainerFoldRecord } from './container-primary-child.js'
 import type { DeviceFormsDeclaration } from './device-forms.js'
 import type { SourceInfo } from './source-info.js'
+import type { TileChoice } from './tile/tile-choice.js'
 
 export interface DeviceManualCreation {
   getChildCreationSchema(type: DeviceType): z.ZodObject<z.core.$ZodLooseShape>
@@ -231,6 +232,8 @@ export interface DeviceMeta {
    *  → canonical unit. Applied at RENDER time only — storage stays in source
    *  units. */
   readonly display?: DeviceDisplayOverride
+  /** What the operator chose for the device's tile (planning#1420); absent = automatic. */
+  readonly tileChoice?: TileChoice
   /** Semantic role string (`DeviceRole`): with the type, which thing the device
    *  is (D1033). Absent / null ⇒ no role. */
   readonly role?: string | null

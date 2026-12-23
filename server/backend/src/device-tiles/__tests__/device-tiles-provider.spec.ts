@@ -11,6 +11,7 @@ import type {
   TileRequest,
   UserScope,
 } from '@dominevo/types'
+import type { TileChoice, TileChoiceOptions, TileChoicePatch } from '@dominevo/types'
 import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
@@ -158,10 +159,26 @@ interface Opts {
   readonly watch?: WidgetWatchTap
 }
 
+const TEXT = (text: string) => ({ key: text, params: {}, text })
+const CHOICE_OPTIONS: TileChoiceOptions = {
+  deviceId: 0,
+  stored: null,
+  stale: [],
+  values: [{ key: 'measurement:power', label: TEXT('Power'), display: TEXT('12 W') }],
+  controls: [
+    { id: 'turnOn', kind: 'toggle', label: TEXT('Switch'), slots: ['primary'] },
+    { id: 'setLevel', kind: 'stepper', label: TEXT('Level'), slots: ['secondary'] },
+    { id: 'setMode', kind: 'modes', label: TEXT('Mode'), slots: ['secondary'] },
+    { id: 'setSpeed', kind: 'stepper', label: TEXT('Speed'), slots: ['secondary'] },
+  ],
+  automatic: { value: null, primaryControl: null, secondaryControls: [] },
+}
+
 function world(opts: Opts = {}) {
   const ran: { cap: string; method: string; input: unknown }[] = []
   const actionRuns: { actionId: string; deviceId: number }[] = []
   const heroItems: TileRequest[][] = []
+  const tileChoiceWrites: { deviceId: number; tileChoice: TileChoice | null }[] = []
   const heroActuate: (boolean | undefined)[] = []
   /** The caller each detail read carried (the Where row of a personal device is decided on it). */
   const heroCallers: unknown[] = []
@@ -252,6 +269,11 @@ function world(opts: Opts = {}) {
           : [link(STRANGER, 'Elsewhere')],
     }),
     getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
+    setTileChoice: async ({ deviceId, tileChoice }) => {
+      const info = infos[deviceId]
+      if (info !== undefined) infos[deviceId] = { ...info, tileChoice: tileChoice ?? undefined }
+      tileChoiceWrites.push({ deviceId, tileChoice })
+    },
     getRoleDisplayDefaults: async () => ({ defaults: state.roleDefaults }),
     getBindings: async ({ deviceId }) => ({
       entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
@@ -614,6 +636,11 @@ function world(opts: Opts = {}) {
         : []
       return { tile, facts: [], badges: [], rows }
     },
+    getTileChoiceOptions: async ({ deviceId, choiceFrom }) => ({
+      ...CHOICE_OPTIONS,
+      deviceId,
+      stored: infos[choiceFrom ?? deviceId]?.tileChoice ?? null,
+    }),
     resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
       if (controlId === 'plug.keypad') {
         // A plain (unguarded) device exposing a lock control.
@@ -723,6 +750,7 @@ function world(opts: Opts = {}) {
     heroItems,
     heroActuate,
     heroCallers,
+    tileChoiceWrites,
     logs,
     state,
     clusterCalls,
@@ -1828,5 +1856,79 @@ describe('the widget watch tap (planning#1443)', () => {
           JSON.stringify(l.tags) === JSON.stringify({ deviceId: 7 }),
       ),
     ).toBe(true)
+  })
+})
+
+describe('the operator tile choice', () => {
+  const ask = (w: ReturnType<typeof world>, deviceId: number, choice: TileChoicePatch) =>
+    w.provider.setTileChoice({ deviceId, choice, caller: CALLER })
+
+  it('stores only the fields written, and answers the options re-read', async () => {
+    const w = world()
+    const out = await ask(w, SWITCH, { primaryValue: 'measurement:power' })
+    expect(w.tileChoiceWrites).toEqual([
+      { deviceId: SWITCH, tileChoice: { primaryValue: 'measurement:power' } },
+    ])
+    expect(out.stored).toEqual({ primaryValue: 'measurement:power' })
+    await ask(w, SWITCH, { secondaryControls: ['setLevel', 'setMode'] })
+    expect(w.tileChoiceWrites[1]?.tileChoice).toEqual({
+      primaryValue: 'measurement:power',
+      secondaryControls: ['setLevel', 'setMode'],
+    })
+  })
+
+  it('resets one field with null and the last one clears the choice', async () => {
+    const w = world()
+    await ask(w, SWITCH, { primaryValue: 'measurement:power', primaryControl: 'turnOn' })
+    await ask(w, SWITCH, { primaryValue: null })
+    expect(w.tileChoiceWrites[1]?.tileChoice).toEqual({ primaryControl: 'turnOn' })
+    await ask(w, SWITCH, { primaryControl: null })
+    expect(w.tileChoiceWrites[2]?.tileChoice).toBeNull()
+  })
+
+  it('refuses an unknown key by name, a wrong slot and a duplicate, and writes nothing', async () => {
+    const w = world()
+    await expect(ask(w, SWITCH, { primaryValue: 'measurement:nope' })).rejects.toThrow(
+      "'measurement:nope'",
+    )
+    // A stepper is a secondary, never the primary.
+    await expect(ask(w, SWITCH, { primaryControl: 'setLevel' })).rejects.toThrow("'setLevel'")
+    await expect(ask(w, SWITCH, { secondaryControls: ['setLevel', 'setLevel'] })).rejects.toThrow(
+      "'setLevel'",
+    )
+    await expect(
+      ask(w, SWITCH, { secondaryControls: ['setLevel', 'setMode', 'setSpeed'] }),
+    ).rejects.toThrow('at most 2')
+    expect(w.tileChoiceWrites).toEqual([])
+  })
+
+  it('refuses a device the caller may not see', async () => {
+    const w = world()
+    await expect(ask(w, OWNED_BY_OTHER, { primaryValue: 'measurement:power' })).rejects.toThrow(
+      'not available',
+    )
+    expect(await w.provider.getTileChoice({ deviceId: OWNED_BY_OTHER, caller: CALLER })).toBeNull()
+  })
+
+  it('the design version changes with the stored choice and holds still otherwise', async () => {
+    const w = world()
+    const version = async () => {
+      const r = await w.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
+      const [entry] = r.designs
+      if (entry === undefined) throw new Error('expected a design')
+      return entry.designVersion
+    }
+    const before = await version()
+    expect(await version()).toBe(before)
+    await ask(w, SWITCH, { primaryValue: 'measurement:power' })
+    expect(await version()).not.toBe(before)
+  })
+
+  it('a container asks the primary child and keeps its own choice', async () => {
+    const w = world({ containers: true })
+    const out = await w.provider.getTileChoice({ deviceId: AC, caller: CALLER })
+    expect(out?.deviceId).toBe(AC)
+    await ask(w, AC, { primaryValue: 'measurement:power' })
+    expect(w.tileChoiceWrites[0]?.deviceId).toBe(AC)
   })
 })

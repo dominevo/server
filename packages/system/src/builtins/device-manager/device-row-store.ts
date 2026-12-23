@@ -57,6 +57,7 @@ import {
   DeviceFormsDeclarationSchema,
   DeviceIdentifierKeySchema,
   DeviceIdentifiersSchema,
+  TileChoiceSchema,
 } from '@dominevo/types'
 import type {
   ChildLayout,
@@ -72,6 +73,7 @@ import type {
   QueryFilter,
   SettingsRecord,
   SettingsStoreClient,
+  TileChoice,
 } from '@dominevo/types'
 import type { RetiredRowStore } from '../sqlite-storage/retired-settings-keys.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
@@ -169,6 +171,8 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'formChoice', type: 'TEXT' },
   { name: 'role', type: 'TEXT' },
   { name: 'display', type: 'JSON' },
+  // The operator's tile choice (planning#1420): nullable JSON, additive ALTER. Core-owned, never in the registration statement.
+  { name: 'tileChoice', type: 'JSON' },
   { name: 'metadata', type: 'JSON' },
   // Provider-declared identifiers (D1059). Nullable JSON, so the column is an
   // additive ALTER TABLE on a populated table — no rebuild, no row lost.
@@ -319,6 +323,7 @@ export interface DeviceRowPatch {
   readonly formChoice?: string | null
   readonly role?: string | null
   readonly display?: DeviceDisplayOverride | null
+  readonly tileChoice?: TileChoice | null
   readonly identifiers?: DeviceIdentifiers | null
   readonly attachedIdentifiers?: DeviceIdentifiers | null
   readonly attachedRetained?: readonly DeviceIdentifierKey[] | null
@@ -336,7 +341,7 @@ export interface DeviceRowPatch {
  * required here, and the type is what keeps it that way.
  *
  * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `primaryChildEntityId`,
- * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
+ * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `role`, `display`, `tileChoice`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
  * spread somebody had to remember.
@@ -505,6 +510,7 @@ export function decodeDeviceRow(
   const formOptions = DeviceFormsDeclarationSchema.safeParse(data['formOptions'])
   const formChoice = readString(data['formChoice'])
   const rawDisplay = data['display']
+  const tileChoice = TileChoiceSchema.safeParse(data['tileChoice'])
   const rawMetadata = data['metadata']
   const identifiers = DeviceIdentifiersSchema.safeParse(data['identifiers'])
   const attachedIdentifiers = DeviceIdentifiersSchema.safeParse(data['attachedIdentifiers'])
@@ -546,6 +552,7 @@ export function decodeDeviceRow(
     ...(formChoice !== undefined ? { formChoice } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(isPlainObject(rawDisplay) ? { display: toDisplayOverride(rawDisplay) } : {}),
+    ...(tileChoice.success ? { tileChoice: tileChoice.data } : {}),
     // The writer validated it; a value that no longer parses (a key the schema
     // later tightened) reads as "none declared" until the provider declares again.
     ...(identifiers.success ? { identifiers: identifiers.data } : {}),
@@ -614,6 +621,7 @@ export function encodeDeviceRow(
     formChoice: meta.formChoice ?? null,
     role: meta.role ?? null,
     display: meta.display ?? null,
+    tileChoice: meta.tileChoice ?? null,
     identifiers: meta.identifiers ?? null,
     attachedIdentifiers: meta.attachedIdentifiers ?? null,
     attachedRetained: meta.attachedRetained === undefined ? null : [...meta.attachedRetained],

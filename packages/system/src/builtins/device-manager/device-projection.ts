@@ -313,6 +313,7 @@ export function toDeviceInfo(
       : {}),
     ...(metaRow?.tags !== undefined ? { tags: metaRow.tags } : {}),
     ...(metaRow?.display !== undefined ? { display: metaRow.display } : {}),
+    ...(metaRow?.tileChoice !== undefined ? { tileChoice: metaRow.tileChoice } : {}),
     ...(metaRow?.identifiers !== undefined ? { identifiers: metaRow.identifiers } : {}),
     ...(metaRow?.attachedIdentifiers !== undefined
       ? { attachedIdentifiers: metaRow.attachedIdentifiers }

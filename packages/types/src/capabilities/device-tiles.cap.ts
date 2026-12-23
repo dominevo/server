@@ -21,6 +21,7 @@ import {
   GridPresetListResultSchema,
   GridPresetSaveResultSchema,
 } from '../device/tile/grid-preset.js'
+import { TileChoiceOptionsSchema, TileChoicePatchSchema } from '../device/tile/tile-choice.js'
 import { WidgetCommandSchema, WidgetControlSchema } from '../device/tile/widget-control.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -328,6 +329,29 @@ export const deviceTilesCapability = {
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**
+     * What a picker needs to choose a device's primary value and controls (planning#1420): the stored
+     * choice (and its stale keys), the candidate values (label + what each reads now), the candidate
+     * controls (label + kind toggle / stepper / modes, and which slot each may take) and what the
+     * automatic rules pick now. A container drawn as its primary child answers from that child.
+     * Operator-only.
+     */
+    getTileChoice: method(
+      z.object({ deviceId: DeviceIdSchema, locale: localeField }),
+      TileChoiceOptionsSchema.nullable(),
+      { auth: 'admin', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * Change the choice. Each field given replaces its own; `null` resets that field to automatic;
+     * the others stay. Every key is checked against the CURRENT candidates and an unknown one is
+     * refused by name. A tile that is not changed by the call is not touched. Answers the options as
+     * `getTileChoice` would after the write. Operator-only.
+     */
+    setTileChoice: method(
+      z.object({ deviceId: DeviceIdSchema, choice: TileChoicePatchSchema, locale: localeField }),
+      TileChoiceOptionsSchema,
+      { auth: 'admin', kind: 'mutation', caller: 'required' },
+    ),
+    /**
      * The tiles a camera shows in its notification: the linked actions then the linked
      * devices, in stored order. `notification` is on each tile only with `includeHidden`.
      */
@@ -449,12 +473,16 @@ export const deviceTilesCapability = {
      * answers it `unavailable`). A failure to read or write the store is a thrown error, never a
      * refusal.
      */
-    saveGridPreset: method(z.object({ preset: GridPresetInputSchema }), GridPresetSaveResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      caller: 'required',
-    }),
+    saveGridPreset: method(
+      z.object({ preset: GridPresetInputSchema }),
+      GridPresetSaveResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+      },
+    ),
     /** Delete one of the caller's presets; `deleted` is false when it was not theirs or is gone. */
     deleteGridPreset: method(z.object({ id: GridPresetIdSchema }), GridPresetDeleteResultSchema, {
       role: 'baseline',

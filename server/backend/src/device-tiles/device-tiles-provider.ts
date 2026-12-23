@@ -49,6 +49,11 @@ import {
   type IDeviceTilesProvider,
   type IHeroLayoutProvider,
   type Locale,
+  type TileChoice,
+  type TileChoiceOptions,
+  type TileChoicePatch,
+  applyTileChoicePatch,
+  TILE_SECONDARY_MAX,
   type TileContainer,
   type TileLocation,
   type TileRef,
@@ -143,7 +148,7 @@ interface FoldedContainer {
 /** The slice of `hero-layout` this provider calls. */
 export type HeroTilesPort = Pick<
   IHeroLayoutProvider,
-  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'
+  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall' | 'getTileChoiceOptions'
 >
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
@@ -454,11 +459,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
     const items: TileRequest[] = targets.map((id, i) => {
       const iconOverride = overrides[i]
+      const container = visible[i]
       return {
         deviceId: id,
         ref: { kind: 'device', deviceId: id },
         authority: id,
         ...(iconOverride === undefined ? {} : { iconOverride }),
+        // The tile of a container is its primary child's: the choice is still the container's.
+        ...(container !== undefined && container !== id ? { choiceFrom: container } : {}),
       }
     })
     const raw = await tilesOf(items, input.locale, subject)
@@ -654,8 +662,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           })
           // The design is state-free, so this hash moves only with the structure, the words and the
           // commands of THIS device, never with a value, a selection or which way the primary flips.
+          // The operator's tile choice is part of it: a widget installed before the choice must redraw.
           const designVersion = createHash('sha1')
-            .update(JSON.stringify([lang, design, commands, controls]))
+            .update(
+              JSON.stringify([lang, design, commands, controls, await storedChoiceOf(deviceId)]),
+            )
             .digest('base64url')
           designs.push(
             known[String(deviceId)] === designVersion
@@ -677,6 +688,87 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       unavailable: unavailable.sort((a, b) => a - b),
       failed: failed.sort((a, b) => a - b),
     }
+  }
+
+  /** The stored tile choice of a device; a failed read is no choice (logged). */
+  const storedChoiceOf = async (deviceId: number): Promise<TileChoice | null> => {
+    try {
+      return (await deviceManager().getDevice({ deviceId }))?.tileChoice ?? null
+    } catch (err) {
+      log('warn', deviceId, 'the stored tile choice could not be read — taken as automatic', {
+        error: errorText(err),
+      })
+      return null
+    }
+  }
+
+  /** The picker's options for `deviceId`: a container answers from the primary child it stands in. */
+  const choiceOptionsOf = async (
+    deviceId: number,
+    locale: Locale,
+    subject: LinkedSubject,
+    userId: string,
+  ): Promise<TileChoiceOptions | null> => {
+    const standIn = await primaryChildrenOf([deviceId], subject, userId)
+    const modelId = standIn.get(deviceId)?.childId ?? deviceId
+    const options = await hero().getTileChoiceOptions({
+      deviceId: modelId,
+      ...(modelId === deviceId ? {} : { choiceFrom: deviceId }),
+      locale,
+    })
+    return options === null ? null : { ...options, deviceId }
+  }
+
+  const getTileChoice: IDeviceTilesProvider['getTileChoice'] = async (input) => {
+    const { userId } = input.caller
+    const subject = await requireSubject(userId)
+    if (!mayView(subject, userId, input.deviceId)) return null
+    return choiceOptionsOf(input.deviceId, input.locale ?? DEFAULT_LOCALE, subject, userId)
+  }
+
+  /** The keys of `patch` the options do not offer for their slot, or that break the choice's own rules. */
+  const refusedKeys = (options: TileChoiceOptions, patch: TileChoicePatch): readonly string[] => {
+    const refused: string[] = []
+    if (
+      typeof patch.primaryValue === 'string' &&
+      !options.values.some((v) => v.key === patch.primaryValue)
+    )
+      refused.push(patch.primaryValue)
+    if (
+      typeof patch.primaryControl === 'string' &&
+      !options.controls.some((c) => c.id === patch.primaryControl && c.slots.includes('primary'))
+    )
+      refused.push(patch.primaryControl)
+    const secondary = patch.secondaryControls ?? []
+    for (const id of secondary) {
+      if (!options.controls.some((c) => c.id === id && c.slots.includes('secondary')))
+        refused.push(id)
+    }
+    const dup = secondary.find((id, i) => secondary.indexOf(id) !== i)
+    if (dup !== undefined) refused.push(dup)
+    return refused
+  }
+
+  const setTileChoice: IDeviceTilesProvider['setTileChoice'] = async (input) => {
+    const { userId } = input.caller
+    const subject = await requireSubject(userId)
+    const lang = input.locale ?? DEFAULT_LOCALE
+    const options = mayView(subject, userId, input.deviceId)
+      ? await choiceOptionsOf(input.deviceId, lang, subject, userId)
+      : null
+    if (options === null) throw new Error(`device ${input.deviceId} is not available`)
+    const refused = refusedKeys(options, input.choice)
+    if (refused.length > 0)
+      throw new Error(
+        `tile choice refused: unknown key(s) ${refused.map((k) => `'${k}'`).join(', ')}`,
+      )
+    if ((input.choice.secondaryControls?.length ?? 0) > TILE_SECONDARY_MAX)
+      throw new Error(`tile choice refused: at most ${TILE_SECONDARY_MAX} other controls`)
+    const next = applyTileChoicePatch(options.stored, input.choice)
+    await deviceManager().setTileChoice({ deviceId: input.deviceId, tileChoice: next })
+    const after = await choiceOptionsOf(input.deviceId, lang, subject, userId)
+    if (after === null) throw new Error(`device ${input.deviceId} is not available`)
+    return after
   }
 
   const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {
@@ -1241,6 +1333,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     publishDesign,
     unpublishDesign,
     getTiles,
+    getTileChoice,
+    setTileChoice,
     readValues,
     getDetail,
     getDeviceDesigns,

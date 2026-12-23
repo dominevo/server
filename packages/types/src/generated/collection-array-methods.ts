@@ -108,7 +108,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 21 caps, 144 methods.
+ * Coverage: 21 caps, 146 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -118,7 +118,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "core-blocks": ["create", "createComposition", "update"],
   "device-credentials": ["deleteDeviceCredential", "revokeDeviceCredential", "startEnrollment"],
   "device-manager": ["adoptionStartJob"],
-  "device-tiles": ["deleteGridPreset", "getCameraTiles", "getDetail", "getDeviceDesigns", "getGridPreset", "getTiles", "listGridPresets", "listPresets", "listSections", "listSharedDesigns", "publishDesign", "readValues", "run", "runControl", "saveGridPreset", "unpublishDesign"],
+  "device-tiles": ["deleteGridPreset", "getCameraTiles", "getDetail", "getDeviceDesigns", "getGridPreset", "getTileChoice", "getTiles", "listGridPresets", "listPresets", "listSections", "listSharedDesigns", "publishDesign", "readValues", "run", "runControl", "saveGridPreset", "setTileChoice", "unpublishDesign"],
   "jobs": ["cancel", "collect", "dismiss", "get", "getSummary", "list"],
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-cast": ["control", "get", "list", "listTargets", "start", "stop"],

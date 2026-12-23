@@ -28,6 +28,7 @@ import {
 import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
 import { DeviceType } from '../device/device-type.js'
+import { TileChoiceSchema } from '../device/tile/tile-choice.js'
 
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { IdentityLinkDecisionSchema, IdentityLinksReadSchema } from '../device/identity-links.js'
@@ -273,6 +274,8 @@ export const DeviceInfoSchema = z.object({
   primaryChildPreference: z.array(z.string()).readonly().optional(),
   /** Operator-authored per-device display override. See `DeviceMeta.display`. */
   display: DeviceDisplayOverrideSchema.optional(),
+  /** What the operator chose for the device's tile (planning#1420). Absent = automatic. */
+  tileChoice: TileChoiceSchema.optional(),
 })
 
 export const ConfigEntrySchema = z.object({
@@ -523,6 +526,8 @@ export const DeviceMetaSchema = z.object({
   role: z.string().nullable().optional(),
   /** Operator-authored per-device display override. See `DeviceMeta.display`. */
   display: DeviceDisplayOverrideSchema.optional(),
+  /** What the operator chose for the device's tile (planning#1420). Absent = automatic. */
+  tileChoice: TileChoiceSchema.optional(),
 })
 
 /** ConfigUISchema passed through as unknown — mirrors device-provider's CreationSchemaOutputSchema */
@@ -1230,6 +1235,14 @@ export const deviceManagerCapability = {
         deviceId: z.number(),
         display: DeviceDisplayOverrideSchema.nullable(),
       }),
+      z.void(),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /** Store (or clear, with `null`) the operator's tile choice of a device (planning#1420). The keys
+     *  are validated by `deviceTiles.setTileChoice`, which is the method an operator calls. */
+    setTileChoice: method(
+      z.object({ deviceId: z.number(), tileChoice: TileChoiceSchema.nullable() }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },
     ),

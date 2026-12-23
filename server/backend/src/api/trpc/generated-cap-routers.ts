@@ -4669,6 +4669,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setDisplay(methodInput as any)
       }),
+    setTileChoice: adminProcedure
+      .input(deviceManagerCapability.methods.setTileChoice.input.loose())
+      .output(deviceManagerCapability.methods.setTileChoice.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setTileChoice(methodInput as any)
+      }),
     getRoleDisplayDefaults: protectedProcedure
       .input(deviceManagerCapability.methods.getRoleDisplayDefaults.input.loose())
       .output(deviceManagerCapability.methods.getRoleDisplayDefaults.output)
@@ -6310,6 +6320,24 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getDeviceDesigns(methodInput as any)
       }),
+    getTileChoice: adminProcedure
+      .input(deviceTilesCapability.methods.getTileChoice.input.loose())
+      .output(deviceTilesCapability.methods.getTileChoice.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTileChoice(methodInput as any)
+      }),
+    setTileChoice: adminProcedure
+      .input(deviceTilesCapability.methods.setTileChoice.input.loose())
+      .output(deviceTilesCapability.methods.setTileChoice.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setTileChoice(methodInput as any)
+      }),
     getCameraTiles: protectedProcedure
       .input(deviceTilesCapability.methods.getCameraTiles.input.loose())
       .output(deviceTilesCapability.methods.getCameraTiles.output)
@@ -7883,6 +7911,15 @@ export function createCapRouter_heroLayout(
         const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resolveControlCall(methodInput as any)
+      }),
+    getTileChoiceOptions: protectedProcedure
+      .input(heroLayoutCapability.methods.getTileChoiceOptions.input.loose())
+      .output(heroLayoutCapability.methods.getTileChoiceOptions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTileChoiceOptions(methodInput as any)
       }),
     getLayout: protectedProcedure
       .input(heroLayoutCapability.methods.getLayout.input.loose())

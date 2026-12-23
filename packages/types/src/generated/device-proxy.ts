@@ -393,11 +393,11 @@ export interface DeviceProxy {
   readonly deviceAdoption: Pick<InferDeviceProxyCap<typeof deviceAdoptionCapability>, 'getStatus'>
   readonly deviceExport: Pick<InferDeviceProxyCap<typeof deviceExportCapability>, 'getDeviceSettingsContribution' | 'getDeviceLiveContribution' | 'applyDeviceSettingsPatch'>
   readonly deviceHistory: Pick<InferDeviceProxyCap<typeof deviceHistoryCapability>, 'listSeries' | 'query' | 'recordCapSamples' | 'getDeviceEnabled' | 'setDeviceEnabled' | 'deleteSeriesRange'>
-  readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
+  readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'setTileChoice' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
   readonly geocoder: Pick<InferDeviceProxyCap<typeof geocoderCapability>, 'reverse'>
-  readonly heroLayout: Pick<InferDeviceProxyCap<typeof heroLayoutCapability>, 'getDetail' | 'resolveControlCall'>
+  readonly heroLayout: Pick<InferDeviceProxyCap<typeof heroLayoutCapability>, 'getDetail' | 'resolveControlCall' | 'getTileChoiceOptions'>
   readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
   readonly mediaCast: Pick<InferDeviceProxyCap<typeof mediaCastCapability>, 'start'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
@@ -1424,6 +1424,7 @@ export function createDeviceProxy(
     setChildLayout: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'setChildLayout', 'mutation', input, undefined, options),
     setPrimaryChildPreference: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'setPrimaryChildPreference', 'mutation', input, undefined, options),
     setDisplay: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'setDisplay', 'mutation', input, undefined, options),
+    setTileChoice: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'setTileChoice', 'mutation', input, undefined, options),
     getWireableFields: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'getWireableFields', 'query', input, undefined, options),
     setRole: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'setRole', 'mutation', input, undefined, options),
     applyInitialMeta: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceManager', 'applyInitialMeta', 'mutation', input, undefined, options),
@@ -1481,6 +1482,7 @@ export function createDeviceProxy(
   const heroLayoutInterface = {
     getDetail: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'getDetail', 'query', input, undefined, options),
     resolveControlCall: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'resolveControlCall', 'query', input, undefined, options),
+    getTileChoiceOptions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'getTileChoiceOptions', 'query', input, undefined, options),
   }
 
   const lockGuestAccessInterface = {

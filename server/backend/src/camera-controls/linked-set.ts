@@ -15,6 +15,7 @@ import {
   type CameraControlNotification,
   type CapCaller,
   type DeviceDisplayOverride,
+  type TileChoice,
   type IScopedLogger,
   type ReadingQuantity,
   type RoleDisplayDefault,
@@ -55,6 +56,8 @@ export interface ShownDeviceInfo {
   readonly parentDeviceId?: number | null | undefined
   /** The semantic `DeviceRole` of an accessory, when its provider set one. */
   readonly role?: string | null | undefined
+  /** What the operator chose for the device's tile (planning#1420). */
+  readonly tileChoice?: TileChoice | undefined
 }
 
 /** The slice of `device-manager` this provider calls. */
@@ -63,6 +66,8 @@ export interface DeviceManagerPort {
     deviceId: number
   }): Promise<{ readonly devices: readonly LinkedDevice[] }>
   getDevice(input: { deviceId: number }): Promise<ShownDeviceInfo | null>
+  /** Store (or clear) the operator's tile choice of a device. */
+  setTileChoice(input: { deviceId: number; tileChoice: TileChoice | null }): Promise<void>
   /** The operator's per-role display defaults: the icon level the admin's rows read too. */
   getRoleDisplayDefaults(input: Record<string, never>): Promise<{
     readonly defaults: Readonly<Record<string, RoleDisplayDefault>>

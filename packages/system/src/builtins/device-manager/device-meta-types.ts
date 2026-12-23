@@ -16,6 +16,7 @@ import type {
   DeviceIdentifiers,
   IconKey,
   RoleDisplayDefault,
+  TileChoice,
 } from '@dominevo/types'
 import { canonicalIconKey, LOCATION_DESCRIPTION_MAX } from '@dominevo/types'
 
@@ -206,6 +207,8 @@ export interface PersistedDeviceMeta {
    *  lifecycle as `childLayout`. Absent ⇒ no override. Applied at render time
    *  only — storage stays in source units. */
   display?: DeviceDisplayOverride
+  /** What the operator chose for the device's tile (planning#1420), set via `setTileChoice`. Absent = automatic. */
+  tileChoice?: TileChoice
   /** Provider-declared identifiers (D1059), set via `setIdentifiers` by the
    *  owning provider only. Absent ⇒ none declared. Rides the device row like
    *  `display`, so a re-registration never clobbers it. */

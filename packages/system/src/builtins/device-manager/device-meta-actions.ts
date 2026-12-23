@@ -1874,6 +1874,29 @@ export async function setDisplay(
 }
 
 /**
+ * Store (or clear, with `null`) the operator's tile choice of a device (planning#1420). It rides the
+ * meta row, so it goes with the device. The keys were validated by `deviceTiles.setTileChoice`.
+ */
+export async function setTileChoice(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['setTileChoice']>[0],
+): ReturnType<IDeviceManagerProvider['setTileChoice']> {
+  const { deviceId, tileChoice } = input
+  await pctx.metaStore.withMetaWriteLock(async () => {
+    const persisted = await pctx.metaStore.resolvePersistedById(deviceId)
+    if (!persisted) throw new Error(`[device-manager] setTileChoice: unknown device id=${deviceId}`)
+    await pctx.metaStore.rows.patch(deviceId, { tileChoice })
+  })
+  pctx.host.ctx.eventBus.emit({
+    id: randomUUID(),
+    timestamp: new Date(),
+    source: { type: 'device', id: deviceId },
+    category: EventCategory.DeviceMetaChanged,
+    data: { deviceId, field: 'tileChoice', value: tileChoice },
+  })
+}
+
+/**
  * Read the operator-authored per-role display defaults. Empty record when none
  * set. Not per-device — a plain top-level-key read.
  */

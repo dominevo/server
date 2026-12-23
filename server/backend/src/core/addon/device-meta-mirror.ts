@@ -75,6 +75,7 @@ export const MIRROR_IRRELEVANT_META_FIELDS: ReadonlySet<string> = new Set([
   'disabled',
   'metadata',
   'display',
+  'tileChoice',
   'role',
   'integrationId',
   'linkDeviceId',

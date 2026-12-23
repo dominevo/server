@@ -1243,6 +1243,7 @@ export class DeviceManagerAddon extends BaseAddon {
       setPrimaryChildPreference: (input) => metaActions.setPrimaryChildPreference(pctx, input),
       setRole: (input) => metaActions.setRole(pctx, input),
       setDisplay: (input) => metaActions.setDisplay(pctx, input),
+      setTileChoice: (input) => metaActions.setTileChoice(pctx, input),
       setIdentifiers: (input) => setIdentifiers(pctx, input),
       listIdentityCandidates: async () => identityIndex.candidates(),
       setAttachedIdentifiers: (input) => setAttachedIdentifiers(pctx, input),

@@ -2269,6 +2269,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`
 - `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
+- `tileChoice?`: `{ primaryValue?: string; primaryControl?: string; secondaryControls?: string[] }`
 
 ### `DeviceMetaSchema`
 
@@ -2300,6 +2301,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `formChoice?`: `string`
 - `role?`: `string \| null`
 - `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
+- `tileChoice?`: `{ primaryValue?: string; primaryControl?: string; secondaryControls?: string[] }`
 
 ### `DeviceNetworkStatsSchema`
 

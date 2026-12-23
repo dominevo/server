@@ -438,6 +438,7 @@ export class CoreBlocksAddon extends BaseAddon {
                 features: found.features,
                 integration: manufacturerOf(found.metadata),
                 quantity: found.sourceInfo?.quantity ?? null,
+                tileChoice: found.tileChoice ?? null,
               }
         },
         caps: async (deviceId) =>

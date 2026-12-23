@@ -263,3 +263,34 @@ describe('roleDisplayDefaults store', () => {
     expect(second.defaults).toEqual({ 'temperature-sensor': { unit: 'K' } })
   })
 })
+
+describe('setTileChoice lifecycle', () => {
+  it('persists the choice in the row, survives a re-register, and null clears it', async () => {
+    const { provider, store, registry } = await setup()
+    const dev = new FakeDevice('tile-choice-1')
+    registry.register('home-assistant', asDevice(dev))
+    await provider.allocateDeviceId({ addonId: 'home-assistant', stableId: 'tile-choice-1' })
+    const register = () =>
+      provider.registerDevice({
+        addonId: 'home-assistant',
+        stableId: 'tile-choice-1',
+        id: dev.id,
+        type: 'sensor',
+        name: 'Temp',
+        parentDeviceId: null,
+        config: {},
+      })
+    await register()
+    const choice = { primaryValue: 'measurement:power', secondaryControls: ['setLevel'] }
+    await provider.setTileChoice({ deviceId: dev.id, tileChoice: choice })
+    expect((await readDeviceRow(store, dev.id)).tileChoice).toEqual(choice)
+    expect((await provider.getDevice({ deviceId: dev.id }))?.tileChoice).toEqual(choice)
+
+    await register()
+    expect((await provider.getDevice({ deviceId: dev.id }))?.tileChoice).toEqual(choice)
+
+    await provider.setTileChoice({ deviceId: dev.id, tileChoice: null })
+    expect((await readDeviceRow(store, dev.id)).tileChoice).toBeNull()
+    expect((await provider.getDevice({ deviceId: dev.id }))?.tileChoice).toBeUndefined()
+  })
+})

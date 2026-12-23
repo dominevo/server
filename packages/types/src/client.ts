@@ -360,6 +360,10 @@ export {
   WidgetOperandSchema,
   tileLookOf,
   tileLookRows,
+  TileChoicePatchSchema,
+  TileChoiceSchema,
+  TileChoiceOptionsSchema,
+  TILE_SECONDARY_MAX,
 } from './device/tile/index.js'
 export type {
   GridCell,
@@ -370,6 +374,11 @@ export type {
   GridPresetRefusal,
   GridPresetSaveResult,
   DeviceTile,
+  TileChoice,
+  TileChoiceControlKind,
+  TileChoiceOptions,
+  TileChoicePatch,
+  TileChoiceSlot,
   TileAction,
   TileActionId,
   TileAnimation,
