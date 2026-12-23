@@ -74,17 +74,23 @@ export function parseListedRunner(value: unknown): ListedRunner | null {
 }
 
 /**
- * The runner states that mean the process this restart started is NOT serving: the crash breaker
- * tripped (`failed`), the addon refused to start, or the runner was stopped. `crashed` / `starting`
- * are transient and only count against a restart whose declared capabilities never came back.
+ * The runner states that mean the process this restart started is NOT serving, for good: the
+ * crash breaker tripped (`failed`) or the addon refused to start (`refused`). `stopped` is not
+ * here: the supervisor sets it for an intentional stop, a restart in flight or a node shutdown,
+ * never for a start that went wrong. `crashed` (backing off to respawn) and `starting` are not
+ * terminal either; after the capability wait a crash loop has already tripped the breaker.
  */
-const TERMINAL_RUNNER_STATES: ReadonlySet<string> = new Set(['failed', 'refused', 'stopped'])
+const TERMINAL_RUNNER_STATES: ReadonlySet<string> = new Set(['failed', 'refused'])
 
-export interface RunnerStartFailure {
-  readonly state: string
-  readonly restartCount: number | null
-  readonly reason: string
-}
+export type RunnerStartFailure =
+  | {
+      readonly kind: 'failed'
+      readonly state: string
+      readonly restartCount: number | null
+      readonly reason: string
+    }
+  /** In crash backoff with its capabilities still missing: not terminal, never "restarted". */
+  | { readonly kind: 'crashing'; readonly state: string; readonly restartCount: number | null }
 
 /**
  * Whether a restarted runner is known NOT to have come up. A row that names no state, or no row at
@@ -95,12 +101,16 @@ export function runnerStartFailure(
   capabilitiesMissing: boolean,
 ): RunnerStartFailure | null {
   if (row === undefined || row.state === null) return null
-  const transient = row.state === 'crashed' || row.state === 'starting'
-  if (!TERMINAL_RUNNER_STATES.has(row.state) && !(transient && capabilitiesMissing)) return null
-  const reason =
-    row.refusal ??
-    (row.state === 'failed' ? 'the crash circuit breaker tripped' : `the runner is ${row.state}`)
-  return { state: row.state, restartCount: row.restartCount, reason }
+  if (TERMINAL_RUNNER_STATES.has(row.state)) {
+    const reason =
+      row.refusal ??
+      (row.state === 'failed' ? 'the crash circuit breaker tripped' : 'the addon refused to start')
+    return { kind: 'failed', state: row.state, restartCount: row.restartCount, reason }
+  }
+  if (row.state === 'crashed' && capabilitiesMissing) {
+    return { kind: 'crashing', state: row.state, restartCount: row.restartCount }
+  }
+  return null
 }
 
 export function readProcessPid(value: unknown): number | null {

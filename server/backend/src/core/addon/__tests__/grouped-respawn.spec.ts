@@ -284,4 +284,34 @@ describe('grouped runner updates in quick succession', () => {
     expect(result.success).toBe(true)
     expect(restartedLine(h.info, '99.2.700')).toBeDefined()
   })
+
+  it('reports a runner whose addon refused to start as a failed restart', async () => {
+    const h = harness()
+    h.stateAfterRestart = 'refused'
+    const result = await h.registry.restartAddon(HA)
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/refused/)
+    expect(restartedLine(h.info, '99.2.700')).toBeUndefined()
+  })
+
+  it('a runner still starting is not a failure', async () => {
+    const h = harness()
+    h.stateAfterRestart = 'starting'
+    const result = await h.registry.restartAddon(HA)
+    expect(result.success).toBe(true)
+    expect(h.error).not.toHaveBeenCalled()
+  })
+
+  it('a package none of whose addons is loaded here has nothing to restart, and that is not a failure', async () => {
+    const h = harness()
+    const result = await h.registry.restartPackage('@dominevo/addon-not-loaded')
+    expect(result).toEqual({ kind: 'nothing-to-restart' })
+  })
+
+  it('a failed runner makes the package restart a failure naming the reason', async () => {
+    const h = harness()
+    h.stateAfterRestart = 'failed'
+    const result = await h.registry.restartPackage('@dominevo/addon-provider-homeassistant')
+    expect(result.kind).toBe('failed')
+  })
 })

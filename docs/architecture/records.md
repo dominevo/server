@@ -103,7 +103,10 @@ the objects inside arrays, from a plan computed once per kind. Nothing is parsed
 no longer accepts still comes back as stored (unknown keys included) and a redacted secret is never
 touched; nothing is written back and no stored row changes. A default that differs between two calls (an
 id, a timestamp) is NOT invented for a stored record: that field stays absent, so declare it optional or
-migrate the rows. The first fill of a kind is logged once at debug, naming the kind and the fields.
+migrate the rows (zod does not say value from factory, so each default is sampled on two clock ticks, with no wait).
+**Not filled:** defaults inside unions, record (map) values and tuples; and anything the store answers on its
+own: a `where`, a count or an aggregate over a defaulted field still misses the rows saved before the
+field existed, until they are rewritten. The first fill of a kind is logged once at debug, naming the kind and the fields.
 A spec that proves a new defaulted field reads the OLD body: write through the old kind definition,
 read through the new one.
 

@@ -133,7 +133,7 @@ function makeHarness(installedVersion: string | null): Harness {
     emitUpdateEvent: (packageName: string, fromVersion: string | null, toVersion: string) => {
       updateEvents.push({ packageName, fromVersion, toVersion })
     },
-    restartPackage: async () => ({ success: true, restarted: ['terminal'], errors: [] }),
+    restartPackage: async () => ({ kind: 'restarted', restarted: ['terminal'] }),
   }
   const notificationService = { notify: async () => undefined }
   const toastService = { broadcast: () => undefined }

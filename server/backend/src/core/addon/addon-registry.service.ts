@@ -477,15 +477,21 @@ function isShareViewKind(value: unknown): value is import('@dominevo/types').Sha
   return typeof value === 'string' && (SHARE_VIEW_KINDS as readonly string[]).includes(value)
 }
 
-/** Outcome of {@link AddonRegistryService.restartPackage}. */
-export interface PackageRestartResult {
-  /** True only when every runner of the package came back. */
-  readonly success: boolean
-  /** Addon ids covered by a successful restart. */
-  readonly restarted: readonly string[]
-  /** One message per runner that did not come back. */
-  readonly errors: readonly string[]
-}
+/**
+ * Outcome of {@link AddonRegistryService.restartPackage}. "No addon of the package runs
+ * here" (a first install, a disabled addon, an addon that lives on an agent) is its own
+ * outcome: nothing failed, nothing was restarted.
+ */
+export type PackageRestartResult =
+  | { readonly kind: 'restarted'; readonly restarted: readonly string[] }
+  | { readonly kind: 'nothing-to-restart' }
+  | {
+      readonly kind: 'failed'
+      /** Addon ids whose runner did come back. */
+      readonly restarted: readonly string[]
+      /** One message per runner that did not come back. */
+      readonly errors: readonly string[]
+    }
 
 interface AddonEntry {
   readonly addon: IDominevoAddon
@@ -2524,11 +2530,7 @@ export class AddonRegistryService {
   async restartPackage(packageName: string): Promise<PackageRestartResult> {
     const ids = this.listAddonIdsForPackage(packageName)
     if (ids.length === 0) {
-      return {
-        success: false,
-        restarted: [],
-        errors: [`No loaded addon belongs to package "${packageName}"`],
-      }
+      return { kind: 'nothing-to-restart' }
     }
 
     const restarted: string[] = []
@@ -2549,7 +2551,7 @@ export class AddonRegistryService {
         errors.push(`restart of "${addonId}" threw: ${errMsg(err)}`)
       }
     }
-    return { success: errors.length === 0, restarted, errors }
+    return errors.length === 0 ? { kind: 'restarted', restarted } : { kind: 'failed', restarted, errors }
   }
 
   /**
@@ -2718,7 +2720,7 @@ export class AddonRegistryService {
         const runnerId = resolveRunnerId(entry.declaration, addonId)
         const row = (await this.listRunnerProcesses()).find((r) => r.name === runnerId)
         const failure = runnerStartFailure(row, capabilitiesMissing)
-        if (failure !== null) {
+        if (failure?.kind === 'failed') {
           const error = `runner "${runnerId}" did not start after the restart (${failure.state}): ${failure.reason}`
           this.logger.error('Addon restart failed: the new runner did not come up', {
             tags: { addonId },
@@ -2732,6 +2734,20 @@ export class AddonRegistryService {
             },
           })
           return { success: false, error }
+        }
+        if (failure?.kind === 'crashing') {
+          // Not terminal (the supervisor is backing off to respawn it) and not "restarted" either.
+          this.logger.warn('Addon restart: the new runner is crashing and has not come up yet', {
+            tags: { addonId },
+            meta: {
+              runnerId,
+              state: failure.state,
+              restartCount: failure.restartCount,
+              version: entry.packageVersion,
+              pidAfter: outcome.pidAfter,
+            },
+          })
+          return { success: true }
         }
 
         this.logAddonLifecycle('restarted', addonId, 'isolated', outcome)

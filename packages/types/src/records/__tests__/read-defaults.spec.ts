@@ -24,6 +24,8 @@ const NewItem = z.object({
   label: z.string().default(''),
   enabled: z.boolean().default(true),
   stamp: z.number().default(() => Date.now() + Math.random()),
+  seenAt: z.number().default(() => Date.now()),
+  createdAt: z.string().default(() => new Date().toISOString()),
   opts: z.object({ retries: z.number().default(3) }).default({ retries: 3 }),
   rows: z.array(z.object({ id: z.string(), weight: z.number().default(1) })).default([]),
   token: z.string().meta({ secret: true }).default(''),
@@ -64,6 +66,42 @@ describe('a record read through a kind that gained defaulted fields', () => {
     await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
     const row = await world.records.kind(next).get('a')
     expect(row?.data.stamp).toBeUndefined()
+  })
+
+  it('a clock factory is never invented, on the first read nor after the clock moved', async () => {
+    const world = makeInMemoryRecords('spec')
+    await world.records.declare({ item: old })
+    await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
+    const handle = world.records.kind(next)
+    const first = await handle.get('a')
+    expect(first?.data.seenAt).toBeUndefined()
+    expect(first?.data.createdAt).toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    const later = await handle.get('a')
+    expect(later?.data.seenAt).toBeUndefined()
+    expect(later?.data.createdAt).toBeUndefined()
+    expect(later?.data.label).toBe('')
+    expect(later?.data.enabled).toBe(true)
+  })
+
+  it('does not block the event loop to tell a value from a factory', async () => {
+    const world = makeInMemoryRecords('spec')
+    await world.records.declare({ item: old })
+    await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
+    const handle = world.records.kind(next)
+    const spins = Date.now
+    let calls = 0
+    Date.now = () => {
+      calls += 1
+      return spins()
+    }
+    try {
+      await handle.get('a')
+    } finally {
+      Date.now = spins
+    }
+    // A clock spin would read the clock thousands of times in one millisecond.
+    expect(calls).toBeLessThan(200)
   })
 
   it('a body the schema no longer accepts is returned as stored, and a stored value is kept', () => {

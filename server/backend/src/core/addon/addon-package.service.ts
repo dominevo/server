@@ -531,11 +531,11 @@ export class AddonPackageService {
 
     try {
       const restart = await this.addonRegistry.restartPackage(name)
-      if (restart.success) {
+      if (restart.kind === 'restarted') {
         this.logger.info('Addon(s) restarted after rollback', {
           meta: { name, rolledBackTo, restarted: restart.restarted },
         })
-      } else {
+      } else if (restart.kind === 'failed') {
         this.logger.warn('Restart after rollback did not confirm', {
           meta: { name, errors: restart.errors },
         })
@@ -1200,11 +1200,19 @@ export class AddonPackageService {
   private async confirmOrRetainBackup(name: string, backupDir?: string): Promise<string | null> {
     try {
       const result = await this.addonRegistry.restartPackage(name)
-      if (result.success) {
+      if (result.kind === 'restarted') {
         this.logger.info('Addon(s) restarted after update', {
           meta: { name, restarted: result.restarted },
         })
         if (backupDir != null) await this.installer!.clearBackup(name)
+        return null
+      }
+      if (result.kind === 'nothing-to-restart') {
+        // A first install, a disabled addon, an addon that runs on an agent: nothing here to
+        // confirm and nothing failed. The backup is kept, as it always was when no restart ran.
+        this.logger.info('Update installed; no addon of the package runs on this node', {
+          meta: { name, backupDir },
+        })
         return null
       }
       this.logger.error(

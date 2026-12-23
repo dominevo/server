@@ -43,12 +43,7 @@ import {
   type RecordKindDeclaration,
 } from './record-kind.js'
 import { mapSecretLeaves, REMOVE_LEAF, recordSecretRef } from './secret-paths.js'
-import {
-  buildReadDefaultsPlan,
-  fillReadDefaults,
-  type FillReport,
-  type ReadDefaultsPlan,
-} from './record-read-defaults.js'
+import { type FillReport, ReadDefaults } from './record-read-defaults.js'
 
 /** The wire: the `records` provider's methods. The owner is never an argument. */
 export type RecordsTransport = IRecordsProvider
@@ -261,7 +256,7 @@ function toRow<T>(view: RecordView, data: T): RecordRow<T> {
 class KindHandle<T> implements RecordKindHandle<T> {
   readonly name: string
   private readonly decl: RecordKindDeclaration
-  private readPlan: ReadDefaultsPlan | undefined
+  private readDefaults: ReadDefaults | undefined
   private reportedFill = false
 
   constructor(
@@ -291,9 +286,9 @@ class KindHandle<T> implements RecordKindHandle<T> {
    * the schema's stable defaults (`record-read-defaults.ts`), in memory only.
    */
   private typed(view: RecordView): RecordRow<T> {
-    this.readPlan ??= buildReadDefaultsPlan(this.def.schema)
+    this.readDefaults ??= new ReadDefaults(this.def.schema)
     const report: FillReport = { filled: new Set() }
-    const body = fillReadDefaults(this.readPlan, view.data, report)
+    const body = this.readDefaults.fill(view.data, report)
     if (report.filled.size > 0 && !this.reportedFill) {
       this.reportedFill = true
       this.o.logger?.debug?.(

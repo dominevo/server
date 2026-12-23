@@ -11,27 +11,40 @@
  * schema no longer accepts is returned as it is, unknown keys and all; nothing
  * is written back and the stored view is never mutated.
  *
- * Not filled: a secret field (the engine's redaction owns it), and a default
+ * Not filled: a secret field (the engine's redaction owns it), a default
  * that differs between two calls (an id, a timestamp): inventing one for a
- * stored record would make every read of it answer differently.
+ * stored record would make every read of it answer differently, defaults
+ * inside unions, record values and tuples, and anything the store answers on
+ * its own (queries, counts and aggregates over a defaulted field).
+ *
+ * Zod does not say whether a default is a value or a factory, so each default
+ * is sampled twice, on two DIFFERENT clock ticks and without waiting: the
+ * first sample when the plan is built, the second on the first read after the
+ * clock moved. A default that changed is dropped for good. Until it is
+ * confirmed a default that looks like a time (a number past 1e11, an ISO
+ * string) is not filled, so a timestamp factory is never invented.
  */
 import type { z } from 'zod'
 import { isZodSecret, zodDefOf, zodLayersOf } from '../device/zod-secret.js'
 
+export interface DefaultEntry {
+  readonly value: unknown
+  /** Reads the default again (a factory answers differently, a value the same). */
+  readonly resample: () => unknown
+  /** `pending` until a second sample on a later clock tick agrees. */
+  state: 'pending' | 'stable'
+}
+
 export interface ReadDefaultsPlan {
-  /** Stable defaults by key; a missing key gets a copy. */
-  readonly defaults: ReadonlyMap<string, unknown>
+  /** Defaults by key; a missing key gets a copy. */
+  readonly defaults: Map<string, DefaultEntry>
   /** Nested object fields. */
   readonly children: ReadonlyMap<string, ReadDefaultsPlan>
   /** Array fields whose elements are objects. */
   readonly elements: ReadonlyMap<string, ReadDefaultsPlan>
 }
 
-const EMPTY: ReadDefaultsPlan = {
-  defaults: new Map(),
-  children: new Map(),
-  elements: new Map(),
-}
+const EMPTY: ReadDefaultsPlan = { defaults: new Map(), children: new Map(), elements: new Map() }
 
 function isEmpty(plan: ReadDefaultsPlan): boolean {
   return plan.defaults.size === 0 && plan.children.size === 0 && plan.elements.size === 0
@@ -41,20 +54,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The value of a `default` layer when two calls agree, `undefined` when it is a factory that varies. */
-function stableDefault(layer: z.ZodType): { readonly value: unknown } | null {
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** A value that reads as a point in time: an epoch number or an ISO date string. */
+function looksLikeTime(value: unknown): boolean {
+  if (value instanceof Date) return true
+  if (typeof value === 'number') return value > 1e11
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value)
+}
+
+/** The first sample of a `default` layer, or null when it is not one (or answers nothing). */
+function sampleDefault(layer: z.ZodType): DefaultEntry | null {
   const def = zodDefOf(layer)
   if (def.type !== 'default') return null
   try {
-    const first = def.defaultValue
-    // A timestamp factory answers the same twice inside one millisecond.
-    const t = Date.now()
-    while (Date.now() === t) {
-      /* wait for the clock to move */
-    }
-    const second = def.defaultValue
-    if (first === undefined) return null
-    return JSON.stringify(first) === JSON.stringify(second) ? { value: first } : null
+    const value = def.defaultValue
+    if (value === undefined) return null
+    return { value, resample: () => zodDefOf(layer).defaultValue, state: 'pending' }
   } catch {
     return null
   }
@@ -77,32 +95,75 @@ function arrayElementOf(schema: z.ZodType): z.ZodType | null {
   return null
 }
 
+interface PendingEntry {
+  readonly owner: Map<string, DefaultEntry>
+  readonly key: string
+}
+
 /** Compute the plan of an object schema (a non-object schema has an empty plan). */
-export function buildReadDefaultsPlan(schema: z.ZodType, depth = 0): ReadDefaultsPlan {
+function planOf(schema: z.ZodType, depth: number, entries: PendingEntry[]): ReadDefaultsPlan {
   if (depth > 6) return EMPTY
-  const defaults = new Map<string, unknown>()
+  const defaults = new Map<string, DefaultEntry>()
   const children = new Map<string, ReadDefaultsPlan>()
   const elements = new Map<string, ReadDefaultsPlan>()
   for (const shape of objectShapes(schema)) {
     for (const [key, field] of Object.entries(shape)) {
       if (isZodSecret(field)) continue
       for (const layer of zodLayersOf(field)) {
-        const found = stableDefault(layer)
+        const found = sampleDefault(layer)
         if (found !== null) {
-          defaults.set(key, found.value)
+          defaults.set(key, found)
+          entries.push({ owner: defaults, key })
           break
         }
       }
-      const child = buildReadDefaultsPlan(field, depth + 1)
+      const child = planOf(field, depth + 1, entries)
       if (!isEmpty(child)) children.set(key, child)
       const element = arrayElementOf(field)
       if (element !== null) {
-        const elementPlan = buildReadDefaultsPlan(element, depth + 1)
+        const elementPlan = planOf(element, depth + 1, entries)
         if (!isEmpty(elementPlan)) elements.set(key, elementPlan)
       }
     }
   }
   return { defaults, children, elements }
+}
+
+/** The read defaults of one kind: the plan, and the second sample that confirms its defaults. */
+export class ReadDefaults {
+  private readonly plan: ReadDefaultsPlan
+  private pending: PendingEntry[]
+  private readonly builtAt = Date.now()
+
+  constructor(schema: z.ZodType) {
+    const entries: PendingEntry[] = []
+    this.plan = planOf(schema, 0, entries)
+    this.pending = entries
+  }
+
+  /** Second sample, on a later clock tick; a default that changed is dropped for good. */
+  private settle(): void {
+    if (this.pending.length === 0 || Date.now() <= this.builtAt) return
+    for (const { owner, key } of this.pending) {
+      const entry = owner.get(key)
+      if (entry === undefined) continue
+      let again: unknown
+      try {
+        again = entry.resample()
+      } catch {
+        owner.delete(key)
+        continue
+      }
+      if (sameValue(entry.value, again)) entry.state = 'stable'
+      else owner.delete(key)
+    }
+    this.pending = []
+  }
+
+  fill(body: unknown, report: FillReport): unknown {
+    this.settle()
+    return fillReadDefaults(this.plan, body, report)
+  }
 }
 
 /** The fields a read filled, as dotted paths, for the one-time debug line. */
@@ -127,9 +188,10 @@ export function fillReadDefaults(
     if (out === null) out = { ...body }
     return out
   }
-  for (const [key, value] of plan.defaults) {
+  for (const [key, entry] of plan.defaults) {
     if (!Object.prototype.hasOwnProperty.call(body, key) || body[key] === undefined) {
-      current()[key] = structuredClone(value)
+      if (entry.state === 'pending' && looksLikeTime(entry.value)) continue
+      current()[key] = structuredClone(entry.value)
       report.filled.add(at(key))
     }
   }
