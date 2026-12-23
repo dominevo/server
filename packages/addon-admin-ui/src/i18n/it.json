@@ -6590,8 +6590,9 @@
     }
   },
   "app": {
-    "bootProbeFailed": "Verifica di avvio fallita:",
-    "connecting": "Connessione…"
+    "bootProbeFailed": "Verifica di avvio fallita: {{error}}. Nuovo tentativo in background.",
+    "connecting": "Connessione…",
+    "dismiss": "Chiudi"
   },
   "galleryPager": {
     "previousPage": "Pagina precedente",

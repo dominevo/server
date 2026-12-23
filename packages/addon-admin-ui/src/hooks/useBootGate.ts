@@ -34,10 +34,13 @@
  * changed and the real config for one that had. Deferring the whole warm-boot
  * beats shrinking one of its three legs, and it changes no shape.
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+/** The connection transitions the SDK reports; the gate only acts on `connected`. */
+export type BootGateConnectionState = 'connected' | 'disconnected' | 'connecting'
 
 /**
- * The two `System` entry points the gate uses. A structural subset, so a test
+ * The `System` entry points the gate uses. A structural subset, so a test
  * supplies the two functions and nothing else.
  */
 export interface BootGateSystem {
@@ -45,6 +48,11 @@ export interface BootGateSystem {
   awaitConnected(timeoutMs?: number): Promise<void>
   /** Device-mirror warm-boot. Started, never awaited. */
   init(timeoutMs?: number): Promise<void>
+  /**
+   * Transport transitions. A socket that opens again is the cue to probe again:
+   * the boot probe failed once, and nothing else clears its banner.
+   */
+  subscribeConnectionEvents(cb: (state: BootGateConnectionState) => void): () => void
 }
 
 /** Presence is all the gate reads; the shape is the auth context's user. */
@@ -55,8 +63,19 @@ export interface BootGatePrincipal {
 export interface BootGateState {
   /** True once children may mount. */
   readonly bootReady: boolean
-  /** Probe failure text for the non-blocking banner, or `null`. */
+  /**
+   * Probe failure text for the non-blocking banner, or `null` — also `null`
+   * once the operator dismissed THAT failure, or once a probe succeeded again.
+   */
   readonly bootError: string | null
+  /** Hide the current failure. A later failure is a new one and shows again. */
+  readonly dismissBootError: () => void
+}
+
+/** One probe failure. `seq` makes two failures with the same text distinct. */
+interface BootFailure {
+  readonly seq: number
+  readonly message: string
 }
 
 /** tRPC surfaces the auth outcome as `error.data.code`. */
@@ -93,11 +112,13 @@ export function useBootGate(
   recover?: () => Promise<boolean>,
 ): BootGateState {
   const [bootReady, setBootReady] = useState(false)
-  const [bootError, setBootError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<BootFailure | null>(null)
+  const [dismissedSeq, setDismissedSeq] = useState(0)
+  const failureSeq = useRef(0)
 
   useEffect(() => {
     setBootReady(false)
-    setBootError(null)
+    setFailure(null)
     if (!user) {
       // No authenticated user → the unprotected routes (login, access-denied)
       // must render. There is no session to probe.
@@ -105,6 +126,10 @@ export function useBootGate(
       return undefined
     }
     let cancelled = false
+    // True from the moment a probe starts until it settles for good (a refresh
+    // retry stays in flight). A connection event during that window is the same
+    // handshake the probe is already waiting on.
+    let probing = false
 
     // Warm the device mirror alongside the probe, never in front of it.
     // `System.init` awaits `awaitConnected` internally, so this does not race
@@ -113,9 +138,13 @@ export function useBootGate(
     void system.init().catch(() => undefined)
 
     const probe = (mayRecover: boolean): void => {
+      probing = true
       system.awaitConnected().then(
         () => {
-          if (!cancelled) setBootReady(true)
+          probing = false
+          if (cancelled) return
+          setFailure(null)
+          setBootReady(true)
         },
         (err: unknown) => {
           if (cancelled) return
@@ -149,17 +178,32 @@ export function useBootGate(
           }
           // Other (e.g. transient network) failures: surface but still unblock
           // the tree — the route-level loading states keep retrying.
-          setBootError(msg)
+          probing = false
+          failureSeq.current += 1
+          setFailure({ seq: failureSeq.current, message: msg })
           setBootReady(true)
         },
       )
     }
     probe(true)
 
+    // The socket handshakes again (the watchdog reconnects the SAME `system`,
+    // so this effect does not re-arm): probe again, which clears the banner on
+    // success and raises a new one on a failure. No timer — the SDK says when.
+    const unsubscribe = system.subscribeConnectionEvents((state) => {
+      if (state === 'connected' && !probing && !cancelled) probe(true)
+    })
+
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [system, user, logout, recover])
 
-  return { bootReady, bootError }
+  const dismissBootError = useCallback((): void => {
+    if (failure !== null) setDismissedSeq(failure.seq)
+  }, [failure])
+
+  const bootError = failure !== null && failure.seq !== dismissedSeq ? failure.message : null
+  return { bootReady, bootError, dismissBootError }
 }

@@ -29,6 +29,7 @@ import { AdminNodePathSources } from './components/storage/AdminNodePathSources'
 import { AuthProvider, useAuth } from './contexts/auth-context'
 import { AdminUiTextProvider } from './i18n/AdminUiTextProvider'
 import { useBootGate } from './hooks/useBootGate'
+import { BootProbeBanner } from './components/system/BootProbeBanner'
 import { useSocketWatchdog } from './hooks/useSocketWatchdog'
 import { AddonPageLoader } from './layouts/AddonPageLoader'
 import { bareAppRoutes } from './layouts/BareAppLayout'
@@ -271,7 +272,12 @@ function AppShell({ children }: AppShellProps) {
     return alive
   }, [rebuildSocket])
 
-  const { bootReady, bootError } = useBootGate(system, user ?? null, logout, recover)
+  const { bootReady, bootError, dismissBootError } = useBootGate(
+    system,
+    user ?? null,
+    logout,
+    recover,
+  )
 
   return (
     <AdminUiTextProvider>
@@ -298,13 +304,7 @@ function AppShell({ children }: AppShellProps) {
             </RoleDisplayDefaultsFromServer>
             {bootReady && <ReconnectOverlay />}
             {bootError !== null && bootReady && (
-              // Safe-area offsets: this banner is `fixed` (viewport-relative)
-              // and mounted outside AppLayout, so it inherits none of the
-              // shell's inset padding. They collapse to `1rem` when 0.
-              <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)] z-50 max-w-sm rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning shadow-lg">
-                {t('app.bootProbeFailed', 'Boot probe failed:')} {bootError}. Retrying in
-                background.
-              </div>
+              <BootProbeBanner error={bootError} onDismiss={dismissBootError} />
             )}
           </WidgetRegistryProvider>
         </trpc.Provider>

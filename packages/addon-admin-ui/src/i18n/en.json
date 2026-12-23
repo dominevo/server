@@ -6515,8 +6515,9 @@
     }
   },
   "app": {
-    "bootProbeFailed": "Boot probe failed:",
-    "connecting": "Connecting…"
+    "bootProbeFailed": "Boot probe failed: {{error}}. Retrying in the background.",
+    "connecting": "Connecting…",
+    "dismiss": "Dismiss"
   },
   "galleryPager": {
     "previousPage": "Previous page",
