@@ -6,6 +6,7 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
+import { useIsFocused } from '@react-navigation/native'
 import { haptics, Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { remoteView } from './media-cast.js'
 import { useFootInset } from './media-bottom-inset.js'
@@ -35,8 +36,9 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
   const { colors } = useKitTheme()
   const nav = useMediaNav()
   const notice = useMediaNotice()
-  const bottom = useFootInset(SPACING.md)
-  const session = useActiveCast()
+  const bottom = useFootInset(SPACING.lg)
+  // A page under another one does not keep asking the hub what plays.
+  const session = useActiveCast(useIsFocused())
   const item = useItem(session?.itemId ?? null)
   const urls = useMediaUrls()
   const actions = useCastActions()
@@ -116,7 +118,10 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
               testID="media-cast-bar-toggle"
               hitSlop={8}
               onPress={toggle}
-              style={[styles.button, { backgroundColor: colors.surface }]}
+              style={[
+                styles.button,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
             >
               <Icon name={remote.toggle} size={18} color={colors.foreground} />
             </Pressable>
@@ -154,6 +159,7 @@ const styles = StyleSheet.create({
     width: BUTTON,
     height: BUTTON,
     borderRadius: RADIUS.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

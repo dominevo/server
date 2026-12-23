@@ -85,6 +85,10 @@ export interface PlayerSeekBarProps {
   readonly chapters?: readonly PlayerChapter[] | undefined
   /** The scrub thumbnails; absent unless the hub has them ready. */
   readonly trickplay?: TrickplayData | null | undefined
+  /** The thumb is drawn at rest too (a computer: it is what the mouse takes); else only while dragging. */
+  readonly thumbAtRest?: boolean
+  /** A drag began (true) or ended (false): the controls stay for as long as it lasts. */
+  readonly onScrubbing?: (active: boolean) => void
 }
 
 export function PlayerSeekBar({
@@ -93,6 +97,8 @@ export function PlayerSeekBar({
   onSeek,
   chapters = NO_CHAPTERS,
   trickplay = null,
+  thumbAtRest = false,
+  onScrubbing,
 }: PlayerSeekBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
@@ -105,6 +111,7 @@ export function PlayerSeekBar({
     const next = scrubBegin(x)
     scrubRef.current = next
     setScrubX(next.x)
+    onScrubbing?.(true)
   })
   const move = useLatest((dx: number): void => {
     const next = scrubMove(scrubRef.current, dx)
@@ -115,6 +122,7 @@ export function PlayerSeekBar({
     const target = scrubEnd(scrubRef.current, commit, trackWidth.current, durationMs)
     scrubRef.current = null
     setScrubX(null)
+    onScrubbing?.(false)
     if (target !== null) onSeek(target)
   })
   const responder = useMemo(
@@ -190,9 +198,10 @@ export function PlayerSeekBar({
               ]}
             />
           ))}
-          {scrubX === null ? null : (
+          {scrubX === null && !thumbAtRest ? null : (
             <View
               pointerEvents="none"
+              testID="media-seek-thumb"
               style={[
                 styles.thumb,
                 { left: `${fraction * 100}%`, backgroundColor: colors.primary },

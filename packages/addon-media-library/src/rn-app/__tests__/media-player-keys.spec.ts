@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  isControlTarget,
   isTypingTarget,
   PLAYER_KEYS,
   playerKeyAction,
@@ -16,6 +17,7 @@ const key = (k: string, over: Partial<PlayerKeyInput> = {}): PlayerKeyInput => (
   modified: false,
   typing: false,
   inDialog: false,
+  onControl: false,
   ...over,
 })
 
@@ -56,6 +58,15 @@ describe('playerKeyAction', () => {
     expect(playerKeyAction(key('Enter'), FREE)).toBeNull()
   })
 
+  it("Space on a focused button is that button's press, not play / pause as well", () => {
+    expect(playerKeyAction(key(' ', { onControl: true }), FREE)).toBeNull()
+    expect(playerKeyAction(key('ArrowLeft', { onControl: true }), FREE)).not.toBeNull()
+    expect(playerKeyAction(key('Escape', { onControl: true }), FREE)).toEqual({ kind: 'exit' })
+    expect(isControlTarget({ tagName: 'button', role: null })).toBe(true)
+    expect(isControlTarget({ tagName: 'DIV', role: 'button' })).toBe(true)
+    expect(isControlTarget({ tagName: 'DIV', role: null })).toBe(false)
+    expect(isControlTarget(null)).toBe(false)
+  })
   it('nothing fires while the person types in a field', () => {
     expect(playerKeyAction(key(' ', { typing: true }), FREE)).toBeNull()
     expect(playerKeyAction(key('s', { typing: true }), FREE)).toBeNull()

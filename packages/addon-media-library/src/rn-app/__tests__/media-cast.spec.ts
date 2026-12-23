@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CAST_END_REASONS, CAST_REFUSALS, mediaCastCapability } from '@dominevo/types'
 import {
   activeSession,
+  ownSessionOn,
+  parseUserId,
   castOffered,
   castRefusalKey,
   castEndKey,
@@ -50,6 +52,12 @@ describe('targetStatus', () => {
   })
   it('a TV holding another playback is busy', () => {
     expect(targetStatus(tv({ busy: true, state: 'playing' }), NONE)).toBe('busy')
+  })
+  it('a TV playing something the home server did not start is busy too, never free', () => {
+    expect(targetStatus(tv({ state: 'playing' }), NONE)).toBe('busy')
+    expect(targetStatus(tv({ state: 'paused' }), NONE)).toBe('busy')
+    expect(targetStatus(tv({ state: 'buffering' }), NONE)).toBe('busy')
+    expect(targetStatus(tv({ state: 'on' }), NONE)).toBe('free')
   })
   it('a TV that gave no state is unreachable, not free', () => {
     expect(targetStatus(tv({ state: 'unknown' }), NONE)).toBe('unreachable')
@@ -143,15 +151,50 @@ describe('parsing what the hub says', () => {
 })
 
 describe('activeSession', () => {
-  it('is the newest playback that has not ended', () => {
+  it("is this person's newest playback that has not ended", () => {
     const list = [
       session({ sessionId: 'old', startedAt: 1 }),
       session({ sessionId: 'new', startedAt: 9 }),
       session({ sessionId: 'over', startedAt: 20, state: 'ended', endedReason: 'finished' }),
     ]
-    expect(activeSession(list)?.sessionId).toBe('new')
-    expect(activeSession([])).toBeNull()
-    expect(activeSession(undefined)).toBeNull()
+    expect(activeSession(list, 'u1')?.sessionId).toBe('new')
+    expect(activeSession([], 'u1')).toBeNull()
+    expect(activeSession(undefined, 'u1')).toBeNull()
+  })
+  it("never takes another person's playback for mine (an administrator is listed everyone's)", () => {
+    const list = [
+      session({ sessionId: 'mine', startedAt: 1 }),
+      session({ sessionId: 'theirs', startedAt: 9, userId: 'u2' }),
+    ]
+    expect(activeSession(list, 'u1')?.sessionId).toBe('mine')
+    expect(activeSession(list, 'u3')).toBeNull()
+  })
+  it('while who is signed in is not known, nothing is mine', () => {
+    expect(activeSession([session()], null)).toBeNull()
+    expect(activeSession([session({ userId: '' })], '')).toBeNull()
+  })
+})
+
+describe('ownSessionOn', () => {
+  it("is this person's live playback on that TV, never someone else's nor an ended one", () => {
+    const mine = session({ sessionId: 'mine', deviceId: 7 })
+    const theirs = session({ sessionId: 'theirs', deviceId: 8, userId: 'u2' })
+    const over = session({ sessionId: 'over', deviceId: 9, state: 'ended' })
+    const list = [mine, theirs, over]
+    expect(ownSessionOn(tv({ deviceId: 7 }), list, 'u1')?.sessionId).toBe('mine')
+    expect(ownSessionOn(tv({ deviceId: 8 }), list, 'u1')).toBeNull()
+    expect(ownSessionOn(tv({ deviceId: 9 }), list, 'u1')).toBeNull()
+    expect(ownSessionOn(tv({ deviceId: 7 }), list, null)).toBeNull()
+    expect(ownSessionOn(tv({ deviceId: 7 }), null, 'u1')).toBeNull()
+  })
+})
+
+describe('parseUserId', () => {
+  it('reads who is signed in, and nothing from an answer without an id', () => {
+    expect(parseUserId({ id: 'u1', scope: 'full' })).toBe('u1')
+    expect(parseUserId({ id: '' })).toBeNull()
+    expect(parseUserId(null)).toBeNull()
+    expect(parseUserId({ userId: 'u1' })).toBeNull()
   })
 })
 

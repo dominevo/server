@@ -3,7 +3,7 @@
  * ten seconds, pause, the next episode, "Continue here" (stop the TV, play on this device from the
  * same second) and Stop. The home server runs the playback; this page only asks and shows.
  */
-import React from 'react'
+import React, { useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { EmptyState, haptics, Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
 import { MediaErrorState } from './MediaErrorState.js'
@@ -17,6 +17,7 @@ import { castPath } from './media-routes.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { useCastTargetName, useContinueHere } from './use-cast-sheet.js'
 import { useCastActions, useCastSession } from './use-media-cast.js'
+import { useMediaDevice } from './use-media-device.js'
 import { useItem, useMediaUrls, useNextEpisode } from './use-media.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaNotice } from './use-media-notice.js'
@@ -26,6 +27,7 @@ const POSTER_WIDTH = 150
 const POSTER_HEIGHT = 225
 const SKIP = 52
 const TOGGLE = 72
+const THUMB = 14
 const MAX_WIDTH = 520
 
 export interface MediaCastRemoteScreenProps {
@@ -38,6 +40,8 @@ interface RoundButtonProps {
   readonly size: number
   readonly primary?: boolean
   readonly disabled?: boolean
+  /** Written inside the glyph: the seconds a skip arrow jumps. */
+  readonly inside?: string
   readonly testID: string
   readonly onPress: () => void
 }
@@ -48,6 +52,7 @@ function RoundButton({
   size,
   primary = false,
   disabled = false,
+  inside,
   testID,
   onPress,
 }: RoundButtonProps): React.JSX.Element {
@@ -71,9 +76,12 @@ function RoundButton({
     >
       <Icon
         name={icon}
-        size={primary ? 30 : 22}
+        size={primary ? 30 : inside !== undefined ? 28 : 22}
         color={primary ? colors.primaryForeground : colors.foreground}
       />
+      {inside !== undefined ? (
+        <Text style={[styles.inside, { color: colors.foreground }]}>{inside}</Text>
+      ) : null}
     </Pressable>
   )
 }
@@ -92,7 +100,12 @@ export function MediaCastRemoteScreen({
   const next = useNextEpisode(item.data ?? null)
   const urls = useMediaUrls()
   const actions = useCastActions()
-  const continueHere = useContinueHere()
+  // The title takes the remote's place: Back from the player does not return to a stopped TV.
+  const continueHere = useContinueHere({ replace: true })
+  const { computer } = useMediaDevice()
+  // One Stop, one "next episode" at a time: a second tap would ask the TV twice.
+  const asking = useRef(false)
+  const [busy, setBusy] = useState(false)
   const name = useCastTargetName(session?.deviceId ?? null) ?? t('media.cast.tv')
   useMediaHeader({ form: 'inner', title: name })
 
@@ -109,9 +122,11 @@ export function MediaCastRemoteScreen({
   const remote = remoteView(session)
   const detail = item.data ?? null
   const nextEpisode = next.data ?? null
-  const position = session.positionMs ?? 0
+  // Not known is not the start: nothing is drawn or sought from a position the TV did not report.
+  const position = session.positionMs
   const duration = session.durationMs ?? detail?.durationMs ?? null
-  const fraction = duration !== null && duration > 0 ? Math.min(1, position / duration) : 0
+  const fraction =
+    position !== null && duration !== null && duration > 0 ? Math.min(1, position / duration) : null
   const meta = [detail?.year ?? null, duration !== null ? formatDuration(duration) : null]
     .filter((part) => part !== null)
     .join(' · ')
@@ -125,24 +140,37 @@ export function MediaCastRemoteScreen({
       .catch(failed)
   }
   const skip = (deltaMs: number): void => {
-    if (duration === null) return
+    if (duration === null || position === null) return
     ask('seek', seekTarget(position, deltaMs, duration))
   }
-  const stop = (): void => {
-    void actions
-      .stop(session.sessionId)
-      .then(() => nav.back())
+  const once = (work: () => Promise<void>): void => {
+    if (asking.current) return
+    asking.current = true
+    setBusy(true)
+    void work()
       .catch(failed)
+      .finally(() => {
+        asking.current = false
+        setBusy(false)
+      })
   }
+  const stop = (): void =>
+    once(async () => {
+      await actions.stop(session.sessionId)
+      nav.back()
+    })
   const playNext = (): void => {
     if (nextEpisode === null) return
-    void actions
-      .start({ itemId: nextEpisode.id, deviceId: session.deviceId, positionMs: 0, takeOver: true })
-      .then((answer) => {
-        if (answer.ok) nav.replace(castPath(answer.session.sessionId))
-        else notice({ title: t(castRefusalKey(answer.reason)) })
+    once(async () => {
+      const answer = await actions.start({
+        itemId: nextEpisode.id,
+        deviceId: session.deviceId,
+        positionMs: 0,
+        takeOver: true,
       })
-      .catch(failed)
+      if (answer.ok) nav.replace(castPath(answer.session.sessionId))
+      else notice({ title: t(castRefusalKey(answer.reason)) })
+    })
   }
 
   return page(
@@ -178,17 +206,31 @@ export function MediaCastRemoteScreen({
           ) : null}
         </View>
         <View style={styles.seek}>
-          <View style={[styles.track, { backgroundColor: colors.border }]}>
-            <View
-              style={[
-                styles.fill,
-                { backgroundColor: colors.primary, width: `${Math.round(fraction * 100)}%` },
-              ]}
-            />
+          <View style={styles.line}>
+            <View style={[styles.track, { backgroundColor: colors.border }]}>
+              <View
+                style={[
+                  styles.fill,
+                  {
+                    backgroundColor: colors.primary,
+                    width: `${Math.round((fraction ?? 0) * 100)}%`,
+                  },
+                ]}
+              />
+            </View>
+            {fraction !== null ? (
+              <View
+                testID="media-cast-thumb"
+                style={[
+                  styles.thumb,
+                  { backgroundColor: colors.primary, left: `${Math.round(fraction * 100)}%` },
+                ]}
+              />
+            ) : null}
           </View>
           <View style={styles.times}>
             <Text style={[styles.time, TABULAR, { color: colors.foregroundMuted }]}>
-              {session.positionMs !== null ? formatClock(position) : ''}
+              {position !== null ? formatClock(position) : ''}
             </Text>
             <Text style={[styles.time, TABULAR, { color: colors.foregroundMuted }]}>
               {duration !== null ? formatClock(duration) : ''}
@@ -201,6 +243,7 @@ export function MediaCastRemoteScreen({
               icon="rotate-ccw"
               label={t('media.player.back10')}
               size={SKIP}
+              inside="10"
               disabled={!remote.canSeek}
               testID="media-cast-back"
               onPress={() => skip(-SEEK_STEP_MS)}
@@ -217,6 +260,7 @@ export function MediaCastRemoteScreen({
               icon="rotate-cw"
               label={t('media.player.forward10')}
               size={SKIP}
+              inside="10"
               disabled={!remote.canSeek}
               testID="media-cast-forward"
               onPress={() => skip(SEEK_STEP_MS)}
@@ -233,10 +277,11 @@ export function MediaCastRemoteScreen({
             />
           ) : null}
           <MediaPrimaryButton
-            icon="smartphone"
+            icon={computer ? 'monitor' : 'smartphone'}
             label={t('media.cast.continueHere')}
             testID="media-cast-continue"
-            onPress={() => continueHere(session)}
+            disabled={busy || continueHere.pending}
+            onPress={() => continueHere.run(session)}
           />
           {!remote.ended ? (
             <MediaOutlineButton
@@ -268,6 +313,15 @@ const styles = StyleSheet.create({
   titleSkeleton: { height: 28, width: 200 },
   meta: { fontSize: TYPOGRAPHY.size.md },
   seek: { alignSelf: 'stretch', gap: SPACING.sm },
+  line: { height: THUMB, justifyContent: 'center' },
+  thumb: {
+    position: 'absolute',
+    width: THUMB,
+    height: THUMB,
+    marginLeft: -THUMB / 2,
+    borderRadius: RADIUS.pill,
+  },
+  inside: { position: 'absolute', fontSize: 9, fontWeight: TYPOGRAPHY.weight.bold },
   track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
   fill: { height: 4 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },

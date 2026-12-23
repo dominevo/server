@@ -112,6 +112,7 @@ declare module 'react-native' {
     readonly pointerEvents?: 'none' | 'box-none' | 'box-only' | 'auto'
     readonly onLayout?: (e: LayoutChangeEvent) => void
     readonly onTouchStart?: () => void
+    readonly onTouchMove?: () => void
   }
   export interface TextProps extends AccessibilityProps {
     readonly style?: StyleProp<TextStyle>

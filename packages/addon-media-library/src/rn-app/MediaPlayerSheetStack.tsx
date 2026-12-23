@@ -1,0 +1,141 @@
+/**
+ * MediaPlayerSheetStack — the sheets the player opens from its rows, one at a time: audio and
+ * subtitle tracks, speed, the sleep timer, the subtitles ("Aa"), subtitles found online, chapters.
+ * The player holds what is chosen; this only mounts the sheet that is open.
+ */
+import React from 'react'
+import { Platform } from 'react-native'
+import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
+import {
+  MediaChaptersSheet,
+  MediaSleepSheet,
+  MediaSpeedSheet,
+  MediaSubtitleSheet,
+} from './MediaPlayerSheets.js'
+import { MediaTrackSheet } from './MediaTrackSheet.js'
+import { chapterIndexAt, type PlayerChapter } from './media-chapters.js'
+import type { SubtitleSize } from './media-prefs-store.js'
+import {
+  sleepChoiceOf,
+  sleepChoices,
+  sleepMinutesLeft,
+  startSleep,
+  type SleepTimer,
+} from './media-sleep-timer.js'
+import type { ExternalSubtitle } from './media-subtitles.js'
+import { subtitleStyleAvailable, type PlayerTrack } from './media-tracks.js'
+import { useMediaT } from './use-media-t.js'
+
+export type PlayerSheetId = 'tracks' | 'speed' | 'subtitle' | 'online' | 'chapters' | 'sleep'
+
+export interface MediaPlayerSheetStackProps {
+  readonly open: PlayerSheetId | null
+  /** Opens another sheet, or closes the open one (`null`). */
+  readonly onOpen: (sheet: PlayerSheetId | null) => void
+  readonly itemId: string
+  readonly audioTracks: readonly PlayerTrack[]
+  readonly textTracks: readonly PlayerTrack[]
+  readonly audio: number | null
+  readonly text: number | null
+  readonly externalSubtitles: readonly ExternalSubtitle[]
+  /** The external subtitle file shown, or `null` (an embedded track or none). */
+  readonly externalSub: ExternalSubtitle | null
+  readonly delayMs: number
+  readonly onAudio: (index: number) => void
+  readonly onText: (index: number | null) => void
+  readonly onExternal: (id: string) => void
+  readonly onDelay: (ms: number) => void
+  readonly speed: number
+  readonly onSpeed: (speed: number) => void
+  readonly subtitleSize: SubtitleSize
+  readonly onSubtitleSize: (size: SubtitleSize) => void
+  readonly sleep: SleepTimer
+  readonly onSleep: (timer: SleepTimer) => void
+  readonly hasNext: boolean
+  readonly chapters: readonly PlayerChapter[]
+  readonly positionMs: number
+  readonly onSeek: (ms: number) => void
+  /** The language online subtitles are looked for in. */
+  readonly onlineLanguage: string
+  readonly onOpenSettings: () => void
+}
+
+export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.JSX.Element | null {
+  const t = useMediaT()
+  const { open, onOpen } = props
+  const close = (): void => onOpen(null)
+  switch (open) {
+    case null:
+      return null
+    case 'tracks':
+      return (
+        <MediaTrackSheet
+          audioTracks={props.audioTracks}
+          textTracks={props.textTracks}
+          audio={props.audio}
+          text={props.text}
+          externalActive={props.externalSub !== null}
+          onAudio={props.onAudio}
+          onText={props.onText}
+          onClose={close}
+        />
+      )
+    case 'speed':
+      return <MediaSpeedSheet speed={props.speed} onPick={props.onSpeed} onClose={close} />
+    case 'sleep': {
+      const left = sleepMinutesLeft(props.sleep, Date.now())
+      return (
+        <MediaSleepSheet
+          choices={sleepChoices(props.hasNext)}
+          selected={sleepChoiceOf(props.sleep)}
+          status={left === null ? null : t('media.player.sleepLeft', { count: left })}
+          onPick={(choice) => props.onSleep(startSleep(choice, Date.now()))}
+          onClose={close}
+        />
+      )
+    }
+    case 'subtitle':
+      return (
+        <MediaSubtitleSheet
+          textTracks={props.textTracks}
+          externalSubtitles={props.externalSubtitles}
+          text={props.text}
+          externalId={props.externalSub?.id ?? null}
+          delayMs={props.delayMs}
+          sizeAvailable={subtitleStyleAvailable(Platform.OS)}
+          size={props.subtitleSize}
+          onText={props.onText}
+          onExternal={props.onExternal}
+          onDelay={props.onDelay}
+          onSize={props.onSubtitleSize}
+          onSearchOnline={() => onOpen('online')}
+          onClose={close}
+        />
+      )
+    case 'online':
+      return (
+        <MediaOnlineSubtitleSheet
+          itemId={props.itemId}
+          language={props.onlineLanguage}
+          onPicked={(sub) => {
+            props.onExternal(sub.id)
+            close()
+          }}
+          onOpenSettings={() => {
+            close()
+            props.onOpenSettings()
+          }}
+          onClose={close}
+        />
+      )
+    case 'chapters':
+      return (
+        <MediaChaptersSheet
+          chapters={props.chapters}
+          current={chapterIndexAt(props.chapters, props.positionMs)}
+          onPick={props.onSeek}
+          onClose={close}
+        />
+      )
+  }
+}

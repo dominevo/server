@@ -1,3 +1,4 @@
+import { forwardRef, useImperativeHandle } from 'react'
 import { fakeHost } from './fake-host.js'
 
 /** The enum values of the host's react-native-video, for the plugin's specs (the host provides the real one). */
@@ -9,16 +10,37 @@ export enum SelectedTrackType {
   INDEX = 'index',
 }
 
-const Video = (p: {
+interface VideoProps {
   readonly source?: { readonly uri?: string }
   readonly onError?: (e: unknown) => void
+  readonly onLoad?: (data: {
+    duration: number
+    audioTracks: readonly unknown[]
+    textTracks: readonly unknown[]
+  }) => void
+  readonly onProgress?: (data: { currentTime: number }) => void
+  readonly onEnd?: () => void
   readonly paused?: boolean
   readonly volume?: number
   readonly muted?: boolean
-}): null => {
+}
+
+interface VideoHandle {
+  readonly seek: (seconds: number) => void
+  readonly enterPictureInPicture: () => void
+}
+
+/** Draws nothing: it records the props it was given and every jump it was asked for. */
+const Video = forwardRef<VideoHandle, VideoProps>((p, ref) => {
+  useImperativeHandle(ref, () => ({
+    seek: (seconds: number) => {
+      fakeHost.seeks.push(seconds)
+    },
+    enterPictureInPicture: () => undefined,
+  }))
   fakeHost.video = p
   if (p.source?.uri !== undefined && fakeHost.videoSources.at(-1) !== p.source.uri)
     fakeHost.videoSources.push(p.source.uri)
   return null
-}
+})
 export default Video

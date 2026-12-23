@@ -41,34 +41,48 @@ interface DeviceProfile {
   readonly audio: FormatSets
 }
 
-const OLD_CONTAINERS = ['avi', 'wmv', 'asf', 'flv', 'mpegts', 'mpeg']
-const OLD_VIDEO = ['vc1', 'wmv3', 'wmv2', 'mpeg2video', 'mpeg1video', 'msmpeg4v3']
-const LOSSLESS_CINEMA_AUDIO = ['dts', 'truehd', 'mlp']
+/** Windows-era picture formats no phone or browser player decodes. */
+const WINDOWS_VIDEO = ['vc1', 'wmv3', 'wmv2', 'msmpeg4v3']
+const OLD_MPEG_VIDEO = ['mpeg2video', 'mpeg1video']
+/** Lossless cinema sound with no decoder in any of these players. */
+const LOSSLESS_AUDIO = ['truehd', 'mlp']
 
-/** What each kind of device plays from the file as it is (the app's player, or the browser's). */
+/**
+ * What each kind of device plays from the file as it is (the app's player, or the browser's).
+ * A container is named the way the hub's probe names it: `mkv` (Matroska and WebM), `mp4` (MP4,
+ * MOV, M4V), `avi`, `ts`, else the prober's own first name (`asf`, `flv`, `mpeg`). `never` holds
+ * only what is CERTAIN on every device of the kind; the rest is "depends", and is tried.
+ */
 const PROFILES: Readonly<Record<string, DeviceProfile>> = {
   ios: {
-    container: { plays: ['mp4', 'mov', 'm4v'], never: ['mkv', 'webm', ...OLD_CONTAINERS] },
-    video: { plays: ['h264', 'hevc'], never: ['vp8', 'vp9', 'mpeg4', ...OLD_VIDEO] },
+    container: { plays: ['mp4'], never: ['mkv', 'avi', 'asf', 'flv'] },
+    video: { plays: ['h264', 'hevc'], never: ['vp8', ...WINDOWS_VIDEO] },
     audio: {
       plays: ['aac', 'mp3', 'ac3', 'eac3', 'alac', 'flac'],
-      never: ['opus', 'vorbis', ...LOSSLESS_CINEMA_AUDIO],
+      never: ['vorbis', 'dts', ...LOSSLESS_AUDIO],
     },
   },
   android: {
-    container: { plays: ['mp4', 'mov', 'm4v', 'mkv', 'webm'], never: OLD_CONTAINERS },
-    video: { plays: ['h264', 'vp8', 'vp9'], never: OLD_VIDEO },
-    audio: {
-      plays: ['aac', 'mp3', 'opus', 'vorbis', 'flac'],
-      never: LOSSLESS_CINEMA_AUDIO,
-    },
+    container: { plays: ['mp4', 'mkv'], never: ['asf'] },
+    video: { plays: ['h264', 'vp8', 'vp9'], never: WINDOWS_VIDEO },
+    audio: { plays: ['aac', 'mp3', 'opus', 'vorbis', 'flac'], never: LOSSLESS_AUDIO },
   },
   web: {
-    container: { plays: ['mp4', 'm4v', 'webm'], never: OLD_CONTAINERS },
-    video: { plays: ['h264', 'vp8', 'vp9'], never: ['mpeg4', ...OLD_VIDEO] },
-    audio: { plays: ['aac', 'mp3', 'opus', 'vorbis', 'flac'], never: LOSSLESS_CINEMA_AUDIO },
+    container: { plays: ['mp4'], never: ['avi', 'asf', 'flv', 'mpeg'] },
+    video: { plays: ['h264', 'vp8', 'vp9'], never: [...WINDOWS_VIDEO, ...OLD_MPEG_VIDEO] },
+    audio: {
+      plays: ['aac', 'mp3', 'opus', 'vorbis', 'flac'],
+      never: ['dts', ...LOSSLESS_AUDIO],
+    },
   },
 }
+
+/** Every name the tables hold, per part: the spec checks none is a name the probe never reports. */
+export const FORMAT_NAMES = {
+  containers: Object.values(PROFILES).flatMap((p) => [...p.container.plays, ...p.container.never]),
+  video: Object.values(PROFILES).flatMap((p) => [...p.video.plays, ...p.video.never]),
+  audio: Object.values(PROFILES).flatMap((p) => [...p.audio.plays, ...p.audio.never]),
+} as const
 
 /** The platforms a profile exists for, in the order the "also plays on" line names them. */
 export const PLAY_PLATFORMS: readonly string[] = ['ios', 'android', 'web']
@@ -118,11 +132,26 @@ export type DeviceKind = 'phone' | 'tablet' | 'computer'
 
 /** A window narrower than this is a phone. */
 const PHONE_MAX_SHORT_SIDE = 600
-const PHONE_MAX_BROWSER_WIDTH = 720
+/** A browser window at least this wide is a computer's, when a mouse drives it. */
+export const COMPUTER_MIN_BROWSER_WIDTH = 720
 
-/** The word a message uses for this device; `shortSide` is the window's shorter side (its width in a browser). */
-export function deviceKind(platform: string, shortSide: number): DeviceKind {
-  if (platform === 'web') return shortSide < PHONE_MAX_BROWSER_WIDTH ? 'phone' : 'computer'
+/**
+ * A computer: the web build, in a wide window, driven by a mouse (a pointer that is fine and can
+ * hover). A tablet's browser is as wide and has neither: it keeps the touch player.
+ */
+export function isComputer(platform: string, width: number, finePointer: boolean): boolean {
+  return platform === 'web' && width >= COMPUTER_MIN_BROWSER_WIDTH && finePointer
+}
+
+/**
+ * The word a message uses for this device; `shortSide` is the window's shorter side (its width in
+ * a browser), `finePointer` whether a mouse drives the browser.
+ */
+export function deviceKind(platform: string, shortSide: number, finePointer = true): DeviceKind {
+  if (platform === 'web') {
+    if (shortSide < COMPUTER_MIN_BROWSER_WIDTH) return 'phone'
+    return finePointer ? 'computer' : 'tablet'
+  }
   return shortSide < PHONE_MAX_SHORT_SIDE ? 'phone' : 'tablet'
 }
 

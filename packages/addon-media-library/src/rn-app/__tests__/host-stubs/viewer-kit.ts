@@ -35,7 +35,7 @@ export const useCapClient = (): {
   readonly query: (
     cap: string,
     method: string,
-    input: Readonly<Record<string, unknown>>,
+    input?: Readonly<Record<string, unknown>>,
   ) => Promise<unknown>
   readonly mutate: (
     cap: string,
@@ -45,7 +45,7 @@ export const useCapClient = (): {
 } =>
   useMemo(
     () => ({
-      query: async (cap, method, input) => {
+      query: async (cap, method, input = {}) => {
         const value = answer(`${cap}.${method}`, input)
         return value === unanswered ? null : value
       },
@@ -100,7 +100,7 @@ export function useHostBack(handler: () => boolean): void {
 export const useConfirm = (): ((o: { readonly title: string }) => Promise<boolean>) =>
   useCallback(async (o) => {
     fakeHost.confirms.push({ title: o.title })
-    return true
+    return fakeHost.confirmAnswer
   }, [])
 
 export const useNotice = (): ((o: {

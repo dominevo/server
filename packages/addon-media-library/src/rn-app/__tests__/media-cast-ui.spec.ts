@@ -6,8 +6,9 @@
  * the remote sends play, pause, seek and stop, and "Continue here" stops the TV and plays here.
  */
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Platform, windowSize } from './host-stubs/react-native.js'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { CAST_REFUSALS } from '@dominevo/types'
 import { MediaCastBar } from '../MediaCastBar.js'
 import { MediaCastRemoteScreen } from '../MediaCastRemoteScreen.js'
@@ -15,10 +16,14 @@ import { MediaCastSheet } from '../MediaCastSheet.js'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { EN } from '../i18n/en.js'
 import { castRefusalKey } from '../media-cast.js'
+import { TARGETS_REFRESH_MS } from '../use-media-cast.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { mountScreen } from './mount.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const movie = {
   id: 'm1',
@@ -56,16 +61,22 @@ interface SheetSeen {
   started: string[]
   remotes: string[]
 }
-function mountSheet(hub: Record<string, unknown>) {
+const ME = { 'auth.me': { id: 'u1' } }
+function mountSheet(
+  hub: Record<string, unknown>,
+  positionMs: number | null = 0,
+  tweak: (host: typeof fakeHost) => void = () => undefined,
+) {
   const seen: SheetSeen = { started: [], remotes: [] }
   const view = mountScreen(
     createElement(MediaCastSheet, {
-      request: { itemId: 'm1', title: 'The Ash Lighthouse', positionMs: 0 },
+      request: { itemId: 'm1', title: 'The Ash Lighthouse', positionMs },
       onClose: () => undefined,
       onStarted: (s) => seen.started.push(s.sessionId),
       onOpenRemote: (id) => seen.remotes.push(id),
     }),
-    hub,
+    { ...ME, ...hub },
+    tweak,
   )
   return { view, seen }
 }
@@ -138,6 +149,134 @@ describe('the "Play on" sheet', () => {
     expect(starts()[0]?.input).toMatchObject({ deviceId: 2, takeOver: true })
   })
 
+  it('answering NO to the replace question starts nothing', async () => {
+    const { view, seen } = mountSheet(
+      {
+        'mediaCast.listTargets': [tv(2, 'Bedroom TV', { state: 'playing', busy: true })],
+        'mediaCast.start': { ok: true, session: session({ deviceId: 2 }) },
+      },
+      0,
+      (host) => {
+        host.confirmAnswer = false
+      },
+    )
+    fireEvent.click(await view.findByText('Play on Bedroom TV'))
+    await waitFor(() => expect(fakeHost.confirms.length).toBe(1))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(starts()).toEqual([])
+    expect(seen.started).toEqual([])
+  })
+
+  it('a TV that plays without saying it is busy is still asked about before it is replaced', async () => {
+    const { view } = mountSheet({
+      'mediaCast.listTargets': [tv(2, 'Bedroom TV', { state: 'paused', busy: false })],
+      'mediaCast.start': { ok: true, session: session({ deviceId: 2 }) },
+    })
+    fireEvent.click(await view.findByText('Play on Bedroom TV'))
+    await waitFor(() => expect(starts().length).toBe(1))
+    expect(fakeHost.confirms.length).toBe(1)
+  })
+
+  it("another person's playback on a TV is busy, never mine: the question, then a take-over", async () => {
+    // an administrator is told about everyone's playback, so the TV carries its session id
+    const { view, seen } = mountSheet({
+      'mediaCast.listTargets': [
+        tv(2, 'Bedroom TV', { state: 'playing', busy: true, sessionId: 's9' }),
+      ],
+      'mediaCast.list': [session({ sessionId: 's9', deviceId: 2, userId: 'someone-else' })],
+      'mediaCast.start': { ok: true, session: session({ deviceId: 2 }) },
+    })
+    expect(await view.findByText(text('media.cast.row.busy'))).toBeTruthy()
+    expect(view.queryByText(text('media.cast.openRemote'))).toBeNull()
+    fireEvent.click(view.getByText('Play on Bedroom TV'))
+    await waitFor(() => expect(seen.started).toEqual(['s1']))
+    expect(seen.remotes).toEqual([])
+    expect(fakeHost.confirms.length).toBe(1)
+    expect(starts()[0]?.input).toMatchObject({ deviceId: 2, takeOver: true })
+  })
+
+  it('my own playback of this title on a TV opens its remote', async () => {
+    const { view, seen } = mountSheet({
+      'mediaCast.listTargets': [
+        tv(1, 'Living room TV', { state: 'playing', busy: true, sessionId: 's1' }),
+      ],
+      'mediaCast.list': [session()],
+    })
+    fireEvent.click(await view.findByText(text('media.cast.openRemote')))
+    expect(seen.remotes).toEqual(['s1'])
+    expect(starts()).toEqual([])
+  })
+
+  it('my own playback of ANOTHER title is replaced after the question, not reopened', async () => {
+    const { view, seen } = mountSheet({
+      'mediaCast.listTargets': [
+        tv(1, 'Living room TV', { state: 'playing', busy: true, sessionId: 's7' }),
+      ],
+      'mediaCast.list': [session({ sessionId: 's7', itemId: 'other' })],
+      'mediaCast.start': { ok: true, session: session() },
+    })
+    expect(await view.findByText(text('media.cast.row.mine'))).toBeTruthy()
+    fireEvent.click(view.getByText('Play on Living room TV'))
+    await waitFor(() => expect(seen.started).toEqual(['s1']))
+    expect(seen.remotes).toEqual([])
+    expect(starts()[0]?.input).toMatchObject({ itemId: 'm1', takeOver: true })
+  })
+
+  it('the button is off while a start is on its way: two taps are one start', async () => {
+    const { view } = mountSheet({
+      'mediaCast.listTargets': [tv(1, 'Living room TV')],
+      'mediaCast.start': () => new Promise(() => undefined),
+    })
+    await view.findByText('Play on Living room TV')
+    const button = view.getByTestId('media-cast-start')
+    fireEvent.click(button)
+    await waitFor(() => expect(starts().length).toBe(1))
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(true))
+    fireEvent.click(button)
+    await new Promise((done) => setTimeout(done, 20))
+    expect(starts().length).toBe(1)
+  })
+
+  it('a start position nobody knows yet is said and never sent as zero', async () => {
+    const { view } = mountSheet({ 'mediaCast.listTargets': [tv(1, 'Living room TV')] }, null)
+    expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+    fireEvent.click(view.getByTestId('media-cast-start'))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(starts()).toEqual([])
+  })
+
+  it('does not ask the hub for TVs or playbacks while it is closed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const asked: string[] = []
+    mountScreen(
+      createElement(MediaCastSheet, {
+        request: null,
+        onClose: () => undefined,
+        onStarted: () => undefined,
+        onOpenRemote: () => undefined,
+      }),
+      {
+        ...ME,
+        'mediaCast.listTargets': () => {
+          asked.push('targets')
+          return []
+        },
+        'mediaCast.list': () => {
+          asked.push('sessions')
+          return []
+        },
+      },
+    )
+    await new Promise((done) => setTimeout(done, 30))
+    // well past the pace of an open sheet
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * TARGETS_REFRESH_MS)
+    })
+    expect(asked.filter((a) => a === 'sessions')).toEqual([])
+    // the list of TVs is asked once (is the service there at all), never on a timer
+    expect(asked.filter((a) => a === 'targets').length).toBeLessThanOrEqual(1)
+  })
+
   it('a start the TV did not answer is a sentence, not a refusal of the file', async () => {
     const { view } = mountSheet({
       'mediaCast.listTargets': [tv(1, 'Living room TV')],
@@ -152,7 +291,7 @@ describe('the "Play on" sheet', () => {
 })
 
 describe('the movie page', () => {
-  const base = { 'mediaLibrary.getItem': movie, 'mediaLibrary.getProgress': null }
+  const base = { ...ME, 'mediaLibrary.getItem': movie, 'mediaLibrary.getProgress': null }
   const castAction = () => fakeHost.header?.actions?.find((a) => a.id === 'media-movie-cast')
   const mount = (hub: Record<string, unknown>) =>
     mountScreen(createElement(MediaMovieScreen, { movieId: 'm1' }), { ...base, ...hub })
@@ -180,24 +319,105 @@ describe('the movie page', () => {
     await waitFor(() => expect(banner.textContent).toContain('Playing on Living room TV · 41:07'))
     expect(view.queryByTestId('media-cast-bar')).toBeNull()
     fireEvent.click(view.getByTestId('media-cast-continue'))
+    // a second tap while the TV is being stopped does nothing more
+    fireEvent.click(view.getByTestId('media-cast-continue'))
+    // the page stays under the player: Back returns to it
     await waitFor(() =>
       expect(fakeHost.navCalls).toContainEqual({
-        method: 'replace',
+        method: 'push',
         args: ['Play', { id: 'm1', at: 2_470_000 }],
       }),
     )
-    expect(fakeHost.mutations).toContainEqual({ method: 'stop', input: { sessionId: 's1' } })
+    expect(fakeHost.mutations.filter((m) => m.method === 'stop')).toEqual([
+      { method: 'stop', input: { sessionId: 's1' } },
+    ])
+    expect(fakeHost.navCalls.filter((c) => c.method === 'push').length).toBe(1)
+  })
+
+  it("another person's playback of this movie is not mine: no banner, no bar", async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+      'mediaCast.list': [session({ userId: 'someone-else' })],
+    })
+    await view.findByText('Play')
+    await new Promise((done) => setTimeout(done, 30))
+    expect(view.queryByTestId('media-cast-banner')).toBeNull()
+    expect(view.queryByTestId('media-cast-bar')).toBeNull()
+  })
+
+  it('"Continue here" with a position nobody knows opens the player without one', async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+      'mediaCast.list': [session({ positionMs: null })],
+      'mediaCast.stop': { ok: true, positionMs: null },
+    })
+    fireEvent.click(await view.findByTestId('media-cast-continue'))
+    await waitFor(() =>
+      expect(fakeHost.navCalls).toContainEqual({ method: 'push', args: ['Play', { id: 'm1' }] }),
+    )
+  })
+
+  it('the TV is asked to start where the saved position is, and not before it answered', async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV')],
+      'mediaCast.start': { ok: true, session: session() },
+      'mediaLibrary.getProgress': {
+        itemId: 'm1',
+        positionMs: 603_000,
+        durationMs: 6_000_000,
+        watched: false,
+        updatedAt: 5,
+      },
+    })
+    // the same second the page's own Resume names (a few seconds before the saved one)
+    await view.findByText('Resume at 10:00')
+    await waitFor(() => expect(castAction()).toBeDefined())
+    act(() => castAction()?.onPress())
+    fireEvent.click(await view.findByText('Play on Living room TV'))
+    await waitFor(() => expect(starts().length).toBe(1))
+    expect(starts()[0]?.input).toEqual({ itemId: 'm1', deviceId: 1, positionMs: 600_000 })
+  })
+
+  it('while the saved position has not answered, the sheet does not start at zero', async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV')],
+      'mediaLibrary.getProgress': () => new Promise(() => undefined),
+    })
+    await waitFor(() => expect(castAction()).toBeDefined())
+    act(() => castAction()?.onPress())
+    expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+    fireEvent.click(view.getByTestId('media-cast-start'))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(starts()).toEqual([])
+  })
+
+  it('on a computer "Play on" and the menu are buttons beside Play, not bar icons', async () => {
+    Platform.OS = 'web'
+    windowSize.width = 1440
+    try {
+      const view = mount({ 'mediaCast.listTargets': [tv(1, 'Living room TV')] })
+      const button = await view.findByTestId('media-movie-cast-button')
+      expect(button.textContent).toBe('Play on')
+      expect(view.getByTestId('media-movie-menu-button')).toBeTruthy()
+      expect(fakeHost.header?.actions ?? []).toEqual([])
+      fireEvent.click(button)
+      expect(await view.findByText('Play on Living room TV')).toBeTruthy()
+    } finally {
+      Platform.OS = 'ios'
+      windowSize.width = 390
+    }
   })
 })
 
 describe('the "Playing on" bar', () => {
   it('draws nothing while no playback is known', async () => {
-    const view = mountScreen(createElement(MediaCastBar, {}), { 'mediaCast.list': [] })
+    const view = mountScreen(createElement(MediaCastBar, {}), { ...ME, 'mediaCast.list': [] })
     await waitFor(() => expect(view.queryByTestId('media-cast-bar')).toBeNull())
   })
 
   it('names the TV and the title, pauses from the bar and opens the remote', async () => {
     const view = mountScreen(createElement(MediaCastBar, {}), {
+      ...ME,
       'mediaCast.list': [session()],
       'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
       'mediaLibrary.getItem': movie,
@@ -218,9 +438,52 @@ describe('the "Playing on" bar', () => {
   })
 })
 
+describe('whose playback the bar shows', () => {
+  it("never another person's, even for an administrator who is told about it", async () => {
+    const view = mountScreen(createElement(MediaCastBar, {}), {
+      ...ME,
+      'mediaCast.list': [session({ userId: 'someone-else' })],
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+      'mediaLibrary.getItem': movie,
+    })
+    await new Promise((done) => setTimeout(done, 40))
+    expect(view.queryByTestId('media-cast-bar')).toBeNull()
+  })
+
+  it('nothing while who is signed in is not known', async () => {
+    const view = mountScreen(createElement(MediaCastBar, {}), {
+      'auth.me': () => new Promise(() => undefined),
+      'mediaCast.list': [session()],
+      'mediaLibrary.getItem': movie,
+    })
+    await new Promise((done) => setTimeout(done, 40))
+    expect(view.queryByTestId('media-cast-bar')).toBeNull()
+  })
+
+  it('asks nothing while its page is under another one', async () => {
+    let asked = 0
+    mountScreen(
+      createElement(MediaCastBar, {}),
+      {
+        ...ME,
+        'mediaCast.list': () => {
+          asked += 1
+          return []
+        },
+      },
+      (host) => {
+        host.focused = false
+      },
+    )
+    await new Promise((done) => setTimeout(done, 40))
+    expect(asked).toBe(0)
+  })
+})
+
 describe('the remote', () => {
   const mount = (hub: Record<string, unknown>) =>
     mountScreen(createElement(MediaCastRemoteScreen, { sessionId: 's1' }), {
+      ...ME,
       'mediaLibrary.getItem': movie,
       'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
       'mediaCast.control': { ok: true },
@@ -246,6 +509,79 @@ describe('the remote', () => {
     )
     fireEvent.click(view.getByTestId('media-cast-stop'))
     await waitFor(() => expect(fakeHost.navCalls.some((c) => c.method === 'goBack')).toBe(true))
+  })
+
+  it('two taps on Stop are one stop and one way back', async () => {
+    let release: (v: unknown) => void = () => undefined
+    const view = mount({
+      'mediaCast.get': session(),
+      'mediaCast.stop': () =>
+        new Promise((done) => {
+          release = done
+        }),
+    })
+    const stop = await view.findByTestId('media-cast-stop')
+    fireEvent.click(stop)
+    fireEvent.click(stop)
+    await waitFor(() => expect(fakeHost.mutations.some((m) => m.method === 'stop')).toBe(true))
+    release({ ok: true, positionMs: 1 })
+    await waitFor(() => expect(fakeHost.navCalls.some((c) => c.method === 'goBack')).toBe(true))
+    expect(fakeHost.mutations.filter((m) => m.method === 'stop').length).toBe(1)
+    expect(fakeHost.navCalls.filter((c) => c.method === 'goBack').length).toBe(1)
+  })
+
+  it('the next episode starts on the same TV from its beginning and takes the remote', async () => {
+    const episode = {
+      ...movie,
+      id: 'e1',
+      kind: 'episode',
+      seriesId: 'sr',
+      seasonNumber: 1,
+      episodeNumber: 1,
+    }
+    const second = { ...episode, id: 'e2', episodeNumber: 2, title: 'Second' }
+    const view = mount({
+      'mediaLibrary.getItem': episode,
+      'mediaLibrary.listEpisodes': [episode, second],
+      'mediaCast.get': session({ itemId: 'e1' }),
+      'mediaCast.start': { ok: true, session: session({ sessionId: 's2', itemId: 'e2' }) },
+    })
+    const next = await view.findByTestId('media-cast-next')
+    fireEvent.click(next)
+    fireEvent.click(next)
+    await waitFor(() =>
+      expect(fakeHost.navCalls).toContainEqual({ method: 'replace', args: ['Cast', { id: 's2' }] }),
+    )
+    expect(starts().map((m) => m.input)).toEqual([
+      { itemId: 'e2', deviceId: 1, positionMs: 0, takeOver: true },
+    ])
+  })
+
+  it('draws the ten on both skip arrows and a thumb where the title is', async () => {
+    const view = mount({ 'mediaCast.get': session() })
+    expect((await view.findByTestId('media-cast-back')).textContent).toBe('10')
+    expect(view.getByTestId('media-cast-forward').textContent).toBe('10')
+    expect(view.getByTestId('media-cast-thumb')).toBeTruthy()
+  })
+
+  it('a position the TV did not report draws no thumb and seeks nothing', async () => {
+    const view = mount({ 'mediaCast.get': session({ positionMs: null }) })
+    const back = await view.findByTestId('media-cast-back')
+    expect(view.queryByTestId('media-cast-thumb')).toBeNull()
+    fireEvent.click(back)
+    await new Promise((done) => setTimeout(done, 20))
+    expect(controls()).toEqual([])
+  })
+
+  it('"Continue here" with a position nobody knows opens the player without one', async () => {
+    const view = mount({
+      'mediaCast.get': session({ positionMs: null }),
+      'mediaCast.stop': { ok: true, positionMs: null },
+    })
+    fireEvent.click(await view.findByTestId('media-cast-continue'))
+    await waitFor(() =>
+      expect(fakeHost.navCalls).toContainEqual({ method: 'replace', args: ['Play', { id: 'm1' }] }),
+    )
   })
 
   it('offers play when the TV is paused', async () => {

@@ -202,6 +202,7 @@ export const EN: MediaCatalog = {
       'The likely reason: the picture is in a format {{device}} cannot read.',
     'media.cannot.likely.audio':
       'The likely reason: the sound is in a format {{device}} cannot play.',
+    'media.cannot.tryAnyway': 'Try anyway',
     'media.cannot.also.ios': 'It plays on an iPhone or an iPad.',
     'media.cannot.also.android': 'It plays on an Android phone or tablet.',
     'media.cannot.also.web': 'It plays in a browser on a computer.',
@@ -235,6 +236,7 @@ export const EN: MediaCatalog = {
     'media.cast.row.freeAt': 'Ready. It starts at {{time}}.',
     'media.cast.row.busy': 'It is playing something else.',
     'media.cast.row.mine': 'It is playing for you now.',
+    'media.cast.positionUnknown': 'Where to start is not known yet. One moment.',
     'media.cast.row.unreachable': 'It is off or not on the home network.',
     'media.cast.info':
       'The home server carries the playback: you can close the app or use this device for something else.',

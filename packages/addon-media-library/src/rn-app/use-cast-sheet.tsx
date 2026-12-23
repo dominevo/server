@@ -3,8 +3,8 @@
  * mount. Once a TV takes the title the remote opens (in the player's place when the player asked).
  * `useContinueHere` is the way back: stop the TV and play on this device from the same second.
  */
-import React, { useCallback, useState } from 'react'
-import { MediaCastSheet, type CastRequest } from './MediaCastSheet.js'
+import React, { useCallback, useRef, useState } from 'react'
+import { MediaCastSheet } from './MediaCastSheet.js'
 import { castOffered, castTargetsView, type CastSession } from './media-cast.js'
 import { castPath, playPath } from './media-routes.js'
 import { useCastActions, useCastTargets } from './use-media-cast.js'
@@ -17,12 +17,24 @@ export interface CastSheetOptions {
   readonly replace?: boolean
   /** Runs when a TV took the title, before the remote opens (the player stops its own picture). */
   readonly onStarted?: () => void
+  /**
+   * Where the title is NOW on this device, when this screen plays it: it wins over the position
+   * the ask was opened with, which goes stale while the sheet is open. `null` = not known yet.
+   */
+  readonly positionMs?: number | null
+}
+
+/** What a page asks to play on a TV. `positionMs: null` = where to start is not known yet. */
+export interface CastAsk {
+  readonly itemId: string
+  readonly title: string
+  readonly positionMs?: number | null
 }
 
 export interface CastSheet {
   /** False only when the hub ANSWERED that it has no such service; an unanswered ask still offers. */
   readonly offered: boolean
-  readonly open: (request: CastRequest) => void
+  readonly open: (ask: CastAsk) => void
   readonly isOpen: boolean
   readonly sheet: React.JSX.Element
 }
@@ -31,7 +43,8 @@ export function useCastSheet(options: CastSheetOptions = {}): CastSheet {
   const { replace = false, onStarted } = options
   const nav = useMediaNav()
   const targets = useCastTargets(false)
-  const [request, setRequest] = useState<CastRequest | null>(null)
+  const [request, setRequest] = useState<CastAsk | null>(null)
+  const live = options.positionMs
   const offered = castOffered(castTargetsView(targets))
   const close = useCallback((): void => setRequest(null), [])
   const toRemote = (sessionId: string): void => {
@@ -41,7 +54,15 @@ export function useCastSheet(options: CastSheetOptions = {}): CastSheet {
   }
   const sheet = (
     <MediaCastSheet
-      request={request}
+      request={
+        request === null
+          ? null
+          : {
+              itemId: request.itemId,
+              title: request.title,
+              positionMs: live !== undefined ? live : (request.positionMs ?? null),
+            }
+      }
       onClose={close}
       onStarted={(session) => {
         onStarted?.()
@@ -53,18 +74,47 @@ export function useCastSheet(options: CastSheetOptions = {}): CastSheet {
   return { offered, open: setRequest, isOpen: request !== null, sheet }
 }
 
-/** Stops the TV and opens the title on this device where the TV was. */
-export function useContinueHere(): (session: CastSession) => void {
+export interface ContinueHereOptions {
+  /** The title takes this screen's place (the remote), so Back does not return to a dead remote. */
+  readonly replace?: boolean
+}
+
+export interface ContinueHere {
+  readonly run: (session: CastSession) => void
+  /** The TV is being stopped: a second tap would stop and open twice. */
+  readonly pending: boolean
+}
+
+/**
+ * Stops the TV and opens the title on this device where the TV was. A position nobody knows is
+ * not sent: the player then resumes from the saved one instead of starting over.
+ */
+export function useContinueHere(options: ContinueHereOptions = {}): ContinueHere {
+  const { replace = false } = options
   const nav = useMediaNav()
   const actions = useCastActions()
   const notice = useMediaNotice()
   const t = useMediaT()
-  return (session) => {
-    const from = session.positionMs ?? 0
+  const busy = useRef(false)
+  const [pending, setPending] = useState(false)
+  const run = (session: CastSession): void => {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
     void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session.sessionId))
-      .then((stoppedAt) => nav.replace(playPath(session.itemId, stoppedAt ?? from)))
+      .then((stoppedAt) => {
+        const at = stoppedAt ?? session.positionMs
+        const path = at === null ? playPath(session.itemId) : playPath(session.itemId, at)
+        if (replace) nav.replace(path)
+        else nav.open(path)
+      })
       .catch(() => notice({ title: t('media.cast.controlFailed') }))
+      .finally(() => {
+        busy.current = false
+        setPending(false)
+      })
   }
+  return { run, pending }
 }
 
 /** The name of a TV by its device, once the list answered. */

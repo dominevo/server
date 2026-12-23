@@ -24,6 +24,14 @@ export interface NavCall {
   readonly args: readonly unknown[]
 }
 
+/** The callbacks of one gesture recogniser, as the screen gave them. */
+export interface PanConfig {
+  readonly onPanResponderGrant?: (e: { nativeEvent: { locationX: number } }) => void
+  readonly onPanResponderMove?: (e: unknown, g: { dx: number; dy: number }) => void
+  readonly onPanResponderRelease?: (e: unknown, g: { dx: number; dy: number }) => void
+  readonly onPanResponderTerminate?: () => void
+}
+
 export interface FakeHost {
   /** `mediaLibrary.getItem` → value, or a function of the input (a thrown error fails the call). */
   hub: Record<string, HubAnswer>
@@ -35,6 +43,8 @@ export interface FakeHost {
   navCalls: NavCall[]
   hostBack: (() => boolean) | null
   confirms: { title: string }[]
+  /** What the person answers a question with (yes unless a spec says no). */
+  confirmAnswer: boolean
   notices: { title: string; dismissLabel: string | null }[]
   mediaOrigin: { origin: string | null; ready: boolean; reportFailure: () => void }
   focused: boolean
@@ -45,10 +55,21 @@ export interface FakeHost {
   /** The props of the last `<Video>` the player rendered, and every source uri it was given. */
   video: {
     onError?: (e: unknown) => void
+    onLoad?: (data: {
+      duration: number
+      audioTracks: readonly unknown[]
+      textTracks: readonly unknown[]
+    }) => void
+    onProgress?: (data: { currentTime: number }) => void
+    onEnd?: () => void
     paused?: boolean
     volume?: number
     muted?: boolean
   } | null
+  /** Every position the player asked its picture to jump to, in seconds. */
+  seeks: number[]
+  /** The gesture recognisers the screens created, in order (the stand-in runs none). */
+  panResponders: PanConfig[]
   videoSources: string[]
 }
 
@@ -62,12 +83,15 @@ export function freshHost(): FakeHost {
     navCalls: [],
     hostBack: null,
     confirms: [],
+    confirmAnswer: true,
     notices: [],
     mediaOrigin: { origin: 'https://hub.example', ready: true, reportFailure: () => undefined },
     focused: true,
     appSections: null,
     isAdmin: false,
     video: null,
+    seeks: [],
+    panResponders: [],
     videoSources: [],
   }
 }

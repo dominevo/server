@@ -20,6 +20,7 @@ import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { useCastSheet } from './use-cast-sheet.js'
 import { useActiveCast } from './use-media-cast.js'
+import { useMediaDevice } from './use-media-device.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
@@ -56,6 +57,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const setWatchlisted = useSetWatchlisted()
   const [infoOpen, setInfoOpen] = useState(false)
   const cast = useCastSheet()
+  // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
+  const { computer } = useMediaDevice()
   const playing = useActiveCast()
   const onTv = playing !== null && playing.itemId === movieId ? playing : null
 
@@ -86,7 +89,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     cast.open({
       itemId: movieId,
       title: detail?.title ?? '',
-      positionMs: entry.resume ? entry.positionMs : 0,
+      // Where the TV starts: the saved position once it answered - not zero while it has not.
+      positionMs: saved.isSuccess ? (entry.resume ? entry.positionMs : 0) : null,
     }),
   )
   const castable = cast.offered && detail !== undefined && detail !== null && detail.playable
@@ -95,7 +99,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const menuLabel = t('media.movie.menu')
   const actions = useMemo(
     () =>
-      hasDetail
+      hasDetail && !computer
         ? [
             ...(castable
               ? [{ id: 'media-movie-cast', icon: 'cast', label: castLabel, onPress: onCast }]
@@ -103,7 +107,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             { id: 'media-movie-menu', icon: 'more', label: menuLabel, onPress: onMenu },
           ]
         : [],
-    [hasDetail, castable, castLabel, menuLabel, onMenu, onCast],
+    [hasDetail, computer, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
 
@@ -126,6 +130,22 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   ]
     .filter((p) => p !== null)
     .join(' · ')
+  const fromStartButton = (
+    <MediaOutlineButton
+      icon="rotate-ccw"
+      label={t('media.movie.fromStart')}
+      grow={!computer}
+      testID="media-from-start"
+      onPress={() => nav.open(playPath(movieId, 0))}
+    />
+  )
+  const watchlistButton = (grow: boolean): React.JSX.Element => (
+    <MediaWatchlistButton
+      grow={grow}
+      on={detail?.watchlisted === true}
+      onToggle={(next) => void setWatchlisted(movieId, next)}
+    />
+  )
   const hero = urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null)
 
   return (
@@ -168,12 +188,16 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
         <View style={styles.body}>
           {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
-          <View style={styles.ctaRow}>
+          <View style={computer ? styles.ctaRowWide : styles.ctaRow}>
             {detail !== undefined && detail !== null ? (
               detail.playable && saved.isPending ? null : detail.playable ? (
                 <Pressable
                   accessibilityRole="button"
-                  style={[styles.cta, styles.ctaMain, { backgroundColor: colors.primary }]}
+                  style={[
+                    styles.cta,
+                    computer ? styles.ctaMainWide : styles.ctaMain,
+                    { backgroundColor: colors.primary },
+                  ]}
                   onPress={play}
                 >
                   <Icon name="play" size={18} color={colors.primaryForeground} />
@@ -192,29 +216,30 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             {detail === undefined || (detail !== null && saved.isPending) ? (
               <SkeletonBox style={styles.cta} />
             ) : null}
-            {!resumable && watchlistable ? (
-              <MediaWatchlistButton
-                on={detail?.watchlisted === true}
-                onToggle={(next) => void setWatchlisted(movieId, next)}
+            {computer && resumable ? fromStartButton : null}
+            {computer && castable ? (
+              <MediaOutlineButton
+                icon="cast"
+                label={castLabel}
+                testID="media-movie-cast-button"
+                onPress={() => onCast()}
+              />
+            ) : null}
+            {(computer || !resumable) && watchlistable ? watchlistButton(false) : null}
+            {computer && hasDetail ? (
+              <MediaOutlineButton
+                icon="ellipsis"
+                label={menuLabel}
+                iconOnly
+                testID="media-movie-menu-button"
+                onPress={() => onMenu()}
               />
             ) : null}
           </View>
-          {resumable ? (
+          {resumable && !computer ? (
             <View style={styles.ctaRow}>
-              <MediaOutlineButton
-                icon="rotate-ccw"
-                label={t('media.movie.fromStart')}
-                grow
-                testID="media-from-start"
-                onPress={() => nav.open(playPath(movieId, 0))}
-              />
-              {watchlistable ? (
-                <MediaWatchlistButton
-                  grow
-                  on={detail?.watchlisted === true}
-                  onToggle={(next) => void setWatchlisted(movieId, next)}
-                />
-              ) : null}
+              {fromStartButton}
+              {watchlistable ? watchlistButton(true) : null}
             </View>
           ) : null}
           {fraction > 0 && !watched ? (
@@ -282,7 +307,9 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   ctaRow: { flexDirection: 'row', gap: SPACING.md },
+  ctaRowWide: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   ctaMain: { flex: 1 },
+  ctaMainWide: { paddingHorizontal: SPACING['3xl'] },
   ctaText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
   fill: { height: 4 },

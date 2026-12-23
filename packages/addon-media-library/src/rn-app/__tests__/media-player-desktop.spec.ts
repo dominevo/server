@@ -7,7 +7,7 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
+import { CONTROLS_HIDE_MS, MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { Platform, windowSize } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
@@ -138,6 +138,102 @@ describe('the player on a computer', () => {
     press('Escape')
     expect(view.queryByTestId('media-keys-panel')).toBeNull()
     expect(fakeHost.navCalls.some((call) => call.method === 'goBack')).toBe(false)
+  })
+})
+
+describe("keys that are not the player's", () => {
+  it('Space on a focused button presses that button, not play/pause', async () => {
+    const view = await mount()
+    const button = view.getByTestId('media-player-keys')
+    press(' ', button)
+    expect(fakeHost.video?.paused).toBe(false)
+    // any other key still reaches the player from there
+    press('m', button)
+    expect(fakeHost.video?.muted).toBe(true)
+  })
+
+  it("no key fires under a dialog that is not one of the player's own sheets", async () => {
+    await mount()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    try {
+      press(' ')
+      press('Escape')
+      expect(fakeHost.video?.paused).toBe(false)
+      expect(fakeHost.navCalls.some((call) => call.method === 'goBack')).toBe(false)
+    } finally {
+      dialog.remove()
+    }
+  })
+
+  it('on the "cannot play" screen only Esc acts: it leaves', async () => {
+    const view = mountScreen(createElement(MediaPlayerScreen, { itemId: 'e1' }), {
+      ...HUB,
+      'mediaLibrary.getItem': { ...EPISODE, file: { ...EPISODE.file, container: 'avi' } },
+    })
+    await view.findByTestId('media-cannot-try')
+    press('s')
+    press('?', document, true)
+    expect(view.queryByTestId('media-subtitle-style-sheet')).toBeNull()
+    expect(view.queryByTestId('media-keys-panel')).toBeNull()
+    press('Escape')
+    expect(fakeHost.navCalls.at(-1)?.method).toBe('goBack')
+  })
+})
+
+describe('the controls on a computer', () => {
+  it('have a seek thumb at rest and fade bands instead of a flat dim', async () => {
+    const view = await mount()
+    act(() => fakeHost.video?.onLoad?.({ duration: 6000, audioTracks: [], textTracks: [] }))
+    expect(view.getByTestId('media-seek-thumb')).toBeTruthy()
+    expect(view.getAllByTestId('media-player-fade').length).toBe(2)
+  })
+
+  it('come back and stay while the pointer moves, then fade', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      const view = await mount()
+      const wait = (ms: number): void =>
+        act(() => {
+          vi.advanceTimersByTime(ms)
+        })
+      const move = (): void => {
+        act(() => {
+          fireEvent.pointerMove(document, { pointerType: 'mouse' })
+        })
+      }
+      wait(CONTROLS_HIDE_MS - 500)
+      move()
+      wait(CONTROLS_HIDE_MS - 500)
+      expect(view.queryByTestId('media-player-overlay')).not.toBeNull()
+      wait(1000)
+      expect(view.queryByTestId('media-player-overlay')).toBeNull()
+      move()
+      expect(view.queryByTestId('media-player-overlay')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a wide browser window that is touched, not pointed at (a tablet)', () => {
+  const realMatchMedia = window.matchMedia
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: realMatchMedia })
+  })
+
+  it('keeps the touch player: no keyboard, no volume slider, the lock', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({ matches: false, media: query }),
+    })
+    const view = await mount()
+    press(' ')
+    expect(fakeHost.video?.paused).toBe(false)
+    expect(view.queryByTestId('media-player-volume')).toBeNull()
+    expect(view.getByTestId('media-player-lock')).toBeTruthy()
+    expect(view.queryByTestId('media-player-fade')).toBeNull()
   })
 })
 

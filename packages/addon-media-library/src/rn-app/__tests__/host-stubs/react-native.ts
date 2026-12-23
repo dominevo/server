@@ -3,6 +3,7 @@
  * stand-ins for the components so a screen can be mounted under jsdom (the host provides the real one).
  */
 import { createElement, type ReactNode } from 'react'
+import { fakeHost, type PanConfig } from './fake-host.js'
 
 export const Platform = { OS: 'ios' as string }
 
@@ -12,6 +13,8 @@ interface BoxProps {
   readonly accessibilityLabel?: string
   readonly accessibilityRole?: string
   readonly contentContainerStyle?: unknown
+  readonly onTouchStart?: () => void
+  readonly onTouchMove?: () => void
 }
 
 function box(tag: string) {
@@ -22,6 +25,8 @@ function box(tag: string) {
         'data-testid': p.testID,
         'aria-label': p.accessibilityLabel,
         role: p.accessibilityRole,
+        onTouchStart: p.onTouchStart,
+        onTouchMove: p.onTouchMove,
       },
       p.children,
     )
@@ -136,8 +141,12 @@ export const AppState = {
   currentState: 'active',
   addEventListener: (): { remove: () => void } => ({ remove: () => undefined }),
 }
+/** The stand-in runs no gesture: it keeps what the screen asked for, so a spec can play one. */
 export const PanResponder = {
-  create: (): { panHandlers: Record<string, never> } => ({ panHandlers: {} }),
+  create: (config: PanConfig = {}): { panHandlers: Record<string, never> } => {
+    fakeHost.panResponders.push(config)
+    return { panHandlers: {} }
+  },
 }
 
 /** Records what a spec asked the platform to open. */

@@ -150,8 +150,20 @@ capability and holds no state of its own:
   of the sheet; `busy` asks before `takeOver`; the other refusals are a sentence under the list.
 - **The remote** (`/cast/<sessionId>`, `MediaCastRemoteScreen`) follows `get` and sends
   `control` and `stop`. "Next episode" is a `start` of the next item with `takeOver`.
-  "Continue here" is `stop` followed by the local player at the position `stop` returned.
+  "Continue here" is `stop` followed by the local player at the position `stop` returned; when
+  `stop` returns no position the last one the session reported is used, and when that is unknown
+  too the player opens without a position and resumes from the saved progress.
 - **"Playing on <TV>"** is a bar at the foot of every Media screen while `list` holds a
   session that has not ended (`MediaCastBar`); a title's own page shows a banner in its place.
+  Both concern only the signed-in person's sessions (`activeSession`, by `auth.me`): `list`
+  shows an administrator everyone's sessions, and another person's session is a busy TV in the
+  sheet, with the replace question, never a remote. While the signed-in person is not known,
+  no session is treated as theirs.
+- **The start position is never a guess.** A `start` carries the player's position once the
+  picture reported a duration; before that, the position the player was asked to open at or
+  the saved progress. While the saved progress has not answered the sheet says so and keeps
+  the start button off, because `positionMs` is required and a `0` would overwrite the progress.
+- **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
+  the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none
   to ask "can this TV play this item" ahead of `start`; the app offers neither.

@@ -22,6 +22,7 @@ import {
   castRefusalKey,
   castTargetsView,
   isFileRefusal,
+  ownSessionOn,
   targetStatus,
   type CastSession,
   type CastStart,
@@ -30,7 +31,7 @@ import {
 } from './media-cast.js'
 import { formatClock } from './media-progress.js'
 import { RADIUS, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
-import { useCastActions, useCastTargets } from './use-media-cast.js'
+import { useCastActions, useCastSessions, useCastTargets, useMyUserId } from './use-media-cast.js'
 import { useMediaT } from './use-media-t.js'
 
 const TILE = 44
@@ -40,11 +41,11 @@ const SKELETON_ROWS = [0, 1] as const
 /** Narrower than this, the footer's two buttons are stacked so the TV's name is not cut. */
 const STACK_FOOTER_BELOW = 480
 
-/** What is asked to play, and from where. */
+/** What is asked to play, and from where. `positionMs: null` = where to start is not known yet. */
 export interface CastRequest {
   readonly itemId: string
   readonly title: string
-  readonly positionMs: number
+  readonly positionMs: number | null
 }
 
 export interface MediaCastSheetProps {
@@ -53,7 +54,7 @@ export interface MediaCastSheetProps {
   readonly onClose: () => void
   /** The TV took it: the caller opens the remote. */
   readonly onStarted: (session: CastSession) => void
-  /** A TV in the list is already playing for this person: the caller opens its remote. */
+  /** A TV in the list already plays this title for this person: the caller opens its remote. */
   readonly onOpenRemote: (sessionId: string) => void
 }
 
@@ -83,6 +84,7 @@ function TargetRow({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const pickable = status === 'free' || status === 'busy'
+  const dim = pickable ? null : styles.dim
   return (
     <Pressable
       accessibilityRole="button"
@@ -97,19 +99,22 @@ function TargetRow({
           borderColor: selected ? colors.primary : colors.border,
           backgroundColor: selected ? withAlpha(colors.primary, SELECTED_TINT) : colors.surface,
         },
-        pickable ? null : styles.dim,
       ]}
     >
-      <View style={[styles.tile, { backgroundColor: colors.background }]}>
+      <View style={[styles.tile, { backgroundColor: colors.background }, dim]}>
         <Icon name="tv" size={22} color={selected ? colors.primary : colors.foregroundMuted} />
       </View>
       <View style={styles.rowText}>
-        <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
-          {target.name}
-        </Text>
+        {/* The state sits beside the name and drops under it when the row is narrow, so it never
+            squeezes the sentence; it keeps its full colour on a TV that cannot be picked. */}
+        <View style={styles.nameLine}>
+          <Text style={[styles.name, { color: colors.foreground }, dim]} numberOfLines={1}>
+            {target.name}
+          </Text>
+          <StatusPill status={PILL[status]} label={t(`media.cast.status.${status}`)} size="sm" />
+        </View>
         <Text style={[styles.detail, { color: colors.foregroundMuted }]}>{detail}</Text>
       </View>
-      <StatusPill status={PILL[status]} label={t(`media.cast.status.${status}`)} size="sm" />
     </Pressable>
   )
 }
@@ -128,6 +133,9 @@ export function MediaCastSheet({
   const open = request !== null
   const targets = useCastTargets(open)
   const actions = useCastActions()
+  // Whose playback a busy TV runs: asked only while the sheet is open.
+  const sessions = useCastSessions(open)
+  const me = useMyUserId()
   const [selected, setSelected] = useState<number | null>(null)
   const [refused, setRefused] = useState<ReadonlyMap<number, string>>(new Map())
   const [problem, setProblem] = useState<string | null>(null)
@@ -138,10 +146,24 @@ export function MediaCastSheet({
     setRefused(new Map())
     setProblem(null)
   }, [itemId])
+  // a sheet opened again does not repeat what went wrong the last time
+  useEffect(() => {
+    if (open) setProblem(null)
+  }, [open])
 
   const view = castTargetsView(targets)
   const list = view.kind === 'list' ? view.targets : []
   const statusOf = (target: CastTarget): CastTargetStatus => targetStatus(target, refused)
+  // Only this person's own playback is "mine"; an administrator sees everyone's in the list.
+  const mineOn = (target: CastTarget): CastSession | null => ownSessionOn(target, sessions.data, me)
+  // The remote of a TV is offered only where it already plays THIS title for this person.
+  const remoteOn = (target: CastTarget): string | null => {
+    const mine = mineOn(target)
+    return mine !== null && request !== null && mine.itemId === request.itemId
+      ? mine.sessionId
+      : null
+  }
+  const startAt = request?.positionMs ?? null
   const pickable = list.filter((target) => {
     const status = statusOf(target)
     return status === 'free' || status === 'busy'
@@ -156,20 +178,20 @@ export function MediaCastSheet({
     if (status === 'cannot') return t(castRefusalKey(refused.get(target.deviceId) ?? ''))
     if (status === 'unreachable') return t('media.cast.row.unreachable')
     if (status === 'busy')
-      return t(target.sessionId !== null ? 'media.cast.row.mine' : 'media.cast.row.busy')
-    return request !== null && request.positionMs > 0
+      return t(mineOn(target) !== null ? 'media.cast.row.mine' : 'media.cast.row.busy')
+    return request !== null && request.positionMs !== null && request.positionMs > 0
       ? t('media.cast.row.freeAt', { time: formatClock(request.positionMs) })
       : t('media.cast.row.free')
   }
 
   const startOn = async (target: CastTarget, takeOver: boolean): Promise<void> => {
-    if (request === null) return
+    if (request === null || startAt === null) return
     setProblem(null)
     const answer = await actions
       .start({
         itemId: request.itemId,
         deviceId: target.deviceId,
-        positionMs: request.positionMs,
+        positionMs: startAt,
         ...(takeOver ? { takeOver: true } : {}),
       })
       .catch((): CastStart => ({ ok: false, reason: 'unanswered' }))
@@ -197,9 +219,10 @@ export function MediaCastSheet({
     if (yes) await startOn(target, true)
   }
   const onPlay = (): void => {
-    if (chosen === undefined) return
-    if (chosen.sessionId !== null) {
-      onOpenRemote(chosen.sessionId)
+    if (chosen === undefined || actions.starting) return
+    const remote = remoteOn(chosen)
+    if (remote !== null) {
+      onOpenRemote(remote)
       return
     }
     void (statusOf(chosen) === 'busy' ? replaceOn(chosen) : startOn(chosen, false))
@@ -279,6 +302,14 @@ export function MediaCastSheet({
             {problem}
           </Text>
         ) : null}
+        {open && startAt === null && view.kind === 'list' ? (
+          <Text
+            style={[styles.message, { color: colors.foregroundMuted }]}
+            testID="media-cast-position-unknown"
+          >
+            {t('media.cast.positionUnknown')}
+          </Text>
+        ) : null}
         {view.kind === 'list' ? (
           <View style={styles.info}>
             <Icon name="info" size={16} color={colors.foregroundMuted} />
@@ -293,12 +324,16 @@ export function MediaCastSheet({
         <MediaPrimaryButton
           icon="cast"
           grow={!stacked}
-          disabled={chosen === undefined || actions.starting}
+          disabled={
+            chosen === undefined ||
+            actions.starting ||
+            (startAt === null && remoteOn(chosen) === null)
+          }
           testID="media-cast-start"
           label={
             chosen === undefined
               ? t('media.cast.pick')
-              : chosen.sessionId !== null
+              : remoteOn(chosen) !== null
                 ? t('media.cast.openRemote')
                 : t('media.cast.playOnTv', { name: chosen.name })
           }
@@ -338,7 +373,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowText: { flex: 1, gap: SPACING.xs },
-  name: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
+  nameLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: SPACING.md,
+    rowGap: SPACING.xs,
+  },
+  name: { flexShrink: 1, fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   detail: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 18 },
   message: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
   skeleton: { height: 68, borderRadius: RADIUS.lg },

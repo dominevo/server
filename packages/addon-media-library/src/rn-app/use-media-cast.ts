@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { useCapClient } from '@dominevo/viewer-kit'
 import {
   activeSession,
+  parseUserId,
   parseCastSession,
   parseCastSessions,
   parseCastStart,
@@ -25,12 +26,17 @@ export const CAST_METHODS = ['listTargets', 'start', 'get', 'list', 'control', '
 export const CAST_KEY = ['plugin', 'media', 'cast'] as const
 
 /** The TV list is re-read this often while its sheet is open. */
-const TARGETS_REFRESH_MS = 5_000
+export const TARGETS_REFRESH_MS = 5_000
 /** A running playback is re-read this often; with none, the list is checked now and then. */
-const SESSION_REFRESH_MS = 2_000
-const SESSIONS_ACTIVE_REFRESH_MS = 3_000
-const SESSIONS_IDLE_REFRESH_MS = 30_000
+export const SESSION_REFRESH_MS = 2_000
+export const SESSIONS_ACTIVE_REFRESH_MS = 3_000
+export const SESSIONS_IDLE_REFRESH_MS = 30_000
 const CAST_DEADLINE_MS = 12_000
+
+/** The TV list is re-read only while its sheet is open. */
+export function targetsRefreshMs(watching: boolean): number | false {
+  return watching ? TARGETS_REFRESH_MS : false
+}
 
 /** The TVs this hub can play on. `data === null`: the hub has no such service. */
 export function useCastTargets(watching: boolean): UseQueryResult<readonly CastTarget[] | null> {
@@ -38,7 +44,7 @@ export function useCastTargets(watching: boolean): UseQueryResult<readonly CastT
   return useQuery({
     queryKey: [...CAST_KEY, 'targets'],
     staleTime: 0,
-    refetchInterval: watching ? TARGETS_REFRESH_MS : false,
+    refetchInterval: targetsRefreshMs(watching),
     queryFn: async () =>
       parseCastTargets(
         await client.query(CAST_CAP, 'listTargets', {}, { deadlineMs: CAST_DEADLINE_MS }),
@@ -46,24 +52,71 @@ export function useCastTargets(watching: boolean): UseQueryResult<readonly CastT
   })
 }
 
-/** This person's playbacks on TVs. `data === null`: the hub has no such service. */
-export function useCastSessions(): UseQueryResult<readonly CastSession[] | null> {
+/**
+ * Who is signed in, asked of the hub once; `null` until it answers (and when it does not say). The
+ * hub lists an administrator everyone's playbacks: this is what tells mine apart.
+ */
+export function useMyUserId(): string | null {
   const client = useCapClient()
+  const me = useQuery({
+    queryKey: [...CAST_KEY, 'me'],
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async () => parseUserId(await client.query('auth', 'me')),
+  })
+  return me.data ?? null
+}
+
+/** What the list of playbacks is re-read on. */
+export interface SessionsRefreshInput {
+  /** The page showing it is the one in front. */
+  readonly watching: boolean
+  /** `undefined`: not answered yet; `null`: the hub has no such service. */
+  readonly data: readonly CastSession[] | null | undefined
+  readonly userId: string | null
+}
+
+/**
+ * How often the list of playbacks is re-read: quickly while one of mine runs, now and then with
+ * none, and not at all under another page or once the hub answered that it has no such service.
+ */
+export function sessionsRefreshMs(input: SessionsRefreshInput): number | false {
+  if (!input.watching || input.data === null) return false
+  return activeSession(input.data, input.userId) === null
+    ? SESSIONS_IDLE_REFRESH_MS
+    : SESSIONS_ACTIVE_REFRESH_MS
+}
+
+/**
+ * How often one playback is re-read: while it runs, and until the first answer. An ended one, and
+ * one the hub no longer knows (`null`), are final.
+ */
+export function sessionRefreshMs(data: CastSession | null | undefined): number | false {
+  if (data === null || data?.state === 'ended') return false
+  return SESSION_REFRESH_MS
+}
+
+/**
+ * The playbacks on TVs the hub lists for this person (an administrator: everyone's).
+ * `data === null`: the hub has no such service. `watching` is false under another page.
+ */
+export function useCastSessions(watching = true): UseQueryResult<readonly CastSession[] | null> {
+  const client = useCapClient()
+  const userId = useMyUserId()
   return useQuery({
     queryKey: [...CAST_KEY, 'sessions'],
+    // not watching: nothing is asked; what another screen already learned is still shown
+    enabled: watching,
     staleTime: 0,
-    refetchInterval: (query) =>
-      activeSession(query.state.data) === null
-        ? SESSIONS_IDLE_REFRESH_MS
-        : SESSIONS_ACTIVE_REFRESH_MS,
+    refetchInterval: (query) => sessionsRefreshMs({ watching, data: query.state.data, userId }),
     queryFn: async () =>
       parseCastSessions(await client.query(CAST_CAP, 'list', {}, { deadlineMs: CAST_DEADLINE_MS })),
   })
 }
 
-/** The playback now on a TV, or `null` (none, not known yet, or no such service). */
-export function useActiveCast(): CastSession | null {
-  return activeSession(useCastSessions().data)
+/** THIS person's playback now on a TV, or `null` (none, not known yet, or no such service). */
+export function useActiveCast(watching = true): CastSession | null {
+  const userId = useMyUserId()
+  return activeSession(useCastSessions(watching).data, userId)
 }
 
 /** One playback, followed while it runs. `data === null`: the hub no longer knows it. */
@@ -72,7 +125,7 @@ export function useCastSession(sessionId: string): UseQueryResult<CastSession | 
   return useQuery({
     queryKey: [...CAST_KEY, 'session', sessionId],
     staleTime: 0,
-    refetchInterval: (query) => (query.state.data?.state === 'ended' ? false : SESSION_REFRESH_MS),
+    refetchInterval: (query) => sessionRefreshMs(query.state.data),
     queryFn: async () =>
       parseCastSession(
         await client.query(CAST_CAP, 'get', { sessionId }, { deadlineMs: CAST_DEADLINE_MS }),

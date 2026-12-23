@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   deviceKind,
+  FORMAT_NAMES,
+  isComputer,
   judgePlayability,
   otherPlatformsThatPlay,
   resolutionLabel,
@@ -70,6 +72,35 @@ describe('judgePlayability — what this device does with the probed file', () =
   })
 })
 
+describe('the format tables — only names the home server really reports', () => {
+  it('names a container the way the probe does: mkv, mp4, avi, ts, or the raw name', () => {
+    // the probe folds matroska and webm into mkv, mov and m4v into mp4, mpegts into ts
+    for (const dead of ['webm', 'mov', 'm4v', 'mpegts', 'wmv', 'matroska']) {
+      expect(FORMAT_NAMES.containers).not.toContain(dead)
+    }
+  })
+  it('a transport stream and an old MPEG-4 picture are tried, never refused up front', () => {
+    const ts = file('ts', H264_AAC_MP4.streams)
+    const xvid = file('mp4', [
+      stream({ kind: 'video', codec: 'mpeg4' }),
+      stream({ kind: 'audio', codec: 'aac' }),
+    ])
+    for (const platform of ['ios', 'android', 'web']) {
+      expect(judgePlayability(ts, platform).verdict).not.toBe('cannot')
+      expect(judgePlayability(xvid, platform).verdict).not.toBe('cannot')
+    }
+  })
+  it('an Android device is refused only what no Android player opens', () => {
+    const avi = file('avi', H264_AAC_MP4.streams)
+    const dts = file('mkv', [
+      stream({ kind: 'video', codec: 'h264' }),
+      stream({ kind: 'audio', codec: 'dts' }),
+    ])
+    expect(judgePlayability(avi, 'android')).toEqual({ verdict: 'unsure', part: 'container' })
+    expect(judgePlayability(dts, 'android')).toEqual({ verdict: 'unsure', part: 'audio' })
+  })
+})
+
 describe('otherPlatformsThatPlay — the actions that do work', () => {
   it('lists the other kinds of device KNOWN to play the file, never this one nor a "depends"', () => {
     const mkv = file('mkv', H264_AAC_MP4.streams)
@@ -91,6 +122,14 @@ describe('deviceKind — the word the message uses for this device', () => {
   it('a browser is a computer unless it is phone-narrow', () => {
     expect(deviceKind('web', 900)).toBe('computer')
     expect(deviceKind('web', 390)).toBe('phone')
+  })
+  it('a wide browser driven by touch is a tablet, not a computer', () => {
+    expect(deviceKind('web', 1180, false)).toBe('tablet')
+    expect(deviceKind('web', 390, false)).toBe('phone')
+    expect(isComputer('web', 1180, false)).toBe(false)
+    expect(isComputer('web', 1180, true)).toBe(true)
+    expect(isComputer('web', 600, true)).toBe(false)
+    expect(isComputer('ios', 1180, true)).toBe(false)
   })
 })
 

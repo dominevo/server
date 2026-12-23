@@ -133,8 +133,11 @@ export function targetStatus(
 ): CastTargetStatus {
   if (refused.has(target.deviceId)) return 'cannot'
   if (target.state === 'unknown' || target.state === 'off') return 'unreachable'
-  return target.busy ? 'busy' : 'free'
+  // A TV in the middle of something is busy whoever started it (another app, another person).
+  return target.busy || IN_USE_STATES.has(target.state) ? 'busy' : 'free'
 }
+
+const IN_USE_STATES: ReadonlySet<CastTarget['state']> = new Set(['playing', 'paused', 'buffering'])
 
 /** The part of a query result the view reads. */
 export interface CastTargetsQuery {
@@ -208,16 +211,43 @@ export function castEndKey(reason: CastSession['endedReason']): string {
   return reason === null ? 'media.cast.ended.stopped' : END_KEYS[reason]
 }
 
-/** The newest playback of this person that has not ended, or `null`. */
+/** Who is signed in, from the hub's answer about the caller; `null` when it did not say. */
+export function parseUserId(raw: unknown): string | null {
+  if (!isWire(raw)) return null
+  const id = str(raw.id)
+  return id === null || id === '' ? null : id
+}
+
+/**
+ * The newest playback of THIS person that has not ended, or `null`. The hub lists an administrator
+ * everyone's playbacks, so each is matched on its owner; while who is signed in is not known
+ * (`userId === null`), nothing is taken for mine.
+ */
 export function activeSession(
   sessions: readonly CastSession[] | null | undefined,
+  userId: string | null,
 ): CastSession | null {
+  if (userId === null || userId === '') return null
   let newest: CastSession | null = null
   for (const s of sessions ?? []) {
-    if (s.state === 'ended') continue
+    if (s.state === 'ended' || s.userId !== userId) continue
     if (newest === null || s.startedAt > newest.startedAt) newest = s
   }
   return newest
+}
+
+/** This person's live playback on that TV, or `null` (free, someone else's, or not known). */
+export function ownSessionOn(
+  target: CastTarget,
+  sessions: readonly CastSession[] | null | undefined,
+  userId: string | null,
+): CastSession | null {
+  if (userId === null || userId === '') return null
+  return (
+    (sessions ?? []).find(
+      (s) => s.deviceId === target.deviceId && s.state !== 'ended' && s.userId === userId,
+    ) ?? null
+  )
 }
 
 /** What the remote offers for a session. */

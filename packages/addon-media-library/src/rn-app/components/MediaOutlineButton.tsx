@@ -16,6 +16,8 @@ export interface MediaOutlineButtonProps {
   readonly tone?: 'neutral' | 'danger'
   /** Take the row's free width. */
   readonly grow?: boolean
+  /** Draw the glyph alone (a "more" menu); the label is still what a screen reader says. */
+  readonly iconOnly?: boolean
   readonly testID?: string
 }
 
@@ -26,6 +28,7 @@ export function MediaOutlineButton({
   active = false,
   tone = 'neutral',
   grow = false,
+  iconOnly = false,
   testID,
 }: MediaOutlineButtonProps): React.JSX.Element {
   const { colors } = useKitTheme()
@@ -44,9 +47,11 @@ export function MediaOutlineButton({
       }}
     >
       <Icon name={icon} size={18} color={ink} />
-      <Text style={[styles.text, { color: ink }]} numberOfLines={1}>
-        {label}
-      </Text>
+      {iconOnly ? null : (
+        <Text style={[styles.text, { color: ink }]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   )
 }

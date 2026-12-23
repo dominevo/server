@@ -26,8 +26,10 @@ export interface PlayerKeyInput {
   readonly modified: boolean
   /** The focus is in a text field. */
   readonly typing: boolean
-  /** The focus is inside a dialog or a sheet. */
+  /** The focus is inside a dialog or a sheet, or one is open over the player. */
   readonly inDialog: boolean
+  /** The focus is on a button or a link: Space is that control's own press. */
+  readonly onControl: boolean
 }
 
 export interface PlayerKeyContext {
@@ -43,6 +45,8 @@ export function playerKeyAction(
 ): PlayerKeyAction | null {
   if (input.typing || input.inDialog || input.modified) return null
   if (context.sheetOpen || context.locked) return null
+  // Taking Space here as well would act twice: the focused control is pressed by it anyway.
+  if (input.onControl && input.key === ' ') return null
   switch (input.key.length === 1 ? input.key.toLowerCase() : input.key) {
     case ' ':
       return { kind: 'toggle' }
@@ -81,6 +85,24 @@ const TYPING_TAGS: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA', 'SELECT']
 export function isTypingTarget(target: KeyTarget | null): boolean {
   if (target === null) return false
   return target.isContentEditable || TYPING_TAGS.has(target.tagName.toUpperCase())
+}
+
+/** The part of a focused element the control test reads. */
+export interface ControlTarget {
+  readonly tagName: string
+  readonly role: string | null
+}
+
+const CONTROL_TAGS: ReadonlySet<string> = new Set(['BUTTON', 'A', 'SUMMARY'])
+const CONTROL_ROLES: ReadonlySet<string> = new Set(['button', 'link', 'switch', 'menuitem', 'tab'])
+
+/** Whether the focused element is a control Space presses. */
+export function isControlTarget(target: ControlTarget | null): boolean {
+  if (target === null) return false
+  return (
+    CONTROL_TAGS.has(target.tagName.toUpperCase()) ||
+    (target.role !== null && CONTROL_ROLES.has(target.role))
+  )
 }
 
 /** The level after one step, kept inside 0..1 and free of float drift. */

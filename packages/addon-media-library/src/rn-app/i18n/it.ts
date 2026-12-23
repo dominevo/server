@@ -202,6 +202,7 @@ export const IT: MediaCatalog = {
       'Il motivo probabile: il video è in un formato che {{device}} non sa leggere.',
     'media.cannot.likely.audio':
       "Il motivo probabile: l'audio è in un formato che {{device}} non sa riprodurre.",
+    'media.cannot.tryAnyway': 'Prova comunque',
     'media.cannot.also.ios': 'Si vede da iPhone e iPad.',
     'media.cannot.also.android': 'Si vede da telefoni e tablet Android.',
     'media.cannot.also.web': 'Si vede dal browser di un computer.',
@@ -235,6 +236,7 @@ export const IT: MediaCatalog = {
     'media.cast.row.freeAt': 'Pronta. Parte da {{time}}.',
     'media.cast.row.busy': 'Sta riproducendo altro.',
     'media.cast.row.mine': 'Sta riproducendo per te.',
+    'media.cast.positionUnknown': 'Il punto da cui partire non è ancora noto. Un momento.',
     'media.cast.row.unreachable': 'È spenta o non è collegata alla rete di casa.',
     'media.cast.info':
       "La riproduzione la porta avanti il server di casa: puoi chiudere l'app o usare questo dispositivo per altro.",
