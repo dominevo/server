@@ -5805,7 +5805,9 @@ The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GE
 The plane is `review-plane.ts`, served with the other device-credential planes at access level `viewer`;
 the caller must own the delivery (`dlv_` lookup) and still be allowed to be told about the camera
 (`review-access.ts`; a failed read is a 503, never a 403). Refusals: 401 no caller, 404 unknown /
-expired, 403 `no-access`, 409 `camera-gone` / `camera-disabled`, 503 `unavailable`.
+expired (a set past its `expiresAt` is expired for every reader, before the hourly sweep), 409
+`camera-gone` (a removed camera has no ownership to judge), 403 `no-access`, 409 `camera-disabled`
+(access is judged first), 503 `unavailable`.
 
 One function answers: `answerBox` (`review-answers.ts`), under the set's commit lock. Answers are
 `correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
@@ -5815,3 +5817,6 @@ The verdict BUTTON of the same notification goes through it too (`answerForGrant
 On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
 never pre-confirmed. A push keeps `review` through every shrink step but the last, and the verdict
 buttons carry `verdict: true`.
+In a group send the app members get the rule's own media (resolved once per row, no button minted for
+it) and the index registers the codes of the notification that was sent; `review` reaches only a member
+the hub registered a delivery for.
