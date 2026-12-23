@@ -152,6 +152,7 @@ import {
   nodePin,
   nodeRemovalHookCapability,
   notificationOwnHistoryCapability,
+  notificationSendCapability,
   notificationRulesCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
@@ -6459,6 +6460,7 @@ export default class PipelineAnalyticsAddon
       emitPlateGalleryChanged: (payload) => this.emitPlateGalleryChanged(payload),
     })
 
+    const notificationSendProvider = this.notificationCenter?.buildSendProvider() ?? null
     return [
       {
         capability: pipelineAnalyticsCapability,
@@ -6496,6 +6498,10 @@ export default class PipelineAnalyticsAddon
               provider: this.notificationCenter.buildOwnHistoryProvider(),
             },
           ]
+        : []),
+      // The door an installed addon raises its own notification through (planning#1504).
+      ...(notificationSendProvider !== null
+        ? [{ capability: notificationSendCapability, provider: notificationSendProvider }]
         : []),
       // How many bytes THIS addon holds on each storage location (D388). The
       // orchestrator stamps the merged figure on `listLocations` so every

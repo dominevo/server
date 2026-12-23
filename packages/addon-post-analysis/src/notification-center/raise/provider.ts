@@ -1,0 +1,395 @@
+/**
+ * The `notification-send` provider (planning#1504): the door an installed addon raises its own
+ * notification through, and cancels it.
+ *
+ * WHO raises is the transport's `callerAddonId` stamp, read off the input and never trusted from
+ * a field the caller wrote. Everything a raise needs is decided here, before a row exists: the
+ * window it may leave in, its words in the hub's language, its open target, its media and its
+ * recipients. A question the hub could not answer (the target catalogue, a media row, the stored
+ * rows the limits are seeded from) is `failed`, which the caller raises again; it is never turned
+ * into a refusal, and never into a send.
+ */
+import type {
+  Alert,
+  ArtifactRow,
+  INotificationSendProvider,
+  IScopedLogger,
+  NotificationCancelInput,
+  NotificationCancelOutput,
+  NotificationRaiseInput,
+  NotificationRaiseOutput,
+  NotificationRaiseRefusedReason,
+  NotificationRaiseResult,
+} from '@dominevo/types'
+import { decideOpenTarget, errMsg } from '@dominevo/types'
+import type { NcTargetRef } from '../dispatcher.js'
+import type { NcOutbox, NcOutboxPayload } from '../outbox.js'
+import type { NcRaiseAddonState } from './addon-state.js'
+import { NcRaiseLimits, RAISE_DAY_MS, type NcRaiseLimitVerdict } from './limits.js'
+import {
+  RAISE_DEFAULT_LIFETIME_MS,
+  raiseRowInput,
+  raiseRuleId,
+  raisedOpenInput,
+  type NcOutboxRaise,
+} from './raise-row.js'
+import {
+  raisedMediaReadableBy,
+  resolveRaiseRecipient,
+  type NcRaiseCatalogue,
+} from './recipients.js'
+
+/** A raise may be held at most this long (`notBefore`): the outbox reloads only recent rows. */
+export const RAISE_MAX_HOLD_MS = 24 * 3_600_000
+/** The priority of a raise that names none. */
+export const RAISE_DEFAULT_PRIORITY = 3
+/** The alert category of an addon over its allowance. */
+export const RAISE_LIMIT_ALERT_CATEGORY = 'notification-send-limit'
+
+export type NcRaiseOutboxPort = Pick<
+  NcOutbox,
+  'raiseRow' | 'cancelRaised' | 'raisedSince' | 'raisedPendingCount'
+>
+
+export interface NcRaiseProviderDeps {
+  readonly logger: IScopedLogger
+  readonly outbox: NcRaiseOutboxPort
+  /** The targets as the centre reads them now, with the holders that did not answer. */
+  readonly catalogue: () => Promise<NcRaiseCatalogue>
+  /** The hub's language: which entry of `translations` is frozen on the row. */
+  readonly language: () => string
+  /** The row of one hub artifact, `null` for an id the store does not hold. */
+  readonly describeArtifact: (artifactId: string) => Promise<ArtifactRow | null>
+  readonly addonState: NcRaiseAddonState
+  readonly limits?: NcRaiseLimits
+  /** Tell the administrators an addon went over its allowance. Absent = the log line only. */
+  readonly alert?: (alert: Alert) => Promise<void>
+  readonly now?: () => number
+}
+
+/** One media file of a raise, as the store described it. */
+interface RaisedMedia {
+  readonly artifact: NonNullable<NcOutboxPayload['artifacts']>[number]
+  readonly row: ArtifactRow
+}
+
+/** A verdict that answers every recipient of the call alike. */
+type RaiseWholeVerdict =
+  | { readonly status: 'refused'; readonly reason: NotificationRaiseRefusedReason }
+  | { readonly status: 'failed'; readonly error: string }
+
+/** Everything of a raise that is the same for each of its recipients. */
+interface RaisePlan {
+  readonly raise: NcOutboxRaise
+  readonly sourceName: string
+  readonly priority: number
+  readonly notBefore?: number
+  readonly media: readonly RaisedMedia[]
+  readonly catalogue: NcRaiseCatalogue
+}
+
+interface RaiseEndedWhole {
+  readonly ok: false
+  readonly verdict: RaiseWholeVerdict
+}
+
+type RaisePlanned = { readonly ok: true; readonly plan: RaisePlan } | RaiseEndedWhole
+
+type RaiseMediaDescribed =
+  | { readonly ok: true; readonly media: readonly RaisedMedia[] }
+  | RaiseEndedWhole
+
+/** The transport's stamp on a call, or null when the call carries none. */
+function stampOf(input: object): string | null {
+  const raw: unknown = Reflect.get(input, 'callerAddonId')
+  return typeof raw === 'string' && raw.length > 0 ? raw : null
+}
+
+function refusedWhole(reason: NotificationRaiseRefusedReason): RaiseEndedWhole {
+  return { ok: false, verdict: { status: 'refused', reason } }
+}
+
+function failedWhole(error: string): RaiseEndedWhole {
+  return { ok: false, verdict: { status: 'failed', error } }
+}
+
+/** The title and body in the hub's language when the addon gave them, else its own. */
+export function raisedWords(
+  input: Pick<NotificationRaiseInput, 'title' | 'body' | 'translations'>,
+  language: string,
+): Pick<NcOutboxRaise, 'title' | 'body'> {
+  const wanted = language.toLowerCase()
+  const entries = Object.entries(input.translations ?? {})
+  const match =
+    entries.find(([locale]) => locale.toLowerCase() === wanted) ??
+    entries.find(([locale]) => locale.toLowerCase().split(/[-_]/)[0] === wanted)
+  return match === undefined
+    ? { title: input.title, body: input.body }
+    : { title: match[1].title, body: match[1].body }
+}
+
+function mediaName(mediaType: string, index: number, mime: string): string {
+  const extension = mime.split('/')[1]?.split(/[+;]/)[0] ?? 'bin'
+  return `${mediaType}-${index + 1}.${extension}`
+}
+
+export class NcRaiseProvider {
+  private readonly now: () => number
+  private readonly limits: NcRaiseLimits
+
+  constructor(private readonly deps: NcRaiseProviderDeps) {
+    this.now = deps.now ?? Date.now
+    this.limits = deps.limits ?? new NcRaiseLimits()
+  }
+
+  provider(): INotificationSendProvider {
+    return {
+      raise: (input) => this.raise(input),
+      cancel: (input) => this.cancel(input),
+    }
+  }
+
+  async raise(input: NotificationRaiseInput): Promise<NotificationRaiseOutput> {
+    const caller = stampOf(input)
+    if (caller === null) {
+      this.deps.logger.warn('raise refused: the call carries no addon stamp', {
+        meta: { occurrenceKey: input.occurrenceKey, recipients: input.recipients.length },
+      })
+      return this.answerAll(input, { status: 'refused', reason: 'caller-required' })
+    }
+    const planned = await this.plan(caller, input)
+    if (!planned.ok) {
+      this.deps.logger.warn('raise not queued', {
+        meta: { addonId: caller, occurrenceKey: input.occurrenceKey, ...planned.verdict },
+      })
+      return this.answerAll(input, planned.verdict)
+    }
+    const results: NotificationRaiseResult[] = []
+    for (const [recipient, named] of input.recipients.entries()) {
+      const resolved = resolveRaiseRecipient(named, planned.plan.catalogue)
+      if (resolved.kind !== 'targets') {
+        const targetId = resolved.targetId === undefined ? {} : { targetId: resolved.targetId }
+        results.push(
+          resolved.kind === 'refused'
+            ? { recipient, ...targetId, status: 'refused', reason: resolved.reason }
+            : { recipient, ...targetId, status: 'failed', error: resolved.error },
+        )
+        this.deps.logger.warn('raise not queued for a recipient', {
+          meta: { addonId: caller, occurrenceKey: input.occurrenceKey, recipient, ...resolved },
+        })
+        continue
+      }
+      for (const target of resolved.targets) {
+        results.push(await this.raiseFor(planned.plan, recipient, target))
+      }
+    }
+    return { results }
+  }
+
+  async cancel(input: NotificationCancelInput): Promise<NotificationCancelOutput> {
+    const caller = stampOf(input)
+    if (caller === null) {
+      // An unstamped caller owns no key, so each of them is one it does not have.
+      this.deps.logger.warn('cancel answered not-found: the call carries no addon stamp', {
+        meta: { keys: input.occurrenceKeys.length },
+      })
+      return {
+        results: input.occurrenceKeys.map((occurrenceKey) => ({
+          occurrenceKey,
+          status: 'not-found' as const,
+          rows: 0,
+        })),
+      }
+    }
+    const ruleId = raiseRuleId(caller)
+    const results: NotificationCancelOutput['results'] = []
+    for (const occurrenceKey of input.occurrenceKeys) {
+      const answer = await this.deps.outbox.cancelRaised(ruleId, occurrenceKey)
+      results.push({ occurrenceKey, status: answer.status, rows: answer.rows })
+    }
+    this.deps.logger.info('raised notifications cancelled by their addon', {
+      meta: { addonId: caller, results },
+    })
+    return { results }
+  }
+
+  private answerAll(
+    input: NotificationRaiseInput,
+    verdict: RaiseWholeVerdict,
+  ): NotificationRaiseOutput {
+    return { results: input.recipients.map((_, recipient) => ({ recipient, ...verdict })) }
+  }
+
+  /** Decide what is common to every recipient, or the one answer they all get. */
+  private async plan(caller: string, input: NotificationRaiseInput): Promise<RaisePlanned> {
+    const now = this.now()
+    const due = input.notBefore !== undefined && input.notBefore > now ? input.notBefore : now
+    if (due - now > RAISE_MAX_HOLD_MS) return refusedWhole('too-early')
+    const notAfter = input.notAfter ?? due + RAISE_DEFAULT_LIFETIME_MS
+    if (notAfter <= now || notAfter < due) return refusedWhole('too-late')
+    if (input.open !== undefined && decideOpenTarget(raisedOpenInput(input.open)) === undefined) {
+      return refusedWhole('bad-open')
+    }
+    const described = await this.describeMedia(caller, input)
+    if (!described.ok) return described
+    const { media } = described
+    let catalogue: NcRaiseCatalogue
+    try {
+      catalogue = await this.deps.catalogue()
+      await this.seedLimits(caller, now)
+    } catch (err) {
+      return failedWhole(errMsg(err))
+    }
+    const source = await this.deps.addonState.describe(caller)
+    const raise: NcOutboxRaise = {
+      addonId: caller,
+      occurrenceKey: input.occurrenceKey,
+      ...raisedWords(input, this.deps.language()),
+      ...(input.category !== undefined ? { category: input.category } : {}),
+      ...(input.open !== undefined ? { open: input.open } : {}),
+      notAfter,
+      ...(source.listed !== null ? { sourceListed: source.listed } : {}),
+    }
+    return {
+      ok: true,
+      plan: {
+        raise,
+        sourceName: source.name,
+        priority: input.priority ?? RAISE_DEFAULT_PRIORITY,
+        ...(due > now ? { notBefore: due } : {}),
+        media,
+        catalogue,
+      },
+    }
+  }
+
+  /** The media rows of a raise, or the answer that ends it: a file must be stored and the caller's own. */
+  private async describeMedia(
+    caller: string,
+    input: NotificationRaiseInput,
+  ): Promise<RaiseMediaDescribed> {
+    const media: RaisedMedia[] = []
+    for (const [index, named] of (input.media ?? []).entries()) {
+      let row: ArtifactRow | null
+      try {
+        row = await this.deps.describeArtifact(named.artifactId)
+      } catch (err) {
+        return failedWhole(`media could not be read: ${errMsg(err)}`)
+      }
+      if (row === null || row.state !== 'committed') {
+        return refusedWhole('media-unavailable')
+      }
+      if (row.owner.addonId !== caller) return refusedWhole('media-not-yours')
+      media.push({
+        row,
+        artifact: {
+          mediaType: named.mediaType,
+          artifactId: named.artifactId,
+          mime: row.mime,
+          name: mediaName(named.mediaType, index, row.mime),
+        },
+      })
+    }
+    return { ok: true, media }
+  }
+
+  /** Seed the counters of an addon from its stored rows, once. A failed read throws: no guess. */
+  private async seedLimits(caller: string, now: number): Promise<void> {
+    if (this.limits.isSeeded(caller)) return
+    const rows = await this.deps.outbox.raisedSince(raiseRuleId(caller), now - RAISE_DAY_MS)
+    this.limits.seed(
+      caller,
+      rows.map((row) => ({ targetId: row.targetId, at: row.createdAt })),
+      now,
+    )
+  }
+
+  private async raiseFor(
+    plan: RaisePlan,
+    recipient: number,
+    target: NcTargetRef,
+  ): Promise<NotificationRaiseResult> {
+    const { raise } = plan
+    const base = { recipient, targetId: target.id }
+    const meta = { addonId: raise.addonId, occurrenceKey: raise.occurrenceKey, targetId: target.id }
+    if (plan.media.some((media) => !raisedMediaReadableBy(media.row.read, target))) {
+      this.deps.logger.warn('raise not queued: the recipient may not read its media', { meta })
+      return { ...base, status: 'refused', reason: 'media-not-readable' }
+    }
+    const now = this.now()
+    const ruleId = raiseRuleId(raise.addonId)
+    const verdict = this.limits.check(
+      raise.addonId,
+      target.id,
+      now,
+      this.deps.outbox.raisedPendingCount(ruleId),
+    )
+    if (!verdict.ok) {
+      await this.reportOverLimit(plan, target, verdict, now)
+      return {
+        ...base,
+        status: 'refused',
+        reason: 'rate-limited',
+        retryAfterMs: verdict.retryAfterMs,
+      }
+    }
+    const answer = await this.deps.outbox.raiseRow(
+      raiseRowInput({
+        raise,
+        targetId: target.id,
+        sourceName: plan.sourceName,
+        priority: plan.priority,
+        now,
+        ...(plan.notBefore !== undefined ? { notBefore: plan.notBefore } : {}),
+        artifacts: plan.media.map((media) => media.artifact),
+      }),
+    )
+    if (answer.status === 'failed') {
+      this.deps.logger.warn('raise not stored', { meta: { ...meta, error: answer.error } })
+      return { ...base, status: 'failed', error: answer.error }
+    }
+    // Only a row that is new costs allowance: raising a key again is free.
+    if (answer.status === 'queued') this.limits.count(raise.addonId, target.id, now)
+    return { ...base, status: answer.status, deliveryId: answer.id }
+  }
+
+  /** One warning and one administrator alert per window; every refusal still answers the caller. */
+  private async reportOverLimit(
+    plan: RaisePlan,
+    target: NcTargetRef,
+    verdict: Exclude<NcRaiseLimitVerdict, { ok: true }>,
+    now: number,
+  ): Promise<void> {
+    const { addonId } = plan.raise
+    if (!this.limits.shouldReport(addonId, now)) return
+    this.deps.logger.warn('an addon is over its notification allowance: its raises are refused', {
+      meta: {
+        addonId,
+        targetId: target.id,
+        limit: verdict.limit,
+        count: verdict.count,
+        retryAfterMs: verdict.retryAfterMs,
+      },
+    })
+    if (this.deps.alert === undefined) return
+    try {
+      await this.deps.alert({
+        id: `${RAISE_LIMIT_ALERT_CATEGORY}:${addonId}`,
+        category: RAISE_LIMIT_ALERT_CATEGORY,
+        severity: 'warning',
+        title: `${plan.sourceName} is sending too many notifications`,
+        message: `${plan.sourceName} went over its notification allowance (${verdict.limit}, ${verdict.count} queued). Further notifications from it are refused until the window frees.`,
+        status: 'active',
+        read: false,
+        createdAt: now,
+        updatedAt: now,
+        source: { type: 'addon', id: addonId },
+        metadata: { addonId, limit: verdict.limit, count: verdict.count },
+      })
+    } catch (err) {
+      this.deps.logger.warn('the over-allowance alert could not be raised', {
+        meta: { addonId, error: errMsg(err) },
+      })
+    }
+  }
+}

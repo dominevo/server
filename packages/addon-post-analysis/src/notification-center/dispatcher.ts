@@ -133,6 +133,7 @@ import { nextUnstoredMediaId } from './unstored-media-id.js'
 import {
   isRaiseRow,
   raiseOf,
+  raisedOpenInput,
   type NcOutboxRaise,
   type NcRaisedMediaState,
   type NcRaiseSuppressed,
@@ -3329,14 +3330,7 @@ export class NcDispatcher {
       }
       attachments.push(attachment)
     }
-    const authoredUrl = raise.open !== undefined && 'url' in raise.open ? raise.open.url : undefined
-    const open = decideOpenTarget({
-      ...(authoredUrl !== undefined ? { authoredUrl } : {}),
-      subject:
-        raise.open !== undefined && 'app' in raise.open
-          ? { kind: 'app-target', app: raise.open.app, target: raise.open.target }
-          : { kind: 'none' },
-    })
+    const open = decideOpenTarget(raisedOpenInput(raise.open))
     if (raise.open !== undefined && open === undefined) {
       this.deps.logger.warn('raised notification sent without its open target: it is not valid', {
         tags: { deviceId: entry.deviceId },

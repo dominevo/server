@@ -130,6 +130,16 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
     this.notificationCenter = new NotificationCenter({
       pruneWindows: () => this.pruneWindows(),
       ownHistoryIdKey: () => this.deps.ownHistoryIdKey(),
+      // The `notification-send` door (planning#1504): the hub reads it decides a raise on.
+      raise: {
+        describeArtifact: (id) => api.artifacts.describe.query({ id }),
+        listAddons: async () =>
+          (await api.addons.list.query({})).map((item) => ({
+            id: item.manifest.id,
+            name: item.manifest.name ?? item.manifest.id,
+          })),
+        alert: (alert) => api.alerts.emit.mutate(alert),
+      },
       records,
       reviewBlobs: reviewSetBlobsOn(() => this.mediaLocationStorage),
       contentBlobs: contentSetBlobsOn(() => this.mediaLocationStorage),
@@ -803,6 +813,10 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         // the hub address flagged for taps. Set on the admin Network page.
         tapBase: async () =>
           viewerLinkBaseOf(await this.ctx.api.localNetwork.getNotificationEndpoint.query()),
+        // A file a raised notification names (planning#1504): only "the store answered, and it
+        // does not hold it" is gone. A failed read throws, which the dispatcher keeps the file on.
+        raisedMediaState: async (artifactId) =>
+          (await api.artifacts.describe.query({ id: artifactId })) === null ? 'gone' : 'present',
         indexArtifact: async (bytes, mime, meta) =>
           (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? NO_PUBLICATION,
         listTargets: async (): Promise<readonly NcTargetRef[]> => {

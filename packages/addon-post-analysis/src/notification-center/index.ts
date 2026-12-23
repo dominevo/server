@@ -6,6 +6,7 @@ import type {
   DeviceReference,
   DeviceRepointedReference,
   INotificationOwnHistoryProvider,
+  INotificationSendProvider,
   INotificationRulesProvider,
   IScopedLogger,
   MediaFileBytes,
@@ -443,6 +444,9 @@ import { answerBox, answerForGrant, type NcReviewAnswerDeps } from './review-ans
 import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
+import { NcRaiseAddonState } from './raise/addon-state.js'
+import { NcRaiseProvider } from './raise/provider.js'
+import { raiseOf } from './raise/raise-row.js'
 
 /** How often expired review sets are swept. */
 const REVIEW_SWEEP_INTERVAL_MS = 3600_000
@@ -507,6 +511,8 @@ export class NotificationCenter implements NcEventConsumer {
   /** The frames and boxes a `debugTools` push is answered on (planning#1499); null = not kept here. */
   private readonly reviewSets: NcReviewSetStore | null
   private reviewSweepTimer: ReturnType<typeof setInterval> | null = null
+  /** The `notification-send` door; null when the hub reads it needs are not wired. */
+  private readonly raiseProvider: NcRaiseProvider | null
   private readonly rules: NcRuleStore
   private readonly outbox: NcOutbox
   private readonly dispatcher: NcDispatcher
@@ -1556,8 +1562,21 @@ export class NotificationCenter implements NcEventConsumer {
         : {}),
       ...(deps.dispatcher.tapBase !== undefined ? { tapBase: deps.dispatcher.tapBase } : {}),
     })
+    const raiseAddonState =
+      deps.raise === undefined
+        ? null
+        : new NcRaiseAddonState({
+            logger: this.logger.child('raise'),
+            listAddons: deps.raise.listAddons,
+            ...(deps.now !== undefined ? { now: deps.now } : {}),
+          })
     this.outbox = new NcOutbox({
       ...durableStore,
+      raiseSourceGone: async (entry) => {
+        const raise = raiseOf(entry)
+        if (raise === undefined || raiseAddonState === null) return false
+        return raiseAddonState.isGone(raise.addonId, raise.sourceListed)
+      },
       logger: this.logger.child('outbox'),
       deliver: (entry) => this.deliverUnlessSuperseded(entry),
       targetConcurrencyLimit: (targetId) => this.dispatcher.deliveryConcurrencyLimit(targetId),
@@ -1567,6 +1586,22 @@ export class NotificationCenter implements NcEventConsumer {
       onSent: (entry) => this.inboxCenter?.onSent(entry) ?? Promise.resolve(),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
     })
+    this.raiseProvider =
+      deps.raise === undefined || raiseAddonState === null
+        ? null
+        : new NcRaiseProvider({
+            logger: this.logger.child('raise'),
+            outbox: this.outbox,
+            catalogue: async () => ({
+              targets: await deps.dispatcher.listTargets(),
+              unreadable: deps.dispatcher.unreadableTargetHolders?.() ?? [],
+            }),
+            language: () => this.texts.language,
+            describeArtifact: deps.raise.describeArtifact,
+            addonState: raiseAddonState,
+            ...(deps.raise.alert !== undefined ? { alert: deps.raise.alert } : {}),
+            ...(deps.now !== undefined ? { now: deps.now } : {}),
+          })
     this.inboxCenter = new NcInboxCenter({
       records: deps.records,
       logger: this.logger.child('inbox'),
@@ -2972,6 +3007,11 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** `notification-own-history`: what reached the calling person (planning#1344). */
+  /** The `notification-send` provider (planning#1504), or null when this centre does not serve it. */
+  buildSendProvider(): INotificationSendProvider | null {
+    return this.raiseProvider?.provider() ?? null
+  }
+
   buildOwnHistoryProvider(): INotificationOwnHistoryProvider {
     if (this.inboxCenter === null) throw new Error('notification center: the inbox is not built')
     return this.inboxCenter.provider()

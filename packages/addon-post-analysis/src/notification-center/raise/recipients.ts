@@ -1,0 +1,63 @@
+/**
+ * Who a raise is for (planning#1504): one recipient of the call, turned into the targets a row is
+ * written for, or into the typed reason it is not.
+ *
+ * A `user` recipient is that person's own targets: the ones whose owner is that user. Disabled
+ * ones are left out; a person with none left is answered `no-target`. Absent from a catalogue that
+ * was only partly read is not absent: the holder that did not answer may own the target, so the
+ * answer is a failure the caller raises again, never a refusal.
+ */
+import type { ArtifactReadPolicy, NotificationSendRecipient } from '@dominevo/types'
+import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
+
+/** The target catalogue as one read of it answered. */
+export interface NcRaiseCatalogue {
+  readonly targets: readonly NcTargetRef[]
+  /** Holders whose targets could not be read: the catalogue is partial while this is not empty. */
+  readonly unreadable: readonly NcUnreadableHolder[]
+}
+
+export type NcRaiseRecipientRefusal = 'unknown-target' | 'target-disabled' | 'no-target'
+
+export type NcRaiseResolved =
+  | { readonly kind: 'targets'; readonly targets: readonly NcTargetRef[] }
+  | {
+      readonly kind: 'refused'
+      readonly reason: NcRaiseRecipientRefusal
+      readonly targetId?: string
+    }
+  | { readonly kind: 'failed'; readonly error: string; readonly targetId?: string }
+
+export const RAISE_CATALOGUE_PARTIAL = 'the target catalogue was only partly read'
+
+export function resolveRaiseRecipient(
+  recipient: NotificationSendRecipient,
+  catalogue: NcRaiseCatalogue,
+): NcRaiseResolved {
+  const partial = catalogue.unreadable.length > 0
+  if (recipient.kind === 'target') {
+    const target = catalogue.targets.find((candidate) => candidate.id === recipient.targetId)
+    if (target === undefined) {
+      return partial
+        ? { kind: 'failed', error: RAISE_CATALOGUE_PARTIAL, targetId: recipient.targetId }
+        : { kind: 'refused', reason: 'unknown-target', targetId: recipient.targetId }
+    }
+    if (!target.enabled) {
+      return { kind: 'refused', reason: 'target-disabled', targetId: target.id }
+    }
+    return { kind: 'targets', targets: [target] }
+  }
+  const own = catalogue.targets.filter(
+    (candidate) => candidate.ownerUserId === recipient.userId && candidate.enabled,
+  )
+  if (own.length > 0) return { kind: 'targets', targets: own }
+  return partial
+    ? { kind: 'failed', error: RAISE_CATALOGUE_PARTIAL }
+    : { kind: 'refused', reason: 'no-target' }
+}
+
+/** May the person behind this target read a file under this read policy? */
+export function raisedMediaReadableBy(read: ArtifactReadPolicy, target: NcTargetRef): boolean {
+  if (read.kind === 'signed-in') return true
+  return target.ownerUserId !== undefined && read.userIds.includes(target.ownerUserId)
+}
