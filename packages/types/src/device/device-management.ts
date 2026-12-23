@@ -55,6 +55,14 @@ export interface SavedDevice {
   readonly disabled: boolean
   readonly parentDeviceId: number | null
   readonly config: Record<string, unknown>
+  /**
+   * Set (to `true`) when the config read for this persisted row FAILED, so
+   * `config` is `{}` only because nothing was read — not because the row has no
+   * configuration (planning#1508, D1232). A row that was read carries no marker.
+   * `BaseDeviceProvider.restoreDevices` re-reads such a row before any code
+   * looks at `config`, and never heals, classifies or quarantines from it.
+   */
+  readonly configUnread?: true
 }
 
 /**

@@ -434,18 +434,127 @@ export abstract class BaseDeviceProvider<
     // A new restore pass is a new lifetime (an in-process restart reuses the
     // instance); a shutdown DURING this pass sets the flag again.
     this._restoreShuttingDown = false
-    const report = await this.onRestoreDevices(savedDevices)
+    // A row whose config read failed upstream is re-read here, before any
+    // override, heal or class lookup sees `config` (planning#1508). Only a
+    // row that STILL does not answer is held back, and joins the bounded retry.
+    const { ready, unread } = await this.resolveUnreadRows(savedDevices)
+    const report = await this.onRestoreDevices(ready)
+    if (unread.length > 0) {
+      this.scheduleRestoreRetries(
+        unread.map((saved) => ({ saved, error: 'stored config could not be read' })),
+        (saved) => this.attemptUnreadRow(saved),
+      )
+    }
     if (savedDevices.length === 0) return
-    if (report && report.failedCount > 0) {
+    const failedCount = (report ? report.failedCount : 0) + unread.length
+    if (failedCount > 0) {
       // Honest count: "Restored 33" while 5 timed out is how the
       // 2026-09-04 outage hid for 27 minutes.
+      const restored = report ? report.restoredCount : ready.length
       this.ctx.logger.warn(
-        `Restored ${report.restoredCount}/${savedDevices.length} ${this.providerName} device(s) — ${report.failedCount} failed, bounded retry scheduled`,
+        `Restored ${restored}/${savedDevices.length} ${this.providerName} device(s) — ${failedCount} failed, bounded retry scheduled`,
       )
       return
     }
     const restoredCount = report ? report.restoredCount : savedDevices.length
     this.ctx.logger.info(`Restored ${restoredCount} ${this.providerName} device(s)`)
+  }
+
+  // ── Rows whose config read failed (planning#1508) ───────────────────
+
+  /** The restore understands `SavedDevice.configUnread` (see `IDominevoAddon`). */
+  readonly acceptsUnreadConfigRows = true as const
+
+  /**
+   * Read a marked row's config again, through the hub's `loadConfig`. An
+   * answer that is not an object is unread, like a throw: `{}` is only ever an
+   * ANSWER, never the placeholder a failed read left behind (D677, D1232).
+   */
+  private async readSavedConfig(saved: SavedDevice): Promise<Record<string, unknown>> {
+    const fail = (reason: string, cause?: unknown): never => {
+      this.ctx.logger.warn('Persisted device config could not be read — restore deferred', {
+        tags: { deviceId: saved.id, stableId: saved.stableId },
+        meta: { type: saved.type, provider: this.providerName, error: reason },
+      })
+      throw new Error(`config of device ${saved.id} could not be read (${reason})`, { cause })
+    }
+    let answer: unknown
+    try {
+      answer = await this.ctx.api.deviceManager.loadConfig.query({ deviceId: saved.id })
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : String(err), err)
+    }
+    if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
+      return fail(`answered ${answer === null ? 'null' : typeof answer}`)
+    }
+    return Object.fromEntries(Object.entries(answer))
+  }
+
+  /** The row as read: its config in, the marker out. */
+  private rowWithConfig(saved: SavedDevice, config: Record<string, unknown>): SavedDevice {
+    const { configUnread: _marker, ...rest } = saved
+    return { ...rest, config }
+  }
+
+  /**
+   * One re-read of every marked row, in the row order. Rows that answered
+   * continue as ordinary rows; the rest are held back from the restore.
+   */
+  private async resolveUnreadRows(
+    rows: readonly SavedDevice[],
+  ): Promise<{ ready: readonly SavedDevice[]; unread: readonly SavedDevice[] }> {
+    if (!rows.some((row) => row.configUnread === true)) return { ready: rows, unread: [] }
+    const settled = await Promise.all(
+      rows.map(async (row): Promise<{ row: SavedDevice; unread: boolean }> => {
+        if (row.configUnread !== true) return { row, unread: false }
+        try {
+          return { row: this.rowWithConfig(row, await this.readSavedConfig(row)), unread: false }
+        } catch {
+          return { row, unread: true }
+        }
+      }),
+    )
+    // A row under a held-back parent waits with it: pass 2 would otherwise
+    // drop it as a stale row whose parent is not ours.
+    const heldBack = new Set(settled.filter((r) => r.unread).map((r) => r.row.id))
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const { row } of settled) {
+        if (
+          !heldBack.has(row.id) &&
+          row.parentDeviceId !== null &&
+          heldBack.has(row.parentDeviceId)
+        ) {
+          heldBack.add(row.id)
+          grew = true
+        }
+      }
+    }
+    return {
+      ready: settled.filter((r) => !heldBack.has(r.row.id)).map((r) => r.row),
+      unread: settled.filter((r) => heldBack.has(r.row.id)).map((r) => r.row),
+    }
+  }
+
+  /**
+   * One retry of a held-back row: read its config when it is still unread
+   * (throws while unread, which the bounded retry counts), then restore it as a one-row pass — the
+   * provider's own `onRestoreDevices` sees an ordinary row.
+   */
+  private async attemptUnreadRow(saved: SavedDevice): Promise<void> {
+    if (saved.parentDeviceId !== null) {
+      // A one-row pass cannot see its parent: without this check pass 2 would
+      // drop the row as a stale one instead of waiting for the parent.
+      const live = await this.ctx.kernel.devices!.getAll()
+      if (!live.some((device) => device.id === saved.parentDeviceId)) {
+        throw new Error(`parent device ${saved.parentDeviceId} not restored`)
+      }
+    }
+    const row =
+      saved.configUnread === true
+        ? this.rowWithConfig(saved, await this.readSavedConfig(saved))
+        : saved
+    await this.onRestoreDevices([row])
   }
 
   // ── Restore retry state (D347) ──────────────────────────────────────
@@ -922,9 +1031,16 @@ export abstract class BaseDeviceProvider<
     // registry refuses a second object under the same id, so dialling such a
     // row again is a guaranteed failure that the retry rounds cannot fix: the
     // device is running. Read once, before the fan-out, from the local registry.
-    const liveStableIds = new Set(
-      (await this.ctx.kernel.devices!.getAll()).map((device) => device.stableId),
+    const liveDevices = await this.ctx.kernel.devices!.getAll()
+    const liveStableIds = new Set(liveDevices.map((device) => device.stableId))
+    // A parent this pass does not carry but that is already live: a held-back
+    // row restored late (planning#1508) finds its parent here, not in `restored`.
+    const savedIds = new Set(savedDevices.map((saved) => saved.id))
+    const liveParentIds = new Set(
+      liveDevices.filter((device) => !savedIds.has(device.id)).map((device) => device.id),
     )
+    const parentRestored = (parentId: number): boolean =>
+      restored.has(parentId) || liveParentIds.has(parentId)
 
     // ONE attempt function for both passes AND the retry rounds. A child
     // whose parent hasn't landed yet throws — in the retry rounds that
@@ -943,7 +1059,7 @@ export abstract class BaseDeviceProvider<
       if (!Class) {
         throw new Error(`no device class registered for type "${saved.type}"`)
       }
-      if (saved.parentDeviceId !== null && !restored.has(saved.parentDeviceId)) {
+      if (saved.parentDeviceId !== null && !parentRestored(saved.parentDeviceId)) {
         throw new Error(`parent device ${saved.parentDeviceId} not restored`)
       }
       // Last chance to repair the PERSISTED blob: `create()` passes `{}` and the
@@ -1011,7 +1127,7 @@ export abstract class BaseDeviceProvider<
       const Class = this.deviceClassForRow(saved)
       if (!Class) continue // not a first-class type → accessory, skip
       if (saved.parentDeviceId === null) continue
-      if (restored.has(saved.parentDeviceId)) {
+      if (parentRestored(saved.parentDeviceId)) {
         try {
           await attemptRestore(saved)
         } catch (err) {

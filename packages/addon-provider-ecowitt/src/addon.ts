@@ -180,7 +180,10 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
   protected override async onRestoreDevices(
     savedDevices: readonly SavedDevice[],
   ): Promise<DeviceRestoreReport | void> {
-    this.savedRows = savedDevices
+    // A row held back for an unread config comes back as a one-row pass: keep the rows
+    // of the passes before it, or the retire scan would forget them.
+    const passIds = new Set(savedDevices.map((saved) => saved.id))
+    this.savedRows = [...this.savedRows.filter((saved) => !passIds.has(saved.id)), ...savedDevices]
     const report = await super.onRestoreDevices(savedDevices)
     // The first gateway snapshot can arrive before the restore, when the registry is still
     // empty, and the scan only re-runs on a changed sensor set: run it once the rows exist.

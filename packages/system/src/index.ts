@@ -361,6 +361,15 @@ export {
   SOCKET_QUEUE_TOP_N,
 } from './kernel/socket-plane-report.js'
 export type { SocketPeerQueue, SocketQueueReading } from './kernel/socket-plane-report.js'
+export {
+  restoreFromPersistedRows,
+  readPersistedRowConfigs,
+} from './kernel/moleculer/persisted-device-rows.js'
+export type {
+  PersistedDeviceRow,
+  PersistedRowRead,
+  PersistedRowsRestoreDeps,
+} from './kernel/moleculer/persisted-device-rows.js'
 export { rehydrateSwitchesOnHubConnect } from './kernel/moleculer/hub-connect-switches.js'
 export type { MeshPeerQueue, MeshQueueReader } from './kernel/moleculer/mesh-queue-report.js'
 export {

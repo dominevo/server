@@ -1150,6 +1150,14 @@ export interface IDominevoAddon {
     savedDevices: readonly import('../device/device-management.js').SavedDevice[],
   ): Promise<void>
 
+  /**
+   * `true` when `restoreDevices` understands `SavedDevice.configUnread` (a row
+   * whose config read failed). The boot restore hands such a row only to an
+   * addon that says so; an addon built before the marker existed never sees it
+   * (planning#1508).
+   */
+  readonly acceptsUnreadConfigRows?: true
+
   // -- Model catalog (optional — only for inference addons) --
   getModelCatalog?(): unknown[]
   // `getModelRequirements` and `configure` were removed — inference addons

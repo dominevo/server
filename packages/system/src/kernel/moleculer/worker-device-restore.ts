@@ -14,6 +14,15 @@
  */
 import { errMsg, ReadinessRegistry, ReadinessTimeoutError } from '@dominevo/types/addon'
 import type { IDominevoAddon, IEventBus, IScopedLogger } from '@dominevo/types'
+import { type RestoreLogger, restoreFromPersistedRows } from './persisted-device-rows.js'
+
+type RunnerRestoreLogger =
+  | IScopedLogger
+  | {
+      info?: (m: string) => void
+      warn?: (m: string) => void
+      debug?: (m: string) => void
+    }
 
 export async function runWorkerDeviceRestoreWithRetry(
   addon: IDominevoAddon,
@@ -102,50 +111,43 @@ export async function runWorkerDeviceRestoreWithRetry(
       loadConfig: { query: (i: { deviceId: number }) => Promise<unknown> }
     }
     log?.debug?.(`[worker-restore] "${addonId}": calling listPersistedByAddon...`)
-    const rowsResult = await deviceManager.listPersistedByAddon.query({
+    // One failed config read costs one row; a failed list is retried (planning#1508).
+    await restoreFromPersistedRows({
       addonId,
-    })
-    log?.debug?.(
-      `[worker-restore] "${addonId}": got ${Array.isArray(rowsResult) ? rowsResult.length : 0} row(s)`,
-    )
-    const rows = Array.isArray(rowsResult)
-      ? (rowsResult as Array<{
-          id: number
-          stableId: string
-          type: string
-          name: string
-          parentDeviceId: number | null
-        }>)
-      : []
-    if (rows.length === 0) {
-      context.logger?.info?.(
-        `[worker-restore] no persisted devices to restore for addon "${addonId}"`,
-      )
-      return
-    }
-    const savedDevices = await Promise.all(
-      rows.map(async (row) => {
-        const config = await deviceManager.loadConfig.query({
-          deviceId: row.id,
-        })
-        return {
-          id: row.id,
-          stableId: row.stableId,
-          type: row.type,
-          name: row.name,
-          parentDeviceId: row.parentDeviceId,
-          config: (config ?? {}) as Record<string, unknown>,
-        }
+      logger: restoreLoggerOf(log),
+      listRows: () => deviceManager.listPersistedByAddon.query({ addonId }),
+      loadConfig: (deviceId) => deviceManager.loadConfig.query({ deviceId }),
+      acceptsUnreadRows: addon.acceptsUnreadConfigRows === true,
+      toSaved: ({ row, config, unread }) => ({
+        id: row.id,
+        stableId: row.stableId,
+        type: row.type,
+        name: row.name,
+        parentDeviceId: row.parentDeviceId,
+        config,
+        ...(unread ? { configUnread: true } : {}),
       }),
-    )
-    await restoreFn.call(addon, savedDevices)
-    // "restore pass complete", not "restored N": the addon's own restore
-    // logs the honest restored/failed split (a per-device failure is
-    // handed to the bounded retry, D347 — it is not part of this pass).
-    log?.info?.(
-      `[worker-restore] "${addonId}": restore pass complete for ${savedDevices.length} persisted device(s)`,
-    )
+      deliver: (savedDevices) => restoreFn.call(addon, savedDevices),
+      onDelivered: (count) => {
+        // "restore pass complete", not "restored N": the addon's own restore
+        // logs the honest restored/failed split (a per-device failure is
+        // handed to the bounded retry, D347 — it is not part of this pass).
+        log?.info?.(
+          `[worker-restore] "${addonId}": restore pass complete for ${count} persisted device(s)`,
+        )
+      },
+    })
   } catch (err) {
     log?.warn?.(`[worker-restore] "${addonId}": restoreDevices threw: ${errMsg(err)}`)
+  }
+}
+
+/** The runner's loose logger as the restore reader's: lines without a scoped logger lose their tags. */
+function restoreLoggerOf(log: RunnerRestoreLogger | undefined): RestoreLogger {
+  if (log !== undefined && 'error' in log) return log
+  return {
+    info: (message) => log?.info?.(message),
+    warn: (message) => log?.warn?.(message),
+    error: (message) => log?.warn?.(message),
   }
 }

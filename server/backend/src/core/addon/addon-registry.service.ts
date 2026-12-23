@@ -55,6 +55,7 @@ import {
   asBrokerLike,
   createMigrationApiOverContext,
   noteNodeStreamDelivered,
+  restoreFromPersistedRows,
 } from '@dominevo/server/system'
 import type {
   AddonContext,
@@ -83,7 +84,7 @@ import type {
   RecordsTransport,
   SecretsAccess,
 } from '@dominevo/types'
-import { createDebugEmitter, type NodeStreamDialInstruction } from '@dominevo/types'
+import { createDebugEmitter, DeviceType, type NodeStreamDialInstruction } from '@dominevo/types'
 import {
   ALL_CAPABILITY_DEFINITIONS,
   createDeviceProxy,
@@ -2373,51 +2374,49 @@ export class AddonRegistryService {
     // AddonRegistryService decoupled from the persistence layer —
     // the capability addon owns the stores.
     const api = this.getBrokerApi()
+    const deviceManager = Reflect.get(api, 'deviceManager') as object
+    const listPersisted = Reflect.get(deviceManager, 'listPersistedByAddon') as {
+      query: (input: unknown) => Promise<unknown>
+    }
+    const loadConfig = Reflect.get(deviceManager, 'loadConfig') as {
+      query: (input: unknown) => Promise<unknown>
+    }
     try {
-      const listResult: unknown = await (
-        Reflect.get(Reflect.get(api, 'deviceManager') as object, 'listPersistedByAddon') as {
-          query: (input: unknown) => Promise<unknown>
-        }
-      ).query({ addonId })
-
-      const rows = Array.isArray(listResult)
-        ? (listResult as Array<{
-            id: number
-            stableId: string
-            type: string
-            name: string
-            location?: string | null
-            disabled?: boolean
-            parentDeviceId: number | null
-          }>)
-        : []
-      if (rows.length === 0) return
-
-      const savedDevices: SavedDevice[] = await Promise.all(
-        rows.map(async (row) => {
-          const configResult: unknown = await (
-            Reflect.get(Reflect.get(api, 'deviceManager') as object, 'loadConfig') as {
-              query: (input: unknown) => Promise<unknown>
-            }
-          ).query({ deviceId: row.id })
-
+      // One failed config read costs one row; a failed list is retried (planning#1508).
+      await restoreFromPersistedRows<SavedDevice>({
+        addonId,
+        logger: this.logger,
+        listRows: () => listPersisted.query({ addonId }),
+        loadConfig: (deviceId) => loadConfig.query({ deviceId }),
+        acceptsUnreadRows: addon.acceptsUnreadConfigRows === true,
+        toSaved: ({ row, config, unread }) => {
+          const type = Object.values(DeviceType).find((known) => known === row.type)
+          if (type === undefined) {
+            this.logger.warn('Persisted device of an unknown type is not restored', {
+              tags: { addonId, deviceId: row.id },
+              meta: { type: row.type },
+            })
+            return null
+          }
           return {
             id: row.id,
             stableId: row.stableId,
-            type: row.type as import('@dominevo/types').DeviceType,
+            type,
             name: row.name,
             location: row.location ?? null,
             disabled: row.disabled ?? false,
             parentDeviceId: row.parentDeviceId,
-            config: (configResult ?? {}) as Record<string, unknown>,
+            config,
+            ...(unread ? { configUnread: true as const } : {}),
           }
-        }),
-      )
-
-      await addon.restoreDevices!(savedDevices)
-      this.logger.info('Restored devices for addon', {
-        tags: { addonId },
-        meta: { count: savedDevices.length },
+        },
+        deliver: (savedDevices) => addon.restoreDevices!(savedDevices),
+        onDelivered: (count) => {
+          this.logger.info('Restored devices for addon', {
+            tags: { addonId },
+            meta: { count },
+          })
+        },
       })
     } catch (err) {
       this.logger.error('restoreDevices failed for addon', {

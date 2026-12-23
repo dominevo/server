@@ -297,6 +297,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Personal devices start again after the walkie update: the retired push-to-talk token stays declared as a secret.
 - Removing a device now also drops it from every device's linked-devices list (picks, tracked, shown and hidden), so cameras no longer keep a dead link.
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
+- A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 
 ## [1.2.537] - 2026-11-01
 
