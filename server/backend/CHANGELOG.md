@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A caller who may not run a fan's oscillation no longer sees its controls, and an oscillation write the device refuses is reported as refused instead of ok. An app that predates the oscillation fields shows "—" for the angles, no selection, both groups drawn, and a press that does not apply does nothing
 - A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport, also for addons in a grouped runner.
 - New ai-assist API (availability, generate, translate, cancel, policy, people usage) behind the ai.assist feature
+- A thermostat, plug or shutter that kept firmware or diagnostic children is shown as itself on tiles, widgets and the watch, not as its update child; climate tiles show the current temperature
 
 ### Fixed
 

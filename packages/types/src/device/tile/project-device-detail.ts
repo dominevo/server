@@ -9,7 +9,10 @@ import type { Draft } from '../hero/hero-draft.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
 import type { DeviceDetail, DetailControl } from './detail-schema.js'
 import { detailOscillationOf } from './oscillation-view.js'
-import { resolveTileText } from './project-device-tile.js'
+import { formatDegrees, thermalGoal } from '../hero/climate-view.js'
+import { heroValue } from '../hero/hero-draft.js'
+import type { HeroFact } from '../hero/hero-model.js'
+import { resolveTileText, tileLeadsWithMeasured } from './project-device-tile.js'
 import type { DeviceTile } from './tile-schema.js'
 
 type Resolve = (p: Phrase) => ReturnType<typeof resolveTileText>
@@ -66,6 +69,25 @@ function controlOf(control: Draft<HeroControl>, t: Resolve): DetailControl {
   }
 }
 
+/** The id of the fact that says "target (measured)" for a device that heats or cools. */
+const THERMAL_FACT_ID = 'climate'
+
+/**
+ * The facts of a detail whose tile already leads with the measured temperature
+ * (planning#1524): the thermal fact keeps the target alone, built from the tile's numbers, and is
+ * dropped when there is none. Any other tile keeps the hero's facts as they are.
+ */
+function factsOf(model: Draft<HeroModel>, tile: DeviceTile): readonly Draft<HeroFact>[] {
+  const thermal = tile.thermal
+  if (thermal === undefined || !tileLeadsWithMeasured(tile)) return model.facts
+  const goal = thermalGoal(thermal.target, thermal.targetRange)
+  return model.facts.flatMap((f) => {
+    if (f.id !== THERMAL_FACT_ID) return [f]
+    if (goal === null) return []
+    return [{ ...f, text: heroValue(typeof goal === 'string' ? goal : formatDegrees(goal)) }]
+  })
+}
+
 export function projectDeviceDetail(
   model: Draft<HeroModel>,
   tile: DeviceTile,
@@ -75,7 +97,12 @@ export function projectDeviceDetail(
   const oscillation = detailOscillationOf(model, t)
   return {
     tile,
-    facts: model.facts.map((f) => ({ id: f.id, icon: f.icon, text: t(f.text), tone: f.tone })),
+    facts: factsOf(model, tile).map((f) => ({
+      id: f.id,
+      icon: f.icon,
+      text: t(f.text),
+      tone: f.tone,
+    })),
     badges: model.badges.map((b) => ({
       id: b.id,
       icon: b.icon,

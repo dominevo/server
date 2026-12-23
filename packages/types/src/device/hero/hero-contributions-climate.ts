@@ -268,6 +268,7 @@ const climateContribution = contribution(
     return {
       reading: reading('climate-control', view.isOff ? 'off' : 'on'),
       tileState: { kind: 'climate', state: climateTileState(slice, view) },
+      thermal: { current: view.measured, target: view.target, targetRange: view.targetRange },
       title: view.modeLabel,
       ...(view.isOff || slice.fanMode === ''
         ? {}
@@ -401,6 +402,7 @@ const waterHeaterContribution = contribution(
     return {
       reading: reading('climate-control', isOff ? 'off' : 'on'),
       title: label,
+      thermal: { current: slice.currentTemp, target: slice.targetTemp, targetRange: null },
       facts: status === null ? [] : [fact('climate', 'flame', status)],
       ...(slice.currentTemp === null
         ? {}

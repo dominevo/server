@@ -533,6 +533,19 @@ export const HeroOscillationAxisSchema = z.object({
 })
 export type HeroOscillationAxis = z.infer<typeof HeroOscillationAxisSchema>
 
+/**
+ * The temperatures of a device that heats or cools (a thermostat, a water heater), as NUMBERS
+ * in degrees Celsius (planning#1524). `null` = the device did not report it: never a 0, and
+ * never one number standing in for the other. `targetRange` is the dual setpoint of a range
+ * mode, in which `target` is `null`.
+ */
+export const HeroThermalSchema = z.object({
+  current: z.number().nullable(),
+  target: z.number().nullable(),
+  targetRange: z.object({ low: z.number(), high: z.number() }).nullable(),
+})
+export type HeroThermal = z.infer<typeof HeroThermalSchema>
+
 export const HeroModelSchema = z.object({
   deviceId: z.number().int(),
   type: z.string(),
@@ -548,6 +561,8 @@ export const HeroModelSchema = z.object({
    * hero's tone and animation are the tile's (`TILE_LOOK`): the scene card and a tile agree.
    */
   tileState: z.object({ kind: TileKindSchema, state: z.string() }).optional(),
+  /** What the device measures and aims for, as numbers; absent for a device with no temperature of its own, an unanswered or an offline one. */
+  thermal: HeroThermalSchema.optional(),
   look: StateLookSchema,
   background: HeroBackgroundSchema,
   /** Which animated picture the hero (and the list row) draws; its motion is `look.animation`. */

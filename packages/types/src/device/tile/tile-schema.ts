@@ -400,6 +400,21 @@ export const TileOscillationSchema = z.object({
 })
 export type TileOscillation = z.infer<typeof TileOscillationSchema>
 
+/**
+ * The temperatures of a tile that heats or cools (planning#1524), as numbers a small renderer
+ * draws itself ("20.9° → 19°"). Each is `null` when the hub does not know it: never a 0, and
+ * never the target in place of what is measured. `target` is the single setpoint, known also
+ * while the device is off and for a device with no stepper (`secondary` then has no `setpoint`);
+ * `targetRange` is the dual setpoint of a range mode, in which `target` is `null`. One decimal.
+ */
+export const TileThermalSchema = z.object({
+  current: z.number().nullable(),
+  target: z.number().nullable(),
+  targetRange: z.object({ low: z.number(), high: z.number() }).nullable(),
+  unit: z.enum(['°C', '°F']),
+})
+export type TileThermal = z.infer<typeof TileThermalSchema>
+
 export interface DeviceTileOf<T> {
   readonly v: typeof DEVICE_TILE_VERSION
   readonly ref: TileRef
@@ -451,6 +466,11 @@ export interface DeviceTileOf<T> {
   /** A fan's oscillation state (planning#1407); absent for any other device. A mirror, no commands. */
   readonly oscillation?: TileOscillation
   readonly secondary: readonly TileSecondaryOf<T>[]
+  /**
+   * A thermostat's or a water heater's temperatures as numbers; absent for any other device, and
+   * for one that is offline or has not answered. `value` is the measured one, as text.
+   */
+  readonly thermal?: TileThermal
   /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
   readonly guarded: boolean
   /** The device can be talked to (an `intercom` binding): a surface draws a mic only when true. */
@@ -500,6 +520,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   rowActions: z.array(TileRowUnitSchema).optional(),
   oscillation: TileOscillationSchema.optional(),
   secondary: z.array(TileSecondarySchema).max(2),
+  thermal: TileThermalSchema.optional(),
   guarded: z.boolean(),
   talk: z.boolean(),
   remote: z.literal(true).optional(),

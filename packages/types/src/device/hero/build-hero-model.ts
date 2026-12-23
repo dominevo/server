@@ -358,6 +358,10 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { state, assumed, title } = stateOf(input, readings)
   const scene = sceneOf(device.role, device.type, fragments)
   const tileState = fragments.find((f) => f.tileState !== undefined)?.tileState
+  // An offline device's last reading is no longer current: it says no temperature at all (D393).
+  const thermal = device.online
+    ? fragments.find((f) => f.thermal !== undefined)?.thermal
+    : undefined
   const look = adoptTileLook(
     resolveHeroLook(device.role, device.type, state, scene.mode),
     device.type,
@@ -456,6 +460,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     state,
     stateAssumed: assumed,
     ...(tileState === undefined ? {} : { tileState }),
+    ...(thermal === undefined ? {} : { thermal }),
     look,
     background,
     scene,

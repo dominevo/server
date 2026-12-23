@@ -140,15 +140,17 @@ export function thermalStatusText(
   return temps === '' ? null : heroValue(temps)
 }
 
+/** What the device aims for: the setpoint, else the two ends of a range mode, else nothing. */
+export function thermalGoal(
+  target: number | null,
+  range: { readonly low: number; readonly high: number } | null,
+): number | string | null {
+  if (target !== null) return target
+  return range === null ? null : `${Number(range.low.toFixed(1))}–${formatDegrees(range.high)}`
+}
+
 export function climateStatusText(view: ClimateView): HeroPhrase | null {
-  const range = view.targetRange
-  const goal =
-    view.target !== null
-      ? view.target
-      : range === null
-        ? null
-        : `${Number(range.low.toFixed(1))}–${formatDegrees(range.high)}`
-  return thermalStatusText(goal, view.measured)
+  return thermalStatusText(thermalGoal(view.target, view.targetRange), view.measured)
 }
 
 /** The setpoint inside its range, 0..1. */

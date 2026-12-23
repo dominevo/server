@@ -33,6 +33,7 @@ import {
   type TileChoiceOptionsDraft,
   type TileChoiceValueOf,
 } from './tile-choice.js'
+import { levelSpecOf } from './level-spec.js'
 import { LEVEL_READING_LABELS } from './level-words.js'
 import {
   DEVICE_TILE_VERSION,
@@ -40,6 +41,7 @@ import {
   type TileActivity,
   TILE_SECONDARY_UNIT,
   type DeviceTileDraft,
+  type TileThermal,
   type TileActionDraft,
   type TileNotification,
   type TileRef,
@@ -291,7 +293,46 @@ const LEAD_QUANTITY: Readonly<Partial<Record<TileKind, HeroMeasurementQuantity>>
   weather: 'temperature',
 }
 
+/** One decimal, no trailing zero: 20.94 -> 20.9, 19 -> 19. */
+const oneDecimal = (value: number): number => Number(value.toFixed(1))
+
+/** The model's temperatures as the tile carries them; absent when the model names none. */
+function thermalOf(model: Draft<HeroModel>): TileThermal | undefined {
+  const t = model.thermal
+  if (t === undefined) return undefined
+  return {
+    current: t.current === null ? null : oneDecimal(t.current),
+    target: t.target === null ? null : oneDecimal(t.target),
+    targetRange:
+      t.targetRange === null
+        ? null
+        : { low: oneDecimal(t.targetRange.low), high: oneDecimal(t.targetRange.high) },
+    unit: tileSetpointUnit(null),
+  }
+}
+
+/** The measured temperature as a tile says it; `null` when it was not reported. */
+function thermalValue(thermal: TileThermal): Phrase | null {
+  return thermal.current === null ? null : heroValue(`${thermal.current} ${thermal.unit}`)
+}
+
+/**
+ * Whether the tile's value IS the measured temperature of `tile.thermal`: true for the automatic
+ * value, false when the operator chose another one or nothing was measured.
+ */
+export function tileLeadsWithMeasured(tile: DeviceTile): boolean {
+  const thermal = tile.thermal
+  if (thermal === undefined || thermal.current === null || tile.value === null) return false
+  return tile.value.text === `${thermal.current} ${thermal.unit}`
+}
+
 function valueOf(model: Draft<HeroModel>, identity: TileIdentity): Phrase | null {
+  // A kind whose headline is a reading of the device (`levelSpecOf`: climate, water heater)
+  // leads with the temperature it measures, never with its target.
+  const thermal = thermalOf(model)
+  if (thermal !== undefined && levelSpecOf(identity.kind, identity.role)?.headline === 'value') {
+    return thermalValue(thermal)
+  }
   const quantity = LEAD_QUANTITY[identity.kind]
   const m =
     identity.kind === 'sensor-measurement'
@@ -543,6 +584,7 @@ export function projectDeviceTile(
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
   const remote = heroRemoteOpen(model) !== null
+  const thermal = thermalOf(model)
   return {
     v: DEVICE_TILE_VERSION,
     ref: ctx.ref,
@@ -571,6 +613,7 @@ export function projectDeviceTile(
     ...(rowActions.length > 0 ? { rowActions } : {}),
     ...(oscillation === undefined ? {} : { oscillation }),
     secondary,
+    ...(thermal === undefined ? {} : { thermal }),
     guarded: tileGuarded(identity),
     talk: ctx.talk,
     ...(remote ? { remote: true as const } : {}),

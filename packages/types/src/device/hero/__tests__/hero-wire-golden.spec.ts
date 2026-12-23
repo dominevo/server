@@ -17,6 +17,10 @@
  * The record was refreshed once for planning#1417: every device type has its own tile
  * kind, so the look of a hero that names a tile state follows that kind's table (the
  * cases pair random types with random caps, which is why many tones moved).
+ *
+ * And once for planning#1524: a hero that reads a thermostat or a water heater now
+ * carries `thermal` (the measured and the target temperature as numbers). The refresh
+ * added that one member to 15 cases after proving everything else equal.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

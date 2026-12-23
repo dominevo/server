@@ -1204,7 +1204,7 @@ A connected car is one `Vehicle` device. It carries `vehicle` (odometer, range, 
 
 ## Which child a container stands for
 
-A Container is shown by one of its children: its icon, its online state, the hero on its page, and the device a room suggests for a camera (D749). One function decides which, `resolveContainerPrimaryChild` in `packages/types/src/device/container-primary-child.ts`; the admin UI, the device rows, the device-name formatter, the room suggestions and the linked-device resolver all call it, and the viewer keeps a copy of the formatter. Its `preference` argument is required (`undefined` when the container declared none), so the compiler finds a caller that forgets it; each caller passes `primaryChildPreferenceOf(container)`. The order is fixed:
+A Container is shown by one of its children: its icon, its online state, the hero on its page, and the device a room suggests for a camera (D749). One function decides which, `resolveContainerPrimaryChild` in `packages/types/src/device/container-primary-child.ts`; the admin UI, the device rows, the device-name formatter, the room suggestions and the linked-device resolver all call it (the tiles, the room suggestions and the formatter through `resolveStandInChild`, below), and the viewer keeps a copy of the formatter. Its `preference` argument is required (`undefined` when the container declared none), so the compiler finds a caller that forgets it; each caller passes `primaryChildPreferenceOf(container)`. The order is fixed:
 
 1. **The operator's pick** (`primaryChildEntityId`), when that child still exists.
 2. **What the container declared** (`primaryChildPreference`): child keys, most preferred first, matched as `${stableId}-${key}` like `childLayout`. The first one that exists wins, so a piece whose children are all Sensors of one type still gets the right one (the Enpal System prefers PV, then the battery, then the house meter). A provider stamps it at adoption through `InitialDeviceMeta`; the device-manager stores it (`setPrimaryChildPreference`). A restore passes no initial meta, so a provider whose containers predate the declaration re-stamps it when the device activates, only when the row has none (the Enpal piece does, `enpal-preference-backfill.ts`); the operator's pick is a separate column it never writes.
@@ -1212,6 +1212,22 @@ A Container is shown by one of its children: its icon, its online state, the her
 4. **The heuristic**: a child with a role, then the namesake child, then the type priority shared with Home Assistant (`scripts/check-container-priority-in-sync.ts`).
 
 Never pick by the order a provider's response listed the children in: that order is not part of any contract, and a firmware update reorders it.
+
+### Only a Container is shown by a child (planning#1524)
+
+That function answers WHICH child. Whether a device is shown by a child at all is a second question, and one function answers it too: `resolveStandInChild` in `packages/types/src/device/device-grouping.ts`. Only a structural Container (`isStructuralContainerType`) stands in with a child. Every other type is itself, even when its row still carries a `primaryChildPreference` or an operator pick from the time it was a Container: a thermostat, a plug or a shutter that folded (D1204) keeps firmware and diagnostic children, and a tile that answered one of those showed an `update` card in place of the thermostat. The device tiles (`deviceTiles.getTiles`, its denied check and `getTileChoice`), the room's suggestion for a camera (`device-select-filter.ts`) and the device-name formatter (`parentAsksWhichChild`) all apply it. A child of a non-Container parent still counts toward its parent's area and its `childIds`.
+
+## The temperature on a tile (planning#1524)
+
+A thermostat and a water heater lead with the temperature the device MEASURED: `tile.value` is the current temperature with its unit (`20.9 °C`), and `null` when the device does not report one. It is never the target and never `0` for a missing reading. Both numbers also travel apart from any sentence, on the hero model and on the tile, as `thermal`:
+
+```json
+{ "current": 20.9, "target": 19, "targetRange": null, "unit": "°C" }
+```
+
+`current` and `target` are degrees Celsius or `null` when the hub does not know them; `targetRange` (`{ low, high }`) replaces `target` in a range mode; `unit` is the unit the texts are written in. The field is absent on a device that is neither, and while the device is offline or unanswered. A device that is off keeps the target the hub still knows. Because the headline already reads the measured temperature, the detail card's `climate` fact is restated as the goal alone (`19°`, `19–24.5°`) and dropped when there is none, so no surface reads the same number twice. A heat pump and a humidifier lead with their state by their level spec and carry no `thermal`.
+
+The setpoint stepper (`secondary.setpoint`) needs a writable range: a provider whose `climate-control` slice publishes no `minTemp` / `maxTemp` gets no stepper, and the target is then readable only from `thermal.target`.
 
 ## Asking whether a device is a container
 

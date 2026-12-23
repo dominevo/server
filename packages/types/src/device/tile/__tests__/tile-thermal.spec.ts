@@ -1,0 +1,191 @@
+/**
+ * The temperatures of a climate tile (planning#1524): the headline value is the MEASURED
+ * temperature, the target is a number of its own, and neither is ever a 0 that was not read.
+ */
+import { describe, expect, it } from 'vitest'
+import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+import { DeviceType } from '../../device-type.js'
+import { DeviceDetailSchema } from '../detail-schema.js'
+import { projectDeviceDetail } from '../project-device-detail.js'
+import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
+import { sideValueKey } from '../tile-choice.js'
+import { DeviceTileSchema, type DeviceTile } from '../tile-schema.js'
+import { buildFixture, type TileFixture } from './tile-fixtures.js'
+
+const ctx = { ref: { kind: 'device', deviceId: 7 } as const, authority: 7, at: 5, talk: false }
+const lookup = frameworkCatalogLookup('en')
+
+/** A thermostat that reports no setpoint bounds: it gets no stepper, the target must still be read. */
+const climate = (over: Record<string, unknown> = {}) => ({
+  'climate-control': {
+    mode: 'heat',
+    availableModes: ['off', 'heat', 'auto'],
+    fanMode: '',
+    availableFanModes: [],
+    preset: '',
+    availablePresets: [],
+    target: 19,
+    targetHigh: null,
+    targetLow: null,
+    targetHumidity: null,
+    currentTemp: 20.94,
+    currentHumidity: 49,
+    swingVertical: null,
+    swingHorizontal: null,
+    lastFetchedAt: 1,
+    ...over,
+  },
+})
+
+const water = (over: Record<string, unknown> = {}) => ({
+  'water-heater': {
+    currentTemp: 45.7,
+    targetTemp: 41,
+    operationMode: 'eco',
+    availableModes: ['off', 'eco'],
+    away: false,
+    minTemp: 30,
+    maxTemp: 44,
+    lastChangedAt: 1,
+    ...over,
+  },
+})
+
+function fixture(
+  type: string,
+  caps: readonly string[],
+  slices: Record<string, unknown>,
+  o: Partial<TileFixture> = {},
+): TileFixture {
+  return { label: 'x', type, role: null, caps, features: [], slices, ...o }
+}
+
+function tileOf(f: TileFixture): DeviceTile {
+  const tile = resolveDeviceTile(projectDeviceTile(buildFixture(f), ctx), lookup)
+  expect(DeviceTileSchema.safeParse(tile).success).toBe(true)
+  return tile
+}
+
+const climateTile = (over: Record<string, unknown> = {}, o: Partial<TileFixture> = {}) =>
+  tileOf(fixture(DeviceType.Climate, ['climate-control'], climate(over), o))
+
+describe('the value of a climate tile is the measured temperature', () => {
+  it('leads with what is measured and carries both numbers and the unit', () => {
+    const t = climateTile()
+    expect(t.value?.text).toBe('20.9 °C')
+    expect(t.thermal).toEqual({ current: 20.9, target: 19, targetRange: null, unit: '°C' })
+    // No bounds reported: no stepper. The target is read from `thermal`, not from a control.
+    expect(t.secondary.some((s) => s.type === 'setpoint')).toBe(false)
+  })
+
+  it('a temperature that is not reported is null: never 0, never the target in its place', () => {
+    const t = climateTile({ currentTemp: null })
+    expect(t.value).toBeNull()
+    expect(t.thermal).toEqual({ current: null, target: 19, targetRange: null, unit: '°C' })
+  })
+
+  it('a measured 0 is a reading, not an absence', () => {
+    const t = climateTile({ currentTemp: 0 })
+    expect(t.value?.text).toBe('0 °C')
+    expect(t.thermal?.current).toBe(0)
+  })
+
+  it('a device that is off keeps the target the hub knows; an unknown target is null', () => {
+    expect(climateTile({ mode: 'off' }).thermal).toMatchObject({ current: 20.9, target: 19 })
+    expect(climateTile({ target: null }).thermal).toMatchObject({ current: 20.9, target: null })
+  })
+
+  it('a range mode gives both ends and no single target', () => {
+    const t = climateTile({ mode: 'heat_cool', target: null, targetLow: 19, targetHigh: 24.5 })
+    expect(t.thermal).toEqual({
+      current: 20.9,
+      target: null,
+      targetRange: { low: 19, high: 24.5 },
+      unit: '°C',
+    })
+  })
+
+  it('an offline or unanswered device says nothing: its last reading is not current', () => {
+    const offline = climateTile({}, { online: false })
+    expect(offline.value).toBeNull()
+    expect(offline.thermal).toBeUndefined()
+    const unanswered = tileOf(fixture(DeviceType.Climate, ['climate-control'], {}))
+    expect(unanswered.value).toBeNull()
+    expect(unanswered.thermal).toBeUndefined()
+  })
+
+  it('a water heater leads with its water temperature the same way', () => {
+    const t = tileOf(fixture(DeviceType.WaterHeater, ['water-heater'], water()))
+    expect(t.value?.text).toBe('45.7 °C')
+    expect(t.thermal).toEqual({ current: 45.7, target: 41, targetRange: null, unit: '°C' })
+    const cold = tileOf(
+      fixture(DeviceType.WaterHeater, ['water-heater'], water({ currentTemp: null })),
+    )
+    expect(cold.value).toBeNull()
+    expect(cold.thermal).toMatchObject({ current: null, target: 41 })
+  })
+
+  it('a device with no temperature of its own carries none', () => {
+    const t = tileOf(
+      fixture(DeviceType.Switch, ['switch'], { switch: { on: true, lastChangedAt: 1 } }),
+    )
+    expect(t.thermal).toBeUndefined()
+    expect(t.value).toBeNull()
+  })
+})
+
+describe('the detail does not say the measured temperature twice', () => {
+  const detailOf = (f: TileFixture) => {
+    const model = buildFixture(f)
+    const tile = resolveDeviceTile(projectDeviceTile(model, ctx), lookup)
+    const detail = projectDeviceDetail(model, tile, lookup)
+    expect(DeviceDetailSchema.safeParse(detail).success).toBe(true)
+    return detail
+  }
+  const climateFact = (f: TileFixture) =>
+    detailOf(f).facts.find((x) => x.id === 'climate')?.text.text
+
+  it('the tile leads with the measured temperature, so the fact keeps the target alone', () => {
+    const f = fixture(DeviceType.Climate, ['climate-control'], climate())
+    expect(detailOf(f).tile.value?.text).toBe('20.9 °C')
+    expect(climateFact(f)).toBe('19°')
+  })
+
+  it('a range keeps both ends; no target at all leaves no fact', () => {
+    expect(
+      climateFact(
+        fixture(
+          DeviceType.Climate,
+          ['climate-control'],
+          climate({ target: null, targetLow: 19, targetHigh: 24.5 }),
+        ),
+      ),
+    ).toBe('19–24.5°')
+    expect(
+      climateFact(fixture(DeviceType.Climate, ['climate-control'], climate({ target: null }))),
+    ).toBeUndefined()
+  })
+
+  it('nothing measured: the fact is unchanged', () => {
+    expect(
+      climateFact(fixture(DeviceType.Climate, ['climate-control'], climate({ currentTemp: null }))),
+    ).toBe('19°')
+  })
+
+  it('a tile that leads with another value keeps the whole sentence', () => {
+    const f = fixture(DeviceType.Climate, ['climate-control'], climate())
+    const model = buildFixture(f)
+    const humidity = model.sideTiles.left[1]
+    if (humidity === undefined) throw new Error('expected the humidity side tile')
+    const tile = resolveDeviceTile(
+      projectDeviceTile(model, {
+        ...ctx,
+        choice: { primaryValue: sideValueKey(humidity.label.key) },
+      }),
+      lookup,
+    )
+    expect(tile.value?.text).toBe('49%')
+    const detail = projectDeviceDetail(model, tile, lookup)
+    expect(detail.facts.find((x) => x.id === 'climate')?.text.text).toBe('19° (20.9°)')
+  })
+})

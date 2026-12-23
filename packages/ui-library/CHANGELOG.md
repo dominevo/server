@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A light that is off keeps its brightness level on the slider in a muted tone instead of the lit colour, in the device list and on the device page.
 - The device card's brightness slider stays usable while the light is off (grey, with its level), and a muted slider is readable on the light theme
 - Device card: the value under a vertical slider fits "100%" instead of cutting it.
+- A device that is not a container is no longer named or suggested through one of its children, even with an old primary-child pick
 
 ## [0.1.98] - 2026-12-23
 

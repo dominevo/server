@@ -17,6 +17,7 @@ import type {
   HeroRow,
   HeroSideTile,
   HeroTimedRunSlot,
+  HeroThermal,
 } from './hero-model.js'
 import type { HeroMeasurement } from './hero-measurement.js'
 import type { HeroSceneMode } from './hero-scene.js'
@@ -112,6 +113,8 @@ export interface HeroFragment {
   readonly reading?: StateReading
   /** The tile state this cap knows and the eight hero states cannot say; the first fragment that names one wins. */
   readonly tileState?: TileStateReading
+  /** The temperatures this cap reads, as numbers (`HeroThermal`); the first fragment that names them wins. */
+  readonly thermal?: HeroThermal
   /** A way to switch the device's OWN power. The resolver picks one. */
   readonly ownPower?: Draft<HeroOwnPowerSlot>
   readonly timedRun?: Draft<HeroTimedRunSlot>
