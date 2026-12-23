@@ -253,6 +253,24 @@ describe('buildLlamaArgs — the whole tuning surface reaches the command line',
 describe('LlamaSupervisor — what the server prints', () => {
   const SENTINEL = 'TEXT-OF-A-PERSON-7f3a'
 
+  it('with a verbosity flag a crash is still told by its exit code, and a start that never comes up by its reason', async () => {
+    const handle = createTestLogger()
+    const h = harness({ logger: handle })
+    await h.sup.start(config({ extraArgs: ['-v'] }))
+    h.children[0]?.stderr.write(`dying on ${SENTINEL}\n`)
+    h.children[0]?.emit('exit', 139, null)
+    await vi.advanceTimersByTimeAsync(0)
+    const exit = handle.entries.find((e) => e.message.includes('exited unexpectedly'))
+    expect(exit?.extras?.meta).toEqual({ code: 139, signal: null })
+
+    const slow = createTestLogger()
+    const stuck = harness({ logger: slow, health: 503, startTimeoutMs: 1_000, healthPollMs: 100 })
+    void stuck.sup.start(config({ extraArgs: ['--verbose'] }))
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(slow.entries.some((e) => e.message.includes('health gate timed out'))).toBe(true)
+    expect(JSON.stringify([...handle.entries, ...slow.entries])).not.toContain(SENTINEL)
+  })
+
   it('forwards the server lines at the default verbosity', async () => {
     const handle = createTestLogger()
     const h = harness({ logger: handle })
