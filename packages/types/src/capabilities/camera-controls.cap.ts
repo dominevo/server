@@ -68,8 +68,9 @@ export type CameraControlKind = z.infer<typeof CameraControlKindSchema>
  * the phone: it is sent back to `run` as it came.
  *
  * A thermostat's and a water heater's "turn on" is their vocabulary "set mode" action
- * (`climate.mode`, `waterHeater.mode`). The phone names no mode: the hub supplies the last running
- * mode the hub recorded, and both directions are judged again on the state read when the control
+ * (`climate.mode`, `waterHeater.mode`). The phone names no mode: the hub supplies the mode the
+ * power button on the device's own page starts (the last running mode while still listed, else
+ * that button's order), the label names it, and both directions are judged again on the state read when the control
  * is run: a state that no longer offers it is refused `unavailable` (planning#1524).
  */
 export const CameraControlSchema = z.object({

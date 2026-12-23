@@ -319,6 +319,24 @@ const climateContribution = contribution(
 
 const WATER_ON_PREFERENCE: readonly string[] = ['eco', 'electric', 'heat_pump', 'performance']
 
+/**
+ * The mode a water heater's "turn on" starts: the mode it last ran when it still accepts it, else
+ * the fixed order; `null` only when it has no running mode. One rule for the hero's power button
+ * and a camera's quick control, as `climateOnModeOf` is for a thermostat.
+ */
+export function waterHeaterOnModeOf(
+  available: readonly string[],
+  last: string | undefined,
+): string | null {
+  const candidates = available.filter((m) => m !== 'off')
+  return (
+    recordedOnMode(candidates, last) ??
+    WATER_ON_PREFERENCE.find((m) => candidates.includes(m)) ??
+    candidates[0] ??
+    null
+  )
+}
+
 function capitalised(word: string): HeroPhrase {
   const label = word.charAt(0).toUpperCase() + word.slice(1).replace(/_/g, ' ')
   return same(label)
@@ -335,12 +353,7 @@ const waterHeaterContribution = contribution(
     const label = capitalised(slice.operationMode)
     const status = thermalStatusText(slice.targetTemp, slice.currentTemp)
     const range = rangeFrom(slice.minTemp, slice.maxTemp, 1)
-    const candidates = slice.availableModes.filter((m) => m !== 'off')
-    const onMode =
-      recordedOnMode(candidates, slice.lastActiveMode) ??
-      WATER_ON_PREFERENCE.find((m) => candidates.includes(m)) ??
-      candidates[0] ??
-      null
+    const onMode = waterHeaterOnModeOf(slice.availableModes, slice.lastActiveMode)
 
     const modeControls: Draft<HeroControl>[] = [
       {

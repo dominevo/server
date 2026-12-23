@@ -40,7 +40,7 @@
       "control": {
         "kind": "toggle",
         "actionId": "climate.mode",
-        "label": "Turn on"
+        "label": "Turn on (cool)"
       },
       "thermal": {
         "current": 17.3,

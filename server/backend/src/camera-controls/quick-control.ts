@@ -17,23 +17,29 @@
  * A thermostat and a water heater are powered by a MODE (the `power` hint of
  * their cap, planning#1524). Off is the vocabulary's own fixed action. On is
  * the vocabulary's "set mode" action, whose one open argument the HUB supplies:
- * the last running mode the hub mirror recorded (`lastActiveMode`, kept only in
- * the mirror: the provider's own status never carries it), when the device
- * still accepts it (`recordedOnMode`). The phone never names a mode. Both
+ * the mode the power button on the device's own page starts (`climateOnModeOf`,
+ * `waterHeaterOnModeOf`): the last running mode the hub mirror recorded
+ * (`lastActiveMode`, kept only in the mirror) when the device still lists it,
+ * else that button's fixed order; no control only when the device has no
+ * running mode. The derived power switch deliberately differs (it restores the
+ * recorded mode or refuses). The phone never names a mode. Both
  * directions are resolved against the state read at run time. A list of
  * accepted modes that is EMPTY is not known yet and constrains nothing, as a
  * lock or a switch is run without re-reading what it accepts.
  */
 import {
   climateControlCapability,
+  climateOnModeOf,
   DeviceRole,
   findVocabAction,
-  recordedOnMode,
+  HvacModeSchema,
   waterHeaterCapability,
+  waterHeaterOnModeOf,
   type CameraControl,
   type CameraControlFamily,
   type CameraControlKind,
   type CameraControlState,
+  type HvacMode,
   type PowerHintMode,
 } from '@dominevo/types'
 
@@ -111,8 +117,24 @@ interface ModePowerSpec {
   readonly hint: PowerHintMode
   /** The fixed action that sets the off mode. */
   readonly off: string
-  /** The action that sets ANY mode: the hub supplies the recorded one. */
+  /** The action that sets ANY mode: the hub supplies the one `onMode` names. */
   readonly on: string
+  /**
+   * The mode "turn on" starts, from the modes the device lists and the last one it ran: the rule
+   * of the power button on the device's own page, imported, never restated here.
+   */
+  readonly onMode: (modes: readonly string[], last: string | undefined) => string | null
+}
+
+/** A mode word as a thermostat mode, or none when the vocabulary of modes does not hold it. */
+function hvacModesOf(mode: string): readonly HvacMode[] {
+  const parsed = HvacModeSchema.safeParse(mode)
+  return parsed.success ? [parsed.data] : []
+}
+
+/** "Turn on", naming the mode that will start: the entry carries no other field for it. */
+function turnOnLabel(mode: string): string {
+  return `${TURN_ON_LABEL} (${mode.replace(/_/g, ' ')})`
 }
 
 function modePowerFamily(spec: ModePowerSpec): QuickFamily {
@@ -130,14 +152,14 @@ function modePowerFamily(spec: ModePowerSpec): QuickFamily {
       ? { actionId: spec.off, label: TURN_OFF_LABEL }
       : null
   }
-  /** On, in the mode the mirror recorded, when the device still accepts it. */
+  /** On, in the mode the device page's power button would start. */
   const onPick = (status: unknown): QuickPick | null => {
     const last = stringOf(fieldOf(status, hint.lastField)) ?? undefined
     const modes = modesOf(status)
-    const mode = recordedOnMode(modes.length === 0 && last !== undefined ? [last] : modes, last)
+    const mode = spec.onMode(modes.length === 0 && last !== undefined ? [last] : modes, last)
     return mode === null
       ? null
-      : { actionId: spec.on, supplied: { [MODE_ARG]: mode }, label: TURN_ON_LABEL }
+      : { actionId: spec.on, supplied: { [MODE_ARG]: mode }, label: turnOnLabel(mode) }
   }
   return {
     cap: spec.cap,
@@ -213,6 +235,11 @@ const FAMILIES: readonly QuickFamily[] = [
     hint: climateControlCapability.power,
     off: 'climate.off',
     on: 'climate.mode',
+    onMode: (modes, last) =>
+      climateOnModeOf(
+        modes.flatMap(hvacModesOf),
+        last === undefined ? undefined : hvacModesOf(last)[0],
+      ),
   }),
   modePowerFamily({
     cap: waterHeaterCapability.name,
@@ -220,6 +247,7 @@ const FAMILIES: readonly QuickFamily[] = [
     hint: waterHeaterCapability.power,
     off: 'waterHeater.off',
     on: 'waterHeater.mode',
+    onMode: waterHeaterOnModeOf,
   }),
   {
     cap: 'switch',

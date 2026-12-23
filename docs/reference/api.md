@@ -2553,7 +2553,7 @@
 
 ### `camera-controls` → `cameraControls.*`
 
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:208`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:209`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`

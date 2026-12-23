@@ -3,13 +3,14 @@
  * state, the one tap that turns it off or back to the mode it last ran, and the tile's own
  * temperatures.
  *
- * Disarm (each makes a case below fail): read the family after `switch`; offer "turn on" with no
- * recorded mode, or with a fallback mode; take the mode of a run from anywhere but the recorded
- * one; accept a mode action the list never offered; build `thermal` anywhere but the tile's
+ * Disarm (each makes a case below fail): read the family after `switch`; start any mode but the
+ * one the device page's power button starts (`climateOnModeOf`, `waterHeaterOnModeOf`); take the
+ * mode of a run from the phone; accept a mode action the list never offered; build `thermal` anywhere but the tile's
  * function; hash a temperature or a direction into the version.
  */
 import {
   buildHeroModel,
+  climateOnModeOf,
   CameraControlsListForResultSchema,
   projectDeviceTile,
   type CameraControlDeviceEntry,
@@ -18,6 +19,7 @@ import {
   type LinkedDevice,
   type TileThermal,
   type UserScope,
+  waterHeaterOnModeOf,
 } from '@dominevo/types'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -259,7 +261,11 @@ describe('a thermostat under a camera', () => {
     const entry = await entryOf(device)
     expect(entry.state).toEqual({ known: true, value: 'off' })
     expect(entry.tone).toBe('muted')
-    expect(entry.control).toEqual({ kind: 'toggle', actionId: 'climate.mode', label: 'Turn on' })
+    expect(entry.control).toEqual({
+      kind: 'toggle',
+      actionId: 'climate.mode',
+      label: 'Turn on (cool)',
+    })
     const w = world([device])
     expect(await run(w, T, 'climate.mode')).toEqual({ status: 'ok' })
     expect(w.calls).toEqual([
@@ -293,25 +299,54 @@ describe('a thermostat under a camera', () => {
     )
   })
 
-  it('off with NO recorded mode: no control, and a run turns nothing on', async () => {
-    const device = thermostat(T, 'Hall thermostat', {
-      statuses: { 'climate-control': climate({ mode: 'off', lastActiveMode: undefined }) },
-    })
-    const entry = await entryOf(device)
-    expect(entry.state).toEqual({ known: true, value: 'off' })
-    expect(entry.control).toBeNull()
-    const w = world([device])
-    expect(await run(w, T, 'climate.mode')).toEqual({ status: 'refused', reason: 'unavailable' })
-    expect(w.calls).toEqual([])
-  })
-
-  it('off with a recorded mode the device no longer accepts: no control', async () => {
+  it('off with NO recorded mode: the mode the power button of its page starts, named in the label', async () => {
+    const modes = ['off', 'cool', 'heat', 'auto'] as const
     const device = thermostat(T, 'Hall thermostat', {
       statuses: {
         'climate-control': climate({
           mode: 'off',
-          lastActiveMode: 'dry',
-          availableModes: ['off', 'heat'],
+          lastActiveMode: undefined,
+          availableModes: modes,
+        }),
+      },
+    })
+    const button = climateOnModeOf(modes, undefined)
+    // Not the first listed mode: the button's own order decides.
+    expect(button).toBe('auto')
+    expect((await entryOf(device)).control).toEqual({
+      kind: 'toggle',
+      actionId: 'climate.mode',
+      label: `Turn on (${button})`,
+    })
+    const w = world([device])
+    expect(await run(w, T, 'climate.mode')).toEqual({ status: 'ok' })
+    expect(w.calls.map((c) => c.input)).toEqual([{ deviceId: T, mode: button }])
+  })
+
+  it("off with a recorded mode the device no longer lists: the button's mode, never the stale one", async () => {
+    const modes = ['off', 'heat'] as const
+    const device = thermostat(T, 'Hall thermostat', {
+      statuses: {
+        'climate-control': climate({ mode: 'off', lastActiveMode: 'dry', availableModes: modes }),
+      },
+    })
+    expect(climateOnModeOf(modes, 'dry')).toBe('heat')
+    expect((await entryOf(device)).control).toMatchObject({
+      actionId: 'climate.mode',
+      label: 'Turn on (heat)',
+    })
+    const w = world([device])
+    expect(await run(w, T, 'climate.mode')).toEqual({ status: 'ok' })
+    expect(w.calls.map((c) => c.input)).toEqual([{ deviceId: T, mode: 'heat' }])
+  })
+
+  it('only off is listed: there is no mode to start, so no control and a run turns nothing on', async () => {
+    const device = thermostat(T, 'Hall thermostat', {
+      statuses: {
+        'climate-control': climate({
+          mode: 'off',
+          lastActiveMode: 'heat',
+          availableModes: ['off'],
         }),
       },
     })
@@ -363,7 +398,7 @@ describe('a thermostat under a camera', () => {
     expect((await entryOf(device)).control).toEqual({
       kind: 'toggle',
       actionId: 'climate.mode',
-      label: 'Turn on',
+      label: `Turn on (${mode.replace('_', ' ')})`,
     })
     const w = world([device])
     expect(await run(w, T, 'climate.mode')).toEqual({ status: 'ok' })
@@ -559,21 +594,31 @@ describe('a water heater under a camera', () => {
     ])
   })
 
-  it('off with a recorded mode returns to it; with none there is no control', async () => {
+  it('off: returns to the recorded mode; with none, to the mode its page button starts; only off, nothing', async () => {
     const off = heater({ operationMode: 'off', lastActiveMode: 'performance' })
     expect((await entryOf(off)).control).toEqual({
       kind: 'toggle',
       actionId: 'waterHeater.mode',
-      label: 'Turn on',
+      label: 'Turn on (performance)',
     })
     const w = world([off])
     expect(await run(w, W, 'waterHeater.mode')).toEqual({ status: 'ok' })
     expect(w.calls.map((c) => [c.method, c.input])).toEqual([
       ['setOperationMode', { deviceId: W, mode: 'performance' }],
     ])
-    const never = heater({ operationMode: 'off', lastActiveMode: undefined })
-    expect((await entryOf(never)).control).toBeNull()
-    expect(await run(world([never]), W, 'waterHeater.mode')).toEqual({
+
+    const modes = ['off', 'performance', 'eco']
+    const button = waterHeaterOnModeOf(modes, undefined)
+    expect(button).toBe('eco')
+    const never = heater({ operationMode: 'off', lastActiveMode: undefined, availableModes: modes })
+    expect((await entryOf(never)).control).toMatchObject({ label: `Turn on (${button})` })
+    const fallback = world([never])
+    expect(await run(fallback, W, 'waterHeater.mode')).toEqual({ status: 'ok' })
+    expect(fallback.calls.map((c) => c.input)).toEqual([{ deviceId: W, mode: button }])
+
+    const onlyOff = heater({ operationMode: 'off', availableModes: ['off'] })
+    expect((await entryOf(onlyOff)).control).toBeNull()
+    expect(await run(world([onlyOff]), W, 'waterHeater.mode')).toEqual({
       status: 'refused',
       reason: 'unavailable',
     })

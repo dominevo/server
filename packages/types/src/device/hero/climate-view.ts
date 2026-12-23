@@ -101,9 +101,8 @@ const OFF_MODE = 'off'
 
 /**
  * The mode "turn on" RETURNS to: the last running mode the device recorded, while the device
- * still accepts it. `null` when none was recorded or it is no longer offered: the caller either
- * falls back (the hero's power button, a fixed order) or offers nothing (a notification's quick
- * control never guesses a mode). The one rule both read (planning#1524).
+ * still accepts it. `null` when none was recorded or it is no longer offered: the caller then
+ * falls back on its fixed order (`climateOnModeOf`, `waterHeaterOnModeOf`).
  */
 export function recordedOnMode<M extends string>(
   available: readonly M[],
@@ -113,8 +112,16 @@ export function recordedOnMode<M extends string>(
   return available.includes(last) ? last : null
 }
 
-/** "Turn on" returns to the mode the device last ran when it still accepts it, else the fixed order. */
-function onModeOf(available: readonly HvacMode[], last: HvacMode | undefined): HvacMode | null {
+/**
+ * The mode a thermostat's "turn on" starts: the mode it last ran when it still accepts it, else
+ * the fixed order; `null` only when it has no running mode at all. The ONE rule of the hero's
+ * power button and of a camera's quick control (planning#1524). The derived power switch
+ * (`power-switch.ts`) deliberately differs: it restores the recorded mode or refuses.
+ */
+export function climateOnModeOf(
+  available: readonly HvacMode[],
+  last: HvacMode | undefined,
+): HvacMode | null {
   const candidates: HvacMode[] = available.filter((m) => m !== 'off')
   const recorded = recordedOnMode(candidates, last)
   if (recorded !== null) return recorded
@@ -143,7 +150,7 @@ export function deriveClimateView(slice: ClimateControlStatus): ClimateView {
     availableModes: slice.availableModes,
     sceneMode: SCENE_MODE[slice.mode],
     level,
-    onMode: onModeOf(slice.availableModes, slice.lastActiveMode),
+    onMode: climateOnModeOf(slice.availableModes, slice.lastActiveMode),
   }
 }
 
