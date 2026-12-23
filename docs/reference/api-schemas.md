@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1608 shared schemas.**
+**1610 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -283,6 +283,12 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `incremental`: `false`
 - `offline`: `false`
 
+### `AiAssistDestinationSchema`
+
+- `providerType`: `string`
+- `address`: `string \| null`
+- `fingerprint`: `string`
+
 ### `AiAssistGenerateDoneSchema`
 
 - `status`: `"done"`
@@ -346,6 +352,11 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `policy`: `AiAssistPolicySchema`
 - `verdict`: `AiAssistVerdictSchema`
 
+### `AiAssistPolicyWriteResultSchema`
+
+- `{ status: "saved" }`
+- `{ status: "refused"; reason: "destination-changed" }`
+
 ### `AiAssistReachSchema`
 
 Enum: `"hub-local" \| "hub-cloud"`
@@ -383,6 +394,7 @@ Enum: `"hub-local" \| "hub-cloud"`
 ### `AiAssistVerdictSchema`
 
 - `reach`: `AiAssistReachSchema \| null`
+- `destination`: `AiAssistDestinationSchema \| null`
 - `servedToPeople`: `boolean`
 - `blockedBy`: `"no-profile" \| "profile-disabled" \| "cloud-not-allowed" \| null`
 

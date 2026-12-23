@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 11180 source files · 2132 file(s) in no subsystem.**
+**31 subsystems · 11215 source files · 2165 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -49,11 +49,11 @@ commits. A generated page may not.
 | Automations, blocks and declared devices | 261 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +75 more, 3 ADRs | 2026-12-02 | ⚠️ |
 | Alerts, liveness and system health | 65 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 40 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
-| LLM runtimes and AI actions | 65 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +11 more, 1 ADR | 2026-12-23 | ⚠️ |
+| LLM runtimes and AI actions | 66 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +11 more, 1 ADR | 2026-12-23 | ⚠️ |
 | Admin UI and the shared component library | 2204 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +195 more, 15 ADRs | 2026-12-23 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 107 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1057-a-hosted-camera-row-is-the-composers-engines-serve-caps-on-it.md`, +26 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1147 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +213 more, 14 ADRs | 2026-12-23 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1148 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +213 more, 14 ADRs | 2026-12-23 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -297,7 +297,7 @@ Model-backed reasoning available to the rest of the system — runtimes, profile
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-ai/**`
-- **Files**: 65 (65 claimed by some document)
+- **Files**: 66 (66 claimed by some document)
 - **Uncovered**: —
 
 ### ✅ Admin UI and the shared component library
@@ -333,12 +333,12 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1147 (547 claimed by some document)
-- **Uncovered**: `scripts/ui/shots/fixtures` (236), `scripts` (221), `scripts/lib` (31), `scripts/ui/shots/harness` (26), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (10), +21 more directories
+- **Files**: 1148 (547 claimed by some document)
+- **Uncovered**: `scripts/ui/shots/fixtures` (237), `scripts` (221), `scripts/lib` (31), `scripts/ui/shots/harness` (26), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (10), +21 more directories
 
 ## Claimed by no subsystem
 
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-post-analysis/src/rn-app` (88), `packages/addon-net-tools/src/rn-app` (81), `packages/addon-media-library/src` (77), `packages/addon-media-library/src/rn-app` (62), `packages/addon-post-analysis/src/rn-app/form` (59), +127 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (91), `packages/addon-post-analysis/src/rn-app` (88), `packages/addon-net-tools/src/rn-app` (81), `packages/addon-media-library/src` (77), `packages/addon-post-analysis/src/rn-app/form` (59), +127 more directories

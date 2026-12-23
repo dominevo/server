@@ -2153,7 +2153,7 @@
 
 ### `ai-assist` → `aiAssist.*`
 
-- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:240`
+- **Source:** `packages/types/src/capabilities/ai-assist.cap.ts:279`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAiAssistProvider`
@@ -2165,7 +2165,7 @@
 | translate | `aiAssist.translate` | mutation | protected | `AiAssistTranslateInputSchema` | `AiAssistTranslateResultSchema` |
 | cancel | `aiAssist.cancel` | mutation | protected | `{ requestId: string }` | `void` |
 | getPolicy | `aiAssist.getPolicy` | query | admin | `{}` | `AiAssistPolicyViewSchema` |
-| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ profileId: string \| null; allowCloud: boolean; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number; maxInputChars: number; maxOutputChars: number; maxBatch: number }` | `void` |
+| setPolicy | `aiAssist.setPolicy` | mutation | admin | `{ profileId: string \| null; allowCloud: boolean; runsPerMinute: number; concurrentPerPerson: number; dailyTokensPerPerson: number; maxInputChars: number; maxOutputChars: number; maxBatch: number; cloudDestination: AiAssistDestinationSchema \| null }` | `AiAssistPolicyWriteResultSchema` |
 | getPeopleUsage | `aiAssist.getPeopleUsage` | query | admin | `{ since?: number; until?: number }` | `AiAssistPeopleUsageRowSchema[]` |
 
 ### `air-quality-sensor` → `airQualitySensor.*`
