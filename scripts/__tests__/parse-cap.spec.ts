@@ -275,6 +275,52 @@ describe('parseCapFile — a kind it cannot read is refused, by name', () => {
     expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind).toBe('mutation')
   })
 
+  it('a quote inside a regex literal does not swallow the options', () => {
+    const withRegex = (regex: string, options: string): string =>
+      capWithOptions(options).replace('z.string() })', `z.string().regex(${regex}) })`)
+    for (const regex of ["/^['x]/", '/^["x]/u', '/^[`/]+$/', "/it's, \\/ a/", "/[\\]']/gi"]) {
+      fs.writeFileSync(path.join(dir, 'probe.cap.ts'), withRegex(regex, "{ kind: 'mutation' }"))
+      expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind, regex).toBe('mutation')
+      fs.writeFileSync(path.join(dir, 'probe.cap.ts'), withRegex(regex, 'RUN'))
+      expect(() => parseCapFile(dir, 'probe.cap.ts'), regex).toThrow(/not an object literal/)
+    }
+  })
+
+  it('a division is not a regex literal', () => {
+    const src = capWithOptions("{ kind: 'mutation' }").replace(
+      'z.object({ text: z.string() })',
+      "z.number().max(LIMIT / 2).min(1 / 4, 'a, b')",
+    )
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), src)
+    expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind).toBe('mutation')
+  })
+
+  it('refuses a call whose quote never closes instead of reading a query', () => {
+    const src = capWithOptions("{ kind: 'mutation' }").replace(
+      'z.string() })',
+      "z.string().max(N, 'it) })",
+    )
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), src)
+    expect(() => parseCapFile(dir, 'probe.cap.ts')).toThrow(/probe-thing\.run\b.*never closes/s)
+  })
+
+  it('refuses a kind behind a getter or a setter', () => {
+    expect(() => parse("{ get kind() { return 'mutation' } }")).toThrow(
+      /probe-thing\.run\b.*getter/s,
+    )
+    expect(() => parse("{ auth: 'admin', get 'kind'() { return 'mutation' } }")).toThrow(
+      /probe-thing\.run\b.*getter/s,
+    )
+    expect(() => parse("{ get ['kind']() { return 'mutation' } }")).toThrow(
+      /probe-thing\.run\b.*getter/s,
+    )
+    expect(() => parse('{ set kind(value) {} }')).toThrow(/probe-thing\.run\b.*kind/s)
+    // A getter does not hide behind an inline kind either.
+    expect(() => parse("{ kind: 'query', get kind() { return 'mutation' } }")).toThrow(/getter/)
+    // An option merely called `get` is an option.
+    expect(parse("{ get: 1, kind: 'mutation' }")?.methods[0]?.kind).toBe('mutation')
+  })
+
   it('says so when it cannot tell which argument is the options', () => {
     const src = capWithOptions("{ kind: 'mutation' }, EXTRA")
     fs.writeFileSync(path.join(dir, 'probe.cap.ts'), src)

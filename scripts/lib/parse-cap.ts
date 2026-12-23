@@ -99,13 +99,39 @@ function inputArgument(callBody: string): string {
   return topLevelParts(callBody)?.[0] ?? callBody
 }
 
+/** What a `/` right after one of these (or at the start) opens: a regex literal, not a division. */
+const BEFORE_A_REGEX = /[(,=:[!&|?{};+\-*%<>~^]/
+
 /**
- * The pieces of `text` between its top-level commas: outside every `()`, `{}`, `[]`, every string
- * and every generic argument list (`z.custom<Map<a, b>>()`). Expects the comment-blanked text.
+ * The index of the `/` that closes the regex literal opened at `open`, or -1 when the line ends
+ * first. A `/` inside a character class (`[/']`) or after a backslash closes nothing.
+ */
+function regexLiteralEnd(text: string, open: number): number {
+  let inClass = false
+  for (let i = open + 1; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '\n') return -1
+    if (ch === '\\') i++
+    else if (ch === '[') inClass = true
+    else if (ch === ']') inClass = false
+    else if (ch === '/' && !inClass) return i
+  }
+  return -1
+}
+
+/**
+ * The pieces of `text` between its top-level commas: outside every `()`, `{}`, `[]`, every
+ * string, every regex literal and every generic argument list (`z.custom<Map<a, b>>()`). Expects
+ * the comment-blanked text.
  *
  * A `<` opens a generic only right after a name or another `>` (`custom<`, `Map<`), which is how
  * a type argument is written and how a formatted comparison is not; a `>` closes one unless it is
- * the head of `=>`. `null` = a `<` it took for a generic never closed, so the split is not known.
+ * the head of `=>`. A `/` opens a regex literal where a value is expected (after `(`, `,`, `:` …)
+ * and is a division after a name, a number or a closing bracket; a quote inside the literal
+ * (`.regex(/^['x]/)`) opens no string.
+ *
+ * `null` = the split is not known: a `<` it took for a generic, a quote or a regex literal never
+ * closed, so everything after it would be read as part of it.
  */
 function topLevelParts(text: string): readonly string[] | null {
   const parts: string[] = []
@@ -113,14 +139,25 @@ function topLevelParts(text: string): readonly string[] | null {
   // The bracket depth each open generic started at.
   const generics: number[] = []
   let quote: string | null = null
+  // The last character outside a string that is not white space.
+  let significant = ''
   let start = 0
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
+    const ch = text[i] ?? ''
     const prev = i > 0 ? (text[i - 1] ?? '') : ''
     if (quote !== null) {
       if (ch === '\\') i++
       else if (ch === quote) quote = null
-    } else if (ch === "'" || ch === '"' || ch === '`') quote = ch
+      continue
+    }
+    if (ch === '/' && (significant === '' || BEFORE_A_REGEX.test(significant))) {
+      const end = regexLiteralEnd(text, i)
+      if (end === -1) return null
+      i = end
+      significant = '/'
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') quote = ch
     else if (ch === '(' || ch === '{' || ch === '[') depth++
     else if (ch === ')' || ch === '}' || ch === ']') depth--
     else if (ch === '<' && /[\w>]/.test(prev)) generics.push(depth)
@@ -129,8 +166,9 @@ function topLevelParts(text: string): readonly string[] | null {
       parts.push(text.slice(start, i))
       start = i + 1
     }
+    if (!/\s/.test(ch)) significant = ch
   }
-  if (generics.length > 0) return null
+  if (generics.length > 0 || quote !== null) return null
   parts.push(text.slice(start))
   return parts
 }
@@ -144,8 +182,13 @@ function isMethodKind(value: string | undefined): value is MethodKind {
 const KIND_HINT =
   "Write `kind: 'query' | 'mutation' | 'subscription'` as a literal in the call's own options."
 
-/** An options entry that names `kind`: the plain or quoted key, the shorthand, a computed key. */
-const NAMES_KIND = /^(?:kind\b|'kind'|"kind"|\[)/
+/**
+ * An options entry that names `kind`: the plain or quoted key, the shorthand, a computed key, and
+ * any of them as a getter or a setter.
+ */
+const NAMES_KIND = /^(?:(?:get|set)\s+)?(?:kind\b|'kind'|"kind"|\[)/
+/** An accessor: its value is computed when read, so no text here says what it is. */
+const ACCESSOR = /^(?:get|set)\s+[\w'"[]/
 /** The one spelling that is read: the key, then one of the three kinds as a string literal. */
 const KIND_LITERAL = /^(?:kind|'kind'|"kind")\s*:\s*(['"])(\w+)\1(?:\s+as\s+const)?$/
 
@@ -157,13 +200,15 @@ const KIND_LITERAL = /^(?:kind|'kind'|"kind")\s*:\s*(['"])(\w+)\1(?:\s+as\s+cons
  * else that could carry a kind would be generated as a query without a word — a model run became
  * a GET that a client caches and retries. So every such spelling is refused here, by name,
  * instead of guessed: options that are a shared constant, a `kind` left to a spread, and a `kind`
- * that is named but is a constant, a shorthand, a computed key or not one of the three kinds.
+ * that is named but is a constant, a shorthand, a computed key, a getter or not one of the three
+ * kinds. A call whose arguments cannot be told apart (a quote, a regex literal or a generic that
+ * never closes) is refused too.
  */
 function methodKindOf(callBody: string, where: string): MethodKind {
   const args = topLevelParts(callBody)
   if (args === null) {
     throw new Error(
-      `${where}: cannot read \`kind\` — a \`<\` in the call reads as a generic that never closes, so the arguments cannot be told apart. ${KIND_HINT}`,
+      `${where}: cannot read \`kind\` — a quote, a regex literal or a \`<\` read as a generic never closes in the call, so the arguments cannot be told apart. ${KIND_HINT}`,
     )
   }
   // A trailing comma leaves an empty last piece.
@@ -183,13 +228,18 @@ function methodKindOf(callBody: string, where: string): MethodKind {
   const split = topLevelParts(options.slice(1, -1))
   if (split === null) {
     throw new Error(
-      `${where}: cannot read \`kind\` — a \`<\` in the options reads as a generic that never closes. ${KIND_HINT}`,
+      `${where}: cannot read \`kind\` — a quote, a regex literal or a \`<\` read as a generic never closes in the options. ${KIND_HINT}`,
     )
   }
   const entries = split.map((entry) => entry.trim())
   let declared: MethodKind | null = null
   for (const entry of entries) {
     if (!NAMES_KIND.test(entry)) continue
+    if (ACCESSOR.test(entry)) {
+      throw new Error(
+        `${where}: cannot read \`kind\` — the options carry \`${entry.slice(0, 40)}\`, a getter or setter, and its value exists only when the code runs. ${KIND_HINT}`,
+      )
+    }
     const literal = KIND_LITERAL.exec(entry)?.[2]
     if (!isMethodKind(literal)) {
       throw new Error(
