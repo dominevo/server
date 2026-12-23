@@ -59,10 +59,8 @@ import {
   HA_ORPHAN_ENTITIES_DEVICE_ID,
   type HaDiscoveredDevice,
   type HaDiscoveredEntity,
-  type HaEntityCategory,
 } from './ha-discovery-types.js'
-import { mapHaEntityToDominevo } from './ha-domain-mapping.js'
-import { deriveIntegrationDomain } from './ha-integration-domain.js'
+import { buildHaInventory } from './ha-inventory.js'
 import type {
   HaBusEventEnvelope,
   PublishTargetHa,
@@ -105,18 +103,26 @@ import {
 } from './ha-dismissed-children.js'
 import { reconcileBroker } from './ha-reconcile-broker.js'
 import {
+  buildGroupCandidates,
   buildStandaloneEntityCandidates,
   buildStandaloneEntityConfig,
   generateStandaloneEntityStableId,
+  groupEntitiesOf,
+  matchesEntityCandidateQuery,
   partitionRestoreDevices,
   planStandaloneReconcile,
   standaloneEntityDeviceClass,
 } from './ha-standalone-entity.js'
-import type { HaEntityState } from './ha-types.js'
 
 /** Reserved discovery granularity ids for the HA `device-adoption` provider.
  *  `devices` materialises one Container per HA device (the pre-existing path);
  *  `entities` imports a single HA entity as a standalone top-level device. */
+/** How many rows the Devices list has: the devices, and the groups listed with them. */
+function devicesListCount(inventory: readonly HaDiscoveredDevice[]): number {
+  const devices = inventory.filter((d) => d.haDeviceId !== HA_ORPHAN_ENTITIES_DEVICE_ID).length
+  return devices + groupEntitiesOf(inventory).length
+}
+
 const ADOPTION_FILTER_DEVICES = 'devices'
 const ADOPTION_FILTER_ENTITIES = 'entities'
 
@@ -740,11 +746,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
         for (const { brokerId } of managers) {
           try {
             const devices = await this.fetchHaDiscoveredDevices(brokerId)
-            // Orphan-entity synthetic bucket is Entities-tab only — omit from
-            // the Devices candidate count.
-            candidateCount += devices.filter(
-              (d) => d.haDeviceId !== HA_ORPHAN_ENTITIES_DEVICE_ID,
-            ).length
+            candidateCount += devicesListCount(devices)
             const refreshedAt = Date.now()
             if (lastDiscoveryAt === null || refreshedAt > lastDiscoveryAt) {
               lastDiscoveryAt = refreshedAt
@@ -771,8 +773,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
         ).length
         return {
           lastDiscoveryAt: Date.now(),
-          candidateCount: devices.filter((d) => d.haDeviceId !== HA_ORPHAN_ENTITIES_DEVICE_ID)
-            .length,
+          candidateCount: devicesListCount(devices),
           adoptedCount,
           lastError: null,
         }
@@ -797,9 +798,15 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
         }
         const brokerId = await brokerFor(integrationId)
         const allDevices = await this.ctx.kernel.devices.getAll()
-        let haDevices = await this.fetchHaDiscoveredDevices(brokerId)
-        // Synthetic orphan bucket is for the Entities tab only.
-        haDevices = haDevices.filter((d) => d.haDeviceId !== HA_ORPHAN_ENTITIES_DEVICE_ID)
+        const inventory = await this.fetchHaDiscoveredDevices(brokerId)
+        // The synthetic orphan bucket is never a row. Its GROUPS are: each one is listed after
+        // the devices as the standalone candidate the Entities list builds for it.
+        const groups = buildGroupCandidates(
+          inventory,
+          await this.collectStandaloneAdoptedEntityIds(brokerId),
+          await this.collectInSystemEntityIds(brokerId),
+        ).filter((c) => matchesEntityCandidateQuery(c, filterText))
+        let haDevices = inventory.filter((d) => d.haDeviceId !== HA_ORPHAN_ENTITIES_DEVICE_ID)
         // Mark alreadyAdopted + the Dominevo ids from the current registry state.
         haDevices = markAdoption(haDevices, this.adoptionRegistry(allDevices))
 
@@ -829,11 +836,11 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
           haDevices = haDevices.filter((d) => !d.alreadyAdopted)
         }
 
-        const totalCount = haDevices.length
+        const listed = [...haDevices.map(haDeviceToCandidate), ...groups]
+        const totalCount = listed.length
         const start = (page - 1) * pageSize
-        const slice = haDevices.slice(start, start + pageSize)
         return {
-          candidates: slice.map(haDeviceToCandidate),
+          candidates: listed.slice(start, start + pageSize),
           totalCount,
           page,
           pageSize,
@@ -846,7 +853,15 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
         const haDevices = await this.fetchHaDiscoveredDevices(brokerId)
         if (childNativeId === HA_ORPHAN_ENTITIES_DEVICE_ID) return null
         const found = haDevices.find((d) => d.haDeviceId === childNativeId) ?? null
-        if (!found) return null
+        if (!found) {
+          // A group is a candidate of the default list under its entity id.
+          const group = buildGroupCandidates(
+            haDevices,
+            await this.collectStandaloneAdoptedEntityIds(brokerId),
+            await this.collectInSystemEntityIds(brokerId),
+          ).find((c) => c.childNativeId === childNativeId)
+          return group ?? null
+        }
         const [withAdoption] = markAdoption([found], this.adoptionRegistry(allDevices))
         return withAdoption === undefined ? null : haDeviceToCandidate(withAdoption)
       },
@@ -893,7 +908,35 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
         let failures = 0
         let reused = 0
 
+        // A group picked in the Devices list is an ENTITY: it is adopted by the standalone path,
+        // the only one there is for an entity, under the identity that path gives it.
+        const groupIds = new Set(groupEntitiesOf(haDevices).map((e) => e.entityId))
+        const viaStandalone = childNativeIds.filter(
+          (id) => !haDeviceMap.has(id) && groupIds.has(id),
+        )
+        if (viaStandalone.length > 0) {
+          try {
+            const res = await this.adoptStandaloneEntities({
+              integrationId,
+              childNativeIds: viaStandalone,
+              perCandidate,
+              importLocations,
+            })
+            adopted.push(...res.adopted)
+            failures += viaStandalone.length - res.adopted.length
+          } catch (err) {
+            // Every group failed; each one is already logged with its reason.
+            failures += viaStandalone.length
+            this.ctx.logger.warn('ha-adoption: no group of the batch could be adopted', {
+              tags: { integrationId },
+              meta: { brokerId, groups: viaStandalone.length, error: errMsg(err) },
+            })
+          }
+        }
+        const standaloneIds = new Set(viaStandalone)
+
         for (const haDeviceId of childNativeIds) {
+          if (standaloneIds.has(haDeviceId)) continue
           try {
             if (haDeviceId === HA_ORPHAN_ENTITIES_DEVICE_ID) {
               throw new Error(
@@ -1059,6 +1102,20 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
     return out
   }
 
+  /**
+   * The entity ids of a broker that are a device here in ANY shape: standalone, or a child of an
+   * adopted Container. A group whose members are all in this set duplicates what the system holds.
+   */
+  private async collectInSystemEntityIds(brokerId: string): Promise<Set<string>> {
+    const out = new Set<string>()
+    for (const dev of await this.ctx.kernel.devices.getAll()) {
+      const source = readHaSource(this.snapshotConfig(dev))
+      if (source === null || source.brokerId !== brokerId) continue
+      if (source.entityId !== undefined) out.add(source.entityId)
+    }
+    return out
+  }
+
   /** The registry slice the adoption marking reads. */
   private adoptionRegistry(devices: readonly IDevice[]): AdoptionRegistryDevice[] {
     return devices.map((d) => {
@@ -1097,7 +1154,11 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
 
     // Flat per-entity candidate list (skips unmapped entities + marks
     // standalone-adopted ones).
-    let candidates = buildStandaloneEntityCandidates(haDevices, adoptedEntityIds)
+    let candidates = buildStandaloneEntityCandidates(
+      haDevices,
+      adoptedEntityIds,
+      await this.collectInSystemEntityIds(brokerId),
+    )
 
     // Candidate-list text/query narrowing (distinct from the granularity filter).
     if (filterText?.search) {
@@ -1285,194 +1346,12 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
       }),
     ])
 
-    const stateSnapshot = manager.snapshotAllStates()
-
-    // Build area id → name lookup.
-    const areaById = new Map<string, string>()
-    for (const raw of rawAreas) {
-      const areaId = typeof raw['area_id'] === 'string' ? raw['area_id'] : null
-      const name = typeof raw['name'] === 'string' ? raw['name'] : null
-      if (areaId && name) areaById.set(areaId, name)
-    }
-
-    // Normalise and bucket entities by device id; skip disabled ones (they are
-    // inert in HA — no state — so adopting them would surface dead children).
-    // Rows with `device_id === null` (helpers / template / daily stats) go into
-    // a synthetic orphan bucket so the Entities adoption tab can import them
-    // as standalone devices — they never appear as Devices-tab candidates.
-    const entitiesByDevice = new Map<string, (typeof rawEntities)[number][]>()
-    const orphanRaws: (typeof rawEntities)[number][] = []
-    for (const raw of rawEntities) {
-      const entityId = typeof raw['entity_id'] === 'string' ? raw['entity_id'] : null
-      const deviceId = typeof raw['device_id'] === 'string' ? raw['device_id'] : null
-      const disabledBy =
-        raw['disabled_by'] !== null && raw['disabled_by'] !== undefined
-          ? String(raw['disabled_by'])
-          : null
-      if (!entityId || disabledBy !== null) continue
-      if (!deviceId) {
-        orphanRaws.push(raw)
-        continue
-      }
-      const bucket = entitiesByDevice.get(deviceId)
-      if (bucket) bucket.push(raw)
-      else entitiesByDevice.set(deviceId, [raw])
-    }
-
-    const mapRawEntity = (
-      raw: (typeof rawEntities)[number],
-      deviceAreaName: string | null,
-    ): HaDiscoveredEntity => {
-      const entityId = raw['entity_id'] as string
-      const domain = entityId.split('.')[0] ?? entityId
-      const stateEntry = stateSnapshot[entityId] as HaEntityState | undefined
-      const attributes = stateEntry?.attributes ?? {}
-      // device_class precedence: entity-registry override → integration
-      // default → live state attribute. Many integrations (energy plugs,
-      // ESPHome, Zigbee) surface device_class ONLY in the state attributes,
-      // not the entity registry; without the attribute fallback those
-      // sensors map to enum-sensor and lose their unit/typed role.
-      const deviceClass =
-        typeof raw['device_class'] === 'string'
-          ? raw['device_class']
-          : typeof raw['original_device_class'] === 'string'
-            ? raw['original_device_class']
-            : typeof attributes['device_class'] === 'string'
-              ? attributes['device_class']
-              : null
-      const unit =
-        typeof attributes['unit_of_measurement'] === 'string'
-          ? attributes['unit_of_measurement']
-          : null
-      const rawOptions = attributes['options']
-      const options: string[] | null =
-        Array.isArray(rawOptions) && rawOptions.length > 0
-          ? (rawOptions as unknown[]).filter((x): x is string => typeof x === 'string')
-          : null
-      // Entity's OWN area (entity-registry `area_id`) wins; else inherit the
-      // parent device's area. Either may be null → entity has no area.
-      const entityAreaId = typeof raw['area_id'] === 'string' ? raw['area_id'] : null
-      const entityArea = entityAreaId
-        ? (areaById.get(entityAreaId) ?? deviceAreaName)
-        : deviceAreaName
-      // HA `entity_category` ('config' | 'diagnostic' | null) drives the
-      // accordion section. Any other/unknown value collapses to null (control).
-      const rawCategory = raw['entity_category']
-      const entityCategory: HaEntityCategory | null =
-        rawCategory === 'config' || rawCategory === 'diagnostic' ? rawCategory : null
-      const mapping = mapHaEntityToDominevo({ domain, deviceClass, attributes })
-      const friendlyName =
-        typeof raw['name'] === 'string' && raw['name']
-          ? raw['name']
-          : typeof raw['original_name'] === 'string' && raw['original_name']
-            ? raw['original_name']
-            : ((typeof attributes['friendly_name'] === 'string'
-                ? attributes['friendly_name']
-                : null) ?? entityId)
-
-      return {
-        entityId,
-        domain,
-        name: friendlyName,
-        state: stateEntry?.state ?? 'unknown',
-        deviceClass,
-        unitOfMeasurement: unit,
-        area: entityArea,
-        options,
-        entityCategory,
-        mappedTo: mapping
-          ? {
-              deviceType: mapping.deviceType,
-              role: mapping.role,
-              capabilities: [...mapping.capabilities],
-              features: mapping.features ? [...mapping.features] : [],
-              ...(mapping.supportedFeatures !== undefined
-                ? { supportedFeatures: mapping.supportedFeatures }
-                : {}),
-              ...(mapping.dateTimeFormat !== undefined
-                ? { dateTimeFormat: mapping.dateTimeFormat }
-                : {}),
-            }
-          : null,
-        alreadyAdopted: false,
-        adoptedCamDeviceId: null,
-      }
-    }
-
-    const out: HaDiscoveredDevice[] = []
-
-    for (const rawDev of rawDevices) {
-      const devId = typeof rawDev['id'] === 'string' ? rawDev['id'] : null
-      if (!devId) continue
-      const disabledBy =
-        rawDev['disabled_by'] !== null && rawDev['disabled_by'] !== undefined
-          ? String(rawDev['disabled_by'])
-          : null
-      if (disabledBy !== null) continue
-
-      const areaIdRaw = typeof rawDev['area_id'] === 'string' ? rawDev['area_id'] : null
-      // Parent device's resolved area name — also the per-entity fallback area
-      // when an entity has no area of its own.
-      const deviceAreaName = areaIdRaw ? (areaById.get(areaIdRaw) ?? null) : null
-      const entBucket = entitiesByDevice.get(devId) ?? []
-
-      const entities: HaDiscoveredEntity[] = entBucket.map((raw) =>
-        mapRawEntity(raw, deviceAreaName),
-      )
-
-      const devName =
-        typeof rawDev['name_by_user'] === 'string' && rawDev['name_by_user']
-          ? rawDev['name_by_user']
-          : typeof rawDev['name'] === 'string' && rawDev['name']
-            ? rawDev['name']
-            : entBucket[0]
-              ? String(entBucket[0]['name'] ?? entBucket[0]['original_name'] ?? devId)
-              : devId
-
-      // Integration domain — the dominant REAL `entity_registry.platform`
-      // across this device's entities (noise platforms excluded). Surfaced so
-      // the adoption modal can fuzzy-search by integration (e.g. `dreame_vacuum`).
-      const entityPlatforms = entBucket.map((raw) =>
-        typeof raw['platform'] === 'string' ? raw['platform'] : null,
-      )
-      const integration = deriveIntegrationDomain(entityPlatforms)
-
-      out.push({
-        haDeviceId: devId,
-        name: devName,
-        area: deviceAreaName,
-        manufacturer: typeof rawDev['manufacturer'] === 'string' ? rawDev['manufacturer'] : null,
-        model: typeof rawDev['model'] === 'string' ? rawDev['model'] : null,
-        swVersion: typeof rawDev['sw_version'] === 'string' ? rawDev['sw_version'] : null,
-        integration,
-        entityCount: entities.length,
-        entities,
-        alreadyAdopted: false,
-        adoptedCamDeviceId: null,
-      })
-    }
-
-    if (orphanRaws.length > 0) {
-      const entities = orphanRaws.map((raw) => mapRawEntity(raw, null))
-      const entityPlatforms = orphanRaws.map((raw) =>
-        typeof raw['platform'] === 'string' ? raw['platform'] : null,
-      )
-      out.push({
-        haDeviceId: HA_ORPHAN_ENTITIES_DEVICE_ID,
-        name: 'Standalone entities',
-        area: null,
-        manufacturer: null,
-        model: null,
-        swVersion: null,
-        integration: deriveIntegrationDomain(entityPlatforms),
-        entityCount: entities.length,
-        entities,
-        alreadyAdopted: false,
-        adoptedCamDeviceId: null,
-      })
-    }
-
-    return out
+    return buildHaInventory({
+      rawDevices,
+      rawEntities,
+      rawAreas,
+      states: manager.snapshotAllStates(),
+    })
   }
 
   /**

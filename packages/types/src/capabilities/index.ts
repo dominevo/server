@@ -729,6 +729,8 @@ export {
   AdoptResultSchema as AdoptionAdoptResultSchema,
   CandidateQueryFilterSchema,
   deviceAdoptionCapability,
+  type CandidateGroupInfo,
+  CandidateGroupInfoSchema,
   type DiscoveredChildDevice,
   DiscoveredChildDeviceSchema,
   type DiscoveredChildStatus,

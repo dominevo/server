@@ -1,6 +1,9 @@
+import type { z } from 'zod'
 import {
   DeviceType,
   EnumSensorDateTimeFormatSchema,
+  type CandidateGroupInfo,
+  type CandidateQueryFilterSchema,
   type DeviceConstructor,
   type DeviceContext,
   type DiscoveredChildDevice,
@@ -13,7 +16,14 @@ import {
 import { pickHaChildClass } from './ha-child-class-factory.js'
 import { readHaSource } from './ha-device-source.js'
 import type { HaDeviceSource } from './ha-device-source.js'
-import type { HaDiscoveredEntity } from './ha-discovery-types.js'
+import {
+  HA_ORPHAN_ENTITIES_DEVICE_ID,
+  type HaDiscoveredDevice,
+  type HaDiscoveredEntity,
+} from './ha-discovery-types.js'
+
+/** The text narrowing `listCandidates` takes within a granularity. */
+type CandidateQuery = z.infer<typeof CandidateQueryFilterSchema>
 
 /**
  * Standalone single-entity import (the HA `'entities'` adoption granularity).
@@ -129,6 +139,7 @@ export function buildStandaloneEntityConfig(args: {
 export function entityToStandaloneCandidate(
   entity: HaDiscoveredEntity,
   adoptedDeviceId: number | null,
+  inSystemEntityIds: ReadonlySet<string> = NO_ENTITY_IDS,
 ): DiscoveredChildDevice {
   const sourceInfo: SourceInfo = { id: entity.entityId, system: 'homeassistant' }
   return {
@@ -141,6 +152,28 @@ export function entityToStandaloneCandidate(
     adoptedDeviceId,
     capabilities: entity.mappedTo ? [...entity.mappedTo.capabilities] : [],
     sourceInfo,
+    ...(entity.group !== undefined
+      ? { group: candidateGroupInfo(entity.group.members, inSystemEntityIds) }
+      : {}),
+    // No registry row: the entity id is derived from the name it has in the source's YAML.
+    ...(entity.unregistered === true ? { identityFollowsName: true } : {}),
+  }
+}
+
+const NO_ENTITY_IDS: ReadonlySet<string> = new Set()
+
+/**
+ * What the adoption list says about a group: how many members its state lists (`null` when it has
+ * no state to read them from) and whether every one of them is already a device here.
+ */
+function candidateGroupInfo(
+  members: readonly string[] | null,
+  inSystemEntityIds: ReadonlySet<string>,
+): CandidateGroupInfo {
+  return {
+    memberCount: members === null ? null : members.length,
+    allMembersAdopted:
+      members !== null && members.length > 0 && members.every((m) => inSystemEntityIds.has(m)),
   }
 }
 
@@ -154,15 +187,69 @@ export function entityToStandaloneCandidate(
 export function buildStandaloneEntityCandidates(
   haDevices: readonly { entities: readonly HaDiscoveredEntity[] }[],
   adoptedEntityDeviceIds: ReadonlyMap<string, number>,
+  inSystemEntityIds: ReadonlySet<string> = NO_ENTITY_IDS,
 ): DiscoveredChildDevice[] {
   const out: DiscoveredChildDevice[] = []
   for (const dev of haDevices) {
     for (const ent of dev.entities) {
       if (ent.mappedTo === null) continue
-      out.push(entityToStandaloneCandidate(ent, adoptedEntityDeviceIds.get(ent.entityId) ?? null))
+      out.push(
+        entityToStandaloneCandidate(
+          ent,
+          adoptedEntityDeviceIds.get(ent.entityId) ?? null,
+          inSystemEntityIds,
+        ),
+      )
     }
   }
   return out
+}
+
+/**
+ * The groups the DEVICES list shows as rows of their own (planning#1528): device-less entities
+ * that are groups and have a mapping. Each is the SAME candidate the entities list builds, under
+ * the same `childNativeId` (the entity id), so it is adopted through the standalone path whichever
+ * list it was picked from and is marked adopted in both.
+ */
+export function buildGroupCandidates(
+  haDevices: readonly HaDiscoveredDevice[],
+  adoptedEntityDeviceIds: ReadonlyMap<string, number>,
+  inSystemEntityIds: ReadonlySet<string>,
+): DiscoveredChildDevice[] {
+  return groupEntitiesOf(haDevices).map((ent) =>
+    entityToStandaloneCandidate(
+      ent,
+      adoptedEntityDeviceIds.get(ent.entityId) ?? null,
+      inSystemEntityIds,
+    ),
+  )
+}
+
+/** The device-less, mapped group entities of an inventory. */
+export function groupEntitiesOf(haDevices: readonly HaDiscoveredDevice[]): HaDiscoveredEntity[] {
+  return haDevices
+    .filter((d) => d.haDeviceId === HA_ORPHAN_ENTITIES_DEVICE_ID)
+    .flatMap((d) => d.entities.filter((e) => e.group !== undefined && e.mappedTo !== null))
+}
+
+/** The candidate-list text narrowing, for a flat (entity-shaped) candidate. */
+export function matchesEntityCandidateQuery(
+  candidate: DiscoveredChildDevice,
+  query: CandidateQuery | undefined,
+): boolean {
+  if (query === undefined) return true
+  if (query.search) {
+    const q = query.search.toLowerCase()
+    const hit =
+      candidate.name.toLowerCase().includes(q) || candidate.childNativeId.toLowerCase().includes(q)
+    if (!hit) return false
+  }
+  if (query.area && candidate.metadata.externalLocation !== query.area) return false
+  // A group has no manufacturer: a manufacturer filter never matches one.
+  if (query.manufacturer) return false
+  if (query.adoptedOnly === true && !candidate.alreadyAdopted) return false
+  if (query.unadoptedOnly === true && candidate.alreadyAdopted) return false
+  return true
 }
 
 /** Mirror of `ha-candidate-mapper`'s entity reachability decode. */

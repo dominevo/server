@@ -94,6 +94,12 @@ export const HaDiscoveredEntitySchema = z.object({
   /** When `alreadyAdopted === true`, the kernel-assigned accessory
    *  child id. */
   adoptedCamDeviceId: z.number().int().nonnegative().nullable(),
+  /** Present when the entity is a GROUP of other entities. `members` are the entity ids its state
+   *  lists; `null` when the group has no state to read them from (unknown, never "none"). */
+  group: z.object({ members: z.array(z.string()).readonly().nullable() }).optional(),
+  /** `true` when the entity has a state but NO entity-registry row (written in YAML without a
+   *  `unique_id`). Its only identity is the entity id, which follows its name. */
+  unregistered: z.boolean().optional(),
 })
 export type HaDiscoveredEntity = z.infer<typeof HaDiscoveredEntitySchema>
 

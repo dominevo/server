@@ -84,7 +84,27 @@ export type DiscoveredChildDevice = {
   forms?: readonly DeviceForm[]
   /** The key the provider's own rule resolves to for this candidate: a listed key, or `container`. */
   automaticForm?: string
+  /** Present when the candidate is a GROUP the source keeps over other things it has (planning#1528). */
+  group?: CandidateGroupInfo
+  /**
+   * The source gives this candidate no id of its own, so its identity is the id derived from its
+   * name there: renamed at the source, it is a NEW candidate and the adopted device loses its source.
+   */
+  identityFollowsName?: boolean
 }
+
+/** What a provider knows about a candidate that is a group of other things at its source. */
+export interface CandidateGroupInfo {
+  /** How many members the source lists; `null` when the source did not say (never `0` for unknown). */
+  memberCount: number | null
+  /** Every member is already a device here. False when the members are unknown. */
+  allMembersAdopted: boolean
+}
+
+export const CandidateGroupInfoSchema: z.ZodType<CandidateGroupInfo> = z.object({
+  memberCount: z.number().int().nonnegative().nullable(),
+  allMembersAdopted: z.boolean(),
+})
 
 export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.lazy(() =>
   z.object({
@@ -141,6 +161,10 @@ export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.l
     forms: z.array(DeviceFormSchema).readonly().optional(),
     /** The key the provider's own rule resolves to for this candidate. */
     automaticForm: z.string().min(1).optional(),
+    /** Present when the candidate is a group at its source: member count, and whether all are here. */
+    group: CandidateGroupInfoSchema.optional(),
+    /** Identity is the name-derived id at the source: a rename there makes it a new candidate. */
+    identityFollowsName: z.boolean().optional(),
   }),
 )
 
