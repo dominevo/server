@@ -112,6 +112,49 @@ export const ncDurableRecordKinds = defineRecordKinds({
     // A payload carries the confirm verdict, the media ids and the rendered words.
     maxDataBytes: RECORD_MAX_DATA_BYTES,
   },
+  // One row per (person, notification): the person's inbox (planning#1426). The outbox stays the
+  // only truth for delivery; this is what the person SAW, with their own read state.
+  inbox: {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    transactFamily: 'nc-inbox',
+    writeTrigger:
+      'a notification really SENT to a person (live, boot reconcile, first-start backfill) or a group post they received; read / delete taps',
+    // Every filter combination the app offers, each starting with the person and ending with the
+    // fire time (the range and the order) — eight indexes, the engine's maximum.
+    indexes: [
+      { name: 'user_created', fields: ['userId', 'createdAt'] },
+      { name: 'user_group_created', fields: ['userId', 'groupId', 'createdAt'] },
+      { name: 'user_unread_created', fields: ['userId', 'unread', 'createdAt'] },
+      { name: 'user_group_unread_created', fields: ['userId', 'groupId', 'unread', 'createdAt'] },
+      { name: 'user_critical_created', fields: ['userId', 'critical', 'createdAt'] },
+      { name: 'user_media_created', fields: ['userId', 'hasMedia', 'createdAt'] },
+      {
+        name: 'user_critical_unread_created',
+        fields: ['userId', 'critical', 'unread', 'createdAt'],
+      },
+      { name: 'user_media_unread_created', fields: ['userId', 'hasMedia', 'unread', 'createdAt'] },
+    ],
+    retention: {
+      owner: 'notification-center',
+      reason:
+        'rows older than 35 days and the oldest past 5000 per person pruned on a schedule; a removed user or device drops its rows',
+    },
+  },
+  // A deleted inbox row leaves its key here so a boot reconcile or the backfill never brings it back.
+  'inbox-tombstones': {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    transactFamily: 'nc-inbox',
+    writeTrigger: 'the person deleted an inbox row',
+    indexes: [{ name: 'user_created', fields: ['userId', 'createdAt'] }],
+    retention: {
+      owner: 'notification-center',
+      reason: 'pruned with the inbox: older than 35 days, the horizon the reconcile reads back',
+    },
+  },
   'delivery-index': {
     ...QUERIED,
     class: 'ledger',

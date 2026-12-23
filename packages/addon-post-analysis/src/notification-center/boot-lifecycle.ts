@@ -47,6 +47,9 @@ export interface BootLifecycleHost {
   alertReconcileTimer: ReturnType<typeof setInterval> | null
   readonly alertStore: NcAlertStore
   armBootBackfill(): void
+  /** The person's inbox: reconcile with the outbox and start its retention (planning#1426). */
+  syncInbox?(): Promise<void>
+  stopInbox?(): void
   closeGroupedWindowsOnStop(): Promise<void>
   readonly deps: NotificationCenterDeps
   readonly deviceDirectory: NcDeviceDirectory
@@ -396,6 +399,11 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   ) {
     return
   }
+  // Last, and apart: a read that fails leaves the inbox as it was and the next boot retries; it
+  // never holds the rest of the centre back (the centre itself is already running).
+  await phase('inbox', async () => {
+    await host.syncInbox?.()
+  })
   host.logger.info('notification center back-fill complete', {
     meta: {
       ms: Date.now() - t0,
@@ -417,6 +425,7 @@ export async function stop(host: BootLifecycleHost): Promise<void> {
     clearInterval(host.alertReconcileTimer)
     host.alertReconcileTimer = null
   }
+  host.stopInbox?.()
   host.timelapseScheduler?.stop()
   host.summaryProducer?.stop()
   await host.closeGroupedWindowsOnStop()

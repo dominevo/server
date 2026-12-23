@@ -367,7 +367,7 @@ import { type NcDwellGateStatus, type NcRuleStatus } from './rule-status.js'
 import { NcRuleStore } from './rule-store.js'
 import type { NcSnoozeCaller, RulesProviderHost } from './rules-provider.js'
 import { outboxEntryToHistory, buildProvider as runBuildProvider } from './rules-provider.js'
-import { readPersonOwnHistory } from './person-own-history.js'
+import { NcInboxCenter } from './inbox/inbox-center.js'
 import { type NcSceneObservation, NcSceneStateCache } from './scene-state-cache.js'
 import { ScheduleSiteCache } from './schedule-site.js'
 import { readDwellGate, stateGateVerdict } from './sensor-dwell-gate.js'
@@ -800,6 +800,8 @@ export class NotificationCenter implements NcEventConsumer {
   /** The boot load of {@link alertEpisodes} has been ATTEMPTED (bus edges before it are the reconcile's). */
   private alertEpisodesLoaded = false
   private alertReconcileTimer: ReturnType<typeof setInterval> | null = null
+  /** The people's notification inboxes (planning#1426), built with the outbox they are written from. */
+  private inboxCenter: NcInboxCenter | null = null
   /** Batches `addon.updated` (version-bearing) into one notification per 30 s. */
   private readonly addonUpdates: AddonUpdateCoalescer
   /** Holds a rule's deliveries for a few seconds and sends one summary. */
@@ -1489,7 +1491,23 @@ export class NotificationCenter implements NcEventConsumer {
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
       ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry, this.logger.child('outbox')),
+      onSent: (entry) => this.inboxCenter?.onSent(entry) ?? Promise.resolve(),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
+    })
+    this.inboxCenter = new NcInboxCenter({
+      records: deps.records,
+      logger: this.logger.child('inbox'),
+      now: this.now,
+      listTargets: () => deps.dispatcher.listTargets(),
+      toHistory: (entry) => outboxEntryToHistory(this.texts, entry),
+      queryHistory: (query) => this.outbox.queryHistory(query),
+      ...(deps.dispatcher.deliveryIndex !== undefined
+        ? { deliveryIndex: deps.dispatcher.deliveryIndex }
+        : {}),
+      ...(deps.listGroupPosts !== undefined ? { readGroupPosts: deps.listGroupPosts } : {}),
+      ...(deps.listUsers !== undefined
+        ? { listUserIds: async () => (await deps.listUsers?.())?.map((user) => user.id) ?? [] }
+        : {}),
     })
     this.groupWindow = new NcDeliveryGroupWindow({
       now: this.now,
@@ -1769,6 +1787,8 @@ export class NotificationCenter implements NcEventConsumer {
         return self.alertStore
       },
       armBootBackfill: () => self.armBootBackfill(),
+      syncInbox: () => self.inboxCenter?.start() ?? Promise.resolve(),
+      stopInbox: () => self.inboxCenter?.stop(),
       closeGroupedWindowsOnStop: () => self.closeGroupedWindowsOnStop(),
       get deps() {
         return self.deps
@@ -2857,22 +2877,8 @@ export class NotificationCenter implements NcEventConsumer {
 
   /** `notification-own-history`: what reached the calling person (planning#1344). */
   buildOwnHistoryProvider(historyIdKey: () => Promise<string>): INotificationOwnHistoryProvider {
-    const { dispatcher } = this.deps
-    return {
-      getOwnHistory: async (input) =>
-        readPersonOwnHistory(
-          {
-            listOwnHistory: (own, query) => this.listOwnHistory(own, query),
-            listTargets: () => dispatcher.listTargets(),
-            ...(dispatcher.deliveryIndex !== undefined
-              ? { deliveryIndex: dispatcher.deliveryIndex }
-              : {}),
-            historyIdKey,
-            logger: this.logger,
-          },
-          input,
-        ),
-    }
+    if (this.inboxCenter === null) throw new Error('notification center: the inbox is not built')
+    return this.inboxCenter.provider(historyIdKey)
   }
 
   // ── Alarm panel ─────────────────────────────────────────────────────

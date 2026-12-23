@@ -84,10 +84,12 @@ export const NotificationMarkOwnReadResultSchema = z.object({
 export type NotificationMarkOwnReadResult = z.infer<typeof NotificationMarkOwnReadResultSchema>
 
 export const NotificationDeleteOwnInputSchema = z.object({ ids: OwnIdsSchema })
+export type NotificationDeleteOwnInput = z.infer<typeof NotificationDeleteOwnInputSchema>
 export const NotificationDeleteOwnResultSchema = z.object({
   deleted: z.number().int().nonnegative(),
   notFound: z.array(z.string()),
 })
+export type NotificationDeleteOwnResult = z.infer<typeof NotificationDeleteOwnResultSchema>
 
 /** One entry by its id, or by the `dlv_` reference a push named. */
 export const NotificationGetOwnEntryInputSchema = z
@@ -98,9 +100,11 @@ export const NotificationGetOwnEntryInputSchema = z
   .refine((input) => (input.id === undefined) !== (input.ref === undefined), {
     message: 'Name the entry by id or by ref, not both and not neither',
   })
+export type NotificationGetOwnEntryInput = z.infer<typeof NotificationGetOwnEntryInputSchema>
 export const NotificationGetOwnEntryResultSchema = z.object({
   entry: NcOwnHistoryEntrySchema.nullable(),
 })
+export type NotificationGetOwnEntryResult = z.infer<typeof NotificationGetOwnEntryResultSchema>
 
 /**
  * `notification-own-history` (planning#1344, #1426) — a PERSON's notification inbox: what they were

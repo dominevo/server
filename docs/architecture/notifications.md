@@ -1727,13 +1727,24 @@ send to it answers `success: false` with `push-lost: <reason>`.
   pressed after the index forgot the delivery (24 h) is refused `expired` (a reference the index never held, and an
   internal delivery id, are `unknown-notification`); the ledger's `metadata.deliveryId` stays hub-internal and is never
   handed to a phone.
-  **Own history** (`notification-own-history.getOwnHistory`): a row's `id` is a stable opaque keyed digest of its
-  outbox id (`own_` + 22 base64url, HMAC with an install secret kept in the addon's state), the same before and
-  after the 24 h boundary, and the client keys on it. `ref` (the `dlv_` reference) and `thumbnail`
-  (`artifact:<id>`) are present only while the index holds the delivery; `live/`, `controls/` and `action/` take
-  `ref`. `nextCursor` is opaque and names the last row by the same digest, never by an internal id; the hub
-  recomputes the digests over the rows of the cursor's millisecond to find the position (a row swept between two pages
-  resumes from its millisecond and is logged).
+  **Own history** (`notification-own-history`, D1222): a person's notification INBOX, one durable row per (person, notification)
+  in the `inbox` record kind (the outbox stays the only truth for delivery). A row is written when an outbox row is really
+  sent (`isReallySent`: `sent`, rendered words, not folded, not replaced) for each person its target reaches (an app target's
+  owner, or every owner of a member of a notifier group), by `NcOutbox.onSent` and by the boot reconcile (`inbox-sync.ts`,
+  watermark in the `meta` kind; the first start backfills the kept rows as READ). Two devices of one person are ONE row; a
+  row reaching a person both ways keeps the group; media and sources are unioned and read state is never reset by a later
+  delivery. Deleting leaves a tombstone (`inbox-tombstones`) so a reconcile never brings the row back. External group posts
+  (`notificationGroups.history`) are pulled on read and at boot, idempotent by post id. A row's `id` is a keyed digest of
+  `<ruleId>:<dedupRef>` (`own_` + 22 base64url, HMAC with the install secret kept in the addon's state): the same forever,
+  the client keys on it, and an id that is not the caller's is "not found". `ref` (the `dlv_` reference) is recomputed from
+  the row's sources while the index holds the delivery (24 h); `thumbnail` and `media` (`artifact:<id>`) are kept on the row.
+  Methods: `getOwnHistory` (filters `groupId`, `unread`, `withMedia`, `critical`, `search` over title and body, `since`/`until`,
+  `order`; all applied before the page is cut; `nextCursor` is a position in (fire time, id) valid only for the filters
+  and order it was issued for), `getOwnUnread` (total and per group the person is in), `markOwnRead` (ids, one group,
+  or all), `deleteOwn`, `getOwnEntry` (by id or `dlv_` ref). A read that fails throws: an unread count is never a guessed 0.
+  There is no subtitle. Retention: 35 days and the newest 5000 per person, a removed person's rows go, a removed camera's rows
+  follow the device-removal hook. Reads go through eight declared indexes (`userId` ... `createdAt`), proved by `EXPLAIN` in
+  `person-inbox.sqlite.spec.ts`. `live/`, `controls/` and `action/` take `ref`.
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
@@ -2378,7 +2389,7 @@ A person walks to the door and rings: the person rule and the doorbell rule both
 
 A covered row ends `sent` with `payload.replacedBy`; history shows `replacedBy { ruleId, ruleName }`, and the drop is logged with `tags: { deviceId }` naming both rules. Never held or covered: priority 5 (critical), alarm rules and alarm-source rows. A winner folded into a group summary has no `deliveredAt`, so it covers nothing. The cooldown of a replaced row stays consumed.
 
-**A replaced row is `sent` in the store but reached nobody**, so every reader of `sent` decides: the person's own history (`person-own-history.ts`) and the last-run column (`queryLastRunRows`) leave it out (a rule whose only rows were replaced has no last run); a track's notification list (`track-notifications.ts`) leaves it out; the admin history, the notifications app history and its Activity tab show it as "Replaced by <rule>" instead of "sent" (in Activity it is its own `replaced` status, so a "sent" filter does not match it); the Home Assistant export skips it when it picks the last trigger (global and per rule, image included). The other consumers of `getHistory` and of the outbox status (occupancy audit edges, which is diagnostic and lists every status; the outbox's own reconcile and prune; notifier-group member outcomes, a different record) need no change. Silence windows read `deliveredAt`, never the status.
+**A replaced row is `sent` in the store but reached nobody**, so every reader of `sent` decides: the person's inbox (`inbox/inbox-writer.ts`, `isReallySent`) and the last-run column (`queryLastRunRows`) leave it out (a rule whose only rows were replaced has no last run); a track's notification list (`track-notifications.ts`) leaves it out; the admin history, the notifications app history and its Activity tab show it as "Replaced by <rule>" instead of "sent" (in Activity it is its own `replaced` status, so a "sent" filter does not match it); the Home Assistant export skips it when it picks the last trigger (global and per rule, image included). The other consumers of `getHistory` and of the outbox status (occupancy audit edges, which is diagnostic and lists every status; the outbox's own reconcile and prune; notifier-group member outcomes, a different record) need no change. Silence windows read `deliveredAt`, never the status.
 
 A group window keeps the hold: releasing a single held row never shortens it, and a group summary carries the winners common to all its members plus each member's fire time AND camera (the summary's own camera is the system's, so winners are looked up on the members' cameras). The summary is replaced only when every member is covered; one uncovered member sends the whole group, and the members of a replaced group record who replaced them. `delivered` is stamped only by a send that reached every recipient (a skipped, muted, throttled or partly failed send never covers). A rule at priority 5 (its own, not a fault tier's lowered delivery) is never held, and a rule another rule replaces (a parcel rule too) asks the clip ring to hold the longest covering wait on top of its usual window (settle time past the wait is not asked for).
 

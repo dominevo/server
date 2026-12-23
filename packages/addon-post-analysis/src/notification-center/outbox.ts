@@ -935,6 +935,12 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly deliveryDeadlineMs?: number
   /** Hard ceiling after which a still-unsettled delivery is abandoned; default {@link DELIVERY_ABANDON_MS}. */
   readonly deliveryAbandonMs?: number
+  /**
+   * Called once a row is stored `sent` (the person's inbox is written from it, planning#1426).
+   * Awaited, never allowed to fail the delivery: the owner swallows and logs its own errors, and
+   * the boot reconcile writes what a crash between the two lost.
+   */
+  readonly onSent?: (entry: NcOutboxEntry) => Promise<void>
 }
 
 /** The `lastError` prefix of a row that ended after one attempt because its target is sent-once (a group). */
@@ -1048,6 +1054,7 @@ export class NcOutbox {
   private readonly inFlight = new Set<string>()
   /** A summary that just went terminal, for the members resolved in the same breath. */
   private readonly justSettled = new Map<string, SummaryState>()
+  private readonly onSent: NcOutboxDeps['onSent']
   /**
    * Has {@link load} landed?
    *
@@ -1062,6 +1069,7 @@ export class NcOutbox {
   private horizonLoaded = false
 
   constructor(deps: NcOutboxDeps) {
+    this.onSent = deps.onSent
     this.rows = deps.records.kind(ncDurableRecordKinds.outbox)
     this.meta = deps.records.kind(ncDurableRecordKinds.meta)
     this.logger = deps.logger
@@ -2004,6 +2012,19 @@ export class NcOutbox {
     return { rows: out, truncated: rows.length >= limit, oldestReadAt }
   }
 
+  /** The `onSent` hook: its failure never reaches the delivery. */
+  private async notifySent(entry: NcOutboxEntry): Promise<void> {
+    if (this.onSent === undefined) return
+    try {
+      await this.onSent(entry)
+    } catch (err) {
+      this.logger.warn('outbox: the sent hook failed', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, error: String(err) },
+      })
+    }
+  }
+
   // ── Watermark ─────────────────────────────────────────────────────
 
   async getWatermark(): Promise<number | null> {
@@ -2344,6 +2365,7 @@ export class NcOutbox {
       this.pending.delete(entry.id)
       this.retryLoggedAt.delete(entry.id)
       await this.mutate(sent)
+      await this.notifySent(sent)
       await this.resolveFolded(entry.id, { kind: 'sent' })
       return
     }
