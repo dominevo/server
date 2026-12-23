@@ -72,7 +72,7 @@ export type EmbedHostAction =
   | { readonly kind: 'ignore' }
   | { readonly kind: 'show'; readonly path: string }
   | { readonly kind: 'token'; readonly token: string }
-  | { readonly kind: 'confirm'; readonly word: TileConfirm }
+  | { readonly kind: 'confirm'; readonly deviceId: number; readonly word: TileConfirm }
 
 /**
  * What the page should do with one host message. Untrusted or invalid is ignored, and so is
@@ -90,7 +90,7 @@ export function embedHostAction(
   if (parsed.data.type === 'set-token') return { kind: 'token', token: parsed.data.token }
   if (parsed.data.type === 'open-confirm') {
     return parsed.data.deviceId === shownDeviceId
-      ? { kind: 'confirm', word: parsed.data.word }
+      ? { kind: 'confirm', deviceId: parsed.data.deviceId, word: parsed.data.word }
       : { kind: 'ignore' }
   }
   const params = new URLSearchParams(search)

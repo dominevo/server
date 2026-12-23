@@ -3,7 +3,7 @@ import { type ReactElement, type ReactNode, useCallback, useEffect, useState } f
 import { useUiText } from '../../../contexts/ui-text'
 import type { CardGlyph } from '../icons'
 import { CardButton, type CardButtonTone } from './CardButton'
-import { useConfirmRequest } from './confirm-request'
+import { useConfirmRequest, useRequestedPromptGuard } from './confirm-request'
 
 /** How long an armed action waits for its confirmation. */
 export const ARMED_WINDOW_MS = 5_000
@@ -58,16 +58,24 @@ export function ArmedButton({
     const timer = setTimeout(() => setArmed(false), windowMs)
     return () => clearTimeout(timer)
   }, [armed, windowMs])
-  const arm = useCallback(() => setArmed(true), [])
+  const guard = useRequestedPromptGuard()
+  const arm = useCallback(() => {
+    guard.requested()
+    setArmed(true)
+  }, [guard])
   useConfirmRequest(confirmWord, disabled !== true, arm)
   const press = useCallback(() => {
     if (!armed) {
+      guard.cleared()
       setArmed(true)
       return
     }
+    // A tap that was already on its way when a host opened the prompt is not a confirmation.
+    if (!guard.clickAllowed()) return
+    guard.cleared()
     setArmed(false)
     onConfirm()
-  }, [armed, onConfirm])
+  }, [armed, guard, onConfirm])
   return (
     <span
       className={
@@ -79,6 +87,8 @@ export function ArmedButton({
         tone={armed ? 'danger' : tone}
         glyph={glyph}
         onClick={press}
+        onPointerDown={guard.pressStart}
+        onKeyDown={guard.pressStart}
         disabled={disabled}
         data-testid={testId}
         aria-label={label}
@@ -90,7 +100,10 @@ export function ArmedButton({
       {armed ? (
         <CardButton
           glyph="cancel"
-          onClick={() => setArmed(false)}
+          onClick={() => {
+            guard.cleared()
+            setArmed(false)
+          }}
           data-testid="dc-armed-cancel"
           className={cancelClassName ?? buttonClassName}
         >

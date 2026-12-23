@@ -267,7 +267,12 @@ the shown device, only when the session may command it, and it never runs a
 command: the card arms its own two-step prompt (`DeviceConfirmRequestProvider`,
 `ArmedButton.confirmWord`) and the user's tap runs it. A message that arrives
 before the card has drawn the control is held for 10 s and opens at most once;
-a word with no matching control (the lock's door latch has none) does nothing.
+a word with no matching control (the lock's door latch has none) does nothing. The garage
+words belong to the cover roles of `TILE_GUARDED_COVER_ROLES` (garage, gate), not to a door.
+The viewer sends one message on `window` and on `document`; the page counts the same word
+for the same device within a second once. A tap already under the finger when the prompt
+opens never confirms it: a host-opened prompt takes only a press that began 400 ms after
+it appeared (`useRequestedPromptGuard`).
 Its web build frames the page only when
 served by the hub (same origin, where an
 existing admin session is left alone) and otherwise opens it in a new tab. On

@@ -155,7 +155,7 @@ export function EmbedDevicePage(): ReactNode {
       )
       if (action.kind === 'show') navigate(action.path)
       else if (action.kind === 'token') applyEmbedAccessToken(action.token, system)
-      else if (action.kind === 'confirm') holdConfirm(action.word)
+      else if (action.kind === 'confirm') holdConfirm(action.word, action.deviceId)
     }
     window.addEventListener('message', onMessage)
     document.addEventListener('message', onMessage)

@@ -3,7 +3,11 @@ import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { AlarmIllustration, type AlarmLook } from '../../illustrations/AlarmIllustration'
 import { ButtonGroup } from '../../parts/ButtonGroup'
 import { CardButton } from '../../parts/CardButton'
-import { useConfirmRequest } from '../../parts/confirm-request'
+import {
+  type RequestedPromptGuard,
+  useConfirmRequest,
+  useRequestedPromptGuard,
+} from '../../parts/confirm-request'
 import { type BottomRow, rowButtons, rowCodePad, rowSelector } from '../../shell/bottom-rows'
 import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
@@ -91,6 +95,7 @@ function confirmRows(
   model: AlarmCardModel,
   run: (code: string | null) => void,
   cancel: () => void,
+  guard: RequestedPromptGuard,
   t: UiTextFn,
 ): readonly BottomRow[] {
   const label =
@@ -114,7 +119,11 @@ function confirmRows(
           key="confirm"
           tone="danger"
           data-testid="dc-alarm-confirm"
-          onClick={() => run(null)}
+          onPointerDown={guard.pressStart}
+          onKeyDown={guard.pressStart}
+          onClick={() => {
+            if (guard.clickAllowed()) run(null)
+          }}
         >
           {label}
         </CardButton>,
@@ -156,8 +165,10 @@ export function AlarmCard({
         }))
       : []),
   ]
+  const guard = useRequestedPromptGuard()
   const choose = (id: string): void => {
     if (id === selectedMode(model)) return
+    guard.cleared()
     if (id === ALARM_DISARMED) {
       setPending({ kind: 'disarm' })
       return
@@ -175,7 +186,10 @@ export function AlarmCard({
   }
   const moving = model.activity === 'arming' || model.activity === 'disarming'
   // The host's "disarm" request opens the same confirmation the Disarmed chip does.
-  const askDisarm = useCallback(() => setPending({ kind: 'disarm' }), [])
+  const askDisarm = useCallback(() => {
+    guard.requested()
+    setPending({ kind: 'disarm' })
+  }, [guard])
   useConfirmRequest(
     'disarm',
     model.canDisarm && !moving && pending === null && selectedMode(model) !== ALARM_DISARMED,
@@ -202,7 +216,17 @@ export function AlarmCard({
           options.length === 0
             ? []
             : pending !== null
-              ? confirmRows(pending, model, run, () => setPending(null), t)
+              ? confirmRows(
+                  pending,
+                  model,
+                  run,
+                  () => {
+                    guard.cleared()
+                    setPending(null)
+                  },
+                  guard,
+                  t,
+                )
               : [
                   rowSelector('modes', {
                     control: (

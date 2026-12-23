@@ -132,10 +132,15 @@ describe('EmbedDevicePage open-confirm', () => {
   const message = { type: 'open-confirm', deviceId: 7, word: 'unlock' }
 
   it('asks for the prompt of a word the shown device names', () => {
-    expect(embedHostAction(true, message, search, 7)).toEqual({ kind: 'confirm', word: 'unlock' })
+    expect(embedHostAction(true, message, search, 7)).toEqual({
+      kind: 'confirm',
+      deviceId: 7,
+      word: 'unlock',
+    })
     // The app sends a JSON string over the bridge.
     expect(embedHostAction(true, embedHostData(JSON.stringify(message)), search, 7)).toEqual({
       kind: 'confirm',
+      deviceId: 7,
       word: 'unlock',
     })
   })
@@ -144,6 +149,7 @@ describe('EmbedDevicePage open-confirm', () => {
     for (const word of TILE_CONFIRMS) {
       expect(embedHostAction(true, { ...message, word }, search, 7)).toEqual({
         kind: 'confirm',
+        deviceId: 7,
         word,
       })
     }

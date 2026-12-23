@@ -7,7 +7,7 @@
 import type { TileConfirm } from '@dominevo/types'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactElement, useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { alarmFixtures } from '../__fixtures__/alarm'
 import { coverFixtures } from '../__fixtures__/cover'
 import { lockFixtures } from '../__fixtures__/lock'
@@ -17,9 +17,26 @@ import { CoverCard } from '../scenes/cover/CoverCard'
 import { LockCard } from '../scenes/lock/LockCard'
 import { SirenCard } from '../scenes/siren/SirenCard'
 import { ArmedButton } from '../parts/ArmedButton'
-import { type DeviceConfirmRequest, DeviceConfirmRequestProvider } from '../parts/confirm-request'
+import {
+  type DeviceConfirmRequest,
+  DeviceConfirmRequestProvider,
+  REQUEST_SETTLE_MS,
+} from '../parts/confirm-request'
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+/** Let a host-opened prompt settle: a confirming press must start after this. */
+const settle = (): void => {
+  act(() => {
+    vi.advanceTimersByTime(REQUEST_SETTLE_MS + 1)
+  })
+}
 
 const request = (id: number, word: TileConfirm): DeviceConfirmRequest => ({ id, word })
 
@@ -52,6 +69,7 @@ describe('a host request on an armed button', () => {
     )
     expect(armed('b')).toBe('true')
     expect(run).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('b'))
     expect(run).toHaveBeenCalledTimes(1)
     expect(armed('b')).toBe('false')
@@ -117,7 +135,6 @@ describe('a host request on an armed button', () => {
   })
 
   it('closes the prompt by its own window, as for a tap', () => {
-    vi.useFakeTimers()
     render(
       <DeviceConfirmRequestProvider request={request(1, 'siren')}>
         <Button word="siren" />
@@ -129,7 +146,6 @@ describe('a host request on an armed button', () => {
     })
     expect(armed('b')).toBe('false')
     expect(run).not.toHaveBeenCalled()
-    vi.useRealTimers()
   })
 })
 
@@ -146,6 +162,7 @@ describe('a host request on the cards', () => {
     expect(armed('dc-lock-unlock')).toBe('true')
     expect(armed('dc-lock-open')).toBe('false')
     expect(lockActions.onUnlock).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('dc-lock-unlock'))
     expect(lockActions.onUnlock).toHaveBeenCalledTimes(1)
   })
@@ -179,6 +196,7 @@ describe('a host request on the cards', () => {
     )
     expect(screen.getByTestId('dc-alarm-confirm')).toBeTruthy()
     expect(actions.onDisarm).not.toHaveBeenCalled()
+    settle()
     fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
     expect(actions.onDisarm).toHaveBeenCalledTimes(1)
   })
@@ -217,5 +235,114 @@ describe('a host request on the cards', () => {
       cleanup()
     }
     expect(opened).toHaveLength(1)
+  })
+
+  it('opens no garage word on a door', () => {
+    const door = fixture(coverFixtures(), 'cover-door').model
+    for (const word of ['garage-open', 'garage-close'] as const) {
+      render(
+        <DeviceConfirmRequestProvider request={request(1, word)}>
+          <CoverCard
+            model={door}
+            actions={{ onOpen: noop, onClose: noop, onStop: noop, onPosition: noop, onTilt: noop }}
+          />
+        </DeviceConfirmRequestProvider>,
+      )
+      expect(armed('dc-cover-main')).toBe('false')
+      cleanup()
+    }
+  })
+
+  it('opens a garage word on a gate', () => {
+    const gate = fixture(coverFixtures(), 'cover-gate').model
+    const opened = ['garage-open', 'garage-close'].filter((word) => {
+      render(
+        <DeviceConfirmRequestProvider request={request(1, word as TileConfirm)}>
+          <CoverCard
+            model={gate}
+            actions={{ onOpen: noop, onClose: noop, onStop: noop, onPosition: noop, onTilt: noop }}
+          />
+        </DeviceConfirmRequestProvider>,
+      )
+      const on = armed('dc-cover-main') === 'true'
+      cleanup()
+      return on
+    })
+    expect(opened).toHaveLength(1)
+  })
+})
+
+describe('a tap already under the finger when the host opens the prompt', () => {
+  const noop = (): void => undefined
+  const wrap = (req: DeviceConfirmRequest | null): ReactElement => (
+    <DeviceConfirmRequestProvider request={req}>
+      <Button word="siren" />
+    </DeviceConfirmRequestProvider>
+  )
+  afterEach(() => run.mockReset())
+
+  it('does not confirm: the press began before the prompt opened', () => {
+    const view = render(wrap(null))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    view.rerender(wrap(request(1, 'siren')))
+    expect(armed('b')).toBe('true')
+    settle()
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+    expect(armed('b')).toBe('true')
+  })
+
+  it('does not confirm a click that lands as the prompt appears', () => {
+    render(wrap(request(1, 'siren')))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+    expect(armed('b')).toBe('true')
+  })
+
+  it('does not confirm a press that starts inside the settle time', () => {
+    render(wrap(request(1, 'siren')))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    settle()
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('confirms a real later tap, once', () => {
+    render(wrap(request(1, 'siren')))
+    settle()
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirms a keyboard or assistive click after the settle time', () => {
+    render(wrap(request(1, 'siren')))
+    settle()
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a prompt the user armed by a tap exactly as it was', () => {
+    render(wrap(null))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('protects the alarm confirmation the same way', () => {
+    const actions = { onArm: vi.fn(), onDisarm: vi.fn() }
+    render(
+      <DeviceConfirmRequestProvider request={request(1, 'disarm')}>
+        <AlarmCard model={fixture(alarmFixtures(), 'alarm-away').model} actions={actions} />
+      </DeviceConfirmRequestProvider>,
+    )
+    fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
+    expect(actions.onDisarm).not.toHaveBeenCalled()
+    settle()
+    fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
+    expect(actions.onDisarm).toHaveBeenCalledTimes(1)
+    expect(noop).toBeDefined()
   })
 })

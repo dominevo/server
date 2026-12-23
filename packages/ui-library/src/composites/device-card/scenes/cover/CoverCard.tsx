@@ -1,4 +1,4 @@
-import type { TileConfirm } from '@dominevo/types'
+import { TILE_GUARDED_COVER_ROLES, type TileConfirm } from '@dominevo/types'
 import { type ReactElement, useState } from 'react'
 import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
@@ -118,6 +118,11 @@ function moveItems(
   return kind !== 'closure' ? [closer, ...stop, opener] : [opener, ...stop, closer]
 }
 
+/** The hub's rule for who owns a garage word (a garage or a gate, not a door): the tile's own list. */
+function garageWord(model: CoverCardModel, word: TileConfirm): TileConfirm | undefined {
+  return TILE_GUARDED_COVER_ROLES.includes(model.spec.drawing) ? word : undefined
+}
+
 /**
  * With no state there is no "the other direction": Open, Stop and Close are all
  * offered, and a gate, a garage or a door asks twice for both moves.
@@ -141,7 +146,7 @@ function unknownItems(
     label: string,
     glyph: 'up' | 'down' | 'spread' | 'gather',
     run: () => void,
-    confirmWord: TileConfirm,
+    confirmWord: TileConfirm | undefined,
   ): ColumnItem =>
     secure
       ? columnArmedButton(key, {
@@ -153,7 +158,13 @@ function unknownItems(
           testId: `dc-cover-${key}`,
         })
       : columnButton(key, { glyph, label, testId: `dc-cover-${key}`, onPress: run })
-  const opener = move('open', open, drag === 'x' ? 'spread' : 'up', actions.onOpen, 'garage-open')
+  const opener = move(
+    'open',
+    open,
+    drag === 'x' ? 'spread' : 'up',
+    actions.onOpen,
+    garageWord(model, 'garage-open'),
+  )
   const closer = move(
     'close',
     close,
@@ -195,7 +206,7 @@ function mainItems(
           label,
           caption: label,
           onConfirm: run,
-          confirmWord: shut ? 'garage-open' : 'garage-close',
+          confirmWord: garageWord(model, shut ? 'garage-open' : 'garage-close'),
           testId: 'dc-cover-main',
         })
       : columnButton('main', {
