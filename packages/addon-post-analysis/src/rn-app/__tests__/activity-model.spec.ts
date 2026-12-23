@@ -15,8 +15,10 @@ import {
   failed,
   fileNameOf,
   fileThumbPath,
+  idsToConfirm,
   isBell,
   joinActivity,
+  type ArtifactChecks,
   readFilesDay,
   readHistoryDay,
   READ_OFF,
@@ -25,6 +27,8 @@ import {
   type ActivityFile,
   type ActivityReads,
 } from '../activity-model.js'
+
+const ABSENT_A1: ArtifactChecks = new Map([['a1', { state: 'absent' }]])
 
 function entry(id: string, createdAt: number, extra: Partial<NcHistoryEntry> = {}): NcHistoryEntry {
   return NcHistoryEntrySchema.parse({
@@ -284,6 +288,8 @@ describe('joinActivity', () => {
             }),
           ],
         }),
+        'everyone',
+        ABSENT_A1,
       )
       expect(view.items[0]?.missingFiles).toEqual([
         { kind: 'crop', cropOf: 'face', reason: 'gone' },
@@ -312,6 +318,8 @@ describe('joinActivity', () => {
             answered({ entries: [entry('d1', 1000, { artifactIds: ['old'] })], cut: false }),
           ],
         }),
+        'everyone',
+        new Map([['old', { state: 'absent' }]]),
       )
       expect(view.items[0]?.missingFiles).toEqual([{ kind: undefined, reason: 'gone' }])
     })
@@ -334,6 +342,54 @@ describe('joinActivity', () => {
         }),
       )
       expect(view.items[0]?.missingFiles).toEqual([])
+    })
+
+    describe('a file outside the loaded windows is confirmed by id before it is gone', () => {
+      const recorded = reads({
+        history: [
+          answered({
+            entries: [
+              entry('d1', 1000, {
+                artifactIds: ['a1'],
+                attachments: [{ kind: 'still', artifactId: 'a1' }],
+              }),
+            ],
+            cut: false,
+          }),
+        ],
+      })
+
+      it('asks for the ids no loaded window holds, once the files reads answered', () => {
+        expect(idsToConfirm(recorded)).toEqual(['a1'])
+        expect(idsToConfirm({ ...recorded, files: [READ_PENDING] })).toEqual([])
+        expect(idsToConfirm({ ...recorded, files: [failed('boom')] })).toEqual([])
+      })
+
+      it('is loading, and not gone, until the per-id read answered', () => {
+        const item = joinActivity(recorded).items[0]
+        expect(item?.filesLoad).toBe('loading')
+        expect(item?.missingFiles).toEqual([])
+        expect(item?.missingFileIds).toEqual([])
+      })
+
+      it('is unknown, and not gone, when the per-id read failed', () => {
+        const item = joinActivity(recorded, 'everyone', new Map([['a1', { state: 'failed' }]]))
+          .items[0]
+        expect(item?.filesLoad).toBe('unknown')
+        expect(item?.missingFiles).toEqual([])
+        expect(item?.filesUnknown).toBe(true)
+      })
+
+      it('shows the file the per-id read found, which no loaded window held', () => {
+        const item = joinActivity(
+          recorded,
+          'everyone',
+          new Map([['a1', { state: 'found', file: still('a1') }]]),
+        ).items[0]
+        expect(item?.filesLoad).toBe('ready')
+        expect(item?.attached.map((f) => f.id)).toEqual(['a1'])
+        expect(item?.missingFiles).toEqual([])
+      })
     })
   })
 
@@ -375,6 +431,8 @@ describe('joinActivity', () => {
             answered({ entries: [entry('d1', 1000, { artifactIds: ['gone'] })], cut: false }),
           ],
         }),
+        'everyone',
+        new Map([['gone', { state: 'absent' }]]),
       )
       expect(view.items[0]?.missingFileIds).toEqual(['gone'])
       expect(view.items[0]?.filesUnknown).toBe(false)
@@ -626,6 +684,7 @@ describe("loadActivityDay — the Timeline's day read", () => {
       },
       parse,
       start,
+      async () => ({ state: 'absent' }),
     )
     const end = new Date(2026, 5, 11, 0, 0, 0, 0).getTime() - 1
     expect(history[0]).toMatchObject({ since: start, until: end })
@@ -641,6 +700,7 @@ describe("loadActivityDay — the Timeline's day read", () => {
       },
       parse,
       start,
+      async () => ({ state: 'absent' }),
     )
     expect(items.map((i) => [i.id, i.atMs])).toEqual([['delivery:a', start + 1000]])
   })
@@ -656,6 +716,7 @@ describe("loadActivityDay — the Timeline's day read", () => {
         },
         parse,
         start,
+        async () => ({ state: 'absent' }),
       ),
     ).rejects.toThrow(/offline/)
   })

@@ -205,6 +205,23 @@ function answeredData<T>(reads: readonly ActivityRead<T>[]): readonly T[] {
   return out
 }
 
+/**
+ * What a per-id read said about a file the loaded windows did not hold (a file is captured when its event
+ * happened, a delivery fires later: it can sit in a window that is not loaded). Until it answered the file is
+ * not gone, it is loading; a failed read is unknown, never gone.
+ */
+export type ArtifactCheck =
+  | { readonly state: 'found'; readonly file: ActivityFile }
+  | { readonly state: 'absent' }
+  | { readonly state: 'failed' }
+
+export type ArtifactChecks = ReadonlyMap<string, ArtifactCheck>
+export const NO_CHECKS: ArtifactChecks = new Map()
+
+export const NcActivityArtifactAnswerSchema = z.object({
+  artifact: NcActivityFileSchema.nullable(),
+})
+
 function sourceState<T>(reads: readonly ActivityRead<T>[]): {
   readonly pending: boolean
   readonly errors: readonly string[]
@@ -222,25 +239,62 @@ function sourceState<T>(reads: readonly ActivityRead<T>[]): {
   return { pending, errors, asked }
 }
 
+/** What the files of one delivery are: which are in the loaded windows, which a per-id read found, which are absent. */
+interface DeliveryFiles {
+  readonly own: readonly ActivityFile[]
+  /** Ids the per-id read confirmed absent. */
+  readonly absent: ReadonlySet<string>
+  /** Ids outside the loaded windows whose read has not answered. */
+  readonly unconfirmed: readonly string[]
+  /** Ids whose confirming read failed. */
+  readonly failed: readonly string[]
+}
+
+/** Which of a delivery's files exist: the loaded windows first, then the per-id confirmation for the rest. */
+function filesOfDelivery(
+  ids: readonly string[],
+  files: ReadonlyMap<string, ActivityFile>,
+  filesKnown: boolean,
+  checks: ArtifactChecks,
+): DeliveryFiles {
+  const own: ActivityFile[] = []
+  const absent = new Set<string>()
+  const unconfirmed: string[] = []
+  const failed: string[] = []
+  for (const id of ids) {
+    const inWindow = files.get(id)
+    if (inWindow !== undefined) {
+      own.push(inWindow)
+      continue
+    }
+    if (!filesKnown) continue
+    const check = checks.get(id)
+    if (check === undefined) unconfirmed.push(id)
+    else if (check.state === 'found') own.push(check.file)
+    else if (check.state === 'absent') absent.add(id)
+    else failed.push(id)
+  }
+  return { own, absent, unconfirmed, failed }
+}
+
 function filesLoadOf(
   named: boolean,
   reads: { readonly pending: boolean; readonly errors: readonly string[]; readonly asked: boolean },
+  found: DeliveryFiles,
 ): ActivityFilesLoad {
   if (!named) return 'ready'
   if (reads.pending) return 'loading'
-  return reads.asked && reads.errors.length === 0 ? 'ready' : 'unknown'
+  if (!reads.asked || reads.errors.length > 0) return 'unknown'
+  if (found.unconfirmed.length > 0) return 'loading'
+  return found.failed.length > 0 ? 'unknown' : 'ready'
 }
 
 /**
  * What the delivery attached that the library cannot show. A file the hub never stored is known from the
- * row alone; one that was stored and is not in the library is only called gone once the files read has
- * answered (an unanswered read is not "it is gone").
+ * row alone; one that was stored is called gone only once the per-id read confirmed it absent (an
+ * unanswered or failed read is not "it is gone").
  */
-function missingFilesOf(
-  e: NcHistoryEntry,
-  files: ReadonlyMap<string, ActivityFile>,
-  filesKnown: boolean,
-): readonly ActivityMissingFile[] {
+function missingFilesOf(e: NcHistoryEntry, found: DeliveryFiles): readonly ActivityMissingFile[] {
   const out: ActivityMissingFile[] = []
   const recorded = new Set<string>()
   for (const a of e.attachments ?? []) {
@@ -250,14 +304,28 @@ function missingFilesOf(
       continue
     }
     recorded.add(a.artifactId)
-    if (filesKnown && !files.has(a.artifactId))
-      out.push({ kind: a.kind, ...cropOf, reason: 'gone' })
+    if (found.absent.has(a.artifactId)) out.push({ kind: a.kind, ...cropOf, reason: 'gone' })
   }
   for (const id of new Set(e.artifactIds ?? [])) {
-    if (filesKnown && !recorded.has(id) && !files.has(id))
-      out.push({ kind: undefined, reason: 'gone' })
+    if (!recorded.has(id) && found.absent.has(id)) out.push({ kind: undefined, reason: 'gone' })
   }
   return out
+}
+
+/**
+ * The recorded files no loaded window holds, once the files reads answered: the ones a per-id read must
+ * confirm before the app says a file is no longer in the library.
+ */
+export function idsToConfirm(reads: ActivityReads): readonly string[] {
+  const fileReads = sourceState(reads.files)
+  if (!(fileReads.asked && !fileReads.pending && fileReads.errors.length === 0)) return []
+  const held = new Set<string>()
+  for (const day of answeredData(reads.files)) for (const f of day.files) held.add(f.id)
+  const out = new Set<string>()
+  for (const day of answeredData(reads.history))
+    for (const e of day.entries)
+      for (const id of e.artifactIds ?? []) if (!held.has(id)) out.add(id)
+  return [...out]
 }
 
 function byNewest(a: ActivityItem, b: ActivityItem): number {
@@ -281,6 +349,7 @@ export function cardFiles(files: readonly ActivityFile[]): readonly ActivityFile
 export function joinActivity(
   reads: ActivityReads,
   scope: 'mine' | 'everyone' = 'everyone',
+  checks: ArtifactChecks = NO_CHECKS,
 ): ActivityView {
   const histories = sourceState(reads.history)
   const fileReads = sourceState(reads.files)
@@ -304,14 +373,9 @@ export function joinActivity(
   const claimed = new Set<string>()
   for (const e of entries.values()) {
     const ids = [...new Set(e.artifactIds ?? [])]
-    const own: ActivityFile[] = []
-    const missing: string[] = []
-    for (const id of ids) {
-      claimed.add(id)
-      const f = files.get(id)
-      if (f === undefined) missing.push(id)
-      else own.push(f)
-    }
+    for (const id of ids) claimed.add(id)
+    const found = filesOfDelivery(ids, files, filesKnown, checks)
+    const own = found.own
     items.push({
       id: `delivery:${e.id}`,
       type: 'delivery',
@@ -327,11 +391,11 @@ export function joinActivity(
       ...(e.replacedBy === undefined ? {} : { replacedByRule: e.replacedBy.ruleName }),
       error: e.error,
       files: cardFiles(own),
-      missingFileIds: filesKnown ? missing : [],
-      filesUnknown: !filesKnown && ids.length > 0,
+      missingFileIds: ids.filter((id) => found.absent.has(id)),
+      filesUnknown: ids.length > 0 && (!filesKnown || found.failed.length > 0),
       attached: own,
-      filesLoad: filesLoadOf(ids.length > 0, fileReads),
-      missingFiles: missingFilesOf(e, files, filesKnown),
+      filesLoad: filesLoadOf(ids.length > 0, fileReads, found),
+      missingFiles: missingFilesOf(e, found),
       entry: e,
       export: undefined,
       fileOnly: false,
@@ -528,16 +592,40 @@ export async function loadActivityDay(
     readonly files: (raw: unknown) => z.infer<typeof NcActivityFilesAnswerSchema>
   },
   dayStartMs: number,
+  /** Confirms one recorded file no loaded window holds (`nc.getArtifact`); a day drawn without it would leave such files loading. */
+  confirm: (artifactId: string) => Promise<ArtifactCheck>,
 ): Promise<readonly ActivityItem[]> {
   const day = activityDayAt(dayStartMs)
   const [history, files] = await Promise.all([
     readHistoryDay(calls.history, parse.history, day, false),
     readFilesDay(calls.files, parse.files, day),
   ])
-  const view = joinActivity({ history: [history], files: [files], exports: READ_OFF }, 'mine')
+  const reads: ActivityReads = { history: [history], files: [files], exports: READ_OFF }
+  const checks = new Map<string, ArtifactCheck>()
+  await Promise.all(
+    idsToConfirm(reads).map(async (id) => {
+      checks.set(id, await confirm(id))
+    }),
+  )
+  const view = joinActivity(reads, 'mine', checks)
   const bad = view.failed[0]
   if (bad !== undefined) throw new Error(`${bad.source}: ${bad.error}`)
   return view.items
+}
+
+/** One per-id read: found, absent, or failed (never thrown). */
+export async function confirmArtifact(
+  call: ActionCall,
+  artifactId: string,
+): Promise<ArtifactCheck> {
+  try {
+    const answer = NcActivityArtifactAnswerSchema.parse(await call({ artifactId }))
+    return answer.artifact === null
+      ? { state: 'absent' }
+      : { state: 'found', file: answer.artifact }
+  } catch {
+    return { state: 'failed' }
+  }
 }
 
 /** One day of `nc.listArtifacts` over capture time, every kind (posters included), paged. */

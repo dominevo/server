@@ -42,7 +42,10 @@ import {
   applyActivityFilters,
   joinActivity,
   loadActivityDay,
+  NcActivityArtifactAnswerSchema,
   NcActivityFilesAnswerSchema,
+  confirmArtifact,
+  idsToConfirm,
   NO_ACTIVITY_FILTERS,
   toTimelineItem,
   type ActivityFilterState,
@@ -51,6 +54,7 @@ import {
 } from './activity-model.js'
 import { HISTORY_KINDS } from './history-table.js'
 import { useActivityReads } from './use-activity-reads.js'
+import { useArtifactChecks } from './use-artifact-checks.js'
 import { SPACING } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -103,7 +107,9 @@ export function ActivityTab({
     reload()
   }, [reload])
 
-  const view = useMemo(() => joinActivity(state.reads, 'mine'), [state.reads])
+  const toConfirm = useMemo(() => idsToConfirm(state.reads), [state.reads])
+  const checks = useArtifactChecks(toConfirm, state.generation)
+  const view = useMemo(() => joinActivity(state.reads, 'mine', checks), [state.reads, checks])
   // Entries the Timeline paged in (`loadDay`): the card they make is drawn and opened from here.
   const paged = useRef(new Map<string, ActivityItem>())
   const byId = useMemo(() => new Map(view.items.map((i) => [i.id, i])), [view.items])
@@ -156,6 +162,12 @@ export function ActivityTab({
           files: (raw) => NcActivityFilesAnswerSchema.parse(raw),
         },
         dayStartMs,
+        (artifactId) =>
+          confirmArtifact(
+            (input) =>
+              callNcAction(client, 'nc.getArtifact', input, NcActivityArtifactAnswerSchema),
+            artifactId,
+          ),
       )
       const kept = applyActivityFilters(items, filters, (i) =>
         i.targetId === undefined ? [] : [targetName(i.targetId)],
