@@ -7408,6 +7408,18 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
 
+### `NotificationCancelInputSchema`
+
+- `occurrenceKeys`: `string[]`
+
+### `NotificationCancelOutputSchema`
+
+- `results`: `({ occurrenceKey: string; status: NotificationCancelStatusSchema; rows: number })[]`
+
+### `NotificationCancelStatusSchema`
+
+Enum: `"cancelled" \| "already-sent" \| "sending" \| "not-found" \| "failed"`
+
 ### `NotificationCategorySchema`
 
 Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
@@ -7477,6 +7489,35 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `createdAt`: `number`
 - `id`: `string`
 
+### `NotificationRaiseInputSchema`
+
+- `occurrenceKey`: `string`
+- `recipients`: `NotificationSendRecipientSchema[]`
+- `title`: `string`
+- `body`: `string`
+- `translations?`: `Record<string, NotificationSendTranslationSchema>`
+- `category?`: `NotificationSendCategorySchema`
+- `open?`: `NotificationSendOpenSchema`
+- `media?`: `NotificationSendMediaSchema[]`
+- `priority?`: `number`
+- `notBefore?`: `number`
+- `notAfter?`: `number`
+
+### `NotificationRaiseOutputSchema`
+
+- `results`: `NotificationRaiseResultSchema[]`
+
+### `NotificationRaiseRefusedReasonSchema`
+
+Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target" \| "too-late" \| "too-early" \| "bad-open" \| "media-unavailable" \| "media-not-yours" \| "media-not-readable" \| "rate-limited"`
+
+### `NotificationRaiseResultSchema`
+
+- `{ recipient: number; targetId?: string; status: "queued"; deliveryId: string }`
+- `{ recipient: number; targetId?: string; status: "duplicate"; deliveryId: string }`
+- `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number }`
+- `{ recipient: number; targetId?: string; status: "failed"; error: string }`
+
 ### `NotificationSchema`
 
 - `body`: `string`
@@ -7501,6 +7542,34 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `content?`: `string`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
+
+### `NotificationSendCategorySchema`
+
+Enum: `"home" \| "media" \| "system"`
+
+### `NotificationSendMediaSchema`
+
+- `artifactId`: `string`
+- `mediaType`: `NotificationSendMediaTypeSchema`
+
+### `NotificationSendMediaTypeSchema`
+
+Enum: `"image" \| "gif" \| "video" \| "audio"`
+
+### `NotificationSendOpenSchema`
+
+- `{ app: string; target: string }`
+- `{ url: string }`
+
+### `NotificationSendRecipientSchema`
+
+- `{ kind: "target"; targetId: string }`
+- `{ kind: "user"; userId: string }`
+
+### `NotificationSendTranslationSchema`
+
+- `title`: `string`
+- `body`: `string`
 
 ### `NotifierStatusSchema`
 

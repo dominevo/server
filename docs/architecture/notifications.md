@@ -5904,3 +5904,33 @@ plane that reads it (`controls`, `live`, `review`, `content`): a stranger gets `
 reference past its day, held or already dropped, before and after a restart. A delivery about no
 device asks for no camera; a disabled or deleted account never gets this far, the hub's
 credential verifier authenticates nobody for it.
+
+## An addon raises its own notification: `notification-send` ([D1230](../decisions/adr-1230-an-addon-raises-its-own-notification-through-one-door-keyed-by-its-own-occurrence-key.md), planning#1504)
+
+An installed addon that owns its own subject notifies people through `notificationSend.raise` and
+takes a notification back with `notificationSend.cancel`. There is no rule and no device behind
+such a notification: the outbox row is of kind `addon-raise`, `deviceId` 0, `ruleId`
+`addon:<addon id>`, and its id is `addon:<addon>:<encoded occurrence key>:<target>`.
+
+| Question | Answer |
+| --- | --- |
+| Who raised | the transport's `callerAddonId` (`raise/provider.ts`, `stampOf`); unstamped is `refused: caller-required` |
+| For whom | `{ kind: 'target', targetId }`, or `{ kind: 'user', userId }`: that person's own enabled targets, one row and one answer each; none is `refused: no-target` (`raise/recipients.ts`) |
+| Which words | the `translations` entry in the hub's language, else `title` / `body`; frozen on `payload.raise` and sent verbatim (`NcDispatcher.buildRaised`), a `{{placeholder}}` is text |
+| When | held until `notBefore` (at most 24 h ahead, `too-early`); not sent after `notAfter` (default: due + 24 h), checked before each attempt and on each retry (`too-late`) |
+| Same key again | `duplicate`, the first words stand; a cancelled key that never left may be raised again |
+| Cancel | the caller's own keys: `cancelled`, `already-sent`, `sending` (in flight, not retried), `not-found`, `failed` |
+| Tap | `open: { app, target }` or `{ url }`, through `decideOpenTarget`; an invalid one is `bad-open` |
+| Media | hub artifact ids, checked at raise (`media-unavailable`, `media-not-yours`, `media-not-readable`); a file gone at send time is left out, logged |
+| Too many | `raise/limits.ts`: 30 rows / 10 min per addon, 10 / 10 min and 60 / day per addon and target, 200 waiting; `rate-limited` + `retryAfterMs`, one warning and one administrator alert per window |
+| Addon removed | `raise/addon-state.ts`: only "listed when it raised, absent from two fresh roster reads" ends the row `source-unavailable` |
+
+`failed` means nothing was stored and the caller raises the same key again: the target catalogue
+was only partly read, a media row or the stored rows behind the limits could not be read, or the
+write was refused. It is never used for a refusal.
+
+Snooze, the per-target mute and the opt-out apply to a raised row like any other. They end the row
+`sent` without a send, so a raised row carries `payload.suppressed` (`snooze`, `target-disabled`,
+`opted-out`): the inbox skips it (`isReallySent`) and admin history shows `suppressed: <why>`. A
+late, cancelled or source-less row stays in admin history with its frozen words and its reason
+(`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.

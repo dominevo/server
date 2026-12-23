@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Notifications app has a Debug tools switch per notifier on a rule, between its picture and its active hours.
 - A notification's own content is checked and kept for a day when the notification is made, and served only to the person it was sent to
 - The hub can deliver a notification's own content once an app sends one: it is kept for a day when the notification is made and served only to the person it was sent to
+- An installed addon can raise its own notification for a person or a target and cancel it: it is queued with retry, snooze, mute and history like any other, keeps the addon's own words, is not sent after its deadline, and an addon that sends too many is refused and reported to the administrators
 
 ### Fixed
 
