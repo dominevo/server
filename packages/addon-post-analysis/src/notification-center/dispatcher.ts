@@ -1445,6 +1445,7 @@ export class NcDispatcher {
       narration === null ? built.notification : built.withAiText(narration.text ?? ''),
       target.fields,
       entry.payload.targetSettings,
+      target.kind,
     )
     const notification = deliverable.notification
     try {

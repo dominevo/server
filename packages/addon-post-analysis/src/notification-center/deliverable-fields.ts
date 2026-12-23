@@ -12,6 +12,7 @@
  * limit — a speaker must not say nothing (D1030).
  */
 import {
+  DOMINEVO_APP_TARGET_KIND,
   NC_TEMPLATE_TITLE_MAX_CHARS,
   type NotificationField,
   targetAttachmentAllows,
@@ -64,9 +65,23 @@ export function deliverableNotification(
   built: NcNotificationInput,
   fields: readonly NotificationField[] | undefined,
   settings?: NcOutboxTargetSettings,
+  kind?: string,
 ): NcDeliverableNotification {
-  const { notification, narrowed } = narrowedBySettings(built, settings)
-  if (fields === undefined) return { notification, dropped: [], titleFromBody: false, narrowed }
+  const narrowedBuilt = narrowedBySettings(built, settings)
+  const { narrowed } = narrowedBuilt
+  // `open` is read by the personal app's push alone, and only where it carries a link: every
+  // other kind, and a target set to carry none, never sees it.
+  const isApp = kind === DOMINEVO_APP_TARGET_KIND
+  const { open, ...withoutOpen } = narrowedBuilt.notification
+  const notification: NcNotificationInput = withoutOpen
+  if (fields === undefined) {
+    return {
+      notification: isApp && open !== undefined ? { ...notification, open } : notification,
+      dropped: [],
+      titleFromBody: false,
+      narrowed,
+    }
+  }
   const has = (field: NotificationField): boolean => fields.includes(field)
   const dropped: NotificationField[] = []
   const note = (field: NotificationField, present: boolean): boolean => {
@@ -110,6 +125,7 @@ export function deliverableNotification(
       ...(keepPriority && level !== undefined ? { level } : {}),
       ...(keepSound && sound !== undefined ? { sound } : {}),
       ...(keepClickUrl && clickUrl !== undefined ? { clickUrl } : {}),
+      ...(isApp && keepClickUrl && open !== undefined ? { open } : {}),
     },
     dropped,
     titleFromBody,

@@ -5,6 +5,7 @@
  * catalog did not answer keeps everything.
  */
 import {
+  DOMINEVO_APP_TARGET_KIND,
   type IScopedLogger,
   NC_TEMPLATE_TITLE_MAX_CHARS,
   type NotificationField,
@@ -62,6 +63,7 @@ interface Delivered {
 async function sendTo(
   fields: readonly NotificationField[] | undefined,
   template: Template = DEFAULT_TEMPLATE,
+  kind = 'k',
 ): Promise<Delivered> {
   const sends: NcSendInput[] = []
   const logger = makeSilentLogger()
@@ -73,7 +75,7 @@ async function sendTo(
         id: 'tgt-1',
         addonId: 'x',
         name: 'kitchen',
-        kind: 'k',
+        kind,
         enabled: true,
         ...(fields !== undefined ? { fields } : {}),
       },
@@ -147,5 +149,39 @@ describe('NcDispatcher — deliverable fields (#483)', () => {
     expect(sent.notification.body).toBe('A person was seen')
     const line = info.mock.calls.find(([msg]) => msg === 'notification delivered')
     expect(line?.[1]).not.toMatchObject({ meta: { titleFromBody: true } })
+  })
+
+  describe('the open target (planning#1441)', () => {
+    const WITH_LINK: readonly NotificationField[] = ['title', 'body', 'clickUrl']
+
+    it('is kept for the personal app when the target carries a link', async () => {
+      const { sent } = await sendTo(WITH_LINK, DEFAULT_TEMPLATE, DOMINEVO_APP_TARGET_KIND)
+      expect(sent.notification.open).toMatchObject({ app: 'viewer' })
+    })
+
+    it('is kept for the personal app whose declaration was not read', async () => {
+      const { sent } = await sendTo(undefined, DEFAULT_TEMPLATE, DOMINEVO_APP_TARGET_KIND)
+      expect(sent.notification.open).toMatchObject({ app: 'viewer' })
+    })
+
+    it('never reaches a kind that carries a link but is not the app', async () => {
+      const { sent } = await sendTo(WITH_LINK)
+      expect(sent.notification).not.toHaveProperty('open')
+    })
+
+    it('never reaches a kind that carries no link', async () => {
+      const { sent } = await sendTo(['title', 'body'])
+      expect(sent.notification).not.toHaveProperty('open')
+    })
+
+    it('goes with the link of an app target set to carry none', async () => {
+      const { sent } = await sendTo(['title', 'body'], DEFAULT_TEMPLATE, DOMINEVO_APP_TARGET_KIND)
+      expect(sent.notification).not.toHaveProperty('open')
+    })
+
+    it('never reaches an unknown kind', async () => {
+      const { sent } = await sendTo(undefined)
+      expect(sent.notification).not.toHaveProperty('open')
+    })
   })
 })
