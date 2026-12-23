@@ -24,6 +24,10 @@ vi.mock('../../../components/cluster/NodeGeneralIdentitySection', () => ({
 }))
 
 // Discovery and pairing have their own suites (components/cluster/pairing).
+// The placement badge has its own spec; this page spec does not read the orchestrator.
+vi.mock('../../../components/cluster/NodePlacementBadge', () => ({
+  NodePlacementBadge: () => null,
+}))
 vi.mock('../../../components/cluster/MetricsCollectionCard', () => ({
   MetricsCollectionCard: () => <div data-testid="metrics-collection" />,
 }))

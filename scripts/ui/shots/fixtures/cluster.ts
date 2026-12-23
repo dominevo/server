@@ -5,6 +5,7 @@
  * The expiry is relative to the real clock so the countdown reads 4:xx.
  */
 import { defineFixtures } from './_define'
+import { NOW } from './_time'
 import { loadSeries } from './_load-series'
 
 const PAIRING_TTL_MS = 5 * 60_000
@@ -82,6 +83,23 @@ export default defineFixtures({
     'metricsProvider.getLoadSeries': (i: { forNodeId: string }) => loadSeries(i.forNodeId),
     'system.getLoadContributions': [],
     'pipelineOrchestrator.listAgentSettings': [],
+    // One node whose decoder failed (excluded, two cameras moved) and one with no usable device.
+    'pipelineOrchestrator.getNodePlacementHealth': [
+      {
+        nodeId: 'hub',
+        issues: [
+          {
+            kind: 'decode-failed',
+            since: NOW - 7 * 60_000,
+            until: NOW + 9 * 60_000,
+            excluded: true,
+            step: 2,
+            couldNotExclude: false,
+            deviceIds: [3, 5],
+          },
+        ],
+      },
+    ],
     'serverManagement.getLaunchOverrides': { heapMb: 4096, rssBudgetMb: null },
     // A job already running: the Nodes page shows the resume strip on load.
     'clusterUpdate.getClusterUpdateJob': {

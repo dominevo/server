@@ -20,6 +20,7 @@ import {
 import { LoadTab } from './load/LoadTab'
 import { NodeGeneralIdentitySection } from './NodeGeneralIdentitySection'
 import { NodeTitle } from './NodeTitle'
+import { NodePlacementBadge } from './NodePlacementBadge'
 import { ForksTab } from './tabs/ForksTab'
 import { NodeDetailCapabilitiesTab } from './tabs/NodeDetailCapabilitiesTab'
 import { NodeDetailSettingsTab } from './tabs/NodeDetailSettingsTab'
@@ -380,6 +381,7 @@ export function NodeCard({ node }: { readonly node: NodeData }) {
             · {node.arch}
           </span>
         </div>
+        <NodePlacementBadge nodeId={node.id} />
         {node.engines.map((e) => (
           <span
             key={e}

@@ -115,6 +115,23 @@ export default defineFixtures({
   description: 'Home: nodes, cameras, integrations, alerts, updates, storage',
   handlers: {
     'nodes.topology': HOME_TOPOLOGY,
+    // One node whose decoder failed (excluded, two cameras moved) and one with no usable device.
+    'pipelineOrchestrator.getNodePlacementHealth': [
+      {
+        nodeId: 'garage-nuc',
+        issues: [
+          {
+            kind: 'decode-failed',
+            since: NOW - 7 * 60_000,
+            until: NOW + 9 * 60_000,
+            excluded: true,
+            step: 2,
+            couldNotExclude: false,
+            deviceIds: [3, 5],
+          },
+        ],
+      },
+    ],
     'pipelineOrchestrator.getPipelineAssignments': [
       { deviceId: 1, agentNodeId: 'hub', pinned: false, reason: 'balanced' },
       {

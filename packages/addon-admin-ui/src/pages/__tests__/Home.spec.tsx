@@ -128,6 +128,12 @@ vi.mock('@dominevo/ui-library', async () => {
     useAlertsList: () => state['alerts'],
     useAddonsListUpdates: () => state['updates'],
     useStorageListLocations: () => state['locations'],
+    // Every node healthy: the badge draws nothing.
+    usePipelineOrchestratorGetNodePlacementHealth: () => ({
+      data: [],
+      isError: false,
+      isLoading: false,
+    }),
   }
 })
 

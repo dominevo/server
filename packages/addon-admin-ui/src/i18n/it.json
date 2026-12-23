@@ -5948,6 +5948,21 @@
     "metricsSettings": {
       "title": "Raccolta metriche — tutti i nodi",
       "hint": "Ogni quanto ogni nodo campiona CPU, memoria e carico, e per quanto si conserva lo storico del carico."
+    },
+    "placement": {
+      "decodeFailed": "Decodifica video fallita",
+      "noDevice": "Nessun dispositivo di inferenza utilizzabile",
+      "stays": "Le camere restano: nessun altro nodo può prenderle",
+      "excluded": "Escluso dal posizionamento",
+      "retrying": "Nuovo tentativo: le camere possono essere riposizionate",
+      "since": "Da",
+      "until": "Fino a",
+      "step": "Tentativo",
+      "moved": "Camere spostate",
+      "unknown": "Posizionamento sconosciuto",
+      "badge": "Problema di posizionamento",
+      "title": "Posizionamento di {{node}}",
+      "unknownBody": "L orchestratore non ha potuto leggere lo stato di posizionamento di questo nodo. Non è noto come sano."
     }
   },
   "access": {

@@ -5873,6 +5873,21 @@
     "metricsSettings": {
       "title": "Metrics collection — all nodes",
       "hint": "How often every node samples its CPU, memory and load, and how long the load history is kept."
+    },
+    "placement": {
+      "decodeFailed": "Video decoding failed",
+      "noDevice": "No usable inference device",
+      "stays": "Cameras stay: no other node can take them",
+      "excluded": "Excluded from placement",
+      "retrying": "Retrying: cameras may be placed again",
+      "since": "Since",
+      "until": "Until",
+      "step": "Attempt",
+      "moved": "Cameras moved",
+      "unknown": "Placement unknown",
+      "badge": "Placement issue",
+      "title": "Placement of {{node}}",
+      "unknownBody": "The orchestrator could not read the placement state of this node. It is not known to be healthy."
     }
   },
   "access": {

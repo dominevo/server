@@ -19,6 +19,7 @@ import {
 import { LineChart } from 'lucide-react'
 import { type ReactElement, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NodePlacementBadge } from '../components/cluster/NodePlacementBadge'
 import { Link } from 'react-router-dom'
 import { LoadTab } from '../components/cluster/load/LoadTab'
 import {
@@ -157,8 +158,11 @@ function NodeCardHeader({ node }: { readonly node: TopologyNode }): ReactElement
   const { t } = useTranslation()
   const resources = node.isOnline ? nodeResources(node) : null
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-      <span className="min-w-0 truncate text-sm font-medium text-foreground">{node.name}</span>
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate text-sm font-medium text-foreground">{node.name}</span>
+        {node.isOnline && <NodePlacementBadge nodeId={node.id} />}
+      </span>
       <span className="flex shrink-0 items-center gap-2 text-xs text-foreground-muted">
         {resources !== null && (
           <span
