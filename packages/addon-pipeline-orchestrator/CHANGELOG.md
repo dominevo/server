@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Viewer app declares the camera landing target
+- A node excluded for decode failure keeps its backoff step across an orchestrator restart, a runner restart and a new runner epoch, so the operator is notified once per episode; getNodePlacementHealth lists each node's open placement issues
 
 ## [0.1.226] - 2026-12-23
 
@@ -17,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A node whose inference devices are all switched off or not working is no longer handed cameras, so they are placed on a working node at once instead of being refused first.
 - The web viewer ships 0.1.207.
-- A node excluded for decode failure keeps its backoff step across an orchestrator restart or a runner restart-and-ready, so the operator is notified once per episode; a new getNodePlacementHealth read lists each node's open placement issues
 
 ## [0.1.225] - 2026-12-23
 
