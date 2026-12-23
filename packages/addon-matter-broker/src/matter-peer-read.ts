@@ -6,7 +6,7 @@
  * whole cluster; a cluster the endpoint does not serve simply returns nothing.
  */
 
-import { Read } from '@matter/protocol'
+import { Read, type ClientRead } from '@matter/protocol'
 import { ClusterId, EndpointNumber } from '@matter/main'
 import type { MatterAttributeReport } from './matter-controller.js'
 import { collectAttributeReports, materialiseUpdate } from './matter-subscription.js'
@@ -59,7 +59,10 @@ async function readWith(
   if (!isRecord(interaction) || typeof interaction['read'] !== 'function') {
     throw new Error('matter-broker: peer has no attribute read')
   }
-  const request = Read({ attributes: [...attributes] })
+  // matter.js injects the cached data versions into a read, and the device then leaves out
+  // every cluster whose version matches: an unchanged attribute would look absent. These
+  // reads exist to see the attribute, so ask for the clusters in full.
+  const request: ClientRead = { ...Read({ attributes: [...attributes] }), includeKnownVersions: true }
   const result: unknown = Reflect.apply(interaction['read'], interaction, [request])
   const records = await materialiseUpdate(result)
   return collectAttributeReports(nodeId, records)

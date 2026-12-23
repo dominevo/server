@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPeerAttributes } from '../matter-peer-read.js'
+import { readAllPeerAttributes, readPeerAttributes } from '../matter-peer-read.js'
 
 /** A `ReadResult` stand-in: an async stream of chunks of decoded report records. */
 async function* chunks(
@@ -46,6 +46,22 @@ describe('readPeerAttributes', () => {
         { endpointId: 1, clusterId: 0x2f },
       ],
     })
+  })
+
+  it('asks for the cluster in full even when its data version is already cached', async () => {
+    const seen: unknown[] = []
+    const peer = {
+      interaction: {
+        read: (request: unknown) => {
+          seen.push(request)
+          return chunks([])
+        },
+      },
+    }
+    await readPeerAttributes(peer, '7', [{ endpointId: 1, clusterId: 0x101 }])
+    await readAllPeerAttributes(peer, '7')
+    expect(seen).toHaveLength(2)
+    for (const request of seen) expect(request).toMatchObject({ includeKnownVersions: true })
   })
 
   it('rejects when the read fails, never answering with an empty list', async () => {
