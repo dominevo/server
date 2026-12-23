@@ -12,15 +12,21 @@
  * Holds, each with its own spec that fails without it (another parked car
  * elsewhere is irrelevant in both directions, spec 1):
  *  2. a witnessed strike cannot retire on absence while something occludes;
- *  3. a retirement by absence waits for the confirmation look to ANSWER, and
- *     a look that did not is asked again (never stuck).
+ *  3. a retirement by absence waits for a look that is still on its way, but a
+ *     look that gets NO ANSWER (refused, failed, timed out) neither confirms nor
+ *     blocks: the entry is decided on the evidence fixes 1 and 2 already
+ *     require, and the decision is logged with what decided it.
+ *
+ * The 21 Dec departure (same camera): witnessed movement, five clean absent
+ * reads, every look refused (`not-watching` / `not-attached`) — and the entry
+ * stayed as a ghost for 12 minutes because the strike expired unconfirmed.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { IScopedLogger, LogTags } from '@dominevo/types'
 
 import { makeAnalyticsRecordsNow, type FakeRecords } from '../../../__tests__/fake-records.js'
 import { StationaryObjectRegistry } from '../stationary-registry.js'
-import type { ConfirmationLookOutcome, StationaryEntry } from '../stationary-types.js'
+import type { ConfirmationLookReport, StationaryEntry } from '../stationary-types.js'
 
 const DEV = 617
 const T0 = 1_789_000_000_000
@@ -81,8 +87,9 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
   let world: FakeRecords
   let reg: StationaryObjectRegistry
   let lines: LogLine[]
-  let settle: (outcome: ConfirmationLookOutcome) => void
+  let settle: (outcome: ConfirmationLookReport) => void
   let asks = 0
+  let changes: string[] = []
 
   function frame(at: number, reads: readonly Read[], moving: readonly number[] = []): void {
     reg.noteFrame(DEV, at)
@@ -117,6 +124,7 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     world = makeAnalyticsRecordsNow()
     lines = []
     asks = 0
+    changes = []
     settle = () => {
       throw new Error('no confirmation look was asked')
     }
@@ -124,6 +132,9 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
       records: world.records,
       logger: capturingLogger(lines),
       entryTtlMs: 300_000,
+      onChange: (c) => {
+        changes.push(c.phase)
+      },
       requestConfirmationLook: (ask) => {
         asks += 1
         settle = ask.onSettled
@@ -134,13 +145,13 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     for (let t = 0; t <= 1_000; t += 1_000) frame(T0 + t, [car(PARKED), car(OTHER)])
   })
 
-  it('replays the 11:41 burst: people in front, another car elsewhere, a refused look', () => {
-    arm([car(PARTIAL), car(OTHER), person(PERSON), person({ ...PERSON, x: 700 })])
+  it('replays the 18 Dec burst: people in front the whole time, another car elsewhere, a refused look: the entry STAYS', () => {
+    const crowd = [person(PERSON), person({ ...PERSON, x: 700 })]
+    arm([car(PARTIAL), car(OTHER), ...crowd])
     settle('refused')
-    // Occluded, then the people leave and only the other car is read.
-    run([car(OTHER), person(PERSON), person({ ...PERSON, x: 700 })], STEP, 2_000)
-    run([car(OTHER)], 2_000 + STEP, 8_000)
+    run([car(OTHER), ...crowd], STEP, 8_000)
     expect(reg.count(DEV)).toBe(1)
+    expect(changes).toEqual(['appeared'])
     expect(lines.some((l) => l.msg === 'stationary entry retired')).toBe(false)
   })
 
@@ -162,28 +173,82 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     expect(deferred?.ctx?.meta?.['reason']).toBe('occluded')
   })
 
-  it('3: a refused confirmation look keeps the entry and says so, tagged', () => {
+  it('3: a refused look does not hold a departure the evidence already proves — the 21 Dec scene: one departed, then the return appears', async () => {
     arm([car(PARTIAL)])
     settle('refused')
     run([], STEP, 8_000)
-    expect(reg.count(DEV)).toBe(1)
-    const held = lines.find(
-      (l) => l.msg === 'stationary retirement held — the confirmation look did not answer',
+    expect(reg.count(DEV)).toBe(0)
+    expect(changes).toEqual(['appeared', 'departed'])
+    const decided = lines.find((l) =>
+      l.msg.startsWith('stationary retirement decided on the evidence'),
     )
-    expect(held?.ctx?.tags).toEqual({ deviceId: DEV })
-    expect(held?.ctx?.meta?.['lookOutcome']).toBe('refused')
+    expect(decided?.ctx?.tags).toEqual({ deviceId: DEV })
+    expect(decided?.ctx?.meta?.['lookOutcome']).toBe('refused')
+    expect(decided?.ctx?.meta?.['decidedBy']).toBe('evidence')
+    // The car comes back twelve minutes later: the spot is free to be taken.
+    await reg.promote({ ...entry, id: 'b1', firstSeenAt: ARM_AT + 700_000 })
+    expect(changes).toEqual(['appeared', 'departed', 'appeared'])
+    expect(reg.count(DEV)).toBe(1)
   })
 
-  it('3c: a refused look is asked again and the retirement goes through once one answers empty', () => {
-    arm([car(PARTIAL), car(OTHER)])
-    settle('refused')
-    // Held: the next reads past the gap ask a new look (pending) and retire nothing.
-    run([car(OTHER)], STEP, 4_000)
+  it('3a: the look is still pending when the evidence is complete and the session ends — when it comes back refused the entry is retired, no frame needed', () => {
+    arm([car(PARTIAL)])
+    run([], STEP, 8_000)
     expect(reg.count(DEV)).toBe(1)
-    expect(asks).toBe(2)
-    settle('answered')
-    run([car(OTHER)], 4_000 + STEP, 8_000)
+    settle('refused')
     expect(reg.count(DEV)).toBe(0)
+    expect(changes).toEqual(['appeared', 'departed'])
+  })
+
+  it('3e: a look that never comes back does not let a fully evidenced strike expire: the next frame past the strike TTL retires it', () => {
+    arm([car(PARTIAL)])
+    run([], STEP, 8_000)
+    expect(reg.count(DEV)).toBe(1)
+    // The session is over; the next observation is minutes later.
+    frame(ARM_AT + 180_000, [])
+    expect(reg.count(DEV)).toBe(0)
+    expect(changes).toEqual(['appeared', 'departed'])
+    expect(lines.find((l) => l.msg === 'stationary entry retired')?.ctx?.meta?.['cause']).toBe(
+      'sustained-absence',
+    )
+  })
+
+  it('3f: a strike WITHOUT the evidence expires and says which condition was missing', () => {
+    arm([car(PARTIAL)])
+    settle('refused')
+    run([], STEP, 400)
+    frame(ARM_AT + 180_000, [])
+    expect(reg.count(DEV)).toBe(1)
+    const expired = lines.find((l) => l.msg === 'stationary departure strike expired unconfirmed')
+    expect(expired?.ctx?.tags).toEqual({ deviceId: DEV })
+    expect(expired?.ctx?.meta?.['missing']).toBe('clean-absent-reads')
+  })
+
+  it('3g: the look answers PRESENT (the car is read again): the strike is cancelled and the entry stays', () => {
+    arm([car(PARTIAL)])
+    settle('answered')
+    run([car(PARKED)], STEP, 8_000)
+    expect(reg.count(DEV)).toBe(1)
+    expect(reg.strikesFor(DEV)).toEqual([])
+    expect(changes).toEqual(['appeared'])
+  })
+
+  it('3h: a refused look is asked again while the strike is alive and the evidence is not complete', () => {
+    arm([car(PARTIAL), person(PERSON)])
+    settle('refused')
+    expect(asks).toBe(1)
+    run([person(PERSON)], STEP, 4_000)
+    expect(asks).toBe(2)
+    expect(reg.count(DEV)).toBe(1)
+  })
+
+  it('3c: a refused look in an occluded scene keeps the entry however long it lasts (evidence never completes)', () => {
+    arm([car(PARTIAL), person(PERSON)])
+    settle('refused')
+    run([person(PERSON)], STEP, 8_000)
+    expect(reg.count(DEV)).toBe(1)
+    frame(ARM_AT + 180_000, [person(PERSON)])
+    expect(reg.count(DEV)).toBe(1)
   })
 
   it('3d: nobody listening for a look (none registered): the retirement goes through as before', async () => {
@@ -216,10 +281,17 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     expect(bare.count(DEV)).toBe(0)
   })
 
-  it('3b: a look that has not come back yet holds the retirement too', () => {
+  it('3b: a look that has not come back yet holds the retirement, for a bounded time', () => {
     arm([car(PARTIAL)])
     run([], STEP, 8_000)
     expect(reg.count(DEV)).toBe(1)
+    // Past the window the look is a timeout, which is no answer.
+    run([], 8_000 + STEP, 25_000)
+    expect(reg.count(DEV)).toBe(0)
+    expect(
+      lines.find((l) => l.msg.startsWith('stationary retirement decided on the evidence'))?.ctx
+        ?.meta?.['lookOutcome'],
+    ).toBe('timed-out')
   })
 
   it('a REAL departure still retires: car box gone, nothing over the spot, look answered empty', () => {

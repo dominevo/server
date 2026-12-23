@@ -124,6 +124,30 @@ used to have to be special-cased upstream or the strike was silently lost.
   extra — two sessions a few seconds apart — is a confirmation that is genuinely
   separated in time and lands on a decoder the warm-up has already vouched for.
 
+## Amendment (planning#1376): a look with no answer neither confirms nor blocks
+
+A strike armed by movement asks for a confirmation look, because the session is
+ending. A retirement by sustained absence used to wait for that look to ANSWER,
+and a look the runner refused (`not-attached`, `not-watching`) held it until the
+strike expired: a car that really left for twelve minutes stayed in the registry
+as a ghost, so neither the free edge nor the return fired.
+
+- A look has three outcomes, kept apart: it **answered** (a burst is on its
+  way; what it saw is the reads that follow: the car read again cancels the
+  strike, an empty spot retires the entry), it is **pending**, or it got **no
+  answer** (`refused`, `failed`, `timed-out`).
+- No answer decides nothing by itself: the entry is retired on the evidence the
+  wake already carries (five clean absent reads that reached its area, none
+  counted while something stood over it) and the line says
+  `decidedBy: 'evidence'` with the outcome. Without that evidence there is no
+  wake, and the entry stays. A pending look holds the retirement for at most
+  `CONFIRMATION_LOOK_WINDOW_MS`, and a strike whose evidence is complete never
+  expires unconfirmed: the look's settling, the next frame, or the strike's
+  expiry retires it.
+- The look goes to the node the orchestrator has the camera attached to NOW,
+  resolved at dispatch, then the node the last frames came from; a refusal that
+  says another node may hold the camera moves to the next one, once.
+
 ## Enforcement
 
 Tests, in
@@ -148,3 +172,8 @@ and the logging):
 
 Each of those was verified by reverting the implementing line and confirming the
 assertions fail. No guard script: this is a predicate over time, not a shape.
+
+The amendment: `stationary-occlusion-1376.spec.ts` (the 18 Dec occluded car stays,
+the 21 Dec departure retires and the return appears, pending / timed-out /
+expired, re-asking) and `frame-admission-confirmation-look.spec.ts` (node
+resolved at dispatch, second node asked once), each red without the change.

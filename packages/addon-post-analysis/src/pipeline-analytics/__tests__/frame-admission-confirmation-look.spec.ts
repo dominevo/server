@@ -6,7 +6,7 @@
 import { createTRPCClient, TRPCClientError, type TRPCLink } from '@trpc/client'
 import { observable } from '@trpc/server/observable'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AppRouter } from '@dominevo/types'
+import { readNodePin, type AppRouter } from '@dominevo/types'
 import { fakeAddonContext } from '@dominevo/types/testing'
 
 import { FrameLagObserver } from '../frame-lag-observer.js'
@@ -18,26 +18,66 @@ const DEV = 617
 
 type RunnerAnswer = { started: boolean; refusedBecause?: string } | Error
 
-function admissionWith(
-  answer: RunnerAnswer,
-  withRunner = true,
-): {
+interface World {
+  /** What `getPipelineAssignment` says: the node the camera is attached to NOW. */
+  assignment?: string | null | Error
+  /** The node the last frames came from (a remembered node). */
+  lastRunner?: string
+  /** One answer per node; a node absent from the map refuses `not-attached`. */
+  burst: Readonly<Record<string, RunnerAnswer>>
+}
+
+function admissionWith(world: World): {
   admission: FrameAdmission
   settled: ConfirmationLookOutcome[]
   ask: ConfirmationLookAsk
+  asked: string[]
+  logs: { msg: string; meta?: Record<string, unknown>; tags?: Record<string, unknown> }[]
 } {
-  const link: TRPCLink<AppRouter> = () => () =>
-    observable((observer) => {
-      if (answer instanceof Error) observer.error(TRPCClientError.from(answer))
-      else {
-        observer.next({ result: { type: 'data', data: answer } })
-        observer.complete()
-      }
-    })
+  const asked: string[] = []
+  const link: TRPCLink<AppRouter> =
+    () =>
+    ({ op }) =>
+      observable((observer) => {
+        const reply = (data: unknown): void => {
+          observer.next({ result: { type: 'data', data } })
+          observer.complete()
+        }
+        if (op.path.endsWith('getPipelineAssignment')) {
+          const a = world.assignment
+          if (a instanceof Error) observer.error(TRPCClientError.from(a))
+          else
+            reply(
+              a === undefined || a === null
+                ? null
+                : {
+                    deviceId: DEV,
+                    agentNodeId: a,
+                    pinned: false,
+                    reason: 'capacity',
+                    assignedAt: 0,
+                  },
+            )
+          return
+        }
+        const node = readNodePin(op.context) ?? '(unpinned)'
+        asked.push(node)
+        const answer = world.burst[node] ?? { started: false, refusedBecause: 'not-attached' }
+        if (answer instanceof Error) observer.error(TRPCClientError.from(answer))
+        else reply(answer)
+      })
   const frameState = new FrameState()
-  if (withRunner) frameState.lastRunnerNodeByDevice.set(DEV, 'little-unraid')
+  if (world.lastRunner !== undefined) frameState.lastRunnerNodeByDevice.set(DEV, world.lastRunner)
+  const logs: { msg: string; meta?: Record<string, unknown>; tags?: Record<string, unknown> }[] = []
+  const logger = {
+    debug: (msg: string, c?: { meta?: Record<string, unknown>; tags?: Record<string, unknown> }) =>
+      logs.push({ msg, ...c }),
+  }
   const admission = new FrameAdmission({
-    ctx: () => fakeAddonContext({ api: createTRPCClient<AppRouter>({ links: [link] }) }),
+    ctx: () => {
+      const base = fakeAddonContext({ api: createTRPCClient<AppRouter>({ links: [link] }) })
+      return { ...base, logger: Object.assign(base.logger, logger) }
+    },
     frameState,
     frameLag: new FrameLagObserver(),
     shuttingDown: () => false,
@@ -51,7 +91,7 @@ function admissionWith(
     frames: 5,
     onSettled: (outcome) => settled.push(outcome),
   }
-  return { admission, settled, ask }
+  return { admission, settled, ask, asked, logs }
 }
 
 describe('FrameAdmission.requestConfirmationLook reports the outcome (planning#1376)', () => {
@@ -62,33 +102,117 @@ describe('FrameAdmission.requestConfirmationLook reports the outcome (planning#1
     vi.useRealTimers()
   })
 
-  it('no runner to ask: failed, at once', () => {
-    const { admission, settled, ask } = admissionWith({ started: true }, false)
-    admission.requestConfirmationLook(ask)
+  async function run(w: World) {
+    const h = admissionWith(w)
+    h.admission.requestConfirmationLook(h.ask)
+    await vi.advanceTimersByTimeAsync(3_000)
+    return h
+  }
+
+  it('no node to ask: failed', async () => {
+    const { settled, asked } = await run({ burst: {} })
     expect(settled).toEqual(['failed'])
+    expect(asked).toEqual([])
   })
 
   it('the runner started the burst: answered', async () => {
-    const { admission, settled, ask } = admissionWith({ started: true })
-    admission.requestConfirmationLook(ask)
-    await vi.advanceTimersByTimeAsync(3_000)
+    const { settled } = await run({ lastRunner: 'node-b', burst: { 'node-b': { started: true } } })
     expect(settled).toEqual(['answered'])
   })
 
-  it('the runner refused (not-watching): refused', async () => {
-    const { admission, settled, ask } = admissionWith({
-      started: false,
-      refusedBecause: 'not-watching',
+  it('the call rejects everywhere: failed', async () => {
+    const { settled } = await run({ lastRunner: 'node-b', burst: { 'node-b': new Error('boom') } })
+    expect(settled).toEqual(['failed'])
+  })
+
+  it('asks the node the camera is attached to NOW, not the remembered one', async () => {
+    const { settled, asked } = await run({
+      assignment: 'hub',
+      lastRunner: 'little-unraid',
+      burst: { hub: { started: true } },
     })
-    admission.requestConfirmationLook(ask)
-    await vi.advanceTimersByTimeAsync(3_000)
+    expect(asked).toEqual(['hub'])
+    expect(settled).toEqual(['answered'])
+  })
+
+  it('the first node refuses not-attached and another has the camera: the second answers, once each', async () => {
+    const { settled, asked } = await run({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      burst: { 'node-b': { started: true } },
+    })
+    expect(asked).toEqual(['node-a', 'node-b'])
+    expect(settled).toEqual(['answered'])
+  })
+
+  it('not-watching on the first node also moves on to the second', async () => {
+    const { settled, asked } = await run({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      burst: {
+        'node-a': { started: false, refusedBecause: 'not-watching' },
+        'node-b': { started: true },
+      },
+    })
+    expect(asked).toEqual(['node-a', 'node-b'])
+    expect(settled).toEqual(['answered'])
+  })
+
+  it('both refuse: no answer, bounded to two asks, every refusal logged with the device tag', async () => {
+    const { settled, asked, logs } = await run({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      burst: {
+        'node-a': { started: false, refusedBecause: 'not-attached' },
+        'node-b': { started: false, refusedBecause: 'not-watching' },
+      },
+    })
+    expect(asked).toEqual(['node-a', 'node-b'])
+    expect(settled).toEqual(['refused'])
+    const refusals = logs.filter((l) => l.msg === 'departure confirmation look refused')
+    expect(refusals.map((l) => l.meta?.['nodeId'])).toEqual(['node-a', 'node-b'])
+    expect(refusals.map((l) => l.meta?.['refusedBecause'])).toEqual([
+      'not-attached',
+      'not-watching',
+    ])
+    expect(refusals.every((l) => l.tags?.['deviceId'] === DEV)).toBe(true)
+  })
+
+  it('the first node throws: the second is asked', async () => {
+    const { settled, asked } = await run({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      burst: { 'node-a': new Error('boom'), 'node-b': { started: true } },
+    })
+    expect(asked).toEqual(['node-a', 'node-b'])
+    expect(settled).toEqual(['answered'])
+  })
+
+  it('a sleeping battery camera is a protection, not a routing fault: no second node is asked', async () => {
+    const { settled, asked } = await run({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      burst: { 'node-a': { started: false, refusedBecause: 'battery-asleep' } },
+    })
+    expect(asked).toEqual(['node-a'])
     expect(settled).toEqual(['refused'])
   })
 
-  it('the call rejects: failed', async () => {
-    const { admission, settled, ask } = admissionWith(new Error('boom'))
-    admission.requestConfirmationLook(ask)
-    await vi.advanceTimersByTimeAsync(3_000)
-    expect(settled).toEqual(['failed'])
+  it('a burst already running is an answer in progress', async () => {
+    const { settled } = await run({
+      assignment: 'node-a',
+      burst: { 'node-a': { started: false, refusedBecause: 'already-bursting' } },
+    })
+    expect(settled).toEqual(['answered'])
+  })
+
+  it('the assignment read fails: the remembered node is still asked', async () => {
+    const { settled, asked } = await run({
+      assignment: new Error('orchestrator down'),
+      lastRunner: 'node-b',
+      burst: { 'node-b': { started: true } },
+    })
+    expect(asked).toEqual(['node-b'])
+    expect(settled).toEqual(['answered'])
   })
 })

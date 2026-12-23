@@ -14,10 +14,11 @@ import {
   type FrameResult,
   type InferenceOccasion,
   nodePin,
+  toNodeId,
   type PipelineInferenceResultPayload,
 } from '@dominevo/types'
 import { type FrameLagObserver, isAlarmingLagReport, lagVerdict } from '../frame-lag-observer.js'
-import type { ConfirmationLookOutcome } from '../pipeline/stationary/stationary-types.js'
+import type { ConfirmationLookReport } from '../pipeline/stationary/stationary-types.js'
 import type { FrameState } from './frame-state.js'
 
 /** The ask the stationary registry makes of {@link FrameAdmission.requestConfirmationLook}. */
@@ -27,7 +28,7 @@ export interface ConfirmationLookAsk {
   afterMs: number
   frames: number
   /** Told once whether the runner answered, refused or could not be asked. */
-  onSettled: (outcome: ConfirmationLookOutcome) => void
+  onSettled: (outcome: ConfirmationLookReport) => void
 }
 
 /** `processFrame`'s arguments, in order — the one thing admission hands on. */
@@ -67,13 +68,18 @@ export class FrameAdmission {
    * armed — see `StationaryRegistryDeps.requestConfirmationLook` for why, and
    * the cap's `requestOccupancyBurst` for the two numbers that shape the ask.
    *
-   * Pinned to the node whose frames we have been analysing: an unpinned call
-   * would be served by whichever runner answers, and a runner that does not
-   * hold the camera refuses it — correctly, but uselessly.
+   * WHERE the look goes is decided when it is DISPATCHED, not when it was asked
+   * and not from a remembered node: the node the orchestrator has the camera
+   * attached to NOW, then the node the last frames came from. A runner that does
+   * not hold the camera (or is not watching it) refuses with a named reason and
+   * the next candidate is asked once — two asks at most, no loop. 21 Dec: the
+   * look went to a node the camera had left, was refused three times and the
+   * departure was lost.
    *
    * Fire-and-forget by construction. This is an OPTIMISATION of a path that
-   * already terminates on its own (the entry ages out), so a failure here must
-   * cost nothing but a log line.
+   * already terminates on its own, so a failure here must cost nothing but a
+   * log line — and the outcome it reports (`answered`, `refused`, `failed`) is
+   * what lets the registry decide on the evidence instead of waiting for ever.
    */
   requestConfirmationLook(ask: ConfirmationLookAsk): void {
     const key = `${String(ask.deviceId)}:${ask.entryId}`
@@ -81,9 +87,8 @@ export class FrameAdmission {
     // second would land inside the same window and be refused as already
     // bursting, and stacking them is how a quiet camera acquires a queue.
     if (this.frameState.pendingConfirmationLooks.has(key)) return
-    const nodeId = this.frameState.lastRunnerNodeByDevice.get(ask.deviceId)
     const runnerApi = this.ctx.api.pipelineRunner
-    if (nodeId === undefined || !runnerApi?.requestOccupancyBurst) {
+    if (!runnerApi?.requestOccupancyBurst) {
       // No runner to ask is a look that cannot answer: the registry must not
       // read the silence that follows as an empty spot.
       this.ctx.logger.debug('departure confirmation look not asked — no runner to ask', {
@@ -96,42 +101,89 @@ export class FrameAdmission {
     const timer = setTimeout(() => {
       this.frameState.pendingConfirmationLooks.delete(key)
       if (this.deps.shuttingDown()) return
-      void runnerApi.requestOccupancyBurst
-        .mutate(
-          {
-            deviceId: ask.deviceId,
-            frames: ask.frames,
-            reason: 'stationary-departure-confirm',
-          },
-          nodePin(nodeId),
-        )
-        .then((answer) => {
-          // A refusal is NAMED by the runner, so it is logged as one. Three of
-          // the four are protections working (asleep, mid-session, already
-          // bursting) and one is a routing fault (not attached here) — folding
-          // them into one line would hide the only one that is a bug.
-          ask.onSettled(answer.started ? 'answered' : 'refused')
-          if (!answer.started) {
-            this.ctx.logger.debug('departure confirmation look refused', {
-              tags: { deviceId: ask.deviceId },
-              meta: {
-                entryId: ask.entryId,
-                nodeId,
-                refusedBecause: answer.refusedBecause,
-              },
-            })
-          }
-        })
-        .catch((err: unknown) => {
-          ask.onSettled('failed')
+      void this.dispatchConfirmationLook(ask).then(
+        (outcome) => ask.onSettled(outcome),
+        (err: unknown) => {
           this.ctx.logger.debug('departure confirmation look failed', {
             tags: { deviceId: ask.deviceId },
-            meta: { entryId: ask.entryId, nodeId, error: String(err) },
+            meta: { entryId: ask.entryId, error: String(err) },
           })
-        })
+          ask.onSettled('failed')
+        },
+      )
     }, ask.afterMs)
     timer.unref?.()
     this.frameState.pendingConfirmationLooks.set(key, timer)
+  }
+
+  /** The nodes a look may go to, in order: attached now, then last seen. */
+  private async lookCandidates(deviceId: number): Promise<readonly string[]> {
+    const nodes: string[] = []
+    const assignment = await this.ctx.api.pipelineOrchestrator?.getPipelineAssignment
+      ?.query({ deviceId })
+      .catch((err: unknown) => {
+        this.ctx.logger.debug(
+          'departure confirmation look — attachment unknown, using the last runner',
+          {
+            tags: { deviceId },
+            meta: { error: String(err) },
+          },
+        )
+        return null
+      })
+    if (assignment) nodes.push(toNodeId(assignment.agentNodeId))
+    const last = this.frameState.lastRunnerNodeByDevice.get(deviceId)
+    if (last !== undefined && !nodes.includes(toNodeId(last))) nodes.push(toNodeId(last))
+    return nodes
+  }
+
+  /**
+   * Ask each candidate node once, in order, until one takes the look. A refusal
+   * is NAMED by the runner, so it is logged as one: `not-attached` and
+   * `not-watching` mean "another node may hold this camera" and move on;
+   * `battery-asleep` is a protection and ends the search (D173); `already-bursting`
+   * is a look already on its way, which is an answer.
+   */
+  private async dispatchConfirmationLook(
+    ask: ConfirmationLookAsk,
+  ): Promise<ConfirmationLookReport> {
+    const runnerApi = this.ctx.api.pipelineRunner
+    const nodes = await this.lookCandidates(ask.deviceId)
+    if (nodes.length === 0 || !runnerApi?.requestOccupancyBurst) {
+      this.ctx.logger.debug('departure confirmation look not asked — no node holds the camera', {
+        tags: { deviceId: ask.deviceId },
+        meta: { entryId: ask.entryId },
+      })
+      return 'failed'
+    }
+    let outcome: ConfirmationLookReport = 'failed'
+    for (const nodeId of nodes) {
+      try {
+        const answer = await runnerApi.requestOccupancyBurst.mutate(
+          { deviceId: ask.deviceId, frames: ask.frames, reason: 'stationary-departure-confirm' },
+          nodePin(nodeId),
+        )
+        if (answer.started || answer.refusedBecause === 'already-bursting') {
+          this.ctx.logger.debug('departure confirmation look answered', {
+            tags: { deviceId: ask.deviceId },
+            meta: { entryId: ask.entryId, nodeId, refusedBecause: answer.refusedBecause },
+          })
+          return 'answered'
+        }
+        outcome = 'refused'
+        this.ctx.logger.debug('departure confirmation look refused', {
+          tags: { deviceId: ask.deviceId },
+          meta: { entryId: ask.entryId, nodeId, refusedBecause: answer.refusedBecause },
+        })
+        if (answer.refusedBecause === 'battery-asleep') return outcome
+      } catch (err: unknown) {
+        this.ctx.logger.debug('departure confirmation look failed', {
+          tags: { deviceId: ask.deviceId },
+          meta: { entryId: ask.entryId, nodeId, error: String(err) },
+        })
+      }
+    }
+    return outcome
   }
 
   async handleInferenceResult(data: PipelineInferenceResultPayload): Promise<void> {

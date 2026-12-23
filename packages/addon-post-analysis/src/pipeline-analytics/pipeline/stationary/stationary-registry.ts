@@ -73,7 +73,9 @@ import {
   entryToView,
   GATE_SESSION_GAP_MS,
   GATE_WARMUP_MS,
+  CONFIRMATION_LOOK_WINDOW_MS,
   type ConfirmationLookOutcome,
+  type ConfirmationLookReport,
   type DepartureStrike,
   type StationaryDepartureConfig,
   type StationaryBbox,
@@ -160,9 +162,10 @@ export interface StationaryRegistryDeps extends DurableKindDeps {
     /** At least this many frames, or the absence can never be confirmed. */
     readonly frames: number
     /** Called ONCE with what the look came back as. A retirement by absence
-     *  waits for `answered` (planning#1376): a refused look means nobody was
-     *  watching, and silence from nobody is not an empty spot. */
-    readonly onSettled: (outcome: ConfirmationLookOutcome) => void
+     *  waits for a look still on its way, but a look with NO ANSWER neither
+     *  confirms nor blocks (planning#1376): the entry is decided on the
+     *  evidence the strike carries. */
+    readonly onSettled: (outcome: ConfirmationLookReport) => void
   }) => void
 
   /**
@@ -393,6 +396,14 @@ export class StationaryObjectRegistry {
   /** The confirmation look asked for each entry's CURRENT strike: `pending`
    *  until the runner answers. Absent = no look was asked (nothing listening). */
   private readonly lookOutcomes = new Map<string, ConfirmationLookOutcome | 'pending'>()
+  /** A retirement the evidence already proves, held only because its look is
+   *  still on its way (planning#1376). Settled by the look's no-answer, by the
+   *  strike running out, or by a frame that finds the look timed out — whichever
+   *  comes first, with or without another frame. */
+  private readonly heldWakes = new Map<
+    string,
+    { readonly deviceId: number; readonly wake: StationaryWake; readonly at: number }
+  >()
   /** Observed time of the last look asked per entry — a held retirement asks
    *  again no sooner than `confirmMinGapMs` after it. */
   private readonly lookAskedAt = new Map<string, number>()
@@ -622,6 +633,7 @@ export class StationaryObjectRegistry {
     this.applyStrikeChanges(deviceId, result.strikeChanges, timestamp)
     this.noteAbsenceDeferrals(deviceId, timestamp, result.absenceDeferrals)
     const woken = this.holdUnansweredAbsences(deviceId, timestamp, result.woken)
+    this.reaskUnansweredLooks(deviceId, timestamp, woken)
     this.traceEntryReads(
       input,
       entries,
@@ -690,10 +702,20 @@ export class StationaryObjectRegistry {
   }
 
   /**
-   * A retirement by sustained absence needs the confirmation look to have
-   * ANSWERED (planning#1376). When a look was asked for this strike and it was
-   * refused, failed or has not come back, the entry stays: with nobody watching,
-   * the empty reads are the camera's silence and not the spot's.
+   * A retirement by sustained absence and the confirmation look (planning#1376).
+   *
+   * A look has three outcomes and they are kept apart: it ANSWERED (a burst is on
+   * its way, and what it sees is decided by the reads that follow — the car read
+   * again cancels the strike, an empty spot retires it), it is still PENDING, or
+   * it got NO ANSWER (refused, failed, timed out).
+   *
+   * No answer neither confirms nor blocks. The wake already carries the
+   * evidence — five clean absent reads that reached the entry's area, none of
+   * them counted while something stood over it — so the entry is retired on
+   * that, and the line says so. The look only keeps a retirement waiting while
+   * it is genuinely on its way, and for a bounded time. Without the evidence
+   * there is no wake at all, and the entry stays; the strike's expiry says which
+   * condition was missing.
    */
   private holdUnansweredAbsences(
     deviceId: number,
@@ -708,30 +730,100 @@ export class StationaryObjectRegistry {
         kept.push(wake)
         continue
       }
-      // Held is not stuck: a look that did not answer is asked again, no sooner
-      // than the separation gap after the last one, and the retirement goes
-      // through once one answers.
       const askedAt = this.lookAskedAt.get(wake.entryId)
-      if (
-        outcome !== 'pending' &&
-        (askedAt === undefined || timestamp - askedAt >= this.departureConfig.confirmMinGapMs)
-      ) {
-        this.askConfirmationLook(deviceId, wake.entryId, timestamp)
+      const overdue =
+        outcome === 'pending' &&
+        askedAt !== undefined &&
+        timestamp - askedAt >= this.departureConfig.confirmMinGapMs + CONFIRMATION_LOOK_WINDOW_MS
+      if (outcome === 'pending' && !overdue) {
+        // Still on its way: wait, and remember the evidence so that a look that
+        // comes back empty-handed after the session ended can still decide.
+        this.heldWakes.set(wake.entryId, { deviceId, wake, at: timestamp })
+        if (this.shouldNote(wake.entryId, 'held:pending', timestamp)) {
+          this.logger.info('stationary retirement held — the confirmation look is on its way', {
+            tags: { deviceId },
+            meta: {
+              deviceId,
+              entryId: wake.entryId,
+              lookOutcome: outcome,
+              strikeAgeMs: wake.strikeAgeMs,
+              absentReads: wake.absentReads,
+            },
+          })
+        }
+        continue
       }
-      if (this.shouldNote(wake.entryId, `held:${outcome}`, timestamp)) {
-        this.logger.info('stationary retirement held — the confirmation look did not answer', {
-          tags: { deviceId },
-          meta: {
-            deviceId,
-            entryId: wake.entryId,
-            lookOutcome: outcome,
-            strikeAgeMs: wake.strikeAgeMs,
-            absentReads: wake.absentReads,
-          },
-        })
-      }
+      this.noteEvidenceDecision(deviceId, wake, outcome === 'pending' ? 'timed-out' : outcome)
+      this.heldWakes.delete(wake.entryId)
+      kept.push(wake)
     }
     return kept
+  }
+
+  /** The decision log: a retirement taken without an answer says WHAT decided. */
+  private noteEvidenceDecision(
+    deviceId: number,
+    wake: StationaryWake,
+    lookOutcome: ConfirmationLookOutcome,
+  ): void {
+    this.logger.info(
+      'stationary retirement decided on the evidence — the confirmation look did not answer',
+      {
+        tags: { deviceId },
+        meta: {
+          deviceId,
+          entryId: wake.entryId,
+          lookOutcome,
+          decidedBy: 'evidence',
+          absentReads: wake.absentReads,
+          absenceMinReads: this.departureConfig.absenceMinReads,
+          strikeAgeMs: wake.strikeAgeMs,
+          occluded: false,
+        },
+      },
+    )
+  }
+
+  /**
+   * A look came back with no answer: if the evidence for the retirement was
+   * already complete and only waiting for it, decide now. The session that armed
+   * the strike has usually ended, so no frame will arrive to do it.
+   */
+  private retireHeldOnEvidence(entryId: string, outcome: ConfirmationLookOutcome): void {
+    const held = this.heldWakes.get(entryId)
+    if (held === undefined) return
+    this.heldWakes.delete(entryId)
+    this.noteEvidenceDecision(held.deviceId, held.wake, outcome)
+    this.bumpStrikeCounters(held.deviceId, { wokenByAbsence: 1 })
+    this.applyFrameOutcome({
+      deviceId: held.deviceId,
+      confirmed: [],
+      woken: [held.wake],
+      timestamp: held.at,
+    })
+  }
+
+  /**
+   * While a strike is alive and its look got no answer, ask again — no sooner
+   * than the separation gap after the last ask. Frames drive it: the camera
+   * must be producing them for the evidence to grow at all.
+   */
+  private reaskUnansweredLooks(
+    deviceId: number,
+    timestamp: number,
+    retiring: readonly StationaryWake[],
+  ): void {
+    const strikes = this.departureStrikes.get(deviceId)
+    if (strikes === undefined) return
+    for (const entryId of strikes.keys()) {
+      if (retiring.some((w) => w.entryId === entryId)) continue
+      const outcome = this.lookOutcomes.get(entryId)
+      if (outcome === undefined || outcome === 'pending' || outcome === 'answered') continue
+      const askedAt = this.lookAskedAt.get(entryId)
+      if (askedAt === undefined || timestamp - askedAt < this.departureConfig.confirmMinGapMs)
+        continue
+      this.askConfirmationLook(deviceId, entryId, timestamp)
+    }
   }
 
   /** Ask the runner for a confirmation look and remember what came of it. */
@@ -746,7 +838,9 @@ export class StationaryObjectRegistry {
       frames: this.departureConfig.absenceMinReads,
       onSettled: (outcome) => {
         // An entry retired meanwhile has no outcome to remember.
-        if (this.lookOutcomes.has(entryId)) this.lookOutcomes.set(entryId, outcome)
+        if (!this.lookOutcomes.has(entryId)) return
+        this.lookOutcomes.set(entryId, outcome)
+        if (outcome !== 'answered') this.retireHeldOnEvidence(entryId, outcome)
       },
     })
   }
@@ -1390,17 +1484,40 @@ export class StationaryObjectRegistry {
     let pending = this.departureStrikes.get(deviceId)
     for (const change of changes) {
       if (change.strike === null) {
+        const lapsed = pending?.get(change.entryId)
+        const lookOutcome = this.lookOutcomes.get(change.entryId)
+        if (change.reason === 'expired' && this.heldWakes.has(change.entryId)) {
+          // A strike with its full evidence must not lapse unconfirmed only
+          // because the look never answered (planning#1376).
+          this.retireHeldOnEvidence(
+            change.entryId,
+            lookOutcome === 'pending' ? 'timed-out' : (lookOutcome ?? 'timed-out'),
+          )
+        }
+        this.heldWakes.delete(change.entryId)
         pending?.delete(change.entryId)
         this.lookOutcomes.delete(change.entryId)
         this.lookAskedAt.delete(change.entryId)
         if (change.reason === 'expired') {
+          if (!this.idsByDevice.get(deviceId)?.has(change.entryId)) continue
           this.bumpStrikeCounters(deviceId, { expired: 1 })
+          const absentReads = lapsed?.absentReads ?? 0
           this.logger.debug('stationary departure strike expired unconfirmed', {
             tags: { deviceId },
             meta: {
               deviceId,
               entryId: change.entryId,
               strikeTtlMs: this.departureConfig.strikeTtlMs,
+              absentReads,
+              absenceMinReads: this.departureConfig.absenceMinReads,
+              lookOutcome: lookOutcome ?? 'none',
+              // The condition that was missing, so the entry that stayed can be
+              // explained: too few clean reads of the spot, or no look to settle
+              // a strike whose reads were complete.
+              missing:
+                absentReads < this.departureConfig.absenceMinReads
+                  ? 'clean-absent-reads'
+                  : 'confirmation',
             },
           })
           continue
@@ -1708,6 +1825,7 @@ export class StationaryObjectRegistry {
     this.unconfirmedWatched.delete(id)
     this.lookOutcomes.delete(id)
     this.lookAskedAt.delete(id)
+    this.heldWakes.delete(id)
     this.absenceNoteAt.delete(id)
     this.entryTraceAt.delete(id)
     this.overlapSeenAt.delete(id)

@@ -286,8 +286,32 @@ export interface DepartureStrike {
  */
 export const OCCLUDER_MIN_INSIDE_FRAC = 0.25
 
-/** What a confirmation look came back as (planning#1376). */
-export type ConfirmationLookOutcome = 'answered' | 'refused' | 'failed'
+/**
+ * A confirmation look that got NO ANSWER (planning#1376): no node took it
+ * (`refused`), the ask itself broke (`failed`), or nothing came back within
+ * {@link CONFIRMATION_LOOK_WINDOW_MS} (`timed-out`). It neither confirms nor
+ * blocks: the entry is decided on the evidence the strike already carries.
+ */
+export type ConfirmationLookNoAnswer = 'refused' | 'failed' | 'timed-out'
+
+/**
+ * What a confirmation look came back as. `answered` means a runner took it and
+ * a burst is on its way; WHAT the burst saw is not an outcome but the reads that
+ * follow: the car read again is "confirmed present" (the strike is cancelled),
+ * five clean reads of an empty spot are "confirmed empty" (the entry retires).
+ */
+export type ConfirmationLookOutcome = 'answered' | ConfirmationLookNoAnswer
+
+/** What a runner node can REPORT of a look. `timed-out` is the registry's own
+ *  reading of silence, never a report, so it is never recorded as one. */
+export type ConfirmationLookReport = Exclude<ConfirmationLookOutcome, 'timed-out'>
+
+/**
+ * How long past its own delay a look may stay unanswered (observed time) before
+ * the registry reads it as `timed-out`. Inside the strike TTL, so a stuck call
+ * can delay a retirement but never outlive the strike.
+ */
+export const CONFIRMATION_LOOK_WINDOW_MS = 15_000
 
 export interface StationaryDepartureConfig {
   readonly confirmMinGapMs: number
