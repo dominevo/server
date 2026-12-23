@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport.
 - net-hosts: a host carries favourite (default false) and a held shell carries deviceName.
 - net-hosts: updateHost takes the favourite mark as optional with no default, so an edit that does not state it keeps the stored one
+- New ai-assist capability and ai.assist feature: the surface an app a person runs uses to ask the hub's model
 
 ### Fixed
 

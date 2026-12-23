@@ -57,6 +57,7 @@ Read the page for what you are touching:
 | SQLite files, serving threads, `database` on `declareCollection` | `docs/architecture/storage-files.md` |
 | Device history, a cap `history` block, rollups, retention | `docs/architecture/device-history.md` |
 | AI actions: describe it, get a draft (automations, notification rules), the staged pipeline, the benchmark | `docs/architecture/ai-actions.md` |
+| AI for people: the `ai-assist` cap, reach, consent, per-person bounds, what is never logged | `docs/architecture/ai-for-people.md` |
 | What was already tried | sibling clone `../planning` (`sessions/<YYYY-MM>.md`) |
 
 ## Commands

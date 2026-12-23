@@ -158,6 +158,7 @@ Singleton or collection providers, addressed without a device.
 | `address-role-source` | 1 | — | — | — | ✓ | `media-library` |
 | `admin-ui` | 2 | — | — | — | ✓ | `admin-ui` `agent-ui` |
 | `ai-actions` | 2 | — | — | — | — | `pipeline-analytics` `core-blocks` |
+| `ai-assist` | 7 | — | — | — | — | `ai` |
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |

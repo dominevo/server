@@ -158,6 +158,27 @@ itself, each with a pinned URL and sha256.)
 - Profile id convention for the Mac mini: `mac-lmstudio-<model>`
   (`mac-lmstudio-inkling2mini`).
 
+## People (`ai-assist`) — [D1233](../../docs/decisions/adr-1233-a-person-asks-the-hubs-model-through-ai-assist-one-chosen-profile-a-stated-reach-and-no-text-kept.md)
+
+The hub half also provides `ai-assist`, the surface an app a person runs uses
+(`src/assist/`). It is a second door onto the same engine, not a caller of
+`llm.generate`: `buildLlmProvider` hands back a `people` port that runs ONE
+named profile once, with tools off, no default chain, no guardrail fallback and
+no retry, under a request id the hub mints.
+
+- `assist-policy` is one config row: the profile for people, the online-service
+  switch, the bounds. Absent means the defaults, and the default has no profile.
+- A run writes one usage row with consumer `ai-assist` plus the person, the app
+  id the app claimed and the verb. No text.
+- `reach.ts` places every catalog type; adding a type without placing it fails
+  `assist-reach.spec.ts`.
+- Nothing on this path may log or store a prompt, an instruction, an answer or a
+  vendor message. `assist-no-text.spec.ts` is the check; extend it when you add a
+  way for a run to end.
+
+The gates, the reach rules and the bounds are in
+`docs/architecture/ai-for-people.md`.
+
 ## Testing
 
 `runTestChatStream` takes every seam as an injected dep (`TestChatStreamDeps`),

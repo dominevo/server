@@ -22,7 +22,7 @@ this column exists to stop.
 | `addon-widgets-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `addon-widgets` |
 | `admin-ui` | `@dominevo/addon-admin-ui` | system | own runner | `hub-only` | — | — | `admin-ui` `app-source` |
 | `agent-ui` | `@dominevo/addon-agent-ui` | system | own runner | `agent-only` | — | — | `admin-ui` |
-| `ai` | `@dominevo/addon-ai` | analytics | own runner | `any-node` | `ml` | — | `integration-instances` `llm` `llm-runtime` `node-removal-hook` |
+| `ai` | `@dominevo/addon-ai` | analytics | own runner | `any-node` | `ml` | — | `ai-assist` `integration-instances` `llm` `llm-runtime` `node-removal-hook` |
 | `alert-center` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `alerts` `jobs` `retention-source` |
 | `apps-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `apps` |
 | `artifacts` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `artifacts` `device-removal-hook` |
