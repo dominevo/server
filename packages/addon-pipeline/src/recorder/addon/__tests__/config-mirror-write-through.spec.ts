@@ -41,6 +41,7 @@ function continuousConfig(postBufferSec: number): RecordingConfig {
         start: '00:00',
         end: '23:59',
         mode: 'events',
+        triggers: { motion: true },
         postBufferSec,
       },
     ],
