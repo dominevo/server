@@ -13,14 +13,14 @@
  * executable that calls `main()` at import time).
  */
 import { errMsg, ReadinessRegistry, ReadinessTimeoutError } from '@dominevo/types/addon'
-import type { IDominevoAddon, IEventBus, IScopedLogger } from '@dominevo/types'
+import type { IDominevoAddon, IEventBus, IScopedLogger, LogExtras } from '@dominevo/types'
 import { type RestoreLogger, restoreFromPersistedRows } from './persisted-device-rows.js'
 
 type RunnerRestoreLogger =
   | IScopedLogger
   | {
-      info?: (m: string) => void
-      warn?: (m: string) => void
+      info?: (m: string, extras?: LogExtras) => void
+      warn?: (m: string, extras?: LogExtras) => void
       debug?: (m: string) => void
     }
 
@@ -29,13 +29,7 @@ export async function runWorkerDeviceRestoreWithRetry(
   context: {
     api?: unknown
     eventBus?: IEventBus
-    logger?:
-      | IScopedLogger
-      | {
-          info?: (m: string) => void
-          warn?: (m: string) => void
-          debug?: (m: string) => void
-        }
+    logger?: RunnerRestoreLogger
   },
   addonId: string,
   sourceNodeId: string,
@@ -142,12 +136,12 @@ export async function runWorkerDeviceRestoreWithRetry(
   }
 }
 
-/** The runner's loose logger as the restore reader's: lines without a scoped logger lose their tags. */
+/** The runner's loose logger as the restore reader's: the tags and meta travel with each line. */
 function restoreLoggerOf(log: RunnerRestoreLogger | undefined): RestoreLogger {
   if (log !== undefined && 'error' in log) return log
   return {
-    info: (message) => log?.info?.(message),
-    warn: (message) => log?.warn?.(message),
-    error: (message) => log?.warn?.(message),
+    info: (message, extras) => log?.info?.(message, extras),
+    warn: (message, extras) => log?.warn?.(message, extras),
+    error: (message, extras) => log?.warn?.(message, extras),
   }
 }

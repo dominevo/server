@@ -12,7 +12,6 @@ import {
   type IConnectionProbe,
   type IDevice,
   type IDeviceAdoptionProvider,
-  type SavedDevice,
   type SystemEvent,
 } from '@dominevo/types'
 import { homeConnectActions } from './custom-actions.js'
@@ -373,8 +372,7 @@ export class BoschHomeConnectProviderAddon extends BaseDeviceProvider {
    * {@link trackAppliances} sees none: watch the restored containers here, or a description
    * that loads later never derives their children.
    */
-  override async restoreDevices(savedDevices: readonly SavedDevice[]): Promise<void> {
-    await super.restoreDevices(savedDevices)
+  protected override async onRestorePassDone(): Promise<void> {
     await this.trackAppliances('restore')
   }
 

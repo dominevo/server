@@ -1,4 +1,4 @@
-import type { IDominevoAddon } from '@dominevo/types'
+import type { IDominevoAddon, LogExtras } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runWorkerDeviceRestoreWithRetry } from '../../moleculer/worker-device-restore.js'
 
@@ -45,6 +45,34 @@ function harness(acceptsUnread: boolean) {
   }
   return { addon, received, context }
 }
+
+describe('runWorkerDeviceRestoreWithRetry — the log line of a dropped row', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('reaches even a loose runner logger with the deviceId tag', async () => {
+    const { addon, context } = harness(false)
+    const lines: Array<{ message: string; extras: LogExtras | undefined }> = []
+    const logger = {
+      info: (): void => {},
+      warn: (message: string, extras?: LogExtras): void => {
+        lines.push({ message, extras })
+      },
+    }
+    vi.useFakeTimers()
+    const done = runWorkerDeviceRestoreWithRetry(
+      addon,
+      { ...context, logger },
+      'provider-old',
+      'hub',
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+    await done
+    const dropped = lines.find((line) => line.message.includes('predates the unread marker'))
+    expect(dropped?.extras?.tags?.['deviceId']).toBe(2)
+  })
+})
 
 describe('runWorkerDeviceRestoreWithRetry — a config read that never answers', () => {
   afterEach(() => {

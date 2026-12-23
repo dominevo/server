@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Gateway whose stored config could not be read yet is not created a second time while it waits for its restore retry
+
 ### Fixed
 
 - A device restored late after an unread config keeps the retire scan's earlier rows

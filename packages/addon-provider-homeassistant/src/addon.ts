@@ -1491,8 +1491,7 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
    * the registry we re-sync here; `onBrokerConnected` still covers the reverse
    * order (broker connects after devices, e.g. a later HA restart).
    */
-  override async restoreDevices(savedDevices: readonly SavedDevice[]): Promise<void> {
-    await super.restoreDevices(savedDevices)
+  protected override async onRestorePassDone(): Promise<void> {
     void this.reconcileAllConnectedBrokers()
   }
 

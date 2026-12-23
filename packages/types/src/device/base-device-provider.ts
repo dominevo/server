@@ -164,6 +164,13 @@ interface ReloadRow {
   readonly parentDeviceId: number | null
 }
 
+/** A first-class child of a reloaded parent, with the class its own config picked. */
+interface ReloadChild {
+  readonly row: ReloadRow
+  readonly saved: SavedDevice
+  readonly ChildClass: DeviceConstructor<IDevice>
+}
+
 /** Pause between slow restore retries once the bounded rounds are spent: 10 minutes. */
 const RESTORE_SLOW_RETRY_INTERVAL_MS = 600_000
 
@@ -452,7 +459,9 @@ export abstract class BaseDeviceProvider<
     // override, heal or class lookup sees `config` (planning#1508). Only a
     // row that STILL does not answer is held back, and joins the bounded retry.
     const { ready, unread } = await this.resolveUnreadRows(savedDevices)
+    this._heldBackRows = unread
     const report = await this.onRestoreDevices(ready)
+    await this.runRestorePassDone()
     if (unread.length > 0) {
       this.scheduleRestoreRetries(
         unread.map((saved) => ({ saved, error: 'stored config could not be read' })),
@@ -569,6 +578,44 @@ export abstract class BaseDeviceProvider<
         ? this.rowWithConfig(saved, await this.readSavedConfig(saved))
         : saved
     await this.onRestoreDevices([row])
+    this._heldBackRows = this._heldBackRows.filter((held) => held.id !== saved.id)
+  }
+
+  /** Rows a restore pass held back (unread config) and has not built yet. */
+  private _heldBackRows: readonly SavedDevice[] = []
+
+  /**
+   * The rows persisted but held back from the restore, with no config yet. A
+   * provider that looks up "does this device exist already?" asks these too,
+   * or it creates a second one while the first waits (planning#1508).
+   */
+  protected heldBackRows(): readonly SavedDevice[] {
+    return this._heldBackRows
+  }
+
+  /**
+   * Runs after EVERY restore pass that may have built something: the boot
+   * pass, a held-back row restored late, and a device a bounded or slow retry
+   * finally built. A provider wires what only exists once its devices do
+   * (cross-device dependencies, watchers, a reconcile) here instead of
+   * overriding `restoreDevices`, which only ever sees the boot pass and so
+   * misses every device restored later (planning#1508). It runs more than
+   * once: it must be idempotent for devices it already handled. A throw is
+   * logged and never fails the pass that built the device.
+   */
+  protected async onRestorePassDone(): Promise<void> {}
+
+  private async runRestorePassDone(): Promise<void> {
+    try {
+      await this.onRestorePassDone()
+    } catch (err) {
+      this.ctx.logger.error('Post-restore step failed', {
+        meta: {
+          provider: this.providerName,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      })
+    }
   }
 
   // ── Restore retry state (D347) ──────────────────────────────────────
@@ -713,6 +760,25 @@ export abstract class BaseDeviceProvider<
     }
   }
 
+  /** A parent that failed for good: refused, and not waiting for a slow retry either. */
+  private parentFailedForGood(parentDeviceId: number): boolean {
+    return (
+      this._permanentRestoreFailures.has(parentDeviceId) && !this._slowRetryRows.has(parentDeviceId)
+    )
+  }
+
+  /** One ERROR for a child that can never come back because its parent will not. */
+  private endChildOfFailedParent(saved: SavedDevice, parentDeviceId: number): void {
+    this._slowRetryRows.delete(saved.id)
+    this.ctx.logger.error(
+      'Device restore ends — its parent device failed for good, so it cannot be built',
+      {
+        tags: { deviceId: saved.id, stableId: saved.stableId },
+        meta: { parentDeviceId, provider: this.providerName },
+      },
+    )
+  }
+
   private dropSlowRetry(deviceId: number): void {
     this._slowRetryRows.delete(deviceId)
     this._permanentRestoreFailures.delete(deviceId)
@@ -749,6 +815,10 @@ export abstract class BaseDeviceProvider<
       await row.attempt(saved)
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)
+      if (err instanceof ParentNotRestoredError && this.parentFailedForGood(err.parentDeviceId)) {
+        this.endChildOfFailedParent(saved, err.parentDeviceId)
+        return
+      }
       if (!isRestoreRetryableError(err)) {
         this._slowRetryRows.delete(saved.id)
         this.ctx.logger.warn('Slow restore retry ends — the failure cannot change by itself', {
@@ -781,8 +851,13 @@ export abstract class BaseDeviceProvider<
 
   private scheduleRestoreRetries(
     failures: readonly InitialRestoreFailure[],
-    attempt: (saved: SavedDevice) => Promise<void>,
+    rawAttempt: (saved: SavedDevice) => Promise<void>,
   ): void {
+    // A device built by a retry is wired like one built by the boot pass.
+    const attempt = async (saved: SavedDevice): Promise<void> => {
+      await rawAttempt(saved)
+      await this.runRestorePassDone()
+    }
     if (this._restoreShuttingDown) {
       // The provider is shutting down: a scheduler started now would outlive
       // the cancel and re-dial devices the decommission never saw. The next
@@ -800,7 +875,13 @@ export abstract class BaseDeviceProvider<
       onPermanentFailure: (failure) => {
         this.recordPermanentRestoreFailure(failure)
         const saved = failures.find((candidate) => candidate.saved.id === failure.deviceId)?.saved
-        if (failure.retryable === true && saved !== undefined) this.enqueueSlowRetry(saved, attempt)
+        if (failure.retryable !== true || saved === undefined) return
+        const parentId = saved.parentDeviceId
+        if (parentId !== null && this.parentFailedForGood(parentId)) {
+          this.endChildOfFailedParent(saved, parentId)
+          return
+        }
+        this.enqueueSlowRetry(saved, attempt)
       },
     })
     this._restoreRetrySchedulers = [...this._restoreRetrySchedulers, scheduler]
@@ -899,26 +980,8 @@ export abstract class BaseDeviceProvider<
         `${this.providerName}: no persisted meta for "${stableId}" (id ${id}) — cannot reload`,
       )
     }
-    const Class = this.deviceClassForRow({ type: meta.type, stableId })
-    if (!Class) {
-      throw new Error(
-        `${this.providerName}: no device class for type "${meta.type}" — ` +
-          `"${stableId}" is an accessory child; reload its parent instead`,
-      )
-    }
-    const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
-      addonId: this.addonId,
-    })
-    const children = rows.filter(
-      (row) => row.parentDeviceId === id && this.deviceClassForRow(row) !== undefined,
-    )
-
-    const live = (await devices.getAll()).find((d) => d.stableId === stableId)
-    if (live) await devices.decommission(live.id)
-
-    // From here the device is down. A create the hub refused (a build that
-    // could not read its stored state, D677) enters the SAME bounded retry as
-    // the boot restore, and still throws so the caller keeps its fallback.
+    // The class of a provider whose devices share a type depends on the row's
+    // config (D1033): read it here, before the teardown, never classify on `{}`.
     const reloaded = this.savedOfRow({
       id,
       stableId,
@@ -928,6 +991,34 @@ export abstract class BaseDeviceProvider<
       disabled: meta.disabled ?? false,
       parentDeviceId: meta.parentDeviceId ?? null,
     })
+    const config = reloaded === null ? {} : await this.readSavedConfig(reloaded)
+    const Class = this.deviceClassForRow({ type: meta.type, stableId, config })
+    if (!Class) {
+      throw new Error(
+        `${this.providerName}: no device class for type "${meta.type}" — ` +
+          `"${stableId}" is an accessory child; reload its parent instead`,
+      )
+    }
+    const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
+      addonId: this.addonId,
+    })
+    // Each child's class is picked on its own config too, read before the teardown.
+    const children: ReloadChild[] = []
+    for (const row of rows) {
+      if (row.parentDeviceId !== id) continue
+      const saved = this.savedOfRow(row)
+      if (saved === null) continue
+      const childConfig = await this.readSavedConfig(saved)
+      const ChildClass = this.deviceClassForRow({ ...row, config: childConfig })
+      if (ChildClass !== undefined) children.push({ row, saved, ChildClass })
+    }
+
+    const live = (await devices.getAll()).find((d) => d.stableId === stableId)
+    if (live) await devices.decommission(live.id)
+
+    // From here the device is down. A create the hub refused (a build that
+    // could not read its stored state, D677) enters the SAME bounded retry as
+    // the boot restore, and still throws so the caller keeps its fallback.
     try {
       await devices.create(stableId, Class, {}, meta.parentDeviceId ?? null)
     } catch (err) {
@@ -942,10 +1033,7 @@ export abstract class BaseDeviceProvider<
       this.scheduleRestoreRetries(
         [
           ...(reloaded === null ? [] : [{ saved: reloaded, error }]),
-          ...children.flatMap((row) => {
-            const saved = this.savedOfRow(row)
-            return saved === null ? [] : [{ saved, error: `parent device ${id} not restored` }]
-          }),
+          ...children.map(({ saved }) => ({ saved, error: `parent device ${id} not restored` })),
         ],
         (saved) => this.attemptReloadCreate(saved, id),
       )
@@ -956,9 +1044,7 @@ export abstract class BaseDeviceProvider<
     // children the decommission cascade tore down. Accessory children are
     // already back (the register flow re-ran `getAccessoryChildren()`), and
     // they carry no `deviceClasses` entry, so they are naturally skipped.
-    for (const row of children) {
-      const ChildClass = this.deviceClassForRow(row)
-      if (!ChildClass) continue
+    for (const { row, saved, ChildClass } of children) {
       try {
         await devices.create(row.stableId, ChildClass, {}, id)
       } catch (err) {
@@ -970,15 +1056,11 @@ export abstract class BaseDeviceProvider<
             meta: { parentDeviceId: id, error },
           },
         )
-        const saved = this.savedOfRow(row)
-        if (saved !== null) {
-          this.scheduleRestoreRetries([{ saved, error }], (again) =>
-            this.attemptReloadCreate(again),
-          )
-        }
+        this.scheduleRestoreRetries([{ saved, error }], (again) => this.attemptReloadCreate(again))
       }
     }
 
+    await this.runRestorePassDone()
     this.ctx.logger.info('device reloaded in place from persisted rows', {
       tags: { deviceId: id },
       meta: { stableId, type: meta.type },
@@ -1005,6 +1087,7 @@ export abstract class BaseDeviceProvider<
       disabled: row.disabled,
       parentDeviceId: row.parentDeviceId,
       config: {},
+      configUnread: true,
     }
   }
 
@@ -1016,7 +1099,13 @@ export abstract class BaseDeviceProvider<
   private async attemptReloadCreate(saved: SavedDevice, pendingParentId?: number): Promise<void> {
     const devices = this.ctx.kernel.devices
     if (!devices) throw new Error(`${this.providerName}: kernel.devices unavailable`)
-    const Class = this.deviceClassForRow(saved)
+    // A row `savedOfRow` could not carry the config of is read now, so the class
+    // is picked on the real config; a read that fails counts as a failed attempt.
+    const row =
+      saved.configUnread === true
+        ? this.rowWithConfig(saved, await this.readSavedConfig(saved))
+        : saved
+    const Class = this.deviceClassForRow(row)
     if (!Class) throw new Error(`no device class registered for type "${saved.type}"`)
     if (pendingParentId !== undefined && saved.parentDeviceId === pendingParentId) {
       const live = await devices.getAll()

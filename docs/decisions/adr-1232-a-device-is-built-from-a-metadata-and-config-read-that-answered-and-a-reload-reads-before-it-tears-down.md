@@ -93,6 +93,17 @@ now share `persisted-device-rows.ts`:
   success clears them. A vendor dial that failed, a missing class or a schema refusal are not on the list,
   so a camera that is simply offline is not retried by this.
 
+### Follow-up: what runs after a late restore
+
+A provider that wires its devices after the restore does it in `onRestorePassDone`, which the base
+runs after the boot pass, a held-back row restored late, and every bounded or slow retry that built
+a device (and after a reload); it must be idempotent. `restoreDevices` is not overridden for that.
+A lookup that asks "does this device exist already" also asks `heldBackRows()`, or it creates a second
+one beside a row that waits. A child whose parent failed for good ends with one ERROR, never a
+ten-minute retry forever. A reload reads the stored config before the teardown and classifies the
+row on it; the retry of a refused create reads it again. Specs: `base-device-provider-restore-pass-done.spec.ts`,
+`base-device-provider-reload.spec.ts`, `restore-rows.spec.ts` (ecowitt).
+
 ## Enforcement
 
 `device-build-refuses-unread-state.spec.ts`, `accessory-spawn-retry.spec.ts` and

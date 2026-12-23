@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ConfigUISchema } from '../../interfaces/config-ui.js'
-import { BaseDeviceProvider } from '../base-device-provider.js'
+import { BaseDeviceProvider, type DeviceClassRow } from '../base-device-provider.js'
 import type { DeviceConstructor } from '../device-context.js'
 import type { CreateDeviceSpec } from '../device-management.js'
 import type { IDevice } from '../device.js'
@@ -31,6 +31,10 @@ interface PersistedRow {
   readonly parentDeviceId: number | null
 }
 
+class RoomDevice {
+  constructor(readonly stableId: string) {}
+}
+
 class FakeDevice {
   constructor(readonly stableId: string) {}
 }
@@ -39,6 +43,7 @@ interface Harness {
   readonly provider: BaseDeviceProvider
   readonly decommissioned: number[]
   readonly created: Array<{ stableId: string; parentDeviceId: number | null }>
+  readonly createdClasses: string[]
 }
 
 function harness(opts: {
@@ -50,9 +55,14 @@ function harness(opts: {
   createFailures?: number
   /** `loadMeta` throws (a busy store), not "no row". */
   failLoadMeta?: boolean
+  /** deviceId → stored config; a row not listed answers `{}`. */
+  configs?: Readonly<Record<number, Record<string, unknown>>>
+  /** `loadConfig` throws (a busy store), not an empty config. */
+  failLoadConfig?: boolean
 }): Harness {
   let createFailures = opts.createFailures ?? 0
   const decommissioned: number[] = []
+  const createdClasses: string[] = []
   const created: Array<{ stableId: string; parentDeviceId: number | null }> = []
 
   let live: readonly LiveDevice[] = opts.live ?? []
@@ -65,7 +75,7 @@ function harness(opts: {
     },
     create: async (
       stableId: string,
-      _Class: unknown,
+      Class: unknown,
       _config: Record<string, unknown>,
       parentDeviceId: number | null = null,
     ): Promise<IDevice> => {
@@ -74,6 +84,7 @@ function harness(opts: {
         throw new Error('hub unreachable')
       }
       created.push({ stableId, parentDeviceId })
+      createdClasses.push(Class === RoomDevice ? 'room' : 'plain')
       live = [...live, { id: opts.ids[stableId] ?? -1, stableId }]
       return new FakeDevice(stableId) as unknown as IDevice
     },
@@ -106,6 +117,12 @@ function harness(opts: {
           }
         },
       },
+      loadConfig: {
+        query: async (input: { deviceId: number }) => {
+          if (opts.failLoadConfig) throw new Error('store busy')
+          return opts.configs?.[input.deviceId] ?? {}
+        },
+      },
       listPersistedByAddon: {
         query: async (_input: { addonId: string }) => opts.rows,
       },
@@ -118,6 +135,14 @@ function harness(opts: {
     protected override readonly restoreRetryDelaysMs = [5, 5, 5]
     protected readonly deviceClasses = {
       [DeviceType.Camera]: FakeDevice as unknown as DeviceConstructor<IDevice>,
+    }
+    protected override deviceClassForRow(
+      row: DeviceClassRow,
+    ): DeviceConstructor<IDevice> | undefined {
+      // Two devices share the camera type; only the stored config tells them apart (D1033).
+      if (row.config?.['kind'] === 'room')
+        return RoomDevice as unknown as DeviceConstructor<IDevice>
+      return super.deviceClassForRow(row)
     }
     protected async onGetCreationSchema(): Promise<ConfigUISchema | null> {
       return null
@@ -138,7 +163,7 @@ function harness(opts: {
     kernel: { devices },
     api,
   })
-  return { provider, decommissioned, created }
+  return { provider, decommissioned, created, createdClasses }
 }
 
 const cameraRow = (id: number, stableId: string, parentDeviceId: number | null = null) => ({
@@ -319,5 +344,45 @@ describe('BaseDeviceProvider.reloadDevice', () => {
       { stableId: 'nvr-1', parentDeviceId: null },
       { stableId: 'cam-1', parentDeviceId: 40 },
     ])
+  })
+
+  it('picks the class on the stored config, not on an empty one (a room is not a valve)', async () => {
+    const h = harness({
+      live: [{ id: 50, stableId: 'room-1' }],
+      ids: { 'room-1': 50 },
+      rows: [
+        { id: 50, stableId: 'room-1', type: DeviceType.Camera, name: 'Room', parentDeviceId: null },
+      ],
+      configs: { 50: { kind: 'room' } },
+    })
+    await h.provider.reloadDevice({ stableId: 'room-1' })
+    expect(h.createdClasses).toEqual(['room'])
+  })
+
+  it('a config that cannot be read refuses the reload before the teardown', async () => {
+    const h = harness({
+      live: [{ id: 50, stableId: 'room-1' }],
+      ids: { 'room-1': 50 },
+      rows: [
+        { id: 50, stableId: 'room-1', type: DeviceType.Camera, name: 'Room', parentDeviceId: null },
+      ],
+      failLoadConfig: true,
+    })
+    await expect(h.provider.reloadDevice({ stableId: 'room-1' })).rejects.toThrow()
+    expect(h.decommissioned).toEqual([])
+  })
+
+  it('the retry of a refused create reads the config too, so a room stays a room', async () => {
+    const h = harness({
+      live: [{ id: 50, stableId: 'room-1' }],
+      ids: { 'room-1': 50 },
+      rows: [
+        { id: 50, stableId: 'room-1', type: DeviceType.Camera, name: 'Room', parentDeviceId: null },
+      ],
+      configs: { 50: { kind: 'room' } },
+      createFailures: 1,
+    })
+    await expect(h.provider.reloadDevice({ stableId: 'room-1' })).rejects.toThrow('hub unreachable')
+    await vi.waitFor(() => expect(h.createdClasses).toEqual(['room']))
   })
 })

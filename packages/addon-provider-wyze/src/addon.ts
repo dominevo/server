@@ -18,7 +18,6 @@ import type {
   IDevice,
   IDeviceAdoptionProvider,
   RecordIntegrationInstances,
-  SavedDevice,
   SystemEvent,
 } from '@dominevo/types'
 import { WyzeClientRegistry } from './client-registry.js'
@@ -420,8 +419,8 @@ export class WyzeProviderAddon extends BaseDeviceProvider {
 
   // ── Restore ────────────────────────────────────────────────────────────
 
-  override async restoreDevices(savedDevices: readonly SavedDevice[]): Promise<void> {
-    await super.restoreDevices(savedDevices)
+  /** After every restore pass, a late or retried camera included. Idempotent per device. */
+  protected override async onRestorePassDone(): Promise<void> {
     const all = this.ctx.kernel.deviceRegistry?.getAll() ?? []
     for (const dev of all) {
       if (dev instanceof WyzeCameraDevice) this.wireCameraDeps(dev)

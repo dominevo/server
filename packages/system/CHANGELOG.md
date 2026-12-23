@@ -260,6 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A camera whose composer claim binds a cap from boot no longer loses its other features when the hub restarts, and the boot feature pass no longer overwrites what a provider registered while it ran
 - A tile's unknown-state pair and row actions are accepted by the run path with the same confirm and guard
 - The device load refusals (config, metadata, runtime state) name themselves retryable so a provider keeps trying them slowly
+- The restore log lines of a runner with a plain logger keep their deviceId tag
 
 ### Removed
 

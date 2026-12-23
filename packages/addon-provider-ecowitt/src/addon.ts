@@ -35,6 +35,7 @@ import { gatewayDeviceNativeId } from './ecowitt-discovery.js'
 import { ecowittFacades } from './ecowitt-gateway.js'
 import { ecowittMacReader } from './ecowitt-gateway-mac.js'
 import { probeGatewayMac } from './ecowitt-mac-probe.js'
+import { findPendingGateway, mergeRestorePass } from './ecowitt-restore-rows.js'
 import {
   cascadeRemoveDevicesForIntegration,
   findExistingGateway,
@@ -182,8 +183,7 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
   ): Promise<DeviceRestoreReport | void> {
     // A row held back for an unread config comes back as a one-row pass: keep the rows
     // of the passes before it, or the retire scan would forget them.
-    const passIds = new Set(savedDevices.map((saved) => saved.id))
-    this.savedRows = [...this.savedRows.filter((saved) => !passIds.has(saved.id)), ...savedDevices]
+    this.savedRows = mergeRestorePass(this.savedRows, savedDevices)
     const report = await super.onRestoreDevices(savedDevices)
     // The first gateway snapshot can arrive before the restore, when the registry is still
     // empty, and the scan only re-runs on a changed sensor set: run it once the rows exist.
@@ -402,6 +402,19 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
       saved: this.savedRows,
     })
     if (existing !== null) return { deviceId: existing }
+    // A Gateway row whose config did not read is persisted but neither live nor in `savedRows`:
+    // creating one now would be a second Gateway beside it.
+    const pending = findPendingGateway(stableId, this.heldBackRows())
+    if (pending !== null) {
+      this.ctx.logger.warn(
+        'Ecowitt: the Gateway is waiting for its restore retry — not created again',
+        {
+          tags: { deviceId: pending.id },
+          meta: { stableId, integrationId },
+        },
+      )
+      return { deviceId: pending.id }
+    }
     const config = {
       kind: ECOWITT_GATEWAY_DEVICE_KIND,
       integrationId,
