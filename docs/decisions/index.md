@@ -4,7 +4,7 @@
 
 # Decisions
 
-1193 architecture decision records. One file per decision, never
+1194 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1206,6 +1206,7 @@ that rots.
 | D1227 | [The hub computes a fan's oscillation controls, and a command names the intent, never the angle](adr-1227.md) | ✅ accepted | 2026-12-23 |
 | D1228 | [Moving a calendar event copies before it deletes, and asks about losses before writing](adr-1228-moving-a-calendar-event-copies-before-it-deletes-and-asks-about-losses-before-writing.md) | ✅ accepted | 2026-12-23 |
 | D1229 | [A notification with debug tools carries a REVIEW SET (a frozen clean frame, its boxes and zones) that the app answers box by box through the hub; an answer is the same verdict as the button's](adr-1229-a-notification-with-debug-tools-carries-a-review-set-the-app-answers-box-by-box-and-the-hub-keeps-the-frozen-frame.md) | ✅ accepted | 2026-12-23 |
+| D1230 | [An installed addon raises its own notification through ONE door (`notification-send`): the caller is the transport's stamp, the row is keyed by the addon's occurrence key, and its words are frozen and sent verbatim](adr-1230-an-addon-raises-its-own-notification-through-one-door-keyed-by-its-own-occurrence-key.md) | ✅ accepted | 2026-12-23 |
 | D1231 | [A notification carries its own CONTENT (a tree and its values), validated and frozen when it is made, and served to the person it was addressed to from the store the review sets live in](adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md) | ✅ accepted | 2026-12-23 |
 | D1232 | [A device is built from a metadata and config read that ANSWERED, and a reload reads before it tears down](adr-1232-a-device-is-built-from-a-metadata-and-config-read-that-answered-and-a-reload-reads-before-it-tears-down.md) | ✅ accepted | 2026-12-23 |
 

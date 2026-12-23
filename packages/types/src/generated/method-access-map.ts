@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1924 method paths across 256 capabilities.
+ * Coverage: 1926 method paths across 257 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1135,6 +1135,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.setRuleTags': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationRules.testRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationRules.updateRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'notificationSend.cancel': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'notificationSend.raise': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notifier.cancel': { capName: "notifier", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notifier.getStatus': { capName: "notifier", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'notifier.send': { capName: "notifier", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -2117,6 +2119,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "notification-output",
   "notification-own-history",
   "notification-rules",
+  "notification-send",
   "notifier",
   "numeric-sensor",
   "oauth-integration",
@@ -2427,6 +2430,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "notification-output",
   "notification-own-history",
   "notification-rules",
+  "notification-send",
   "oauth-integration",
   "osd-manager",
   "permissions",

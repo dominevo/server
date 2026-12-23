@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1908 of 1924 methods.
+ * Coverage: 1910 of 1926 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1105,6 +1105,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.setRuleTags": "Replace ONE rule's tags (D1054) and nothing else — the tags cap's rename and remove write through this. kind names the store the rule lives in. Normalised on write (trimmed, deduplicated case-insensitively); [] clears them.",
   "notificationRules.testRule": "Dry-run a rule against recently persisted records (object events for immediate, closed tracks for track-end). Mutation kind only to carry the full rule object safely; no side effects.",
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
+  "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
+  "notificationSend.raise": "Raise one notification for named recipients. Every recipient gets its own answer; the caller is the transport's stamp (an unstamped call is refused: caller-required).",
   "notifier.cancel": "Cancel a notification that was sent earlier.",
   "notifier.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "notifier.send": "Send a notification through this notifier.",
