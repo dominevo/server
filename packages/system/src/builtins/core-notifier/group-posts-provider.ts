@@ -15,6 +15,7 @@ import {
   NOTIFIER_GROUP_KIND,
   type Target,
 } from '@dominevo/types'
+import { mayActOnGroup, requireGroupAccess } from './group-access.js'
 import { groupError } from './group-errors.js'
 import type { GroupMagicCodeService } from './group-magic-code.js'
 import { groupPostNotification } from './group-post.js'
@@ -25,7 +26,10 @@ import type { GroupSendLimiter } from './group-send-limiter.js'
 import type { GroupDeliveryReport, MemberOutcome } from './group-notification-output.js'
 
 export interface GroupPostsDeps {
-  readonly groups: { readonly getById: (id: string) => Promise<Target | null> }
+  readonly groups: {
+    readonly getById: (id: string) => Promise<Target | null>
+    readonly list: () => Promise<readonly Target[]>
+  }
   readonly deliver: (
     group: Target,
     notification: ReturnType<typeof groupPostNotification>,
@@ -76,7 +80,7 @@ function summaryOf(members: readonly GroupPostMemberOutcome[]): GroupSendSummary
 }
 
 /**
- * The `notification-groups` provider: the gate (an administrator, an existing enabled group), both
+ * The `notification-groups` provider: the gate (an administrator or the owner, an existing enabled group), both
  * send limits, the fan-out through the group's own delivery and the record of the post.
  */
 function postImageOwner(postId: string): ArtifactOwner {
@@ -86,7 +90,6 @@ function postImageOwner(postId: string): ArtifactOwner {
 export function createNotificationGroupsProvider(
   deps: GroupPostsDeps,
 ): INotificationGroupsProvider {
-
   /**
    * Fetch the post's image once and keep it. A refusal throws `image-refused` BEFORE anything is
    * delivered, so a refused image leaves no history row either.
@@ -128,12 +131,21 @@ export function createNotificationGroupsProvider(
     }
   }
 
-  async function releasePostImage(groupId: string, postId: string, artifactId: string): Promise<void> {
+  async function releasePostImage(
+    groupId: string,
+    postId: string,
+    artifactId: string,
+  ): Promise<void> {
     try {
       await deps.artifacts.setOwned({ owner: postImageOwner(postId), ids: [] })
     } catch (err: unknown) {
       deps.logger.warn('notification group post failed and its image could not be released', {
-        meta: { groupId, postId, artifactId, error: err instanceof Error ? err.message : String(err) },
+        meta: {
+          groupId,
+          postId,
+          artifactId,
+          error: err instanceof Error ? err.message : String(err),
+        },
       })
     }
   }
@@ -152,9 +164,12 @@ export function createNotificationGroupsProvider(
         // A magic code is honoured only for the hub's public route (it stamps this caller); a
         // signed-in caller who sends one is refused without the code being looked at.
         if (caller.userId !== GROUP_MAGIC_CODE_CALLER_ID) {
-          deps.logger.warn('notification group post refused: a magic code from a signed-in caller', {
-            meta: { by: caller.userId },
-          })
+          deps.logger.warn(
+            'notification group post refused: a magic code from a signed-in caller',
+            {
+              meta: { by: caller.userId },
+            },
+          )
           throw groupError('not-allowed')
         }
         const resolved = await deps.codes.resolve(input.magicCode)
@@ -165,19 +180,17 @@ export function createNotificationGroupsProvider(
         groupId = resolved
         via = 'magic-code'
       } else {
-        if (!caller.isAdmin) {
-          deps.logger.warn('notification group post refused: the caller is not an administrator', {
-            meta: { groupId: input.groupId, by: caller.userId },
-          })
-          throw groupError('not-allowed')
-        }
         if (input.groupId === undefined) throw groupError('not-found')
         groupId = input.groupId
         // Derived, never taken from the input: only the hub route stamps `viaToken`.
         via = caller.viaToken === true ? 'token' : 'session'
       }
       const sender = via === 'magic-code' ? `magic-code:${groupId}` : caller.userId
-      const group = await deps.groups.getById(groupId)
+      // A magic code is the proof of the group it names; every other post is gated by who asks.
+      const group =
+        via === 'magic-code'
+          ? await deps.groups.getById(groupId)
+          : await requireGroupAccess(deps, groupId, caller, 'post')
       if (group === null || group.kind !== NOTIFIER_GROUP_KIND || !group.enabled) {
         deps.logger.warn('notification group post refused: no such enabled group', {
           meta: { groupId, by: sender, via },
@@ -241,14 +254,26 @@ export function createNotificationGroupsProvider(
       readonly limit: number
       readonly caller?: CapCaller | undefined
     }): Promise<{ readonly posts: GroupPost[] }> {
-      if (input.caller !== undefined && !input.caller.isAdmin) {
-        deps.logger.warn('notification group history refused: the caller is not an administrator', {
-          meta: { by: input.caller.userId },
+      const { caller } = input
+      // No caller is the system's own read (an addon's); an administrator reads every group's posts.
+      if (caller === undefined || caller.isAdmin) {
+        const posts = await deps.posts.read({
+          groupId: input.groupId,
+          since: input.since,
+          until: input.until,
+          limit: input.limit,
         })
-        throw groupError('not-allowed')
+        return { posts: [...posts] }
       }
+      // An owner reads the posts of their own groups only: one group, or all of theirs.
+      const own =
+        input.groupId !== undefined
+          ? [(await requireGroupAccess(deps, input.groupId, caller, 'history')).id]
+          : (await deps.groups.list())
+              .filter((group) => mayActOnGroup(caller, group))
+              .map((group) => group.id)
       const posts = await deps.posts.read({
-        groupId: input.groupId,
+        groupIds: new Set(own),
         since: input.since,
         until: input.until,
         limit: input.limit,

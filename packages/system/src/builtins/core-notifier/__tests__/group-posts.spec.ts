@@ -223,16 +223,13 @@ describe('notification-groups.history and presets', () => {
     )
   })
 
-  it('does not show history to a person who is not an administrator', async () => {
+  it('shows a person who owns nothing an empty history, and the posts of an administrator group never', async () => {
     const { provider } = await setup()
-    warn.mockClear()
-    await expect(provider.history({ limit: 10, caller: PERSON })).rejects.toMatchObject({
-      message: expect.stringContaining('administrator'),
-    })
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('history refused'),
-      expect.objectContaining({ meta: { by: 'ann' } }),
-    )
+    await provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+    expect((await provider.history({ limit: 10, caller: PERSON })).posts).toEqual([])
+    await expect(
+      provider.history({ limit: 10, groupId: 'grp-1', caller: PERSON }),
+    ).rejects.toMatchObject({ message: expect.stringContaining('owner') })
   })
 
   it('serves the catalogue as links, never bytes', async () => {

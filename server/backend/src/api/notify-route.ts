@@ -148,9 +148,11 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
           `not-permitted:${principal.auditTag}:${principal.credentialId}`,
         )
       }
-      // `authorize` already judged this exact procedure: the provider's administrator gate stands
-      // for that decision, and the post is attributed to the credential's user.
-      caller = { userId: principal.subjectId, isAdmin: true, viaToken: true }
+      // `authorize` judged that the credential may call this procedure; WHICH groups it posts to is
+      // the provider's gate (an administrator, or the group's owner), so the caller is exactly
+      // what the credential is (the tRPC context reads it the same way, planning#1259 S2.6): a token
+      // holding the whole scope is an administrator, a narrower one is its user and no more.
+      caller = { userId: principal.subjectId, isAdmin: principal.isAdmin, viaToken: true }
       via = 'token'
     }
 

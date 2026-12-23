@@ -3,7 +3,7 @@
  * magic code is 401 and the 61st failure of a minute is 429, a code is never logged or echoed, and
  * a refused image is a 422 the provider turned into "no post".
  *
- * Disarm: drop the `authorize` call -> the unscoped-403 case fails; drop `guardPublicPlane` -> the
+ * Disarm: hard-code `isAdmin: true` for a token -> the narrow-token case fails; drop the `authorize` call -> the unscoped-403 case fails; drop `guardPublicPlane` -> the
  * 429 case fails; log the body or the bearer -> the log case fails.
  */
 import { readFileSync } from 'node:fs'
@@ -89,6 +89,7 @@ beforeEach(async () => {
     verifier: fakeVerifier({
       'scoped-token': mintedToken([POST_SCOPE]),
       'unscoped-token': mintedToken([OTHER_SCOPE]),
+      'whole-token': mintedToken(['*']),
       'admin-session': adminSession(),
     }),
     groups: () => provider(),
@@ -119,9 +120,15 @@ describe('POST /api/notify with a token', () => {
     expect(calls).toEqual([
       expect.objectContaining({
         groupId: 'g1',
-        caller: { userId: 'u-1', isAdmin: true, viaToken: true },
+        caller: { userId: 'u-1', isAdmin: false, viaToken: true },
       }),
     ])
+  })
+
+  it('never lifts a narrowly scoped token to administrator, and a whole-scope token is one', async () => {
+    await post({ groupId: 'g1', body: 'hi' }, 'scoped-token')
+    await post({ groupId: 'g1', body: 'hi' }, 'whole-token')
+    expect(calls.map((call) => call.caller.isAdmin)).toEqual([false, true])
   })
 
   it('refuses a token without the scope, 403, and posts nothing', async () => {

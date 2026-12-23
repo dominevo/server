@@ -12,6 +12,8 @@ export const GROUP_POST_SCAN_MAX = 2_000
 
 export interface GroupPostQuery {
   readonly groupId?: string | undefined
+  /** Only the posts of these groups (an owner's own); `groupId` narrows further. */
+  readonly groupIds?: ReadonlySet<string> | undefined
   readonly since?: number | undefined
   readonly until?: number | undefined
   readonly limit: number
@@ -52,6 +54,7 @@ export class GroupPostStore {
       for (const row of page.records) {
         scanned += 1
         if (query.groupId !== undefined && row.data.groupId !== query.groupId) continue
+        if (query.groupIds !== undefined && !query.groupIds.has(row.data.groupId)) continue
         out.push(row.data)
         if (out.length >= query.limit) return out
       }

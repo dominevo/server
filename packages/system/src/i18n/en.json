@@ -584,7 +584,7 @@
   "personal-device.not-a-session": "A watch is paired from a signed-in session, not from a device credential",
   "personal-device.not-this-device": "A device credential acts only for the device it was issued to",
   "notification-group.not-found": "Group not found",
-  "notification-group.not-allowed": "Only an administrator can post to or change a group",
+  "notification-group.not-allowed": "Only an administrator or the owner of the group can post to or change it",
   "notification-group.rate-limited": "Too many messages to this group: try again in {retryAfter} s",
   "manifest.artifacts.name": "Artifacts",
   "manifest.artifacts.description": "The protected artifact store: immutable image bodies owned by one record of one addon, read through one signed-in route (a phone's device credential included), uploaded with one-shot tickets, imported from an https URL, cropped to a new square artifact. Hub-only, in its own process.",
@@ -686,5 +686,8 @@
   "globalSettings.s_map-provider.tileUrl.description": "Tile service address with {z}, {x} and {y} placeholders. Leave empty for the default. Tiles are fetched by the hub and cached; apps never contact the service.",
   "globalSettings.s_map-provider.attribution.label": "Credit line",
   "globalSettings.s_map-provider.attribution.description": "Text shown on every map and drawn on rendered pictures, as the tile service requires.",
-  "personalDevicesAddon.push.neutralBody": "New notification, open the app to see it"
+  "personalDevicesAddon.push.neutralBody": "New notification, open the app to see it",
+  "notification-group.member-not-owned": "{targetId} is not one of your own notifiers: a personal group can only hold your own",
+  "notification-group.member-unverifiable": "A notifier could not be checked right now: nothing was saved, try again",
+  "notification-group.limit-reached": "You already have {max} groups, the most one person can have"
 }

@@ -558,6 +558,8 @@ export const GroupSkipReasonSchema = z.enum([
   'escalation-not-needed',
   /** A recipient who muted the scope (a group, a category): skipped for that phone only. */
   'recipient-muted',
+  /** A member of a personal group that is no longer the group owner's own target: checked again at every delivery. */
+  'member-not-owned',
 ])
 export type GroupSkipReason = z.infer<typeof GroupSkipReasonSchema>
 

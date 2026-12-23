@@ -4,7 +4,7 @@
 
 # Decisions
 
-1180 architecture decision records. One file per decision, never
+1181 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1195,6 +1195,7 @@ that rots.
 | D1215 | [The core native apps ship in one addon of their own, installed by default](adr-1215-core-apps-addon.md) | ✅ accepted | 2026-12-22 |
 | D1216 | [The operator picks the form a device takes; the core keeps the pick and a register never changes it](adr-1216-the-operator-picks-the-form-a-device-takes-the-core-keeps-the-pick-and-a-register-never-changes-it.md) | ✅ accepted | 2026-12-22 |
 | D1217 | [Two records of one phone become one on the next registration, references first](adr-1217-two-records-of-one-phone-become-one-on-the-next-registration.md) | ✅ accepted | 2026-12-22 |
+| D1218 | [A person keeps personal notifier groups; one gate lets an administrator or the owner act on a group](adr-1218-a-person-keeps-personal-notifier-groups-one-gate-lets-an-administrator-or-the-owner-act-on-a-group.md) | ✅ accepted | 2026-12-23 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

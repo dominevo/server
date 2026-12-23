@@ -584,7 +584,7 @@
   "personal-device.not-a-session": "Un orologio si abbina da una sessione autenticata, non da una credenziale di dispositivo",
   "personal-device.not-this-device": "Una credenziale di dispositivo agisce solo per il dispositivo a cui è stata rilasciata",
   "notification-group.not-found": "Gruppo non trovato",
-  "notification-group.not-allowed": "Solo un amministratore può scrivere a un gruppo o modificarlo",
+  "notification-group.not-allowed": "Solo un amministratore o il proprietario del gruppo può inviare o modificarlo",
   "notification-group.rate-limited": "Troppi messaggi a questo gruppo: riprova tra {retryAfter} s",
   "manifest.artifacts.name": "Artefatti",
   "manifest.artifacts.description": "L'archivio protetto degli artefatti: immagini immutabili di proprietà di un record di un addon, lette da un'unica route con accesso effettuato (anche con la credenziale di un telefono), caricate con ticket monouso, importate da un URL https e ritagliate in un nuovo artefatto quadrato. Solo hub, in un processo dedicato.",
@@ -686,5 +686,8 @@
   "globalSettings.s_map-provider.tileUrl.description": "Indirizzo del servizio di tessere con i segnaposto {z}, {x} e {y}. Lascia vuoto per il valore predefinito. Le tessere sono scaricate dall'hub e salvate in cache; le app non contattano mai il servizio.",
   "globalSettings.s_map-provider.attribution.label": "Riga di attribuzione",
   "globalSettings.s_map-provider.attribution.description": "Testo mostrato su ogni mappa e disegnato sulle immagini, come richiede il servizio di tessere.",
-  "personalDevicesAddon.push.neutralBody": "Nuova notifica, apri l'app per vederla"
+  "personalDevicesAddon.push.neutralBody": "Nuova notifica, apri l'app per vederla",
+  "notification-group.member-not-owned": "{targetId} non è uno dei tuoi notificatori: un gruppo personale può contenere solo i tuoi",
+  "notification-group.member-unverifiable": "Non è stato possibile verificare un notificatore in questo momento: non è stato salvato nulla, riprova",
+  "notification-group.limit-reached": "Hai già {max} gruppi, il massimo per una persona"
 }

@@ -1,4 +1,4 @@
-import { type NotificationGroupErrorCode, userError } from '@dominevo/types'
+import { GROUP_LIMIT_PER_OWNER, type NotificationGroupErrorCode, userError } from '@dominevo/types'
 
 /** Typed refusals of the groups cap; the code reaches the caller as `notification-group.<code>`. */
 export function groupError(
@@ -13,7 +13,7 @@ export function groupError(
       return userError(
         'notification-group.not-allowed',
         undefined,
-        'Only an administrator can post to or change a group',
+        'Only an administrator or the owner of the group can post to or change it',
       )
     case 'rate-limited':
       return userError(
@@ -23,6 +23,24 @@ export function groupError(
       )
     case 'bad-code':
       return userError('notification-group.bad-code', undefined, 'This magic code is not valid')
+    case 'member-not-owned':
+      return userError(
+        'notification-group.member-not-owned',
+        { targetId: detail ?? 'unknown' },
+        `${detail ?? 'A member'} is not one of your own notifiers: a personal group can only hold your own`,
+      )
+    case 'member-unverifiable':
+      return userError(
+        'notification-group.member-unverifiable',
+        undefined,
+        'A notifier could not be checked right now: nothing was saved, try again',
+      )
+    case 'limit-reached':
+      return userError(
+        'notification-group.limit-reached',
+        { max: GROUP_LIMIT_PER_OWNER },
+        `You already have ${GROUP_LIMIT_PER_OWNER} groups, the most one person can have`,
+      )
     case 'image-refused':
       return userError(
         'notification-group.image-refused',

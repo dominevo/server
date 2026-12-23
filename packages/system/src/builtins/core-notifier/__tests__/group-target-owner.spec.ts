@@ -59,18 +59,23 @@ describe('a notifier group is owned', () => {
     expect(await owner(byUser.id)).toBe('u1')
   })
 
-  it('the group door stays admin-only (not user-scoped) while still stamping the owner', async () => {
+  it("the group door is user-scoped, and a person's group is stamped to them", async () => {
     const records = await makeRecordsAccessForOwner('core-notifier')
     await records.declare(groupRecordKinds)
     const provider = buildNotificationTargetInstances(
       records,
       groupInstancesSpec({ mintId: () => 'g-1' }),
-      { logger: quiet, breakGlassAdmin: async () => 'root', userScoped: false },
+      { logger: quiet, breakGlassAdmin: async () => 'root', userScoped: true },
     )
-    expect((await provider.describe()).userScoped).toBe(false)
-    const created = await provider.createInstance({ name: 'G', kind: 'group', values: {} })
+    expect((await provider.describe()).userScoped).toBe(true)
+    const created = await provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: {},
+      caller: USER,
+    })
     expect(
       targetOwnerOf((await provider.getInstance({ id: created.id })) ?? { formValues: {} }),
-    ).toBe('root')
+    ).toBe('u1')
   })
 })

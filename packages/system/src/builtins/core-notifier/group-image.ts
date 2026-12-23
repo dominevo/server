@@ -33,13 +33,12 @@ import {
   GroupImageSchema,
   type IScopedLogger,
   NOTIFIER_GROUP_ADDON_ID,
-  NOTIFIER_GROUP_KIND,
   type Target,
   artifactsCapability,
   errMsg,
 } from '@dominevo/types'
 import type { z } from 'zod'
-import { groupError } from './group-errors.js'
+import { requireGroupAccess } from './group-access.js'
 
 /** The owner record kind of a group's image artifacts. */
 export const GROUP_IMAGE_OWNER_KIND = 'notifier-group-image'
@@ -119,23 +118,9 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     return run
   }
 
-  /** The gate every call passes: an administrator, an existing group. Groups are administrator-owned until S2.6. */
-  async function gate(groupId: string, caller: CapCaller, action: string): Promise<Target> {
-    if (!caller.isAdmin) {
-      logger.warn(`group image ${action} refused: the caller is not an administrator`, {
-        meta: { groupId, by: caller.userId },
-      })
-      throw groupError('not-allowed')
-    }
-    const group = await deps.groups.getById(groupId)
-    if (group === null || group.kind !== NOTIFIER_GROUP_KIND) {
-      logger.warn(`group image ${action} refused: no such group`, {
-        meta: { groupId, by: caller.userId },
-      })
-      throw groupError('not-found')
-    }
-    return group
-  }
+  /** The gate every call passes: the one group gate (an administrator or the owner), an existing group. */
+  const gate = (groupId: string, caller: CapCaller, action: string): Promise<Target> =>
+    requireGroupAccess({ groups: deps.groups, logger }, groupId, caller, `image ${action}`)
 
   async function writeImage(group: Target, image: GroupImage | null): Promise<void> {
     const { image: _old, ...rest } = group.config

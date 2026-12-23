@@ -3839,7 +3839,7 @@ Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSkipReasonSchema`
 
-Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted"`
+Enum: `"member-disabled" \| "below-min-priority" \| "schedule-inactive" \| "alarm-state" \| "alarm-unreadable" \| "throttled" \| "already-delivered" \| "nested-group" \| "unknown-target" \| "target-disabled" \| "escalation-not-needed" \| "recipient-muted" \| "member-not-owned"`
 
 ### `GroupStatusSchema`
 

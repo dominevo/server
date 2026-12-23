@@ -9,7 +9,7 @@ import {
   type RecordsAccess,
   type Target,
 } from '@dominevo/types'
-import { groupError } from './group-errors.js'
+import { requireGroupAccess } from './group-access.js'
 
 /** The prefix a code carries, so a leaked one is recognisable in a paste. */
 export const MAGIC_CODE_PREFIX = 'ngc_'
@@ -39,7 +39,7 @@ const _magicCodeRecordKinds = defineRecordKinds({
     schema: GroupMagicCodeSchema,
     class: 'config',
     writeTrigger:
-      "an administrator issues or rotates a notifier group's magic code (notification-groups.rotateMagicCode); the row id IS the group id, so a rotation replaces the old code",
+      "an administrator or the owner issues or rotates a notifier group's magic code (notification-groups.rotateMagicCode); the row id IS the group id, so a rotation replaces the old code",
     device: 'none',
     at: 'none',
     retention: {
@@ -88,22 +88,11 @@ export function createGroupMagicCodeService(
   const rows: RecordKindHandle<GroupMagicCode> = records.kind(
     groupMagicCodeRecordKinds['notification-group-magic-codes'],
   )
-  const mint = deps.mint ?? ((): string => MAGIC_CODE_PREFIX + randomBytes(24).toString('base64url'))
+  const mint =
+    deps.mint ?? ((): string => MAGIC_CODE_PREFIX + randomBytes(24).toString('base64url'))
 
-  async function gate(groupId: string, caller: CapCaller, action: string): Promise<void> {
-    if (!caller.isAdmin) {
-      deps.logger.warn('group magic code refused: the caller is not an administrator', {
-        meta: { groupId, action, by: caller.userId },
-      })
-      throw groupError('not-allowed')
-    }
-    const group = await deps.groups.getById(groupId)
-    if (group === null) {
-      deps.logger.warn('group magic code refused: no such group', {
-        meta: { groupId, action, by: caller.userId },
-      })
-      throw groupError('not-found')
-    }
+  const gate = async (groupId: string, caller: CapCaller, action: string): Promise<void> => {
+    await requireGroupAccess(deps, groupId, caller, `magic code ${action}`)
   }
 
   return {
@@ -130,7 +119,9 @@ export function createGroupMagicCodeService(
     async revoke(groupId, caller) {
       await gate(groupId, caller, 'revoke')
       const revoked = await rows.delete(groupId)
-      deps.logger.info('group magic code revoked', { meta: { groupId, by: caller.userId, revoked } })
+      deps.logger.info('group magic code revoked', {
+        meta: { groupId, by: caller.userId, revoked },
+      })
       return { revoked }
     },
 

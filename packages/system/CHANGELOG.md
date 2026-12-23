@@ -251,6 +251,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folding two records of one phone refuses while a mute, do-not-disturb or doorbell list mirror has not loaded, never revokes a push relay device another record still holds, and merges nothing while no record has ever reported
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
 - calendars: a calendar that cannot be read keeps its row, and a write to it is refused with the reason
+- A regular user creates, edits and deletes their own notification groups (own notifiers only, up to 50), with post, history, image and magic code open to the owner as well as administrators; a member that changed owner is skipped at delivery
 
 ### Removed
 

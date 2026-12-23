@@ -4667,7 +4667,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:52`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4688,7 +4688,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:618`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:620`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`

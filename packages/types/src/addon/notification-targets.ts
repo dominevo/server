@@ -554,6 +554,31 @@ export function targetOwnerOf(instance: {
   return typeof owner === 'string' && owner.length > 0 ? owner : null
 }
 
+/**
+ * The body key that marks a notifier group a USER made (planning#1259 S2.6). Stamped by the door
+ * from the writing session, never from input. A group without it (every group an administrator
+ * made, ownerless legacy ones included) is an administrator group: it may hold any target, and
+ * delivery does not re-check its members. One reader: {@link groupScopeOf}.
+ */
+export const PERSONAL_GROUP_KEY = 'personal'
+
+/** How many groups one owner may hold. */
+export const GROUP_LIMIT_PER_OWNER = 50
+
+/** Who a notifier group belongs to and whose targets it may hold. */
+export interface GroupScope {
+  /** The owner, or `null` for a legacy ownerless group (read as an administrator group). */
+  readonly ownerUserId: string | null
+  /** True for a group a regular user made: its members must all be that owner's own targets. */
+  readonly personal: boolean
+}
+
+/** The one reader of a group's owner and personal marker, over its flat body. */
+export function groupScopeOf(config: Readonly<Record<string, unknown>>): GroupScope {
+  const owner = targetOwnerOf({ formValues: config })
+  return { ownerUserId: owner, personal: owner !== null && config[PERSONAL_GROUP_KEY] === true }
+}
+
 /** A usable owner id out of a client-sent value (an admin may name another user); anything else is absent. */
 function namedOwner(values: Readonly<Record<string, unknown>> | undefined): string | undefined {
   const owner = values?.[TARGET_OWNER_KEY]

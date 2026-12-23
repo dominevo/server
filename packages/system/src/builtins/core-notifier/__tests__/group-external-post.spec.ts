@@ -20,10 +20,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { importFromUrl } from '../../artifacts/artifact-url-import.js'
 import { GROUP_CAPS } from '../group-descriptor.js'
-import {
-  createGroupMagicCodeService,
-  groupMagicCodeRecordKinds,
-} from '../group-magic-code.js'
+import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from '../group-magic-code.js'
 import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
 import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
@@ -265,7 +262,10 @@ describe('a post image', () => {
     await memory.records.declare(groupMagicCodeRecordKinds)
     const sent: number[] = []
     const accepting = createNotificationGroupsProvider({
-      groups: { getById: async (id) => (id === 'grp-1' ? GROUP : null) },
+      groups: {
+        getById: async (id) => (id === 'grp-1' ? GROUP : null),
+        list: async () => [GROUP],
+      },
       deliver: async (_group, notification) => {
         sent.push(notification.attachments?.length ?? 0)
         return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
@@ -317,7 +317,10 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   await memory.records.declare(groupMagicCodeRecordKinds)
   const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
   const provider = createNotificationGroupsProvider({
-    groups: { getById: async (id) => (id === 'grp-1' ? GROUP : null) },
+    groups: {
+      getById: async (id) => (id === 'grp-1' ? GROUP : null),
+      list: async () => [GROUP],
+    },
     deliver: async () => {
       if (options.deliverFails === true) throw new Error('fan-out failed')
       return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }

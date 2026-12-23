@@ -13,7 +13,6 @@ import {
   AlarmPanelStatusSchema,
   BaseAddon,
   breakGlassAdminFrom,
-  buildNotificationTargetInstances,
   errMsg,
   integrationInstancesCapability,
   listNotificationTargets,
@@ -28,7 +27,7 @@ import { createGroupDeviceHook } from './group-device-hook.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from './group-magic-code.js'
-import { groupInstancesSpec, refuseNestedGroups, releaseImageOnDelete } from './group-instances.js'
+import { createGroupDoor, releaseImageOnDelete } from './group-instances.js'
 import { withGroupLook } from './group-look-instances.js'
 import { createGroupNotificationOutputProvider } from './group-notification-output.js'
 import { groupPostRecordKinds } from './group-post-records.js'
@@ -138,19 +137,14 @@ export class CoreNotifierAddon extends BaseAddon {
       newId: () => randomUUID(),
       logger,
     })
-    const ownInstances = refuseNestedGroups(
-      buildNotificationTargetInstances(
-        records,
-        groupInstancesSpec({ mintId: () => randomUUID() }),
-        {
-          logger,
-          breakGlassAdmin: breakGlassAdminFrom(api),
-          // Groups stay admin-only: a member is not checked against who owns it.
-          userScoped: false,
-        },
-      ),
-      async () => new Set((await store.list()).map((target) => target.id)),
-    )
+    const ownInstances = createGroupDoor({
+      records,
+      store,
+      logger,
+      breakGlassAdmin: breakGlassAdminFrom(api),
+      mintId: () => randomUUID(),
+      readTargets: (own) => listNotificationTargetsFrom(memberKindsSource(api, own)),
+    })
     const instances = releaseImageOnDelete(
       withGroupLook(ownInstances, {
         readMemberKinds: async () => {

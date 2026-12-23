@@ -203,7 +203,7 @@ describe('integration-instances: the user-scoped door through the real router', 
     expect(plain).toMatchObject({ ok: false, code: 'FORBIDDEN' })
   })
 
-  it('a door built with userScoped:false refuses a user (the notifier groups stay admin-only)', async () => {
+  it('a door built with userScoped:false refuses a user (a provider that is not user-scoped stays administrator-only)', async () => {
     const router = await buildRouter()
     const listed = await invokeProcedure(router, 'listInstances', alice(), {
       addonId: 'group-door',

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- A token that does not hold the whole scope posts to /api/notify as its own user and reaches only that user's groups, not every group
 
 ## [0.1.203] - 2026-12-23
 

@@ -1,0 +1,433 @@
+/**
+ * Personal notification groups (planning#1259 S2.6): a person creates, edits and deletes their own
+ * groups, holding only their own notifiers; an administrator sees and edits every group.
+ *
+ * Disarm: make `guardGroupWrites` a pass-through -> the member, unreadable, limit, marker cases
+ * fail; let `mayActOnGroup` return `caller.isAdmin` only -> the owner cases fail; let it return
+ * true -> the foreign cases fail; drop the delivery re-check -> the re-owned member case fails;
+ * drop the `groupIds` filter of the history read -> the history case fails.
+ */
+import {
+  type CapCaller,
+  type IScopedLogger,
+  type NotificationTargetRef,
+  type NotificationTargetsRead,
+  type SendResult,
+  type Target,
+  NotificationTargetStore,
+  listNotificationTargets,
+  TARGET_OWNER_KEY,
+  makeInMemoryRecords,
+  targetOwnerOf,
+} from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { GROUP_CAPS, groupRecordKinds, groupTargetKind } from '../group-descriptor.js'
+import { createGroupDoor } from '../group-instances.js'
+import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from '../group-magic-code.js'
+import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
+import { groupPostRecordKinds } from '../group-post-records.js'
+import { GroupPostStore } from '../group-post-store.js'
+import { createNotificationGroupsProvider } from '../group-posts-provider.js'
+import { GroupSendLimiter } from '../group-send-limiter.js'
+import { MemberLedger } from '../member-ledger.js'
+import type { GroupImageService } from '../group-image.js'
+
+const warn = vi.fn()
+const logger: IScopedLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn,
+  error: () => undefined,
+  child: () => logger,
+  withTags: () => logger,
+}
+
+const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
+const ANN: CapCaller = { userId: 'ann', isAdmin: false }
+const BOB: CapCaller = { userId: 'bob', isAdmin: false }
+
+const NO_IMAGES: GroupImageService = {
+  requestUpload: async () => ({ ok: false, reason: 'no-image' }),
+  importUrl: async () => ({ ok: false, reason: 'no-image' }),
+  setImage: async () => ({ ok: false, reason: 'no-image' }),
+  setCrop: async () => ({ ok: false, reason: 'no-image' }),
+  clear: async () => ({ ok: true, image: null }),
+  release: async () => undefined,
+  reconcile: async () => undefined,
+}
+const NO_ARTIFACTS = {
+  importUrl: async () => ({ ok: false as const, reason: 'url-invalid' as const }),
+  setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }),
+}
+
+function target(id: string, ownerUserId?: string, kind = 'dominevo-app'): NotificationTargetRef {
+  return {
+    id,
+    name: id,
+    kind,
+    addonId: `addon-${kind}`,
+    enabled: true,
+    ...(ownerUserId !== undefined ? { ownerUserId } : {}),
+  }
+}
+
+interface WorldOptions {
+  readonly targets?: NotificationTargetRef[]
+  readonly unreadable?: NotificationTargetsRead['unreadable']
+}
+
+async function world(options: WorldOptions = {}) {
+  const records = await makeRecordsAccessForOwner('core-notifier')
+  await records.declare(groupRecordKinds)
+  const store = NotificationTargetStore.of(records, 'core-notifier', groupRecordKinds, [
+    groupTargetKind(),
+  ])
+  const known = {
+    targets: options.targets ?? [
+      target('ann-phone', 'ann'),
+      target('ann-tablet', 'ann'),
+      target('bob-phone', 'bob'),
+      target('system-chat', undefined, 'zentik'),
+    ],
+    unreadable: options.unreadable ?? [],
+  }
+  let next = 0
+  const door = createGroupDoor({
+    records,
+    store,
+    logger,
+    breakGlassAdmin: async () => 'root',
+    mintId: () => `g-${++next}`,
+    readTargets: async () => ({ targets: known.targets, unreadable: known.unreadable }),
+  })
+  const sent: string[] = []
+  const output = createGroupNotificationOutputProvider({
+    store,
+    listTargets: async () => ({ targets: known.targets, unreadable: known.unreadable }),
+    listMemberKinds: async () => [
+      { kind: 'dominevo-app', caps: { ...GROUP_CAPS } },
+      { kind: 'zentik', caps: { ...GROUP_CAPS } },
+    ],
+    sendToMember: async (input): Promise<SendResult> => {
+      sent.push(input.targetId)
+      return { success: true }
+    },
+    readAlarmState: async () => null,
+    ledger: new MemberLedger({ now: () => 0 }),
+    now: () => 0,
+    logger,
+  })
+  const memory = makeInMemoryRecords('core-notifier', { now: () => 1_000 })
+  await memory.records.declare(groupPostRecordKinds)
+  await memory.records.declare(groupMagicCodeRecordKinds)
+  const codes = createGroupMagicCodeService(memory.records, {
+    groups: store,
+    logger,
+    now: () => 1,
+  })
+  let post = 0
+  const provider = createNotificationGroupsProvider({
+    groups: store,
+    deliver: output.deliver,
+    posts: GroupPostStore.of(memory.records, logger),
+    limiter: new GroupSendLimiter({ burst: 50, refillMs: 60_000 }),
+    senderLimiter: new GroupSendLimiter({ burst: 50, refillMs: 60_000 }),
+    images: NO_IMAGES,
+    codes,
+    artifacts: NO_ARTIFACTS,
+    now: () => 5_000,
+    newId: () => `post-${++post}`,
+    logger,
+  })
+  const create = (caller: CapCaller, members: string[], name = 'G') =>
+    door.createInstance({
+      name,
+      kind: 'group',
+      values: { members: members.map((targetId) => ({ targetId })) },
+      caller,
+    })
+  return { door, store, provider, codes, sent, known, create, output }
+}
+
+describe('a person writes their own group', () => {
+  it("holds only the person's own notifiers, and the group is stamped to them", async () => {
+    const w = await world()
+    const created = await w.create(ANN, ['ann-phone', 'ann-tablet'])
+    const row = await w.door.getInstance({ id: created.id })
+    expect(row === null ? null : targetOwnerOf(row)).toBe('ann')
+    expect((await w.store.getById(created.id))?.config['personal']).toBe(true)
+  })
+
+  it("refuses another user's notifier at create and at update, typed member-not-owned", async () => {
+    const w = await world()
+    await expect(w.create(ANN, ['bob-phone'])).rejects.toMatchObject({
+      message: expect.stringContaining('bob-phone'),
+    })
+    const own = await w.create(ANN, ['ann-phone'])
+    await expect(
+      w.door.updateInstance({
+        id: own.id,
+        values: { members: [{ targetId: 'ann-phone' }, { targetId: 'bob-phone' }] },
+        caller: ANN,
+      }),
+    ).rejects.toMatchObject({ message: expect.stringContaining('bob-phone') })
+  })
+
+  it('refuses an ownerless (system) or unknown notifier as well', async () => {
+    const w = await world()
+    await expect(w.create(ANN, ['system-chat'])).rejects.toThrow(/system-chat/)
+    await expect(w.create(ANN, ['nope'])).rejects.toThrow(/nope/)
+  })
+
+  it('refuses a notifier it could not read, never accepts it unread (member-unverifiable)', async () => {
+    const w = await world({
+      targets: [target('ann-phone', 'ann')],
+      unreadable: [{ addonId: 'addon-zentik', error: 'timeout' }],
+    })
+    await expect(w.create(ANN, ['hidden-1'])).rejects.toMatchObject({
+      message: expect.stringContaining('could not be checked'),
+    })
+    expect((await w.store.list()).length).toBe(0)
+  })
+
+  it('refuses a 51st group, typed limit-reached', async () => {
+    const w = await world()
+    for (let i = 0; i < 50; i += 1) await w.create(ANN, ['ann-phone'], `G${i}`)
+    await expect(w.create(ANN, ['ann-phone'], 'one-too-many')).rejects.toMatchObject({
+      message: expect.stringContaining('50'),
+    })
+    await w.create(BOB, ['bob-phone'])
+  })
+
+  it('refuses a nested group', async () => {
+    const w = await world()
+    const inner = await w.create(ANN, ['ann-phone'])
+    await expect(w.create(ANN, [inner.id])).rejects.toThrow()
+    expect(await w.store.list()).toHaveLength(1)
+  })
+
+  it('takes the marker and the owner from the session, never from the input', async () => {
+    const w = await world()
+    const created = await w.door.createInstance({
+      name: 'sneaky',
+      kind: 'group',
+      values: { members: [], personal: false, [TARGET_OWNER_KEY]: 'bob' },
+      caller: ANN,
+    })
+    const stored = await w.store.getById(created.id)
+    expect(stored?.config['personal']).toBe(true)
+    expect(stored?.config[TARGET_OWNER_KEY]).toBe('ann')
+    // An administrator cannot clear the marker either.
+    await w.door.updateInstance({ id: created.id, values: { personal: false }, caller: ADMIN })
+    expect((await w.store.getById(created.id))?.config['personal']).toBe(true)
+  })
+
+  it("keeps an administrator editing the group to the owner's own notifiers", async () => {
+    const w = await world()
+    const created = await w.create(ANN, ['ann-phone'])
+    await expect(
+      w.door.updateInstance({
+        id: created.id,
+        values: { members: [{ targetId: 'bob-phone' }] },
+        caller: ADMIN,
+      }),
+    ).rejects.toThrow(/bob-phone/)
+    await w.door.updateInstance({
+      id: created.id,
+      values: { members: [{ targetId: 'ann-tablet' }] },
+      caller: ADMIN,
+    })
+  })
+})
+
+describe('who sees and changes which group', () => {
+  it('lists a person only their own groups and an administrator every one', async () => {
+    const w = await world()
+    await w.create(ANN, ['ann-phone'])
+    await w.create(BOB, ['bob-phone'])
+    await w.create(ADMIN, ['system-chat'])
+    const names = async (caller: CapCaller) =>
+      (await w.door.listInstances({ caller })).map((row) => row.id)
+    expect(await names(ANN)).toHaveLength(1)
+    expect(await names(BOB)).toHaveLength(1)
+    expect(await names(ADMIN)).toHaveLength(3)
+  })
+
+  it("refuses a person to change or delete another person's group; an administrator may", async () => {
+    const w = await world()
+    const bobs = await w.create(BOB, ['bob-phone'])
+    await expect(
+      w.door.updateInstance({ id: bobs.id, values: { glyph: 'x' }, caller: ANN }),
+    ).rejects.toThrow()
+    await expect(w.door.deleteInstance({ id: bobs.id, caller: ANN })).rejects.toThrow()
+    expect(await w.store.getById(bobs.id)).not.toBeNull()
+    await w.door.deleteInstance({ id: bobs.id, caller: ADMIN })
+    expect(await w.store.getById(bobs.id)).toBeNull()
+  })
+
+  it("leaves a deleted user's group to the administrators, nobody else can claim it", async () => {
+    const w = await world()
+    const gone = await w.create({ userId: 'deleted-user', isAdmin: false }, [])
+    expect((await w.door.listInstances({ caller: ANN })).map((r) => r.id)).not.toContain(gone.id)
+    expect((await w.door.listInstances({ caller: ADMIN })).map((r) => r.id)).toContain(gone.id)
+    await w.door.deleteInstance({ id: gone.id, caller: ADMIN })
+    expect(await w.store.getById(gone.id)).toBeNull()
+  })
+
+  it('reads a group with no owner and no marker as an administrator group, members unrestricted', async () => {
+    const w = await world()
+    const legacy: Target = {
+      id: 'legacy',
+      name: 'Old',
+      kind: 'group',
+      addonId: 'core-notifier',
+      enabled: true,
+      config: { members: [{ targetId: 'bob-phone' }, { targetId: 'system-chat' }] },
+    }
+    await w.store.upsert(legacy)
+    expect((await w.door.listInstances({ caller: ANN })).map((r) => r.id)).not.toContain('legacy')
+    await w.door.updateInstance({
+      id: 'legacy',
+      values: { members: [{ targetId: 'bob-phone' }] },
+      caller: ADMIN,
+    })
+    await expect(
+      w.provider.post({ groupId: 'legacy', message: { body: 'x' }, caller: ANN }),
+    ).rejects.toThrow()
+    const summary = await w.provider.post({
+      groupId: 'legacy',
+      message: { body: 'x' },
+      caller: ADMIN,
+    })
+    expect(summary).toMatchObject({ sent: 1, skipped: 0 })
+  })
+})
+
+describe('one gate: an administrator or the owner', () => {
+  it('lets the owner and an administrator post, refuses another person, typed not-allowed', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    await expect(
+      w.provider.post({ groupId: mine.id, message: { body: 'x' }, caller: ANN }),
+    ).resolves.toMatchObject({ sent: 1 })
+    await expect(
+      w.provider.post({ groupId: mine.id, message: { body: 'x' }, caller: ADMIN }),
+    ).resolves.toMatchObject({ sent: 1 })
+    await expect(
+      w.provider.post({ groupId: mine.id, message: { body: 'x' }, caller: BOB }),
+    ).rejects.toMatchObject({ message: expect.stringContaining('owner') })
+  })
+
+  it('answers a missing group to a person exactly like a foreign one (no existence leak)', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    const message = async (groupId: string) =>
+      w.provider
+        .post({ groupId, message: { body: 'x' }, caller: BOB })
+        .catch((e: Error) => e.message)
+    expect(await message('missing')).toBe(await message(mine.id))
+  })
+
+  it('reveals, rotates and revokes the magic code for the owner and an administrator only', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    await expect(
+      w.provider.rotateMagicCode({ groupId: mine.id, caller: ANN }),
+    ).resolves.toHaveProperty('code')
+    await expect(
+      w.provider.revealMagicCode({ groupId: mine.id, caller: ADMIN }),
+    ).resolves.toHaveProperty('code')
+    for (const call of [
+      () => w.provider.revealMagicCode({ groupId: mine.id, caller: BOB }),
+      () => w.provider.rotateMagicCode({ groupId: mine.id, caller: BOB }),
+      () => w.provider.revokeMagicCode({ groupId: mine.id, caller: BOB }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ message: expect.stringContaining('owner') })
+    }
+  })
+
+  it("shows the history of a person's own groups only; an administrator sees all", async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    const bobs = await w.create(BOB, ['bob-phone'])
+    await w.provider.post({ groupId: mine.id, message: { body: 'a' }, caller: ANN })
+    await w.provider.post({ groupId: bobs.id, message: { body: 'b' }, caller: BOB })
+    const ids = async (caller: CapCaller, groupId?: string) =>
+      (
+        await w.provider.history({
+          limit: 10,
+          caller,
+          ...(groupId !== undefined ? { groupId } : {}),
+        })
+      ).posts.map((p) => p.groupId)
+    expect(await ids(ANN)).toEqual([mine.id])
+    expect(await ids(ADMIN)).toHaveLength(2)
+    await expect(ids(ANN, bobs.id)).rejects.toThrow()
+  })
+})
+
+describe("a rule can target only the caller's own group", () => {
+  it('lists a personal group with its owner, the id a notification rule is checked against', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone'])
+    const bobs = await w.create(BOB, ['bob-phone'])
+    const read = await listNotificationTargets({
+      capabilities: { getCapability: { query: async () => ({ providers: ['core-notifier'] }) } },
+      integrationInstances: {
+        describe: { query: async () => w.door.describe() },
+        listInstances: { query: async () => w.door.listInstances({}) },
+      },
+    })
+    const owned = (userId: string) =>
+      read.targets.filter((t) => t.ownerUserId === userId).map((t) => t.id)
+    expect(owned('ann')).toEqual([mine.id])
+    expect(owned('bob')).toEqual([bobs.id])
+  })
+})
+
+describe('delivery re-checks ownership', () => {
+  it('skips a member that changed owner, member-not-owned, logged with its deviceId; an administrator group is untouched', async () => {
+    const w = await world()
+    const mine = await w.create(ANN, ['ann-phone', 'ann-tablet'])
+    // ann-tablet moves to bob after the group was saved.
+    w.known.targets.splice(
+      w.known.targets.findIndex((t) => t.id === 'ann-tablet'),
+      1,
+      target('ann-tablet', 'bob'),
+    )
+    warn.mockClear()
+    const summary = await w.provider.post({ groupId: mine.id, message: { body: 'x' }, caller: ANN })
+    expect(w.sent).toEqual(['ann-phone'])
+    expect(summary).toMatchObject({ sent: 1, skipped: 1 })
+    const skipped = (await w.provider.history({ limit: 5, caller: ANN })).posts[0]?.members.find(
+      (m) => m.targetId === 'ann-tablet',
+    )
+    expect(skipped).toMatchObject({ status: 'skipped', detail: 'member-not-owned' })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('member-not-owned'),
+      expect.objectContaining({ tags: expect.objectContaining({ groupId: mine.id }) }),
+    )
+    // A delivery about a device carries that device's tag on the same line.
+    warn.mockClear()
+    const group = await w.store.getById(mine.id)
+    if (group === null) throw new Error('group missing')
+    await w.output.deliver(group, {
+      category: 'detections',
+      body: 'x',
+      format: 'text',
+      priority: 3,
+      deviceId: 77,
+    })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('member-not-owned'),
+      expect.objectContaining({ tags: expect.objectContaining({ deviceId: 77 }) }),
+    )
+    // An administrator's group may hold anyone's notifier.
+    const admins = await w.create(ADMIN, ['bob-phone', 'system-chat'])
+    w.sent.length = 0
+    expect(
+      await w.provider.post({ groupId: admins.id, message: { body: 'x' }, caller: ADMIN }),
+    ).toMatchObject({ sent: 2, skipped: 0 })
+  })
+})

@@ -208,9 +208,7 @@ describe('the generic save and the look image', () => {
     const legacy = { hash: '0123456789ab', mime: 'image/png' }
     await w.store.upsert({ ...stored, config: { ...stored.config, image: legacy } })
     expect((await w.provider.getInstance({ id: 'g-1' }))?.formValues['image']).toBeUndefined()
-    expect(
-      (await w.provider.listInstances({}))[0]?.formValues['image'],
-    ).toBeUndefined()
+    expect((await w.provider.listInstances({}))[0]?.formValues['image']).toBeUndefined()
     await w.provider.updateInstance({ id: 'g-1', name: 'Renamed', values: { color: '#aabbcc' } })
     await w.provider.updateInstance({ id: 'g-1', values: { glyph: 'camera' } })
     await w.provider.updateInstance({ id: 'g-1', values: { members: [] } })

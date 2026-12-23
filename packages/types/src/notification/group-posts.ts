@@ -77,13 +77,19 @@ export type GroupPost = z.infer<typeof GroupPostSchema>
 export const NOTIFICATION_GROUP_ERROR_CODES = [
   /** No such group, or it is not enabled. */
   'not-found',
-  /** Only an administrator posts to a group: groups are administrator-owned. */
+  /** The caller is neither an administrator nor the owner of the group. */
   'not-allowed',
   'rate-limited',
   /** The magic code names no group (never issued, rotated away or revoked). */
   'bad-code',
   /** The post's `imageUrl` was refused; nothing was delivered and no history row was written. */
   'image-refused',
+  /** A member of a personal group is not the owner's own target (another user's, a system target, unknown). */
+  'member-not-owned',
+  /** A member could not be checked because a notifier provider did not answer; nothing was saved. */
+  'member-unverifiable',
+  /** The owner already holds the most groups one owner may. */
+  'limit-reached',
 ] as const
 export type NotificationGroupErrorCode = (typeof NOTIFICATION_GROUP_ERROR_CODES)[number]
 

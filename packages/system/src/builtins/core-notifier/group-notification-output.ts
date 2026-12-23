@@ -24,6 +24,7 @@ import {
   type GroupSkipReason,
   groupFaceOf,
   groupMembersOf,
+  groupScopeOf,
   hostTimeZone,
   type INotificationOutputProvider,
   type IScopedLogger,
@@ -146,7 +147,8 @@ function faceForMember(
 ): { readonly face: NotificationFace | undefined; readonly miss?: FaceMiss } {
   const face = groupFaceOf(group)
   if (face === undefined) return { face }
-  const shows = ownCaps === undefined ? kind === DOMINEVO_APP_TARGET_KIND : ownCaps.senderFace === true
+  const shows =
+    ownCaps === undefined ? kind === DOMINEVO_APP_TARGET_KIND : ownCaps.senderFace === true
   return shows ? { face } : { face: undefined, miss: 'kind-has-no-sender-face' }
 }
 
@@ -236,6 +238,21 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       return { targetId: member.targetId, status: 'skipped', reason: 'unknown-target' }
     }
     if (target.kind === NOTIFIER_GROUP_KIND) return skip('nested-group')
+    // A personal group holds only its owner's own targets, and that is re-read here on EVERY delivery:
+    // the write refused a foreign member once, but a target can change hands afterwards.
+    const scope = groupScopeOf(group.config)
+    if (scope.personal && target.ownerUserId !== scope.ownerUserId) {
+      logger.warn('group member skipped: member-not-owned', {
+        tags,
+        meta: {
+          groupId: group.id,
+          targetId: member.targetId,
+          reason: 'member-not-owned',
+          groupOwner: scope.ownerUserId,
+        },
+      })
+      return { targetId: member.targetId, status: 'skipped', reason: 'member-not-owned' }
+    }
     if (!target.enabled) return skip('target-disabled')
     // A test press is not an outbox retry: it never consults nor writes the delivered-set.
     if (!isTest && deps.ledger.wasDelivered(group.id, notificationKey, member.targetId)) {

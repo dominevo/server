@@ -18,9 +18,11 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * `notification-groups` — what an outside sender does with a notifier group (planning#1259 S2.3b):
  * post to it, read what was posted, and pick a look. The group itself is a `notification-output`
  * target of the core notifier; this cap is its external-post surface and the editor of its look
- * image (S2.3c: the image is an artifact, never base64 on a method, D613). Groups are administrator
- * owned, so posting and reading history are administrator calls (a token minted for an
- * administrator, or an in-process caller).
+ * image (S2.3c: the image is an artifact, never base64 on a method, D613). A group belongs to its owner
+ * (a person's own personal group, or an administrator's): every call below is for an
+ * administrator or the group's owner (S2.6), one gate, and a person's history is their own
+ * groups'. A token posts as the user it was minted for, so it reaches only that user's groups
+ * unless it holds the whole scope.
  */
 
 /**
@@ -56,8 +58,8 @@ export const notificationGroupsCapability = {
   methods: {
     /**
      * Post a message to a group: it reaches every member under that member's own policy. Refused
-     * `not-found` for an unknown or disabled group, `not-allowed` for a caller who is not an
-     * administrator, `rate-limited` over the per-group or per-sender burst, `bad-code` for a magic
+     * `not-found` for an unknown or disabled group, `not-allowed` for a caller who is neither an
+     * administrator nor the group's owner, `rate-limited` over the per-group or per-sender burst, `bad-code` for a magic
      * code that names no group, `image-refused` when the message's `imageUrl` was not accepted (the
      * post is then not delivered and not recorded).
      */
@@ -80,20 +82,20 @@ export const notificationGroupsCapability = {
         systemCaller: true,
       },
     ),
-    /** The group's magic code, shown again on demand (it lives in the keychain); `null` when none was issued. Administrator only. */
+    /** The group's magic code, shown again on demand (it lives in the keychain); `null` when none was issued. Administrator or the group's owner. */
     revealMagicCode: method(
       NotificationGroupImageTargetSchema,
       z.object({ code: z.string().min(1).nullable() }),
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
-    /** Issue a new magic code for the group; the previous one stops working at once. Administrator only. */
+    /** Issue a new magic code for the group; the previous one stops working at once. Administrator or the group's owner. */
     rotateMagicCode: method(NotificationGroupImageTargetSchema, GroupMagicCodeResultSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',
       caller: 'required',
     }),
-    /** Withdraw the group's magic code: external posts by code stop. Administrator only. */
+    /** Withdraw the group's magic code: external posts by code stop. Administrator or the group's owner. */
     revokeMagicCode: method(
       NotificationGroupImageTargetSchema,
       z.object({ revoked: z.boolean() }),

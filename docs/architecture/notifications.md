@@ -5210,7 +5210,7 @@ state-word transition.
 The core notifier serves the `notification-groups` cap (planning#1259 S2.3b), the group's external
 surface; it replaces what the deleted notification-bucket cap offered senders.
 
-- `post({ groupId, message })`: the gate runs first (an administrator caller, an existing ENABLED
+- `post({ groupId, message })`: the gate runs first (an administrator or the group's owner, an existing ENABLED
   group; otherwise the typed refusals `notification-group.not-allowed` / `.not-found`), then the
   per-sender and per-group limiters (`GroupSendLimiter`, burst 20 then 1 / 3 s per sender; burst 5
   then 1 / 6 s per group; `.rate-limited` carries `retryAfter`), then ONE delivery through the
@@ -5218,7 +5218,7 @@ surface; it replaces what the deleted notification-bucket cap offered senders.
   `sent | failed | skipped | pending`. The message is a detections-class notification with its own
   delivery id (`groupPostNotification`); `clickUrl` is https only.
 - Each post is recorded (`notification-group-posts`, audit, 30 days) with every member's outcome.
-  `history({ groupId?, since?, until?, limit })` reads them newest first (administrator).
+  `history({ groupId?, since?, until?, limit })` reads them newest first (an administrator reads all, a person their own groups').
 - `presets()` is the look catalogue (`group-presets.ts`: id, name, glyph, colour, family). Data, not
   code. A preset may name a shipped `asset`, imported as an artifact when a group takes it.
 - The delivery History (`nc.listHistory`, `getHistory`) merges group posts for a reader who asked
@@ -5229,7 +5229,7 @@ surface; it replaces what the deleted notification-bucket cap offered senders.
 `POST /api/notify` (hub, `server/backend/src/api/notify-route.ts`) takes a FLAT body
 (`{ groupId, title?, body, priority?, clickUrl?, imageUrl? }`) with a bearer token whose scope allows
 `notificationGroups.post`, or the same with `magicCode` instead of `groupId` and no header. The token is verified by the one `CredentialVerifier`; the code is the group's keychain
-secret (`group-magic-code.ts`, revealed / rotated / revoked by an administrator through
+secret (`group-magic-code.ts`, revealed / rotated / revoked by an administrator or the group's owner through
 `revealMagicCode` / `rotateMagicCode` / `revokeMagicCode`). Failures are charged to the public-plane
 limiter (429 after 60 a minute). Answers: 401 unknown token or wrong code, 403 token without scope,
 404 no such group, 422 refused image, 429 rate-limited (`retry-after`). `message.imageUrl` (https,
@@ -5250,11 +5250,32 @@ curl -sS -X POST "https://<hub>/api/notify" -H "Content-Type: application/json" 
   -d "{\"magicCode\":\"$(cat ~/.dominevo/group.code)\",\"body\":\"Backup done\"}"
 ```
 
+### Personal groups: a person's own, one gate ([D1218](../decisions/adr-1218-a-person-keeps-personal-notifier-groups-one-gate-lets-an-administrator-or-the-owner-act-on-a-group.md))
+
+A regular user creates, edits and deletes their own groups through `integrationInstances` on
+`core-notifier` (`kind: 'group'`); the door is user-scoped, lists a person only their rows and an
+administrator all. The door stamps `ownerUserId` and `personal: true` from the session (never from
+input; an administrator cannot clear the marker). A group with no owner or no marker, every group
+that existed before, is an administrator group: administrators only, members unrestricted, no
+re-check, no migration.
+
+- Write (`guardGroupWrites`, `group-instances.ts`): every member of a personal group must be a target
+  the owner owns (`member-not-owned`); an unread holder refuses (`member-unverifiable`, D49); at most
+  50 groups per owner (`limit-reached`); nested groups refused. An administrator editing a personal
+  group is held to the same owner.
+- Delivery re-checks the owner of every member of a personal group and skips a changed one as
+  `member-not-owned` (logged, tagged with the device).
+- Gate: `requireGroupAccess` (`group-access.ts`) is the one "administrator or owner" check behind
+  post, history, the image calls and the magic code. A person is told `not-allowed` for a missing and a
+  foreign group alike.
+- `POST /api/notify` posts as the credential's user: only a token holding the whole scope is an
+  administrator. A deleted user's groups stay, owned by an id nobody can claim; administrators list and delete them.
+
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
 
 `requestImageUpload` / `importImageUrl` stage the original under the group's owner record
 (`core-notifier`, `notifier-group-image`, group id; read `signed-in`); `setImage` /
-`setImageCrop` cut the derived square and store `image: { artifactId, original: { artifactId, crop } }`; `clearImage` and a group delete empty the record. Administrator only until S2.6. The push
+`setImageCrop` cut the derived square and store `image: { artifactId, original: { artifactId, crop } }`; `clearImage` and a group delete empty the record. Administrator or the group's owner. The push
 carries `bi = artifact:<id>`; the legacy `{hash, mime}` is still read (`asset:<hash>`) until S2.5b.
 The boot reconcile deletes committed artifacts a group does not reference, after a second read.
 
