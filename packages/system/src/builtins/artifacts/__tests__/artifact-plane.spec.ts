@@ -519,7 +519,7 @@ describe('PUT /upload/<ticket>', () => {
     client.socket.destroy()
     await closed
     expect(fx.world.lines.map((line) => line.message)).toContain(
-      'artifact upload refused: the sender left before its body ended',
+      'artifact upload refused: the connection closed before the body ended',
     )
     expect(fx.timers.map((timer) => timer.live)).toEqual([false, false])
     expect(fx.world.lines.filter((line) => line.level === 'warn')).toEqual([])

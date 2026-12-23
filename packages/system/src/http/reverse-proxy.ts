@@ -70,6 +70,8 @@ export const EARLY_ANSWER_DISCARD_LIMITS: DiscardLimits = {
   maxBytes: 256 * 1024 * 1024,
 }
 
+const outliveKeepAlive = (): void => undefined
+
 const FRAME_ANCESTORS_SELF = "frame-ancestors 'self'"
 
 /** Rewrite the framing policy of one reply: drop the upstream's, state the hub's. */
@@ -149,40 +151,69 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
   let answered = false
 
   /**
-   * The upstream answered before the client finished sending (a refusal). The answer is on the
-   * wire, but a client that only reads once it has sent everything gets a reset instead of it
-   * unless its body is still taken to the end (planning#1525). The upstream cannot be the one
-   * taking it: a request whose response has ended is never told its socket drained, so the pipe
-   * stops for good at the first backpressure. The upstream is closed (it has said all it had to
-   * say, and an aborted body is the truth) and the rest is dropped here, within the limits.
+   * The upstream answered before the client finished sending (a refusal). Two clients must both
+   * be served (planning#1525). One reads only once it has sent everything: it gets a reset in
+   * place of the answer unless its body is still taken to the end. The other stops sending when
+   * it sees the refusal and waits for the answer to END: it must be given that end at once, also
+   * when the answer has no declared length and ends with a last chunk.
    *
-   * The response is ENDED only when the body is: ending it hands the connection back to the
-   * server, which closes one that is to be closed while the client is still writing on it.
+   * So the answer is ended at once and the body is taken afterwards. The upstream cannot be the
+   * one taking it: a request whose response has ended is never told its socket drained, so the
+   * pipe stops for good at the first backpressure. The upstream is closed (it has said all it
+   * had to say, and an aborted body is the truth) and the rest is dropped here, within the limits.
+   *
+   * What Node does with a response that finished before its request: on a connection that is
+   * kept, nothing, the request goes on arriving and the next one follows it. On a connection
+   * that is to be closed (the upstream's answer said so) it calls
+   * `socket.destroySoon()` at once, and the kernel resets a peer that is still writing. For the
+   * time of the discard that call is held back: the answer is already whole on the wire, last
+   * chunk included, and the close it asked for is made when the body is over. Holding the close
+   * rather than half-closing is deliberate: a TLS connection cannot be read once its writing
+   * side was shut. The one answer this delays is one that ends only with the connection.
    */
   const takeRestOfBody = (): void => {
     clientReq.unpipe(upstream)
     upstream.destroy()
+    const socket = clientReq.socket
+    const closeSoon = socket.destroySoon.bind(socket)
+    let closeAsked = false
+    socket.destroySoon = (): void => {
+      closeAsked = true
+    }
+    // A request whose response has finished is no longer told that its connection closed: the
+    // client leaving would look like silence, and be reported as a cut when the limit passed.
+    const clientLeft = (): void => {
+      clientReq.destroy()
+    }
+    socket.once('close', clientLeft)
+    // The server arms its idle keep-alive clock when a response finishes. A request that listens
+    // to `timeout` is not closed by it: the discard limits are the ones that cut this body.
+    clientReq.on('timeout', outliveKeepAlive)
     discardRequestBody({
       stream: clientReq,
       limits: opts.discardLimits ?? EARLY_ANSWER_DISCARD_LIMITS,
       ...(opts.startDiscardTimer !== undefined ? { startTimer: opts.startDiscardTimer } : {}),
       onExit: ({ exit, bytes }) => {
-        // The client left: there is nobody to end the answer for.
+        socket.destroySoon = closeSoon
+        socket.off('close', clientLeft)
+        clientReq.off('timeout', outliveKeepAlive)
+        // The client left: there is nothing to close.
         if (exit === 'closed') return
         if (exit === 'ended') {
-          clientRes.end()
+          // The body is over: a connection that was to be closed is closed now, a kept one stays.
+          if (closeAsked) closeSoon()
           return
         }
         opts.logger?.warn('data-plane proxy: cut a request body that outlived its answer', {
           meta: { exit, discardedBytes: bytes, status: clientRes.statusCode, path: clientReq.url },
         })
-        // The body never ended, so this connection can carry nothing else: close it once the
-        // end of the answer is flushed.
-        clientRes.end(() => clientReq.destroy())
+        // The body never ended, so this connection can carry nothing else.
+        socket.destroy()
       },
     })
-    // Unpiping left the request paused; the listener above is now its only reader.
+    // Unpiping left the request paused; the discard is now its only reader.
     clientReq.resume()
+    clientRes.end()
   }
 
   const upstream = httpRequest(

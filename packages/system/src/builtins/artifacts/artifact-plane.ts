@@ -401,6 +401,9 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
    * and closing on a sender that is still writing resets the connection, which reaches it
    * before the 413 it has not read yet. A body that ends leaves the connection clean for the
    * next request; only a limit cuts it, and never after the body ended.
+   *
+   * These limits govern a sender that reaches this listener directly. Behind the hub its proxy
+   * closes the connection once the 413 is relayed, and the hub's own limits bound the sender.
    */
   const refuseTooLarge = (req: IncomingMessage, res: ServerResponse, userId: string): void => {
     deps.logger.info('artifact upload refused: body', {
@@ -417,7 +420,12 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
         if (exit === 'ended') return
         const line = { ...deviceTagsOf(req), meta: { userId, exit, discardedBytes: bytes } }
         if (exit === 'closed') {
-          deps.logger.info('artifact upload refused: the sender left before its body ended', line)
+          // Not "the sender left": behind the hub this is the proxy, which closes its connection
+          // here as soon as it has relayed the 413 and takes the rest from the sender itself.
+          deps.logger.info(
+            'artifact upload refused: the connection closed before the body ended',
+            line,
+          )
           return
         }
         deps.logger.warn(

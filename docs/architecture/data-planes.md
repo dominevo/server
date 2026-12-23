@@ -842,10 +842,9 @@ stops reading it, while it is still sending. Two rules follow, both in
 `packages/system/src/http/discard-request-body.ts` (`discardRequestBody`):
 
 - **The body is taken to its end and dropped, never paused and never closed on.**
-  The response is written whole but ended only when the body is. Three limits
-  stop it early, and only they cut the connection: silence, total time, total
-  bytes. A body that ended leaves the connection clean for the next request, and
-  no limit can fire on it afterwards.
+  Three limits stop it early, and only they cut the connection: silence, total
+  time, total bytes. A body that ended leaves the connection clean for the next
+  request, and no limit can fire on it afterwards.
 - **The hub's proxy does the taking** (`proxyToUpstream`,
   `packages/system/src/http/reverse-proxy.ts`). As soon as the upstream's answer
   has been relayed and the client is still sending, the proxy closes the upstream
@@ -856,11 +855,31 @@ stops reading it, while it is still sending. Two rules follow, both in
   socket drained, so the pipe stops for good at the first backpressure. An
   upstream that answers early therefore sees its request aborted, never the
   rest of the body.
+- **The answer is ended at once, the body is taken afterwards.** A second kind
+  of sender stops at the refusal and waits for the answer to END; an answer
+  with no declared length ends with its last chunk, so holding the end back
+  until the body is over made that sender wait out the silence limit. The proxy
+  ends the answer as soon as the upstream did. On a connection that is kept,
+  Node lets the request go on arriving after its response finished. On one that
+  is to be closed (the upstream answered `Connection: close`) Node closes at
+  once, which resets a sender still writing: for the time of the discard the
+  proxy holds that close back and makes it when the body is over. It also keeps
+  the server's idle keep-alive clock from closing a body that is still arriving,
+  and treats the connection closing as the sender having left (a request whose
+  response has finished is no longer told).
 
-The artifact plane applies the first rule on its own listener too
-(`ARTIFACT_DISCARD_LIMITS`: 5 s, 1 minute, 64 MB past the refusal). A plane that
-answers early and then closes its request by hand is still covered by the proxy,
-unless its close reaches the hub before its answer does.
+**Whose limits govern.** Behind the hub, the hub's: every client request reaches
+a plane through the proxy, which closes the upstream connection as soon as the
+early answer is relayed, so the plane's own discard ends there and the sender is
+bounded by `EARLY_ANSWER_DISCARD_LIMITS`. The artifact plane's own limits
+(`ARTIFACT_DISCARD_LIMITS`: 5 s, 1 minute, 64 MB past the refusal) apply to a
+sender that reaches its listener directly; there it writes the 413 whole, with
+its length declared, and ends the response when the body is over. Its line
+`artifact upload refused: the connection closed before the body ended` is
+therefore the normal end of every refused upload behind the hub, not a sender
+that went away. A plane that answers early and then closes its request by hand
+is still covered by the proxy, unless its close reaches the hub before its
+answer does.
 
 ## WebSocket upgrades on a served data plane
 

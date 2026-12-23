@@ -1,8 +1,17 @@
 import { randomBytes } from 'node:crypto'
-import { type ClientRequest, createServer, request, type Server } from 'node:http'
+import {
+  type ClientRequest,
+  createServer,
+  type IncomingMessage,
+  request,
+  type Server,
+  type ServerResponse,
+} from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type {
   AddonDataPlane,
+  AddonPeerBytes,
+  PeerBytesOfferRefusalCode,
   AddonDataPlaneServeOptions,
   DataPlaneHandler,
   CapCaller,
@@ -150,6 +159,7 @@ describe('net-files browser byte path', () => {
     reachNodeId = 'hub',
     uploadIdleMs?: number,
     principal: CapCaller | null = ALICE,
+    offerRefusal: PeerBytesOfferRefusalCode | null = null,
   ) => {
     const fake = fakeFiles(bytes, reachNodeId)
     const warnings: { message: string; meta: unknown }[] = []
@@ -159,19 +169,28 @@ describe('net-files browser byte path', () => {
         warnings.push({ message, meta: context?.meta })
       },
     }
+    const peerBytes: AddonPeerBytes =
+      offerRefusal === null
+        ? bytes.peerBytes
+        : {
+            ...bytes.peerBytes,
+            offer: async () => ({ kind: 'refused', code: offerRefusal, detail: 'spec' }),
+          }
     const deps = {
       files: fake.files,
-      peerBytes: bytes.peerBytes,
+      peerBytes,
       ownNodeId: 'hub',
       logger,
       ...(uploadIdleMs === undefined ? {} : { uploadIdleMs }),
     }
-    const { url, server } = await serve(
-      kind === 'download' ? createDownloadHandler(deps) : createUploadHandler(deps),
-      principal,
-    )
+    const handler = kind === 'download' ? createDownloadHandler(deps) : createUploadHandler(deps)
+    const exchanges: { readonly req: IncomingMessage; readonly res: ServerResponse }[] = []
+    const { url, server } = await serve((req, res) => {
+      exchanges.push({ req, res })
+      return handler(req, res)
+    }, principal)
     servers.push(server)
-    return { url, fake, warnings }
+    return { url, fake, warnings, exchanges }
   }
 
   it('a download is the file, as an attachment whose name survives any character', async () => {
@@ -271,6 +290,32 @@ describe('net-files browser byte path', () => {
         }),
       },
     ])
+  })
+
+  it('an upload refused for want of an offer is not reported as torn down when its connection then closes', async () => {
+    const { url, warnings, exchanges } = await mount(
+      'upload',
+      'hub',
+      undefined,
+      ALICE,
+      'offer-exhausted',
+    )
+    const put = await partialPut(url)
+    await until(() => exchanges[0]?.res.writableEnded === true)
+    const exchange = exchanges[0]
+    if (exchange === undefined) throw new Error('no request reached the handler')
+    expect(exchange.res.statusCode).toBe(503)
+    // The upload is answered and its body is not over. A connection that closes before the
+    // answer has left is told to the request as an aborted one: the server destroys it, which
+    // no client can time from outside, so the spec does it. Nothing was torn down.
+    const closed = new Promise<void>((resolve) => exchange.req.once('close', () => resolve()))
+    exchange.req.destroy()
+    await closed
+    expect(exchange.req.complete).toBe(false)
+    expect(warnings).toEqual([
+      { message: 'net-files: upload offer refused', meta: { code: 'offer-exhausted' } },
+    ])
+    put.destroy()
   })
 
   it('an upload that moves no byte for the idle window is torn down and logged', async () => {

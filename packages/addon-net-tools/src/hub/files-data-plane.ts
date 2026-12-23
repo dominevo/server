@@ -498,6 +498,8 @@ export function createUploadHandler(deps: FilesDataPlaneDeps): DataPlaneHandler 
       },
     })
     if (offer.kind !== 'ticket') {
+      // Answered: the connection closing after this is the hub's proxy, not a browser leaving.
+      settled = true
       disarm()
       deps.logger.warn('net-files: upload offer refused', {
         meta: { code: offer.code },
