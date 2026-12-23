@@ -4,7 +4,7 @@
  * through the NEW one: the case no spec saw while the in-memory records were
  * always written with the new schema.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { makeInMemoryRecords } from '../in-memory-records.js'
 import { defineRecordKinds } from '../record-kind.js'
@@ -93,6 +93,29 @@ describe('a record read through a kind that gained defaulted fields', () => {
     expect(later?.data.createdAt).toBeUndefined()
     expect(later?.data.label).toBe('')
     expect(later?.data.enabled).toBe(true)
+  })
+
+  it('a clock that moves while the plan is built does not confirm a clock factory', () => {
+    let now = 1_798_000_000_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      let samples = 0
+      const grown = z.object({
+        name: z.string(),
+        seenAt: z.number().default(() => {
+          // The tick falls between the start of the build and the first sample.
+          if (samples++ === 0) now += 1
+          return now
+        }),
+      })
+      const defaults = new ReadDefaults(grown)
+      const report = { filled: new Set<string>() }
+      expect(defaults.fill({ name: 'n' }, report)).toEqual({ name: 'n' })
+      now += 5
+      expect(defaults.fill({ name: 'n' }, report)).toEqual({ name: 'n' })
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('does not block the event loop to tell a value from a factory', async () => {

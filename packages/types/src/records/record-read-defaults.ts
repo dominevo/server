@@ -135,12 +135,14 @@ function planOf(schema: z.ZodType, depth: number, entries: PendingEntry[]): Read
 export class ReadDefaults {
   private readonly plan: ReadDefaultsPlan
   private pending: PendingEntry[]
-  private readonly builtAt = Date.now()
+  /** Read AFTER the first samples: a later tick than this one is later than every sample. */
+  private readonly builtAt: number
 
   constructor(schema: z.ZodType) {
     const entries: PendingEntry[] = []
     this.plan = planOf(schema, 0, entries)
     this.pending = entries
+    this.builtAt = Date.now()
   }
 
   /** Second sample, on a later clock tick; a default that changed is dropped for good. */
