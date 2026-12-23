@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - People can ask the hub's model from an app (write, rewrite, translate, fill a small form) once an administrator picks a profile for them under AI assistant; an online service needs the administrator's switch and the person's own consent, each person has a rate, a concurrency and a daily bound, and no text is logged or stored
 - Model process output is logged more narrowly: Apple Foundation Models failures by code and size only, and a llama-server started with a verbosity flag has its output withheld because it quotes prompts
 - Apps for people: the permission for an online service now belongs to one destination (profile, provider type, address). A profile pointed at another address is not served until an administrator turns the switch on again; a hub that had it on must turn it on once more.
+- Apps for people: the online-service permission is given only for the address the administrator was shown, covers the profile's extra headers, and is removed (not paused) when the profile points elsewhere, so going back to the old address asks again
 
 ## [0.1.5] - 2026-12-04
 

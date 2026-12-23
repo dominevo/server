@@ -19,7 +19,6 @@ import {
   type AiAssistTranslateInput,
   type AiAssistTranslateResult,
   type CapCaller,
-  type IScopedLogger,
   type LlmErrorCode,
   type LlmGenerateResult,
   type LlmProfile,
@@ -48,7 +47,6 @@ export interface AssistRunDeps extends ServedDeps {
   readonly people: PeopleOps
   readonly bounds: AssistBounds
   readonly usage: Pick<UsageRecorder, 'record'>
-  readonly logger: IScopedLogger
   readonly now?: () => number
   /** Mints the engine's request id and the prompt markers. */
   readonly mintId?: () => string

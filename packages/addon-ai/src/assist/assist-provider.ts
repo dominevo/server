@@ -4,24 +4,16 @@
  * Every method reads its input field by field and never spreads it: a field the contract does
  * not name cannot travel from a caller to the model, a record or a log line through here.
  */
-import {
-  type AiAssistAvailability,
-  type CapCaller,
-  type IAiAssistProvider,
-  type IScopedLogger,
-} from '@dominevo/types'
+import { type AiAssistAvailability, type CapCaller, type IAiAssistProvider } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
 import { bindCloudConsent } from './cloud-consent.js'
 import { mayUse } from './may-use.js'
-import type { AssistPolicyAccess } from './policy-store.js'
 import type { AssistRunner } from './run.js'
 import { resolveServed, type ServedDeps, verdictOf } from './served.js'
 
-export interface AssistProviderDeps extends Omit<ServedDeps, 'policy'> {
-  readonly policy: AssistPolicyAccess
+export interface AssistProviderDeps extends ServedDeps {
   readonly runner: AssistRunner
   readonly usage: PeopleUsageReader
-  readonly logger: IScopedLogger
 }
 
 export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvider {
@@ -57,8 +49,9 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
       return { policy: served.policy, verdict: verdictOf(served) }
     },
     setPolicy: async (policy) => {
-      // The switch is stored as a permission for where the profile goes NOW, or not at all.
-      const stored = await bindCloudConsent(
+      // The switch is stored as a permission for the destination the administrator was shown,
+      // while the profile still goes there, or the save is refused whole.
+      const bound = await bindCloudConsent(
         {
           profileId: policy.profileId,
           allowCloud: policy.allowCloud,
@@ -69,9 +62,17 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
           maxOutputChars: policy.maxOutputChars,
           maxBatch: policy.maxBatch,
         },
+        policy.cloudDestination === null
+          ? null
+          : {
+              providerType: policy.cloudDestination.providerType,
+              address: policy.cloudDestination.address,
+            },
         deps.profiles,
       )
-      await deps.policy.write(stored)
+      if (!bound.ok) return { status: 'refused', reason: 'destination-changed' }
+      await deps.policy.write(bound.stored)
+      return { status: 'saved' }
     },
     getPeopleUsage: (window) =>
       deps.usage.rollupPeople({

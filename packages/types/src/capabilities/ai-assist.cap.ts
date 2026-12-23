@@ -188,10 +188,23 @@ export const AiAssistPolicySchema = z.object({
 })
 export type AiAssistPolicy = z.infer<typeof AiAssistPolicySchema>
 
+/**
+ * Where the chosen profile sends text, as an administrator is shown it. It carries no credentials,
+ * no query and no header: nothing in it is a secret.
+ */
+export const AiAssistDestinationSchema = z.object({
+  providerType: z.string(),
+  /** Scheme, host, port and path the hub dials; `null` = the provider type's own endpoint, which the hub cannot name. */
+  address: z.string().nullable(),
+})
+export type AiAssistDestination = z.infer<typeof AiAssistDestinationSchema>
+
 /** What the policy amounts to right now: where text would go, and why people are not served. */
 export const AiAssistVerdictSchema = z.object({
   /** `null` = no profile to classify. */
   reach: AiAssistReachSchema.nullable(),
+  /** `null` = no profile chosen, or one whose destination the hub cannot name. */
+  destination: AiAssistDestinationSchema.nullable(),
   servedToPeople: z.boolean(),
   blockedBy: z.enum(['no-profile', 'profile-disabled', 'cloud-not-allowed']).nullable(),
 })
@@ -202,6 +215,25 @@ export const AiAssistPolicyViewSchema = z.object({
   verdict: AiAssistVerdictSchema,
 })
 export type AiAssistPolicyView = z.infer<typeof AiAssistPolicyViewSchema>
+
+/**
+ * What an administrator saves: the policy, and the destination they were SHOWN when the online
+ * switch is on (`verdict.destination` of the read the page drew). `null` with the switch off.
+ */
+export const AiAssistPolicyWriteSchema = AiAssistPolicySchema.extend({
+  cloudDestination: AiAssistDestinationSchema.nullable(),
+})
+export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
+
+/**
+ * A save is a value. `destination-changed`: the switch was on for a destination that is not where
+ * the profile sends text now (or for none), and NOTHING was written; read the policy again.
+ */
+export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('saved') }),
+  z.object({ status: z.literal('refused'), reason: z.enum(['destination-changed']) }),
+])
+export type AiAssistPolicyWriteResult = z.infer<typeof AiAssistPolicyWriteResultSchema>
 
 /** One person's use on one day through one app. Counts only: no text is kept anywhere. */
 export const AiAssistPeopleUsageRowSchema = z.object({
@@ -291,8 +323,14 @@ export const aiAssistCapability = {
       kind: 'query',
       auth: 'admin',
     }),
-    /** Replace the policy: the profile people are served with, the online-service switch, the bounds. */
-    setPolicy: method(AiAssistPolicySchema.strict(), z.void(), { kind: 'mutation', auth: 'admin' }),
+    /**
+     * Replace the policy: the profile people are served with, the online-service switch, the bounds.
+     * The switch is accepted only for the destination the administrator was shown.
+     */
+    setPolicy: method(AiAssistPolicyWriteSchema.strict(), AiAssistPolicyWriteResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
     /** Calls and tokens per person, day and app. */
     getPeopleUsage: method(
       z.object({ since: z.number().optional(), until: z.number().optional() }).strict(),

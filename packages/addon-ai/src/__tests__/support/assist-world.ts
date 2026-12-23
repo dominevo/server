@@ -16,7 +16,11 @@ import {
 } from '@dominevo/types'
 import type { AppleNodeView } from '../../apple-profile.js'
 import { createAiAssistProvider } from '../../assist/assist-provider.js'
-import { bindCloudConsent, type StoredAssistPolicy } from '../../assist/cloud-consent.js'
+import {
+  bindCloudConsent,
+  shownDestinationOf,
+  type StoredAssistPolicy,
+} from '../../assist/cloud-consent.js'
 import { AssistBounds } from '../../assist/bounds.js'
 import { AssistPolicyStore } from '../../assist/policy-store.js'
 import { AssistRunner } from '../../assist/run.js'
@@ -82,6 +86,8 @@ export interface AssistWorldOptions {
   readonly failPolicyRead?: () => boolean
   /** Makes the profile store's read fail. */
   readonly failProfileRead?: () => boolean
+  /** Stands between the hub and the profile store's read, to answer something else. */
+  readonly profileRead?: (read: () => Promise<LlmProfile | null>) => Promise<LlmProfile | null>
 }
 
 export interface AssistWorld {
@@ -130,16 +136,19 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   }
   if (options.profile !== null) await store_put(options.profile ?? LOCAL_PROFILE)
   // Saved the way the administrator's save stores it: a permission is bound to its destination.
-  await policy.write(
-    await bindCloudConsent(
-      {
-        ...AI_ASSIST_POLICY_DEFAULTS,
-        profileId: options.profile === null ? null : 'p',
-        ...options.policy,
-      },
-      store,
-    ),
+  const initial = {
+    ...AI_ASSIST_POLICY_DEFAULTS,
+    profileId: options.profile === null ? null : 'p',
+    ...options.policy,
+  }
+  const shown = initial.profileId === null ? null : await store.getById(initial.profileId)
+  const bound = await bindCloudConsent(
+    initial,
+    shown === null ? null : shownDestinationOf(shown),
+    store,
   )
+  if (!bound.ok) throw new Error('the world could not bind its own policy')
+  await policy.write(bound.stored)
 
   // The hub's own callers account through this; a person's run must not.
   const llmUsage: UsageRecorder = {
@@ -155,24 +164,27 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     usage: llmUsage,
     logger,
   })
-  const policyReader = {
+  const policyAccess = {
     read: async (): Promise<StoredAssistPolicy> => {
       if (options.failPolicyRead?.() === true) throw new Error('settings store is closed')
       return policy.read()
     },
+    write: (next: StoredAssistPolicy): Promise<void> => policy.write(next),
   }
   const profiles = {
     getById: async (id: string): Promise<LlmProfile | null> => {
       if (options.failProfileRead?.() === true) throw new Error('settings store is closed')
-      return store.getById(id)
+      const read = (): Promise<LlmProfile | null> => store.getById(id)
+      return options.profileRead === undefined ? read() : options.profileRead(read)
     },
   }
   const reader = options.usageReader?.(usage) ?? usage
 
   const build = (): AssistWorld => {
     const served = {
-      policy: policyReader,
+      policy: policyAccess,
       profiles,
+      logger,
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
     }
     let minted = 0
@@ -181,7 +193,6 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       people,
       bounds: new AssistBounds({ usage: reader, now }),
       usage,
-      logger,
       now,
       mintId: () => {
         minted += 1
@@ -189,12 +200,9 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       },
     })
     const provider = createAiAssistProvider({
-      profiles,
-      ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
-      policy: { read: policyReader.read, write: (next) => policy.write(next) },
+      ...served,
       runner,
       usage: reader,
-      logger,
     })
     return {
       provider,

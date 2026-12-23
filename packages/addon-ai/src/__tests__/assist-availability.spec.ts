@@ -122,24 +122,28 @@ describe('ai-assist policy', () => {
     const local = await makeAssistWorld()
     expect((await local.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-local',
+      destination: { providerType: 'ollama', address: 'http://ollama.lan:11434/v1' },
       servedToPeople: true,
       blockedBy: null,
     })
     const cloud = await makeAssistWorld({ profile: CLOUD_PROFILE })
     expect((await cloud.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-cloud',
+      destination: { providerType: 'openai-compatible', address: 'https://llm.example.com/v1' },
       servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     })
     const off = await makeAssistWorld({ profile: { ...LOCAL_PROFILE, enabled: false } })
     expect((await off.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-local',
+      destination: { providerType: 'ollama', address: 'http://ollama.lan:11434/v1' },
       servedToPeople: false,
       blockedBy: 'profile-disabled',
     })
     const none = await makeAssistWorld({ profile: null })
     expect((await none.provider.getPolicy({})).verdict).toEqual({
       reach: null,
+      destination: null,
       servedToPeople: false,
       blockedBy: 'no-profile',
     })
@@ -147,8 +151,13 @@ describe('ai-assist policy', () => {
 
   it('a saved policy is the one served', async () => {
     const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
-    const { policy } = await w.provider.getPolicy({})
-    await w.provider.setPolicy({ ...policy, allowCloud: true, maxInputChars: 500 })
+    const { policy, verdict } = await w.provider.getPolicy({})
+    await w.provider.setPolicy({
+      ...policy,
+      allowCloud: true,
+      maxInputChars: 500,
+      cloudDestination: verdict.destination,
+    })
     expect(await w.provider.getPolicy({})).toMatchObject({
       policy: { allowCloud: true, maxInputChars: 500, profileId: 'p' },
       verdict: { servedToPeople: true, reach: 'hub-cloud' },

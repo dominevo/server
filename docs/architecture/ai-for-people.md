@@ -83,7 +83,9 @@ served. The sentence under the picker is the verdict of `getPolicy` in words:
 the text stays on the operator's machines, goes to an online service, or why
 nobody is served (the profile is gone, switched off, or online and not allowed).
 For an online profile the sentence sits under the switch and says in both
-positions what ON does: the text leaves the home for an online service.
+positions what ON does, naming the address: the text leaves the home for
+`verdict.destination.address` ("an online service" when the hub has no address
+for the provider type).
 
 The page never classifies a profile itself. Whether a profile is an online
 service is the hub's verdict on the profile it stored, so:
@@ -94,10 +96,15 @@ service is the hub's verdict on the profile it stored, so:
 - a Save that changes the profile writes `allowCloud: false`. Allowing one
   online service is not allowing the next, so an online profile takes two saves:
   the choice, then the switch;
-- the page withdraws nothing on its own. Whether a stored permission still
-  counts is the hub's answer (below): `getPolicy` reports `allowCloud` false
-  when it does not, so the switch reads off with the "not served" line, and
-  nothing is pending until the operator changes something;
+- a Save with the switch on sends `cloudDestination`: the `verdict.destination`
+  of the read the page drew. The hub refuses the save (`destination-changed`,
+  nothing written) when the profile goes elsewhere by then; the page reads the
+  policy again, drops its draft so the switch is off in front of the new
+  address, and says in one line that the model's address has changed;
+- the page withdraws nothing on its own, and there is nothing dormant for it to
+  withdraw: the hub removes a permission whose destination no longer matches
+  (below), so the switch reads off with the "not served" line, and nothing is
+  pending until the operator changes something;
 - the verdict is computed per read and announces nothing, so the page reads
   the policy again whenever the profile list or the provider list it shows
   changes (a profile edited, switched off or deleted, a provider's address
@@ -115,29 +122,42 @@ The administrator's switch is turned on in front of one profile, and where a
 profile sends text is a property of its provider's address, which can be edited
 afterwards. So `setPolicy` stores, next to `allowCloud`, the destination the
 permission was given for (`assist/cloud-consent.ts`): the profile id, the
-provider type and the address the client dials (scheme, host, port and path; no
-credentials, no query, no key, and never in a log line). A provider type with a
-fixed endpoint has no address of its own and is identified by its type.
+provider type, the address the client dials (scheme, host, port and path; no
+credentials, no query, no key) and a SHA-256 digest of the profile's extra
+headers, names and values, because a gateway may choose its upstream by a
+header. No header value is stored, shown or logged, and the address is never in
+a log line. A provider type with a fixed endpoint is bound to that endpoint
+when the catalog names it, else to its type alone.
 
+- **Shown, then allowed.** `getPolicy` answers `verdict.destination`: the
+  provider type and the address (`null` when no profile is chosen or the hub
+  cannot name where it goes). `setPolicy` takes the policy plus
+  `cloudDestination`, the destination the administrator was shown, and answers
+  `{ status: 'saved' }` or `{ status: 'refused', reason: 'destination-changed' }`.
+  With `allowCloud: true` it is refused, and nothing at all is written, when
+  the profile is gone, goes somewhere else by now, or no destination was sent.
+  The headers are not shown, so they are not part of the echo: they are bound
+  as they are at the save.
 - On every read and every run the permission counts only if the profile's
   destination NOW is the stored one. A local profile pointed at an online
-  address, an online profile pointed at another address or moved to another
-  provider type: `cloud-not-allowed`, people are not served, and `getPolicy`
-  answers `allowCloud: false` until an administrator turns the switch on again.
-  Nobody has to press Save for this to hold.
+  address, an online profile pointed at another address, moved to another
+  provider type, or given another header: `cloud-not-allowed`, people are not
+  served, and `getPolicy` answers `allowCloud: false`.
+- **Gone, not dormant.** The read that finds the profile going elsewhere
+  removes the permission from the stored row (`withdrawStaleConsent`), whoever
+  reads: the administrator's page, an app's availability read or a run. Going
+  back to the old address asks again. A permission is work an administrator
+  did, so one reading never destroys it: a read that fails changes nothing, a
+  profile that reads as absent changes nothing, and a profile that reads as
+  going elsewhere must read so twice, against the same permission. Until then
+  the permission is only not in force. A profile moved away and back with no
+  read in between was never seen elsewhere and keeps its permission.
 - Another model at the same address needs no new permission.
-- `setPolicy` stores a permission only for a destination that is an online
-  service and that the hub can name. Sent for a profile that is local, gone, or
-  whose address does not parse, `allowCloud: true` is stored as off. When the
-  profile cannot be read the call fails and nothing is stored: unknown is never
-  "allowed".
+- A destination that is local stores no permission: `allowCloud: true` sent
+  for it is saved as off. When the profile cannot be read the call fails and
+  nothing is stored: unknown is never "allowed".
 - A policy row saved before destinations were stored carries none: its switch
   reads off until it is turned on again.
-- The cap's shapes are unchanged: the destination lives only in the stored row.
-  `setPolicy` binds the permission to the destination at the moment of the
-  save, so a page showing an older verdict could allow an address the operator
-  has not seen; the page re-reads the policy when the profile or provider
-  lists change to keep that window small.
 
 ## Reach
 

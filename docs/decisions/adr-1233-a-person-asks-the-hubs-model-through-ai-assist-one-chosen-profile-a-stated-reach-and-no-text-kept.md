@@ -62,7 +62,14 @@ hub-only singleton with closed inputs, and the hub serves it under these rules:
    profile, the provider type and the address it was given for, and it counts
    only while the profile still goes there. A profile pointed at another
    address is refused until the switch is turned on again; another model at
-   the same address is not a new destination.
+   the same address is not a new destination. The extra headers of the profile
+   are part of the destination, as a digest of their names and values, since a
+   gateway may choose its upstream by one. The yes is given only for what was
+   shown: the read names the destination, the save echoes it, and the hub
+   refuses a save whose echo is not where the profile goes now. A yes whose
+   destination no longer matches is removed, not kept dormant, so going back
+   to the old address asks again; the removal needs two readings that agree,
+   and a failed or empty read of the profile removes nothing.
 4. **Refusal is a value.** `getAvailability` is a baseline read with an empty
    input: it answers `hub-not-permitted` to a person without the `ai.assist`
    feature, before any text exists. The runs sit behind the feature gate

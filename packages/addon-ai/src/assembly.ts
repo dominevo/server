@@ -134,6 +134,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const served = {
     policy: assistPolicy,
     profiles: store,
+    logger: assistLogger,
     ...(appleNodes !== undefined ? { appleNodes } : {}),
   }
   registrations.push({
@@ -141,13 +142,11 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     provider: createAiAssistProvider({
       ...served,
       usage,
-      logger: assistLogger,
       runner: new AssistRunner({
         ...served,
         people,
         usage,
         bounds: new AssistBounds({ usage }),
-        logger: assistLogger,
       }),
     }),
   })

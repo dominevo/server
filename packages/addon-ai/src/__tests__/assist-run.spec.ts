@@ -162,8 +162,12 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
     await w.putProfile(CLOUD_PROFILE)
     // Nobody allowed the new address: not served, whatever the person accepted.
     expect(await w.provider.generate(gen())).toMatchObject({ reason: 'hub-not-configured' })
-    const { policy } = await w.provider.getPolicy({})
-    await w.provider.setPolicy({ ...policy, allowCloud: true })
+    const { policy, verdict } = await w.provider.getPolicy({})
+    await w.provider.setPolicy({
+      ...policy,
+      allowCloud: true,
+      cloudDestination: verdict.destination,
+    })
     // Allowed by the administrator: the person who accepted only a local model is asked again.
     expect(await w.provider.generate(gen())).toEqual({
       status: 'consent-needed',

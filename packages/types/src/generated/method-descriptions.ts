@@ -82,7 +82,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "aiAssist.getAvailability": "What the hub offers this person, read before any text is sent: no input, so none can travel. A person without the feature reads hub-not-permitted here, as a value.",
   "aiAssist.getPeopleUsage": "Calls and tokens per person, day and app.",
   "aiAssist.getPolicy": "The policy and what it amounts to right now.",
-  "aiAssist.setPolicy": "Replace the policy: the profile people are served with, the online-service switch, the bounds.",
+  "aiAssist.setPolicy": "Replace the policy: the profile people are served with, the online-service switch, the bounds. The switch is accepted only for the destination the administrator was shown.",
   "aiAssist.translate": "A batch of texts from one language to another: every text or none.",
   "airQualitySensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "alarmPanel.arm": "Arm the alarm panel in the given mode, with a PIN code when it needs one.",
