@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device page marks the brightness level of a light that is off as inactive, so it is no longer drawn as lit.
 - A light's brightness is drawn as off only when the light's own switch reads off, not when another reading of the device does
 - ai-assist: the policy verdict names the destination (provider type and address); setPolicy takes the destination that was shown and answers saved or refused (destination-changed)
+- ai-assist: a destination carries an opaque fingerprint the save echoes
 
 ### Fixed
 

@@ -6,7 +6,7 @@
  */
 import { type AiAssistAvailability, type CapCaller, type IAiAssistProvider } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
-import { bindCloudConsent } from './cloud-consent.js'
+import { bindCloudConsent, fingerprintSaltOf } from './cloud-consent.js'
 import { mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
 import { resolveServed, type ServedDeps, verdictOf } from './served.js'
@@ -50,29 +50,30 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     },
     setPolicy: async (policy) => {
       // The switch is stored as a permission for the destination the administrator was shown,
-      // while the profile still goes there, or the save is refused whole.
-      const bound = await bindCloudConsent(
-        {
-          profileId: policy.profileId,
-          allowCloud: policy.allowCloud,
-          runsPerMinute: policy.runsPerMinute,
-          concurrentPerPerson: policy.concurrentPerPerson,
-          dailyTokensPerPerson: policy.dailyTokensPerPerson,
-          maxInputChars: policy.maxInputChars,
-          maxOutputChars: policy.maxOutputChars,
-          maxBatch: policy.maxBatch,
-        },
-        policy.cloudDestination === null
-          ? null
-          : {
-              providerType: policy.cloudDestination.providerType,
-              address: policy.cloudDestination.address,
-            },
-        deps.profiles,
-      )
-      if (!bound.ok) return { status: 'refused', reason: 'destination-changed' }
-      await deps.policy.write(bound.stored)
-      return { status: 'saved' }
+      // while everything its fingerprint covers is still the same, or the save is refused whole.
+      const salt = await fingerprintSaltOf(deps.policy)
+      let refused = false
+      // One turn of the store: the profile is read and the row written with nothing in between.
+      await deps.policy.update(async () => {
+        const bound = await bindCloudConsent(
+          {
+            profileId: policy.profileId,
+            allowCloud: policy.allowCloud,
+            runsPerMinute: policy.runsPerMinute,
+            concurrentPerPerson: policy.concurrentPerPerson,
+            dailyTokensPerPerson: policy.dailyTokensPerPerson,
+            maxInputChars: policy.maxInputChars,
+            maxOutputChars: policy.maxOutputChars,
+            maxBatch: policy.maxBatch,
+          },
+          policy.cloudDestination === null ? null : policy.cloudDestination.fingerprint,
+          deps.profiles,
+          salt,
+        )
+        refused = !bound.ok
+        return bound.ok ? bound.stored : null
+      })
+      return refused ? { status: 'refused', reason: 'destination-changed' } : { status: 'saved' }
     },
     getPeopleUsage: (window) =>
       deps.usage.rollupPeople({

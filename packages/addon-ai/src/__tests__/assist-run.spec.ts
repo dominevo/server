@@ -644,6 +644,46 @@ describe('ai-assist generate: a value of a shape', () => {
     expect((await usageRows(w))[0]).toMatchObject({ ok: false, userId: 'alice' })
   })
 
+  it('the repair call is a second sending: an online permission withdrawn since the first call ends the run, and nothing more is sent', async () => {
+    // The administrator turns the switch off while the first answer is on its way back.
+    let withdraw: () => Promise<unknown> = async () => undefined
+    const w = await makeAssistWorld({
+      profile: CLOUD_PROFILE,
+      policy: { allowCloud: true },
+      script: async () => {
+        await withdraw()
+        return okAnswer('{"title":"Hi","score":85}')
+      },
+    })
+    const { policy } = await w.provider.getPolicy({})
+    withdraw = () => w.provider.setPolicy({ ...policy, allowCloud: false, cloudDestination: null })
+    expect(await w.provider.generate(gen({ schema: SCHEMA, acceptedReach: 'hub-cloud' }))).toEqual({
+      status: 'unavailable',
+      reason: 'hub-not-configured',
+    })
+    expect(w.calls).toHaveLength(1)
+    // The first call left the hub: it is accounted for, as a run that gave no result.
+    expect((await usageRows(w))[0]).toMatchObject({ ok: false, userId: 'alice' })
+    expect(JSON.stringify(w.logs)).toContain('ai-assist repair call not sent')
+  })
+
+  it('the repair call goes where the profile points now, when that is still allowed', async () => {
+    let move: () => Promise<unknown> = async () => undefined
+    const w = await makeAssistWorld({
+      script: async (_request, index) => {
+        if (index === 0) await move()
+        return okAnswer('{"title":"Hi","score":85}')
+      },
+    })
+    move = () => w.putProfile(CLOUD_PROFILE)
+    // A local profile became an online one nobody allowed: the repair is not sent there.
+    expect(await w.provider.generate(gen({ schema: SCHEMA }))).toEqual({
+      status: 'unavailable',
+      reason: 'hub-not-configured',
+    })
+    expect(w.calls).toHaveLength(1)
+  })
+
   it('prose instead of an object is repaired like any other misfit', async () => {
     const w = await makeAssistWorld({ script: () => okAnswer('I would rather not.') })
     expect(await w.provider.generate(gen({ schema: SCHEMA }))).toEqual({ status: 'invalid-output' })

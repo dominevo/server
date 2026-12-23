@@ -48,7 +48,11 @@ describe('ai-assist getAvailability', () => {
   it('a hub that was never configured serves the defaults: nothing', async () => {
     const w = await makeAssistWorld({ profile: null })
     await w.world.records.kind(aiRecordKinds['assist-policy']).delete('policy')
-    expect(await w.policy.read()).toEqual({ ...AI_ASSIST_POLICY_DEFAULTS, cloudConsent: null })
+    expect(await w.policy.read()).toEqual({
+      ...AI_ASSIST_POLICY_DEFAULTS,
+      cloudConsent: null,
+      fingerprintSalt: null,
+    })
     expect(await w.provider.getAvailability({ caller: ALICE })).toMatchObject({
       reason: 'hub-not-configured',
     })
@@ -122,21 +126,33 @@ describe('ai-assist policy', () => {
     const local = await makeAssistWorld()
     expect((await local.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-local',
-      destination: { providerType: 'ollama', address: 'http://ollama.lan:11434/v1' },
+      destination: {
+        providerType: 'ollama',
+        address: 'http://ollama.lan:11434/v1',
+        fingerprint: expect.any(String),
+      },
       servedToPeople: true,
       blockedBy: null,
     })
     const cloud = await makeAssistWorld({ profile: CLOUD_PROFILE })
     expect((await cloud.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-cloud',
-      destination: { providerType: 'openai-compatible', address: 'https://llm.example.com/v1' },
+      destination: {
+        providerType: 'openai-compatible',
+        address: 'https://llm.example.com/v1',
+        fingerprint: expect.any(String),
+      },
       servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     })
     const off = await makeAssistWorld({ profile: { ...LOCAL_PROFILE, enabled: false } })
     expect((await off.provider.getPolicy({})).verdict).toEqual({
       reach: 'hub-local',
-      destination: { providerType: 'ollama', address: 'http://ollama.lan:11434/v1' },
+      destination: {
+        providerType: 'ollama',
+        address: 'http://ollama.lan:11434/v1',
+        fingerprint: expect.any(String),
+      },
       servedToPeople: false,
       blockedBy: 'profile-disabled',
     })

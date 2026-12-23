@@ -9,15 +9,20 @@
  *
  * A permission is given only for the destination the administrator was SHOWN (the read's
  * `verdict.destination`, echoed by the save), and one whose destination no longer matches is
- * withdrawn from the store, not kept dormant: going back to the old address asks again.
+ * withdrawn from the store once two readings agree on it, not kept dormant: going back to the
+ * old address asks again. Until the second reading it is only not in force.
  *
- * The destination holds no secret: the address is kept without credentials, query or fragment,
- * the extra headers (a gateway may choose its upstream by one) are kept as a digest of their names
- * and values, and none of it is written to a log.
+ * A destination is compared by its FINGERPRINT (`fingerprintOf`, the one place it is computed):
+ * a keyed digest over the profile, the provider type, the address and the extra headers (a
+ * gateway may choose its upstream by one). The key is a random salt this hub keeps in the policy
+ * row and never sends, so nobody who is shown a fingerprint can test a guess of a header value
+ * against it. The address is kept without credentials, query or fragment, and neither it nor the
+ * fingerprint is written to a log.
  */
-import { createHash } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import {
   type AiAssistDestination,
+  AiAssistDestinationSchema,
   type AiAssistPolicy,
   AiAssistPolicySchema,
   type IScopedLogger,
@@ -30,22 +35,29 @@ import { explicitBaseUrl, extraHeadersOf, httpConnectionOf } from '../kinds/http
 import type { AssistPolicyAccess } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
 
-export const CloudDestinationSchema = z.object({
-  profileId: z.string(),
-  providerType: z.string(),
-  /** Where the client knocks; `null` = the provider type's own endpoint, when the hub cannot name it. */
-  address: z.string().nullable(),
-  /** SHA-256 of the extra headers' names and values; `null` = the profile sends none. */
-  headersDigest: z.string().nullable().default(null),
-})
-export type CloudDestination = z.infer<typeof CloudDestinationSchema>
-
 /** The policy as the hub keeps it: what the administrator saved, plus what the switch allowed. */
 export const StoredAssistPolicySchema = AiAssistPolicySchema.extend({
   /** `null` = no online destination is allowed, whatever `allowCloud` says. */
-  cloudConsent: CloudDestinationSchema.nullable().default(null),
+  cloudConsent: AiAssistDestinationSchema.nullable().default(null),
+  /** The key of this hub's fingerprints; `null` = none minted yet (a row older than them). */
+  fingerprintSalt: z.string().min(1).nullable().default(null),
 })
 export type StoredAssistPolicy = z.infer<typeof StoredAssistPolicySchema>
+
+/** The key of this hub's fingerprints, minted and stored the first time it is asked for. */
+export async function fingerprintSaltOf(policy: AssistPolicyAccess): Promise<string> {
+  const existing = (await policy.read()).fingerprintSalt
+  if (existing !== null) return existing
+  const minted = randomBytes(32).toString('base64url')
+  // Whoever gets its turn first mints; everyone after it reads that one.
+  const written = await policy.update(async (current) =>
+    current.fingerprintSalt === null ? { ...current, fingerprintSalt: minted } : null,
+  )
+  const stored = written?.fingerprintSalt ?? (await policy.read()).fingerprintSalt
+  // A salt that is not in the row would bind permissions nothing could check again.
+  if (stored === null) throw new Error('the fingerprint salt was not stored')
+  return stored
+}
 
 /** Scheme, host, port and path of an address, as the client dials it; `null` = it does not parse. */
 function addressOf(baseUrl: string): string | null {
@@ -62,23 +74,32 @@ function addressOf(baseUrl: string): string | null {
   return `${url.protocol}//${url.host.toLowerCase()}${path}`
 }
 
-/** The extra headers as one digest, whatever order they were written in; `null` = none. */
-function headersDigestOf(profile: LlmProfile): string | null {
-  const headers = extraHeadersOf(httpConnectionOf(profile))
-  if (headers === undefined) return null
-  const sorted = Object.entries(headers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  return createHash('sha256').update(JSON.stringify(sorted)).digest('hex')
+/**
+ * Everything a permission is bound to, as one opaque value: the profile, its provider type, the
+ * address and the extra headers (whatever order they were written in). Keyed by the hub's salt.
+ */
+function fingerprintOf(
+  salt: string,
+  profile: LlmProfile,
+  providerType: string,
+  address: string | null,
+): string {
+  const headers = Object.entries(extraHeadersOf(httpConnectionOf(profile)) ?? {}).sort(
+    ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+  )
+  return createHmac('sha256', salt)
+    .update(JSON.stringify([profile.id, providerType, address, headers]))
+    .digest('hex')
 }
 
 /** Where a profile sends text; `null` = the hub cannot tell, and nothing is allowed for it. */
-export function destinationOf(profile: LlmProfile): CloudDestination | null {
+export function destinationOf(profile: LlmProfile, salt: string): AiAssistDestination | null {
   const spec = providerTypeOf(profile.providerType ?? '')
   if (spec === null || spec.kind !== profile.kind) return null
-  const of = (address: string | null): CloudDestination => ({
-    profileId: profile.id,
+  const of = (address: string | null): AiAssistDestination => ({
     providerType: spec.type,
     address,
-    headersDigest: headersDigestOf(profile),
+    fingerprint: fingerprintOf(salt, profile, spec.type, address),
   })
   if (spec.wire === 'node') {
     const nodeId = appleNodeIdOf(profile)
@@ -94,41 +115,34 @@ export function destinationOf(profile: LlmProfile): CloudDestination | null {
   return address === null ? null : of(address)
 }
 
-function sameDestination(a: CloudDestination, b: CloudDestination): boolean {
-  return (
-    a.profileId === b.profileId &&
-    a.providerType === b.providerType &&
-    a.address === b.address &&
-    a.headersDigest === b.headersDigest
-  )
-}
-
-/** The part of a destination an administrator is shown. */
-function shown(destination: CloudDestination): AiAssistDestination {
-  return { providerType: destination.providerType, address: destination.address }
-}
-
 /** What an administrator is shown for a profile; `null` = no profile, or nowhere the hub can name. */
-export function shownDestinationOf(profile: LlmProfile | null): AiAssistDestination | null {
-  const destination = profile === null ? null : destinationOf(profile)
-  return destination === null ? null : shown(destination)
+export function shownDestinationOf(
+  profile: LlmProfile | null,
+  salt: string,
+): AiAssistDestination | null {
+  return profile === null ? null : destinationOf(profile, salt)
 }
 
 /** Whether the stored permission is for where `profile` goes NOW. */
-export function cloudAllowedFor(stored: StoredAssistPolicy, profile: LlmProfile | null): boolean {
+export function cloudAllowedFor(
+  stored: StoredAssistPolicy,
+  profile: LlmProfile | null,
+  salt: string,
+): boolean {
   if (!stored.allowCloud || stored.cloudConsent === null || profile === null) return false
-  const now = destinationOf(profile)
-  return now !== null && sameDestination(stored.cloudConsent, now)
+  const now = destinationOf(profile, salt)
+  return now !== null && now.fingerprint === stored.cloudConsent.fingerprint
 }
 
 /** The policy an administrator reads: the switch is on only while its permission is in force. */
 export function policyInForce(
   stored: StoredAssistPolicy,
   profile: LlmProfile | null,
+  salt: string,
 ): AiAssistPolicy {
   return {
     profileId: stored.profileId,
-    allowCloud: cloudAllowedFor(stored, profile),
+    allowCloud: cloudAllowedFor(stored, profile, salt),
     runsPerMinute: stored.runsPerMinute,
     concurrentPerPerson: stored.concurrentPerPerson,
     dailyTokensPerPerson: stored.dailyTokensPerPerson,
@@ -149,30 +163,31 @@ export type BoundPolicy =
 
 /**
  * What to store for a policy an administrator saved, or a refusal. The switch is a permission
- * only for the destination the administrator was shown (`shownTo`): when the profile is gone, or
- * goes somewhere else by now, or nothing was shown, the save is refused whole. A shown
- * destination that is local stores no permission, so the switch reads off again. Throws when the
- * profile cannot be read: nothing is stored then.
+ * only for the destination the administrator was shown (`shownFingerprint`): when the profile is
+ * gone, or anything the fingerprint covers differs by now, or nothing was shown, the save is
+ * refused whole. A shown destination that is local stores no permission, so the switch reads off
+ * again. Throws when the profile cannot be read: nothing is stored then.
  */
 export async function bindCloudConsent(
   policy: AiAssistPolicy,
-  shownTo: AiAssistDestination | null,
+  shownFingerprint: string | null,
   profiles: ProfileById,
+  salt: string,
 ): Promise<BoundPolicy> {
   const none: BoundPolicy = {
     ok: true,
-    stored: { ...policy, allowCloud: false, cloudConsent: null },
+    stored: { ...policy, allowCloud: false, cloudConsent: null, fingerprintSalt: salt },
   }
   if (!policy.allowCloud || policy.profileId === null) return none
   const profile = await profiles.getById(policy.profileId)
-  const destination = profile === null ? null : destinationOf(profile)
-  if (profile === null || destination === null || shownTo === null) return { ok: false }
-  const now = shown(destination)
-  if (now.providerType !== shownTo.providerType || now.address !== shownTo.address) {
-    return { ok: false }
-  }
+  const destination = profile === null ? null : destinationOf(profile, salt)
+  if (profile === null || destination === null || shownFingerprint === null) return { ok: false }
+  if (destination.fingerprint !== shownFingerprint) return { ok: false }
   if (reachOfProfile(profile) !== 'hub-cloud') return none
-  return { ok: true, stored: { ...policy, allowCloud: true, cloudConsent: destination } }
+  return {
+    ok: true,
+    stored: { ...policy, allowCloud: true, cloudConsent: destination, fingerprintSalt: salt },
+  }
 }
 
 export interface StaleConsentDeps {
@@ -182,15 +197,19 @@ export interface StaleConsentDeps {
 }
 
 /** Whether `profile`, read and present, goes somewhere the stored permission was not given for. */
-function goesElsewhere(stored: StoredAssistPolicy, profile: LlmProfile | null): boolean {
+function goesElsewhere(
+  stored: StoredAssistPolicy,
+  profile: LlmProfile | null,
+  salt: string,
+): boolean {
   if (stored.cloudConsent === null || profile === null) return false
-  const now = destinationOf(profile)
-  return now === null || !sameDestination(stored.cloudConsent, now)
+  const now = destinationOf(profile, salt)
+  return now === null || now.fingerprint !== stored.cloudConsent.fingerprint
 }
 
 function sameConsent(a: StoredAssistPolicy, b: StoredAssistPolicy): boolean {
   if (a.cloudConsent === null || b.cloudConsent === null) return false
-  return a.profileId === b.profileId && sameDestination(a.cloudConsent, b.cloudConsent)
+  return a.profileId === b.profileId && a.cloudConsent.fingerprint === b.cloudConsent.fingerprint
 }
 
 /**
@@ -199,28 +218,39 @@ function sameConsent(a: StoredAssistPolicy, b: StoredAssistPolicy): boolean {
  * read that fails throws before this, a profile that reads as absent withdraws nothing, and a
  * profile that reads as going elsewhere must read so TWICE, against the same permission. Until
  * then the permission is only not in force (`cloudAllowedFor`).
+ *
+ * The second reading and the write are one turn of the policy store (`update`): a save that
+ * answered `saved` is either seen here whole or lands after this, never overwritten by it.
  */
 export async function withdrawStaleConsent(
   deps: StaleConsentDeps,
   stored: StoredAssistPolicy,
   profile: LlmProfile | null,
+  salt: string,
 ): Promise<StoredAssistPolicy> {
-  if (!goesElsewhere(stored, profile)) return stored
-  const again = await deps.policy.read()
-  if (!sameConsent(stored, again) || again.profileId === null) return stored
-  if (!goesElsewhere(again, await deps.profiles.getById(again.profileId))) return stored
-  const withdrawn: StoredAssistPolicy = { ...again, allowCloud: false, cloudConsent: null }
+  if (!goesElsewhere(stored, profile, salt)) return stored
+  let confirmed = false
+  let withdrawn: StoredAssistPolicy | null
   try {
-    await deps.policy.write(withdrawn)
+    withdrawn = await deps.policy.update(async (current) => {
+      if (!sameConsent(stored, current) || current.profileId === null) return null
+      const again = await deps.profiles.getById(current.profileId)
+      if (!goesElsewhere(current, again, salt)) return null
+      confirmed = true
+      return { ...current, allowCloud: false, cloudConsent: null }
+    })
   } catch (err) {
-    // Not in force either way; the next read tries again.
+    // A reading that failed is unknown, and says so to the caller; a write that failed leaves the
+    // permission not in force either way, and the next read tries again.
+    if (!confirmed) throw err
     deps.logger.warn('ai-assist online permission could not be withdrawn', {
       meta: { error: err instanceof Error ? err.name : 'unknown' },
     })
     return stored
   }
+  if (withdrawn === null) return stored
   deps.logger.info('ai-assist online permission withdrawn: the profile sends text elsewhere now', {
-    meta: { profileId: again.profileId },
+    meta: { profileId: withdrawn.profileId ?? '' },
   })
   return withdrawn
 }

@@ -85,7 +85,10 @@ nobody is served (the profile is gone, switched off, or online and not allowed).
 For an online profile the sentence sits under the switch and says in both
 positions what ON does, naming the address: the text leaves the home for
 `verdict.destination.address` ("an online service" when the hub has no address
-for the provider type).
+for the provider type). An online profile with no `verdict.destination` at all
+has an address the hub cannot read (a base URL with no scheme, say): the switch
+cannot be turned on, only off, and the one line says the address cannot be read
+and must be corrected in the model's settings.
 
 The page never classifies a profile itself. Whether a profile is an online
 service is the hub's verdict on the profile it stored, so:
@@ -98,9 +101,11 @@ service is the hub's verdict on the profile it stored, so:
   the choice, then the switch;
 - a Save with the switch on sends `cloudDestination`: the `verdict.destination`
   of the read the page drew. The hub refuses the save (`destination-changed`,
-  nothing written) when the profile goes elsewhere by then; the page reads the
-  policy again, drops its draft so the switch is off in front of the new
-  address, and says in one line that the model's address has changed;
+  nothing written) when the destination's fingerprint is not the profile's by
+  then; the page reads the policy again, drops its draft so the switch is off
+  in front of the new address, and says in one line that the model's address
+  has changed (never when the new read shows an address that cannot be read:
+  that state has its own line). The fingerprint is echoed, never drawn;
 - the page withdraws nothing on its own, and there is nothing dormant for it to
   withdraw: the hub removes a permission whose destination no longer matches
   (below), so the switch reads off with the "not served" line, and nothing is
@@ -121,23 +126,34 @@ service is the hub's verdict on the profile it stored, so:
 The administrator's switch is turned on in front of one profile, and where a
 profile sends text is a property of its provider's address, which can be edited
 afterwards. So `setPolicy` stores, next to `allowCloud`, the destination the
-permission was given for (`assist/cloud-consent.ts`): the profile id, the
-provider type, the address the client dials (scheme, host, port and path; no
-credentials, no query, no key) and a SHA-256 digest of the profile's extra
-headers, names and values, because a gateway may choose its upstream by a
-header. No header value is stored, shown or logged, and the address is never in
-a log line. A provider type with a fixed endpoint is bound to that endpoint
+permission was given for (`assist/cloud-consent.ts`): the provider type, the
+address the client dials (scheme, host, port and path; no credentials, no
+query, no key) and a **fingerprint**. The fingerprint is what is compared, and
+it is computed in one function (`fingerprintOf`): an HMAC-SHA-256 over the
+profile id, the provider type, the address and the profile's extra headers,
+names and values in any order, because a gateway may choose its upstream by a
+header. Its key is a random salt the hub mints once and keeps in the policy row
+(`fingerprintSalt`); the salt is never sent, so someone shown a fingerprint
+cannot test a guess of a header value against it. No header value is stored in
+the policy row, shown or logged, and neither the address nor the fingerprint is
+in a log line. A provider type with a fixed endpoint is bound to that endpoint
 when the catalog names it, else to its type alone.
 
 - **Shown, then allowed.** `getPolicy` answers `verdict.destination`: the
-  provider type and the address (`null` when no profile is chosen or the hub
-  cannot name where it goes). `setPolicy` takes the policy plus
-  `cloudDestination`, the destination the administrator was shown, and answers
-  `{ status: 'saved' }` or `{ status: 'refused', reason: 'destination-changed' }`.
-  With `allowCloud: true` it is refused, and nothing at all is written, when
-  the profile is gone, goes somewhere else by now, or no destination was sent.
-  The headers are not shown, so they are not part of the echo: they are bound
-  as they are at the save.
+  provider type, the address and the fingerprint (`null` when no profile is
+  chosen or the hub cannot name where it goes). `setPolicy` takes the policy
+  plus `cloudDestination`, the destination the administrator was shown, and
+  answers `{ status: 'saved' }` or
+  `{ status: 'refused', reason: 'destination-changed' }`. The hub compares the
+  echoed fingerprint with the profile's fingerprint now, and nothing else of
+  the echo. With `allowCloud: true` it is refused, and nothing at all is
+  written, when the profile is gone, anything the fingerprint covers differs by
+  now (the headers included: one administrator reads, another changes a header,
+  the first saves, refused), or no destination was sent.
+- **One writer at a time.** The policy row is written only through the store's
+  `update`, which runs one change at a time and hands each the row as it stands
+  at its turn. A save and a withdrawal therefore never overwrite each other: a
+  `setPolicy` that answered `saved` is in the row.
 - On every read and every run the permission counts only if the profile's
   destination NOW is the stored one. A local profile pointed at an online
   address, an online profile pointed at another address, moved to another
@@ -158,6 +174,12 @@ when the catalog names it, else to its type alone.
   nothing is stored: unknown is never "allowed".
 - A policy row saved before destinations were stored carries none: its switch
   reads off until it is turned on again.
+- A run that asks the model a second time (the repair of a structured answer)
+  reads what is served again before sending: when the permission was withdrawn
+  or the profile changed since the gates it ends `unavailable`, and when the
+  reach is no longer one the person accepted it ends `consent-needed`. Nothing
+  more is sent, the first call stays accounted, and the log says
+  `ai-assist repair call not sent`.
 
 ## Reach
 

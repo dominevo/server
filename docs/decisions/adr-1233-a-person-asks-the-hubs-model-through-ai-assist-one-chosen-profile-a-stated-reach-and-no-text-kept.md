@@ -63,10 +63,12 @@ hub-only singleton with closed inputs, and the hub serves it under these rules:
    only while the profile still goes there. A profile pointed at another
    address is refused until the switch is turned on again; another model at
    the same address is not a new destination. The extra headers of the profile
-   are part of the destination, as a digest of their names and values, since a
-   gateway may choose its upstream by one. The yes is given only for what was
-   shown: the read names the destination, the save echoes it, and the hub
-   refuses a save whose echo is not where the profile goes now. A yes whose
+   are part of the destination, since a gateway may choose its upstream by
+   one: profile, provider type, address and headers are compared as one
+   fingerprint, a digest keyed by a salt the hub keeps and never sends, so a
+   header value cannot be guessed from it. The yes is given only for what was
+   shown: the read names the destination with its fingerprint, the save echoes
+   it, and the hub refuses a save whose fingerprint is not the profile's now. A yes whose
    destination no longer matches is removed, not kept dormant, so going back
    to the old address asks again; the removal needs two readings that agree,
    and a failed or empty read of the profile removes nothing.

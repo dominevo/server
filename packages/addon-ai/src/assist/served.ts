@@ -19,6 +19,7 @@ import type { AppleNodeView } from '../apple-profile.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
 import {
   cloudAllowedFor,
+  fingerprintSaltOf,
   policyInForce,
   shownDestinationOf,
   withdrawStaleConsent,
@@ -27,7 +28,7 @@ import type { AssistPolicyAccess } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
 
 export interface ServedDeps {
-  /** Written only to withdraw an online permission whose destination no longer matches. */
+  /** Written to withdraw an online permission whose destination no longer matches, and to mint the fingerprint salt. */
   readonly policy: AssistPolicyAccess
   readonly profiles: { getById(id: string): Promise<LlmProfile | null> }
   readonly logger: IScopedLogger
@@ -82,11 +83,12 @@ function modelFacts(
  * somewhere else is withdrawn here, by whoever reads first: an administrator, an app or a run.
  */
 export async function resolveServed(deps: ServedDeps): Promise<Served> {
+  const salt = await fingerprintSaltOf(deps.policy)
   const read = await deps.policy.read()
   const profile = read.profileId === null ? null : await deps.profiles.getById(read.profileId)
-  const stored = await withdrawStaleConsent(deps, read, profile)
-  const policy = policyInForce(stored, profile)
-  const destination = shownDestinationOf(profile)
+  const stored = await withdrawStaleConsent(deps, read, profile, salt)
+  const policy = policyInForce(stored, profile, salt)
+  const destination = shownDestinationOf(profile, salt)
   if (profile === null) {
     return { ok: false, policy, reach: null, destination, blockedBy: 'no-profile' }
   }
@@ -94,7 +96,7 @@ export async function resolveServed(deps: ServedDeps): Promise<Served> {
   if (!profile.enabled) {
     return { ok: false, policy, reach, destination, blockedBy: 'profile-disabled' }
   }
-  if (reach === 'hub-cloud' && !cloudAllowedFor(stored, profile)) {
+  if (reach === 'hub-cloud' && !cloudAllowedFor(stored, profile, salt)) {
     return { ok: false, policy, reach, destination, blockedBy: 'cloud-not-allowed' }
   }
   const facts = modelFacts(profile, deps.appleNodes)

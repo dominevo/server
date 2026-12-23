@@ -196,6 +196,12 @@ export const AiAssistDestinationSchema = z.object({
   providerType: z.string(),
   /** Scheme, host, port and path the hub dials; `null` = the provider type's own endpoint, which the hub cannot name. */
   address: z.string().nullable(),
+  /**
+   * Everything the online permission is bound to (the profile, the provider type, the address,
+   * the extra headers) as one opaque value the hub computes under a key it never sends. A save
+   * echoes it and the hub compares it; it is not for display and never for a log.
+   */
+  fingerprint: z.string().min(1),
 })
 export type AiAssistDestination = z.infer<typeof AiAssistDestinationSchema>
 
@@ -226,8 +232,9 @@ export const AiAssistPolicyWriteSchema = AiAssistPolicySchema.extend({
 export type AiAssistPolicyWrite = z.infer<typeof AiAssistPolicyWriteSchema>
 
 /**
- * A save is a value. `destination-changed`: the switch was on for a destination that is not where
- * the profile sends text now (or for none), and NOTHING was written; read the policy again.
+ * A save is a value. `destination-changed`: the switch was on for a destination whose fingerprint
+ * is not the profile's now (its address, provider type or extra headers moved), or for none, and
+ * NOTHING was written; read the policy again.
  */
 export const AiAssistPolicyWriteResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('saved') }),

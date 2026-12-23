@@ -4,7 +4,9 @@
  * profile to an address nobody allowed.
  */
 import type { AiAssistPolicyWriteResult, LlmProfile } from '@dominevo/types'
+import { createHash, createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { StoredAssistPolicySchema } from '../assist/cloud-consent.js'
 import { aiRecordKinds } from '../record-kinds.js'
 import {
   ALICE,
@@ -192,6 +194,7 @@ describe('the administrator allows only the destination the read showed', () => 
     expect(view.verdict.destination).toEqual({
       providerType: 'openai-compatible',
       address: 'https://llm.example.com:8443/v1',
+      fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
     })
     expect(JSON.stringify(view)).not.toMatch(/SECRET|X-Upstream|frag/)
   })
@@ -206,6 +209,7 @@ describe('the administrator allows only the destination the read showed', () => 
     expect((await w.provider.getPolicy({})).verdict.destination).toEqual({
       providerType: 'anthropic',
       address: 'https://api.anthropic.com/v1',
+      fingerprint: expect.any(String),
     })
   })
 
@@ -397,13 +401,146 @@ describe('the extra headers of a profile are part of where it sends text', () =>
     }
   })
 
-  it('what is stored for the headers is a digest, never a value', async () => {
+  it('what is stored for the headers is a keyed fingerprint, never a value', async () => {
     const w = await makeAssistWorld({ profile: ROUTED })
     await allow(w)
     const row = JSON.stringify(await storedRow(w))
     expect(row).not.toMatch(/HEADERSECRET|X-Upstream|X-Team|home/)
     expect(await storedRow(w)).toMatchObject({
-      cloudConsent: { headersDigest: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      cloudConsent: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) },
     })
+  })
+})
+
+describe('the save is compared by a fingerprint of everything the permission is bound to', () => {
+  const ROUTED = {
+    ...CLOUD_PROFILE,
+    extraHeaders: [{ name: 'X-Upstream', value: 'HEADERSECRET-A' }],
+  }
+  const fingerprintOf = async (w: AssistWorld): Promise<string | undefined> =>
+    (await w.provider.getPolicy({})).verdict.destination?.fingerprint
+
+  it('one administrator reads, another changes a header, the first saves: refused, nothing written', async () => {
+    const w = await makeAssistWorld({ profile: ROUTED, policy: { maxBatch: 7 } })
+    // Administrator A draws the card.
+    const a = await w.provider.getPolicy({})
+    const before = await storedRow(w)
+    // Administrator B points the gateway at another upstream: same address, same provider type.
+    await w.putProfile({
+      ...ROUTED,
+      extraHeaders: [{ name: 'X-Upstream', value: 'HEADERSECRET-B' }],
+    })
+    expect(
+      await w.provider.setPolicy({
+        ...a.policy,
+        maxBatch: 9,
+        allowCloud: true,
+        cloudDestination: a.verdict.destination,
+      }),
+    ).toEqual(DESTINATION_CHANGED)
+    expect(await storedRow(w)).toEqual(before)
+    await expectNotInForce(w)
+    // What A is shown after the refusal has another fingerprint, and that one saves.
+    expect(await fingerprintOf(w)).not.toBe(a.verdict.destination?.fingerprint)
+    expect(await allow(w)).toEqual(SAVED)
+  })
+
+  it('an echo that names the right address under a made-up fingerprint is refused', async () => {
+    const w = await makeAssistWorld({ profile: ROUTED })
+    const { policy, verdict } = await w.provider.getPolicy({})
+    expect(
+      await w.provider.setPolicy({
+        ...policy,
+        allowCloud: true,
+        cloudDestination: {
+          providerType: 'openai-compatible',
+          address: 'https://llm.example.com/v1',
+          fingerprint: '0'.repeat(64),
+        },
+      }),
+    ).toEqual(DESTINATION_CHANGED)
+    expect(verdict.destination?.address).toBe('https://llm.example.com/v1')
+  })
+
+  it('is the same on every read and after a restart, and another one per profile, address and header', async () => {
+    const w = await makeAssistWorld({ profile: ROUTED })
+    const first = await fingerprintOf(w)
+    expect(await fingerprintOf(w)).toBe(first)
+    expect(await fingerprintOf(w.restart())).toBe(first)
+    await w.putProfile({ ...ROUTED, baseUrl: OTHER_CLOUD.baseUrl })
+    const moved = await fingerprintOf(w)
+    expect(moved).not.toBe(first)
+    await w.putProfile({ ...ROUTED, extraHeaders: [{ name: 'X-Upstream', value: 'other' }] })
+    expect([first, moved]).not.toContain(await fingerprintOf(w))
+    await w.putProfile(ROUTED)
+    expect(await fingerprintOf(w)).toBe(first)
+  })
+
+  it('is keyed by a salt this hub keeps: no bare hash of the headers, and another hub answers another value', async () => {
+    const w = await makeAssistWorld({ profile: ROUTED })
+    const other = await makeAssistWorld({ profile: ROUTED })
+    const fingerprint = await fingerprintOf(w)
+    // Same profile, same headers, another hub: a guess cannot be tested without the salt.
+    expect(await fingerprintOf(other)).not.toBe(fingerprint)
+    const canonical = JSON.stringify([
+      'p',
+      'openai-compatible',
+      'https://llm.example.com/v1',
+      [['X-Upstream', 'HEADERSECRET-A']],
+    ])
+    expect(createHash('sha256').update(canonical).digest('hex')).not.toBe(fingerprint)
+    // The salt is the hub's: in its row, never in what it answers or logs.
+    const row = StoredAssistPolicySchema.parse(await storedRow(w))
+    expect(row.fingerprintSalt).toMatch(/^[\w-]{43}$/)
+    expect(
+      createHmac('sha256', row.fingerprintSalt ?? '')
+        .update(canonical)
+        .digest('hex'),
+    ).toBe(fingerprint)
+    await allow(w)
+    const said = JSON.stringify([await w.provider.getPolicy({}), w.logs])
+    expect(said).not.toContain(row.fingerprintSalt)
+    expect(JSON.stringify(w.logs)).not.toContain(fingerprint)
+  })
+})
+
+describe('a save that answered saved is never lost to a withdrawal', () => {
+  it('a withdrawal in progress does not write over a save that lands meanwhile', async () => {
+    // Profile reads since the pass under test began; `null` = not counting.
+    let reads: number | null = null
+    let saved: Promise<AiAssistPolicyWriteResult> | null = null
+    let save: () => Promise<AiAssistPolicyWriteResult> = async () => SAVED
+    const w = await makeAssistWorld({
+      profile: CLOUD_PROFILE,
+      profileRead: async (read) => {
+        const profile = await read()
+        if (reads === null) return profile
+        reads += 1
+        // The second read of the pass is the one that confirms the withdrawal.
+        if (reads === 2) {
+          saved = save()
+          // Long enough for a save nothing holds back to finish.
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        return profile
+      },
+    })
+    await allow(w)
+    const { policy } = await w.provider.getPolicy({})
+    save = () =>
+      w.provider.setPolicy({
+        ...policy,
+        runsPerMinute: 17,
+        allowCloud: false,
+        cloudDestination: null,
+      })
+    await w.putProfile(OTHER_CLOUD)
+    reads = 0
+    await w.provider.getPolicy({})
+    reads = null
+    expect(saved).not.toBeNull()
+    expect(await saved).toEqual(SAVED)
+    expect(await storedRow(w)).toMatchObject({ runsPerMinute: 17, ...GONE })
+    expect((await w.provider.getPolicy({})).policy.runsPerMinute).toBe(17)
   })
 })

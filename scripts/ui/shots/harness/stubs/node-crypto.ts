@@ -15,6 +15,8 @@ export function createHash() {
     },
   }
 }
+/** Keyed digests are never computed on a shot page: the import only has to resolve. */
+export const createHmac = (_algorithm: string, _key: string) => createHash()
 export const randomUUID = () => crypto.randomUUID()
 export const randomBytes = (k: number) => crypto.getRandomValues(new Uint8Array(k))
-export default { createHash, randomUUID, randomBytes }
+export default { createHash, createHmac, randomUUID, randomBytes }

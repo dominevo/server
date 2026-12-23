@@ -155,7 +155,7 @@ export const aiRecordKinds = defineRecordKinds({
     schema: StoredAssistPolicySchema,
     class: 'config',
     writeTrigger:
-      'an administrator saves what people are served with: the profile, the online-service switch with the destination it was turned on for, and the bounds per person; one row, replaced on every save',
+      'an administrator saves what people are served with: the profile, the online-service switch with the destination it was turned on for, and the bounds per person; one row, replaced on every save, and written by the hub itself to mint the salt of its destination fingerprints and to withdraw a permission whose destination moved',
     device: 'none',
     at: 'none',
     retention: {

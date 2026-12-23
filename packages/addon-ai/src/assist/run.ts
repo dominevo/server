@@ -83,6 +83,11 @@ type CallOutcome =
   | { readonly ok: true; readonly text: string; readonly truncated: boolean }
   | { readonly ok: false; readonly failure: AiAssistFailure }
 
+/** The profile a run may still send to, as it reads now. */
+interface StillServed {
+  readonly profile: LlmProfile
+}
+
 interface Parsed<T> {
   readonly value: T | null
   readonly reason: RepairReason | null
@@ -190,12 +195,19 @@ export class AssistRunner {
           result: { kind: 'text', text, truncated: answer.truncated || text !== answer.text },
         }
       }
-      const value = await this.structured(run, served.profile, prompt, maxTokens, (text) => {
-        const checked = validateAgainstAiSchema(parseJsonObject(text), schema)
-        return checked.ok
-          ? { value: checked.value, reason: null }
-          : { value: null, reason: { violation: checked.violation, path: checked.path } }
-      })
+      const value = await this.structured(
+        run,
+        served.profile,
+        prompt,
+        maxTokens,
+        (text) => {
+          const checked = validateAgainstAiSchema(parseJsonObject(text), schema)
+          return checked.ok
+            ? { value: checked.value, reason: null }
+            : { value: null, reason: { violation: checked.violation, path: checked.path } }
+        },
+        () => this.stillServed(frame, served),
+      )
       if ('status' in value) return value
       return { status: 'done', reach: served.reach, result: { kind: 'value', value: value.value } }
     })
@@ -226,8 +238,13 @@ export class AssistRunner {
       })
       // A translation may be longer than its source, and never longer than any other answer.
       const maxTokens = Math.min(Math.max(512, textChars * 2), served.limits.maxOutputChars)
-      const value = await this.structured(run, served.profile, prompt, maxTokens, (text) =>
-        parseTranslations(text, input.texts.length),
+      const value = await this.structured(
+        run,
+        served.profile,
+        prompt,
+        maxTokens,
+        (text) => parseTranslations(text, input.texts.length),
+        () => this.stillServed(frame, served),
       )
       if ('status' in value) return value
       if (charsOf(value.value) > served.limits.maxOutputChars) {
@@ -460,24 +477,71 @@ export class AssistRunner {
     return { ok: true, text: result.text, truncated: result.truncated }
   }
 
-  /** A structured answer: checked, and asked for once more when it does not fit. */
+  /**
+   * A structured answer: checked, and asked for once more when it does not fit. The second call
+   * is a second sending, so it passes `resend` first: what is served may have changed since the
+   * gates.
+   */
   private async structured<T>(
     run: LiveRun,
     profile: LlmProfile,
     prompt: AssistPrompt,
     maxTokens: number,
     parse: (text: string) => Parsed<T>,
+    resend: () => Promise<StillServed | AiAssistFailure>,
   ): Promise<{ readonly value: T } | AiAssistFailure> {
     const first = await this.call(run, profile, prompt, maxTokens)
     if (!first.ok) return first.failure
     const parsed = parse(first.text)
     if (parsed.value !== null) return { value: parsed.value }
     const reason = parsed.reason ?? { violation: 'not-json', path: '' }
-    const second = await this.call(run, profile, withRepair(prompt, reason), maxTokens)
+    const still = await resend()
+    if ('status' in still) return still
+    const second = await this.call(run, still.profile, withRepair(prompt, reason), maxTokens)
     if (!second.ok) return second.failure
     const repaired = parse(second.text)
     if (repaired.value !== null) return { value: repaired.value }
     return { status: 'invalid-output' }
+  }
+
+  /**
+   * Whether the run may send once more: the same profile is still served (an online permission
+   * withdrawn since the gates ends the run here) and its reach is still one the person accepted.
+   * Answers the profile as it reads now, or the refusal; nothing is sent after a refusal.
+   */
+  private async stillServed(
+    frame: RunFrame,
+    served: ServedOk,
+  ): Promise<StillServed | AiAssistFailure> {
+    const stopped = (
+      detail: Readonly<Record<string, string>>,
+      failure: AiAssistFailure,
+    ): AiAssistFailure => {
+      this.deps.logger.info('ai-assist repair call not sent', {
+        meta: {
+          verb: frame.verb,
+          userId: frame.caller.userId,
+          status: failure.status,
+          ...(frame.appId !== undefined ? { appId: frame.appId } : {}),
+          ...detail,
+        },
+      })
+      return failure
+    }
+    let now: Served
+    try {
+      now = await resolveServed(this.deps)
+    } catch (err) {
+      return stopped({ stage: 'policy-read', error: nameOf(err) }, { status: 'error' })
+    }
+    const notServed: AiAssistFailure = { status: 'unavailable', reason: 'hub-not-configured' }
+    if (!now.ok) return stopped({ blockedBy: now.blockedBy }, notServed)
+    if (now.profile.id !== served.profile.id)
+      return stopped({ stage: 'profile-changed' }, notServed)
+    if (!reachWithin(now.reach, frame.acceptedReach)) {
+      return stopped({}, { status: 'consent-needed', reach: now.reach })
+    }
+    return { profile: now.profile }
   }
 }
 

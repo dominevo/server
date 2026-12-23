@@ -18,11 +18,12 @@ import type { AppleNodeView } from '../../apple-profile.js'
 import { createAiAssistProvider } from '../../assist/assist-provider.js'
 import {
   bindCloudConsent,
+  fingerprintSaltOf,
   shownDestinationOf,
   type StoredAssistPolicy,
 } from '../../assist/cloud-consent.js'
 import { AssistBounds } from '../../assist/bounds.js'
-import { AssistPolicyStore } from '../../assist/policy-store.js'
+import { type AssistPolicyChange, AssistPolicyStore } from '../../assist/policy-store.js'
 import { AssistRunner } from '../../assist/run.js'
 import type { LlmCallRequest, LlmClient } from '../../client/llm-client.js'
 import { DefaultsStore } from '../../defaults-store.js'
@@ -142,13 +143,15 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     ...options.policy,
   }
   const shown = initial.profileId === null ? null : await store.getById(initial.profileId)
+  const salt = await fingerprintSaltOf(policy)
   const bound = await bindCloudConsent(
     initial,
-    shown === null ? null : shownDestinationOf(shown),
+    shownDestinationOf(shown, salt)?.fingerprint ?? null,
     store,
+    salt,
   )
   if (!bound.ok) throw new Error('the world could not bind its own policy')
-  await policy.write(bound.stored)
+  await policy.update(async () => bound.stored)
 
   // The hub's own callers account through this; a person's run must not.
   const llmUsage: UsageRecorder = {
@@ -169,7 +172,8 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       if (options.failPolicyRead?.() === true) throw new Error('settings store is closed')
       return policy.read()
     },
-    write: (next: StoredAssistPolicy): Promise<void> => policy.write(next),
+    update: (change: AssistPolicyChange): Promise<StoredAssistPolicy | null> =>
+      policy.update(change),
   }
   const profiles = {
     getById: async (id: string): Promise<LlmProfile | null> => {

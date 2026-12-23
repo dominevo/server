@@ -20,11 +20,21 @@ export interface AssistPolicyReader {
   read(): Promise<StoredAssistPolicy>
 }
 
+/** What a change makes of the row as it stands at its turn; `null` = leave it as it is. */
+export type AssistPolicyChange = (current: StoredAssistPolicy) => Promise<StoredAssistPolicy | null>
+
 export interface AssistPolicyAccess extends AssistPolicyReader {
-  write(policy: StoredAssistPolicy): Promise<void>
+  /**
+   * The only way the row is written: one change at a time, each reading the row when its turn
+   * comes, so no writer stores over a row it has not seen. Answers what it wrote, or `null`.
+   */
+  update(change: AssistPolicyChange): Promise<StoredAssistPolicy | null>
 }
 
 export class AssistPolicyStore implements AssistPolicyAccess {
+  /** The change running now and those before it, settled. */
+  private turn: Promise<void> = Promise.resolve()
+
   constructor(private readonly kind: RecordKindHandle<StoredAssistPolicy>) {}
 
   static of(records: Pick<RecordsAccess, 'kind'>): AssistPolicyStore {
@@ -33,13 +43,27 @@ export class AssistPolicyStore implements AssistPolicyAccess {
 
   async read(): Promise<StoredAssistPolicy> {
     const row = await this.kind.get(POLICY_ROW_ID)
-    if (row === null) return { ...AI_ASSIST_POLICY_DEFAULTS, cloudConsent: null }
+    if (row === null) {
+      return { ...AI_ASSIST_POLICY_DEFAULTS, cloudConsent: null, fingerprintSalt: null }
+    }
     const parsed = StoredAssistPolicySchema.safeParse(row.data)
     if (!parsed.success) throw new Error('the stored assistant policy is not readable')
     return parsed.data
   }
 
-  async write(policy: StoredAssistPolicy): Promise<void> {
-    await this.kind.put({ id: POLICY_ROW_ID, data: StoredAssistPolicySchema.parse(policy) })
+  update(change: AssistPolicyChange): Promise<StoredAssistPolicy | null> {
+    const written = this.turn.then(async () => {
+      const next = await change(await this.read())
+      if (next === null) return null
+      const stored = StoredAssistPolicySchema.parse(next)
+      await this.kind.put({ id: POLICY_ROW_ID, data: stored })
+      return stored
+    })
+    // A change that failed gives the turn to the next one all the same.
+    this.turn = written.then(
+      () => undefined,
+      () => undefined,
+    )
+    return written
   }
 }
