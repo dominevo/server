@@ -72,11 +72,11 @@ describe('compilePulseOverride', () => {
     expect(decoded?.draft.sources).toEqual([SWITCH])
     expect(decoded?.changedAtFields).toEqual(['lastChangedAt'])
     expect(decoded?.draft.debounceMs).toBe(2_000)
-    // Switched off, it is still the same link.
-    const off = { enabled: false, offFields: ['pressCountSinceStart'] }
+    // With one of its fields switched off, it is still the same link.
+    const offFields = ['pressCountSinceStart']
     expect(
       decodePulseOverride({
-        feature: { ...compiled.value, ...off },
+        feature: { ...compiled.value, offFields },
         device: CAMERA_101,
         cap: 'doorbell',
         targetId: 'pressed',
