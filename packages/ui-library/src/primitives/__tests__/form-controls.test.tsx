@@ -18,6 +18,23 @@ describe('form control primitives', () => {
     expect(screen.getByLabelText('s')).toHaveProperty('type', 'range')
   })
 
+  it('Slider fills in the accent tone, and in the muted tone when `muted` (still enabled)', () => {
+    render(
+      <>
+        <Slider aria-label="live" min={0} max={10} defaultValue={3} />
+        <Slider aria-label="idle" min={0} max={10} defaultValue={3} muted />
+      </>,
+    )
+    const live = screen.getByLabelText('live')
+    const idle = screen.getByLabelText('idle')
+    expect(live.className).toContain('accent-primary')
+    expect(live.className).not.toContain('accent-foreground-subtle')
+    expect(idle.className).toContain('accent-foreground-subtle')
+    expect(idle.className).not.toContain('accent-primary')
+    expect(idle).toHaveProperty('disabled', false)
+    expect(idle.getAttribute('muted')).toBeNull()
+  })
+
   it('Radio is a radio input', () => {
     render(<Radio aria-label="r" name="g" />)
     expect(screen.getByLabelText('r')).toHaveProperty('type', 'radio')

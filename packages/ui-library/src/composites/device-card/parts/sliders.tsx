@@ -11,6 +11,8 @@ export interface CardSliderProps {
   readonly step?: number
   readonly ariaLabel: string
   readonly disabled?: boolean
+  /** The level of something that is off: the track keeps it, in the muted tone. */
+  readonly muted?: boolean
   /** Every move, while the thumb travels. */
   readonly onChange?: (value: number) => void
   /** Once, where the thumb was let go: the value a command is sent with. */
@@ -53,7 +55,7 @@ function GatedSlider({
   readonly draft: Draft
 }): ReactElement {
   const gating = useCardGating()
-  const { min, max, step = 1, ariaLabel, disabled, testId } = props
+  const { min, max, step = 1, ariaLabel, disabled, muted, testId } = props
   return (
     <Slider
       aria-label={ariaLabel}
@@ -63,6 +65,7 @@ function GatedSlider({
       step={step}
       value={draft.shown}
       disabled={disabled === true || gating.blocked}
+      muted={muted}
       title={gating.blocked ? (gating.reason ?? undefined) : undefined}
       data-testid={testId}
       onChange={(e) => draft.move(Number(e.currentTarget.value))}

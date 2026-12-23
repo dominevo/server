@@ -301,6 +301,25 @@ function adoptTileLook(
   return tile === null ? look : { ...look, tone: tile.tone, animation: tile.animation }
 }
 
+/** Levels that mean nothing while the device is off: a light's brightness. */
+const POWER_FOLLOWING_SLIDER_IDS: ReadonlySet<string> = new Set(['brightness.level'])
+
+/**
+ * An off device keeps the level it last had, marked `inactive` so it is not drawn as lit.
+ * Only a state that reads `off`: unknown and offline are never drawn as off (D315).
+ */
+function withInactiveLevels(rows: readonly Draft<HeroRow>[], state: HeroState): Draft<HeroRow>[] {
+  if (state !== 'off') return [...rows]
+  return rows.map((r) => ({
+    ...r,
+    controls: r.controls.map((c) =>
+      c.kind === 'slider' && c.value !== null && POWER_FOLLOWING_SLIDER_IDS.has(c.id)
+        ? { ...c, inactive: true }
+        : c,
+    ),
+  }))
+}
+
 export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { device } = input
   const ctx: HeroContext = {
@@ -350,12 +369,18 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
         }
 
   const allRows = fragments.flatMap((f) => f.rows ?? [])
-  const rows: Draft<HeroRow>[] = resolveHeroLayout(device.type, device.role).rows.flatMap((id) => {
-    // A kind may repeat (one row per circuit of a heat pump), in the order the cap listed them.
-    return allRows
-      .filter((r) => r.id === id)
-      .map((r): Draft<HeroRow> => (HERO_SCENE_ROW_IDS.has(r.id) ? { ...r, placement: 'scene' } : r))
-  })
+  const laidOut: Draft<HeroRow>[] = resolveHeroLayout(device.type, device.role).rows.flatMap(
+    (id) => {
+      // A kind may repeat (one row per circuit of a heat pump), in the order the cap listed them.
+      return allRows
+        .filter((r) => r.id === id)
+        .map(
+          (r): Draft<HeroRow> => (HERO_SCENE_ROW_IDS.has(r.id) ? { ...r, placement: 'scene' } : r),
+        )
+    },
+  )
+
+  const rows = withInactiveLevels(laidOut, state)
 
   const ownPower = resolveOwnPower(
     fragments.flatMap((f) => (f.ownPower === undefined ? [] : [f.ownPower])),

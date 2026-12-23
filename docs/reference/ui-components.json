@@ -21642,7 +21642,14 @@
       "file": "packages/ui-library/src/primitives/slider.tsx",
       "summary": "A range slider (`min`, `max`, `step`, `value`, `onChange`). Carries an `aria-label` at the call site.",
       "propsExtends": ["Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>"],
-      "props": []
+      "props": [
+        {
+          "name": "muted",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The level belongs to something that is off (a dimmer at 70 % with the light out): the fill is drawn in the muted tone instead of the accent."
+        }
+      ]
     },
     {
       "name": "SlideToggle",
@@ -26150,6 +26157,12 @@
           "type": "boolean",
           "optional": true,
           "doc": ""
+        },
+        {
+          "name": "muted",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The level of something that is off: the track keeps it, in the muted tone."
         },
         {
           "name": "onChange",

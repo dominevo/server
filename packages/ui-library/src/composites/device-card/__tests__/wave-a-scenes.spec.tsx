@@ -234,6 +234,23 @@ describe('light card', () => {
     expect(actions.onPower).toHaveBeenCalledWith(false)
   })
 
+  it('an off light keeps its level on a muted slider; on and unknown keep the active tone', () => {
+    const off = pick('light-off')
+    const tone = (): string => screen.getByTestId('dc-light-brightness').className
+    const { unmount } = render(<LightCard model={off.model} actions={lightActions()} />)
+    expect(off.model.on).toBe(false)
+    expect((screen.getByTestId('dc-light-brightness') as HTMLInputElement).value).toBe(
+      String(off.model.brightness),
+    )
+    expect(tone()).toContain('accent-foreground-subtle')
+    unmount()
+    const lit = render(<LightCard model={colour.model} actions={lightActions()} />)
+    expect(tone()).not.toContain('accent-foreground-subtle')
+    lit.unmount()
+    render(<LightCard model={{ ...off.model, on: null }} actions={lightActions()} />)
+    expect(tone()).not.toContain('accent-foreground-subtle')
+  })
+
   it('reads a reported colour in every mode the color cap has', () => {
     expect(lightColorOf({ mode: 'rgb', rgb: { r: 1, g: 2, b: 3 }, lastChangedAt: 0 })).toEqual({
       r: 1,

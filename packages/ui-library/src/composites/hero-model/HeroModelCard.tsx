@@ -153,6 +153,7 @@ function SliderControl({
         max={scale.toShown(control.max)}
         step={shownStep(scale, control.step)}
         disabled={host.busy || base === null}
+        muted={control.inactive === true}
         {...drag.sliderProps}
       />
       <span className="w-12 text-right text-xs tabular-nums text-foreground-muted">

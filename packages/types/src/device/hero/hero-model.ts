@@ -214,6 +214,11 @@ export const HeroControlSchema = z.discriminatedUnion('kind', [
     call: HeroCallSchema,
     /** The argument that takes the chosen value. */
     valueArg: z.string(),
+    /**
+     * The device is off: `value` is the level it last had, drawn in the muted tone instead of
+     * the active fill. The slider still sets it. Absent = active, and so is an unknown state.
+     */
+    inactive: z.boolean().optional(),
   }),
   z.object({
     kind: z.literal('picker'),

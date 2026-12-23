@@ -2,6 +2,7 @@ import { Slider } from '../../primitives/slider'
 import type { ReactNode } from 'react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
+import { useDeviceStateSlice } from '../../hooks/use-device-proxy'
 import { useDragValue } from '../../hooks/use-drag-value'
 import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
@@ -10,7 +11,7 @@ import type { ControlPanelProps } from './types'
 
 export function BrightnessPanel({ trpc, deviceId, layout }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability<
+  const { dev, cap, slice, available } = useDeviceCapability<
     { setBrightness: (i: { level: number }) => Promise<void> },
     BrightnessStatus
   >({
@@ -21,6 +22,9 @@ export function BrightnessPanel({ trpc, deviceId, layout }: ControlPanelProps): 
     slice: (d) => d.state.brightness,
   })
   const display = slice
+  // Off keeps the last level in the muted tone; a switch that has not reported is not "off".
+  const power = useDeviceStateSlice(dev?.switch === undefined ? undefined : dev.state.switch)
+  const off = power?.on === false
   const runCommand = useDeviceCommand()
   const busy = !available
   const level = useDragValue({
@@ -45,6 +49,7 @@ export function BrightnessPanel({ trpc, deviceId, layout }: ControlPanelProps): 
         max={100}
         step={1}
         disabled={busy}
+        muted={off}
         {...level.sliderProps}
       />
       <span className="tabular-nums w-8 text-right">{level.shown}%</span>

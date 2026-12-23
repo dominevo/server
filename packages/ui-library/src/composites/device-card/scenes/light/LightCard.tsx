@@ -86,6 +86,7 @@ export function LightCard({
                     max: 100,
                     ariaLabel: brightnessLabel,
                     disabled: !on,
+                    muted: model.on === false,
                     valueLabel: (v) => (on ? `${v}%` : null),
                     onCommit: actions.onBrightness,
                     testId: 'dc-light-brightness',

@@ -361,6 +361,20 @@ describe('light', () => {
     })
     expect(rowOf(m, 'color').status?.en).toBe('2703 K')
   })
+  it('a light that is off keeps its level on an inactive slider; on and unknown are not inactive', () => {
+    const slider = (slices: Record<string, unknown>) =>
+      rowOf(build(DeviceType.Light, ['switch', 'brightness'], slices), 'brightness').controls[0]
+    const brightness = { level: 60, lastChangedAt: 0 }
+    const off = slider({ switch: { on: false, lastChangedAt: 0 }, brightness })
+    expect(off).toMatchObject({ kind: 'slider', value: 60, inactive: true })
+    const on = slider({ switch: { on: true, lastChangedAt: 0 }, brightness })
+    expect(on).toMatchObject({ kind: 'slider', value: 60 })
+    expect(on).not.toHaveProperty('inactive')
+    // The switch has not reported: unknown is never drawn as off (D315).
+    const unknown = slider({ brightness })
+    expect(unknown).toMatchObject({ kind: 'slider', value: 60 })
+    expect(unknown).not.toHaveProperty('inactive')
+  })
   it('brightness alone: level 0 is off, unread is unknown', () => {
     expect(
       build(DeviceType.Light, ['brightness'], {

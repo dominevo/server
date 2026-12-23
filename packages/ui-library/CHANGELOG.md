@@ -17,12 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device card draws no state caption while its state is not known, instead of a bare dash
 - The location dialog's 24-hour window ends when the dialog is opened, so a reopened dialog no longer shows an old window and a wrong Now
 - Hooks for the notification inbox methods (unread counts, mark read, delete, one entry).
-
-### Changed
-
 - A device card opens its own Unlock, Disarm, garage or siren confirmation when the app asks for it; the user still confirms
 - The recording settings preselect motion and objects when a band becomes Events, show a message and hold Save on a band with no trigger, and warn on a stored one
 - The large fan card draws each oscillation axis inline (span chips, From/To steppers or a fixed-angle stepper) from the hub's model; the compact card keeps its popover, and an axis without reported limits shows only its switch. The angle arc's Quick setup spans are removed.
+- A light that is off keeps its brightness level on the slider in a muted tone instead of the lit colour, in the device list and on the device page.
 
 ## [0.1.98] - 2026-12-23
 

@@ -200,6 +200,10 @@ export const CONTROL_ENTRIES: readonly GalleryEntry[] = [
       'State=disabled',
       () => <Slider min={0} max={100} defaultValue={40} disabled aria-label={FX.label} />,
     ],
+    [
+      'State=muted',
+      () => <Slider min={0} max={100} defaultValue={40} muted aria-label={FX.label} />,
+    ],
   ]),
   listEntry('Label', [['State=default', () => <Label>{FX.label}</Label>]]),
   listEntry('Separator', [

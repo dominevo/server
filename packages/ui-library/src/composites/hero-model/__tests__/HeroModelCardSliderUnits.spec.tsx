@@ -125,4 +125,28 @@ describe('HeroModelCard slider display units', () => {
     expect(slider.hasAttribute('disabled')).toBe(true)
     expect(slider.parentElement?.querySelector('span')?.textContent).toBe('–')
   })
+  it('a light that is off keeps its level on a muted slider that still sets it', () => {
+    const brightness = { level: 60, lastChangedAt: 0 }
+    const light = (on: boolean) =>
+      buildModel('light', ['switch', 'brightness'], {
+        switch: { on, lastChangedAt: 0 },
+        brightness,
+      })
+    const run = vi.fn<Run>()
+    const host = { lang: 'en' as const, labels: TEST_LABELS, busy: false, run }
+    const off = render(<HeroModelCard model={light(false)} host={host} />)
+    const slider = screen.getByRole('slider')
+    expect(slider.getAttribute('value')).toBe('60')
+    expect(slider.className).toContain('accent-foreground-subtle')
+    expect(slider.hasAttribute('disabled')).toBe(false)
+    release('80')
+    expect(run.mock.calls[0]?.[0]).toMatchObject({
+      cap: 'brightness',
+      method: 'setBrightness',
+      args: { level: 80 },
+    })
+    off.unmount()
+    render(<HeroModelCard model={light(true)} host={host} />)
+    expect(screen.getByRole('slider').className).not.toContain('accent-foreground-subtle')
+  })
 })
