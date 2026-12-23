@@ -103,6 +103,7 @@ import {
 import { precheckRestoreKey, prepareRestoreArchive } from './restore-archive.js'
 import { type BackupSchedule, BackupScheduleService } from './schedule-store.js'
 import { measureDirectoryFootprint, resolveStagingDir, sweepStagingDir } from './staging-paths.js'
+import { ScheduledBackupAlerts } from './scheduled-backup-alerts.js'
 import { selectBackupTargets } from './write-targets.js'
 
 /**
@@ -341,6 +342,20 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
    */
   private stagingDir = ''
   private scheduleTimer: NodeJS.Timeout | null = null
+  /** The alert a scheduled run raises when it did not fully land; closed by the next clean run. */
+  private readonly scheduledAlerts = new ScheduledBackupAlerts({
+    raise: async (alert) => {
+      await this.ctx.api.alerts.emit.mutate(alert)
+    },
+    clear: async (alertId) => {
+      await this.ctx.api.alerts.update.mutate({
+        alertId,
+        patch: { status: 'completed', updatedAt: Date.now() },
+      })
+    },
+    log: (message, options) => this.ctx.logger.warn(message, options),
+    now: () => Date.now(),
+  })
   /** Guards the disarmed-scheduler complaint to once per process. */
   private warnedSchedulerDisarmed = false
   /**
@@ -1808,6 +1823,7 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     const destinationIds = [...schedule.locationIds]
     if (await this.nothingToCarry(schedule)) return
     let failure: string | undefined
+    let refused: readonly string[] = []
     try {
       const result = await this.triggerBackup({
         destinations: destinationIds,
@@ -1821,12 +1837,22 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
       if (result.entries.length === 0 && !result.cancelled) {
         failure = `no destination accepted the archive (${destinationIds.join(', ')})`
       }
+      // Some destinations refused while another accepted: the run is "succeeded"
+      // on the queue, but the operator must still hear about the ones that did not.
+      if (!result.cancelled) {
+        refused = this.runQueue?.getRun(result.runId)?.failedDestinationIds ?? []
+      }
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err)
     }
     if (failure === undefined) {
       this.ctx.logger.info('Scheduled backup completed', {
-        meta: { scheduleId: schedule.id, label: schedule.label, destinationIds },
+        meta: {
+          scheduleId: schedule.id,
+          label: schedule.label,
+          destinationIds,
+          ...(refused.length > 0 ? { refusedDestinationIds: [...refused] } : {}),
+        },
       })
     } else {
       this.ctx.logger.error('Scheduled backup failed', {
@@ -1838,6 +1864,14 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
         },
       })
     }
+    await this.scheduledAlerts.report({
+      scheduleId: schedule.id,
+      label: schedule.label,
+      ...(failure !== undefined ? { error: failure } : {}),
+      failedDestinationIds: failure === undefined ? refused : [],
+      ...(schedule.lastSuccessAt !== undefined ? { lastGoodAt: schedule.lastSuccessAt } : {}),
+      hadFailure: schedule.lastError !== undefined,
+    })
     if (!this.schedules) return
     const { lastError: _cleared, ...carried } = schedule
     try {

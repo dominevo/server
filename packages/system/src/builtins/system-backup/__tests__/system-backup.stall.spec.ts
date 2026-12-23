@@ -14,10 +14,14 @@ import {
 interface Line {
   readonly level: string
   readonly message: string
+  readonly meta?: unknown
 }
 
 /** A sink that takes `acceptBytes` and then never calls back again: the lost-drain-wakeup symptom. */
 class StuckSinkService extends SystemBackupService {
+  /** True once the sink has swallowed its allowance and is holding a write for good. */
+  stuck = false
+
   constructor(
     dataDir: string,
     logger: IScopedLogger,
@@ -29,12 +33,15 @@ class StuckSinkService extends SystemBackupService {
   protected override openArchiveSink(): Writable {
     let taken = 0
     const accept = this.acceptBytes
+    const markStuck = (): void => {
+      this.stuck = true
+    }
     return new Writable({
       highWaterMark: 1,
       write(chunk: Buffer, _enc, callback) {
         taken += chunk.byteLength
         if (taken <= accept) callback()
-        // else: the callback never comes
+        else markStuck() // the callback never comes
       },
     })
   }
@@ -60,11 +67,11 @@ describe('archive build watchdog', () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
   })
 
-  it('aborts a build whose sink stops draining, names the bytes and the entry, and removes the partial file', async () => {
+  it('aborts a build whose sink stops draining, names the bytes and the entries still open, and removes the partial file', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const lines: Line[] = []
-    const log = (level: string) => (message: string) => {
-      lines.push({ level, message })
+    const log = (level: string) => (message: string, options?: { meta?: unknown }) => {
+      lines.push({ level, message, meta: options?.meta })
     }
     const logger: IScopedLogger = {
       debug: log('debug'),
@@ -92,15 +99,23 @@ describe('archive build watchdog', () => {
     // watchdog fires (the virtual clock advances every turn).
     while (outcome === 'pending') {
       await new Promise<void>((resolve) => setImmediate(resolve))
-      await vi.advanceTimersByTimeAsync(ARCHIVE_STALL_WINDOW_MS / 4)
+      // The clock only moves once the sink really holds a write: before that the
+      // build is merely slow, and a watchdog firing then would report nothing open.
+      if (service.stuck) await vi.advanceTimersByTimeAsync(ARCHIVE_STALL_WINDOW_MS / 4)
     }
     await run
 
     expect(outcome).toBeInstanceOf(BackupStalledError)
     if (!(outcome instanceof BackupStalledError)) throw new Error('unreachable')
-    expect(outcome.message).toMatch(/archive build stalled at \d+ bytes after /)
-    expect(outcome.lastEntry).not.toBeNull()
+    expect(outcome.message).toMatch(/archive build stalled at \d+ bytes/)
+    // The entries the pack really has open are named with their type — no single "culprit".
+    expect(outcome.pendingEntries).toContain('addons-data/big/blob.bin (file)')
+    for (const open of outcome.pendingEntries) {
+      expect(outcome.message).toContain(open)
+    }
     expect(fs.existsSync(archivePath)).toBe(false)
     expect(lines.some((l) => l.level === 'error' && l.message.includes('stalled'))).toBe(true)
+    const stalledLine = lines.find((l) => l.level === 'error' && l.message.includes('stalled'))
+    expect(JSON.stringify(stalledLine?.meta)).toContain('addons-data/big/blob.bin (file)')
   })
 })

@@ -248,6 +248,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Registering a phone that already has several records of the same installation now folds them into one: notifier groups, rules, mutes, call lists and watches move to the kept record, then the duplicate is removed.
 - Folding two records of one phone refuses while a mute, do-not-disturb or doorbell list mirror has not loaded, never revokes a push relay device another record still holds, and merges nothing while no record has ever reported
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
+- The nightly backup no longer stalls on a unix socket or pipe in an addon's data folder: such entries are skipped and logged, and a stall now names the entries still open.
+- A scheduled backup that fails, or reaches only some of its destinations, now raises an alert with the schedule, the reason and the last good backup; the next clean run closes it.
 
 ### Removed
 

@@ -34,6 +34,15 @@ tailscaled's node state. The keychain master key is NOT in any location
 (`.keychain/` is outside them), so a plain archive carries keychain ciphertext
 but not the key.
 
+An archive carries files, directories and symlinks (followed) only. A unix
+socket, a FIFO or a device node has no bytes to archive, and the `tar` package
+in stream mode never finishes one (its write entry ends inside its constructor,
+before the pack listens, so the wrong job leaves the queue). The tar filter and
+the manifest walk both ask `archivable-entry.ts`: such an entry is skipped, logged
+once with its path and type, and absent from the manifest, so restore and verify
+never look for it. A nightly backup stalled for days on one live socket in an
+addon's data folder before this.
+
 ### Addon data folders and their backup policy
 
 An addon declares the folders under its own data dir
@@ -140,6 +149,18 @@ receives the same bytes through the `storage` cap's chunked upload, and its
 `manifests.json` index gets an entry (retention by count). The orchestrator
 never knows what a destination is — the default local destination and an SMB
 share are both a `backups` location.
+
+The build has a no-progress watchdog (`ARCHIVE_STALL_WINDOW_MS`, 5 minutes): a
+stalled build is aborted, its partial file removed, and the `BackupStalledError`
+names the entries the pack has open at that moment (bounded, with their type),
+not a guessed culprit.
+
+A SCHEDULED run that fails, or lands on only some of its destinations, raises one
+alert through the `alerts` cap (`scheduled-backup-alerts.ts`): keyed by schedule
+so the next failure replaces it, it carries the schedule label, a short reason,
+the destinations that refused and the last good backup; the next clean run closes
+it. A failing alert is logged and never changes the backup outcome. Alert texts
+are English, like every other producer's (alerts have no localisation path).
 
 ## Restore
 

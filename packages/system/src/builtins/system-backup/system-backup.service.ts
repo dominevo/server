@@ -29,6 +29,7 @@ import {
   type IScopedLogger,
 } from '@dominevo/types'
 import * as tar from 'tar'
+import { type EntryKindName, entryKindName, isArchivable } from './archivable-entry.js'
 import {
   BACKUP_ENCRYPTION_SCHEME,
   createBackupEncryptStream,
@@ -56,6 +57,9 @@ export class BackupCancelledError extends Error {
  */
 export const ARCHIVE_STALL_WINDOW_MS: number = 5 * 60_000
 
+/** How many still-open entries a stall report names. */
+const STALL_PENDING_LISTED = 10
+
 /**
  * Thrown when the archive build stopped moving bytes for
  * {@link ARCHIVE_STALL_WINDOW_MS}. A failure, unlike {@link BackupCancelledError}:
@@ -64,11 +68,12 @@ export const ARCHIVE_STALL_WINDOW_MS: number = 5 * 60_000
 export class BackupStalledError extends Error {
   constructor(
     readonly bytesWritten: number,
-    readonly lastEntry: string | null,
+    /** Entries the pack had started and not finished — not a verdict on which one is stuck. */
+    readonly pendingEntries: readonly string[],
     readonly windowMs: number,
   ) {
     super(
-      `archive build stalled at ${bytesWritten} bytes after ${lastEntry ?? 'no entry'} (no progress for ${windowMs} ms)`,
+      `archive build stalled at ${bytesWritten} bytes (no progress for ${windowMs} ms); entries still open: ${pendingEntries.length === 0 ? 'none' : pendingEntries.join(', ')}`,
     )
     this.name = 'BackupStalledError'
   }
@@ -980,13 +985,15 @@ export class SystemBackupService {
         // tar emits the plain tar stream and gzip is its own pipeline stage:
         // tar's built-in zip stage lost a drain wakeup mid-archive and stalled
         // a production run for good.
-        let lastEntry: string | null = null
+        // Accepted entries the pack has not finished writing: path -> kind.
+        const pending = new Map<string, EntryKindName>()
+        const skippedLogged = new Set<string>()
         const pack = tar.create(
           {
             cwd: this.dataDir,
             follow: true,
             portable: true,
-            filter: (entryPath) => {
+            filter: (entryPath, entry) => {
               const norm = normalizeArchivePath(entryPath)
               if (opts.excluded(norm)) return false
               if (
@@ -995,8 +1002,24 @@ export class SystemBackupService {
               ) {
                 return false
               }
-              lastEntry = norm
+              // A node with no bytes to carry (socket, FIFO, device) is
+              // skipped and named once; the manifest walk skips it too.
+              const kind = entry instanceof fs.Stats ? entryKindName(entry) : 'file'
+              if (!isArchivable(kind)) {
+                if (!skippedLogged.has(norm)) {
+                  skippedLogged.add(norm)
+                  this.logger.info('createArchive: skipped an entry that cannot be archived', {
+                    meta: { path: norm, type: kind },
+                  })
+                }
+                return false
+              }
+              pending.set(norm, kind)
               return true
+            },
+            onWriteEntry: (writeEntry) => {
+              const norm = normalizeArchivePath(writeEntry.path)
+              writeEntry.on('end', () => pending.delete(norm))
             },
           },
           [ARCHIVE_MANIFEST_NAME, ...(opts.tarRoots ?? present)],
@@ -1010,16 +1033,18 @@ export class SystemBackupService {
         const arm = (): void => {
           clearTimeout(timer)
           timer = setTimeout(() => {
+            const open = [...pending].map(([entryPath, kind]) => `${entryPath} (${kind})`)
             stallState.error = new BackupStalledError(
               bytesSoFar,
-              lastEntry,
+              open.slice(0, STALL_PENDING_LISTED),
               ARCHIVE_STALL_WINDOW_MS,
             )
             this.logger.error('createArchive: archive build stalled — aborting the run', {
               meta: {
                 archivePath: opts.archivePath,
                 bytesWritten: bytesSoFar,
-                lastEntry,
+                pendingEntries: open.slice(0, STALL_PENDING_LISTED),
+                pendingCount: open.length,
                 windowMs: ARCHIVE_STALL_WINDOW_MS,
               },
             })
@@ -1432,6 +1457,8 @@ async function walkRec(
     // Broken symlink target — skip silently.
     return
   }
+  // A socket, FIFO or device is not archived (see archivable-entry.ts): not listed either.
+  if (!isArchivable(entryKindName(stat))) return
   out.push(toArchiveEntry(abs, dataDir, stat))
   if (stat.isDirectory()) {
     let children: string[]
