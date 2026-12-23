@@ -47,6 +47,7 @@ export default defineFixtures({
         rule('rule-mixed', 'Person at the gate', {
           targets: [{ targetId: PHONE }, { targetId: ECHO }],
           targetOverrides: {
+            [PHONE]: { debugTools: true },
             [ECHO]: {
               template: { title: 'Someone is at the gate' },
               schedule: {
@@ -102,6 +103,16 @@ export default defineFixtures({
       },
     ],
     'notificationRules.getConditionCatalog': { catalog: [] },
+    'notificationRules.getTemplateCatalog': { vars: [], defaults: [] },
+    'tags.list': [],
+    'deviceManager.search': {
+      items: [],
+      total: 0,
+      nextCursor: null,
+      compatibleTotal: 0,
+      fleetTotal: 0,
+      hiddenIncompatible: 0,
+    },
     'notificationRules.getRuleLastRuns': { runs: [], horizonMs: null },
     'notificationRules.listSnoozes': { snoozes: [] },
     'actions.list': [],
