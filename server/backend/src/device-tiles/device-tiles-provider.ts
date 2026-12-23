@@ -22,6 +22,7 @@
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
 import { createHash } from 'node:crypto'
+import { restrictTile, type MayRun, type TileVerdict } from './restrict-tile.js'
 import type { GridPresets } from './grid-presets.js'
 import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
@@ -290,39 +291,69 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       : claimed
 
   /**
-   * The devices of `items` this subject may NOT actuate: the model's own primary call is
-   * judged by `mayRun`, the same check `run` applies. A call that cannot be resolved here
-   * (it needs a value) leaves the device drawn as able; `run` still refuses it.
+   * What each tile of `items` is drawn for this subject (planning#1422): the model's own primary call
+   * is judged by `mayRun`, the same check `run` applies, and so is every action of an unknown state's
+   * pair and of the row (`restrictTile`). A call that cannot be resolved here (it needs a value the
+   * tile does not hold) leaves the action drawn as able; `run` still refuses it. Index-aligned.
    */
+  const verdictsOf = async (
+    items: readonly TileRequest[],
+    tiles: readonly (DeviceTile | null)[],
+    subject: LinkedSubject,
+    locale: Locale,
+  ): Promise<readonly (TileVerdict | null)[]> =>
+    Promise.all(
+      items.map(async (item, i): Promise<TileVerdict | null> => {
+        const tile = tiles[i]
+        if (!tile) return null
+        if (subject.isAdmin) return { kind: 'drawn', tile }
+        if (item.ref.kind !== 'device') return { kind: 'drawn', tile }
+        const may: MayRun = async (command, value) => {
+          try {
+            const resolved =
+              command.via === 'run'
+                ? await hero().resolveTileCall({
+                    deviceId: item.deviceId,
+                    ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
+                    action: command.action,
+                    ...(value === undefined ? {} : { value }),
+                    locale,
+                  })
+                : await hero().resolveControlCall({
+                    deviceId: item.deviceId,
+                    ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
+                    controlId: command.control,
+                    ...(command.operand === undefined && value === undefined
+                      ? {}
+                      : { value: command.operand ?? value }),
+                    locale,
+                  })
+            if (resolved.status !== 'ok') return true
+            const path = `${kebabToCamel(resolved.call.cap)}.${resolved.call.method}`
+            return linked.mayRun(subject, item.deviceId, path)
+          } catch (err) {
+            log('warn', item.deviceId, 'a tile call could not be judged — drawn as able', {
+              error: errorText(err),
+            })
+            return true
+          }
+        }
+        return restrictTile(tile, may)
+      }),
+    )
+
+  /** The devices of `items` whose tile is view-only for this subject (their primary, or all of a pair, is denied). */
   const deniedDevices = async (
     items: readonly TileRequest[],
     tiles: readonly (DeviceTile | null)[],
     subject: LinkedSubject,
     locale: Locale,
   ): Promise<ReadonlySet<number>> => {
+    const verdicts = await verdictsOf(items, tiles, subject, locale)
     const denied = new Set<number>()
-    if (subject.isAdmin) return denied
-    await Promise.all(
-      items.map(async (item, i) => {
-        const tile = tiles[i]
-        if (item.ref.kind !== 'device' || !tile?.primary || tile.primary.local) return
-        try {
-          const resolved = await hero().resolveTileCall({
-            deviceId: item.deviceId,
-            ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
-            action: tile.primary.id,
-            locale,
-          })
-          if (resolved.status !== 'ok') return
-          const path = `${kebabToCamel(resolved.call.cap)}.${resolved.call.method}`
-          if (!linked.mayRun(subject, item.deviceId, path)) denied.add(item.deviceId)
-        } catch (err) {
-          log('warn', item.deviceId, 'the primary call could not be judged — drawn as able', {
-            error: errorText(err),
-          })
-        }
-      }),
-    )
+    items.forEach((item, i) => {
+      if (verdicts[i]?.kind === 'gated') denied.add(item.deviceId)
+    })
     return denied
   }
 
@@ -339,18 +370,21 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (items.length === 0) return []
     const lang = locale ?? DEFAULT_LOCALE
     const read = await hero().getTiles({ items: [...items], locale: lang })
-    const denied =
-      subject === null ? new Set<number>() : await deniedDevices(items, read, subject, lang)
-    if (denied.size === 0) return read
-    const redo = items
-      .map((item, i) => ({ item, i }))
-      .filter(({ item }) => denied.has(item.deviceId))
+    if (subject === null) return read
+    const verdicts = await verdictsOf(items, read, subject, lang)
+    const out = [...read]
+    const redo: { item: TileRequest; i: number }[] = []
+    items.forEach((item, i) => {
+      const verdict = verdicts[i]
+      if (verdict?.kind === 'gated') redo.push({ item, i })
+      else if (verdict?.kind === 'drawn') out[i] = verdict.tile
+    })
+    if (redo.length === 0) return out
     const gated = await hero().getTiles({
       items: redo.map(({ item }) => item),
       canActuate: false,
       locale: lang,
     })
-    const out = [...read]
     redo.forEach(({ i }, k) => {
       out[i] = gated[k] ?? null
     })
@@ -568,8 +602,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           authority: deviceId,
           ...own,
         }
-        const denied = await deniedDevices([item], [detail.tile], subject, lang)
-        if (denied.has(deviceId)) {
+        const [verdict] = await verdictsOf([item], [detail.tile], subject, lang)
+        if (verdict?.kind === 'gated') {
           detail = await hero().getDetail({
             deviceId,
             ...own,
@@ -577,6 +611,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             locale: lang,
             caller: input.caller,
           })
+        } else if (verdict?.kind === 'drawn') {
+          detail = { ...detail, tile: verdict.tile }
         }
       }
     }
@@ -688,7 +724,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             wiredOf(deviceId),
             composite ? partsOf(deviceId, subject, userId) : Promise.resolve<readonly number[]>([]),
           ])
-          const { design, commands, controls } = projectDeviceDesign({
+          const { design, commands, controls, look } = projectDeviceDesign({
             deviceId,
             detail,
             wired,
@@ -706,15 +742,15 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             .update(
               JSON.stringify(
                 storedChoice === null
-                  ? [lang, design, commands, controls]
-                  : [lang, design, commands, controls, storedChoice],
+                  ? [lang, design, commands, controls, look]
+                  : [lang, design, commands, controls, look, storedChoice],
               ),
             )
             .digest('base64url')
           designs.push(
             known[String(deviceId)] === designVersion
               ? { unchanged: true, deviceId, designVersion }
-              : { unchanged: false, deviceId, designVersion, design, commands, controls },
+              : { unchanged: false, deviceId, designVersion, design, commands, controls, look },
           )
         } catch (err) {
           deps.logger.warn('device design could not be built — the device is reported failed', {

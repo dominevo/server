@@ -65,7 +65,12 @@ import {
   LEVEL_TOGGLE_OFF_LABEL,
   LEVEL_TOGGLE_ON_LABEL,
 } from './level-words.js'
-import type { DeviceTile, TileSecondary } from './tile-schema.js'
+import {
+  DEVICE_DESIGN_LOOK,
+  type DeviceDesignLook,
+  type DeviceTile,
+  type TileSecondary,
+} from './tile-schema.js'
 import { type TileConfirm, TileConfirmSchema } from './tile-vocabulary.js'
 import {
   WIDGET_COMMAND_OPEN_ACTION,
@@ -117,6 +122,8 @@ export interface DeviceDesignResult {
   readonly design: WidgetDesign
   readonly commands: Readonly<Record<string, WidgetCommand>>
   readonly controls: Readonly<Record<string, WidgetControl>>
+  /** How the design is filled when the device is lit (planning#1422); the same for every device. */
+  readonly look: DeviceDesignLook
 }
 
 interface Reading {
@@ -876,5 +883,6 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
     },
     commands: b.commands,
     controls: b.controls,
+    look: DEVICE_DESIGN_LOOK,
   }
 }

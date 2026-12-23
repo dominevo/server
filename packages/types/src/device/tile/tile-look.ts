@@ -4,8 +4,10 @@
  * asks. The admin hero reads the same table when the hero model names its tile
  * state, so the scene card and a tile never disagree on a tone.
  *
- * `unknown` is muted with no action (never drawn as off, D315/D393) and `offline`
- * is muted with no action, for every kind.
+ * `unknown` is muted and never drawn as off (D315/D393): it has NO `primary` (a state nobody knows
+ * has no "next" direction), but a kind with two directions carries them as a `pair` with no side
+ * selected (planning#1465, D1224): on and off, lock and unlock, open stop and close, start and
+ * dock, the alarm's modes. `offline` is muted with no action, for every kind.
  *
  * `tile-contract-vectors.json` is the operator-approved table as DATA; a spec
  * holds this one to it row for row, and the viewer's glyph generator imports the
@@ -28,6 +30,11 @@ export interface TileStateLook {
   readonly animation: TileAnimation
   readonly primary: TileActionId | null
   readonly confirm: TileConfirm | null
+  /**
+   * The directions an UNKNOWN state offers side by side, none selected (planning#1465). Only an
+   * `unknown` row carries one; the projection keeps the ones the device supports.
+   */
+  readonly pair?: readonly TileActionId[]
 }
 
 export type TileLookTable = {
@@ -41,6 +48,7 @@ export type TileLookTable = {
 interface LookOptions {
   readonly animation?: TileAnimation
   readonly confirm?: TileConfirm
+  readonly pair?: readonly TileActionId[]
 }
 
 function look(
@@ -53,10 +61,19 @@ function look(
     animation: o.animation ?? 'none',
     primary,
     confirm: o.confirm ?? null,
+    ...(o.pair === undefined ? {} : { pair: o.pair }),
   }
 }
 
 const MUTED: TileStateLook = look('muted')
+
+/** An unknown state of a kind with two directions: muted, no primary, both directions as a pair. */
+function unknownOf(...pair: TileActionId[]): TileStateLook {
+  return look('muted', null, { pair })
+}
+
+const POWER_PAIR = ['turnOn', 'turnOff'] as const satisfies readonly TileActionId[]
+const UNKNOWN_POWER = unknownOf(...POWER_PAIR)
 const pulse: LookOptions = { animation: 'pulse' }
 
 /** Position covers share one lifecycle; a window, gate or door has no `partial`, and a garage or gate asks before opening. */
@@ -67,7 +84,7 @@ function coverLook(garageConfirm: boolean) {
     partial: look('primary', 'close', closing),
     closed: look('muted', 'open', garageConfirm ? { confirm: 'garage-open' } : {}),
     moving: look('primary', 'stop', pulse),
-    unknown: MUTED,
+    unknown: unknownOf('open', 'stop', 'close'),
     offline: MUTED,
   } as const
 }
@@ -84,7 +101,7 @@ function robotLook() {
     paused: look('warning', 'resume'),
     returning: look('info', 'dock'),
     error: look('danger'),
-    unknown: MUTED,
+    unknown: unknownOf('start', 'dock'),
     offline: MUTED,
   } as const
 }
@@ -117,7 +134,7 @@ function poweredLook() {
     off: look('muted', 'turnOn'),
     heating: look('primary', 'turnOff'),
     idle: look('muted', 'turnOff'),
-    unknown: MUTED,
+    unknown: UNKNOWN_POWER,
     offline: MUTED,
   } as const
 }
@@ -168,7 +185,7 @@ export const TILE_LOOK: TileLookTable = {
     light: {
       on: look('primary', 'turnOff'),
       off: look('muted', 'turnOn'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -176,7 +193,7 @@ export const TILE_LOOK: TileLookTable = {
     plug: {
       on: look('primary', 'turnOff'),
       off: look('muted', 'turnOn'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -184,7 +201,7 @@ export const TILE_LOOK: TileLookTable = {
     fan: {
       on: look('primary', 'turnOff', { animation: 'spin' }),
       off: look('muted', 'turnOn'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -193,7 +210,7 @@ export const TILE_LOOK: TileLookTable = {
     siren: {
       silent: look('muted', 'sound', { confirm: 'siren' }),
       sounding: look('danger', 'silence', pulse),
-      unknown: MUTED,
+      unknown: unknownOf('sound', 'silence'),
       offline: MUTED,
     },
   },
@@ -203,7 +220,7 @@ export const TILE_LOOK: TileLookTable = {
       unlocked: look('warning', 'lock'),
       jammed: look('danger', 'retry'),
       moving: look('primary', null, pulse),
-      unknown: MUTED,
+      unknown: unknownOf('lock', 'unlock'),
       offline: MUTED,
     },
   },
@@ -222,7 +239,7 @@ export const TILE_LOOK: TileLookTable = {
       closed: look('muted', 'open'),
       open: look('primary', 'close'),
       moving: look('primary', null, pulse),
-      unknown: MUTED,
+      unknown: unknownOf('open', 'close'),
       offline: MUTED,
     },
   },
@@ -232,7 +249,7 @@ export const TILE_LOOK: TileLookTable = {
       heat: look('primary', 'turnOff'),
       cool: look('info', 'turnOff'),
       idle: look('muted', 'turnOff'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -247,7 +264,7 @@ export const TILE_LOOK: TileLookTable = {
         animation: 'pulse',
         confirm: 'disarm',
       }),
-      unknown: MUTED,
+      unknown: unknownOf('armAway', 'armHome', 'armNight', 'disarm'),
       offline: MUTED,
     },
   },
@@ -259,7 +276,7 @@ export const TILE_LOOK: TileLookTable = {
       off: look('muted', 'turnOn'),
       paused: look('muted', 'play'),
       playing: look('primary', 'pause'),
-      unknown: MUTED,
+      unknown: unknownOf('play', 'pause'),
       offline: MUTED,
     },
   },
@@ -362,7 +379,7 @@ export const TILE_LOOK: TileLookTable = {
       on: look('primary', 'turnOff'),
       active: look('info', 'turnOff'),
       idle: look('muted', 'turnOff'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -383,7 +400,7 @@ export const TILE_LOOK: TileLookTable = {
       off: look('muted', 'turnOn'),
       running: look('info', 'turnOff'),
       error: look('danger'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -395,7 +412,7 @@ export const TILE_LOOK: TileLookTable = {
     group: {
       on: look('primary', 'turnOff'),
       off: look('muted', 'turnOn'),
-      unknown: MUTED,
+      unknown: UNKNOWN_POWER,
       offline: MUTED,
     },
   },
@@ -521,4 +538,56 @@ export function tileLookRows(): readonly TileLookRow[] {
       })),
     )
   })
+}
+
+/** The kinds a person can drive: some state of the kind has a primary action. A scene is not lit, it is run. */
+const COMMANDABLE_KINDS: ReadonlySet<TileKind> = new Set(
+  tileLookRows()
+    .filter((row) => row.primary !== null && row.kind !== 'action')
+    .map((row) => row.kind),
+)
+
+const LIT_TONES: ReadonlySet<HeroTone> = new Set(['primary', 'success', 'warning', 'danger'])
+
+/**
+ * Whether a tile is drawn LIT (planning#1422): a solid icon tile and a solid primary button in the
+ * state's own tone, on a neutral cell. A muted state is never lit, and `info` is lit only while the
+ * device is running (its primary turns it off). A reading or a scene is never lit: the colour
+ * is reserved for a device a person can drive (a jammed lock or a triggered alarm is lit in danger).
+ */
+export function tileLitOf(kind: TileKind, tone: HeroTone, primary: TileActionId | null): boolean {
+  if (!COMMANDABLE_KINDS.has(kind)) return false
+  if (tone === 'info') return primary === 'turnOff'
+  return LIT_TONES.has(tone)
+}
+
+/** What a camera's quick control reads of a device: the family and the state word it was listed with. */
+export interface CameraControlToneInput {
+  readonly family: 'switch' | 'lock' | 'cover' | 'siren' | 'button'
+  /** The state word of the entry; `null` when the state is not known. */
+  readonly state: string | null
+}
+
+/**
+ * The tone a camera control chip is drawn in (planning#1414), from the SAME table as the tile so a
+ * chip and a tile never disagree: a chip no longer reads the raw state word to guess a colour.
+ * An unknown state is muted.
+ */
+export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
+  const { family, state } = input
+  if (family === 'button') return tileLookOf('action', 'button', 'ready')?.tone ?? 'muted'
+  if (state === null) return 'muted'
+  const row = ((): readonly [string, string, string] | null => {
+    switch (family) {
+      case 'switch':
+        return ['switch', 'plug', state]
+      case 'lock':
+        return ['lock', 'lock', state]
+      case 'cover':
+        return ['cover', 'shutter', state]
+      case 'siren':
+        return ['siren', 'siren', state === 'active' ? 'sounding' : 'silent']
+    }
+  })()
+  return row === null ? 'muted' : (tileLookOf(row[0], row[1], row[2])?.tone ?? 'muted')
 }

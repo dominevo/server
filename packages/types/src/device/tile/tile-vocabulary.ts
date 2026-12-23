@@ -519,6 +519,156 @@ export const TILE_ANIMATIONS = ['none', 'pulse', 'spin'] as const
 export type TileAnimation = (typeof TILE_ANIMATIONS)[number]
 export const TileAnimationSchema: z.ZodType<TileAnimation> = z.enum(TILE_ANIMATIONS)
 
+/**
+ * The two-state actions: what undoes each one (planning#1414). Only the pairs a person would call
+ * "the other direction": a power, a lock and a door or valve. A renderer that wants the reverse of a
+ * primary reads it here (or from `TileAction.opposite`), never from a table of its own.
+ */
+export const TILE_ACTION_OPPOSITE = {
+  turnOn: 'turnOff',
+  turnOff: 'turnOn',
+  lock: 'unlock',
+  unlock: 'lock',
+  open: 'close',
+  close: 'open',
+} as const satisfies Readonly<Partial<Record<TileActionId, TileActionId>>>
+
+/** The opposite of `id`, or `undefined` when the action has none. */
+export function tileActionOpposite(id: TileActionId): TileActionId | undefined {
+  const table: Readonly<Partial<Record<TileActionId, TileActionId>>> = TILE_ACTION_OPPOSITE
+  return table[id]
+}
+
+/** The actions whose pair is a plain on / off: a tile whose primary is one of these is a toggle. */
+export const TILE_TOGGLE_ACTIONS: readonly TileActionId[] = ['turnOn', 'turnOff']
+
+/**
+ * The accent role of a kind (planning#1414): the colour family a renderer draws the kind's icon in
+ * when it is lit, named by what the kind IS and not by a colour, so each platform keeps its own
+ * palette. It does not follow the state, except the lock's secured / exposed pair (see
+ * {@link tileAccentOf}); the state's own colour is `tone`.
+ */
+export const TILE_ACCENTS = [
+  'lighting',
+  'power',
+  'climate',
+  'water',
+  'access',
+  'cover',
+  'secured',
+  'exposed',
+  'safety',
+  'media',
+  'robot',
+  'pet',
+  'sensor',
+  'system',
+  'neutral',
+] as const
+export type TileAccent = (typeof TILE_ACCENTS)[number]
+export const TileAccentSchema: z.ZodType<TileAccent> = z.enum(TILE_ACCENTS)
+
+/** The accent role of every kind. Exhaustive: a new kind without one does not compile. */
+export const TILE_KIND_ACCENT = {
+  light: 'lighting',
+  switch: 'power',
+  fan: 'climate',
+  heater: 'climate',
+  siren: 'safety',
+  lock: 'access',
+  cover: 'cover',
+  valve: 'water',
+  climate: 'climate',
+  alarm: 'safety',
+  action: 'system',
+  vacuum: 'robot',
+  mower: 'robot',
+  media: 'media',
+  'sensor-binary': 'sensor',
+  'sensor-measurement': 'sensor',
+  camera: 'media',
+  humidifier: 'climate',
+  'water-heater': 'climate',
+  appliance: 'power',
+  'pet-feeder': 'pet',
+  'pet-fountain': 'pet',
+  vehicle: 'system',
+  energy: 'power',
+  weather: 'sensor',
+  presence: 'system',
+  group: 'system',
+  'heat-pump': 'climate',
+  gateway: 'system',
+  workload: 'system',
+  update: 'system',
+  notifier: 'system',
+  'event-emitter': 'system',
+  image: 'media',
+  control: 'system',
+  generic: 'neutral',
+} as const satisfies Record<TileKind, TileAccent>
+
+/**
+ * The accent of a tile: the kind's own, except a lock, which is `secured` while it is locked and
+ * `exposed` while it is unlocked or jammed (a lock whose state is not known, or that is moving, keeps
+ * the kind's accent: it claims neither).
+ */
+export function tileAccentOf(kind: TileKind, state: string): TileAccent {
+  if (kind === 'lock') {
+    if (state === 'locked') return 'secured'
+    if (state === 'unlocked' || state === 'jammed') return 'exposed'
+  }
+  return TILE_KIND_ACCENT[kind]
+}
+
+/**
+ * The order a surface lists KINDS in when it groups devices by kind (planning#1414): what a person
+ * reaches for first, then the rest. Every kind appears once (a spec holds it to {@link TILE_KINDS}).
+ */
+export const TILE_KIND_DISPLAY_ORDER = [
+  'light',
+  'switch',
+  'climate',
+  'heater',
+  'fan',
+  'cover',
+  'lock',
+  'alarm',
+  'siren',
+  'camera',
+  'media',
+  'vacuum',
+  'mower',
+  'valve',
+  'humidifier',
+  'water-heater',
+  'appliance',
+  'pet-feeder',
+  'pet-fountain',
+  'group',
+  'heat-pump',
+  'action',
+  'sensor-binary',
+  'sensor-measurement',
+  'weather',
+  'presence',
+  'energy',
+  'vehicle',
+  'gateway',
+  'workload',
+  'update',
+  'notifier',
+  'event-emitter',
+  'image',
+  'control',
+  'generic',
+] as const satisfies readonly TileKind[]
+
 /** The secondary controls a kind may carry. */
 export const TILE_SECONDARY_TYPES = ['level', 'speed', 'position', 'setpoint', 'modes'] as const
 export type TileSecondaryType = (typeof TILE_SECONDARY_TYPES)[number]
+
+/** The unit a setpoint is drawn in, on the tile and in the row alike: Fahrenheit when the device says so, else Celsius. */
+export function tileSetpointUnit(unit: string | null): '°C' | '°F' {
+  return unit === '°F' ? '°F' : '°C'
+}

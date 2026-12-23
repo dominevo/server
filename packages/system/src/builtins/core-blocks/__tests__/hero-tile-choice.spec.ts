@@ -1,4 +1,4 @@
-import { DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS } from '@dominevo/types'
+import { DeviceFeature, DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS } from '@dominevo/types'
 import type { CapCaller, IScopedLogger, TileChoice } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
@@ -103,7 +103,12 @@ describe('a container choice reaches the child that stands in for it, on every r
     readonly logs: Logged[]
   }
   const rig = (
-    child: { type: DeviceType; caps: string[]; slice: Record<string, unknown> },
+    child: {
+      type: DeviceType
+      caps: string[]
+      slice: Record<string, unknown>
+      features?: DeviceFeature[]
+    },
     choices: { container?: TileChoice; child?: TileChoice },
   ): Rig => {
     const logs: Logged[] = []
@@ -127,7 +132,7 @@ describe('a container choice reaches the child that stands in for it, on every r
                 role: null,
                 name: 'Child',
                 online: true,
-                features: [],
+                features: child.features ?? [],
                 tileChoice: choices.child ?? null,
               },
         caps: async () => child.caps,
@@ -166,6 +171,23 @@ describe('a container choice reaches the child that stands in for it, on every r
     ...(withChoice ? { choiceFrom: CONTAINER } : {}),
   })
 
+  it('an arm mode the armed panel does not project stays stale, with the choice and without it', async () => {
+    const armed = {
+      ...ALARM,
+      slice: { 'alarm-panel': { ...ALARM.slice['alarm-panel'], state: 'armed_away' } },
+    }
+    const { svc } = rig(armed, { container: { primaryControl: 'armHome' } })
+    for (const choiceFrom of [CONTAINER, undefined]) {
+      const run = await svc.resolveTileCall({
+        deviceId: CHILD,
+        ...(choiceFrom === undefined ? {} : { choiceFrom }),
+        action: 'armHome',
+        locale: 'en',
+      })
+      expect(run).toEqual({ status: 'refused', reason: 'stale' })
+    }
+  })
+
   it('the list, the detail and the run agree on a chosen primary of another group', async () => {
     const { svc } = rig(ALARM, { container: { primaryControl: 'armHome' } })
     const [listed] = await svc.getTiles({ items: [item(true)], locale: 'en' })
@@ -187,9 +209,14 @@ describe('a container choice reaches the child that stands in for it, on every r
       locale: 'en',
     })
     expect(run.status).toBe('ok')
-    // The same press from the child opened on its own is not the container's choice.
-    const alone = await svc.resolveTileCall({ deviceId: CHILD, action: 'armHome', locale: 'en' })
-    expect(alone).toEqual({ status: 'refused', reason: 'stale' })
+    // The child opened on its own has no choice: armHome is no primary of its own, but a disarmed
+    // panel offers every arm mode in its row (planning#1422), so the press stays a legitimate one.
+    const alone = await svc.getTiles({
+      items: [{ ...item(false) }],
+      locale: 'en',
+    })
+    expect(alone[0]?.primary?.id).toBe('armAway')
+    expect(alone[0]?.choiceFrom).toBeUndefined()
   })
 
   it('a chosen secondary the automatic cut dropped is drawn, and a control run answers the same tile', async () => {

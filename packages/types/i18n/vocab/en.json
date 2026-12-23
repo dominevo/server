@@ -1024,6 +1024,8 @@
   "hero.tile.choice.value.contact": "Contact",
   "hero.tile.choice.value.motion": "Motion",
   "hero.tile.choice.value.text": "Status",
+  "hero.tile.row.less": "Less",
+  "hero.tile.row.more": "More",
   "hero.value": "{value}",
   "noun.fallback": "Device",
   "noun.fallback.short": "Device",

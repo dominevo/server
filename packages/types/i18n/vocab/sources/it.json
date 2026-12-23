@@ -1003,6 +1003,8 @@
   "hero.tile.action.turnOff": "cd03e04b",
   "hero.tile.action.turnOn": "65a0c5a7",
   "hero.tile.action.unlock": "9c799975",
+  "hero.tile.row.less": "a197a3d8",
+  "hero.tile.row.more": "4f34d900",
   "hero.value": "3c9812ba",
   "noun.fallback": "bdcbb413",
   "noun.fallback.short": "bdcbb413",

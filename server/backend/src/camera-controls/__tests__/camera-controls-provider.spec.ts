@@ -14,6 +14,7 @@ import type {
   UserScope,
 } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { cameraControlToneOf } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { controlsVersionOf } from '../controls-version.js'
 import { createCameraControlsProvider } from '../camera-controls-provider.js'
@@ -212,7 +213,10 @@ function world(
   }
   const actions: ActionsPort = {
     listForCamera: async ({ deviceId }) =>
-      (opts.noActions === true ? [] : (links[deviceId] ?? [])).map((id) => ({ id, name: `Action ${id}` })),
+      (opts.noActions === true ? [] : (links[deviceId] ?? [])).map((id) => ({
+        id,
+        name: `Action ${id}`,
+      })),
     getLinks: async () => {
       if (opts.linksThrow === true) throw new Error('links unreadable')
       return { notificationHiddenActionIds: opts.hiddenActions ?? [] }
@@ -355,6 +359,7 @@ describe('camera-controls list', () => {
         name: 'Front door',
         family: 'lock',
         state: { known: true, value: 'locked' },
+        tone: cameraControlToneOf({ family: 'lock', state: 'locked' }),
         control: { kind: 'lock', actionId: 'lock.unlock', label: 'Unlock' },
         confirm: true,
         guarded: true,
@@ -390,7 +395,7 @@ describe('camera-controls list', () => {
       caller: CALLER,
     })
     const lock = entries.find((e) => e.kind === 'device' && e.deviceId === LOCK)
-    expect(lock).toMatchObject({ state: { known: false }, control: null })
+    expect(lock).toMatchObject({ state: { known: false }, tone: 'muted', control: null })
   })
 
   it('a subject that is gone fails the whole list: no linked actions either', async () => {
@@ -409,7 +414,7 @@ describe('camera-controls list', () => {
 })
 
 describe('camera-controls listFor (planning#1438)', () => {
-  it('answers the recipient\'s list with the state-free version of exactly those entries', async () => {
+  it("answers the recipient's list with the state-free version of exactly those entries", async () => {
     const { provider } = world()
     const out = await provider.listFor({ deviceId: CAMERA, userId: CALLER.userId })
     const listed = await provider.list({ deviceId: CAMERA, caller: CALLER })
@@ -466,10 +471,17 @@ describe('camera-controls hasLinked (planning#1442)', () => {
   it.each([
     ['actions only', { noLinkedDevices: true }, true],
     ['devices only', { noActions: true }, true],
-    ['every action hidden, no device', { noLinkedDevices: true, hiddenActions: ['a-light'] }, false],
+    [
+      'every action hidden, no device',
+      { noLinkedDevices: true, hiddenActions: ['a-light'] },
+      false,
+    ],
     ['nothing linked', { noLinkedDevices: true, noActions: true }, false],
   ])('agrees with the list for %s', async (_name, opts, expected) => {
-    const { provider } = world({ subject: { username: 'root', isAdmin: true, scopes: [] }, ...opts })
+    const { provider } = world({
+      subject: { username: 'root', isAdmin: true, scopes: [] },
+      ...opts,
+    })
     const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
     expect(entries.length > 0).toBe(expected)
     expect(await provider.hasLinked({ deviceId: CAMERA })).toEqual({ linked: expected })

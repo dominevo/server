@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { HeroToneSchema } from '../device/hero/hero-state.js'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -94,6 +95,11 @@ export const CameraControlDeviceEntrySchema = z.object({
   /** The resolved device icon (catalog key): the override, else the role's, else the type's. */
   ik: IconKeySchema,
   state: CameraControlStateSchema,
+  /**
+   * The tone of the state, from the tile's own table (planning#1414): a chip draws it and stops
+   * reading the raw state word. Absent from a hub that predates it; never part of the list's version.
+   */
+  tone: HeroToneSchema.optional(),
   /** `null` while the state a direction depends on is unknown. */
   control: CameraControlSchema.nullable(),
   /** A second tap is required: lock, cover/gate and siren. */

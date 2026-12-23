@@ -12,7 +12,11 @@ import {
   WidgetPipelineMetricSchema,
   WidgetDesignSchema,
 } from '../schemas/widget-design.js'
-import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
+import {
+  DeviceDesignLookSchema,
+  DeviceTileSchema,
+  TileRefSchema,
+} from '../device/tile/tile-schema.js'
 import {
   GridPresetDeleteResultSchema,
   GridPresetGetResultSchema,
@@ -130,6 +134,8 @@ export const DeviceDesignEntrySchema = z.discriminatedUnion('unchanged', [
     design: WidgetDesignSchema,
     commands: z.record(z.string(), WidgetCommandSchema),
     controls: z.record(z.string(), WidgetControlSchema),
+    /** How a lit device is filled (planning#1422): absent on an entry from a hub that predates it. */
+    look: DeviceDesignLookSchema.optional(),
   }),
   z.object({
     unchanged: z.literal(true),

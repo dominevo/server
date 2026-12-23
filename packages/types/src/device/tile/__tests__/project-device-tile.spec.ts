@@ -106,7 +106,7 @@ describe('projectDeviceTile', () => {
       needsInput: false,
       local: false,
     })
-    expect(tile.secondary).toEqual([{ type: 'level', value: 40, step: 1 }])
+    expect(tile.secondary).toEqual([{ type: 'level', value: 40, step: 1, unit: '%' }])
   })
 
   it('a lock that is jammed says retry, and it is guarded', () => {

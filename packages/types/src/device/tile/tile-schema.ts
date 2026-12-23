@@ -17,15 +17,19 @@ import {
   TileActionIdSchema,
   TileAnimationSchema,
   TileConfirmSchema,
+  TileAccentSchema,
   TileGlyphKeySchema,
   TileKindSchema,
   TileShapeSchema,
+  TileValueActionIdSchema,
+  type TileAccent,
   type TileActionId,
   type TileAnimation,
   type TileConfirm,
   type TileGlyphKey,
   type TileKind,
   type TileShape,
+  type TileValueActionId,
 } from './tile-vocabulary.js'
 
 /** The version a client checks before it draws a tile. */
@@ -62,6 +66,8 @@ export interface TileActionOf<T> {
   readonly needsInput: boolean
   /** Runs on the client (a snapshot), never through `run`. */
   readonly local: boolean
+  /** The action that undoes this one (turnOn / turnOff, lock / unlock, open / close); absent = none. */
+  readonly opposite?: TileActionId
 }
 export type TileAction = TileActionOf<TileText>
 export type TileActionDraft = TileActionOf<Phrase>
@@ -71,6 +77,7 @@ export const TileActionSchema: z.ZodType<TileAction> = z.object({
   confirm: TileConfirmSchema.nullable(),
   needsInput: z.boolean(),
   local: z.boolean(),
+  opposite: TileActionIdSchema.optional(),
 })
 
 export interface TileModeOptionOf<T> {
@@ -78,22 +85,33 @@ export interface TileModeOptionOf<T> {
   readonly label: T
 }
 
+/** The unit of a level or speed: a percentage of the device's range. */
+export const TILE_SECONDARY_UNIT = '%'
+export type TileSecondaryUnit = typeof TILE_SECONDARY_UNIT
+
 /** A second control of a tile. `null` value = the device has not reported it. */
 export type TileSecondaryOf<T> =
   | {
       readonly type: 'level'
       readonly value: number | null
       readonly step: number
+      /** What `value` counts in (planning#1414). */
+      readonly unit?: TileSecondaryUnit
     }
   | {
       readonly type: 'speed'
       readonly value: number | null
       readonly steps: number | null
+      readonly unit?: TileSecondaryUnit
     }
   | {
       readonly type: 'position'
       readonly value: number | null
       readonly canStop: boolean
+      /** The `value` of a fully open device (planning#1414): a position is 0..100 and says which end is open. */
+      readonly openValue?: number
+      /** The `value` of a fully closed device. */
+      readonly closedValue?: number
     }
   | {
       readonly type: 'setpoint'
@@ -117,16 +135,20 @@ export const TileSecondarySchema: z.ZodType<TileSecondary> = z.discriminatedUnio
     type: z.literal('level'),
     value: percent,
     step: z.number().int().min(1).max(100),
+    unit: z.literal(TILE_SECONDARY_UNIT).optional(),
   }),
   z.object({
     type: z.literal('speed'),
     value: percent,
     steps: z.number().int().nullable(),
+    unit: z.literal(TILE_SECONDARY_UNIT).optional(),
   }),
   z.object({
     type: z.literal('position'),
     value: percent,
     canStop: z.boolean(),
+    openValue: z.number().optional(),
+    closedValue: z.number().optional(),
   }),
   z.object({
     type: z.literal('setpoint'),
@@ -174,6 +196,171 @@ export const TileActivitySchema: z.ZodType<TileActivity> = z.object({
   progress: z.number().gt(0).max(1).optional(),
 })
 
+/**
+ * What a part of a row unit runs (planning#1422): a tile action through `deviceTiles.run` (with the
+ * value for a value action), or a control of the device's detail through `deviceTiles.runControl`
+ * (a toggle takes `operand` as its value). Nothing here is a cap call: the hub resolves it from the
+ * model as it is NOW, like every other tile command.
+ */
+export type TileRowCommand =
+  | { readonly via: 'run'; readonly action: TileActionId | TileValueActionId }
+  | { readonly via: 'control'; readonly control: string; readonly operand?: 'on' | 'off' }
+export const TileRowCommandSchema: z.ZodType<TileRowCommand> = z.discriminatedUnion('via', [
+  z.object({
+    via: z.literal('run'),
+    action: z.union([TileActionIdSchema, TileValueActionIdSchema]),
+  }),
+  z.object({
+    via: z.literal('control'),
+    control: z.string().min(1),
+    operand: z.enum(['on', 'off']).optional(),
+  }),
+])
+
+/** One button of a row unit: what it runs, in two words and one icon, with the confirmation it asks. */
+export interface TileRowActionOf<T> {
+  readonly command: TileRowCommand
+  readonly label: T
+  readonly icon: IconKey
+  readonly confirm: TileConfirm | null
+  /** The device wants a code the row cannot carry: the client opens the device instead. */
+  readonly needsInput: boolean
+}
+export type TileRowAction = TileRowActionOf<TileText>
+const TileRowActionSchema: z.ZodType<TileRowAction> = z.object({
+  command: TileRowCommandSchema,
+  label: TileTextSchema,
+  icon: IconKeySchema,
+  confirm: TileConfirmSchema.nullable(),
+  needsInput: z.boolean(),
+})
+
+/** The label and icon of a stepper's - or + button. */
+export interface TileRowGlyphOf<T> {
+  readonly label: T
+  readonly icon: IconKey
+}
+
+/**
+ * One part of a row unit. `action` is a button; `toggle` is a button pair with the state it flips
+ * (`on` null = not reported: draw neither selected); `stepper` is - value + moving a number by `step`
+ * inside `min`..`max` (the renderer stamps the number on `command`); `choice` is a list of options
+ * with the current one (`current` null = none).
+ */
+export type TileRowPartOf<T> =
+  | ({ readonly type: 'action' } & TileRowActionOf<T>)
+  | {
+      readonly type: 'toggle'
+      readonly on: boolean | null
+      readonly turnOn: TileRowActionOf<T>
+      readonly turnOff: TileRowActionOf<T>
+    }
+  | {
+      readonly type: 'stepper'
+      readonly command: TileRowCommand
+      readonly value: number | null
+      readonly min: number
+      readonly max: number
+      readonly step: number
+      readonly unit: string | null
+      readonly minus: TileRowGlyphOf<T>
+      readonly plus: TileRowGlyphOf<T>
+    }
+  | {
+      readonly type: 'choice'
+      readonly command: TileRowCommand
+      readonly label: T
+      readonly icon: IconKey
+      readonly current: string | null
+      readonly options: readonly TileModeOptionOf<T>[]
+    }
+export type TileRowPart = TileRowPartOf<TileText>
+export type TileRowPartDraft = TileRowPartOf<Phrase>
+
+const TileRowGlyphSchema = z.object({ label: TileTextSchema, icon: IconKeySchema })
+export const TileRowPartSchema: z.ZodType<TileRowPart> = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('action'),
+    command: TileRowCommandSchema,
+    label: TileTextSchema,
+    icon: IconKeySchema,
+    confirm: TileConfirmSchema.nullable(),
+    needsInput: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('toggle'),
+    on: z.boolean().nullable(),
+    turnOn: TileRowActionSchema,
+    turnOff: TileRowActionSchema,
+  }),
+  z.object({
+    type: z.literal('stepper'),
+    command: TileRowCommandSchema,
+    value: z.number().nullable(),
+    min: z.number(),
+    max: z.number(),
+    step: z.number(),
+    unit: z.string().nullable(),
+    minus: TileRowGlyphSchema,
+    plus: TileRowGlyphSchema,
+  }),
+  z.object({
+    type: z.literal('choice'),
+    command: TileRowCommandSchema,
+    label: TileTextSchema,
+    icon: IconKeySchema,
+    current: z.string().nullable(),
+    options: z.array(z.object({ value: z.string(), label: TileTextSchema })).min(1),
+  }),
+])
+
+/**
+ * One unit of a device's row (planning#1422): parts that stay together (minus, value, plus; start and
+ * dock; previous and next). Units come in PRIORITY order: a renderer short of width drops from the
+ * end, whole units at a time, and never a unit that is `keep`. `id` is the choice key of the control
+ * the unit is (`turnOn`, `setLevel`, ...), so a stored tile choice finds its unit.
+ */
+export interface TileRowUnitOf<T> {
+  readonly id: string
+  /** Never dropped, whatever the width. */
+  readonly keep?: true
+  readonly parts: readonly TileRowPartOf<T>[]
+}
+export type TileRowUnit = TileRowUnitOf<TileText>
+export type TileRowUnitDraft = TileRowUnitOf<Phrase>
+export const TileRowUnitSchema: z.ZodType<TileRowUnit> = z.object({
+  id: z.string().min(1),
+  keep: z.literal(true).optional(),
+  parts: z.array(TileRowPartSchema).min(1),
+})
+
+/**
+ * How a design is FILLED (planning#1422, option C), declared once per design because a design is
+ * state-free: the state's colour comes from the tile. A renderer that knows this draws, when
+ * `tile.lit` is true, the icon tile and the primary button SOLID in `tile.tone`, on a cell that stays
+ * neutral (a muted tone is neutral too); `tile.rowActions` are the secondary actions of the row. A
+ * renderer that does not know it draws the design as before.
+ */
+export const DeviceDesignLookSchema = z.object({
+  litBind: z.literal('tile.lit'),
+  toneBind: z.literal('tile.tone'),
+  accentBind: z.literal('tile.accent'),
+  rowActionsBind: z.literal('tile.rowActions'),
+  iconFill: z.literal('tone'),
+  primaryFill: z.literal('tone'),
+  cell: z.literal('neutral'),
+})
+export type DeviceDesignLook = z.infer<typeof DeviceDesignLookSchema>
+export const DEVICE_DESIGN_LOOK: DeviceDesignLook = {
+  litBind: 'tile.lit',
+  toneBind: 'tile.tone',
+  accentBind: 'tile.accent',
+  rowActionsBind: 'tile.rowActions',
+  iconFill: 'tone',
+  primaryFill: 'tone',
+  cell: 'neutral',
+}
+
 export interface DeviceTileOf<T> {
   readonly v: typeof DEVICE_TILE_VERSION
   readonly ref: TileRef
@@ -198,6 +385,30 @@ export interface DeviceTileOf<T> {
   readonly primary: TileActionOf<T> | null
   /** The primary exists but the model gates it: the tile is read-only, not broken. */
   readonly primaryGated: boolean
+  /**
+   * The colour role of the kind (planning#1414): `tone` follows the state, this does not (a lock is
+   * `secured` or `exposed`, any other kind keeps its own). Always emitted; optional on the wire so
+   * an older client ignores it.
+   */
+  readonly accent?: TileAccent
+  /**
+   * Drawn lit (planning#1422): a solid icon tile and a solid primary button in `tone`, on a neutral
+   * cell. Always emitted; `false` for a muted state, a reading, a scene.
+   */
+  readonly lit?: boolean
+  /** The primary is a plain on / off toggle (turnOn / turnOff): a client may draw it as a switch. Absent otherwise. */
+  readonly primaryToggle?: true
+  /**
+   * An UNKNOWN state offers both directions, none selected (planning#1465), only the ones the device
+   * supports and the caller may run, at least two. `primary` is `null` meanwhile, so a client that
+   * does not know this field draws today's unknown tile. Each action runs through `run` like a primary.
+   */
+  readonly pair?: readonly TileActionOf<T>[]
+  /**
+   * The secondary actions of a ROW, in priority order (planning#1422). Absent for a device with
+   * none (a sensor) or an offline one.
+   */
+  readonly rowActions?: readonly TileRowUnitOf<T>[]
   readonly secondary: readonly TileSecondaryOf<T>[]
   /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
   readonly guarded: boolean
@@ -241,6 +452,11 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   stateAssumed: z.boolean(),
   primary: TileActionSchema.nullable(),
   primaryGated: z.boolean(),
+  accent: TileAccentSchema.optional(),
+  lit: z.boolean().optional(),
+  primaryToggle: z.literal(true).optional(),
+  pair: z.array(TileActionSchema).min(2).optional(),
+  rowActions: z.array(TileRowUnitSchema).optional(),
   secondary: z.array(TileSecondarySchema).max(2),
   guarded: z.boolean(),
   talk: z.boolean(),
