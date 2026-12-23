@@ -833,6 +833,35 @@ encoded or not, an encoded `/` or `\`, a backslash, a NUL) with 400 before it
 judges `access`, and forwards the canonical path
 (`server/backend/src/api/data-plane/canonical-path.ts`).
 
+## A request the plane answers before its body ended
+
+A plane may refuse an upload before it has read it (too large, not allowed). The
+sender must still be able to read that answer, and a sender that writes its whole
+body before it reads gets a connection reset instead if anyone closes on it, or
+stops reading it, while it is still sending. Two rules follow, both in
+`packages/system/src/http/discard-request-body.ts` (`discardRequestBody`):
+
+- **The body is taken to its end and dropped, never paused and never closed on.**
+  The response is written whole but ended only when the body is. Three limits
+  stop it early, and only they cut the connection: silence, total time, total
+  bytes. A body that ended leaves the connection clean for the next request, and
+  no limit can fire on it afterwards.
+- **The hub's proxy does the taking** (`proxyToUpstream`,
+  `packages/system/src/http/reverse-proxy.ts`). As soon as the upstream's answer
+  has been relayed and the client is still sending, the proxy closes the upstream
+  connection and drops the rest itself (`EARLY_ANSWER_DISCARD_LIMITS`: 10 s of
+  silence, 2 minutes, 256 MB), then logs `data-plane proxy: cut a request body
+  that outlived its answer` if a limit ended it. It cannot leave the rest to the
+  upstream: a Node client request whose response has ended is never told its
+  socket drained, so the pipe stops for good at the first backpressure. An
+  upstream that answers early therefore sees its request aborted, never the
+  rest of the body.
+
+The artifact plane applies the first rule on its own listener too
+(`ARTIFACT_DISCARD_LIMITS`: 5 s, 1 minute, 64 MB past the refusal). A plane that
+answers early and then closes its request by hand is still covered by the proxy,
+unless its close reaches the hub before its answer does.
+
 ## WebSocket upgrades on a served data plane
 
 A `ctx.dataPlane.serve` endpoint may declare `websocket: true` together with an

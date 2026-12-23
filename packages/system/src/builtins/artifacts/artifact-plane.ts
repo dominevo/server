@@ -33,14 +33,33 @@ import {
 import { pumpBody } from '../../kernel/moleculer/stream-file-body.js'
 import { MediaResizer, parseWidth } from './artifact-resize.js'
 import { readCapped } from './artifact-read-capped.js'
+import {
+  discardRequestBody,
+  type DiscardLimits,
+  type StartDiscardTimer,
+} from '../../http/discard-request-body.js'
 import { normalizeImage } from './artifact-image.js'
 import type { ArtifactService } from './artifact-service.js'
 import type { ArtifactUploadTickets } from './artifact-tickets.js'
 
 export const ARTIFACT_UPLOAD_SEGMENT = 'upload'
 
-/** How long an oversized upload is kept open after its 413, when the plane is given no other. */
-const DRAIN_LIMIT_MS = 2000
+/**
+ * How far a refused upload is still taken after its 413, so its sender can read the answer
+ * (planning#1525). Every discard was paid for with one single-use ticket of a signed-in person,
+ * so these bound what ONE ticket can hold: one connection, no memory.
+ */
+export const ARTIFACT_DISCARD_LIMITS: DiscardLimits = {
+  // Five seconds of silence is what an idle keep-alive connection is already allowed by default:
+  // a refused upload that stops sending holds its socket no longer than a connection doing nothing.
+  idleMs: 5_000,
+  // One minute carries the whole byte limit below at about 9 Mbit/s, a modest phone uplink. A
+  // slower sender of a larger file is cut: it is the price of a refusal not being a parking place.
+  maxMs: 60_000,
+  // 64 MB past the refusal covers any single picture a phone or camera writes (a 50-megapixel raw
+  // file stays under it); what is larger is not a picture sent by mistake. Dropping it costs CPU only.
+  maxBytes: 64 * 1024 * 1024,
+}
 
 /** One year, immutable: the bytes behind an id never change, a new crop is a new id. */
 export const ARTIFACT_CACHE_CONTROL = 'private, max-age=31536000, immutable'
@@ -55,10 +74,15 @@ export interface ArtifactPlaneDeps {
   readonly stallMs?: number
   /** How often the stall check runs. */
   readonly checkEveryMs?: number
-  /** How long an oversized upload is kept open after its 413 before the connection is cut. */
-  readonly drainLimitMs?: number
+  /** How far an oversized upload is still taken after its 413 before the connection is cut. */
+  readonly discardLimits?: DiscardLimits
+  /** Test seam: arms the discard limits' timers. */
+  readonly startDiscardTimer?: StartDiscardTimer
   /** Test seam: opens a body file for a ranged read. Never called for a HEAD. */
-  readonly openFile?: (path: string, range: { readonly start: number; readonly end: number }) => ReadStream
+  readonly openFile?: (
+    path: string,
+    range: { readonly start: number; readonly end: number },
+  ) => ReadStream
 }
 
 /** What differs between the signed-in read and a link read of the same row. */
@@ -134,14 +158,20 @@ function deviceTagsOf(req: IncomingMessage): { readonly tags?: { readonly device
   return deviceId === null ? {} : { tags: { deviceId } }
 }
 
-function answer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+/** Write a whole JSON answer WITHOUT ending the response: the caller ends it. */
+function writeAnswer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
   const text = JSON.stringify(body)
   res.writeHead(status, {
     'content-type': 'application/json',
     'content-length': String(Buffer.byteLength(text)),
     'cache-control': 'no-store',
   })
-  res.end(text)
+  res.write(text)
+}
+
+function answer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+  writeAnswer(res, status, body)
+  res.end()
 }
 
 /** Whether the caller may read the row: an administrator always, else the row's policy. */
@@ -191,7 +221,10 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     })
   }
 
-  const logTags = (req: IncomingMessage, row: ArtifactRow): { readonly tags?: { readonly deviceId: number } } =>
+  const logTags = (
+    req: IncomingMessage,
+    row: ArtifactRow,
+  ): { readonly tags?: { readonly deviceId: number } } =>
     row.deviceId !== undefined ? { tags: { deviceId: row.deviceId } } : deviceTagsOf(req)
 
   const deliver = async (
@@ -203,11 +236,19 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     const id = row.id
     const width = parseWidth(req.url)
     if (width.kind === 'invalid') {
-      deps.logger.info('artifact read refused', { ...logTags(req, row), meta: { why: 'invalid-width', id } })
+      deps.logger.info('artifact read refused', {
+        ...logTags(req, row),
+        meta: { why: 'invalid-width', id },
+      })
       return answer(res, 400, { reason: 'invalid-width' })
     }
     const resized = width.kind === 'width' && isResizableArtifactMime(row.mime) ? width.px : null
-    const etag = delivery.etag === null ? null : resized === null ? delivery.etag : `"${id}@${String(resized)}"`
+    const etag =
+      delivery.etag === null
+        ? null
+        : resized === null
+          ? delivery.etag
+          : `"${id}@${String(resized)}"`
     if (etag !== null && header(req, 'if-none-match') === etag) {
       res.writeHead(304, { etag, 'cache-control': delivery.cacheControl })
       res.end()
@@ -229,9 +270,15 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
 
     // A still or a GIF at a width, and any `config` body: held in memory (bounded by its mime).
     if (resized !== null || row.placement !== 'media') {
-      const whole = row.placement === 'media' ? await deps.service.readRowBytes(row) : await deps.service.readBytes(id)
+      const whole =
+        row.placement === 'media'
+          ? await deps.service.readRowBytes(row)
+          : await deps.service.readBytes(id)
       if (whole === null) {
-        deps.logger.warn('artifact bytes gone: the row outlived its body', { ...logTags(req, row), meta: { id } })
+        deps.logger.warn('artifact bytes gone: the row outlived its body', {
+          ...logTags(req, row),
+          meta: { id },
+        })
         return unknown(req, res, 'bytes-gone', id)
       }
       let bytes = whole
@@ -278,12 +325,18 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     // A `media` body: streamed from the file, at the pace the reader takes it.
     const size = await deps.service.mediaSize(row)
     if (size === null) {
-      deps.logger.warn('artifact bytes gone: the row outlived its body', { ...logTags(req, row), meta: { id } })
+      deps.logger.warn('artifact bytes gone: the row outlived its body', {
+        ...logTags(req, row),
+        meta: { id },
+      })
       return unknown(req, res, 'bytes-gone', id)
     }
     const range = parseByteRange(header(req, 'range') ?? undefined, size)
     if (range === 'unsatisfiable') {
-      deps.logger.info('artifact read refused', { ...logTags(req, row), meta: { why: 'range-unsatisfiable', id, size } })
+      deps.logger.info('artifact read refused', {
+        ...logTags(req, row),
+        meta: { why: 'range-unsatisfiable', id, size },
+      })
       res.writeHead(416, { 'content-range': `bytes */${String(size)}` })
       res.end()
       return
@@ -295,12 +348,17 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     const headers = {
       ...base,
       'content-length': String(length),
-      ...(range === null ? {} : { 'content-range': `bytes ${String(first)}-${String(last)}/${String(size)}` }),
+      ...(range === null
+        ? {}
+        : { 'content-range': `bytes ${String(first)}-${String(last)}/${String(size)}` }),
     }
     if (head) {
       res.writeHead(status, headers)
       res.end()
-      deps.logger.info('artifact served', { ...logTags(req, row), meta: { id, head: true, bytes: length } })
+      deps.logger.info('artifact served', {
+        ...logTags(req, row),
+        meta: { id, head: true, bytes: length },
+      })
       return
     }
     const path = await deps.service.mediaPath(row)
@@ -336,6 +394,41 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     })
   }
 
+  /**
+   * Answer 413 now, then take the rest of the body and drop it, within
+   * {@link ARTIFACT_DISCARD_LIMITS}. The answer is written whole but the response is ENDED only
+   * when the body is: ending it lets the server close a `Connection: close` request at once,
+   * and closing on a sender that is still writing resets the connection, which reaches it
+   * before the 413 it has not read yet. A body that ends leaves the connection clean for the
+   * next request; only a limit cuts it, and never after the body ended.
+   */
+  const refuseTooLarge = (req: IncomingMessage, res: ServerResponse, userId: string): void => {
+    deps.logger.info('artifact upload refused: body', {
+      ...deviceTagsOf(req),
+      meta: { userId, reason: 'too-large' },
+    })
+    writeAnswer(res, 413, { reason: 'too-large' })
+    discardRequestBody({
+      stream: req,
+      limits: deps.discardLimits ?? ARTIFACT_DISCARD_LIMITS,
+      ...(deps.startDiscardTimer !== undefined ? { startTimer: deps.startDiscardTimer } : {}),
+      onExit: ({ exit, bytes }) => {
+        if (exit !== 'closed') res.end()
+        if (exit === 'ended') return
+        const line = { ...deviceTagsOf(req), meta: { userId, exit, discardedBytes: bytes } }
+        if (exit === 'closed') {
+          deps.logger.info('artifact upload refused: the sender left before its body ended', line)
+          return
+        }
+        deps.logger.warn(
+          'artifact upload cut: the refused body did not end within the limits',
+          line,
+        )
+        req.destroy()
+      },
+    })
+  }
+
   const upload = async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -360,23 +453,10 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     }
     const declared = Number(req.headers['content-length'])
     if (Number.isFinite(declared) && declared > ARTIFACT_MAX_BYTES) {
-      return answer(res, 413, { reason: 'too-large' })
+      return refuseTooLarge(req, res, caller.userId)
     }
     const body = await readCapped(req, 'drain')
-    if (body === null) {
-      // Answer now and keep the connection: the rest of the body is discarded (up to a bound,
-      // then left unread), because closing on a writer resets the connection and the reset
-      // overtakes the 413 it has not read yet. Only this clock cuts a client that never leaves.
-      deps.logger.info('artifact upload refused: body', {
-        ...deviceTagsOf(req),
-        meta: { userId: caller.userId, reason: 'too-large' },
-      })
-      answer(res, 413, { reason: 'too-large' })
-      const cut = setTimeout(() => req.destroy(), deps.drainLimitMs ?? DRAIN_LIMIT_MS)
-      cut.unref()
-      req.once('close', () => clearTimeout(cut))
-      return
-    }
+    if (body === null) return refuseTooLarge(req, res, caller.userId)
     const image = await normalizeImage(body)
     if (!image.ok) {
       deps.logger.info('artifact upload refused: body', {
@@ -415,7 +495,11 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     try {
       const parts = segmentsOf(req.url)
       const [first] = parts
-      if ((req.method === 'GET' || req.method === 'HEAD') && first !== undefined && parts.length === 1) {
+      if (
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        first !== undefined &&
+        parts.length === 1
+      ) {
         return await link(req, res, first)
       }
       return unknown(req, res, 'bad-path', '(link)')

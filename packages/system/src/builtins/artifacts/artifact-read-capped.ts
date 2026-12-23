@@ -10,18 +10,12 @@ import type { Readable } from 'node:stream'
 export type OverflowMode = 'destroy' | 'drain'
 
 /**
- * How much of a drained body is discarded past the cap. A body that ends within it is taken to
- * its end, so its writer gets the answer in whatever order it sends and reads. Past it the
- * stream is PAUSED, never destroyed: the writer stalls and can still read the answer; closing
- * the connection is its owner's decision, on its own clock (planning#1525).
- */
-export const ARTIFACT_DRAIN_EXTRA_BYTES: number = 32 * 1024 * 1024
-
-/**
  * Read a body into one buffer, up to {@link ARTIFACT_MAX_BYTES}. Resolves `null` as soon as the
  * body grows past the cap, without waiting for the rest; rejects when the stream fails or closes
- * before its end. A drained stream keeps being consumed up to {@link ARTIFACT_DRAIN_EXTRA_BYTES},
- * nothing of it is kept.
+ * before its end. A drained stream keeps being consumed and is NEVER paused here: nothing of it
+ * is kept, and a paused request that its writer has finished sending looks idle to whoever pools
+ * the connection, so the next request on it hangs (planning#1525). How long and how much is
+ * discarded is the caller's to bound (`discardRequestBody`).
  */
 export function readCapped(stream: Readable, onOverflow: OverflowMode): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
@@ -33,15 +27,10 @@ export function readCapped(stream: Readable, onOverflow: OverflowMode): Promise<
       settled = true
       finish()
     }
-    let discarded = 0
     stream.on('data', (chunk: Buffer | string) => {
+      // Settled and still flowing: a drained body, taken and dropped.
+      if (settled) return
       const piece = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
-      if (settled) {
-        // Draining: nothing is kept, and a writer that does not stop is no longer read.
-        discarded += piece.length
-        if (discarded > ARTIFACT_DRAIN_EXTRA_BYTES) stream.pause()
-        return
-      }
       size += piece.length
       if (size <= ARTIFACT_MAX_BYTES) {
         chunks.push(piece)

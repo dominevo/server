@@ -5,7 +5,6 @@ import {
   createServer,
   request,
 } from 'node:http'
-import { connect } from 'node:net'
 import {
   ARTIFACT_MAX_BYTES,
   CALLER_DEVICE_BINDING_HEADER,
@@ -19,8 +18,15 @@ import { z } from 'zod'
 import { normalizeImage } from '../artifact-image.js'
 import type { ArtifactService } from '../artifact-service.js'
 import { createArtifactPlaneHandler } from '../artifact-plane.js'
-import { ARTIFACT_DRAIN_EXTRA_BYTES } from '../artifact-read-capped.js'
 import { ArtifactUploadTickets } from '../artifact-tickets.js'
+import type { DiscardLimits, StartDiscardTimer } from '../../../http/discard-request-body.js'
+import { proxyToUpstream } from '../../../http/reverse-proxy.js'
+import {
+  LAST_CHUNK,
+  chunkOf,
+  chunkedPutHead,
+  rawHttpClient,
+} from '../../../http/__tests__/raw-http-client.js'
 import { imageOf, makeWorld, recordingLogger, type World } from './support.js'
 
 const owner: ArtifactOwner = { addonId: 'core-notifier', kind: 'notify-group', recordId: 'g1' }
@@ -30,7 +36,7 @@ afterEach(async () => {
     servers.splice(0).map(
       (server) =>
         new Promise<void>((done) => {
-          // A refused upload is held open, unread, until its drain limit: the teardown does not wait.
+          // A refused upload may still be open, inside its limits: the teardown does not wait.
           server.closeAllConnections()
           server.close(() => done())
         }),
@@ -38,9 +44,17 @@ afterEach(async () => {
   )
 })
 
-/** A drain limit no test reaches: whatever closes the connection, it is not the clock. */
-const NEVER_CUT_MS = 10 * 60 * 1000
 const MEGABYTE = 1024 * 1024
+
+/** One timer the plane armed. Only a spec fires it: no test here waits for a clock. */
+interface ArmedTimer {
+  readonly ms: number
+  readonly fire: () => void
+  live: boolean
+}
+
+const LIMITS: DiscardLimits = { idleMs: 11, maxMs: 222, maxBytes: 2 * MEGABYTE }
+const NO_BYTE_LIMIT: DiscardLimits = { ...LIMITS, maxBytes: Number.MAX_SAFE_INTEGER }
 
 interface Fixture {
   readonly world: World
@@ -48,10 +62,20 @@ interface Fixture {
   readonly base: string
   readonly port: number
   readonly readBytes: MockInstance<ArtifactService['readBytes']>
+  /** Resolves once the plane's server finished its first answer. */
+  readonly firstAnswerFinished: Promise<void>
+  /** The discard timers the plane armed, in order. */
+  readonly timers: ArmedTimer[]
+  /** `request-end` and `answer-finish` of every request, in the order the plane's server saw them. */
+  readonly order: string[]
+  /** Request body bytes the plane took, over every request. */
+  readonly taken: () => number
+  /** Resolves once the plane took that many body bytes: nothing of them is left unread. */
+  readonly tookAll: (bytes: number) => Promise<void>
 }
 
 interface StartOptions {
-  readonly drainLimitMs?: number
+  readonly discardLimits?: DiscardLimits
   /** Sees every request before the plane does. */
   readonly onRequest?: (req: IncomingMessage, res: ServerResponse) => void
 }
@@ -60,13 +84,41 @@ async function start(options: StartOptions = {}): Promise<Fixture> {
   const world = await makeWorld()
   const tickets = new ArtifactUploadTickets(() => world.clock)
   const readBytes = vi.spyOn(world.service, 'readBytes')
+  const timers: ArmedTimer[] = []
+  const order: string[] = []
+  let taken = 0
+  let wanted: { readonly bytes: number; readonly done: () => void } | null = null
+  let answerFinished: () => void = () => undefined
+  const firstAnswerFinished = new Promise<void>((done) => {
+    answerFinished = done
+  })
+  const startDiscardTimer: StartDiscardTimer = (fire, ms) => {
+    const timer: ArmedTimer = { ms, fire, live: true }
+    timers.push(timer)
+    return {
+      cancel: () => {
+        timer.live = false
+      },
+      restart: () => undefined,
+    }
+  }
   const handler = createArtifactPlaneHandler({
     service: world.service,
     tickets,
     logger: recordingLogger(world.lines),
-    ...(options.drainLimitMs !== undefined ? { drainLimitMs: options.drainLimitMs } : {}),
+    ...(options.discardLimits !== undefined ? { discardLimits: options.discardLimits } : {}),
+    startDiscardTimer,
   })
   const server = createServer((req, res) => {
+    req.on('data', (piece: Buffer) => {
+      taken += piece.length
+      if (wanted !== null && taken >= wanted.bytes) wanted.done()
+    })
+    req.on('end', () => order.push('request-end'))
+    res.on('finish', () => {
+      order.push('answer-finish')
+      answerFinished()
+    })
     options.onRequest?.(req, res)
     void handler(req, res)
   })
@@ -78,9 +130,25 @@ async function start(options: StartOptions = {}): Promise<Fixture> {
     world,
     tickets,
     readBytes,
+    firstAnswerFinished,
+    timers,
+    order,
+    taken: () => taken,
+    tookAll: (bytes) =>
+      new Promise<void>((done) => {
+        if (taken >= bytes) return done()
+        wanted = { bytes, done }
+      }),
     port: address.port,
     base: `http://127.0.0.1:${String(address.port)}`,
   }
+}
+
+/** The `meta` of every "upload refused: body" line the plane logged. */
+function refusalsOf(fx: Fixture): unknown[] {
+  return fx.world.lines
+    .filter((line) => line.message === 'artifact upload refused: body')
+    .map((line) => line.meta)
 }
 
 type Who = { user?: string; admin?: boolean; device?: number }
@@ -281,12 +349,13 @@ describe('PUT /upload/<ticket>', () => {
       },
     )
     expect(outcome).toEqual({ status: 413, requestEnded: false })
+    expect(refusalsOf(fx)).toEqual([{ userId: 'u1', reason: 'too-large' }])
     expect(store).not.toHaveBeenCalled()
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
 
   it('answers 413 to a body that streams past five megabytes without a declared length, and keeps none of it', async () => {
-    const fx = await start({ drainLimitMs: NEVER_CUT_MS })
+    const fx = await start({ discardLimits: NO_BYTE_LIMIT })
     const store = vi.spyOn(fx.world.service, 'store')
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
     const url = new URL(`${fx.base}/upload/${ticket.id}`)
@@ -317,126 +386,199 @@ describe('PUT /upload/<ticket>', () => {
     // The server answers while the client is still writing: the client sees the 413, nothing
     // was kept.
     expect(outcome.status).toBe(413)
+    // The refusal is named, once, with who was refused.
+    expect(refusalsOf(fx)).toEqual([{ userId: 'u1', reason: 'too-large' }])
     expect(store).not.toHaveBeenCalled()
     expect(await fx.world.service.listOwned(owner)).toHaveLength(0)
   })
 
-  it('leaves the 413 readable by a client that sends its whole body before it reads', async () => {
+  it('leaves the 413 readable by a client that sends its whole body before it reads, and ends the answer only after the body', async () => {
     // The losing order of planning#1525, forced: not one byte of the answer is read until the
-    // last byte of the body was accepted. A server that closes on that writer resets the
-    // connection: a write fails and the answer is never seen.
-    const fx = await start({ drainLimitMs: NEVER_CUT_MS })
+    // last byte of the body was accepted, on a request that asks for the connection to be
+    // closed after it. A server that ends its answer first closes on that writer, the close
+    // resets the connection, and the answer is never seen.
+    const fx = await start({ discardLimits: NO_BYTE_LIMIT })
     const store = vi.spyOn(fx.world.service, 'store')
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
-    const outcome = await new Promise<{ status: number | null; failure: string | null }>((done) => {
-      const socket = connect({ host: '127.0.0.1', port: fx.port })
-      // Paused before the first byte: nothing is read until `resume()` below.
-      socket.pause()
-      let head = ''
-      let settled = false
-      const finish = (status: number | null, failure: string | null): void => {
-        if (settled) return
-        settled = true
-        done({ status, failure })
-        socket.destroy()
-      }
-      socket.on('error', (err) => finish(null, err.message))
-      socket.on('close', () => finish(null, 'closed before a status line'))
-      socket.on('data', (piece: Buffer) => {
-        head += piece.toString('latin1')
-        const match = /^HTTP\/1\.1 (\d{3}) /.exec(head)
-        if (match !== null) finish(Number(match[1]), null)
-      })
-      const who = Object.entries(headersOf({ user: 'u1' }))
-        .map(([name, value]) => `${name}: ${value}\r\n`)
-        .join('')
-      socket.write(
-        `PUT /upload/${ticket.id} HTTP/1.1\r\nhost: plane\r\n${who}transfer-encoding: chunked\r\n\r\n`,
-      )
-      const chunk = Buffer.concat([
-        Buffer.from(`${MEGABYTE.toString(16)}\r\n`),
-        Buffer.alloc(MEGABYTE, 1),
-        Buffer.from('\r\n'),
-      ])
-      let sent = 0
-      const pump = (failed?: Error | null): void => {
-        if (failed) return finish(null, failed.message)
-        if (sent >= 12) return void socket.write('0\r\n\r\n', () => socket.resume())
-        sent += 1
-        socket.write(chunk, pump)
-      }
-      pump()
-    })
-    expect(outcome).toEqual({ status: 413, failure: null })
+    const client = rawHttpClient(fx.port, { paused: true })
+    await client.write(
+      chunkedPutHead(`/upload/${ticket.id}`, { ...headersOf({ user: 'u1' }), connection: 'close' }),
+    )
+    for (let i = 0; i < 12; i += 1) await client.write(chunkOf(MEGABYTE))
+    await client.write(LAST_CHUNK)
+    client.socket.resume()
+    await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large/)
+    // Closed as the request asked, cleanly, and only once the body was over.
+    expect(await client.closed).toBeNull()
+    expect(fx.order).toEqual(['request-end', 'answer-finish'])
+    expect(fx.taken()).toBe(12 * MEGABYTE)
     expect(store).not.toHaveBeenCalled()
   })
 
-  it('stops reading a body that keeps coming past the discard bound, and does not close on it', async () => {
-    let stoppedTaking: (seen: { read: number; open: boolean }) => void = () => undefined
-    const stopped = new Promise<{ read: number; open: boolean }>((done) => {
-      stoppedTaking = done
-    })
-    const fx = await start({
-      drainLimitMs: NEVER_CUT_MS,
-      onRequest: (req) => {
-        const seen = (): void => stoppedTaking({ read: req.socket.bytesRead, open: !req.destroyed })
-        req.once('pause', seen)
-        req.once('close', seen)
-      },
-    })
+  it('takes a refused body of any size to its end, and the same connection carries the next request', async () => {
+    // A connection pooled by whoever sent the upload (the hub's proxy) is handed the next,
+    // unrelated request. A plane that stopped reading the refused body leaves that request
+    // unanswered, and a clock that then cuts the connection fails it.
+    const fx = await start({ discardLimits: NO_BYTE_LIMIT })
+    const id = await seed(fx, { kind: 'signed-in' })
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
-    const total = ARTIFACT_MAX_BYTES + ARTIFACT_DRAIN_EXTRA_BYTES + 8 * MEGABYTE
-    const status = new Promise<number | null>((done) => {
-      const req = request(
-        new URL(`${fx.base}/upload/${ticket.id}`),
-        {
-          method: 'PUT',
-          headers: { ...headersOf({ user: 'u1' }), 'transfer-encoding': 'chunked' },
-        },
-        (res) => {
-          res.resume()
-          done(res.statusCode ?? null)
-        },
-      )
-      req.on('error', () => done(null))
-      const chunk = Buffer.alloc(MEGABYTE, 1)
-      let sent = 0
-      const pump = (): void => {
-        if (sent >= total || req.destroyed) return void req.end()
-        sent += chunk.length
-        req.write(chunk, () => setImmediate(pump))
-      }
-      pump()
-    })
-    const seen = await stopped
-    // The cap, the discard bound, and what was already in flight: short of what was sent.
-    expect(seen.read).toBeGreaterThan(ARTIFACT_MAX_BYTES + ARTIFACT_DRAIN_EXTRA_BYTES)
-    expect(seen.read).toBeLessThan(ARTIFACT_MAX_BYTES + ARTIFACT_DRAIN_EXTRA_BYTES + 3 * MEGABYTE)
-    expect(seen.open).toBe(true)
-    expect(await status).toBe(413)
+    const who = headersOf({ user: 'u1' })
+    const client = rawHttpClient(fx.port, { paused: true })
+    await client.write(chunkedPutHead(`/upload/${ticket.id}`, who))
+    for (let i = 0; i < 48; i += 1) await client.write(chunkOf(MEGABYTE))
+    await client.write(LAST_CHUNK)
+    client.socket.resume()
+    await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large/)
+    await fx.firstAnswerFinished
+    expect(fx.taken()).toBe(48 * MEGABYTE)
+    // The body ended: no limit is left armed, and one that fired late would do nothing.
+    expect(fx.timers.map((timer) => timer.live)).toEqual([false, false])
+    for (const timer of fx.timers) timer.fire()
+    client.forget()
+    const headers = Object.entries(who)
+      .map(([name, value]) => `${name}: ${value}\r\n`)
+      .join('')
+    await client.write(`GET /${id} HTTP/1.1\r\nhost: spec\r\n${headers}\r\n`)
+    await client.waitFor(/^HTTP\/1\.1 200 /)
+    expect(fx.world.lines.filter((line) => line.level === 'warn')).toEqual([])
+    client.socket.destroy()
   })
 
-  it('cuts a refused upload that is still open when its drain limit passes', async () => {
-    let cutNow: (answered: boolean) => void = () => undefined
-    const cut = new Promise<boolean>((done) => {
-      cutNow = done
+  it('cuts a refused upload that goes silent in the middle of its body, after answering it', async () => {
+    const fx = await start({ discardLimits: NO_BYTE_LIMIT })
+    const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
+    const client = rawHttpClient(fx.port)
+    await client.write(chunkedPutHead(`/upload/${ticket.id}`, headersOf({ user: 'u1' })))
+    // Past the cap, then silence: the client neither ends its body nor leaves.
+    for (let i = 0; i < 6; i += 1) await client.write(chunkOf(MEGABYTE))
+    await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large/)
+    await fx.tookAll(6 * MEGABYTE)
+    // Still open, and the answer not ended: nothing but a limit closes it.
+    expect(fx.order).toEqual([])
+    fx.timers.find((timer) => timer.ms === LIMITS.idleMs)?.fire()
+    // No reset: the client was not writing, and it had its answer.
+    expect(await client.closed).toBeNull()
+    expect(fx.order).toEqual(['answer-finish'])
+    const cuts = fx.world.lines.filter((line) => line.level === 'warn')
+    expect(cuts.map((line) => line.message)).toEqual([
+      'artifact upload cut: the refused body did not end within the limits',
+    ])
+    expect(cuts[0]?.meta).toMatchObject({ userId: 'u1', exit: 'idle' })
+  })
+
+  it('cuts a refused upload still in its body when the time limit passes', async () => {
+    const fx = await start({ discardLimits: NO_BYTE_LIMIT })
+    const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
+    const client = rawHttpClient(fx.port)
+    await client.write(chunkedPutHead(`/upload/${ticket.id}`, headersOf({ user: 'u1' })))
+    for (let i = 0; i < 6; i += 1) await client.write(chunkOf(MEGABYTE))
+    await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large/)
+    await fx.tookAll(6 * MEGABYTE)
+    fx.timers.find((timer) => timer.ms === LIMITS.maxMs)?.fire()
+    expect(await client.closed).toBeNull()
+    expect(fx.world.lines.find((line) => line.level === 'warn')?.meta).toMatchObject({
+      exit: 'time',
+    })
+  })
+
+  it('cuts a refused upload that keeps sending past the byte limit, and takes no more than that', async () => {
+    const fx = await start({ discardLimits: LIMITS })
+    const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
+    const client = rawHttpClient(fx.port)
+    await client.write(chunkedPutHead(`/upload/${ticket.id}`, headersOf({ user: 'u1' })))
+    // Keeps writing until the plane closes on it.
+    const flood = (async (): Promise<void> => {
+      for (let i = 0; i < 64; i += 1) await client.write(chunkOf(MEGABYTE))
+    })()
+    flood.catch(() => undefined)
+    await client.closed
+    // The cap, the byte limit, and at most the two reads that crossed them.
+    expect(fx.taken()).toBeGreaterThan(ARTIFACT_MAX_BYTES + LIMITS.maxBytes)
+    expect(fx.taken()).toBeLessThan(ARTIFACT_MAX_BYTES + LIMITS.maxBytes + MEGABYTE)
+    expect(fx.world.lines.find((line) => line.level === 'warn')?.meta).toMatchObject({
+      exit: 'bytes',
+    })
+  })
+
+  it('says so, and cuts nothing, when the sender of a refused upload leaves', async () => {
+    let connectionClosed: () => void = () => undefined
+    const closed = new Promise<void>((done) => {
+      connectionClosed = done
     })
     const fx = await start({
-      drainLimitMs: 20,
-      onRequest: (req, res) => {
-        req.socket.once('close', () => cutNow(res.writableFinished))
+      discardLimits: NO_BYTE_LIMIT,
+      onRequest: (req) => {
+        req.socket.once('close', () => setImmediate(connectionClosed))
       },
     })
     const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
-    const req = request(
-      new URL(`${fx.base}/upload/${ticket.id}`),
-      { method: 'PUT', headers: { ...headersOf({ user: 'u1' }), 'transfer-encoding': 'chunked' } },
-      (res) => res.resume(),
+    const client = rawHttpClient(fx.port)
+    await client.write(chunkedPutHead(`/upload/${ticket.id}`, headersOf({ user: 'u1' })))
+    for (let i = 0; i < 6; i += 1) await client.write(chunkOf(MEGABYTE))
+    await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large/)
+    client.socket.destroy()
+    await closed
+    expect(fx.world.lines.map((line) => line.message)).toContain(
+      'artifact upload refused: the sender left before its body ended',
     )
-    req.on('error', () => undefined)
-    // Past the cap, then silence: the client neither ends its body nor leaves.
-    req.write(Buffer.alloc(ARTIFACT_MAX_BYTES + MEGABYTE, 1))
-    // The server closed the connection, and had answered before it did.
-    expect(await cut).toBe(true)
+    expect(fx.timers.map((timer) => timer.live)).toEqual([false, false])
+    expect(fx.world.lines.filter((line) => line.level === 'warn')).toEqual([])
+  })
+})
+
+describe('PUT /upload/<ticket> through the hub proxy', () => {
+  const owned = { owner, read: { kind: 'signed-in' } as const }
+
+  /** The hub in front of the plane: the only way a client ever reaches it. */
+  async function hubInFrontOf(fx: Fixture): Promise<number> {
+    const hub = createServer((clientReq, clientRes) => {
+      proxyToUpstream({
+        baseUrl: fx.base,
+        secret: 'secret',
+        upstreamPath: clientReq.url ?? '/',
+        clientReq,
+        clientRes,
+      })
+    })
+    servers.push(hub)
+    await new Promise<void>((done) => hub.listen(0, '127.0.0.1', done))
+    const address = hub.address()
+    if (address === null || typeof address === 'string') throw new Error('no port')
+    return address.port
+  }
+
+  it('answers 413 to a client that sends a body of any size before it reads, then serves its next request', async () => {
+    const fx = await start()
+    const hubPort = await hubInFrontOf(fx)
+    const id = await seed(fx, { kind: 'signed-in' })
+    const who = headersOf({ user: 'u1' })
+    const headers = Object.entries(who)
+      .map(([name, value]) => `${name}: ${value}\r\n`)
+      .join('')
+    const client = rawHttpClient(hubPort, { paused: true })
+    // Three uploads on one connection: under the plane's old discard bound, just past it (the
+    // size that left a paused request on a pooled connection), and far past it.
+    for (const megabytes of [12, 38, 96]) {
+      const ticket = fx.tickets.mint({ ...owned, userId: 'u1' })
+      client.socket.pause()
+      client.forget()
+      await client.write(chunkedPutHead(`/upload/${ticket.id}`, who))
+      for (let i = 0; i < megabytes; i += 1) await client.write(chunkOf(MEGABYTE))
+      await client.write(LAST_CHUNK)
+      client.socket.resume()
+      await client.waitFor(/^HTTP\/1\.1 413 [\s\S]*too-large"\}$/)
+      // The next request, on the hub's connection and on whatever the hub holds to the plane.
+      client.forget()
+      await client.write(`GET /${id} HTTP/1.1\r\nhost: spec\r\n${headers}\r\n`)
+      const got = await client.waitFor(
+        /^HTTP\/1\.1 (\d{3}) [\s\S]*content-length: (\d+)\r\n[\s\S]*\r\n\r\n/i,
+      )
+      expect(got[1]).toBe('200')
+      await client.waitFor(new RegExp(`\\r\\n\\r\\n[\\s\\S]{${String(got[2])}}$`))
+    }
+    expect(refusalsOf(fx)).toHaveLength(3)
+    // Nobody was cut: every refused body was taken to its end.
+    expect(fx.world.lines.filter((line) => line.level === 'warn')).toEqual([])
+    client.socket.destroy()
   })
 })

@@ -1764,6 +1764,7 @@ async function bootstrap() {
           clientRes: reply.raw,
           ...(replayBody !== undefined ? { replayBody } : {}),
           ...(dpMatch.endpoint.frameable === true ? { frameable: true } : {}),
+          logger: addonGateLogger,
         })
         return
       }

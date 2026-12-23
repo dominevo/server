@@ -13,6 +13,7 @@ export interface LoggedLine {
   readonly level: string
   readonly message: string
   readonly tags?: Record<string, unknown>
+  readonly meta?: Record<string, unknown>
 }
 
 /** A logger that keeps what it was told. */
@@ -20,8 +21,16 @@ export function recordingLogger(lines: LoggedLine[]): IScopedLogger {
   const make = (): IScopedLogger => {
     const line =
       (level: string) =>
-      (message: string, extra?: { tags?: Record<string, unknown> }): void => {
-        lines.push({ level, message, ...(extra?.tags !== undefined ? { tags: extra.tags } : {}) })
+      (
+        message: string,
+        extra?: { tags?: Record<string, unknown>; meta?: Record<string, unknown> },
+      ): void => {
+        lines.push({
+          level,
+          message,
+          ...(extra?.tags !== undefined ? { tags: extra.tags } : {}),
+          ...(extra?.meta !== undefined ? { meta: extra.meta } : {}),
+        })
       }
     const logger: IScopedLogger = {
       debug: line('debug'),

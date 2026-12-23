@@ -18,6 +18,11 @@ import {
 } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { DATAPLANE_SECRET_HEADER, type IScopedLogger } from '@dominevo/types'
+import {
+  discardRequestBody,
+  type DiscardLimits,
+  type StartDiscardTimer,
+} from './discard-request-body.js'
 
 export interface ReverseProxyOptions {
   /** Addon listener base, e.g. `http://127.0.0.1:54123`. */
@@ -39,6 +44,30 @@ export interface ReverseProxyOptions {
    * and CSP `frame-ancestors` are dropped and `frame-ancestors 'self'` set.
    */
   readonly frameable?: boolean
+  /** Names a client that was cut because its request body outlived an early answer. */
+  readonly logger?: IScopedLogger
+  /** How far a request body is still taken after an early answer; {@link EARLY_ANSWER_DISCARD_LIMITS} when absent. */
+  readonly discardLimits?: DiscardLimits
+  /** Test seam: arms the discard limits' timers. */
+  readonly startDiscardTimer?: StartDiscardTimer
+}
+
+/**
+ * How far a client's request body is still taken once the upstream has answered WITHOUT reading
+ * it all (a refusal: too large, not allowed). The hub authenticated the caller before proxying,
+ * so these bound what one signed-in request can hold: one client socket, no memory, and no
+ * upstream connection (it is closed as soon as it has answered).
+ */
+export const EARLY_ANSWER_DISCARD_LIMITS: DiscardLimits = {
+  // Ten seconds of silence: twice the default idle keep-alive, so a sender that stalls on a
+  // bad link for a few seconds still gets its answer, and one that parked the socket does not.
+  idleMs: 10_000,
+  // Two minutes, under the five a server gives any request to arrive whole by default: a
+  // refused upload may never hold a connection longer than an accepted one could.
+  maxMs: 120_000,
+  // 256 MB carries a short clip sent where a picture was expected, at about 17 Mbit/s within
+  // the two minutes. Past it the sender is cut: the bytes cost CPU only, but not without end.
+  maxBytes: 256 * 1024 * 1024,
 }
 
 const FRAME_ANCESTORS_SELF = "frame-ancestors 'self'"
@@ -115,6 +144,47 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
   if (replayBody !== undefined) headers['content-length'] = replayBody.byteLength
   headers[DATAPLANE_SECRET_HEADER] = secret
 
+  // The upstream's answer was relayed whole. From here an upstream failure is not the client's
+  // business: nothing more is written to an answer that is already complete.
+  let answered = false
+
+  /**
+   * The upstream answered before the client finished sending (a refusal). The answer is on the
+   * wire, but a client that only reads once it has sent everything gets a reset instead of it
+   * unless its body is still taken to the end (planning#1525). The upstream cannot be the one
+   * taking it: a request whose response has ended is never told its socket drained, so the pipe
+   * stops for good at the first backpressure. The upstream is closed (it has said all it had to
+   * say, and an aborted body is the truth) and the rest is dropped here, within the limits.
+   *
+   * The response is ENDED only when the body is: ending it hands the connection back to the
+   * server, which closes one that is to be closed while the client is still writing on it.
+   */
+  const takeRestOfBody = (): void => {
+    clientReq.unpipe(upstream)
+    upstream.destroy()
+    discardRequestBody({
+      stream: clientReq,
+      limits: opts.discardLimits ?? EARLY_ANSWER_DISCARD_LIMITS,
+      ...(opts.startDiscardTimer !== undefined ? { startTimer: opts.startDiscardTimer } : {}),
+      onExit: ({ exit, bytes }) => {
+        // The client left: there is nobody to end the answer for.
+        if (exit === 'closed') return
+        if (exit === 'ended') {
+          clientRes.end()
+          return
+        }
+        opts.logger?.warn('data-plane proxy: cut a request body that outlived its answer', {
+          meta: { exit, discardedBytes: bytes, status: clientRes.statusCode, path: clientReq.url },
+        })
+        // The body never ended, so this connection can carry nothing else: close it once the
+        // end of the answer is flushed.
+        clientRes.end(() => clientReq.destroy())
+      },
+    })
+    // Unpiping left the request paused; the listener above is now its only reader.
+    clientReq.resume()
+  }
+
   const upstream = httpRequest(
     {
       protocol: base.protocol,
@@ -130,11 +200,18 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
         upRes.statusCode ?? 502,
         opts.frameable === true ? frameableResponseHeaders(upHeaders) : upHeaders,
       )
-      upRes.pipe(clientRes)
+      upRes.pipe(clientRes, { end: false })
+      upRes.on('end', () => {
+        answered = true
+        // The usual order: the request was sent whole before the answer ended.
+        if (replayBody !== undefined || clientReq.complete) clientRes.end()
+        else takeRestOfBody()
+      })
     },
   )
 
   upstream.on('error', (err) => {
+    if (answered) return
     if (!clientRes.headersSent) {
       clientRes.writeHead(502, { 'content-type': 'application/json' })
     }
