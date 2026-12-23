@@ -282,8 +282,7 @@ import { EffectiveSharesService } from './load-balancing/effective-shares-servic
 import {
   AgentSettingsMapSchema,
   AutoBenchmarkAttemptsSchema,
-  PlacementEpisodesSchema,
-  type PlacementEpisodesBlob,
+  StoredPlacementEpisodesSchema,
   CameraSettingsMapSchema,
   NodeBindingsSchema,
   type AgentSettingsMapBlob,
@@ -2400,11 +2399,15 @@ export default class PipelineOrchestratorAddon
   /** Newest journal position already folded in, per node (see `foldDecodeJournal`). */
   private readonly decodeJournalSeq = new Map<string, DecodeJournalPosition>()
 
-  private placementEpisodesHandle: DurableState<PlacementEpisodesBlob> | null = null
+  private placementEpisodesHandle: DurableState<Record<string, unknown>> | null = null
 
   /** The open decode-failed episodes, in the addon's own settings store (`placementEpisodes`). */
-  private placementEpisodesState(): DurableState<PlacementEpisodesBlob> {
-    this.placementEpisodesHandle ??= this.state('placementEpisodes', PlacementEpisodesSchema, {})
+  private placementEpisodesState(): DurableState<Record<string, unknown>> {
+    this.placementEpisodesHandle ??= this.state(
+      'placementEpisodes',
+      StoredPlacementEpisodesSchema,
+      {},
+    )
     return this.placementEpisodesHandle
   }
 
@@ -2413,8 +2416,17 @@ export default class PipelineOrchestratorAddon
     now: () => Date.now(),
     ledger: this.decodeLedger,
     positions: this.decodeJournalSeq,
+    warn: (message, detail) => this.ctxIfReady?.logger.warn(message, { meta: detail }),
     store: {
-      read: () => this.placementEpisodesState().get(),
+      read: async () => {
+        const stored = await this.placementEpisodesState().get()
+        // The durable-state read answers its fallback (`{}`) when the settings store
+        // stayed unavailable after its retries: that is "unknown", never "no episode".
+        if (!this.settingsStoreReady) {
+          throw new Error('settings store unavailable: the stored placement episodes were not read')
+        }
+        return stored
+      },
       write: (blob) => this.placementEpisodesState().set(blob),
     },
   })
@@ -2427,7 +2439,8 @@ export default class PipelineOrchestratorAddon
    */
   private readmitDecodeNode(nodeId: string): void {
     this.decodeLedger.readmit(nodeId)
-    this.decodeJournalSeq.delete(nodeId)
+    // The journal position stays: a first frame written before the next census is
+    // folded from it (same epoch) or from the new journal's start (a new epoch).
     this.placementHealth.noteReadmitted(nodeId)
     void this.placementHealth.sync()
   }
@@ -2436,26 +2449,40 @@ export default class PipelineOrchestratorAddon
   private forgetDecodeNode(nodeId: string): void {
     this.decodeLedger.forget(nodeId)
     this.decodeJournalSeq.delete(nodeId)
-    this.placementHealth.forgetInference(nodeId)
+    this.placementHealth.noteRemoved(nodeId)
     void this.placementHealth.sync()
   }
 
   private pendingDecodeCensus: Promise<void> | null = null
+  /** The newest census that arrived while the stored episodes were not loaded. */
+  private latestDecodeCensus: readonly RunnerLoadAnswer[] | null = null
 
   private noteDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
-    // Restored episodes seed the journal positions: the first census waits for them.
-    if (this.pendingDecodeCensus === null && !this.placementHealth.isRestored()) {
-      this.pendingDecodeCensus = this.placementHealth
-        .restore()
-        .then(() => {
-          this.pendingDecodeCensus = null
-          this.foldDecodeCensus(entries)
-        })
-        .catch(() => undefined)
+    // A census is never folded into a ledger that has not loaded its stored
+    // episodes: it would start the node at the first window and notify a second
+    // time. The newest census waits; every census retries the restore.
+    if (this.placementHealth.isRestored()) {
+      this.foldDecodeCensus(entries)
       return
     }
+    this.latestDecodeCensus = entries
     if (this.pendingDecodeCensus !== null) return
-    this.foldDecodeCensus(entries)
+    this.pendingDecodeCensus = this.placementHealth
+      .restore()
+      .then((restored) => {
+        const waiting = this.latestDecodeCensus
+        if (!restored || waiting === null) return
+        this.latestDecodeCensus = null
+        this.foldDecodeCensus(waiting)
+      })
+      .catch((error: unknown) => {
+        this.ctxIfReady?.logger.warn('node decode census could not be folded', {
+          meta: { error: String(error) },
+        })
+      })
+      .finally(() => {
+        this.pendingDecodeCensus = null
+      })
   }
 
   private foldDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
@@ -3392,7 +3419,11 @@ export default class PipelineOrchestratorAddon
       removePlacementEpisode: async (nodeId) => {
         const had = this.decodeLedger.snapshot(nodeId) !== null
         this.forgetDecodeNode(nodeId)
-        await this.placementHealth.sync()
+        // A failed write is not a removal: it is retried at the next census and
+        // here, by running the removal again.
+        if (!(await this.placementHealth.sync())) {
+          throw new Error(`placement episode of ${nodeId} could not be removed from the store`)
+        }
         return had
       },
       removeNodeBenchmarkResults: async (nodeId) =>

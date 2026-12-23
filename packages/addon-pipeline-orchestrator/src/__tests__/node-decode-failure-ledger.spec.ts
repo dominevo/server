@@ -236,10 +236,9 @@ describe('foldDecodeJournal', () => {
     expect(foldDecodeJournal(ledger, pos, 'mac', answer('a', 2, both))).toEqual([])
   })
 
-  it('a new epoch is a restarted runner: the node is forgotten and read from its start', () => {
+  it('a new epoch is a restarted runner: the node is re-admitted with its step, and read from its start', () => {
     const { ledger } = rig()
     const pos = new Map<string, DecodeJournalPosition>([['mac', { epoch: 'old', seq: 50 }]])
-    // the old runner's episode is judged stale the moment the epoch changes
     fail(ledger, 8)
     fail(ledger, 9)
     expect(ledger.isExcluded('mac')).toBe(true)
@@ -249,8 +248,24 @@ describe('foldDecodeJournal', () => {
       'mac',
       answer('new', 2, [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')]),
     )
+    // The step survives: the failure is the NEXT window of the same episode, not a new one.
     expect(out).toHaveLength(1)
-    expect(out[0]?.transition).toMatchObject({ kind: 'excluded', firstOfEpisode: true })
+    expect(out[0]?.transition).toMatchObject({ kind: 'excluded', firstOfEpisode: false, step: 2 })
+  })
+
+  it('a first frame at the start of a new epoch closes the episode', () => {
+    const { ledger } = rig()
+    const pos = new Map<string, DecodeJournalPosition>([['mac', { epoch: 'old', seq: 50 }]])
+    fail(ledger, 8)
+    fail(ledger, 9)
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('new', 1, [entry(1, 1, 'first-frame')]),
+    )
+    expect(out[0]?.transition).toEqual({ kind: 'recovered' })
+    expect(ledger.snapshot('mac')).toBeNull()
   })
 
   it('a head that merely went backwards inside one epoch is NOT a restart', () => {

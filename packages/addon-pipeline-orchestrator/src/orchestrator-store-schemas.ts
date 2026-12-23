@@ -170,3 +170,10 @@ export type StoredPlacementEpisode = z.infer<typeof StoredPlacementEpisodeSchema
 
 export const PlacementEpisodesSchema = z.record(z.string(), StoredPlacementEpisodeSchema)
 export type PlacementEpisodesBlob = z.infer<typeof PlacementEpisodesSchema>
+
+/**
+ * What the settings key holds: entries are validated one by one on read
+ * (`NodePlacementHealth.restore`), so a single malformed episode never drops the
+ * other nodes' steps.
+ */
+export const StoredPlacementEpisodesSchema = z.record(z.string(), z.unknown())

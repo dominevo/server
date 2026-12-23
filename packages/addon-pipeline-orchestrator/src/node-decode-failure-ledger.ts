@@ -125,7 +125,7 @@ export class NodeDecodeFailureLedger {
     return [...this.nodes.keys()].filter((id) => this.isExcluded(id)).toSorted()
   }
 
-  /** Wholly forget a node: its episode is over (a first frame, a restarted runner, a removed node). */
+  /** Wholly forget a node: its episode is over (a removed node). */
   forget(nodeId: string): void {
     this.nodes.delete(nodeId)
   }
@@ -134,7 +134,7 @@ export class NodeDecodeFailureLedger {
    * Put the node back in placement NOW but keep the episode: a runner that comes
    * up (or a node that blinks offline) is not proof it decodes, so the next
    * failure is the next, longer window and does not notify again. Only a first
-   * frame, a changed journal epoch or a removed node end the episode.
+   * frame or a removed node ends the episode.
    */
   readmit(nodeId: string): void {
     const state = this.nodes.get(nodeId)
@@ -209,8 +209,9 @@ export interface DecodeJournalPosition {
  * Fold the entries of `journal` newer than the node's position into the ledger,
  * in order, and remember the new head. The FIRST answer from a node only seeds
  * the position: history from before the orchestrator was looking is not
- * evidence about now. A different EPOCH is a restarted runner: whatever was
- * judged about the old one is forgotten and every entry of the new one is new.
+ * evidence about now. A different EPOCH is a restarted runner: the node is
+ * re-admitted (its step is kept) and every entry of the new journal is new, read
+ * from its start.
  * A missed census loses nothing: the journal keeps the entries.
  */
 export function foldDecodeJournal(
@@ -223,7 +224,10 @@ export function foldDecodeJournal(
   positions.set(nodeId, { epoch: journal.epoch, seq: journal.headSeq })
   if (seen === undefined) return []
   const restarted = seen.epoch !== journal.epoch
-  if (restarted) ledger.forget(nodeId)
+  // A restarted runner is not proof it decodes: the node is re-admitted with its
+  // step kept, and only a first frame in the new journal (read from its start)
+  // closes the episode.
+  if (restarted) ledger.readmit(nodeId)
   const after = restarted ? 0 : seen.seq
   const out: FoldedDecodeTransition[] = []
   for (const entry of journal.recent) {

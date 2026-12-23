@@ -16,8 +16,9 @@ interface Rig {
   readonly health: NodePlacementHealth
   readonly ledger: NodeDecodeFailureLedger
   readonly positions: Map<string, DecodeJournalPosition>
+  readonly warnings: string[]
   readonly disk: {
-    blob: PlacementEpisodesBlob
+    blob: Record<string, unknown>
     writes: number
     failRead: boolean
     failWrite: boolean
@@ -25,7 +26,7 @@ interface Rig {
   advance(ms: number): void
 }
 
-function rig(existing: PlacementEpisodesBlob = {}): Rig {
+function rig(existing: Record<string, unknown> = {}): Rig {
   let t = 10_000_000
   const disk = { blob: existing, writes: 0, failRead: false, failWrite: false }
   const store: PlacementEpisodeStore = {
@@ -41,9 +42,17 @@ function rig(existing: PlacementEpisodesBlob = {}): Rig {
   }
   const ledger = new NodeDecodeFailureLedger(() => t)
   const positions = new Map<string, DecodeJournalPosition>()
-  const health = new NodePlacementHealth({ now: () => t, ledger, store, positions })
+  const warnings: string[] = []
+  const health = new NodePlacementHealth({
+    now: () => t,
+    ledger,
+    store,
+    positions,
+    warn: (message) => warnings.push(message),
+  })
   return {
     health,
+    warnings,
     ledger,
     positions,
     disk,
@@ -109,22 +118,25 @@ describe('NodePlacementHealth — the open decode episode', () => {
     expect(r.disk.blob).toEqual({})
   })
 
-  it('is removed when the journal epoch changed (the node restarted)', async () => {
-    const r = rig({
-      mac: {
-        reason: 'decode-failed',
-        since: 1,
-        step: 2,
-        until: 10_000_000 + MIN,
-        epoch: 'old',
-        seq: 4,
-      },
-    })
-    await r.health.restore()
-    expect(r.ledger.isExcluded('mac')).toBe(true)
-    r.ledger.forget('mac')
+  it('is removed with the node, and a removal before the store was read is not undone by the read', async () => {
+    const stored = { reason: 'decode-failed', since: 1, step: 2, until: 10_000_000 + MIN }
+    const r = rig({ mac: stored, other: { ...stored, step: 3 } })
+    r.health.noteRemoved('mac')
+    expect(await r.health.restore()).toBe(true)
+    expect(r.ledger.snapshot('mac')).toBeNull()
+    expect(r.ledger.snapshot('other')?.step).toBe(3)
     await r.health.sync()
-    expect(r.disk.blob).toEqual({})
+    expect(Object.keys(r.disk.blob)).toEqual(['other'])
+  })
+
+  it('a node re-admitted before the store was read is back in placement once it is, step kept', async () => {
+    const r = rig({
+      mac: { reason: 'decode-failed', since: 1, step: 2, until: 10_000_000 + 5 * MIN },
+    })
+    r.health.noteReadmitted('mac')
+    await r.health.restore()
+    expect(r.ledger.isExcluded('mac')).toBe(false)
+    expect(r.ledger.snapshot('mac')?.step).toBe(2)
   })
 
   it('writes nothing when nothing changed', async () => {
@@ -263,6 +275,54 @@ describe('NodePlacementHealth — the read', () => {
     await r.health.sync()
     expect(r.disk.writes).toBe(0)
     expect(r.disk.blob).toEqual(stored)
+  })
+})
+
+describe('NodePlacementHealth — failures are logged, one bad entry costs only itself', () => {
+  it('logs a store that cannot be read', async () => {
+    const r = rig()
+    r.disk.failRead = true
+    expect(await r.health.restore()).toBe(false)
+    expect(r.warnings.some((w) => w.includes('could not be read'))).toBe(true)
+  })
+
+  it('logs a write that failed, answers false and keeps it for the next sync', async () => {
+    const r = rig()
+    await r.health.restore()
+    excludeTwoCameras(r)
+    r.disk.failWrite = true
+    expect(await r.health.sync()).toBe(false)
+    expect(r.warnings.some((w) => w.includes('could not be written'))).toBe(true)
+    r.disk.failWrite = false
+    expect(await r.health.sync()).toBe(true)
+    expect(Object.keys(r.disk.blob)).toEqual(['mac'])
+  })
+
+  it('a removal whose write failed is not reported as done', async () => {
+    const r = rig({
+      mac: { reason: 'decode-failed', since: 1, step: 2, until: 10_000_000 + MIN },
+    })
+    await r.health.restore()
+    r.health.noteRemoved('mac')
+    r.ledger.forget('mac')
+    r.disk.failWrite = true
+    expect(await r.health.sync()).toBe(false)
+    r.disk.failWrite = false
+    expect(await r.health.sync()).toBe(true)
+    expect(r.disk.blob).toEqual({})
+  })
+
+  it('one malformed entry is dropped and logged, every other node keeps its step', async () => {
+    const r = rig({
+      mac: { reason: 'decode-failed', since: 1, step: 3, until: 10_000_000 + MIN },
+      broken: { reason: 'decode-failed', step: 'two' },
+    })
+    expect(await r.health.restore()).toBe(true)
+    expect(r.ledger.snapshot('mac')?.step).toBe(3)
+    expect(r.ledger.snapshot('broken')).toBeNull()
+    expect(r.warnings.some((w) => w.includes('malformed'))).toBe(true)
+    await r.health.sync()
+    expect(Object.keys(r.disk.blob)).toEqual(['mac'])
   })
 })
 

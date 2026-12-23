@@ -8,6 +8,7 @@
 import { EventCategory, type IScopedLogger, type SystemEvent } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PipelineOrchestratorAddon from '../index.js'
+import { NodePlacementHealth } from '../node-placement-health.js'
 import {
   makeFakeBroker,
   makeFakeContext,
@@ -62,10 +63,22 @@ describe('node decode exclusion (planning#1424)', () => {
   let addon: PipelineOrchestratorAddon
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     if (addon) await addon.shutdown()
   })
 
-  async function boot(nodeIds: readonly string[], lines: LoggedLine[] = []) {
+  async function boot(
+    nodeIds: readonly string[],
+    lines: LoggedLine[] = [],
+    options: {
+      /** What the settings store already holds (a restart). */
+      readonly stored?: Record<string, unknown>
+      /** Make every read of the stored episodes throw while this returns true. */
+      readonly storeDown?: () => boolean
+      /** Skip the first census, which only seeds the journal positions. */
+      readonly seed?: boolean
+    } = {},
+  ) {
     const broker = makeFakeBroker('hub')
     const runners = new Map<string, ReturnType<typeof makeFakeRunner>>()
     for (const nodeId of nodeIds) {
@@ -80,14 +93,29 @@ describe('node decode exclusion (planning#1424)', () => {
       initialGlobalSettings: { enabledNodes: [...nodeIds] },
       logger: makeRecordingLogger(lines),
     })
+    const storeDown = options.storeDown
+    if (storeDown) {
+      // While the store is down the episode restore reports it could not read them
+      // (the class specs cover the read failing itself, with its log line).
+      const restore = NodePlacementHealth.prototype.restore
+      vi.spyOn(NodePlacementHealth.prototype, 'restore').mockImplementation(async function (
+        this: NodePlacementHealth,
+      ) {
+        if (storeDown()) return false
+        return await restore.call(this)
+      })
+      made.store.global['placementEpisodes'] = options.stored
+    } else if (options.stored !== undefined) {
+      made.store.global['placementEpisodes'] = options.stored
+    }
     addon = new PipelineOrchestratorAddon()
     await addon.initialize(made.ctx)
     for (const nodeId of nodeIds) {
       await addon.setAgentCapabilities({ agentNodeId: nodeId, detect: true })
     }
     // The first answer only seeds the position.
-    await addon.getAgentLoad()
-    return { broker, runners, captured: made.captured }
+    if (options.seed !== false) await addon.getAgentLoad()
+    return { broker, runners, captured: made.captured, store: made.store }
   }
 
   it('one event per episode, and the node leaves the candidate set', async () => {
@@ -237,7 +265,7 @@ describe('node decode exclusion (planning#1424)', () => {
     expect(later?.[0]?.issues[0]).toMatchObject({ step: 2 })
   })
 
-  it('a restarted runner (new journal epoch) ends the episode: a new failure is announced again', async () => {
+  it('a restarted runner (new journal epoch) re-admits the node, keeps the step and announces nothing again', async () => {
     const { runners, captured } = await boot(['agent-a', 'agent-b'])
     const runnerA = runners.get('agent-a')
     if (!runnerA) throw new Error('runner missing')
@@ -245,10 +273,107 @@ describe('node decode exclusion (planning#1424)', () => {
     await addon.getAgentLoad()
     runnerA.decodeOutcomes = { epoch: 'boot-2', headSeq: 0, recent: [] }
     await addon.getAgentLoad()
+    expect(await addon.getNodePlacementHealth()).toMatchObject([
+      { nodeId: 'agent-a', issues: [{ step: 1, excluded: false }] },
+    ])
+    runnerA.decodeOutcomes = journal(2, [303], 'boot-2')
+    await addon.getAgentLoad()
+    expect(decodeFailedEvents(captured)).toHaveLength(1)
+    expect(await addon.getNodePlacementHealth()).toMatchObject([
+      { issues: [{ step: 2, excluded: true }] },
+    ])
+  })
+
+  it('a new journal epoch is read from its start: a first frame written before the first census closes the episode', async () => {
+    const { runners } = await boot(['agent-a', 'agent-b'])
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
+    runnerA.decodeOutcomes = journal(2, [301, 302])
+    await addon.getAgentLoad()
+    runnerA.decodeOutcomes = {
+      epoch: 'boot-2',
+      headSeq: 1,
+      recent: [{ seq: 1, deviceId: 301, outcome: 'first-frame', backend: 'vaapi' }],
+    }
+    await addon.getAgentLoad()
     expect(await addon.getNodePlacementHealth()).toEqual([])
-    runnerA.decodeOutcomes = journal(4, [303, 304], 'boot-2')
+  })
+
+  it('runner ready, then a first frame before the next census: the episode closes, the next failure is a new one', async () => {
+    const { broker, runners, captured } = await boot(['agent-a', 'agent-b'])
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
+    runnerA.decodeOutcomes = journal(2, [301, 302])
+    await addon.getAgentLoad()
+    expect(decodeFailedEvents(captured)).toHaveLength(1)
+
+    broker.removeNode('agent-a')
+    wireRunnerToBroker(broker, 'agent-a', runnerA)
+    broker.addNode('agent-a')
+    // Written after the runner was ready and before any census read it.
+    runnerA.decodeOutcomes = {
+      epoch: EPOCH,
+      headSeq: 3,
+      recent: [
+        ...journal(2, [301, 302]).recent,
+        { seq: 3, deviceId: 301, outcome: 'first-frame', backend: 'vaapi' },
+      ],
+    }
+    await addon.getAgentLoad()
+    expect(await addon.getNodePlacementHealth()).toEqual([])
+
+    // The episode really ended: two failing cameras are announced again.
+    runnerA.decodeOutcomes = {
+      epoch: EPOCH,
+      headSeq: 5,
+      recent: [
+        { seq: 4, deviceId: 303, outcome: 'no-first-frame', backend: 'vaapi' },
+        { seq: 5, deviceId: 304, outcome: 'no-first-frame', backend: 'vaapi' },
+      ],
+    }
     await addon.getAgentLoad()
     expect(decodeFailedEvents(captured)).toHaveLength(2)
+  })
+
+  it('a store that could not be read is not folded into an empty ledger: no second notice once it can be', {
+    timeout: 60_000,
+  }, async () => {
+    const first = await boot(['agent-a', 'agent-b'])
+    const runnerOne = first.runners.get('agent-a')
+    if (!runnerOne) throw new Error('runner missing')
+    runnerOne.decodeOutcomes = journal(2, [301, 302])
+    await addon.getAgentLoad()
+    expect(decodeFailedEvents(first.captured)).toHaveLength(1)
+    const stored = first.store.global['placementEpisodes']
+    expect(stored).toBeDefined()
+    await addon.shutdown()
+
+    // The orchestrator restarts while its settings store is down.
+    let down = true
+    const lines: LoggedLine[] = []
+    const second = await boot(['agent-a', 'agent-b'], lines, {
+      stored: JSON.parse(JSON.stringify(stored)),
+      storeDown: () => down,
+      seed: false,
+    })
+    const runnerTwo = second.runners.get('agent-a')
+    if (!runnerTwo) throw new Error('runner missing')
+    // More failing cameras since the stored position.
+    runnerTwo.decodeOutcomes = journal(6, [303, 304])
+    await addon.getAgentLoad()
+    expect(decodeFailedEvents(second.captured)).toHaveLength(0)
+    expect(await addon.getNodePlacementHealth()).toBeNull()
+
+    // The store answers again: the waiting census is folded against the stored episode.
+    down = false
+    await addon.getAgentLoad()
+    await vi.waitFor(async () => expect(await addon.getNodePlacementHealth()).not.toBeNull(), {
+      timeout: 10_000,
+    })
+    expect(decodeFailedEvents(second.captured)).toHaveLength(0)
+    expect(await addon.getNodePlacementHealth()).toMatchObject([
+      { nodeId: 'agent-a', issues: [{ kind: 'decode-failed', step: 1 }] },
+    ])
   })
 
   it('the node placement health read names the excluded node, its window and its cameras', async () => {

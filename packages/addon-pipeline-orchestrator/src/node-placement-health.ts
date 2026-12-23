@@ -15,10 +15,13 @@
  * settings): reason, since, step, until, the cameras moved, and the journal
  * position (epoch + newest `seq`) it was judged at. A restart restores the ledger
  * from it, so the step is kept, the node stays excluded until its time, and no
- * second notification is sent. It closes on a first decoded frame (the ledger
- * forgot the node), on a changed journal epoch (the node restarted) and on node
- * removal; `sync` writes the difference after every census and a write that
- * failed is retried at the next one — never dropped.
+ * second notification is sent. Only a first decoded frame (the ledger forgot the
+ * node) or the node's removal closes it. A runner that comes up, an agent that
+ * comes back and a new journal epoch (the runner restarted) re-admit the node at
+ * once and KEEP the step; a new epoch is folded from its start, so a first frame
+ * written before the first census is not lost. `sync` writes the difference
+ * after every census and a write that failed is retried at the next one — never
+ * dropped, and logged.
  *
  * ## A failed read is not "healthy"
  *
@@ -33,11 +36,18 @@ import type {
   NodeDecodeFailureLedger,
   NodeDecodeTransition,
 } from './node-decode-failure-ledger.js'
-import type { PlacementEpisodesBlob } from './orchestrator-store-schemas.js'
+import {
+  type PlacementEpisodesBlob,
+  StoredPlacementEpisodeSchema,
+} from './orchestrator-store-schemas.js'
 
-/** Where the open episodes live. Both calls may throw; the caller treats that as "unknown". */
+/**
+ * Where the open episodes live. Both calls may throw; the caller treats that as
+ * "unknown". The stored value is read UNPARSED: each entry is validated on its
+ * own, so one malformed episode costs that node's step and no other's.
+ */
 export interface PlacementEpisodeStore {
-  readonly read: () => Promise<PlacementEpisodesBlob>
+  readonly read: () => Promise<Readonly<Record<string, unknown>>>
   readonly write: (blob: PlacementEpisodesBlob) => Promise<void>
 }
 
@@ -47,6 +57,8 @@ export interface NodePlacementHealthDeps {
   readonly store: PlacementEpisodeStore
   /** Newest journal entry folded in per node: restored from, and persisted with, the episode. */
   readonly positions: Map<string, DecodeJournalPosition>
+  /** A failed read, a malformed entry or a failed write is never silent. */
+  readonly warn: (message: string, detail: Readonly<Record<string, string>>) => void
 }
 
 interface EpisodeFacts {
@@ -64,20 +76,37 @@ export class NodePlacementHealth {
   private readonly noDevice = new Map<string, number>()
   private restored = false
   private lastWritten = '{}'
+  /** Nodes re-admitted before the store was read: applied the moment it is. */
+  private readonly readmittedBeforeRestore = new Set<string>()
+  /** Nodes removed before the store was read: their stored episode is not brought back. */
+  private readonly removedBeforeRestore = new Set<string>()
 
   constructor(private readonly deps: NodePlacementHealthDeps) {}
 
   /** Load the stored episodes into the ledger. Idempotent; `false` while the store cannot be read. */
   async restore(): Promise<boolean> {
     if (this.restored) return true
-    let blob: PlacementEpisodesBlob
+    let raw: Readonly<Record<string, unknown>>
     try {
-      blob = await this.deps.store.read()
-    } catch {
+      raw = await this.deps.store.read()
+    } catch (error) {
+      this.deps.warn('placement episodes could not be read — the open episodes are unknown', {
+        error: String(error),
+      })
       return false
     }
     const { ledger, positions } = this.deps
-    for (const [nodeId, stored] of Object.entries(blob)) {
+    for (const [nodeId, value] of Object.entries(raw)) {
+      const parsed = StoredPlacementEpisodeSchema.safeParse(value)
+      if (!parsed.success) {
+        this.deps.warn('a stored placement episode is malformed — dropped, the others are kept', {
+          nodeId,
+          error: parsed.error.message,
+        })
+        continue
+      }
+      const stored = parsed.data
+      if (this.removedBeforeRestore.has(nodeId)) continue
       // A node already judged live (the store was unreadable at first) is not overwritten by older state.
       if (ledger.snapshot(nodeId) !== null || positions.has(nodeId)) continue
       const until = stored.until
@@ -94,7 +123,14 @@ export class NodePlacementHealth {
         positions.set(nodeId, { epoch: stored.epoch, seq: stored.seq })
       }
     }
-    this.lastWritten = JSON.stringify(blob)
+    for (const nodeId of this.readmittedBeforeRestore) {
+      ledger.readmit(nodeId)
+      this.noteReadmitted(nodeId)
+    }
+    this.readmittedBeforeRestore.clear()
+    this.removedBeforeRestore.clear()
+    // The raw blob, so the first write after a malformed entry replaces it.
+    this.lastWritten = JSON.stringify(raw)
     this.restored = true
     return true
   }
@@ -120,6 +156,7 @@ export class NodePlacementHealth {
 
   /** The node went back into placement ahead of its window (a runner start, a blink): the window ends now. */
   noteReadmitted(nodeId: string): void {
+    if (!this.restored) this.readmittedBeforeRestore.add(nodeId)
     const open = this.episodes.get(nodeId)
     if (open === undefined) return
     this.episodes.set(nodeId, { ...open, until: Math.min(open.until, this.deps.now()) })
@@ -131,7 +168,14 @@ export class NodePlacementHealth {
     else if (!this.noDevice.has(nodeId)) this.noDevice.set(nodeId, this.deps.now())
   }
 
-  /** The node left: nothing about its devices is known any more. */
+  /** The node left: nothing about its devices or its episode is known any more. */
+  noteRemoved(nodeId: string): void {
+    this.noDevice.delete(nodeId)
+    this.episodes.delete(nodeId)
+    if (!this.restored) this.removedBeforeRestore.add(nodeId)
+  }
+
+  /** The node's runner no longer reports devices: it has no `no-eligible-device` state. */
   forgetInference(nodeId: string): void {
     this.noDevice.delete(nodeId)
   }
@@ -148,14 +192,19 @@ export class NodePlacementHealth {
 
   private writing: Promise<void> = Promise.resolve()
 
-  /** Write the difference between the ledger's open episodes and what is stored (one write at a time). */
-  sync(): Promise<void> {
-    this.writing = this.writing.then(() => this.writeDifference())
-    return this.writing
+  /**
+   * Write the difference between the ledger's open episodes and what is stored
+   * (one write at a time). `false` when the store was not written: unreadable, or
+   * the write failed; the next call retries it. Never throws.
+   */
+  sync(): Promise<boolean> {
+    const run = this.writing.then(() => this.writeDifference())
+    this.writing = run.then(() => undefined)
+    return run
   }
 
-  private async writeDifference(): Promise<void> {
-    if (!(await this.restore())) return
+  private async writeDifference(): Promise<boolean> {
+    if (!(await this.restore())) return false
     const { ledger, positions } = this.deps
     const open = new Set(ledger.episodeNodeIds())
     for (const nodeId of [...this.episodes.keys()])
@@ -178,12 +227,17 @@ export class NodePlacementHealth {
       }
     }
     const serialised = JSON.stringify(blob)
-    if (serialised === this.lastWritten) return
+    if (serialised === this.lastWritten) return true
     try {
       await this.deps.store.write(blob)
       this.lastWritten = serialised
-    } catch {
+      return true
+    } catch (error) {
       // Kept as unwritten: the next census retries it.
+      this.deps.warn('placement episodes could not be written — retried at the next census', {
+        error: String(error),
+      })
+      return false
     }
   }
 
