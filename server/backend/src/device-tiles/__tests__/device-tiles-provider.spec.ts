@@ -233,6 +233,7 @@ function world(opts: Opts = {}) {
   const primaryIdOf = (deviceId: number): 'lock' | 'unlock' | 'turnOn' | 'turnOff' =>
     deviceId === LOCK ? (state.locked ? 'unlock' : 'lock') : state.on ? 'turnOff' : 'turnOn'
   const logs: { message: string; tags: unknown; meta?: unknown }[] = []
+  const debugLogs: { message: string; tags: unknown; meta?: unknown }[] = []
   const infos: Record<number, ShownDeviceInfo> = {
     [LOCK]: { features: [], disabled: false, type: 'lock' },
     [SWITCH]: { features: [], disabled: false, type: 'switch' },
@@ -768,7 +769,9 @@ function world(opts: Opts = {}) {
     logs.push({ message, tags: ctx?.tags, meta: ctx?.meta })
   }
   const logger: IScopedLogger = {
-    debug: () => undefined,
+    debug: (message, ctx) => {
+      debugLogs.push({ message, tags: ctx?.tags, meta: ctx?.meta })
+    },
     info: record,
     warn: record,
     error: record,
@@ -839,6 +842,7 @@ function world(opts: Opts = {}) {
     heroChoiceFrom,
     tileChoiceWrites,
     logs,
+    debugLogs,
     state,
     clusterCalls,
   }
@@ -1376,6 +1380,24 @@ describe('listSections — a non-container host (planning#1361)', () => {
     expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([HOST])
     expect(heroItems[0]?.[0]?.choiceFrom).toBeUndefined()
     expect(r.tiles[0]?.authority).toBe(HOST)
+  })
+
+  it('a pick left on a non-container is said once per device, not once per read', async () => {
+    const w = world({ hosts: true, hostPick: 'host-p2' })
+    await w.provider.getTiles({ deviceIds: [HOST], caller: CALLER })
+    await w.provider.getTiles({ deviceIds: [HOST], caller: CALLER })
+    await w.provider.listSections({ caller: CALLER })
+    const said = w.debugLogs.filter((l) => l.message.includes('primary-child'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.tags).toEqual({ deviceId: HOST })
+    expect(said[0]?.meta).toMatchObject({ type: 'workload', ignored: ['pick'] })
+  })
+
+  it('a non-container with no pick and no preference says nothing', async () => {
+    const w = world({ hosts: true })
+    await w.provider.getTiles({ deviceIds: [HOST], caller: CALLER })
+    await w.provider.listSections({ caller: CALLER })
+    expect(w.debugLogs.filter((l) => l.message.includes('primary-child'))).toEqual([])
   })
 
   it('the tile choice of a host is read from the host, not from a child', async () => {

@@ -47,6 +47,7 @@ import type { HeroControl, HeroFact, HeroRow, HeroSideTile } from './hero-model.
 import type { HeroSceneMode } from './hero-scene.js'
 import {
   climateStatusText,
+  climateTargets,
   deriveClimateView,
   type ClimateView,
   fanLabelOf,
@@ -268,7 +269,7 @@ const climateContribution = contribution(
     return {
       reading: reading('climate-control', view.isOff ? 'off' : 'on'),
       tileState: { kind: 'climate', state: climateTileState(slice, view) },
-      thermal: { current: view.measured, target: view.target, targetRange: view.targetRange },
+      thermal: { current: view.measured, ...climateTargets(view) },
       title: view.modeLabel,
       ...(view.isOff || slice.fanMode === ''
         ? {}

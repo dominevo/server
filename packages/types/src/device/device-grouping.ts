@@ -111,6 +111,26 @@ export function resolveStandInChild(
   )
 }
 
+/** What a parent carries that names a child to stand in with. */
+export type StandInSource = 'pick' | 'preference'
+
+/**
+ * The stand-in sources a parent still carries although the rule above does not read them: an
+ * operator pick or a declared preference on a device that is not a structural container. Empty
+ * for a container (both are read) and for a device that carries neither. For a diagnostic line
+ * only: nothing decides on it.
+ */
+export function standInSourcesIgnored(parent: StandInParent): readonly StandInSource[] {
+  if (isStructuralContainerType(parent.type)) return []
+  const pick = parent.primaryChildEntityId
+  const preference = parent.primaryChildPreference
+  const pickLeft: readonly StandInSource[] =
+    pick !== null && pick !== undefined && pick !== '' ? ['pick'] : []
+  const preferenceLeft: readonly StandInSource[] =
+    preference !== null && preference !== undefined && preference.length > 0 ? ['preference'] : []
+  return [...pickLeft, ...preferenceLeft]
+}
+
 /** The slice of a device the room-passing rule reads. */
 export interface PassesRoomSource extends HasDeviceType {
   readonly foldedChildKeys?: readonly string[] | null | undefined

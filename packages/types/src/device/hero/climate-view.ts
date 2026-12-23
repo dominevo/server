@@ -140,6 +140,29 @@ export function thermalStatusText(
   return temps === '' ? null : heroValue(temps)
 }
 
+/** The one mode in which a device holds a band (two setpoints) and no single target. */
+export function isRangeMode(mode: HvacMode): boolean {
+  return mode === 'heat_cool'
+}
+
+/** What a device aims for: one setpoint OR a band, never both (planning#1524). */
+export interface ThermalTargets {
+  readonly target: number | null
+  readonly targetRange: { readonly low: number; readonly high: number } | null
+}
+
+/**
+ * The goal the device is HOLDING now. A provider may keep the last band after it left the range
+ * mode, or the last single setpoint while in it: the mode decides which one is live. The band
+ * counts only in a range mode that reports both ends; in every other case the goal is the single
+ * setpoint (or nothing), and a stale band is not shown.
+ */
+export function climateTargets(view: ClimateView): ThermalTargets {
+  return isRangeMode(view.mode) && view.targetRange !== null
+    ? { target: null, targetRange: view.targetRange }
+    : { target: view.target, targetRange: null }
+}
+
 /** What the device aims for: the setpoint, else the two ends of a range mode, else nothing. */
 export function thermalGoal(
   target: number | null,
@@ -150,7 +173,8 @@ export function thermalGoal(
 }
 
 export function climateStatusText(view: ClimateView): HeroPhrase | null {
-  return thermalStatusText(thermalGoal(view.target, view.targetRange), view.measured)
+  const goal = climateTargets(view)
+  return thermalStatusText(thermalGoal(goal.target, goal.targetRange), view.measured)
 }
 
 /** The setpoint inside its range, 0..1. */

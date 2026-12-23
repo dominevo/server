@@ -402,10 +402,15 @@ export type TileOscillation = z.infer<typeof TileOscillationSchema>
 
 /**
  * The temperatures of a tile that heats or cools (planning#1524), as numbers a small renderer
- * draws itself ("20.9° → 19°"). Each is `null` when the hub does not know it: never a 0, and
- * never the target in place of what is measured. `target` is the single setpoint, known also
- * while the device is off and for a device with no stepper (`secondary` then has no `setpoint`);
- * `targetRange` is the dual setpoint of a range mode, in which `target` is `null`. One decimal.
+ * draws itself ("20.9° → 19°"). `current`, `target` and both ends of `targetRange` are numbers
+ * IN `unit`: a renderer writes them with it and never converts. `unit` is always '°C' today,
+ * because the hub holds Celsius; one place (`thermalOf`) names the unit and would convert the
+ * numbers with it. Each number is `null` when the hub does not know it: never a 0, and never the
+ * target in place of what is measured. `target` is the single setpoint, known also while the
+ * device is off and for a device with no stepper (`secondary` then has no `setpoint`).
+ * `target` and `targetRange` are mutually exclusive: `targetRange` is the dual setpoint of a
+ * range mode, in which `target` is `null`; in every other mode `targetRange` is `null`. One
+ * decimal.
  */
 export const TileThermalSchema = z.object({
   current: z.number().nullable(),
@@ -467,8 +472,9 @@ export interface DeviceTileOf<T> {
   readonly oscillation?: TileOscillation
   readonly secondary: readonly TileSecondaryOf<T>[]
   /**
-   * A thermostat's or a water heater's temperatures as numbers; absent for any other device, and
-   * for one that is offline or has not answered. `value` is the measured one, as text.
+   * A thermostat's or a water heater's temperatures as numbers in `thermal.unit`; absent for any
+   * other device (a heat pump and a vehicle included), and for one that is offline or has not
+   * answered. `value` is the measured one, as text in the same unit.
    */
   readonly thermal?: TileThermal
   /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */

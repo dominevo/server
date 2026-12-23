@@ -7,7 +7,11 @@ import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js
 import { DeviceType } from '../../device-type.js'
 import { DeviceDetailSchema } from '../detail-schema.js'
 import { projectDeviceDetail } from '../project-device-detail.js'
-import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
+import {
+  projectDeviceTile,
+  resolveDeviceTile,
+  tileLeadsWithMeasured,
+} from '../project-device-tile.js'
 import { sideValueKey } from '../tile-choice.js'
 import { DeviceTileSchema, type DeviceTile } from '../tile-schema.js'
 import { buildFixture, type TileFixture } from './tile-fixtures.js'
@@ -95,6 +99,42 @@ describe('the value of a climate tile is the measured temperature', () => {
     expect(climateTile({ target: null }).thermal).toMatchObject({ current: 20.9, target: null })
   })
 
+  it('target and range never travel together: the range only in a range mode', () => {
+    // A provider that keeps the last dual setpoint after leaving the range mode.
+    const stale = climateTile({ mode: 'heat', target: 19, targetLow: 18, targetHigh: 24.5 })
+    expect(stale.thermal).toMatchObject({ target: 19, targetRange: null })
+    // ...and one that keeps the last single setpoint while in the range mode.
+    const ranged = climateTile({ mode: 'heat_cool', target: 21, targetLow: 19, targetHigh: 24.5 })
+    expect(ranged.thermal).toMatchObject({ target: null, targetRange: { low: 19, high: 24.5 } })
+    // A range mode that reports one setpoint only keeps it: there is no range to show.
+    const single = climateTile({ mode: 'heat_cool', target: 21 })
+    expect(single.thermal).toMatchObject({ target: 21, targetRange: null })
+    // Outside a range mode a stale range is not a goal.
+    const none = climateTile({ mode: 'heat', target: null, targetLow: 18, targetHigh: 24.5 })
+    expect(none.thermal).toMatchObject({ target: null, targetRange: null })
+  })
+
+  it('only a kind that leads with its temperature carries one: a heat pump and a vehicle do not', () => {
+    for (const type of [DeviceType.HeatPump, DeviceType.Vehicle]) {
+      const f = fixture(type, ['climate-control'], climate())
+      expect(buildFixture(f).thermal, type).toBeUndefined()
+      const t = tileOf(f)
+      expect(t.thermal, type).toBeUndefined()
+      expect(t.value?.text, type).not.toBe('20.9 °C')
+    }
+  })
+
+  it('the numbers are in the unit the tile names, and the value is written from the same pair', () => {
+    const t = climateTile()
+    expect(t.thermal?.unit).toBe('°C')
+    expect(t.value?.text).toBe(`${t.thermal?.current} ${t.thermal?.unit}`)
+    expect(tileLeadsWithMeasured(t)).toBe(true)
+    // A tile whose unit does not belong to its value no longer leads with the measured number.
+    const thermal = t.thermal
+    if (thermal === undefined) throw new Error('expected thermal')
+    expect(tileLeadsWithMeasured({ ...t, thermal: { ...thermal, unit: '°F' } })).toBe(false)
+  })
+
   it('a range mode gives both ends and no single target', () => {
     const t = climateTile({ mode: 'heat_cool', target: null, targetLow: 19, targetHigh: 24.5 })
     expect(t.thermal).toEqual({
@@ -157,7 +197,23 @@ describe('the detail does not say the measured temperature twice', () => {
         fixture(
           DeviceType.Climate,
           ['climate-control'],
-          climate({ target: null, targetLow: 19, targetHigh: 24.5 }),
+          climate({ mode: 'heat_cool', target: 21, targetLow: 19, targetHigh: 24.5 }),
+        ),
+      ),
+    ).toBe('19–24.5°')
+    // The sentence and the numbers agree on the goal whether or not a temperature was measured.
+    expect(
+      climateFact(
+        fixture(
+          DeviceType.Climate,
+          ['climate-control'],
+          climate({
+            mode: 'heat_cool',
+            target: 21,
+            targetLow: 19,
+            targetHigh: 24.5,
+            currentTemp: null,
+          }),
         ),
       ),
     ).toBe('19–24.5°')

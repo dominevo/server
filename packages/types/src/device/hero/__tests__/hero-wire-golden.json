@@ -3908,12 +3908,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": -5,
-          "target": 20,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -9663,12 +9658,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": 75,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -10866,12 +10856,7 @@
             "partId": "side-tiles",
             "cap": "enum-sensor"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -13583,15 +13568,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": 20,
-          "targetRange": {
-            "low": 9,
-            "high": 150
-          }
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -17600,12 +17577,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": 0,
-          "target": 100,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -18152,10 +18124,7 @@
         "thermal": {
           "current": null,
           "target": 12,
-          "targetRange": {
-            "low": 50,
-            "high": 1699999970000
-          }
+          "targetRange": null
         }
       },
       "row": {
@@ -20821,12 +20790,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": 1700000005000,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -27986,12 +27950,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": 1700000005000,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -28454,12 +28413,7 @@
             "partId": "state",
             "cap": "ambient-light-sensor"
           }
-        ],
-        "thermal": {
-          "current": 70,
-          "target": 30,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -30039,12 +29993,7 @@
             "partId": "climate-fan",
             "cap": "climate-control"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -35301,10 +35250,7 @@
         "thermal": {
           "current": -5,
           "target": 10,
-          "targetRange": {
-            "low": 30,
-            "high": 1700000005000
-          }
+          "targetRange": null
         }
       },
       "row": {

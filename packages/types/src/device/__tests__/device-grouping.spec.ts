@@ -9,6 +9,7 @@ import {
   isStructuralContainer,
   passesRoomToChildren,
   resolveStandInChild,
+  standInSourcesIgnored,
 } from '../device-grouping.js'
 
 const container = { type: DeviceType.Container }
@@ -196,6 +197,18 @@ describe('resolveStandInChild (planning#1524)', () => {
     expect(resolveStandInChild(folded, children)).toBeNull()
     const pump = { type: DeviceType.HeatPump, stableId: 'p', primaryChildEntityId: 'p-temp' }
     expect(resolveStandInChild(pump, children)).toBeNull()
+    // What was left behind is named, so the hub can say it once.
+    expect(standInSourcesIgnored(folded)).toEqual(['pick', 'preference'])
+    expect(standInSourcesIgnored(pump)).toEqual(['pick'])
+    expect(standInSourcesIgnored({ ...folded, type: DeviceType.Container })).toEqual([])
+    expect(standInSourcesIgnored({ type: DeviceType.Climate, stableId: 'p' })).toEqual([])
+    expect(
+      standInSourcesIgnored({
+        type: DeviceType.Climate,
+        primaryChildEntityId: null,
+        primaryChildPreference: [],
+      }),
+    ).toEqual([])
     // The same pick on a container still decides.
     expect(resolveStandInChild({ ...folded, type: DeviceType.Container }, children)?.id).toBe(12)
   })

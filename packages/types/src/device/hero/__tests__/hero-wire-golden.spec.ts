@@ -20,7 +20,11 @@
  *
  * And once for planning#1524: a hero that reads a thermostat or a water heater now
  * carries `thermal` (the measured and the target temperature as numbers). The refresh
- * added that one member to 15 cases after proving everything else equal.
+ * added that one member to 15 cases after proving everything else equal. A second refresh
+ * (the review of the same change) took it away from the 9 cases whose random type is neither
+ * (a siren or a fan that binds `climate-control` carries none) and dropped the stale band of
+ * 2 water heaters outside a range mode, again after proving every other member and every row
+ * equal.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

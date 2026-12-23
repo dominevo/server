@@ -263,3 +263,21 @@ export function levelSpecOf(kind: TileKind, role: string): LevelSpec | null {
   const roles: Readonly<Record<string, LevelSpec>> = DEVICE_LEVELS[kind]
   return roles[role] ?? null
 }
+
+/** The headline readings that are the device's OWN measured temperature while it heats or cools. */
+const THERMAL_HEADLINE_READINGS: readonly LevelReadingId[] = ['climateTemp', 'waterHeaterTemp']
+
+/**
+ * Whether a kind LEADS with the temperature it measures while it heats or cools (a thermostat, a
+ * water heater): the only kinds that carry `thermal` (planning#1524). Decided by the level spec,
+ * never by a binding: a heat pump and a vehicle bind `climate-control` too and lead with their state.
+ */
+export function leadsWithOwnTemperature(kind: TileKind, role: string): boolean {
+  const spec = levelSpecOf(kind, role)
+  return (
+    spec !== null &&
+    spec.headline === 'value' &&
+    spec.headlineReading !== undefined &&
+    THERMAL_HEADLINE_READINGS.includes(spec.headlineReading)
+  )
+}

@@ -34,6 +34,7 @@ import {
   callGuarded,
   IconKeySchema,
   resolveStandInChild,
+  standInSourcesIgnored,
   kebabToCamel,
   LOCATION_ICON_FALLBACK,
   resolveIconKey,
@@ -263,6 +264,27 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const linked = createLinkedSet(deps, tileShownByDefault)
   const { actions, log, shownDevices, deviceManager } = linked
 
+  /** The devices already reported below: one line per device for the life of the process. */
+  const ignoredStandInSaid = new Set<number>()
+
+  /**
+   * A pick or a declared preference left on a device that is not a structural container is not
+   * read (`resolveStandInChild`, planning#1524). Said ONCE per device, at debug: the lists are
+   * read on every tile request, and a line per read would flood the log.
+   */
+  const noteIgnoredStandIns = (devices: readonly SectionDevice[]): void => {
+    for (const d of devices) {
+      if (ignoredStandInSaid.has(d.id)) continue
+      const ignored = standInSourcesIgnored(d)
+      if (ignored.length === 0) continue
+      ignoredStandInSaid.add(d.id)
+      deps.logger.debug('primary-child choice ignored — the device is not a container', {
+        tags: { deviceId: d.id },
+        meta: { type: d.type ?? null, ignored },
+      })
+    }
+  }
+
   const hero = (): HeroTilesPort => {
     const port = deps.heroLayout()
     if (port === null) throw new Error('hero-layout is not available')
@@ -455,6 +477,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       const seen = everything.filter(
         (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
       )
+      noteIgnoredStandIns(seen)
       for (const c of containersOf(seen)) {
         if (!ids.includes(c.tile.id) || c.tile.primaryChildId === null) continue
         const own = everything.find((d) => d.id === c.tile.id)
@@ -956,6 +979,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const visible = everything.filter(
       (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
     )
+    noteIgnoredStandIns(visible)
     const containers = containersOf(visible)
     const folded = new Set(containers.flatMap((c) => c.tile.childIds))
     const areaOf = new Map(containers.map((c) => [c.tile.id, c.areaId]))
