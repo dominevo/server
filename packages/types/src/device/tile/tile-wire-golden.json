@@ -34,19 +34,79 @@
         },
         "confirm": null,
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "turnOn"
       },
       "primaryGated": false,
+      "accent": "lighting",
+      "lit": true,
+      "primaryToggle": true,
       "secondary": [
         {
           "type": "level",
           "value": 40,
-          "step": 1
+          "step": 1,
+          "unit": "%"
         }
       ],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "turnOn",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "turnOff"
+              },
+              "label": {
+                "key": "vocab:hero.core.switch.ownPower.turnOff",
+                "params": {},
+                "text": "Spegni"
+              },
+              "icon": "power",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        },
+        {
+          "id": "setLevel",
+          "parts": [
+            {
+              "type": "stepper",
+              "command": {
+                "via": "run",
+                "action": "setLevel"
+              },
+              "value": 40,
+              "min": 0,
+              "max": 100,
+              "step": 10,
+              "unit": "%",
+              "minus": {
+                "label": {
+                  "key": "vocab:hero.tile.row.less",
+                  "params": {},
+                  "text": "Meno"
+                },
+                "icon": "minus"
+              },
+              "plus": {
+                "label": {
+                  "key": "vocab:hero.tile.row.more",
+                  "params": {},
+                  "text": "Di più"
+                },
+                "icon": "plus"
+              }
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -84,13 +144,39 @@
         },
         "confirm": null,
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "turnOff"
       },
       "primaryGated": false,
+      "accent": "power",
+      "lit": false,
+      "primaryToggle": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "turnOn",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "turnOn"
+              },
+              "label": {
+                "key": "vocab:hero.core.switch.ownPower.turnOn",
+                "params": {},
+                "text": "Accendi"
+              },
+              "icon": "power",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -131,10 +217,34 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "safety",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "sound",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "silence"
+              },
+              "label": {
+                "key": "vocab:hero.core.switch.ownPower.turnOff",
+                "params": {},
+                "text": "Spegni"
+              },
+              "icon": "bell-off",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -172,13 +282,38 @@
         },
         "confirm": "unlock",
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "lock"
       },
       "primaryGated": false,
+      "accent": "secured",
+      "lit": true,
       "secondary": [],
       "guarded": true,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "lock",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "unlock"
+              },
+              "label": {
+                "key": "vocab:hero.access.unlockAction",
+                "params": {},
+                "text": "Apri"
+              },
+              "icon": "lock-open",
+              "confirm": "unlock",
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -219,10 +354,34 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "exposed",
+      "lit": true,
       "secondary": [],
       "guarded": true,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "lock",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "retry"
+              },
+              "label": {
+                "key": "vocab:hero.access.lockAction",
+                "params": {},
+                "text": "Chiudi"
+              },
+              "icon": "refresh-cw",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -253,6 +412,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": true,
+      "accent": "secured",
+      "lit": true,
       "secondary": [],
       "guarded": true,
       "talk": false,
@@ -294,19 +455,77 @@
         },
         "confirm": "garage-open",
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "close"
       },
       "primaryGated": false,
+      "accent": "cover",
+      "lit": false,
       "secondary": [
         {
           "type": "position",
           "value": 0,
-          "canStop": true
+          "canStop": true,
+          "openValue": 100,
+          "closedValue": 0
         }
       ],
       "guarded": true,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "open",
+          "keep": true,
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "open"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.open",
+                "params": {},
+                "text": "Apri"
+              },
+              "icon": "arrow-up",
+              "confirm": "garage-open",
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "stop"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.stop",
+                "params": {},
+                "text": "Ferma"
+              },
+              "icon": "square",
+              "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "close"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.close",
+                "params": {},
+                "text": "Chiudi"
+              },
+              "icon": "arrow-down",
+              "confirm": "garage-close",
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -346,19 +565,77 @@
         },
         "confirm": null,
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "open"
       },
       "primaryGated": false,
+      "accent": "cover",
+      "lit": true,
       "secondary": [
         {
           "type": "position",
           "value": 60,
-          "canStop": true
+          "canStop": true,
+          "openValue": 100,
+          "closedValue": 0
         }
       ],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "open",
+          "keep": true,
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "open"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.open",
+                "params": {},
+                "text": "Apri"
+              },
+              "icon": "arrow-up",
+              "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "stop"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.stop",
+                "params": {},
+                "text": "Ferma"
+              },
+              "icon": "square",
+              "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "close"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.close",
+                "params": {},
+                "text": "Chiudi"
+              },
+              "icon": "arrow-down",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -399,16 +676,73 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "cover",
+      "lit": true,
       "secondary": [
         {
           "type": "position",
           "value": 30,
-          "canStop": true
+          "canStop": true,
+          "openValue": 100,
+          "closedValue": 0
         }
       ],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "open",
+          "keep": true,
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "open"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.open",
+                "params": {},
+                "text": "Apri"
+              },
+              "icon": "arrow-up",
+              "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "stop"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.stop",
+                "params": {},
+                "text": "Ferma"
+              },
+              "icon": "square",
+              "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "close"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.travelActions.close",
+                "params": {},
+                "text": "Chiudi"
+              },
+              "icon": "arrow-down",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -449,6 +783,8 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "safety",
+      "lit": false,
       "secondary": [
         {
           "type": "modes",
@@ -483,7 +819,69 @@
       ],
       "guarded": true,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "armAway",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "armAway"
+              },
+              "label": {
+                "key": "vocab:hero.access.armLabels.away",
+                "params": {},
+                "text": "Inserisci fuori casa"
+              },
+              "icon": "shield",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        },
+        {
+          "id": "armHome",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "armHome"
+              },
+              "label": {
+                "key": "vocab:hero.access.armLabels.home",
+                "params": {},
+                "text": "Inserisci in casa"
+              },
+              "icon": "house",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        },
+        {
+          "id": "armNight",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "armNight"
+              },
+              "label": {
+                "key": "vocab:hero.access.armLabels.night",
+                "params": {},
+                "text": "Inserisci notte"
+              },
+              "icon": "moon",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -524,6 +922,8 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "safety",
+      "lit": true,
       "secondary": [],
       "guarded": true,
       "talk": false,
@@ -560,6 +960,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -604,10 +1006,34 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "run",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "run"
+              },
+              "label": {
+                "key": "vocab:hero.sensors.button.contribute.rows",
+                "params": {},
+                "text": "Premi"
+              },
+              "icon": "play",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -638,6 +1064,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "access",
+      "lit": false,
       "secondary": [],
       "guarded": true,
       "talk": false,
@@ -679,13 +1107,39 @@
         },
         "confirm": null,
         "needsInput": false,
-        "local": false
+        "local": false,
+        "opposite": "turnOn"
       },
       "primaryGated": false,
+      "accent": "climate",
+      "lit": true,
+      "primaryToggle": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "turnOn",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "turnOff"
+              },
+              "label": {
+                "key": "vocab:hero.actuators.humidifier.controls.turnOff",
+                "params": {},
+                "text": "Spegni"
+              },
+              "icon": "power",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -726,10 +1180,34 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "power",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "pause",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "pause"
+              },
+              "label": {
+                "key": "vocab:hero.core.dishwasher.cycle.pause",
+                "params": {},
+                "text": "Pausa"
+              },
+              "icon": "pause",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -770,10 +1248,34 @@
         "local": false
       },
       "primaryGated": false,
+      "accent": "power",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
-      "at": 5
+      "at": 5,
+      "rowActions": [
+        {
+          "id": "resume",
+          "parts": [
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "resume"
+              },
+              "label": {
+                "key": "vocab:hero.core.dishwasher.cycle.resume",
+                "params": {},
+                "text": "Riprendi"
+              },
+              "icon": "play",
+              "confirm": null,
+              "needsInput": false
+            }
+          ]
+        }
+      ]
     }
   },
   {
@@ -804,6 +1306,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "power",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -838,6 +1342,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "power",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -872,6 +1378,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -906,6 +1414,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -940,6 +1450,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": true,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -974,6 +1486,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1008,6 +1522,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1044,6 +1560,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "media",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1078,6 +1596,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "sensor",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1114,6 +1634,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1150,6 +1672,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1186,6 +1710,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "power",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1222,6 +1748,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "sensor",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1258,6 +1786,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1294,6 +1824,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "system",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,
@@ -1330,6 +1862,8 @@
       "stateAssumed": false,
       "primary": null,
       "primaryGated": false,
+      "accent": "sensor",
+      "lit": false,
       "secondary": [],
       "guarded": false,
       "talk": false,

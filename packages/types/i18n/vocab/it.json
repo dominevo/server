@@ -947,6 +947,8 @@
   "hero.tile.action.turnOff": "Spegni",
   "hero.tile.action.turnOn": "Accendi",
   "hero.tile.action.unlock": "Apri",
+  "hero.tile.row.less": "Meno",
+  "hero.tile.row.more": "Di più",
   "hero.value": "{value}",
   "noun.fallback": "Dispositivo",
   "noun.fallback.short": "Dispositivo",

@@ -15,7 +15,8 @@ import { heroRemoteOpen } from '../hero/hero-row.js'
 import { phraseText, type Phrase } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
 import { tileIdentityOf, tileStateOf, type TileIdentity } from './tile-identity.js'
-import { tileLookOf, tileLookRows, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
+import { projectRowActions, confirmOfAction } from './tile-row-actions.js'
+import { tileLitOf, tileLookOf, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
 import {
   controlValueKey,
   measurementValueKey,
@@ -36,10 +37,16 @@ import {
   DEVICE_TILE_VERSION,
   type DeviceTile,
   type TileActivity,
+  TILE_SECONDARY_UNIT,
   type DeviceTileDraft,
   type TileActionDraft,
   type TileNotification,
   type TileRef,
+  type TileRowActionOf,
+  type TileRowPart,
+  type TileRowPartDraft,
+  type TileRowUnit,
+  type TileRowUnitDraft,
   type TileSecondaryDraft,
   type TileText,
 } from './tile-schema.js'
@@ -61,6 +68,10 @@ import {
   type TileActionId,
   type TileGlyphKey,
   type TileKind,
+  TILE_TOGGLE_ACTIONS,
+  tileAccentOf,
+  tileActionOpposite,
+  tileSetpointUnit,
 } from './tile-vocabulary.js'
 import type { IconKey } from '../icon-catalog.js'
 import { deviceIconKey } from '../device-icon.js'
@@ -124,6 +135,12 @@ const LOCAL_ACTIONS: ReadonlySet<TileActionId> = new Set(['snapshot'])
 
 const OFFLINE_STATES: ReadonlySet<string> = new Set(['offline', 'unknown'])
 
+/** The action with the one that undoes it, when it has one (planning#1414). */
+function withOpposite(action: TileActionDraft): TileActionDraft {
+  const opposite = tileActionOpposite(action.id)
+  return opposite === undefined ? action : { ...action, opposite }
+}
+
 function primaryOf(
   model: Draft<HeroModel>,
   identity: TileIdentity,
@@ -146,13 +163,13 @@ function primaryOf(
   const found = tileHeroAction(model, identity.kind, id)
   if (found !== null) {
     return {
-      action: {
+      action: withOpposite({
         id,
         label: found.label,
         confirm,
         needsInput: false,
         local: false,
-      },
+      }),
       gated: false,
     }
   }
@@ -160,13 +177,13 @@ function primaryOf(
   // A panel that asks for a code offers no control at all: the tile says so, the client opens the app.
   if (identity.kind === 'alarm' && model.rows.every((r) => r.controls.length === 0)) {
     return {
-      action: {
+      action: withOpposite({
         id,
         label: defaultLabel(id),
         confirm,
         needsInput: true,
         local: false,
-      },
+      }),
       gated: false,
     }
   }
@@ -203,23 +220,24 @@ function secondaryOf(
         type: 'level',
         value: percentOf(c),
         step: Math.max(1, Math.round(c.step)),
+        unit: TILE_SECONDARY_UNIT,
       }
     }
     case 'speed': {
       const c = control(model, kind, 'setSpeed')
       if (c?.kind !== 'slider') return null
-      return { type: 'speed', value: percentOf(c), steps: null }
+      return { type: 'speed', value: percentOf(c), steps: null, unit: TILE_SECONDARY_UNIT }
     }
     case 'position': {
       const c = control(model, kind, 'setPosition')
       if (c?.kind !== 'slider') return null
       const canStop = tileHeroAction(model, kind, 'stop') !== null
-      return { type: 'position', value: percentOf(c), canStop }
+      return { type: 'position', value: percentOf(c), canStop, openValue: 100, closedValue: 0 }
     }
     case 'setpoint': {
       const c = control(model, kind, 'setSetpoint')
       if (c?.kind !== 'slider') return null
-      const unit = c.unit === '°F' ? '°F' : '°C'
+      const unit = tileSetpointUnit(c.unit)
       return {
         type: 'setpoint',
         value: c.value,
@@ -349,14 +367,6 @@ function quantityLabel(quantity: string): Phrase | null {
   return own[quantity] ?? TILE_MEASUREMENT_LABELS[quantity] ?? null
 }
 
-/** The first look row of (kind, role) whose primary is `action`: the confirmation it carries. */
-function confirmOfAction(identity: TileIdentity, action: TileActionId): TileActionDraft['confirm'] {
-  const row = tileLookRows().find(
-    (r) => r.kind === identity.kind && r.role === identity.role && r.primary === action,
-  )
-  return row?.confirm ?? null
-}
-
 /** Everything the device offers a tile choice, from the model alone (no state, no look). */
 export function tileChoiceParts(model: Draft<HeroModel>, identity: TileIdentity): TileChoiceParts {
   const secondaries = TILE_SECONDARY[identity.kind].flatMap((spec) => {
@@ -448,6 +458,34 @@ export function applyChoiceToHero(
   }
 }
 
+/**
+ * An unknown state offers both directions with none selected (planning#1465): the look names which,
+ * the model says which the device supports and the caller may run. A stored primary control only
+ * ORDERS the pair (its group first); it never narrows it. Fewer than two actions is no pair.
+ */
+function unknownPairOf(
+  model: Draft<HeroModel>,
+  identity: TileIdentity,
+  state: string,
+  ids: readonly TileActionId[] | undefined,
+  choice: TileChoice | null,
+  parts: TileChoiceParts,
+): readonly TileActionDraft[] {
+  if (state !== 'unknown' || ids === undefined) return []
+  const chosen = parts.controls.find(
+    (c) => c.id === choice?.primaryControl && c.slots.includes('primary'),
+  )
+  const first = chosen === undefined ? [] : (TILE_TOGGLE_GROUPS[chosen.id] ?? [])
+  const ordered = [
+    ...ids.filter((id) => first.includes(id)),
+    ...ids.filter((id) => !first.includes(id)),
+  ]
+  return ordered.flatMap((id) => {
+    const found = primaryOf(model, identity, id, confirmOfAction(identity, id))
+    return found.action === null || found.action.needsInput ? [] : [found.action]
+  })
+}
+
 export function projectDeviceTile(
   model: Draft<HeroModel>,
   ctx: TileProjectionContext,
@@ -496,6 +534,10 @@ export function projectDeviceTile(
       ? picked.slice(0, TILE_SECONDARY_MAX)
       : parts.secondaries.map((s) => s.draft).slice(0, TILE_SECONDARY_MAX)
     : []
+  const rowActions =
+    live || state === 'unknown' ? projectRowActions({ model, identity, state, look, choice }) : []
+  const pair = unknownPairOf(model, identity, state, look?.pair, choice, parts)
+  const tone = look?.tone ?? 'muted'
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
   const remote = heroRemoteOpen(model) !== null
@@ -507,7 +549,7 @@ export function projectDeviceTile(
     role: identity.role,
     shape: TILE_SHAPE_OF_KIND[identity.kind],
     state,
-    tone: look?.tone ?? 'muted',
+    tone,
     animation: look?.animation ?? 'none',
     glyph,
     icon: ctx.iconOverride ?? model.look.icon,
@@ -518,6 +560,13 @@ export function projectDeviceTile(
     stateAssumed: model.stateAssumed,
     primary: primary.action,
     primaryGated: primary.gated,
+    accent: tileAccentOf(identity.kind, state),
+    lit: live && tileLitOf(identity.kind, tone, look?.primary ?? null),
+    ...(primary.action !== null && TILE_TOGGLE_ACTIONS.includes(primary.action.id)
+      ? { primaryToggle: true as const }
+      : {}),
+    ...(pair.length >= 2 ? { pair } : {}),
+    ...(rowActions.length > 0 ? { rowActions } : {}),
     secondary,
     guarded: tileGuarded(identity),
     talk: ctx.talk,
@@ -601,16 +650,62 @@ export function resolveTileText(p: Phrase, lookup: CatalogLookup): TileText {
   return { key: p.key, params, text: phraseText(p, lookup) }
 }
 
+function resolveRowAction(
+  a: TileRowActionOf<Phrase>,
+  lookup: CatalogLookup,
+): TileRowActionOf<TileText> {
+  return { ...a, label: resolveTileText(a.label, lookup) }
+}
+
+function resolveRowPart(p: TileRowPartDraft, lookup: CatalogLookup): TileRowPart {
+  switch (p.type) {
+    case 'action':
+      return { ...p, label: resolveTileText(p.label, lookup) }
+    case 'toggle':
+      return {
+        ...p,
+        turnOn: resolveRowAction(p.turnOn, lookup),
+        turnOff: resolveRowAction(p.turnOff, lookup),
+      }
+    case 'stepper':
+      return {
+        ...p,
+        minus: { ...p.minus, label: resolveTileText(p.minus.label, lookup) },
+        plus: { ...p.plus, label: resolveTileText(p.plus.label, lookup) },
+      }
+    case 'choice':
+      return {
+        ...p,
+        label: resolveTileText(p.label, lookup),
+        options: p.options.map((o) => ({
+          value: o.value,
+          label: resolveTileText(o.label, lookup),
+        })),
+      }
+  }
+}
+
+function resolveRowUnit(u: TileRowUnitDraft, lookup: CatalogLookup): TileRowUnit {
+  return { ...u, parts: u.parts.map((p) => resolveRowPart(p, lookup)) }
+}
+
 /** The wire tile: every phrase rendered in the language `lookup` serves. */
 export function resolveDeviceTile(draft: DeviceTileDraft, lookup: CatalogLookup): DeviceTile {
+  const { pair, rowActions, ...rest } = draft
   return {
-    ...draft,
+    ...rest,
     stateText: resolveTileText(draft.stateText, lookup),
     value: draft.value === null ? null : resolveTileText(draft.value, lookup),
     primary:
       draft.primary === null
         ? null
         : { ...draft.primary, label: resolveTileText(draft.primary.label, lookup) },
+    ...(pair === undefined
+      ? {}
+      : { pair: pair.map((a) => ({ ...a, label: resolveTileText(a.label, lookup) })) }),
+    ...(rowActions === undefined
+      ? {}
+      : { rowActions: rowActions.map((u) => resolveRowUnit(u, lookup)) }),
     secondary: draft.secondary.map((s) =>
       s.type === 'modes'
         ? {

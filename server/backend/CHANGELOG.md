@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A disabled customization whose target device is gone is logged at debug instead of error.
 - An operator can choose a device's main value and controls: the choice is stored on the device and drawn on every surface
 - Moving a calendar event to another calendar copies it first, asks what a copy would lose before writing, and never moves one occurrence of a series alone
+- Device tiles offer both directions while a device state is unknown; camera controls carry a tone
 
 ### Fixed
 

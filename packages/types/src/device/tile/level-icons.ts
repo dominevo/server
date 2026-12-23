@@ -45,6 +45,14 @@ const LEVEL_CONTROL_ICONS = [
   'external-link',
   LEVEL_FALLBACK_ICON,
   'check',
+  // The row of a device list (planning#1422): the latch, mute, previous and next, a timed run and a mode.
+  'door-open',
+  'volume-x',
+  'skip-back',
+  'skip-forward',
+  'timer',
+  'timer-off',
+  'thermometer',
 ] as const satisfies readonly IconKey[]
 
 /** Every icon a level may reference, the one list a renderer has to cover. */

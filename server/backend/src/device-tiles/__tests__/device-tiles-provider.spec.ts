@@ -149,6 +149,8 @@ interface Opts {
   readonly startOn?: boolean
   /** What the read model says of a SWITCH tile, over the fake's own state and primary. */
   readonly switchTile?: Partial<DeviceTile>
+  /** The cap call each action of a device resolves to; absent = the model's one primary. */
+  readonly callOf?: Readonly<Record<string, { cap: string; method: string }>>
   readonly tileAt?: number
   /** A container with two children, and one with none, in the device list. */
   readonly containers?: boolean
@@ -676,6 +678,15 @@ function world(opts: Opts = {}) {
       heroChoiceFrom.push({ method: 'resolveTileCall', deviceId, choiceFrom })
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
+      const mapped = opts.callOf?.[action]
+      if (mapped !== undefined) {
+        return {
+          status: 'ok',
+          call: { ...mapped, args: {} },
+          confirm: null,
+          tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: lock }),
+        }
+      }
       // The real hero offers one primary: any other action is stale.
       if (action !== primaryIdOf(deviceId)) return { status: 'refused', reason: 'stale' }
       return {
@@ -944,6 +955,97 @@ describe('getCameraTiles', () => {
     })
   })
 
+  it('an unknown state has no primary, and a caller who may run neither action of its pair gets the view-only tile (planning#1465)', async () => {
+    const act = (id: 'turnOn' | 'turnOff') => ({
+      id,
+      label: TEXT(id),
+      confirm: null,
+      needsInput: false,
+      local: false,
+    })
+    const { provider, heroActuate } = world({
+      subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+      switchTile: { state: 'unknown', primary: null, pair: [act('turnOn'), act('turnOff')] },
+      callOf: {
+        turnOn: { cap: 'switch', method: 'toggle' },
+        turnOff: { cap: 'switch', method: 'toggle' },
+      },
+    })
+    const r = await provider.getTiles({ deviceIds: [SWITCH], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    // The caller may not run either: the whole tile is re-read gated, not drawn with live buttons.
+    expect(heroActuate).toContain(false)
+    expect(r.tiles[0]?.primaryGated).toBe(true)
+  })
+
+  it('a caller denied the first action of a pair but allowed the second still gets the second, as the primary (planning#1422)', async () => {
+    const act = (id: 'turnOn' | 'turnOff') => ({
+      id,
+      label: TEXT(id),
+      confirm: null,
+      needsInput: false,
+      local: false,
+      opposite: id === 'turnOn' ? ('turnOff' as const) : ('turnOn' as const),
+    })
+    const { provider } = world({
+      subject: {
+        isAdmin: false,
+        scopes: [
+          ...VIEW_ONLY,
+          { type: 'capability', target: 'lock-control', access: ['view', 'create'] },
+        ],
+      },
+      switchTile: { state: 'unknown', primary: null, pair: [act('turnOn'), act('turnOff')] },
+      callOf: {
+        turnOn: { cap: 'switch', method: 'toggle' },
+        turnOff: { cap: 'lock-control', method: 'lock' },
+      },
+    })
+    const r = await provider.getTiles({ deviceIds: [SWITCH], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    const tile = r.tiles[0]
+    expect(tile?.pair).toBeUndefined()
+    expect(tile?.primary?.id).toBe('turnOff')
+    expect(tile?.primary?.opposite).toBeUndefined()
+    // The state is still unknown: the lone action never claims a side.
+    expect(tile?.state).toBe('unknown')
+    expect(tile?.primaryToggle).toBeUndefined()
+  })
+
+  it('a row unit with a part the caller may not run is dropped whole, the others are drawn (planning#1422)', async () => {
+    const text = TEXT('x')
+    const action = (id: 'turnOn' | 'setLevel') => ({
+      type: 'action' as const,
+      command: { via: 'run' as const, action: id },
+      label: text,
+      icon: 'power' as const,
+      confirm: null,
+      needsInput: false,
+    })
+    const { provider } = world({
+      subject: {
+        isAdmin: false,
+        scopes: [
+          ...VIEW_ONLY,
+          { type: 'capability', target: 'lock-control', access: ['view', 'create'] },
+        ],
+      },
+      switchTile: {
+        rowActions: [
+          { id: 'turnOn', parts: [action('turnOn')] },
+          { id: 'setLevel', parts: [action('setLevel')] },
+        ],
+      },
+      callOf: {
+        turnOn: { cap: 'lock-control', method: 'lock' },
+        setLevel: { cap: 'switch', method: 'toggle' },
+      },
+    })
+    const r = await provider.getTiles({ deviceIds: [SWITCH], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles[0]?.rowActions?.map((u) => u.id)).toEqual(['turnOn'])
+  })
+
   it('a subject that is not an enabled user is refused, never an empty list', async () => {
     const { provider } = world({ subject: null })
     await expect(provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow(
@@ -1016,6 +1118,12 @@ describe('getDeviceDesigns', () => {
     expect(Object.keys(entry.design.sizes).sort()).toEqual(['l', 'm', 'row', 's'])
     // The primary flips with the state, so it is bound to the tile, not baked into a command.
     expect(entry.commands.primary).toBeUndefined()
+    // How a lit device is filled is declared once, in the design entry, bound to the tile's own reads.
+    expect(entry.look).toMatchObject({
+      litBind: 'tile.lit',
+      toneBind: 'tile.tone',
+      cell: 'neutral',
+    })
     const again = await provider.getDeviceDesigns({
       deviceIds: [LOCK],
       known: { [String(LOCK)]: entry.designVersion },
@@ -2026,13 +2134,13 @@ describe('whose tile choice a read or a run applies', () => {
     expect(from(w, 'getDetail')).toEqual([undefined, undefined])
   })
 
-  it('a device without a stored choice keeps the design version it always had', async () => {
+  it('a device without a stored choice is versioned by the whole entry, how it is filled (look) included, so a client that held the old one asks again', async () => {
     const w = world()
     const r = await w.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
     const [entry] = r.designs
     if (entry === undefined || entry.unchanged) throw new Error('expected a design')
     const before = createHash('sha1')
-      .update(JSON.stringify(['en', entry.design, entry.commands, entry.controls]))
+      .update(JSON.stringify(['en', entry.design, entry.commands, entry.controls, entry.look]))
       .digest('base64url')
     expect(entry.designVersion).toBe(before)
   })

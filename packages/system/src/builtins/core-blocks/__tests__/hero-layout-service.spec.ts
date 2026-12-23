@@ -476,6 +476,53 @@ describe('hero-layout tiles (planning#1282)', () => {
   })
 })
 
+describe('the run path accepts what the tile offers while its state is unknown (planning#1465)', () => {
+  const lockReader: Partial<HeroLayoutReader> = {
+    device: async () => ({
+      type: DeviceType.Lock,
+      role: null,
+      name: 'Front door',
+      online: true,
+      features: [],
+    }),
+    caps: async () => ['lock-control'],
+    slice: async () => ({ state: 'locked', lastChangedAt: 1_699_999_000_000 }),
+  }
+  const unknownLock: Partial<HeroLayoutReader> = {
+    ...lockReader,
+    slice: async () => ({ state: 'unknown', lastChangedAt: 1 }),
+  }
+
+  it('both directions of the pair resolve, with the unlock confirmation, and primary stays null', async () => {
+    const svc = service(unknownLock)
+    const detail = await svc.getDetail({ caller: SESSION, deviceId: 7, locale: 'en' })
+    expect(detail?.tile.primary).toBeNull()
+    expect(detail?.tile.pair?.map((a) => a.id)).toEqual(['lock', 'unlock'])
+    expect(await svc.resolveTileCall({ deviceId: 7, action: 'lock', locale: 'en' })).toMatchObject({
+      status: 'ok',
+      call: { method: 'lock' },
+    })
+    expect(
+      await svc.resolveTileCall({ deviceId: 7, action: 'unlock', locale: 'en' }),
+    ).toMatchObject({ status: 'ok', call: { method: 'unlock' }, confirm: 'unlock' })
+  })
+
+  it('a caller who may not actuate gets neither direction', async () => {
+    const svc = service(unknownLock)
+    for (const action of ['lock', 'unlock'] as const) {
+      expect(
+        await svc.resolveTileCall({ deviceId: 7, canActuate: false, action, locale: 'en' }),
+      ).toEqual({ status: 'refused', reason: 'stale' })
+    }
+  })
+
+  it('a known state does not accept the direction the tile does not offer', async () => {
+    expect(
+      await service(lockReader).resolveTileCall({ deviceId: 7, action: 'lock', locale: 'en' }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+  })
+})
+
 describe('hero Where row: the bounded movement read (planning#1383)', () => {
   const MOVING = {
     state: 'moving' as const,

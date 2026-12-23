@@ -26,6 +26,7 @@
  */
 import { controlsVersionOf } from './controls-version.js'
 import {
+  cameraControlToneOf,
   kebabToCamel,
   resolveDeviceIconKey,
   type CameraControlDeviceEntry,
@@ -109,6 +110,10 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         roleIcons: device.roleIcons,
       }),
       state: view.state,
+      tone: cameraControlToneOf({
+        family: view.family,
+        state: view.state.known ? view.state.value : null,
+      }),
       control: view.control,
       confirm: view.confirm,
       guarded: isGuarded(device.caps, device.info.role),

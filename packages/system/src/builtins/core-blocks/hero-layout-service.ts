@@ -139,9 +139,25 @@ const SECONDARY_ACTION: Readonly<Record<string, string>> = {
   modes: 'setMode',
 }
 
-/** Whether a projected tile offers `action`: its primary, or one of its secondary controls. */
+/**
+ * Whether a projected tile offers `action`: its primary, an action of the unknown-state pair
+ * (planning#1465), a run action of its row (planning#1422), or one of its secondary controls.
+ */
 function offers(tile: DeviceTileDraft, action: string): boolean {
   if (tile.primary !== null && tile.primary.id === action && !tile.primary.needsInput) return true
+  if (tile.pair?.some((a) => a.id === action && !a.needsInput) === true) return true
+  const inRow = tile.rowActions?.some((u) =>
+    u.parts.some((p) => {
+      if (p.type === 'action')
+        return p.command.via === 'run' && p.command.action === action && !p.needsInput
+      return (
+        (p.type === 'stepper' || p.type === 'choice') &&
+        p.command.via === 'run' &&
+        p.command.action === action
+      )
+    }),
+  )
+  if (inRow === true) return true
   return tile.secondary.some((s) => SECONDARY_ACTION[s.type] === action)
 }
 
