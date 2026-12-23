@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A disabled customization whose target device is gone is logged at debug instead of error.
+- A personal notification group stops posting (token and magic code) once its owner is deleted, a group owned by a non-administrator is always personal with members checked against the new owner, the 50-group limit holds under concurrent creates, a person's history reads through an index, and image URL imports are throttled per person
+- POST /api/notify with a token narrower than the whole scope (an administrator's narrow token included) now posts as its own user and reaches only the groups that user owns; a group with no owner, or another person's group, is refused. To post to such a group, use that group's magic code or a full-scope token
 
 ## [0.1.204] - 2026-12-23
 

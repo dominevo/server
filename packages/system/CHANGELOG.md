@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A regular user creates, edits and deletes their own notification groups (own notifiers only, up to 50), with post, history, image and magic code open to the owner as well as administrators; a member that changed owner is skipped at delivery
 - The nightly backup no longer stalls on a unix socket or pipe in an addon's data folder: such entries are skipped and logged, and a stall now names the entries still open.
 - A scheduled backup that fails, or reaches only some of its destinations, now raises an alert with the schedule, the reason and the last good backup; the next clean run closes it.
 - Two devices of different integrations are linked on the identifiers their providers declare; a PoE port's link adds power-source to the camera it powers, which the operator can switch off in Customize.
@@ -251,7 +252,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folding two records of one phone refuses while a mute, do-not-disturb or doorbell list mirror has not loaded, never revokes a push relay device another record still holds, and merges nothing while no record has ever reported
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
 - calendars: a calendar that cannot be read keeps its row, and a write to it is refused with the reason
-- A regular user creates, edits and deletes their own notification groups (own notifiers only, up to 50), with post, history, image and magic code open to the owner as well as administrators; a member that changed owner is skipped at delivery
 
 ### Removed
 

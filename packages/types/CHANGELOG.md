@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - calendars: a listed calendar can carry readBlocked (sign-in-required or unreachable) when its events cannot be read
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
 
+## [0.1.135] - 2026-12-23
+
+### Changed
+
+- calendars: a listed calendar can carry readBlocked (sign-in-required or unreachable) when its events cannot be read
+
 ## [0.1.134] - 2026-12-23
 
 ### Added

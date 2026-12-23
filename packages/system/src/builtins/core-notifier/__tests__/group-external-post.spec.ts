@@ -112,7 +112,7 @@ async function setup(options: { burst?: number } = {}) {
     now: () => 1_000,
     logger,
   })
-  const posts = GroupPostStore.of(memory.records, logger)
+  const posts = GroupPostStore.of(memory.records)
   let n = 0
   const importUrl = vi.fn(async (input: { url: string }) => {
     // The REAL url judgement, with a network that fails the spec if it is ever reached.
@@ -125,6 +125,7 @@ async function setup(options: { burst?: number } = {}) {
     throw NETWORK_TOUCHED
   })
   const provider = createNotificationGroupsProvider({
+    ownerExists: async () => true,
     groups: store,
     deliver: output.deliver,
     posts,
@@ -262,6 +263,7 @@ describe('a post image', () => {
     await memory.records.declare(groupMagicCodeRecordKinds)
     const sent: number[] = []
     const accepting = createNotificationGroupsProvider({
+      ownerExists: async () => true,
       groups: {
         getById: async (id) => (id === 'grp-1' ? GROUP : null),
         list: async () => [GROUP],
@@ -270,7 +272,7 @@ describe('a post image', () => {
         sent.push(notification.attachments?.length ?? 0)
         return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
       },
-      posts: GroupPostStore.of(memory.records, logger),
+      posts: GroupPostStore.of(memory.records),
       limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
       senderLimiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
       images: NO_IMAGES,
@@ -317,6 +319,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   await memory.records.declare(groupMagicCodeRecordKinds)
   const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
   const provider = createNotificationGroupsProvider({
+    ownerExists: async () => true,
     groups: {
       getById: async (id) => (id === 'grp-1' ? GROUP : null),
       list: async () => [GROUP],
@@ -325,7 +328,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
       if (options.deliverFails === true) throw new Error('fan-out failed')
       return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
     },
-    posts: GroupPostStore.of(memory.records, logger),
+    posts: GroupPostStore.of(memory.records),
     limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
     senderLimiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
     images: NO_IMAGES,

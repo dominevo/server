@@ -236,3 +236,17 @@ describe('mcp.listTools: a method whose cameras must be named', () => {
     await expect(call({ deviceIds: [7] })).resolves.toBe('ok')
   })
 })
+
+describe('the personal-group methods are not MCP tools (planning#1259)', () => {
+  // The catalog is opt-in (`mcp:` beside a method). A tool call is the same tRPC
+  // procedure a session calls, so a regular user's call carries their own caller
+  // (scoped-integration-instances.router.spec.ts); and nothing here offers these
+  // methods to an assistant by declaration, so a new `mcp:` on one is a decision.
+  it('declares no tool on notificationGroups.* or integrationInstances.*', async () => {
+    const { METHOD_MCP_TOOLS } = await import('@dominevo/types')
+    const paths = Object.keys(METHOD_MCP_TOOLS).filter(
+      (path) => path.startsWith('notificationGroups.') || path.startsWith('integrationInstances.'),
+    )
+    expect(paths).toEqual([])
+  })
+})

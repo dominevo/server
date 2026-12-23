@@ -152,6 +152,8 @@ export function releaseImageOnDelete(
 export interface GroupWriteGuardDeps {
   /** Every notification target with its owner; `unreadable` names a holder that did not answer. */
   readonly readTargets: () => Promise<NotificationTargetsRead>
+  /** Whether a user is an administrator in the directory; `null` when that could not be read. */
+  readonly isAdministrator: (userId: string) => Promise<boolean | null>
   /** Every group, as stored. */
   readonly listGroups: () => Promise<readonly Target[]>
   readonly logger: IScopedLogger
@@ -231,6 +233,44 @@ export function guardGroupWrites(
     values: Readonly<Record<string, unknown>> | undefined,
   ): Record<string, unknown> => ({ ...withoutDoorKeys(values), [PERSONAL_GROUP_KEY]: true })
 
+  /**
+   * A group owned by a user who is not an administrator is personal, whoever writes it: an
+   * administrator naming an owner, a hand-over and a duplicate included. An owner whose standing
+   * could not be read is held to the personal rules (a write fails closed).
+   */
+  const ownedByPerson = async (
+    ownerId: string,
+    writer: CapCaller | undefined,
+  ): Promise<boolean> => {
+    if (writer?.userId === ownerId) return !writer.isAdmin
+    return (await deps.isAdministrator(ownerId)) !== true
+  }
+
+  /** One chain of work per owner. */
+  const chains = new Map<string, Promise<unknown>>()
+  const serially = <T>(owner: string, work: () => Promise<T>): Promise<T> => {
+    const run = (chains.get(owner) ?? Promise.resolve()).then(work, work)
+    const tail = run.catch(() => undefined)
+    chains.set(owner, tail)
+    void tail.then(() => {
+      if (chains.get(owner) === tail) chains.delete(owner)
+    })
+    return run
+  }
+
+  const namedOwner = (
+    values: Readonly<Record<string, unknown>> | undefined,
+  ): string | undefined => {
+    const owner = values?.[TARGET_OWNER_KEY]
+    return typeof owner === 'string' && owner.length > 0 ? owner : undefined
+  }
+
+  /** The members a write will leave: the input's, else the stored group's. */
+  const membersAfter = (
+    values: Readonly<Record<string, unknown>> | undefined,
+    stored: Readonly<Record<string, unknown>> | undefined,
+  ): readonly string[] | undefined => memberIdsOf(values) ?? memberIdsOf(stored)
+
   return {
     ...provider,
     createInstance: async (input, ...rest) => {
@@ -238,33 +278,46 @@ export function guardGroupWrites(
       if (caller === undefined) {
         return provider.createInstance({ ...input, values: withoutDoorKeys(input.values) }, ...rest)
       }
-      if (caller.isAdmin) {
-        const owner = input.values?.[TARGET_OWNER_KEY]
-        await requireRoom(
-          typeof owner === 'string' && owner.length > 0 ? owner : caller.userId,
-          caller.userId,
-        )
+      const owner = caller.isAdmin ? (namedOwner(input.values) ?? caller.userId) : caller.userId
+      // The count and the write are one step per owner: two creates at once cannot both see room for the last slot.
+      return serially(owner, async () => {
+        await requireRoom(owner, caller.userId)
+        if (await ownedByPerson(owner, caller)) {
+          await requireOwnMembers(memberIdsOf(input.values), owner, caller.userId)
+          return provider.createInstance(
+            { ...input, values: personalValues(input.values) },
+            ...rest,
+          )
+        }
         return provider.createInstance({ ...input, values: withoutDoorKeys(input.values) }, ...rest)
-      }
-      await requireRoom(caller.userId, caller.userId)
-      await requireOwnMembers(memberIdsOf(input.values), caller.userId, caller.userId)
-      return provider.createInstance({ ...input, values: personalValues(input.values) }, ...rest)
+      })
     },
     updateInstance: async (input, ...rest) => {
       const caller: CapCaller | undefined = input.caller
       if (caller === undefined || caller.isAdmin) {
-        // An administrator editing a user's group keeps it that user's: its members stay the owner's own.
         const stored = await provider.getInstance({ id: input.id })
-        const scope = stored === null ? null : groupScopeOf(stored.formValues)
-        if (scope?.personal === true && scope.ownerUserId !== null) {
-          await requireOwnMembers(
-            memberIdsOf(input.values),
-            scope.ownerUserId,
-            caller?.userId ?? 'system',
+        const owner =
+          namedOwner(input.values) ??
+          (stored === null ? null : groupScopeOf(stored.formValues).ownerUserId)
+        const by = caller?.userId ?? 'system'
+        if (owner !== null && (await ownedByPerson(owner, caller))) {
+          // A group a person owns is personal, and its members are checked against THAT owner, the new one on a hand-over.
+          await requireOwnMembers(membersAfter(input.values, stored?.formValues), owner, by)
+          return provider.updateInstance(
+            { ...input, values: personalValues(input.values) },
+            ...rest,
           )
         }
+        const clearMarker =
+          owner !== null && stored !== null && groupScopeOf(stored.formValues).personal
         return provider.updateInstance(
-          { ...input, values: withoutDoorKeys(input.values) ?? {} },
+          {
+            ...input,
+            values: {
+              ...withoutDoorKeys(input.values),
+              ...(clearMarker ? { [PERSONAL_GROUP_KEY]: false } : {}),
+            },
+          },
           ...rest,
         )
       }
@@ -280,6 +333,7 @@ export interface GroupDoorDeps {
   readonly store: Pick<NotificationTargetStore, 'list'>
   readonly logger: IScopedLogger
   readonly breakGlassAdmin: () => Promise<string | null>
+  readonly isAdministrator: (userId: string) => Promise<boolean | null>
   readonly mintId: () => string
   /** Every notification target with its owner, read WITHOUT going through the door being built. */
   readonly readTargets: (own: IIntegrationInstancesProvider) => Promise<NotificationTargetsRead>
@@ -300,6 +354,7 @@ export function createGroupDoor(deps: GroupDoorDeps): IIntegrationInstancesProvi
     async () => new Set((await deps.store.list()).map((target) => target.id)),
   )
   return guardGroupWrites(nestedRefused, {
+    isAdministrator: deps.isAdministrator,
     readTargets: () => deps.readTargets(nestedRefused),
     listGroups: () => deps.store.list(),
     logger: deps.logger,

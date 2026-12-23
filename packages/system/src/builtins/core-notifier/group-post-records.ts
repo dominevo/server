@@ -12,6 +12,8 @@ const _groupPostRecordKinds = defineRecordKinds({
       'a message is posted to a notifier group from outside (notification-groups.post): one row per post with every member outcome',
     device: 'none',
     at: 'required',
+    // A group's own history (an owner reads only theirs): the newest first, never scanning other groups' rows.
+    indexes: [{ name: 'by_group', fields: ['groupId', 'createdAt'] }],
     retention: { ttlMs: GROUP_POST_RETENTION_MS, from: 'at' },
   },
 })

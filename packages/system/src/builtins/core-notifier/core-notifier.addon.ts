@@ -67,7 +67,20 @@ export class CoreNotifierAddon extends BaseAddon {
       [groupTargetKind()],
       { logger },
     )
+    /** An administrator in the directory; `null` when the list could not be read (a failed read changes nothing, D49). */
+    const isAdministrator = async (userId: string): Promise<boolean | null> => {
+      try {
+        const user = (await api.userManagement.listUsers.query()).find((u) => u.id === userId)
+        return user === undefined ? null : user.isAdmin
+      } catch (err: unknown) {
+        logger.warn('group owner check: the user list could not be read', {
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+        return null
+      }
+    }
     const group = createGroupNotificationOutputProvider({
+      ownerIsAdministrator: isAdministrator,
       store,
       listTargets: () => listNotificationTargets(api),
       listMemberKinds: () => readMemberKinds(api),
@@ -103,6 +116,8 @@ export class CoreNotifierAddon extends BaseAddon {
     })
     const images = createGroupImageService({
       groups: store,
+      // One person's URL fetches: a burst of 5, then one every 10 s.
+      importLimiter: new GroupSendLimiter({ burst: 5, refillMs: 10_000 }),
       artifacts: {
         openUpload: (input) => api.artifacts.openUpload.mutate(input),
         importUrl: (input) => api.artifacts.importUrl.mutate(input),
@@ -127,7 +142,17 @@ export class CoreNotifierAddon extends BaseAddon {
         setOwned: (input) => api.artifacts.setOwned.mutate(input),
       },
       deliver: group.deliver,
-      posts: GroupPostStore.of(records, logger),
+      ownerExists: async (userId) => {
+        try {
+          return (await api.userManagement.listUsers.query()).some((user) => user.id === userId)
+        } catch (err: unknown) {
+          logger.warn('group owner check: the user list could not be read, not disabling', {
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+          return null
+        }
+      },
+      posts: GroupPostStore.of(records),
       limiter: new GroupSendLimiter({ burst: GROUP_SEND_BURST, refillMs: GROUP_SEND_REFILL_MS }),
       senderLimiter: new GroupSendLimiter({
         burst: SENDER_SEND_BURST,
@@ -142,6 +167,7 @@ export class CoreNotifierAddon extends BaseAddon {
       store,
       logger,
       breakGlassAdmin: breakGlassAdminFrom(api),
+      isAdministrator,
       mintId: () => randomUUID(),
       readTargets: (own) => listNotificationTargetsFrom(memberKindsSource(api, own)),
     })

@@ -5271,6 +5271,8 @@ re-check, no migration.
 - `POST /api/notify` posts as the credential's user: only a token holding the whole scope is an
   administrator. A deleted user's groups stay, owned by an id nobody can claim; administrators list and delete them.
 
+See the amendment of D1218 for the review rules: a deleted owner's group stops posting (D49 on an unreadable directory), a non-administrator-owned group is always personal, the limit is per-owner serialized, history reads through the `by_group` index, image imports are throttled per person.
+
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
 
 `requestImageUpload` / `importImageUrl` stage the original under the group's owner record

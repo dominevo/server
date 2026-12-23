@@ -25,6 +25,7 @@ import {
   groupFaceOf,
   groupMembersOf,
   groupScopeOf,
+  type GroupScope,
   hostTimeZone,
   type INotificationOutputProvider,
   type IScopedLogger,
@@ -73,6 +74,8 @@ export interface GroupDeliveryReport {
 }
 
 export interface GroupNotificationOutputDeps {
+  /** Whether a user is an administrator; `null` when that could not be read. Absent: the marker alone decides. */
+  readonly ownerIsAdministrator?: (userId: string) => Promise<boolean | null>
   readonly store: Pick<NotificationTargetStore, 'list' | 'getById'>
   /** Every notification target, groups included; `unreadable` names a holder that could not answer. */
   readonly listTargets: () => Promise<{
@@ -197,6 +200,28 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     }
   }
 
+  /**
+   * Whether a group holds only its owner's own targets: the marker says so, and so does an owner
+   * who is no longer an administrator (an administrator's group outlives a demotion). A directory
+   * read that failed leaves the marker's answer (D49). Asked once per group object, i.e. per pass.
+   */
+  const personalMemo = new WeakMap<Target, Promise<boolean>>()
+  function isPersonal(group: Target, scope: GroupScope): Promise<boolean> {
+    if (scope.personal) return Promise.resolve(true)
+    if (scope.ownerUserId === null || deps.ownerIsAdministrator === undefined) {
+      return Promise.resolve(false)
+    }
+    const owner = scope.ownerUserId
+    const known = personalMemo.get(group)
+    if (known !== undefined) return known
+    const asked = deps.ownerIsAdministrator(owner).then(
+      (admin) => admin === false,
+      () => false,
+    )
+    personalMemo.set(group, asked)
+    return asked
+  }
+
   async function deliverMember(
     group: Target,
     member: GroupMember,
@@ -241,7 +266,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     // A personal group holds only its owner's own targets, and that is re-read here on EVERY delivery:
     // the write refused a foreign member once, but a target can change hands afterwards.
     const scope = groupScopeOf(group.config)
-    if (scope.personal && target.ownerUserId !== scope.ownerUserId) {
+    if ((await isPersonal(group, scope)) && target.ownerUserId !== scope.ownerUserId) {
       logger.warn('group member skipped: member-not-owned', {
         tags,
         meta: {

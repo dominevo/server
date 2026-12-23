@@ -1,4 +1,5 @@
 import {
+  groupScopeOf,
   type ArtifactOwner,
   type Attachment,
   type ArtifactReadPolicy,
@@ -43,6 +44,12 @@ export interface GroupPostsDeps {
   readonly images: GroupImageService
   /** The group magic codes (S2.5). */
   readonly codes: GroupMagicCodeService
+  /**
+   * Whether a user is still in the directory: `null` when that could not be read. A personal
+   * group of a user who is gone stops posting (its magic code would otherwise outlive its owner);
+   * a read that failed changes nothing (D49).
+   */
+  readonly ownerExists: (userId: string) => Promise<boolean | null>
   /** The artifact calls a post image makes: fetched once, then committed under the post. */
   readonly artifacts: GroupPostImagePorts
   readonly now: () => number
@@ -196,6 +203,16 @@ export function createNotificationGroupsProvider(
           meta: { groupId, by: sender, via },
         })
         throw groupError('not-found')
+      }
+      const scope = groupScopeOf(group.config)
+      if (scope.personal && scope.ownerUserId !== null) {
+        if ((await deps.ownerExists(scope.ownerUserId)) === false) {
+          deps.logger.warn('notification group post refused: the owner no longer exists', {
+            tags: { groupId },
+            meta: { groupId, by: sender, via, owner: scope.ownerUserId },
+          })
+          throw groupError('not-found')
+        }
       }
       const now = deps.now()
       const senderVerdict = deps.senderLimiter.admit(sender, now)

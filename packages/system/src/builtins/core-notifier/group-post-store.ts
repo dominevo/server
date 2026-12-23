@@ -1,14 +1,7 @@
-import {
-  type GroupPost,
-  type IScopedLogger,
-  type RecordKindHandle,
-  type RecordsAccess,
-} from '@dominevo/types'
+import { type GroupPost, type RecordKindHandle, type RecordsAccess } from '@dominevo/types'
 import { groupPostRecordKinds } from './group-post-records.js'
 
 const PAGE = 200
-/** The most rows one read scans for a group filter: the history is the newest of these that match. */
-export const GROUP_POST_SCAN_MAX = 2_000
 
 export interface GroupPostQuery {
   readonly groupId?: string | undefined
@@ -21,16 +14,10 @@ export interface GroupPostQuery {
 
 /** The one reader and writer of the external-post history of groups. */
 export class GroupPostStore {
-  private constructor(
-    private readonly posts: RecordKindHandle<GroupPost>,
-    private readonly logger: IScopedLogger | undefined,
-  ) {}
+  private constructor(private readonly posts: RecordKindHandle<GroupPost>) {}
 
-  static of(records: Pick<RecordsAccess, 'kind'>, logger?: IScopedLogger): GroupPostStore {
-    return new GroupPostStore(
-      records.kind(groupPostRecordKinds['notification-group-posts']),
-      logger,
-    )
+  static of(records: Pick<RecordsAccess, 'kind'>): GroupPostStore {
+    return new GroupPostStore(records.kind(groupPostRecordKinds['notification-group-posts']))
   }
 
   async put(post: GroupPost): Promise<void> {
@@ -39,38 +26,63 @@ export class GroupPostStore {
 
   /** Newest first. */
   async read(query: GroupPostQuery): Promise<readonly GroupPost[]> {
+    const groups = this.groupsOf(query)
+    return groups === null ? this.readAll(query) : this.readGroups(groups, query)
+  }
+
+  /** The groups a read is limited to, or `null` for every group. */
+  private groupsOf(query: GroupPostQuery): readonly string[] | null {
+    if (query.groupId !== undefined) {
+      if (query.groupIds !== undefined && !query.groupIds.has(query.groupId)) return []
+      return [query.groupId]
+    }
+    return query.groupIds === undefined ? null : [...query.groupIds]
+  }
+
+  /** Each group through the `by_group` index (the newest `limit` of it), then the newest `limit` of all. */
+  private async readGroups(
+    groups: readonly string[],
+    query: GroupPostQuery,
+  ): Promise<readonly GroupPost[]> {
+    const window = {
+      ...(query.since === undefined ? {} : { gte: query.since }),
+      ...(query.until === undefined ? {} : { lte: query.until }),
+    }
+    const perGroup = await Promise.all(
+      groups.map(async (groupId) => {
+        const page = await this.posts.query({
+          where: {
+            groupId,
+            ...(Object.keys(window).length === 0 ? {} : { createdAt: window }),
+          },
+          desc: true,
+          limit: Math.min(query.limit, PAGE),
+        })
+        return page.records.map((row) => row.data)
+      }),
+    )
+    return perGroup
+      .flat()
+      .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1))
+      .slice(0, query.limit)
+  }
+
+  /** Every group: the newest rows by time. The scan bound is only ever spent here, on rows that all count. */
+  private async readAll(query: GroupPostQuery): Promise<readonly GroupPost[]> {
     const out: GroupPost[] = []
     let cursor: string | undefined
-    let scanned = 0
     do {
       const page = await this.posts.query({
         order: 'at',
         desc: true,
-        limit: PAGE,
+        limit: Math.min(query.limit - out.length, PAGE),
         ...(query.since === undefined ? {} : { atFrom: query.since }),
         ...(query.until === undefined ? {} : { atTo: query.until }),
         ...(cursor === undefined ? {} : { cursor }),
       })
-      for (const row of page.records) {
-        scanned += 1
-        if (query.groupId !== undefined && row.data.groupId !== query.groupId) continue
-        if (query.groupIds !== undefined && !query.groupIds.has(row.data.groupId)) continue
-        out.push(row.data)
-        if (out.length >= query.limit) return out
-      }
+      for (const row of page.records) out.push(row.data)
       cursor = page.nextCursor ?? undefined
-    } while (cursor !== undefined && scanned < GROUP_POST_SCAN_MAX)
-    if (cursor !== undefined) {
-      // Older rows exist that this read never looked at: the history is cut, not complete.
-      this.logger?.warn('group post history: the scan hit its bound, older posts were not read', {
-        meta: {
-          scanned,
-          scanMax: GROUP_POST_SCAN_MAX,
-          returned: out.length,
-          wanted: query.limit,
-        },
-      })
-    }
+    } while (cursor !== undefined && out.length < query.limit)
     return out
   }
 }

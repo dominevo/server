@@ -38,7 +38,9 @@ import {
   errMsg,
 } from '@dominevo/types'
 import type { z } from 'zod'
+import type { GroupSendLimiter } from './group-send-limiter.js'
 import { requireGroupAccess } from './group-access.js'
+import { groupError } from './group-errors.js'
 
 /** The owner record kind of a group's image artifacts. */
 export const GROUP_IMAGE_OWNER_KIND = 'notifier-group-image'
@@ -62,6 +64,9 @@ export interface GroupImageDeps {
     readonly upsert: (target: Target) => Promise<void>
   }
   readonly artifacts: GroupImageArtifactPorts
+  /** One bucket per person: the hub fetches the address a person typed, so how often is bounded. */
+  readonly importLimiter?: GroupSendLimiter
+  readonly now?: () => number
   readonly logger: IScopedLogger
 }
 
@@ -186,6 +191,13 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
 
     async importUrl(groupId, url, caller) {
       await gate(groupId, caller, 'import')
+      const verdict = deps.importLimiter?.admit(caller.userId, (deps.now ?? Date.now)())
+      if (verdict !== undefined && !verdict.allowed) {
+        logger.warn('group image import refused: rate limited', {
+          meta: { groupId, by: caller.userId, retryAfterMs: verdict.retryAfterMs },
+        })
+        throw groupError('rate-limited', Math.ceil(verdict.retryAfterMs / 1000))
+      }
       const out = await artifacts.importUrl({
         owner: groupImageOwner(groupId),
         read: IMAGE_READ,

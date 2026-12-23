@@ -13,6 +13,8 @@ export interface UploadTicket {
 }
 
 const MAX_OPEN_TICKETS = 200
+/** One person's open tickets: minting more drops that person's oldest, never another's. */
+const MAX_OPEN_TICKETS_PER_USER = 10
 
 /** In-memory, one-shot, bound to the person who will upload: a ticket is taken once, expired or not. */
 export class ArtifactUploadTickets {
@@ -22,6 +24,10 @@ export class ArtifactUploadTickets {
 
   mint(ticket: UploadTicket): { readonly id: string; readonly expiresAt: number } {
     this.purge()
+    const own = [...this.open].filter(([, held]) => held.userId === ticket.userId)
+    for (const [oldId] of own.slice(0, Math.max(0, own.length - MAX_OPEN_TICKETS_PER_USER + 1))) {
+      this.open.delete(oldId)
+    }
     const id = randomBytes(24).toString('base64url')
     const expiresAt = this.now() + ARTIFACT_UPLOAD_TICKET_TTL_MS
     this.open.set(id, { ...ticket, expiresAt })

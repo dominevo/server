@@ -14,6 +14,7 @@ import {
   createGroupImageService,
   groupImageOwner,
 } from '../group-image.js'
+import { GroupSendLimiter } from '../group-send-limiter.js'
 import { releaseImageOnDelete } from '../group-instances.js'
 
 const logger: IScopedLogger = {
@@ -118,6 +119,45 @@ function world(
 }
 
 const CROP = { x: 0.1, y: 0.1, size: 0.5 }
+
+describe('a person importing image URLs', () => {
+  it('is throttled per person, typed rate-limited, and the fetch is not made past the burst', async () => {
+    const group: Target = {
+      id: 'grp-1',
+      name: 'Ops',
+      kind: 'group',
+      addonId: 'core-notifier',
+      enabled: true,
+      config: { ownerUserId: 'ann', personal: true },
+    }
+    const importUrl = vi.fn(async () => ({
+      ok: false as const,
+      reason: 'url-unreachable' as const,
+    }))
+    const service = createGroupImageService({
+      groups: { getById: async () => group, upsert: async () => undefined },
+      artifacts: {
+        openUpload: async () => ({ ok: false as const, reason: 'user-required' as const }),
+        importUrl,
+        describe: async () => null,
+        derive: async () => ({ ok: false as const, reason: 'not-an-image' as const }),
+        setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }),
+        listOwned: async () => [],
+      },
+      importLimiter: new GroupSendLimiter({ burst: 2, refillMs: 60_000 }),
+      now: () => 0,
+      logger,
+    })
+    await service.importUrl('grp-1', 'https://example.com/a.png', PERSON)
+    await service.importUrl('grp-1', 'https://example.com/a.png', PERSON)
+    await expect(
+      service.importUrl('grp-1', 'https://example.com/a.png', PERSON),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('Too many'),
+    })
+    expect(importUrl).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('group image service', () => {
   it('refuses a non-administrator on every method, touching nothing', async () => {
