@@ -31,12 +31,16 @@ function flagOf(
   }
 }
 
-/** The proposal after the operator's answer; any other proposal is untouched. */
+/**
+ * The proposal after the operator's answers; a proposal no answer is about is untouched. A frame
+ * landed by a review answer carries one answer per subject, and each opens its own box.
+ */
 export function applyVerdictToDraft(
   draft: EditorBoxInput,
-  verdict: RetrainVerdict | undefined,
+  verdicts: readonly RetrainVerdict[],
 ): EditorBoxInput {
-  if (verdict === undefined || draft.origin?.ref !== `pipeline:${verdict.trackId}`) return draft
+  const verdict = verdicts.find((v) => draft.origin?.ref === `pipeline:${v.trackId}`)
+  if (verdict === undefined) return draft
   switch (verdict.verdict) {
     case 'correct':
       return {

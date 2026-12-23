@@ -190,7 +190,7 @@ export function seedEditor(
   saved: readonly RetrainAnnotation[],
   pipeline: readonly RetrainPipelineBox[],
   dismissed: readonly RetrainDismissed[] = [],
-  verdict?: RetrainVerdict,
+  verdicts: readonly RetrainVerdict[] = [],
 ): EditorState {
   const accepted = withKeys(EMPTY, saved.map(fromSaved))
   const keptRefs = new Set(
@@ -210,12 +210,12 @@ export function seedEditor(
     base,
     pipelineDrafts(pipeline.filter((p) => !decided.has(pipelineOriginRef(p.trackId)))),
   ).state
-  if (verdict === undefined) return seeded
+  if (verdicts.length === 0) return seeded
   // After the drafts are on screen: `addDrafts` makes everything a draft, and
   // a pre-confirmed box is exactly the one that is not.
   return {
     ...seeded,
-    boxes: seeded.boxes.map((b) => ({ ...applyVerdictToDraft(b, verdict), key: b.key })),
+    boxes: seeded.boxes.map((b) => ({ ...applyVerdictToDraft(b, verdicts), key: b.key })),
   }
 }
 

@@ -32,7 +32,8 @@ const verdict = (over: Partial<RetrainVerdict>): RetrainVerdict => ({
   ...over,
 })
 
-const seed = (v: RetrainVerdict | undefined) => seedEditor([], [BOX, NEIGHBOUR], [], v)
+const seed = (v: RetrainVerdict | undefined) =>
+  seedEditor([], [BOX, NEIGHBOUR], [], v === undefined ? [] : [v])
 const subject = (v: RetrainVerdict | undefined) =>
   seed(v).boxes.find((b) => b.origin?.ref === 'pipeline:trk-cat')
 
@@ -104,5 +105,31 @@ describe('a verdict on the frame opens its subject in a review state', () => {
     expect(editorSignature(seed(verdict({ verdict: 'correct' })))).not.toBe(plain)
     // A flag alone changes no payload: wrong-without-class stays clean.
     expect(editorSignature(seed(verdict({ verdict: 'wrong' })))).toBe(plain)
+  })
+
+  it('several answers on one frame: each subject opens in its own state (planning#1499)', () => {
+    const state = seedEditor(
+      [],
+      [BOX, NEIGHBOUR],
+      [],
+      [
+        verdict({ verdict: 'correct' }),
+        verdict({ trackId: 'trk-walker', verdict: 'wrong', suggestedMacroClass: 'animal' }),
+      ],
+    )
+    const cat = state.boxes.find((b) => b.origin?.ref === 'pipeline:trk-cat')
+    const walker = state.boxes.find((b) => b.origin?.ref === 'pipeline:trk-walker')
+    expect(cat?.draft).toBe(false)
+    expect(cat?.flag?.verdict).toBe('confirmed')
+    expect(walker?.macroClass).toBe('animal')
+    expect(walker?.flag?.verdict).toBe('wrong-class')
+  })
+
+  it('box off: the proposal is never pre-confirmed, it stays a flagged draft', () => {
+    const state = seedEditor([], [BOX, NEIGHBOUR], [], [verdict({ verdict: 'box-off' })])
+    const cat = state.boxes.find((b) => b.origin?.ref === 'pipeline:trk-cat')
+    expect(cat?.draft).toBe(true)
+    expect(cat?.flag?.verdict).toBe('box-imprecise')
+    expect(state.boxes.find((b) => b.origin?.ref === 'pipeline:trk-walker')?.flag).toBeUndefined()
   })
 })

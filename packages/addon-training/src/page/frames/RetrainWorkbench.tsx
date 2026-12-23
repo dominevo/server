@@ -179,7 +179,7 @@ export function RetrainWorkbench({
       saved,
       copy?.pipelineBoxes ?? [],
       copy?.dismissed ?? [],
-      copy?.verdict,
+      copy?.verdicts ?? (copy?.verdict === undefined ? [] : [copy.verdict]),
     )
     // The baseline is the seed WITHOUT the notification answer: a box the
     // operator already answered about is unsaved work until they confirm it.
