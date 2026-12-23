@@ -222,3 +222,28 @@ export function exportFileName(item: ActivityItem): string {
 export function payloadOf(item: ActivityItem): Readonly<Record<string, unknown>> | undefined {
   return item.entry?.subject.systemEvent?.data
 }
+
+/** What the header menu of an entry offers. */
+export type EntryMenuAction =
+  | 'raw'
+  | 'copyContent'
+  | 'shareContent'
+  | 'exportJson'
+  | 'copyJson'
+  | 'payload'
+
+/**
+ * The actions of the header menu, for EVERY entry (a delivery, a file, a recording export): sending an entry
+ * out never depends on its kind. Only the view toggles are conditional: the source of a body that has markup,
+ * the payload of an entry that has one.
+ */
+export function entryMenuActions(item: ActivityItem): readonly EntryMenuAction[] {
+  return [
+    ...(item.body !== undefined && hasMarkup(item.body) ? (['raw'] as const) : []),
+    'copyContent',
+    'shareContent',
+    'exportJson',
+    'copyJson',
+    ...(payloadOf(item) !== undefined ? (['payload'] as const) : []),
+  ]
+}

@@ -24,8 +24,6 @@ import {
 export interface ActivityReadsState {
   readonly reads: ActivityReads
   readonly reload: () => void
-  /** Changes with every reload: what was confirmed against an older read is asked again. */
-  readonly generation: string
 }
 
 interface Generation {
@@ -88,5 +86,5 @@ export function useActivityReads(days: number, now: number): ActivityReadsState 
     }
     return { history, files, exports: READ_OFF }
   }, [gen, key, days])
-  return { reads, reload, generation: key }
+  return { reads, reload }
 }

@@ -112,8 +112,12 @@ export interface ActivityMissingFile {
   /** `undefined`: the row was written before the kinds were recorded. */
   readonly kind: ActivityAttachment['kind'] | undefined
   readonly cropOf?: ActivityAttachment['cropOf']
-  /** `not-stored`: the hub could not keep it when it sent. `gone`: it was kept and is not in the library now (removed or past retention). */
-  readonly reason: 'not-stored' | 'gone'
+  /**
+   * `not-stored`: the hub could not keep it when it sent. `gone`: it was kept and the hub answered that it is not
+   * available now (removed, past retention, or not the person's). `checking`: the per-id read has not answered.
+   * `unverified`: the per-id read failed, so nothing is known.
+   */
+  readonly reason: 'not-stored' | 'gone' | 'checking' | 'unverified'
 }
 
 export type ActivityStatus = 'sent' | 'pending' | 'dead' | 'gone' | 'replaced'
@@ -158,6 +162,11 @@ export interface ActivityItem {
   /** Every file the delivery attached that exists, in the delivery's order, posters included (the card's `files` hides a poster). */
   readonly attached: readonly ActivityFile[]
   readonly filesLoad: ActivityFilesLoad
+  /**
+   * Recorded files no loaded window holds, once the windows answered: the ones a per-id read confirms, for the
+   * OPEN entry only (`withChecks`). Until it answered such a file is neutral, never gone.
+   */
+  readonly outside: readonly string[]
   /** What was attached and cannot be shown, never derived while the files read is unanswered. */
   readonly missingFiles: readonly ActivityMissingFile[]
   readonly entry: NcHistoryEntry | undefined
@@ -208,7 +217,7 @@ function answeredData<T>(reads: readonly ActivityRead<T>[]): readonly T[] {
 /**
  * What a per-id read said about a file the loaded windows did not hold (a file is captured when its event
  * happened, a delivery fires later: it can sit in a window that is not loaded). Until it answered the file is
- * not gone, it is loading; a failed read is unknown, never gone.
+ * neither shown nor gone; a failed read is unverified, never gone.
  */
 export type ArtifactCheck =
   | { readonly state: 'found'; readonly file: ActivityFile }
@@ -239,93 +248,90 @@ function sourceState<T>(reads: readonly ActivityRead<T>[]): {
   return { pending, errors, asked }
 }
 
-/** What the files of one delivery are: which are in the loaded windows, which a per-id read found, which are absent. */
-interface DeliveryFiles {
-  readonly own: readonly ActivityFile[]
-  /** Ids the per-id read confirmed absent. */
-  readonly absent: ReadonlySet<string>
-  /** Ids outside the loaded windows whose read has not answered. */
-  readonly unconfirmed: readonly string[]
-  /** Ids whose confirming read failed. */
-  readonly failed: readonly string[]
-}
-
-/** Which of a delivery's files exist: the loaded windows first, then the per-id confirmation for the rest. */
-function filesOfDelivery(
-  ids: readonly string[],
-  files: ReadonlyMap<string, ActivityFile>,
-  filesKnown: boolean,
-  checks: ArtifactChecks,
-): DeliveryFiles {
-  const own: ActivityFile[] = []
-  const absent = new Set<string>()
-  const unconfirmed: string[] = []
-  const failed: string[] = []
-  for (const id of ids) {
-    const inWindow = files.get(id)
-    if (inWindow !== undefined) {
-      own.push(inWindow)
-      continue
-    }
-    if (!filesKnown) continue
-    const check = checks.get(id)
-    if (check === undefined) unconfirmed.push(id)
-    else if (check.state === 'found') own.push(check.file)
-    else if (check.state === 'absent') absent.add(id)
-    else failed.push(id)
-  }
-  return { own, absent, unconfirmed, failed }
-}
-
 function filesLoadOf(
   named: boolean,
   reads: { readonly pending: boolean; readonly errors: readonly string[]; readonly asked: boolean },
-  found: DeliveryFiles,
 ): ActivityFilesLoad {
   if (!named) return 'ready'
   if (reads.pending) return 'loading'
-  if (!reads.asked || reads.errors.length > 0) return 'unknown'
-  if (found.unconfirmed.length > 0) return 'loading'
-  return found.failed.length > 0 ? 'unknown' : 'ready'
+  return !reads.asked || reads.errors.length > 0 ? 'unknown' : 'ready'
 }
 
-/**
- * What the delivery attached that the library cannot show. A file the hub never stored is known from the
- * row alone; one that was stored is called gone only once the per-id read confirmed it absent (an
- * unanswered or failed read is not "it is gone").
- */
-function missingFilesOf(e: NcHistoryEntry, found: DeliveryFiles): readonly ActivityMissingFile[] {
+/** A file the hub never stored is known from the row alone: no read says it. */
+function notStoredOf(e: NcHistoryEntry): readonly ActivityMissingFile[] {
   const out: ActivityMissingFile[] = []
-  const recorded = new Set<string>()
   for (const a of e.attachments ?? []) {
-    const cropOf = a.cropOf === undefined ? {} : { cropOf: a.cropOf }
-    if (a.artifactId === undefined) {
-      out.push({ kind: a.kind, ...cropOf, reason: 'not-stored' })
-      continue
-    }
-    recorded.add(a.artifactId)
-    if (found.absent.has(a.artifactId)) out.push({ kind: a.kind, ...cropOf, reason: 'gone' })
-  }
-  for (const id of new Set(e.artifactIds ?? [])) {
-    if (!recorded.has(id) && found.absent.has(id)) out.push({ kind: undefined, reason: 'gone' })
+    if (a.artifactId !== undefined) continue
+    out.push({
+      kind: a.kind,
+      ...(a.cropOf === undefined ? {} : { cropOf: a.cropOf }),
+      reason: 'not-stored',
+    })
   }
   return out
 }
 
+/** The ids of the files that are the poster of another file in the set: a poster is shown through its video. */
+function posterIdsOf(files: readonly ActivityFile[]): ReadonlySet<string> {
+  return new Set(
+    files.flatMap((f) => (f.posterArtifactId === undefined ? [] : [f.posterArtifactId])),
+  )
+}
+
 /**
- * The recorded files no loaded window holds, once the files reads answered: the ones a per-id read must
- * confirm before the app says a file is no longer in the library.
+ * One entry with what the per-id reads said about the files outside the loaded windows (`item.outside`): a
+ * found file joins the entry, a confirmed-absent one is `gone`, a failed read is `unverified`, an unanswered
+ * one is `checking`. The poster of a file that is shown is not a file of its own. Pure; the list never calls
+ * it, only the entry that is open.
  */
-export function idsToConfirm(reads: ActivityReads): readonly string[] {
-  const fileReads = sourceState(reads.files)
-  if (!(fileReads.asked && !fileReads.pending && fileReads.errors.length === 0)) return []
-  const held = new Set<string>()
-  for (const day of answeredData(reads.files)) for (const f of day.files) held.add(f.id)
-  const out = new Set<string>()
-  for (const day of answeredData(reads.history))
-    for (const e of day.entries)
-      for (const id of e.artifactIds ?? []) if (!held.has(id)) out.add(id)
-  return [...out]
+export function withChecks(item: ActivityItem, checks: ArtifactChecks): ActivityItem {
+  const e = item.entry
+  if (e === undefined || item.outside.length === 0) return item
+  const found: ActivityFile[] = []
+  const reasonOf = new Map<string, ActivityMissingFile['reason']>()
+  for (const id of item.outside) {
+    const check = checks.get(id)
+    if (check === undefined) reasonOf.set(id, 'checking')
+    else if (check.state === 'found') found.push(check.file)
+    else reasonOf.set(id, check.state === 'absent' ? 'gone' : 'unverified')
+  }
+  const attached = [...item.attached, ...found]
+  for (const poster of posterIdsOf(attached)) reasonOf.delete(poster)
+  const recorded = new Set<string>()
+  const more: ActivityMissingFile[] = []
+  for (const a of e.attachments ?? []) {
+    if (a.artifactId === undefined) continue
+    recorded.add(a.artifactId)
+    const reason = reasonOf.get(a.artifactId)
+    if (reason !== undefined)
+      more.push({ kind: a.kind, ...(a.cropOf === undefined ? {} : { cropOf: a.cropOf }), reason })
+  }
+  for (const [id, reason] of reasonOf) if (!recorded.has(id)) more.push({ kind: undefined, reason })
+  return {
+    ...item,
+    attached,
+    files: cardFiles(attached),
+    missingFileIds: [...reasonOf].flatMap(([id, r]) => (r === 'gone' ? [id] : [])),
+    missingFiles: [...item.missingFiles, ...more],
+  }
+}
+
+/**
+ * Recorded files of a delivery that no loaded window holds, once the files reads answered with no errors.
+ * A poster of a file that is held is not asked.
+ */
+function outsideOf(
+  ids: readonly string[],
+  files: ReadonlyMap<string, ActivityFile>,
+  filesKnown: boolean,
+): readonly string[] {
+  if (!filesKnown) return []
+  const held = ids.flatMap((id) => {
+    const f = files.get(id)
+    return f === undefined ? [] : [f]
+  })
+  const posters = posterIdsOf(held)
+  return ids.filter((id) => !files.has(id) && !posters.has(id))
 }
 
 function byNewest(a: ActivityItem, b: ActivityItem): number {
@@ -349,7 +355,6 @@ export function cardFiles(files: readonly ActivityFile[]): readonly ActivityFile
 export function joinActivity(
   reads: ActivityReads,
   scope: 'mine' | 'everyone' = 'everyone',
-  checks: ArtifactChecks = NO_CHECKS,
 ): ActivityView {
   const histories = sourceState(reads.history)
   const fileReads = sourceState(reads.files)
@@ -374,8 +379,10 @@ export function joinActivity(
   for (const e of entries.values()) {
     const ids = [...new Set(e.artifactIds ?? [])]
     for (const id of ids) claimed.add(id)
-    const found = filesOfDelivery(ids, files, filesKnown, checks)
-    const own = found.own
+    const own = ids.flatMap((id) => {
+      const f = files.get(id)
+      return f === undefined ? [] : [f]
+    })
     items.push({
       id: `delivery:${e.id}`,
       type: 'delivery',
@@ -391,11 +398,12 @@ export function joinActivity(
       ...(e.replacedBy === undefined ? {} : { replacedByRule: e.replacedBy.ruleName }),
       error: e.error,
       files: cardFiles(own),
-      missingFileIds: ids.filter((id) => found.absent.has(id)),
-      filesUnknown: ids.length > 0 && (!filesKnown || found.failed.length > 0),
+      missingFileIds: [],
+      filesUnknown: ids.length > 0 && !filesKnown,
       attached: own,
-      filesLoad: filesLoadOf(ids.length > 0, fileReads, found),
-      missingFiles: missingFilesOf(e, found),
+      filesLoad: filesLoadOf(ids.length > 0, fileReads),
+      outside: outsideOf(ids, files, filesKnown),
+      missingFiles: notStoredOf(e),
       entry: e,
       export: undefined,
       fileOnly: false,
@@ -431,6 +439,7 @@ export function joinActivity(
       filesUnknown: false,
       attached: [f],
       filesLoad: 'ready',
+      outside: [],
       missingFiles: [],
       entry: undefined,
       export: undefined,
@@ -458,6 +467,7 @@ export function joinActivity(
       filesUnknown: false,
       attached: [],
       filesLoad: 'ready',
+      outside: [],
       missingFiles: [],
       entry: undefined,
       export: x,
@@ -592,8 +602,6 @@ export async function loadActivityDay(
     readonly files: (raw: unknown) => z.infer<typeof NcActivityFilesAnswerSchema>
   },
   dayStartMs: number,
-  /** Confirms one recorded file no loaded window holds (`nc.getArtifact`); a day drawn without it would leave such files loading. */
-  confirm: (artifactId: string) => Promise<ArtifactCheck>,
 ): Promise<readonly ActivityItem[]> {
   const day = activityDayAt(dayStartMs)
   const [history, files] = await Promise.all([
@@ -601,13 +609,9 @@ export async function loadActivityDay(
     readFilesDay(calls.files, parse.files, day),
   ])
   const reads: ActivityReads = { history: [history], files: [files], exports: READ_OFF }
-  const checks = new Map<string, ArtifactCheck>()
-  await Promise.all(
-    idsToConfirm(reads).map(async (id) => {
-      checks.set(id, await confirm(id))
-    }),
-  )
-  const view = joinActivity(reads, 'mine', checks)
+  // No per-id read here: a row whose file is outside the day's window stays neutral, and only the entry the
+  // person opens confirms its files (`withChecks`).
+  const view = joinActivity(reads, 'mine')
   const bad = view.failed[0]
   if (bad !== undefined) throw new Error(`${bad.source}: ${bad.error}`)
   return view.items

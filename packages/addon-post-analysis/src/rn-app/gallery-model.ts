@@ -82,7 +82,7 @@ function missingItem(
   }
 }
 
-/** The items the gallery shows, in the delivery's order (the kit orders them for display). Empty unless the files were read. */
+/** The items the gallery shows (a clip's poster is shown through the clip, never as a still of its own), in the delivery's order (the kit orders them for display). Empty unless the files were read. */
 export function galleryItems(item: ActivityItem, fmt: GalleryFormat): readonly GalleryItem[] {
   if (item.filesLoad !== 'ready') return []
   const recordedById = new Map<string, ActivityAttachment>()
@@ -90,7 +90,7 @@ export function galleryItems(item: ActivityItem, fmt: GalleryFormat): readonly G
     if (a.artifactId !== undefined) recordedById.set(a.artifactId, a)
   }
   return [
-    ...item.attached.map((f) => presentItem(f, recordedById.get(f.id), fmt)),
+    ...item.files.map((f) => presentItem(f, recordedById.get(f.id), fmt)),
     ...item.missingFiles.map((m, i) => missingItem(m, i, item, fmt)),
   ]
 }

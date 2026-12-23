@@ -23,6 +23,10 @@ interface EntryProps {
   readonly isAdmin: boolean
   /** A file was deleted: the timeline reads again. */
   readonly onChanged: () => void
+  /** A file of this entry was deleted: its confirmation is dropped. */
+  readonly onFileRemoved: (id: string) => void
+  /** Asks again the files whose confirmation failed. */
+  readonly onRecheck: () => void
   readonly onClose: () => void
 }
 
@@ -32,9 +36,11 @@ export function ActivityEntrySheet({
   isAdmin,
   onClose,
   onChanged,
+  onFileRemoved,
+  onRecheck,
 }: EntryProps): React.JSX.Element {
   const language = useNcLanguage()
-  const actions = useEntryActions(item, onChanged, onClose)
+  const actions = useEntryActions(item, { onChanged, onFileRemoved, onRecheck }, onClose)
   const view = useEntryView()
   if (actions.viewing !== null) {
     return <ActivityViewer item={item} names={names} isAdmin={isAdmin} actions={actions} />
@@ -45,11 +51,7 @@ export function ActivityEntrySheet({
       subtitle={new Date(item.atMs).toLocaleString(language)}
       testID="nc-activity-entry"
       onClose={onClose}
-      headerActions={
-        item.export === undefined ? (
-          <ActivityEntryMenu item={item} names={names} view={view} />
-        ) : undefined
-      }
+      headerActions={<ActivityEntryMenu item={item} names={names} view={view} />}
     >
       <ActivityDetailBody
         item={item}
@@ -69,9 +71,11 @@ export function ActivityDetailPane({
   names,
   isAdmin,
   onChanged,
+  onFileRemoved,
+  onRecheck,
   onClose,
 }: EntryProps): React.JSX.Element {
-  const actions = useEntryActions(item, onChanged, onClose)
+  const actions = useEntryActions(item, { onChanged, onFileRemoved, onRecheck }, onClose)
   const view = useEntryView()
   return (
     <View style={styles.pane} testID="nc-activity-pane">

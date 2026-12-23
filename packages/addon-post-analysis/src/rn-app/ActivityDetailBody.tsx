@@ -7,7 +7,7 @@
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
-import { ActionButton, CardRow, Muted } from './NcUi.js'
+import { ActionButton, Muted } from './NcUi.js'
 import { ActivityEntryMenu, type EntryView } from './ActivityEntryMenu.js'
 import { ActivityGallery } from './ActivityGallery.js'
 import { formatBytes } from './gallery-model.js'
@@ -69,6 +69,7 @@ export function ActivityDetailBody({
   const exportRecord = item.export
   const payload = payloadOf(item)
   const subtitle = subtitleOf(item, names.title)
+  const unverified = item.missingFiles.some((m) => m.reason === 'unverified')
 
   return (
     <View style={styles.root}>
@@ -79,15 +80,23 @@ export function ActivityDetailBody({
             {subtitle === undefined ? null : <Muted text={subtitle} />}
             <Muted text={when(item.atMs)} />
           </View>
-          {exportRecord === undefined ? (
-            <ActivityEntryMenu item={item} names={names} view={view} />
-          ) : null}
+          <ActivityEntryMenu item={item} names={names} view={view} />
         </View>
       ) : subtitle === undefined ? null : (
         <Muted text={subtitle} />
       )}
       {exportRecord === undefined ? (
         <ActivityGallery item={item} source={names.camera} isAdmin={isAdmin} actions={actions} />
+      ) : null}
+      {unverified ? (
+        <View style={styles.recheck}>
+          <Muted text={t('app.activity.gallery.unverifiedHint')} />
+          <ActionButton
+            label={t('app.activity.gallery.recheck')}
+            icon="refresh"
+            onPress={actions.recheck}
+          />
+        </View>
       ) : null}
       {payload !== undefined && view.payloadShown ? (
         <View
@@ -99,20 +108,18 @@ export function ActivityDetailBody({
         </View>
       ) : null}
       {item.body === undefined ? null : (
-        <CardRow first>
-          <View style={styles.bodyBox}>
-            {!view.raw && KitRichText !== undefined ? (
-              <KitRichText text={item.body} size={TYPOGRAPHY.size.md} selectable />
-            ) : (
-              <Text
-                selectable
-                style={[view.raw ? styles.source : styles.body, { color: colors.foreground }]}
-              >
-                {view.raw ? item.body : formatBody(item.body)}
-              </Text>
-            )}
-          </View>
-        </CardRow>
+        <View style={styles.bodyBox}>
+          {!view.raw && KitRichText !== undefined ? (
+            <KitRichText text={item.body} size={TYPOGRAPHY.size.md} selectable />
+          ) : (
+            <Text
+              selectable
+              style={[view.raw ? styles.source : styles.body, { color: colors.foreground }]}
+            >
+              {view.raw ? item.body : formatBody(item.body)}
+            </Text>
+          )}
+        </View>
       )}
       <Fact label={t('app.activity.detail.kind')} value={kindText(item, t)} />
       <Fact
@@ -202,7 +209,7 @@ const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
   head: { flex: 1, gap: SPACING.sm, paddingBottom: SPACING.md },
   title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
-  bodyBox: { flex: 1, gap: SPACING.md },
+  bodyBox: { gap: SPACING.md, paddingVertical: SPACING.sm },
   body: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
   source: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 18 },
   fact: {
@@ -214,5 +221,6 @@ const styles = StyleSheet.create({
   },
   factLabel: { width: FACT_LABEL_WIDTH, fontSize: TYPOGRAPHY.size.sm },
   factValue: { flex: 1, fontSize: TYPOGRAPHY.size.md },
+  recheck: { gap: SPACING.sm },
   payload: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md },
 })

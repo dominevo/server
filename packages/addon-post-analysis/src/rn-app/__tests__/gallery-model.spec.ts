@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NcHistoryEntrySchema } from '@dominevo/types/client'
-import type { ActivityFile, ActivityItem } from '../activity-model.js'
+import { cardFiles, type ActivityFile, type ActivityItem } from '../activity-model.js'
 import {
   canDeleteFiles,
   fileOfGalleryItem,
@@ -46,11 +46,12 @@ function item(extra: Partial<ActivityItem> = {}): ActivityItem {
     targetId: 't1',
     status: 'sent',
     error: undefined,
-    files: [],
+    files: cardFiles(extra.attached ?? []),
     missingFileIds: [],
     filesUnknown: false,
     attached: [],
     filesLoad: 'ready',
+    outside: [],
     missingFiles: [],
     entry: undefined,
     export: undefined,
@@ -60,7 +61,7 @@ function item(extra: Partial<ActivityItem> = {}): ActivityItem {
 }
 
 describe('galleryItems', () => {
-  it('shows every attached file, the still a clip is the poster of included, by its own kind', () => {
+  it("shows every attached file by its own kind, and a clip's poster is not an extra still", () => {
     const items = galleryItems(
       item({
         attached: [
@@ -78,13 +79,12 @@ describe('galleryItems', () => {
       FMT,
     )
     expect(items.map((i) => [i.id, i.kind])).toEqual([
-      ['s', 'still'],
       ['c', 'clip'],
       ['g', 'gif'],
       ['a', 'audio'],
     ])
     expect(items[0]).toMatchObject({
-      url: 'https://hub/f/s',
+      url: 'https://hub/f/c',
       headers: { authorization: 'x' },
       source: 'Front door',
       size: '10B',
@@ -108,8 +108,8 @@ describe('galleryItems', () => {
       }),
       FMT,
     )
-    expect(items[1]?.thumbUrl).toBe('https://hub/x/nc/s')
-    expect(items[2]).not.toHaveProperty('thumbUrl')
+    expect(items[0]?.thumbUrl).toBe('https://hub/x/nc/s')
+    expect(items[1]).not.toHaveProperty('thumbUrl')
   })
 
   it('tells a crop from the still through what the send recorded', () => {

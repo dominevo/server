@@ -15,9 +15,9 @@ import {
   failed,
   fileNameOf,
   fileThumbPath,
-  idsToConfirm,
   isBell,
   joinActivity,
+  withChecks,
   type ArtifactChecks,
   readFilesDay,
   readHistoryDay,
@@ -288,10 +288,8 @@ describe('joinActivity', () => {
             }),
           ],
         }),
-        'everyone',
-        ABSENT_A1,
       )
-      expect(view.items[0]?.missingFiles).toEqual([
+      expect(withChecks(view.items[0]!, ABSENT_A1).missingFiles).toEqual([
         { kind: 'crop', cropOf: 'face', reason: 'gone' },
       ])
     })
@@ -318,10 +316,10 @@ describe('joinActivity', () => {
             answered({ entries: [entry('d1', 1000, { artifactIds: ['old'] })], cut: false }),
           ],
         }),
-        'everyone',
-        new Map([['old', { state: 'absent' }]]),
       )
-      expect(view.items[0]?.missingFiles).toEqual([{ kind: undefined, reason: 'gone' }])
+      expect(
+        withChecks(view.items[0]!, new Map([['old', { state: 'absent' }]])).missingFiles,
+      ).toEqual([{ kind: undefined, reason: 'gone' }])
     })
 
     it('does not call a file gone while the files read has not answered', () => {
@@ -344,51 +342,103 @@ describe('joinActivity', () => {
       expect(view.items[0]?.missingFiles).toEqual([])
     })
 
-    describe('a file outside the loaded windows is confirmed by id before it is gone', () => {
+    describe('a file outside the loaded windows is confirmed by id, for the open entry only', () => {
       const recorded = reads({
         history: [
           answered({
             entries: [
               entry('d1', 1000, {
-                artifactIds: ['a1'],
-                attachments: [{ kind: 'still', artifactId: 'a1' }],
+                artifactIds: ['a1', 'a2'],
+                attachments: [
+                  { kind: 'still', artifactId: 'a1' },
+                  { kind: 'clip', artifactId: 'a2' },
+                ],
               }),
+              entry('d2', 900, { artifactIds: ['b1'] }),
             ],
             cut: false,
           }),
         ],
       })
+      const open = (checks: ArtifactChecks) =>
+        withChecks(joinActivity(recorded).items.find((i) => i.id === 'delivery:d1')!, checks)
 
-      it('asks for the ids no loaded window holds, once the files reads answered', () => {
-        expect(idsToConfirm(recorded)).toEqual(['a1'])
-        expect(idsToConfirm({ ...recorded, files: [READ_PENDING] })).toEqual([])
-        expect(idsToConfirm({ ...recorded, files: [failed('boom')] })).toEqual([])
+      it('names, per entry, the ids no loaded window holds once the files reads answered', () => {
+        const items = joinActivity(recorded).items
+        expect(items.find((i) => i.id === 'delivery:d1')?.outside).toEqual(['a1', 'a2'])
+        expect(items.find((i) => i.id === 'delivery:d2')?.outside).toEqual(['b1'])
+        const pending = joinActivity({ ...recorded, files: [READ_PENDING] }).items
+        expect(pending.every((i) => i.outside.length === 0)).toBe(true)
+        const bad = joinActivity({ ...recorded, files: [failed('boom')] }).items
+        expect(bad.every((i) => i.outside.length === 0)).toBe(true)
       })
 
-      it('is loading, and not gone, until the per-id read answered', () => {
-        const item = joinActivity(recorded).items[0]
-        expect(item?.filesLoad).toBe('loading')
+      it('a list row is neutral before any confirmation: nothing is gone, nothing is shown', () => {
+        const item = joinActivity(recorded).items.find((i) => i.id === 'delivery:d1')
         expect(item?.missingFiles).toEqual([])
         expect(item?.missingFileIds).toEqual([])
+        expect(item?.attached).toEqual([])
       })
 
-      it('is unknown, and not gone, when the per-id read failed', () => {
-        const item = joinActivity(recorded, 'everyone', new Map([['a1', { state: 'failed' }]]))
-          .items[0]
-        expect(item?.filesLoad).toBe('unknown')
-        expect(item?.missingFiles).toEqual([])
-        expect(item?.filesUnknown).toBe(true)
+      it('an unanswered file is checking, not gone', () => {
+        expect(open(new Map()).missingFiles).toEqual([
+          { kind: 'still', reason: 'checking' },
+          { kind: 'clip', reason: 'checking' },
+        ])
       })
 
-      it('shows the file the per-id read found, which no loaded window held', () => {
-        const item = joinActivity(
-          recorded,
-          'everyone',
-          new Map([['a1', { state: 'found', file: still('a1') }]]),
-        ).items[0]
-        expect(item?.filesLoad).toBe('ready')
-        expect(item?.attached.map((f) => f.id)).toEqual(['a1'])
-        expect(item?.missingFiles).toEqual([])
+      it('a failed confirmation is unverified, not gone, and the found file still shows', () => {
+        const item = open(
+          new Map<string, import('../activity-model.js').ArtifactCheck>([
+            ['a1', { state: 'found', file: still('a1') }],
+            ['a2', { state: 'failed' }],
+          ]),
+        )
+        expect(item.attached.map((f) => f.id)).toEqual(['a1'])
+        expect(item.missingFiles).toEqual([{ kind: 'clip', reason: 'unverified' }])
+        expect(item.missingFileIds).toEqual([])
+      })
+
+      it('only a confirmed absence is gone, and one pending id does not hide the answered ones', () => {
+        const item = open(new Map([['a1', { state: 'absent' }]]))
+        expect(item.missingFiles).toEqual([
+          { kind: 'still', reason: 'gone' },
+          { kind: 'clip', reason: 'checking' },
+        ])
+        expect(item.missingFileIds).toEqual(['a1'])
+      })
+
+      it('the poster of a clip is not a tile of its own, held or found', () => {
+        const withPoster = reads({
+          history: [
+            answered({
+              entries: [entry('d1', 1000, { artifactIds: ['clip', 'poster'] })],
+              cut: false,
+            }),
+          ],
+          files: [
+            answered({
+              files: [file('clip', 991, { posterArtifactId: 'poster' })],
+              partial: false,
+            }),
+          ],
+        })
+        const base = joinActivity(withPoster).items[0]!
+        expect(base.outside).toEqual([])
+        expect(base.files.map((f) => f.id)).toEqual(['clip'])
+        const fromCheck = reads({
+          history: withPoster.history,
+          files: [answered({ files: [], partial: false })],
+        })
+        const found = withChecks(
+          joinActivity(fromCheck).items[0]!,
+          new Map([
+            ['clip', { state: 'found', file: file('clip', 991, { posterArtifactId: 'poster' }) }],
+            ['poster', { state: 'absent' }],
+          ]),
+        )
+        expect(found.files.map((f) => f.id)).toEqual(['clip'])
+        expect(found.missingFiles).toEqual([])
       })
     })
   })
@@ -431,10 +481,10 @@ describe('joinActivity', () => {
             answered({ entries: [entry('d1', 1000, { artifactIds: ['gone'] })], cut: false }),
           ],
         }),
-        'everyone',
-        new Map([['gone', { state: 'absent' }]]),
       )
-      expect(view.items[0]?.missingFileIds).toEqual(['gone'])
+      expect(
+        withChecks(view.items[0]!, new Map([['gone', { state: 'absent' }]])).missingFileIds,
+      ).toEqual(['gone'])
       expect(view.items[0]?.filesUnknown).toBe(false)
     })
   })
@@ -684,7 +734,6 @@ describe("loadActivityDay — the Timeline's day read", () => {
       },
       parse,
       start,
-      async () => ({ state: 'absent' }),
     )
     const end = new Date(2026, 5, 11, 0, 0, 0, 0).getTime() - 1
     expect(history[0]).toMatchObject({ since: start, until: end })
@@ -700,7 +749,6 @@ describe("loadActivityDay — the Timeline's day read", () => {
       },
       parse,
       start,
-      async () => ({ state: 'absent' }),
     )
     expect(items.map((i) => [i.id, i.atMs])).toEqual([['delivery:a', start + 1000]])
   })
@@ -716,7 +764,6 @@ describe("loadActivityDay — the Timeline's day read", () => {
         },
         parse,
         start,
-        async () => ({ state: 'absent' }),
       ),
     ).rejects.toThrow(/offline/)
   })

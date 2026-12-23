@@ -10,9 +10,9 @@ import type { ActivityItem } from './activity-model.js'
 import {
   contentText,
   entryExportJson,
+  entryMenuActions,
+  type EntryMenuAction,
   exportFileName,
-  hasMarkup,
-  payloadOf,
 } from './activity-detail-model.js'
 import type { ActivityEntryNames } from './ActivityDetailBody.js'
 import { KitSelector, useClipboard, useShareFile } from './kit-extras.js'
@@ -38,8 +38,6 @@ export function useEntryView(): EntryView {
   }
 }
 
-type MenuAction = 'raw' | 'copyContent' | 'shareContent' | 'exportJson' | 'copyJson' | 'payload'
-
 export function ActivityEntryMenu({
   item,
   names,
@@ -56,39 +54,24 @@ export function ActivityEntryMenu({
   const fileShare = useShareFile()
   const [open, setOpen] = useState(false)
   if (KitSelector === undefined) return null
-  const markup = item.body !== undefined && hasMarkup(item.body)
-  const hasPayload = payloadOf(item) !== undefined
-  const options: readonly KitSelectorOption[] = [
-    ...(markup
-      ? [
-          {
-            value: 'raw',
-            label: view.raw ? t('app.activity.body.formatted') : t('app.activity.body.source'),
-          },
-        ]
-      : []),
-    { value: 'copyContent', label: t('app.activity.send.copyContent') },
-    { value: 'shareContent', label: t('app.activity.send.shareContent') },
-    { value: 'exportJson', label: t('app.activity.send.exportJson') },
-    { value: 'copyJson', label: t('app.activity.send.copyJson') },
-    ...(hasPayload
-      ? [
-          {
-            value: 'payload',
-            label: view.payloadShown
-              ? t('app.activity.payload.hide')
-              : t('app.activity.payload.show'),
-          },
-        ]
-      : []),
-  ]
+  const labelOf = (action: EntryMenuAction): string => {
+    if (action === 'raw')
+      return view.raw ? t('app.activity.body.formatted') : t('app.activity.body.source')
+    if (action === 'payload')
+      return view.payloadShown ? t('app.activity.payload.hide') : t('app.activity.payload.show')
+    return t(`app.activity.send.${action}`)
+  }
+  const options: readonly KitSelectorOption[] = entryMenuActions(item).map((action) => ({
+    value: action,
+    label: labelOf(action),
+  }))
   const tell = (outcome: SendOutcome): void => {
     notice({ title: t(`app.activity.send.${outcome}`) })
   }
   const copy = async (text: string): Promise<void> => {
     tell((await clipboard.copy(text)) ? 'copied' : await shareText(text, names.title))
   }
-  const run = async (action: MenuAction): Promise<void> => {
+  const run = async (action: EntryMenuAction): Promise<void> => {
     if (action === 'raw') view.toggleRaw()
     else if (action === 'payload') view.togglePayload()
     else if (action === 'copyContent') await copy(contentText(names.title, item.body))
@@ -135,7 +118,7 @@ export function ActivityEntryMenu({
   )
 }
 
-const MENU_ACTIONS: readonly MenuAction[] = [
+const MENU_ACTIONS: readonly EntryMenuAction[] = [
   'raw',
   'copyContent',
   'shareContent',

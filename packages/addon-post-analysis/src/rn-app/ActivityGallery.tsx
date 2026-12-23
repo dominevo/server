@@ -6,7 +6,6 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useAuthHeaders, useHubUrl } from '@dominevo/viewer-kit'
-import { Muted } from './NcUi.js'
 import { fileNameOf, type ActivityItem } from './activity-model.js'
 import {
   canDeleteFiles,
@@ -31,13 +30,14 @@ export function ActivityGallery({
   readonly source: string
   readonly isAdmin: boolean
   readonly actions: EntryActions
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useNcT()
   const language = useNcLanguage()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
   const shareMedia = useShareMedia()
-  if (KitMediaGallery === undefined) return <Muted text={t('app.activity.gallery.unavailable')} />
+  // Host API 19 (the floor of this app) declares the gallery; the type still allows its absence.
+  if (KitMediaGallery === undefined) return null
   const format: GalleryFormat = {
     when: (ms) => new Date(ms).toLocaleString(language),
     size: formatBytes,
@@ -47,8 +47,7 @@ export function ActivityGallery({
       const headers = authHeaders(url)
       return { url, ...(headers === undefined ? {} : { headers }) }
     },
-    missingReason: (reason) =>
-      t(reason === 'not-stored' ? 'app.activity.gallery.notStored' : 'app.activity.gallery.gone'),
+    missingReason: (reason) => t(`app.activity.gallery.reason.${reason}`),
     unknownLabel: t('app.activity.gallery.unknownFile'),
   }
   return (

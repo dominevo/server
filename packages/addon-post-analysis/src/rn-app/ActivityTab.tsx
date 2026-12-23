@@ -42,10 +42,8 @@ import {
   applyActivityFilters,
   joinActivity,
   loadActivityDay,
-  NcActivityArtifactAnswerSchema,
   NcActivityFilesAnswerSchema,
-  confirmArtifact,
-  idsToConfirm,
+  withChecks,
   NO_ACTIVITY_FILTERS,
   toTimelineItem,
   type ActivityFilterState,
@@ -107,9 +105,7 @@ export function ActivityTab({
     reload()
   }, [reload])
 
-  const toConfirm = useMemo(() => idsToConfirm(state.reads), [state.reads])
-  const checks = useArtifactChecks(toConfirm, state.generation)
-  const view = useMemo(() => joinActivity(state.reads, 'mine', checks), [state.reads, checks])
+  const view = useMemo(() => joinActivity(state.reads, 'mine'), [state.reads])
   // Entries the Timeline paged in (`loadDay`): the card they make is drawn and opened from here.
   const paged = useRef(new Map<string, ActivityItem>())
   const byId = useMemo(() => new Map(view.items.map((i) => [i.id, i])), [view.items])
@@ -162,12 +158,6 @@ export function ActivityTab({
           files: (raw) => NcActivityFilesAnswerSchema.parse(raw),
         },
         dayStartMs,
-        (artifactId) =>
-          confirmArtifact(
-            (input) =>
-              callNcAction(client, 'nc.getArtifact', input, NcActivityArtifactAnswerSchema),
-            artifactId,
-          ),
       )
       const kept = applyActivityFilters(items, filters, (i) =>
         i.targetId === undefined ? [] : [targetName(i.targetId)],
@@ -224,7 +214,13 @@ export function ActivityTab({
     }
   }, [view.items, notifiers.data, cameras.data, t, targetName, cameraName])
 
-  const opened = openedId === null ? undefined : itemOf(openedId)
+  // Only the entry that is open confirms its files outside the loaded windows (at most four reads at a time).
+  const openedBase = openedId === null ? undefined : itemOf(openedId)
+  const confirmation = useArtifactChecks(openedBase?.outside ?? [])
+  const opened = useMemo(
+    () => (openedBase === undefined ? undefined : withChecks(openedBase, confirmation.checks)),
+    [openedBase, confirmation.checks],
+  )
   const names = (item: ActivityItem): ActivityEntryNames => {
     const group = item.entry?.groupPost?.groupName
     return {
@@ -412,6 +408,8 @@ export function ActivityTab({
                     names={names(opened)}
                     isAdmin={isAdmin}
                     onChanged={refresh}
+                    onFileRemoved={confirmation.forget}
+                    onRecheck={confirmation.retry}
                     onClose={() => setOpenedId(null)}
                   />
                 </KitScreenScroll>
@@ -427,6 +425,8 @@ export function ActivityTab({
           isAdmin={isAdmin}
           onClose={() => setOpenedId(null)}
           onChanged={refresh}
+          onFileRemoved={confirmation.forget}
+          onRecheck={confirmation.retry}
         />
       )}
     </SectionRoot>

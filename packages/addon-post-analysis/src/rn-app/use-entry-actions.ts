@@ -25,12 +25,23 @@ const ExportLinkSchema = z.object({ url: z.string().min(1) })
 
 export type Viewing = { readonly kind: 'export' }
 
+export interface EntryCallbacks {
+  /** A file was deleted or the files were read again: the timeline reads again. */
+  readonly onChanged: () => void
+  /** A file was deleted: only its confirmation is dropped. */
+  readonly onFileRemoved: (id: string) => void
+  /** Asks again the files whose confirmation failed. */
+  readonly onRecheck: () => void
+}
+
 export interface EntryActions {
   readonly viewing: Viewing | null
   readonly setViewing: (next: Viewing | null) => void
   readonly exportUrl: string | null
   /** The files were read again, or one was removed: the timeline reads again. */
   readonly refresh: () => void
+  /** Asks again the files that could not be checked. */
+  readonly recheck: () => void
   readonly openExport: () => Promise<void>
   readonly deliver: (url: string, fileName: string, mime: string) => Promise<void>
   readonly removeFile: (file: ActivityFile) => Promise<void>
@@ -39,7 +50,7 @@ export interface EntryActions {
 
 export function useEntryActions(
   item: ActivityItem,
-  onChanged: () => void,
+  { onChanged, onFileRemoved, onRecheck }: EntryCallbacks,
   onDone: () => void,
 ): EntryActions {
   const t = useNcT()
@@ -65,6 +76,7 @@ export function useEntryActions(
     setViewing,
     exportUrl,
     refresh: onChanged,
+    recheck: onRecheck,
     openExport: async () => {
       if (exportRecord === undefined) return
       try {
@@ -106,6 +118,7 @@ export function useEntryActions(
         notice({ title: t('app.activity.deleteRefused') })
         return
       }
+      onFileRemoved(file.id)
       onChanged()
       // A file nobody delivered is its own card: it goes with the file.
       if (item.fileOnly) onDone()

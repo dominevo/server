@@ -3784,8 +3784,17 @@ The delivery therefore records, at send time, `attachments`: one `{ kind, cropOf
 send carried (`still`, `crop` with `person` or `face`, `gif`, `clip`, `audio`), including a file the hub could
 not store (no `artifactId`). It is optional in the persisted payload and in `NcHistoryEntry` (a row written
 before it has none, and its missing files show with no kind). The app tells two reasons apart: `not-stored`
-(known from the row alone) and `gone` (stored, absent from the library now; said only after the files read
-answered). The hub keeps no tombstone, so `gone` cannot tell a removed file from one past its retention.
+(known from the row alone) and `gone` (stored, and `nc.getArtifact` answered `null` for it: "No longer
+available"). `getArtifact` answers `null` for a file that is not the caller's too, so the wording is true in
+both cases, and the hub keeps no tombstone, so `gone` cannot tell a removed file from one past its retention.
+
+A recorded id that no loaded day window holds is confirmed by that per-id read, for the OPEN entry only, at
+most four at a time (`artifact-confirm.ts`, `use-artifact-checks.ts`); a list row never confirms, so a row
+whose file is outside its window stays neutral. A confirmed answer survives a refresh, a delete drops only the
+deleted id, and until an id answered its tile says "Checking this file"; a failed read says "Could not be
+checked" with a Check again button, and the files that were found stay shown (the kit gallery has no per-tile
+loading state, so these tiles use its `missing` reason). A clip's poster is shown through the clip, never as a
+still of its own.
 
 The gallery's `load` is the files read's state: an unanswered read is `loading`, a failed one is `unknown`
 (with Retry), and only an answered read with nothing is "no attachments". The items are empty until the read

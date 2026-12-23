@@ -4,6 +4,7 @@ import {
   activityRow,
   contentText,
   entryExportJson,
+  entryMenuActions,
   exportFileName,
   formatBody,
   isNearEnd,
@@ -69,6 +70,7 @@ function item(over: Partial<ActivityItem> = {}): ActivityItem {
     filesUnknown: false,
     attached: [],
     filesLoad: 'ready',
+    outside: [],
     missingFiles: [],
     entry: undefined,
     export: undefined,
@@ -171,6 +173,64 @@ describe('entryExportJson', () => {
   })
   it('names the file after the entry', () => {
     expect(exportFileName(item())).toBe('activity-delivery-d1.json')
+  })
+})
+
+describe('the header menu is offered for every entry', () => {
+  const SEND = ['copyContent', 'shareContent', 'exportJson', 'copyJson']
+
+  it('a delivery, a file and a recording export all get copy, share, export and copy source', () => {
+    const recordingExport = item({
+      id: 'export:x1',
+      type: 'export',
+      kind: 'export',
+      body: undefined,
+      export: {
+        id: 'x1',
+        deviceId: 7,
+        profile: 'mp4',
+        fromMs: 1,
+        toMs: 2,
+        state: 'ready',
+        fileBytes: 10,
+        createdAt: 1,
+        error: null,
+      },
+    })
+    for (const entry of [item(), item({ type: 'file', fileOnly: true }), recordingExport]) {
+      expect(entryMenuActions(entry)).toEqual(expect.arrayContaining(SEND))
+    }
+  })
+
+  it('offers the payload only where an entry has one, and the source only for a markup body', () => {
+    expect(entryMenuActions(item({ body: undefined }))).toEqual(SEND)
+    const withPayload = item({
+      entry: entryOf({
+        subject: {
+          className: 'x',
+          zones: [],
+          timestamp: 1,
+          systemEvent: {
+            kind: 'addon-event',
+            subject: 's',
+            title: 't',
+            body: 'b',
+            data: { k: 1 },
+          },
+        },
+      }),
+    })
+    expect(entryMenuActions(withPayload)).toContain('payload')
+    expect(entryMenuActions(item({ body: '<b>hi</b>' }))).toContain('raw')
+  })
+
+  it('the sheet and the pane draw the menu without a kind gate', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const name of ['ActivityEntrySheet.tsx', 'ActivityDetailBody.tsx']) {
+      const source = readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
+      expect(source).not.toMatch(/export\w*\s*===\s*undefined\s*\?\s*\(?\s*<ActivityEntryMenu/)
+      expect(source).toContain('<ActivityEntryMenu')
+    }
   })
 })
 
