@@ -1341,11 +1341,11 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 ### `CameraControlEntrySchema`
 
 - `{ kind: "action"; actionId: string; name: string; needsInput: boolean; notification?: CameraControlNotificationSchema }`
-- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; tone?: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; guarded: boolean; notification?: CameraControlNotificationSchema }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; tone?: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; thermal?: { current: number \| null; target: number \| null; targetRange: { low: number; high: number } \| null; unit: "°C" \| "°F" }; confirm: boolean; guarded: boolean; notification?: CameraControlNotificationSchema }`
 
 ### `CameraControlFamilySchema`
 
-Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button"`
+Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button" \| "climate" \| "water-heater"`
 
 ### `CameraControlNotificationSchema`
 

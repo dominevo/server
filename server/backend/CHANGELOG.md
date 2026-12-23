@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport, also for addons in a grouped runner.
 - New ai-assist API (availability, generate, translate, cancel, policy, people usage) behind the ai.assist feature
 - A thermostat, plug or shutter that kept firmware or diagnostic children is shown as itself on tiles, widgets and the watch, not as its update child; climate tiles show the current temperature
+- A thermostat or water heater linked to a camera appears in the camera's quick controls and notification controls: one tap turns it off, or back on in the mode it last ran
 
 ### Fixed
 
