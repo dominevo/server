@@ -3,7 +3,8 @@
  * The class method forwards private state through {@link AlarmRuntimeHost}.
  */
 
-import { type NcEnqueueResult, failedRows } from './enqueue-result.js'
+import type { NcEnqueueResult } from './enqueue-result.js'
+import { retryRefusedInBackground } from './enqueue-retry.js'
 import type { NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
 import { alarmCoveredDevices } from './alarm/alarm-arm-guard.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
@@ -405,7 +406,7 @@ export async function enqueueAlarmAnnouncement(
   }))
   const enqueued = await host.outbox.enqueue(entries)
   const inserted = enqueued.inserted
-  logRefusedRows(host, panel.deviceId, 'alarm announcement', enqueued, targets)
+  retryRefusedRows(host, panel.deviceId, 'alarm announcement', entries, enqueued, targets)
   host.logger.info('alarm announcement enqueued', {
     tags: { deviceId: panel.deviceId },
     meta: {
@@ -419,21 +420,26 @@ export async function enqueueAlarmAnnouncement(
   return targets
 }
 /**
- * A row the queue REFUSED is an error naming the target ids, not a dedup hit (planning#1505).
- * An alarm or export announcement has no tick to come back on: the loss is said, on the device.
+ * A row the queue REFUSED is offered again off the evaluation chain, and said as an error naming
+ * the target ids when it still fails (planning#1505): an alarm or export announcement has no tick
+ * to come back on.
  */
-function logRefusedRows(
+function retryRefusedRows(
   host: AlarmRuntimeHost,
   deviceId: number,
   what: string,
+  inputs: readonly NcOutboxEnqueueInput[],
   enqueued: NcEnqueueResult,
   targetIds: readonly string[],
 ): void {
-  const refused = failedRows(enqueued)
-  if (refused.length === 0) return
-  host.logger.error(`${what} refused by the notification queue — not enqueued`, {
-    tags: { deviceId },
-    meta: { targetIds, refused: refused.map((row) => row.id), error: refused[0]?.error },
+  void retryRefusedInBackground({
+    enqueue: (rows) => host.outbox.enqueue(rows),
+    inputs,
+    first: enqueued,
+    logger: host.logger,
+    deviceId,
+    what,
+    meta: { targetIds },
   })
 }
 /** The composed body of {@link alarmAnnouncement}, or null for a catalog body. */
@@ -605,7 +611,7 @@ export async function enqueuePickerTargets(
   }))
   const enqueued = await host.outbox.enqueue(entries)
   const inserted = enqueued.inserted
-  logRefusedRows(host, subject.deviceId, 'export picker notification', enqueued, targets)
+  retryRefusedRows(host, subject.deviceId, 'export picker notification', entries, enqueued, targets)
   outcomes.push({
     ruleId: NC_EXPORT_NOTIFY_RULE_ID,
     ruleName: 'export',

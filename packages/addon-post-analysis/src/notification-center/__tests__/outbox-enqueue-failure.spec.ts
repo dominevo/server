@@ -31,13 +31,20 @@ function input(): NcOutboxEnqueueInput {
 
 function harness() {
   const world = makeNcRecords()
-  const mode = { current: 'ok' as PutMode }
+  const mode = { current: 'ok' as PutMode, lookupFails: false, puts: 0 }
   const wrapHandle = <H extends object>(handle: H): H =>
     new Proxy(handle, {
       get(target, prop) {
         const value = Reflect.get(target, prop)
+        if (prop === 'get' && typeof value === 'function') {
+          return async (...args: unknown[]) => {
+            if (mode.lookupFails) throw new Error('read timed out')
+            return value.apply(target, args)
+          }
+        }
         if (prop === 'put' && typeof value === 'function') {
           return async (...args: unknown[]) => {
+            mode.puts += 1
             if (mode.current === 'fail') throw new Error('disk full')
             const written = await value.apply(target, args)
             if (mode.current === 'lands-then-fails') throw new Error('timeout after commit')
@@ -99,5 +106,29 @@ describe('NcOutbox.enqueue when the store refuses the write (planning#1505)', ()
     expect(retry.rows).toEqual([{ id, status: 'queued' }])
     expect(h.outbox.pendingCount()).toBe(1)
     expect(ncTable(h.world, 'outbox').size).toBe(1)
+  })
+
+  it('a lookup that FAILS is not "absent": the row stays failed and nothing is written over it', async () => {
+    const h = harness()
+    const id = outboxEntryId(input())
+    h.mode.current = 'lands-then-fails'
+    expect((await h.outbox.enqueue([input()])).rows[0]?.status).toBe('failed')
+    const putsBefore = h.mode.puts
+
+    // The row may already have been SENT by now; the store cannot say. Writing it again would put
+    // it back to pending and send it twice.
+    h.mode.current = 'ok'
+    h.mode.lookupFails = true
+    const unknown = await h.outbox.enqueue([input()])
+    expect(unknown.inserted).toBe(0)
+    expect(unknown.rows).toEqual([
+      { id, status: 'failed', error: expect.stringContaining('could not be confirmed') },
+    ])
+    expect(h.mode.puts).toBe(putsBefore)
+
+    // Once the store answers, the landed row is adopted, still without a second write.
+    h.mode.lookupFails = false
+    expect((await h.outbox.enqueue([input()])).rows).toEqual([{ id, status: 'queued' }])
+    expect(h.mode.puts).toBe(putsBefore)
   })
 })

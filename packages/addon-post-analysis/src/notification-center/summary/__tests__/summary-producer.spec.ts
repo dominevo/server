@@ -436,6 +436,73 @@ describe('NcSummaryProducer — failure posture', () => {
     expect(h.published).toHaveLength(1)
   })
 
+  it('an EDITED rule never sends the rows held for its old content (planning#1505)', async () => {
+    let refuse = true
+    const calls: (readonly NcOutboxEnqueueInput[])[] = []
+    const h = await makeHarness({
+      enqueue: async (rows) => {
+        calls.push(rows)
+        return refuse ? failedResult() : queuedResult(1)
+      },
+    })
+    await h.store.create(motionRuleInput(), 'admin')
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])
+    h.setNow(550_000)
+    expect(await h.producer.tick()).toMatchObject({ failed: 1 })
+    await h.store.update('sum-1', { priority: 5 })
+    refuse = false
+    expect(await h.producer.tick()).toMatchObject({ produced: 1 })
+    // Built again from the edited rule: a second set of rows, not the held first one.
+    expect(calls).toHaveLength(2)
+    expect(calls[1]).not.toBe(calls[0])
+    expect(calls[1]?.[0]?.payload.priority).toBe(5)
+  })
+
+  it('a DISABLED rule drops its held rows: re-enabled, the window is built again (planning#1505)', async () => {
+    let refuse = true
+    const calls: (readonly NcOutboxEnqueueInput[])[] = []
+    const h = await makeHarness({
+      enqueue: async (rows) => {
+        calls.push(rows)
+        return refuse ? failedResult() : queuedResult(1)
+      },
+    })
+    await h.store.create(motionRuleInput(), 'admin')
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])
+    h.setNow(550_000)
+    expect(await h.producer.tick()).toMatchObject({ failed: 1 })
+    await h.store.setEnabled('sum-1', false)
+    await h.producer.tick()
+    await h.store.setEnabled('sum-1', true)
+    refuse = false
+    expect(await h.producer.tick()).toMatchObject({ produced: 1 })
+    expect(calls[1]).not.toBe(calls[0])
+  })
+
+  it('the Test button leaves the rows held for the real window alone (planning#1505)', async () => {
+    let refuse = true
+    const calls: (readonly NcOutboxEnqueueInput[])[] = []
+    const h = await makeHarness({
+      enqueue: async (rows) => {
+        calls.push(rows)
+        return refuse ? failedResult() : queuedResult(1)
+      },
+    })
+    await h.store.create(motionRuleInput(), 'admin')
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])
+    h.setNow(550_000)
+    expect(await h.producer.tick()).toMatchObject({ failed: 1 })
+    const held = calls[0]
+    refuse = false
+    await h.producer.runNow({ ruleId: 'sum-1', window: { startMs: 100_000, endMs: 400_000 } })
+    expect(await h.producer.tick()).toMatchObject({ produced: 1 })
+    // The scheduled retry sent the rows built BEFORE the test, not a rebuilt set.
+    expect(calls.at(-1)).toBe(held)
+  })
+
   it('settles a window the queue refused ten times, with an error log (planning#1505)', async () => {
     const error = vi.fn()
     const h = await makeHarness({

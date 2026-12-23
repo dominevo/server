@@ -11,7 +11,7 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../hub-artifact-plane.js'
-import { EnqueueRetry, type EnqueueSettle } from '../enqueue-retry.js'
+import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutbox, NcOutboxEnqueueInput } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
@@ -91,7 +91,9 @@ export class NcDeviceReportProducer {
     this.inFlight = true
     const report = { examined: 0, sent: 0, empty: 0, skipped: 0, failed: 0 }
     try {
-      for (const rule of this.deps.store.listEnabled()) {
+      const rules = this.deps.store.listEnabled()
+      this.retry.retain(rules.map((rule) => rule.id))
+      for (const rule of rules) {
         report.examined += 1
         try {
           const outcome = await this.runRule(rule)
@@ -179,7 +181,7 @@ export class NcDeviceReportProducer {
     scheduleWindow: ClosedWindow,
     report: EnergyReport,
   ): Promise<EnqueueSettle> {
-    const retryKey = `${rule.id}:${scheduleWindow.endMs}`
+    const retryKey = enqueueRetryKey(rule, scheduleWindow.endMs)
     // A window whose enqueue failed keeps its built rows: the retry is the enqueue alone.
     const inputs = this.retry.held(retryKey) ?? (await this.build(rule, scheduleWindow, report))
     const result = await this.deps.outbox.enqueue(inputs)

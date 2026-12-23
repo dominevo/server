@@ -53,7 +53,7 @@ import {
   type SummaryArtifactRef,
   summaryCaptionText,
 } from './summary-delivery.js'
-import { EnqueueRetry } from '../enqueue-retry.js'
+import { EnqueueRetry, type EnqueueRetryKey, enqueueRetryKey } from '../enqueue-retry.js'
 import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
 import type { NcSummaryRule } from './summary-rule.js'
 import {
@@ -276,8 +276,8 @@ export interface SummaryTickReport {
 /** The answer of a produce whose rows the queue refused: the window stays unstamped. */
 const ENQUEUE_REFUSED = 'the notification queue refused the rows'
 
-function retryKeyOf(rule: NcSummaryRule, window: ClosedWindow): string {
-  return `${rule.id}:${window.endMs}`
+function retryKeyOf(rule: NcSummaryRule, window: ClosedWindow): EnqueueRetryKey {
+  return enqueueRetryKey(rule, window.endMs)
 }
 
 export interface SummaryRunResult {
@@ -430,6 +430,7 @@ export class NcSummaryProducer {
       const now = this.deps.now()
       const rules = this.deps.store.listEnabled()
       this.deps.collector.retainRules(rules.map((r) => r.id))
+      this.retry.retain(rules.map((r) => r.id))
       const abandoned = this.deps.collector.sweep(now)
       if (abandoned > 0) {
         // Non-zero means the close hook is missing closes, which silently
@@ -624,7 +625,9 @@ export class NcSummaryProducer {
         })
         return { produced: 1, window, enqueued: retried }
       }
-      this.retry.dropPrefix(`${rule.id}:`)
+      // A fresh scheduled build supersedes rows held for an older window of this rule. The Test
+      // button builds nothing the real window owes: it must not touch what is held for it.
+      if (opts.stamp) this.retry.forget(rule.id)
       const candidates = await this.collectCandidates(rule, window)
       const filtered = filterSummaryCandidates(candidates, rule.filters, this.deps.zoneOwner)
       const selection = selectSummaryTiles(filtered.kept, {

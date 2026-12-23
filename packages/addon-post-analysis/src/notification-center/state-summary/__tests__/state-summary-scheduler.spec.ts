@@ -80,6 +80,10 @@ function scheduler(input: {
   readonly summary?: NcStateSummary
   readonly deliver?: () => Promise<number>
   readonly log?: IScopedLogger
+  readonly retries?: {
+    readonly retain: (ruleIds: readonly string[]) => void
+    readonly forget: (ruleId: string) => void
+  }
 }) {
   const deliver = vi.fn(input.deliver ?? (async () => 1))
   const s = new NcStateSummaryScheduler({
@@ -89,6 +93,9 @@ function scheduler(input: {
     deliver,
     now: () => input.clock.now,
     logger: input.log ?? logger(),
+    ...(input.retries !== undefined
+      ? { retainRetries: input.retries.retain, forgetRetries: input.retries.forget }
+      : {}),
   })
   return { s, deliver }
 }
@@ -149,6 +156,24 @@ describe('NcStateSummaryScheduler', () => {
       expect.anything(),
     )
     expect(stamps.rows.get('r1')?.lastWindowEnd).toBe(AT_0800)
+  })
+
+  it('the retry state is let go when the grace ends (MISSED) and follows the live rules (planning#1505)', async () => {
+    const stamps = stampPort()
+    const armed = await armedStamp()
+    stamps.rows.set('r1', { ...armed, ruleId: 'r1', armedAt: 0, lastWindowEnd: 0 })
+    const retain = vi.fn()
+    const forget = vi.fn()
+    const clock = { now: AT_0800 + 5 * 60 * MIN }
+    const { s } = scheduler({
+      rules: [summaryRule('r1')],
+      stamps,
+      clock,
+      retries: { retain, forget },
+    })
+    expect((await s.tick()).missed).toBe(1)
+    expect(retain).toHaveBeenCalledWith(['r1'])
+    expect(forget).toHaveBeenCalledWith('r1')
   })
 
   it('nothing to report: NOT sent, logged, and the window is stamped', async () => {

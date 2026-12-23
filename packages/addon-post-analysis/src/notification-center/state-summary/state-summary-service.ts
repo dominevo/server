@@ -15,7 +15,7 @@ import type { DurableKindDeps } from '../../durable/durable-wiring.js'
 import { systemEventSummarySplitOf } from '@dominevo/types'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import type { NcDeviceIdentity, NcDeviceNameResolver } from '../device-directory.js'
-import { EnqueueRetry } from '../enqueue-retry.js'
+import { EnqueueRetry, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcEnqueueRowResult } from '../enqueue-result.js'
 import { updatePackages } from '../event-intake.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
@@ -201,6 +201,8 @@ export class NcStateSummaryService {
       deliver: (rule, summary, window) => this.deliver(rule, summary, window),
       now: deps.now,
       logger: deps.logger,
+      retainRetries: (ruleIds) => this.retry.retain(ruleIds),
+      forgetRetries: (ruleId) => this.retry.forget(ruleId),
       ...(deps.scheduleSite !== undefined ? { scheduleSite: deps.scheduleSite } : {}),
     })
   }
@@ -587,7 +589,7 @@ export class NcStateSummaryService {
     // A refused row must not be stamped as sent: the scheduler retries a throw on the next tick,
     // inside its grace. Rows already stored are duplicates then, so only the refused ones write.
     const settled = this.retry.settle(
-      `${rule.id}:${window.endMs}`,
+      enqueueRetryKey(rule, window.endMs),
       [],
       { inserted, rows },
       this.deps.logger,

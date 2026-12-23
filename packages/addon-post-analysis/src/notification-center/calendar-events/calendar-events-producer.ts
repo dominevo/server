@@ -4,7 +4,7 @@
  */
 
 import type { CalendarEvent, IScopedLogger, TimeSite } from '@dominevo/types'
-import { EnqueueRetry, type EnqueueSettle } from '../enqueue-retry.js'
+import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
@@ -71,6 +71,7 @@ export class NcCalendarEventsProducer {
     const report = { examined: 0, sent: 0, empty: 0, skipped: 0, failed: 0 }
     try {
       const rules = this.deps.store.listEnabled()
+      this.retry.retain(rules.map((rule) => rule.id))
       for (const rule of rules) {
         report.examined += 1
         try {
@@ -198,7 +199,7 @@ export class NcCalendarEventsProducer {
     // `9193e1f0-…` (AbfallNavi + the Example family) from 2026-10-05 14:42 onward.
     const result = await this.deps.outbox.enqueue(inputs)
     const settled = this.retry.settle(
-      `${rule.id}:${scheduleWindow.endMs}`,
+      enqueueRetryKey(rule, scheduleWindow.endMs),
       inputs,
       result,
       this.deps.logger,

@@ -91,6 +91,8 @@ export interface NcGroupedCloseResult {
   readonly members: readonly NcGroupMemberRecord[]
   /** Rows the close inserted into the outbox (0 on every path that sends nothing). */
   readonly enqueued: number
+  /** Targets whose row the store refused although others were stored: the notified stamp is per (rule, track), so the outcome names them (planning#1505). */
+  readonly refusedTargets?: readonly string[]
 }
 
 export interface CloseGroupedPassHost {
@@ -378,6 +380,13 @@ export async function closeGroupedPass(
   const enqueued = await enqueueRetrying((rows) => host.outbox.enqueue(rows), sendable)
   const inserted = enqueued.inserted
   const refused = failedRows(enqueued)
+  // The rows answer in the order of the inputs: which TARGETS the store kept and which it refused.
+  const refusedTargets = sendable.flatMap((entry, at) =>
+    enqueued.rows[at]?.status === 'failed' ? [entry.targetId] : [],
+  )
+  const reachedTargets = sendable.flatMap((entry) =>
+    refusedTargets.includes(entry.targetId) ? [] : [entry.targetId],
+  )
   // From here on (review T9b L-5): in-memory bookkeeping and one log line, nothing that
   // can throw — the outlook read below is caught in `recognitionOutlookFor`. A throw after
   // the enqueue would seal the record `dropped` over a row that was written.
@@ -400,7 +409,11 @@ export async function closeGroupedPass(
       meta: {
         ...base,
         refused: refused.map((row) => row.id),
-        stored: sendable.length - refused.length,
+        // The tracks below ARE stamped notified when any target was stored: the stamp is per
+        // (rule, track), not per target, and un-stamping would send the stored target a second
+        // notification from the track's next window. The refused targets are named here instead.
+        refusedTargets,
+        reachedTargets,
         error: refused[0]?.error,
       },
     })
@@ -428,7 +441,8 @@ export async function closeGroupedPass(
         members: window.members.length,
         sent: kept.length,
         rows: inserted,
-        targetIds: sendable.map((e) => e.targetId),
+        targetIds: reachedTargets,
+        ...(refusedTargets.length > 0 ? { refusedTargets } : {}),
         dropped: droppedList,
         waitedMs: closedAt - window.openedAt,
         ...(pendingAtClose.length > 0 ? { pendingAtClose } : {}),
@@ -440,6 +454,7 @@ export async function closeGroupedPass(
     outcome: 'sent',
     members: host.memberFates(fates, inserted > 0 ? 'sent' : 'already-existed'),
     enqueued: inserted,
+    ...(refusedTargets.length > 0 ? { refusedTargets } : {}),
   }
 }
 /**

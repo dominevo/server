@@ -40,6 +40,10 @@ export interface NcStateSummarySchedulerDeps {
   readonly now: () => number
   readonly logger: IScopedLogger
   readonly graceMs?: number
+  /** The rules this tick will look at: whatever else the delivery holds for a retry is let go. */
+  readonly retainRetries?: (ruleIds: readonly string[]) => void
+  /** A window's grace ran out: nothing is owed for the rule any more. */
+  readonly forgetRetries?: (ruleId: string) => void
   /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
   readonly scheduleSite?: () => TimeSite | undefined
 }
@@ -92,6 +96,7 @@ export class NcStateSummaryScheduler {
     this.inFlight = true
     try {
       const rules = this.deps.rules().filter((rule) => systemEventSummaryScheduleOf(rule) !== null)
+      this.deps.retainRetries?.(rules.map((rule) => rule.id))
       if (rules.length === 0) return report
       if (!this.deps.stamps.answered()) {
         report.held = true
@@ -171,6 +176,7 @@ export class NcStateSummaryScheduler {
       this.deps.logger.warn('state summary window MISSED — closed too long ago to send now', {
         meta: { ...meta, overdueMs: nowMs - decision.window.endMs },
       })
+      this.deps.forgetRetries?.(rule.id)
       await this.stamp(stamp, decision.window.endMs)
       return
     }
@@ -180,6 +186,7 @@ export class NcStateSummaryScheduler {
       this.deps.logger.info('state summary has nothing to report — not sent', {
         meta: { ...meta, dropped: summary.dropped },
       })
+      this.deps.forgetRetries?.(rule.id)
       await this.stamp(stamp, decision.window.endMs)
       return
     }

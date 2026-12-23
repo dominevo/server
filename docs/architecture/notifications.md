@@ -2233,12 +2233,22 @@ failed id is NOT added to `knownIds`, so the next attempt writes it, after readi
 row: a write that landed although the store reported a failure is adopted, not doubled. Every
 window producer (calendar, device report, timelapse, summary, state summary) stamps its window
 "generated" only when no row failed. A refused window stays owed and is tried again one tick
-at a time, ten times at most, then it is stamped with an ERROR on the record; a timelapse or
-summary keeps the rows it already built, so a retry never renders again (`enqueue-retry.ts`).
-A grouped close, an alarm or export push and an instant rule have no tick to come back on:
-the grouped close offers the refused rows again in the same pass (a window already out of
-its buffer is not reopened, which would re-run the pass's side effects), and the others log
-the refusal as an error naming the device and the target ids, never as "already existed".
+at a time, ten times at most, then it is stamped with an ERROR on the record; a timelapse,
+summary or device report keeps the rows it already built, so a retry never renders again
+(`enqueue-retry.ts`). What is held belongs to the rule AS IT READS NOW: an edited rule, a removed
+or a disabled one, or a state summary whose grace ran out, loses its held rows and its count, so
+nothing old goes out late or to old targets; the summary's Test button touches none of it. When the
+store cannot even say whether an earlier refused write landed (the lookup itself failed), the row
+stays `failed` and is never written over — it may already have been sent.
+A grouped close, an alarm or export push and an instant rule have no tick to come back on. The
+grouped close offers the refused rows again in the same pass (a window already out of its buffer
+is not reopened, which would re-run the pass's side effects); the others offer them again OFF the
+serialized evaluation chain, so a store hiccup holds no other rule up. A row still refused after
+those tries is an ERROR naming the device and the target ids, never "already existed", and a
+later event is not promised to write it. A grouped close that stored some targets and not others
+keeps the tracks stamped notified (that stamp is per rule and track, not per target — lifting it
+would send the stored target a second notification); the log and the close result name the
+refused and the reached targets.
 
 The line to read after a boot is `notification center started` (`ms`, and
 `backfill: armed`) followed by eleven `notification back-fill phase` lines and

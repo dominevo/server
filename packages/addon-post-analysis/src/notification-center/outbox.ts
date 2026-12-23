@@ -1039,6 +1039,12 @@ const DISCARD_WRITE_CHUNK = 500
 /** Upper bound on store pages one discard walks (DISCARD_WRITE_CHUNK rows each). */
 const DISCARD_STORE_MAX_PAGES = 2000
 
+/** What a store lookup answered: the row, nothing, or nothing known (the read itself failed). */
+type NcRowLookup =
+  | { readonly kind: 'found'; readonly entry: NcOutboxEntry }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'unknown'; readonly error: string }
+
 export class NcOutbox {
   private readonly pending = new Map<string, NcOutboxEntry>()
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
@@ -1571,9 +1577,24 @@ export class NcOutbox {
         continue
       }
       if (this.failedEnqueueIds.has(id)) {
-        const landed = await this.readRow(id)
-        if (landed !== null) {
+        const looked = await this.lookupRow(id)
+        if (looked.kind === 'unknown') {
+          // The store cannot say whether the earlier write landed. Writing again would put a row that
+          // may already have been SENT back to pending, so the answer stays `failed`.
+          this.logger.warn('outbox enqueue could not confirm an earlier write — stays failed', {
+            tags: { deviceId: input.deviceId },
+            meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: looked.error },
+          })
+          rows.push({
+            id,
+            status: 'failed',
+            error: `the earlier write could not be confirmed: ${looked.error}`,
+          })
+          continue
+        }
+        if (looked.kind === 'found') {
           // The write the store reported as failed did land: adopt it as it is.
+          const landed = looked.entry
           this.failedEnqueueIds.delete(id)
           this.knownIds.add(id)
           if (landed.status === 'pending') this.pending.set(id, landed)
@@ -2580,6 +2601,18 @@ export class NcOutbox {
       return null
     }
     return translatedLegacyEntryId(storedId, entry)
+  }
+
+  /** One stored row by id, told apart from a READ that failed: absent is an answer, unknown is not. */
+  private async lookupRow(id: string): Promise<NcRowLookup> {
+    try {
+      const row = await this.rows.get(id)
+      if (row === null) return { kind: 'absent' }
+      const entry = rowToEntry(id, row.data)
+      return entry === null ? { kind: 'absent' } : { kind: 'found', entry }
+    } catch (err) {
+      return { kind: 'unknown', error: String(err) }
+    }
   }
 
   /** One stored row by id, or `null` (absent, unreadable, or a failed read). */

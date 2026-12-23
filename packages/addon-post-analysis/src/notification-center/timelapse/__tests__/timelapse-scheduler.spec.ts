@@ -229,6 +229,37 @@ describe('TimelapseScheduler.tick', () => {
     expect(readTimelapseGeneratedAt(h2.store.get(rule.id) ?? rule, 1441)).toBeGreaterThan(0)
   })
 
+  it('an EDITED rule never sends the rows held for its old content or targets (planning#1505)', async () => {
+    let refuse = true
+    const h2 = await makeHarness({
+      enqueue: vi.fn(async () => (refuse ? failedResult() : queuedResult(1))),
+    })
+    const rule = await seed(h2)
+    expect((await h2.scheduler.tick()).failed).toBe(1)
+    await h2.store.update(rule.id, { targets: [{ targetId: 'other' }] })
+    refuse = false
+    expect((await h2.scheduler.tick()).produced).toBe(1)
+    // Built again from the edited rule, and only the new targets are offered.
+    expect(h2.render).toHaveBeenCalledTimes(2)
+    const sent = h2.enqueue.mock.calls[1]?.[0] ?? []
+    expect(sent.map((row) => row.targetId)).toEqual(['other'])
+  })
+
+  it('a DISABLED or removed rule drops its held rows: re-enabled, it builds the window again (planning#1505)', async () => {
+    let refuse = true
+    const h2 = await makeHarness({
+      enqueue: vi.fn(async () => (refuse ? failedResult() : queuedResult(1))),
+    })
+    const rule = await seed(h2)
+    expect((await h2.scheduler.tick()).failed).toBe(1)
+    await h2.store.setEnabled(rule.id, false)
+    await h2.scheduler.tick()
+    await h2.store.setEnabled(rule.id, true)
+    refuse = false
+    expect((await h2.scheduler.tick()).produced).toBe(1)
+    expect(h2.render).toHaveBeenCalledTimes(2)
+  })
+
   it('a queue that refuses ten times is settled with an error log, not retried forever (planning#1505)', async () => {
     const error = vi.fn()
     const logger = { ...makeSilentLogger(), error }

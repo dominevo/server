@@ -39,7 +39,7 @@ import {
   resolveDeviceDisplayName,
   type NcDeviceNameResolver,
 } from '../device-directory.js'
-import { EnqueueRetry } from '../enqueue-retry.js'
+import { EnqueueRetry, type EnqueueRetryKey, enqueueRetryKey } from '../enqueue-retry.js'
 import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
 import { NcTextCatalog } from '../text-catalog.js'
@@ -285,7 +285,9 @@ export class TimelapseScheduler {
     const jobs: Promise<void>[] = []
     try {
       const now = this.deps.now()
-      for (const rule of this.deps.store.listEnabled()) {
+      const rules = this.deps.store.listEnabled()
+      this.retry.retain(rules.map((rule) => rule.id))
+      for (const rule of rules) {
         const window = findLastClosedWindow({
           schedule: rule.schedule,
           nowMs: now,
@@ -403,10 +405,10 @@ export class TimelapseScheduler {
     try {
       // A window whose rows were built but refused by the queue: only the enqueue is tried again.
       const held = opts.stamp
-        ? this.retry.held(`${rule.id}:${deviceId}:${window.endMs}`)
+        ? this.retry.held(enqueueRetryKey(rule, `${deviceId}:${window.endMs}`))
         : undefined
       if (held !== undefined) {
-        const key = `${rule.id}:${deviceId}:${window.endMs}`
+        const key = enqueueRetryKey(rule, `${deviceId}:${window.endMs}`)
         const retried = await this.enqueueRows(rule, deviceId, window, held, key, true)
         if (retried === 'refused') return { produced: 0, window, error: ENQUEUE_REFUSED }
         await this.deps.store.markGenerated(rule.id, deviceId, this.deps.now())
@@ -476,7 +478,7 @@ export class TimelapseScheduler {
         generatedAt: this.deps.now(),
         ...(rule.template !== undefined ? { template: rule.template } : {}),
       })
-      const retryKey = `${rule.id}:${deviceId}:${window.endMs}`
+      const retryKey = enqueueRetryKey(rule, `${deviceId}:${window.endMs}`)
       const enqueued = await this.enqueueRows(rule, deviceId, window, rows, retryKey, opts.stamp)
       if (enqueued === 'refused') {
         return { produced: 0, window, exportId: outcome.exportId, error: ENQUEUE_REFUSED }
@@ -533,7 +535,7 @@ export class TimelapseScheduler {
     deviceId: number,
     window: ClosedWindow,
     rows: readonly NcOutboxEnqueueInput[],
-    retryKey: string,
+    retryKey: EnqueueRetryKey,
     scheduled: boolean,
   ): Promise<number | 'refused'> {
     const result = await this.deps.enqueue(rows)

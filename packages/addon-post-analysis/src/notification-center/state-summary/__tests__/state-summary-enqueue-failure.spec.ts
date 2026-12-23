@@ -31,6 +31,7 @@ const RULE = NcRuleSchema.parse({
 })
 
 async function harness(answer: () => NcEnqueueResult) {
+  const live = { rules: [RULE] }
   const clock = { now: AT_0800 - 3 * 60 * MIN }
   const error = vi.fn()
   const logger = { ...makeSilentLogger(), error }
@@ -42,7 +43,7 @@ async function harness(answer: () => NcEnqueueResult) {
     records: makeNcRecords().records,
     logger,
     now: () => clock.now,
-    rules: () => [RULE],
+    rules: () => live.rules,
     alerts: () => [],
     liveness: () => [
       {
@@ -63,7 +64,7 @@ async function harness(answer: () => NcEnqueueResult) {
   await service.load()
   await service.tick() // arms the rule at 05:00
   clock.now = AT_0800 + MIN
-  return { service, enqueue, error, clock }
+  return { service, enqueue, error, clock, live }
 }
 
 describe('a state summary the outbox refused (planning#1505)', () => {
@@ -86,5 +87,23 @@ describe('a state summary the outbox refused (planning#1505)', () => {
     expect(h.error).toHaveBeenCalledTimes(1)
     await h.service.tick()
     expect(h.enqueue).toHaveBeenCalledTimes(10)
+  })
+
+  it("an EDITED rule starts its tries again: the old rule's refusals are not counted against it", async () => {
+    const h = await harness(() => failedResult())
+    for (let i = 0; i < 9; i += 1) expect((await h.service.tick()).failed).toBe(1)
+    h.live.rules = [NcRuleSchema.parse({ ...RULE, name: 'Stato 2', updatedAt: 1 })]
+    expect((await h.service.tick()).failed).toBe(1)
+    expect(h.error).not.toHaveBeenCalled()
+  })
+
+  it('a rule that LEFT the live set (removed, disabled) starts its tries again when it returns', async () => {
+    const h = await harness(() => failedResult())
+    for (let i = 0; i < 9; i += 1) expect((await h.service.tick()).failed).toBe(1)
+    h.live.rules = []
+    await h.service.tick()
+    h.live.rules = [RULE]
+    expect((await h.service.tick()).failed).toBe(1)
+    expect(h.error).not.toHaveBeenCalled()
   })
 })

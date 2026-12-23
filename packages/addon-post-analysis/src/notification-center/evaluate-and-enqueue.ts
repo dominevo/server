@@ -3,7 +3,7 @@
  * The class method forwards private state through {@link EvaluateAndEnqueueHost}.
  */
 
-import { failedRows } from './enqueue-result.js'
+import { retryRefusedInBackground } from './enqueue-retry.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { unresolvableButtons } from './action-buttons.js'
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
@@ -584,20 +584,22 @@ export async function evaluateAndEnqueue(
     const entries = host.groupWindow.hold(rule, built)
     const enqueued = await host.outbox.enqueue(entries)
     const inserted = enqueued.inserted
-    const refused = failedRows(enqueued)
-    if (refused.length > 0) {
-      // A refused write is NOT a dedup hit (planning#1505): said as the failure it is. The id is
-      // not remembered, so the next event of the track, or the boot reconcile, writes it again.
-      host.logger.error('notification row refused by the queue — not enqueued', {
-        tags: { deviceId: subject.deviceId },
-        meta: {
-          ruleId: rule.id,
-          rule: rule.name,
-          refused: refused.map((row) => row.id),
-          error: refused[0]?.error,
-        },
-      })
-    }
+    // A refused write is NOT a dedup hit (planning#1505), and this evaluation sits on the serialized
+    // chain: the refused rows are offered again off it, so one store hiccup holds nobody up. The id
+    // is not remembered as known, so only that retry writes it — a later event of the track is
+    // judged by the rule's own dedup like any other and may not build the same row again.
+    void retryRefusedInBackground({
+      enqueue: (rows) => host.outbox.enqueue(rows),
+      inputs: entries,
+      first: enqueued,
+      logger: host.logger,
+      deviceId: subject.deviceId,
+      what: 'notification row',
+      meta: { ruleId: rule.id, rule: rule.name },
+      onLanded: (landed) => {
+        if (landed > 0 && controls.bypassCooldown !== true) host.lastFiredAt.set(key, now)
+      },
+    })
     // One fire = one cooldown tick, shared across the rule's targets;
     // a full dedup hit (maxPerTrack already satisfied) is NOT a fire.
     // A bypassed window is NOT consumed either: a test must not silence the

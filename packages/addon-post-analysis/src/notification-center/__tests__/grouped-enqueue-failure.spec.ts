@@ -4,7 +4,7 @@
  * are dedup hits, nothing goes out twice); a store that stays down is an ERROR on the record,
  * never the "every row already existed" line, and the member is not stamped as notified.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   boot,
   DEVICE,
@@ -66,22 +66,42 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
     ).toHaveLength(0)
   })
 
-  it('an instant rule whose row the store refuses: an error on the device, the next event writes it', async () => {
+  it('an instant rule whose first write is refused: the row is retried OFF the evaluation chain', async () => {
     const failures = { left: 1 }
     h = faultyHarness(failures)
     await boot(h, rule({ groupingSec: undefined }))
     h.outlooks.set('trk-1', { final: true })
     h.center.onObjectEventPersisted(event({ trackId: 'trk-1' }))
     await h.settle()
+    // The evaluation is over and nothing is stored yet: the retry is not holding the chain.
     expect(outboxIds(h.world)).toHaveLength(0)
-    const refused = h.linesOf('notification row refused by the queue — not enqueued')
-    expect(refused).toHaveLength(1)
-    expect(refused[0]?.tags['deviceId']).toBe(DEVICE)
+    const retried = h.linesOf(
+      'notification row refused by the notification queue — retried in the background',
+    )
+    expect(retried).toHaveLength(1)
+    expect(retried[0]?.tags['deviceId']).toBe(DEVICE)
+    await vi.waitFor(() => expect(outboxIds(h.world)).toHaveLength(1), { timeout: 4_000 })
+    expect(
+      h.linesOf('notification row refused by the notification queue — not enqueued'),
+    ).toHaveLength(0)
+  })
 
-    h.setNow(T0 + 1_000)
-    h.center.onObjectEventPersisted(event({ trackId: 'trk-1', timestamp: T0 + 1_000 }))
+  it('an instant rule whose store stays down: an error on the device after the retries', async () => {
+    h = faultyHarness({ left: 100 })
+    await boot(h, rule({ groupingSec: undefined }))
+    h.outlooks.set('trk-1', { final: true })
+    h.center.onObjectEventPersisted(event({ trackId: 'trk-1' }))
     await h.settle()
-    expect(outboxIds(h.world)).toHaveLength(1)
+    await vi.waitFor(
+      () =>
+        expect(
+          h.linesOf('notification row refused by the notification queue — not enqueued'),
+        ).toHaveLength(1),
+      { timeout: 4_000 },
+    )
+    const error = h.linesOf('notification row refused by the notification queue — not enqueued')
+    expect(error[0]?.tags['deviceId']).toBe(DEVICE)
+    expect(outboxIds(h.world)).toHaveLength(0)
   })
 
   it('an export push to a picked target that the store refuses: an error naming the target', async () => {
@@ -95,6 +115,13 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
       data: { exportId: 'exp-1', fileBytes: 1_000, deviceId: DEVICE, notifyTargetIds: ['tgt-1'] },
     })
     await h.settle()
+    await vi.waitFor(
+      () =>
+        expect(
+          h.linesOf('export picker notification refused by the notification queue — not enqueued'),
+        ).toHaveLength(1),
+      { timeout: 4_000 },
+    )
     const refused = h.linesOf(
       'export picker notification refused by the notification queue — not enqueued',
     )
@@ -102,5 +129,37 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
     expect(refused[0]?.tags['deviceId']).toBe(DEVICE)
     expect(refused[0]?.meta['targetIds']).toEqual(['tgt-1'])
     expect(outboxIds(h.world)).toHaveLength(0)
+  })
+
+  it('a partial refusal: the stored target is named reached, the refused one is named, nothing says both were', async () => {
+    let armed = false
+    let outboxWrites = 0
+    h = makeHarness({
+      targets: [
+        { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled: true },
+        { id: 'tgt-2', addonId: 'notifiers', name: 'tablet', kind: 'ntfy', enabled: true },
+      ],
+      world: withNcFaults(makeNcRecords(), {
+        write: (kind) => {
+          if (kind !== 'outbox' || !armed) return null
+          outboxWrites += 1
+          return outboxWrites >= 2 ? 'disk full' : null
+        },
+      }),
+    })
+    await boot(h, rule({ targets: [{ targetId: 'tgt-1' }, { targetId: 'tgt-2' }] }))
+    h.outlooks.set('trk-1', { final: true })
+    h.center.onObjectEventPersisted(event({ trackId: 'trk-1' }))
+    await h.settle()
+    armed = true
+    await h.tick(T0 + 5_000)
+    expect(outboxIds(h.world)).toHaveLength(1)
+    const refused = h.linesOf('grouped window closed — the notification queue refused rows')
+    expect(refused).toHaveLength(1)
+    expect(refused[0]?.meta['refusedTargets']).toEqual(['tgt-2'])
+    expect(refused[0]?.meta['reachedTargets']).toEqual(['tgt-1'])
+    const closed = h.linesOf('grouped window closed')
+    expect(closed[0]?.meta['targetIds']).toEqual(['tgt-1'])
+    expect(closed[0]?.meta['refusedTargets']).toEqual(['tgt-2'])
   })
 })
