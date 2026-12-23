@@ -264,6 +264,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A restore that ends while held back (built, refused, removed) frees its slot, and an Ecowitt Gateway adoption says the Gateway is still being restored
 - A phone push names where the notification's own content is read, and a group member gets it only with its own delivery
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
+- An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 
 ### Removed
 

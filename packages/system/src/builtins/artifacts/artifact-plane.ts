@@ -39,7 +39,7 @@ import type { ArtifactUploadTickets } from './artifact-tickets.js'
 
 export const ARTIFACT_UPLOAD_SEGMENT = 'upload'
 
-/** How long an oversized upload may keep writing (discarded) after its 413. */
+/** How long an oversized upload is kept open after its 413, when the plane is given no other. */
 const DRAIN_LIMIT_MS = 2000
 
 /** One year, immutable: the bytes behind an id never change, a new crop is a new id. */
@@ -55,6 +55,8 @@ export interface ArtifactPlaneDeps {
   readonly stallMs?: number
   /** How often the stall check runs. */
   readonly checkEveryMs?: number
+  /** How long an oversized upload is kept open after its 413 before the connection is cut. */
+  readonly drainLimitMs?: number
   /** Test seam: opens a body file for a ranged read. Never called for a HEAD. */
   readonly openFile?: (path: string, range: { readonly start: number; readonly end: number }) => ReadStream
 }
@@ -362,10 +364,15 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     }
     const body = await readCapped(req, 'drain')
     if (body === null) {
-      // Answer now and let the client finish its write (discarded): hanging up on a writer resets
-      // the connection and it never sees the 413. A client that never stops is cut after a while.
+      // Answer now and keep the connection: the rest of the body is discarded (up to a bound,
+      // then left unread), because closing on a writer resets the connection and the reset
+      // overtakes the 413 it has not read yet. Only this clock cuts a client that never leaves.
+      deps.logger.info('artifact upload refused: body', {
+        ...deviceTagsOf(req),
+        meta: { userId: caller.userId, reason: 'too-large' },
+      })
       answer(res, 413, { reason: 'too-large' })
-      const cut = setTimeout(() => req.destroy(), DRAIN_LIMIT_MS)
+      const cut = setTimeout(() => req.destroy(), deps.drainLimitMs ?? DRAIN_LIMIT_MS)
       cut.unref()
       req.once('close', () => clearTimeout(cut))
       return
