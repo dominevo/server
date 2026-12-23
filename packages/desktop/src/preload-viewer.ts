@@ -19,6 +19,8 @@ import {
   type DesktopBrowseHubsResult,
   type DesktopForgetCertificateResult,
   type DesktopHoldableKey,
+  type DesktopHubFileRequest,
+  type DesktopHubFileResult,
   type DesktopInstallUpdateResult,
   type DesktopUpdateStatus,
   type DesktopOpenAppViewRequest,
@@ -58,6 +60,8 @@ const bridge: DesktopViewerBridge = {
     ipcRenderer.invoke(VIEWER_IPC.installUpdate),
   holdKeys: (keys: readonly DesktopHoldableKey[]): Promise<readonly DesktopHoldableKey[]> =>
     ipcRenderer.invoke(VIEWER_IPC.holdKeys, keys),
+  downloadHubFile: (request: DesktopHubFileRequest): Promise<DesktopHubFileResult> =>
+    ipcRenderer.invoke(VIEWER_IPC.downloadHubFile, request),
   onUpdateStatus: (listener: (status: DesktopUpdateStatus) => void): (() => void) => {
     const handler = (_event: unknown, status: DesktopUpdateStatus): void => listener(status)
     ipcRenderer.on(VIEWER_IPC.updateStatusChanged, handler)

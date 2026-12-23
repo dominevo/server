@@ -37,8 +37,8 @@ export interface AppViewHandle {
   /** Wire the page's events; every callback may fire any number of times. */
   wire(events: AppViewEvents): void
   /**
-   * Save `url` as a file through the view's own session (`hub-download.ts`). False
-   * when it is not the hub's own: nothing was started.
+   * Fetch `url` as a download through the view's own web contents. False when it
+   * is not on the view's hub origin: nothing was started.
    */
   download(url: string): boolean
 }

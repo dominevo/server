@@ -11,7 +11,7 @@ import { session, shell, WebContentsView } from 'electron'
 import type { AppViewHandle, AppViewEvents, AppViewHost, AppViewTarget } from './app-view'
 import { decideAppViewPermission } from './app-view-policy'
 import { installCertificateTrust } from './cert-trust'
-import { HubDownloads } from './hub-download'
+import { isSameOriginDownload, SessionDownloads } from './hub-download'
 
 /** The part of the viewer's BrowserWindow a framed view needs. */
 export interface AppViewWindow {
@@ -33,19 +33,16 @@ export interface ElectronAppViewDeps {
 }
 
 export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHost {
-  const downloadsByPartition = new Map<string, HubDownloads>()
+  const downloadsByPartition = new Map<string, SessionDownloads>()
 
-  /** Once per partition: permissions, certificate trust and the download rules of that hub. */
-  const ensureTrust = (partition: string, hubOrigin: string): HubDownloads => {
+  /** Once per partition: permissions, certificate trust and the download naming of that hub. */
+  const ensureTrust = (partition: string, hubOrigin: string): SessionDownloads => {
     const known = downloadsByPartition.get(partition)
     if (known !== undefined) return known
     const ses = session.fromPartition(partition)
-    // A partition is one hub origin, so that origin is all a view may save from.
-    const downloads = new HubDownloads({
-      scope: {
-        ownsUrl: (origin) => origin === hubOrigin,
-        ownsBlob: (origin) => origin === hubOrigin,
-      },
+    // Whatever the page downloads is saved through the system dialog, from any
+    // origin, as before; only the proposed name and the log line are the shell's.
+    const downloads = new SessionDownloads({
       downloadsDir: deps.downloadsDir,
       onNotAFile: () => deps.log('[viewer] app view window.open refused: a page, not a file'),
       log: deps.log,
@@ -104,7 +101,14 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
           if (owner !== null && !owner.isDestroyed()) owner.contentView.removeChildView(view)
           if (!contents.isDestroyed()) contents.close()
         },
-        download: (url) => downloads.request(url, (own) => contents.downloadURL(own)),
+        // A `window.open` on the view's own hub: the partition holds that hub's
+        // cookie, so the view's own web contents fetch it. Any other address is
+        // not this view's to fetch.
+        download: (url) => {
+          if (!isSameOriginDownload(url, hubOrigin)) return false
+          downloads.start(url, (own) => contents.downloadURL(own))
+          return true
+        },
         wire: (events: AppViewEvents) => {
           // A main-frame navigation reaches `will-navigate` (and `will-redirect` for a hop);
           // `will-frame-navigate` also fires for the main frame, so it judges sub-frames only.

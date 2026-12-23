@@ -11,7 +11,11 @@
  * Self-contained (no imports): the desktop shell bundles this single file.
  */
 
-/** Bumped when the bridge changes shape; a viewer bundle names the one it needs (`viewer-manifest.json`). */
+/**
+ * Bumped when the bridge changes shape; a viewer bundle names the one it needs
+ * (`viewer-manifest.json`). A page that may run in an older shell checks
+ * `bridgeApi` before it calls a method a later version added.
+ */
 export const DESKTOP_BRIDGE_API = 4
 
 /** The property the preload defines on `window`. */
@@ -37,6 +41,7 @@ export const VIEWER_BRIDGE_KEYS = [
   'installUpdate',
   'forgetHubCertificate',
   'holdKeys',
+  'downloadHubFile',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -60,6 +65,7 @@ export const VIEWER_IPC = {
   installUpdate: 'dominevo:viewer:install-update',
   forgetHubCertificate: 'dominevo:viewer:forget-hub-certificate',
   holdKeys: 'dominevo:viewer:hold-keys',
+  downloadHubFile: 'dominevo:viewer:download-hub-file',
 } as const
 
 /** One hub found on the LAN (mDNS). */
@@ -205,6 +211,42 @@ export const DESKTOP_HOLDABLE_KEYS = [
 
 export type DesktopHoldableKey = (typeof DESKTOP_HOLDABLE_KEYS)[number]
 
+/**
+ * One file of a hub for the shell to save (bridge API 4). `url` is an absolute
+ * http(s) address on an origin `prepareHub` answered `ready` for. `headers` may
+ * carry `Authorization` and nothing else: the shell sends it to that origin only
+ * and follows no redirect. `suggestedName` is a hint the shell reduces to a plain
+ * file name; the operator picks the place in the system save dialog.
+ */
+export interface DesktopHubFileRequest {
+  readonly url: string
+  readonly headers?: Readonly<Record<string, string>>
+  readonly suggestedName?: string
+}
+
+/** Why the shell did not even ask the hub. Also written to the shell log. */
+export type DesktopHubFileRefusal =
+  | 'not-allowed'
+  | 'invalid-request'
+  | 'not-a-web-url'
+  | 'origin-not-prepared'
+  | 'header-not-allowed'
+  | 'no-window'
+
+/**
+ * - `saved`: the file is on disk where the operator chose.
+ * - `cancelled`: the operator closed the save dialog; nothing was written.
+ * - `refused`: the request was not acceptable; the hub was never asked.
+ * - `failed`: the hub did not hand the file over. `httpStatus` is its answer
+ *   (401, 403, 404...), or `null` when there was none: no connection, a redirect
+ *   (never followed), or the file could not be written. Nothing is left on disk.
+ */
+export type DesktopHubFileResult =
+  | { readonly status: 'saved' }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'refused'; readonly reason: DesktopHubFileRefusal }
+  | { readonly status: 'failed'; readonly httpStatus: number | null }
+
 export interface DesktopViewerBridge {
   readonly bridgeApi: number
   readonly shellVersion: string
@@ -248,6 +290,14 @@ export interface DesktopViewerBridge {
    * accepted: always empty on macOS, and empty when the page does not have the
    * keyboard. The shell drops the hold by itself when the page navigates, reloads,
    * crashes or loses the keyboard, so the page declares again on every focus.
+   * A page loaded in a framed app view has no bridge and cannot hold keys.
    */
   holdKeys(keys: readonly DesktopHoldableKey[]): Promise<readonly DesktopHoldableKey[]>
+  /**
+   * Save one file of the hub (bridge API 4): the shell fetches it with the given
+   * `Authorization`, and only when the hub answers with the file does it show the
+   * system save dialog and write it. Resolves when the file is written, or with why
+   * it was not. Never throws.
+   */
+  downloadHubFile(request: DesktopHubFileRequest): Promise<DesktopHubFileResult>
 }

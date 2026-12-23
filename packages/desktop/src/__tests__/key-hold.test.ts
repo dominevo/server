@@ -10,6 +10,7 @@ import {
 
 const key = (over: Partial<KeyInput> & { key: string }): KeyInput => ({
   type: 'keyDown',
+  code: '',
   control: true,
   shift: false,
   alt: false,
@@ -30,6 +31,29 @@ describe('KeyHold', () => {
     expect(hold.keeps(key({ key: 'r' }))).toBe(true)
     expect(hold.keeps(key({ key: 'W' }))).toBe(true)
     expect(hold.keeps(key({ key: 'q' }))).toBe(false)
+  })
+
+  it('on a layout with no Latin letter on the key, goes by the physical key', () => {
+    const hold = new KeyHold('linux')
+    hold.declare(['ctrl+r', 'ctrl+w'])
+    // Cyrillic: the R key prints "к", the W key prints "ц".
+    expect(hold.keeps(key({ key: 'к', code: 'KeyR' }))).toBe(true)
+    expect(hold.keeps(key({ key: 'ц', code: 'KeyW' }))).toBe(true)
+    expect(hold.keeps(key({ key: 'й', code: 'KeyQ' }))).toBe(false)
+    // Not a letter key at all.
+    expect(hold.keeps(key({ key: 'F5', code: 'F5' }))).toBe(false)
+    expect(hold.keeps(key({ key: '2', code: 'Digit2' }))).toBe(false)
+  })
+
+  it('on a Latin layout the printed letter wins over the physical key', () => {
+    const hold = new KeyHold('linux')
+    hold.declare(['ctrl+w'])
+    // AZERTY: "z" is printed on the physical W key, "w" on the physical Z key.
+    expect(hold.keeps(key({ key: 'z', code: 'KeyW' }))).toBe(false)
+    expect(hold.keeps(key({ key: 'w', code: 'KeyZ' }))).toBe(true)
+    // Dvorak: "w" is printed on the physical comma key, "," on the physical W key.
+    expect(hold.keeps(key({ key: 'w', code: 'Comma' }))).toBe(true)
+    expect(hold.keeps(key({ key: ',', code: 'KeyW' }))).toBe(false)
   })
 
   it('accepts only the fixed list, whatever the page sends', () => {

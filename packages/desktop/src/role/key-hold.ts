@@ -21,6 +21,8 @@ import { DESKTOP_HOLDABLE_KEYS, type DesktopHoldableKey } from '@dominevo/viewer
 export interface KeyInput {
   readonly type: string
   readonly key: string
+  /** The physical key (`KeyR`), whatever the layout prints on it. */
+  readonly code: string
   readonly control: boolean
   readonly shift: boolean
   readonly alt: boolean
@@ -29,6 +31,26 @@ export interface KeyInput {
 
 function isHoldableKey(value: unknown): value is DesktopHoldableKey {
   return DESKTOP_HOLDABLE_KEYS.some((key) => key === value)
+}
+
+const LATIN_LETTER = /^[a-z]$/i
+const LETTER_CODE = /^Key([A-Z])$/
+/** One character outside ASCII: a letter of another script, never a named key such as `F5`. */
+const NON_ASCII_CHARACTER = /^[\u0080-\u{10ffff}]$/u
+
+/**
+ * The letter a key press stands for. The layout's own letter wins, so AZERTY and
+ * Dvorak keep the letter printed on the key; a layout with no Latin letter on
+ * that key (Cyrillic, Greek, Hebrew) falls back to the physical key, which is
+ * what the menu's accelerators and a terminal both go by there. A key that
+ * prints an ASCII character which is not a letter (Dvorak's comma on the
+ * physical W key) is that character and nothing else.
+ */
+export function letterOf(input: KeyInput): string | null {
+  if (LATIN_LETTER.test(input.key)) return input.key.toLowerCase()
+  if (!NON_ASCII_CHARACTER.test(input.key)) return null
+  const physical = LETTER_CODE.exec(input.code)?.[1]
+  return physical === undefined ? null : physical.toLowerCase()
 }
 
 export class KeyHold {
@@ -56,7 +78,8 @@ export class KeyHold {
   keeps(input: KeyInput): boolean {
     if (this.held.size === 0) return false
     if (!input.control || input.shift || input.alt || input.meta) return false
-    return this.held.has(`ctrl+${input.key.toLowerCase()}`)
+    const letter = letterOf(input)
+    return letter !== null && this.held.has(`ctrl+${letter}`)
   }
 }
 

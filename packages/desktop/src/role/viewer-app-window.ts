@@ -10,8 +10,12 @@
  *    written only from the shell's own dialog),
  *  - the bridge's IPC handlers, answered only to a page of the bundle,
  *  - the sign-in window (`auth-session-window.ts`),
- *  - a file download: one from a hub the shell made reachable is saved by the
- *    window, with its session, through the system save dialog (`hub-download.ts`),
+ *  - where the window may go (`viewer-navigation.ts`): the bundle, and a web link
+ *    to the system browser,
+ *  - a hub file the page asks to save: fetched by the shell with the page's
+ *    `Authorization` header and saved through the system save dialog
+ *    (`hub-file-download.ts`); a download the page starts itself only gets a
+ *    plain proposed name (`hub-download.ts`),
  *  - the keys the page keeps from the menu while it says so (`key-hold.ts`).
  *
  * Electron-bound glue; every decision it makes lives in a pure, specced module.
@@ -21,17 +25,29 @@ import { pathToFileURL } from 'node:url'
 import {
   VIEWER_IPC,
   type DesktopBrowseHubsResult,
+  type DesktopHubFileResult,
   type DesktopInstallUpdateResult,
   type DesktopUpdateStatus,
 } from '@dominevo/viewer-bridge'
 import type { IpcMainEvent, IpcMainInvokeEvent, Session } from 'electron'
-import { app, BrowserWindow, ipcMain, nativeImage, net, protocol, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeImage,
+  net,
+  protocol,
+  session,
+  shell,
+} from 'electron'
 import { AppViewManager } from './app-view'
 import { closeViewsWhenViewerResets, createElectronAppViewHost } from './app-view-electron'
 import { cancelAuthSession, openAuthSessionWindow } from './auth-session-window'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import { httpStatus } from './http-probe'
-import { HubDownloads } from './hub-download'
+import { SessionDownloads } from './hub-download'
+import { downloadHubFile, writeDownload } from './hub-file-download'
 import { KeyHold, wireKeyHold, type KeyHoldDeclare } from './key-hold'
 import { prepareHub, type TrustPrompt } from './hub-prepare'
 import {
@@ -39,11 +55,12 @@ import {
   resolveViewerAsset,
   type ViewerAssetFs,
   VIEWER_ENTRY_URL,
-  VIEWER_HOST,
   VIEWER_SCHEME,
 } from './viewer-protocol'
 import { renderCertTrustPage } from './viewer-connection'
 import { registerForgetCertificateIpc } from './forget-hub-certificate'
+import { wireViewerNavigation } from './viewer-navigation'
+import { registerViewerPageIpc } from './viewer-page-ipc'
 import { registerViewerUpdateIpc } from './viewer-update-ipc'
 import type { ViewerOta } from './viewer-ota'
 
@@ -134,17 +151,13 @@ export class ViewerAppWindow {
     }),
   )
   /**
-   * The viewer session's downloads. Its own: a hub the shell made reachable, and a
-   * blob the bundle's page built. A page the shell was asked to download is a link
-   * after all, and goes to the system browser as it always did.
+   * A download the bundle's page starts itself (a blob it built, an anchor with
+   * `download`): the save dialog gets a plain name, the log gets the outcome. The
+   * shell starts none here, so there is no page answer to recognise.
    */
-  private readonly downloads = new HubDownloads({
-    scope: {
-      ownsUrl: (origin) => this.preparedOrigins.has(origin),
-      ownsBlob: (origin) => origin === `${VIEWER_SCHEME}://${VIEWER_HOST}`,
-    },
+  private readonly downloads = new SessionDownloads({
     downloadsDir: () => app.getPath('downloads'),
-    onNotAFile: (url) => void shell.openExternal(url),
+    onNotAFile: () => undefined,
     log: (message) => this.deps.log(message),
   })
   private readonly keyHold = new KeyHold(process.platform)
@@ -226,31 +239,9 @@ export class ViewerAppWindow {
         preload: this.deps.preloadPath,
       },
     })
-    // A page may reach another document of the bundle by any of the three paths a
-    // navigation arrives through; anything else is stopped, and a web link goes to
-    // the system browser, never into a window that carries the bridge. A hub's own
-    // address is not a link to follow but a file to save: the window downloads it.
-    const leave = (url: string): void => {
-      this.downloads.saveOrOpen(
-        url,
-        (own) => win.webContents.downloadURL(own),
-        (link) => void shell.openExternal(link),
-      )
-    }
-    const guard =
-      (eventName: string) =>
-      (event: { url: string; isMainFrame: boolean; preventDefault: () => void }): void => {
-        if (isViewerPageUrl(event.url)) return
-        event.preventDefault()
-        if (/^https?:\/\//i.test(event.url) && event.isMainFrame) leave(event.url)
-        else this.deps.log(`[viewer] ${eventName} away from the bundle refused`)
-      }
-    win.webContents.on('will-navigate', guard('will-navigate'))
-    win.webContents.on('will-redirect', guard('will-redirect'))
-    win.webContents.on('will-frame-navigate', guard('will-frame-navigate'))
-    win.webContents.setWindowOpenHandler(({ url }) => {
-      leave(url)
-      return { action: 'deny' }
+    wireViewerNavigation(win.webContents, {
+      openExternal: (url) => void shell.openExternal(url),
+      log: this.deps.log,
     })
     this.declareHeldKeys = wireKeyHold(win.webContents, win, this.keyHold, this.deps.log)
     const saveBounds = (): void => {
@@ -361,10 +352,12 @@ export class ViewerAppWindow {
     ipcMain.handle(VIEWER_IPC.closeAppView, (event, viewId: unknown): void => {
       if (this.trusted(event)) this.appViews.close(viewId)
     })
-    ipcMain.handle(VIEWER_IPC.holdKeys, (event, keys: unknown) => {
-      // The page of the bundle itself, never a frame inside it.
-      if (!this.trusted(event) || event.senderFrame?.parent !== null) return []
-      return this.declareHeldKeys?.(keys) ?? []
+    registerViewerPageIpc<IpcMainInvokeEvent>({
+      ipc: ipcMain,
+      senderFrame: (event) => event.senderFrame,
+      holdKeys: (keys) => this.declareHeldKeys?.(keys) ?? [],
+      downloadHubFile: (request) => this.downloadHubFile(ses, request),
+      log: this.deps.log,
     })
     ipcMain.handle(VIEWER_IPC.cancelAuthSession, (event): void => {
       if (this.trusted(event)) cancelAuthSession()
@@ -391,6 +384,39 @@ export class ViewerAppWindow {
         parent: this.win,
         log: this.deps.log,
       })
+    })
+  }
+
+  /**
+   * The Electron half of `hub-file-download.ts`: the fetch runs on the viewer
+   * session (its certificate pins apply) and follows no redirect, so the page's
+   * header goes to the address it named and nowhere else; the save dialog is a
+   * sheet of this window.
+   */
+  private downloadHubFile(ses: Session, request: unknown): Promise<DesktopHubFileResult> {
+    return downloadHubFile(request, {
+      isPreparedOrigin: (origin) => this.preparedOrigins.has(origin),
+      hasWindow: () => this.win !== null && !this.win.isDestroyed(),
+      fetch: async (url, headers) => {
+        const response = await ses.fetch(url, {
+          headers: { ...headers },
+          redirect: 'error',
+        })
+        return {
+          status: response.status,
+          contentDisposition: response.headers.get('content-disposition'),
+          body: response.body,
+        }
+      },
+      chooseSavePath: async (defaultPath) => {
+        const owner = this.win
+        if (owner === null || owner.isDestroyed()) return null
+        const answer = await dialog.showSaveDialog(owner, { defaultPath })
+        return answer.canceled || answer.filePath === '' ? null : answer.filePath
+      },
+      save: writeDownload,
+      downloadsDir: () => app.getPath('downloads'),
+      log: this.deps.log,
     })
   }
 

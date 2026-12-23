@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The macOS sign-in window is a normal closable window, a hung sign-in times out as failed, and the viewer can cancel a pending sign-in
 - Shell app views that open a second page after sign-in (ESPHome Builder, series scraper) no longer close with ERR_ABORTED
 - The viewer app updates its own screens from the hub it is connected to, with a rollback if the new screens do not start.
-- A file download from the hub is saved by the viewer window itself, signed in, through the system save dialog; a terminal can keep Ctrl+R and Ctrl+W on Windows and Linux
+- The viewer window can save a hub file itself, signed in, through the system save dialog (the viewer has to ask for it; a framed app saves a file opened on its own hub); the window can leave Ctrl+R and Ctrl+W to a terminal on Windows and Linux when the viewer asks
 
 ### Fixed
 

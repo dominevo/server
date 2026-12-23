@@ -12,6 +12,9 @@ covers:
   - packages/desktop/src/role/app-view.ts
   - packages/desktop/src/role/app-view-electron.ts
   - packages/desktop/src/role/hub-download.ts
+  - packages/desktop/src/role/hub-file-download.ts
+  - packages/desktop/src/role/viewer-navigation.ts
+  - packages/desktop/src/role/viewer-page-ipc.ts
   - packages/desktop/src/role/key-hold.ts
   - packages/desktop/src/role-setting.ts
 last-verified: 2026-12-24
@@ -93,34 +96,61 @@ token or a cookie. Framed apps are the work of planning#1019, phase 1.
 
 ## A file download is saved by the window
 
-A download of the hub the window is showing is saved by the window itself, in
-the session that is already signed in. The system browser has no such session,
-so handing it the address fails or asks for a sign-in. The rules are in
-`role/hub-download.ts` and none of them is the page's to decide:
+The system browser is not signed in to the hub, so a hub file handed to it fails
+or asks for a sign-in. The two kinds of window are signed in differently, and so
+each saves a hub file its own way.
 
-- **What counts as the window's own.** For the bundled viewer's window: an
-  origin `prepareHub` answered `ready` for, and a blob the bundle's page built.
-  For a framed app: the one hub origin of its view. Every redirect hop must stay
-  on that origin. Anything else is cancelled and logged.
+**The bundled viewer's window** is signed in with a token the page sends as an
+`Authorization` header; its session holds no hub cookie. The page asks the shell
+through the bridge, `downloadHubFile({ url, headers, suggestedName })` (bridge
+API 4, `role/hub-file-download.ts`), and the shell fetches the file itself:
+
+- Only the top frame of the bundle's page is answered (`role/viewer-page-ipc.ts`).
+- Only an http(s) address on an origin `prepareHub` answered `ready` for in this
+  run, and only an `Authorization` header. The shell does not know which of
+  those hubs the page is connected to.
+- No redirect is followed, so the header goes to the address the page named and
+  nowhere else. A redirect answer is a failure.
+- The save dialog opens only after the hub answered 2xx. Any other answer is
+  returned to the caller with its status, and its body is never saved.
+- The bytes go to a temporary file beside the chosen one, which replaces it only
+  when it is complete.
+- The call answers `saved`, `cancelled`, `refused` with a reason, or `failed`
+  with the HTTP status (`null` when the hub did not answer or the file could not
+  be written).
+
+A caller checks `bridgeApi >= 4` before it calls `downloadHubFile`; an older
+shell has no such method.
+
+**A framed app view** lives on the hub's origin and its partition holds the
+hub's cookie, so a download the page starts is already signed in. A
+`window.open` on the view's own hub origin, which cannot open a window, is
+fetched by the view as a download (`role/app-view-electron.ts`); when the hub
+answers it with a page (HTML with no `attachment`), nothing is saved.
+
+For every download a page starts itself, in either window
+(`role/hub-download.ts`):
+
 - **The shell never picks the path.** It sets only the starting point of the
   system save dialog (the downloads folder and a name). The operator picks the
   place, and the dialog asks before it replaces a file.
 - **The suggested name is reduced to a plain file name**: no directory in either
   separator, no leading dot, no control or reserved character, no direction
-  override, no device name, at most 120 characters.
-- **A log line says how a download ended** (`saved`, `cancelled`, `failed`,
-  `refused (<reason>)`) and never carries the address, its query, a host name or
-  the file name.
+  override, no device name, at most 120 characters. The bridge download reduces
+  its name the same way.
+- **Nothing is refused by origin.** A file from another site, a `data:` address
+  and a blob are saved through the dialog, as they were before.
+- **A log line says how a download ended** and never carries the address, its
+  query, a header, a host name or the file name.
 
 How a download starts, and what each start becomes:
 
 | Start | Bundled viewer's window | Framed app view |
 | --- | --- | --- |
-| `window.open` or `target=_blank` on the hub's origin | the window downloads it; a page (HTML with no `attachment`) is opened in the system browser instead | the view downloads it; a page is refused and logged |
-| a link that leaves the bundle for the hub's origin | same as above | does not apply: the view already lives on the hub |
-| an anchor with `download`, or a response with `attachment` | saved after the session rule judged it | saved after the session rule judged it |
-| a blob the page built | saved | saved |
-| a link to another site | the system browser | refused and logged |
+| the bridge call `downloadHubFile` | fetched by the shell with the page's header, then the save dialog | does not apply: a view has no bridge |
+| `window.open` or `target=_blank` on a web address | the system browser, whatever the origin; the shell fetches nothing | on the view's own hub origin: the view downloads it. Any other address: refused and logged |
+| a link that navigates the main frame away | the system browser | judged by the view's navigation rules (`role/app-view.ts`) |
+| an anchor with `download`, a response with `attachment`, a blob or a `data:` address | the save dialog | the save dialog |
 
 ## Keys the page keeps from the menu
 
@@ -140,7 +170,14 @@ those key presses (`role/key-hold.ts`); the key always goes on to the page.
   keyboard, so a page declares again each time its terminal gets the focus.
 - The window's close button and the menu items chosen by mouse always work.
 
-A framed app view has no bridge, so a page loaded from the hub cannot hold keys.
+- A key is matched by the letter the layout prints on it. Where the layout
+  prints no Latin letter on the key (Cyrillic, Greek), the physical key decides.
+- Only the top frame of the bundle's page is answered
+  (`role/viewer-page-ipc.ts`).
+
+A caller checks `bridgeApi >= 4` before it calls `holdKeys`. A framed app view
+has no bridge, so a terminal inside a framed view cannot hold keys: Ctrl+R and
+Ctrl+W still go to the menu while such a view has the keyboard.
 
 ## Updating the viewer's screens (planning#1109)
 

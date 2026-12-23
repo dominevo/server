@@ -1,31 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  downloadOrigin,
-  HubDownloads,
-  judgeDownload,
+  isPageAnswer,
+  isSameOriginDownload,
   sanitizeDownloadName,
+  SessionDownloads,
   type DownloadItemLike,
-  type DownloadScope,
   type DownloadState,
 } from '../role/hub-download'
 
 const HUB = 'https://hub.example:4443'
-const PAGE = 'dominevo-viewer://app'
-const scope: DownloadScope = {
-  ownsUrl: (origin) => origin === HUB,
-  ownsBlob: (origin) => origin === PAGE,
-}
 
-describe('downloadOrigin', () => {
-  it('reads the origin of a web URL and of the page a blob was made on', () => {
-    expect(downloadOrigin(`${HUB}/api/export/e1?token=abc`)).toEqual({ kind: 'url', origin: HUB })
-    expect(downloadOrigin(`blob:${PAGE}/6f1c`)).toEqual({ kind: 'blob', origin: PAGE })
-    expect(downloadOrigin(`blob:${HUB}/6f1c`)).toEqual({ kind: 'blob', origin: HUB })
-  })
-
-  it('has no origin for anything that is neither', () => {
+describe('isSameOriginDownload', () => {
+  it('takes a web address and a blob of the origin, and nothing else', () => {
+    expect(isSameOriginDownload(`${HUB}/api/export/e1?token=abc`, HUB)).toBe(true)
+    expect(isSameOriginDownload(`blob:${HUB}/6f1c`, HUB)).toBe(true)
+    expect(isSameOriginDownload('https://other.example/f', HUB)).toBe(false)
+    expect(isSameOriginDownload('blob:https://other.example/1', HUB)).toBe(false)
+    expect(isSameOriginDownload(`${HUB}.evil.example/f`, HUB)).toBe(false)
     for (const url of ['file:///etc/passwd', 'data:text/plain,hi', 'javascript:alert(1)', 'nope'])
-      expect(downloadOrigin(url)).toBeNull()
+      expect(isSameOriginDownload(url, HUB)).toBe(false)
   })
 })
 
@@ -44,6 +37,7 @@ describe('sanitizeDownloadName', () => {
     expect(sanitizeDownloadName('.bashrc')).toBe('bashrc')
     expect(sanitizeDownloadName('a\u0000b\nc<>:"|?*.txt')).toBe('abc.txt')
     expect(sanitizeDownloadName('report\u202Egpj.exe')).toBe('reportgpj.exe')
+    expect(sanitizeDownloadName('a\u2066b\u2069.txt')).toBe('ab.txt')
     expect(sanitizeDownloadName('name. . ')).toBe('name')
   })
 
@@ -61,66 +55,17 @@ describe('sanitizeDownloadName', () => {
   })
 })
 
-const facts = (over: Partial<Parameters<typeof judgeDownload>[0]> = {}) => ({
-  urlChain: [`${HUB}/api/export/e1`],
-  mimeType: 'video/mp4',
-  contentDisposition: '',
-  suggestedName: 'export-e1.mp4',
-  ...over,
-})
-
-describe('judgeDownload', () => {
-  it('saves a file of the hub under a sanitised name', () => {
-    expect(judgeDownload(facts({ suggestedName: '../x/clip.mp4' }), scope, false)).toEqual({
-      action: 'save',
-      fileName: 'clip.mp4',
-    })
-  })
-
-  it('saves a blob the page itself made', () => {
-    expect(judgeDownload(facts({ urlChain: [`blob:${PAGE}/1`] }), scope, false).action).toBe('save')
-  })
-
-  it('refuses another origin, a blob of another origin and a non-web URL', () => {
-    expect(judgeDownload(facts({ urlChain: ['https://other.example/f'] }), scope, false)).toEqual({
-      action: 'refuse',
-      reason: 'outside-hub-origin',
-    })
-    expect(judgeDownload(facts({ urlChain: [`blob:${HUB}/1`] }), scope, false)).toEqual({
-      action: 'refuse',
-      reason: 'outside-hub-origin',
-    })
-    expect(judgeDownload(facts({ urlChain: ['data:text/plain,hi'] }), scope, false)).toEqual({
-      action: 'refuse',
-      reason: 'not-a-web-url',
-    })
-    expect(judgeDownload(facts({ urlChain: [] }), scope, false).action).toBe('refuse')
-  })
-
-  it('refuses a download that any redirect hop took off the hub', () => {
-    const urlChain = [`${HUB}/a`, 'https://other.example/b', `${HUB}/c`]
-    expect(judgeDownload(facts({ urlChain }), scope, false)).toEqual({
-      action: 'refuse',
-      reason: 'redirected-outside-hub-origin',
-    })
-  })
-
-  it('says a window the shell turned into a download is a page, not a file', () => {
-    const page = facts({ mimeType: 'text/html' })
-    expect(judgeDownload(page, scope, true)).toEqual({ action: 'not-a-file' })
-    // The hub said "attachment": a file, whatever its type.
-    expect(
-      judgeDownload({ ...page, contentDisposition: 'attachment; filename="r.html"' }, scope, true)
-        .action,
-    ).toBe('save')
-    // The page asked for a download itself (anchor with `download`): its choice.
-    expect(judgeDownload(page, scope, false).action).toBe('save')
+describe('isPageAnswer', () => {
+  it('is a page only when it is HTML the hub did not mark as an attachment', () => {
+    expect(isPageAnswer('text/html; charset=utf-8', '')).toBe(true)
+    expect(isPageAnswer('application/xhtml+xml', '')).toBe(true)
+    expect(isPageAnswer('text/html', 'attachment; filename="r.html"')).toBe(false)
+    expect(isPageAnswer('video/mp4', '')).toBe(false)
   })
 })
 
 class FakeItem implements DownloadItemLike {
   dialog: { defaultPath: string } | null = null
-  savePath: string | null = null
   private done: ((event: unknown, state: DownloadState) => void) | null = null
   constructor(
     private readonly chain: string[],
@@ -146,8 +91,7 @@ class FakeItem implements DownloadItemLike {
 function setup() {
   const log = vi.fn()
   const onNotAFile = vi.fn()
-  const downloads = new HubDownloads({
-    scope,
+  const downloads = new SessionDownloads({
     downloadsDir: () => '/home/op/Downloads',
     onNotAFile,
     log,
@@ -169,70 +113,51 @@ function setup() {
 
 const SECRET_URL = `${HUB}/api/export/e1?token=s3cr3t`
 
-describe('HubDownloads', () => {
-  it('takes a window.open of the hub as a download started by the window itself', () => {
-    const { downloads } = setup()
-    const start = vi.fn()
-    expect(downloads.request(SECRET_URL, start)).toBe(true)
-    expect(start).toHaveBeenCalledWith(SECRET_URL)
-  })
-
-  it('leaves a link to another site alone', () => {
-    const { downloads } = setup()
-    const start = vi.fn()
-    expect(downloads.request('https://other.example/page', start)).toBe(false)
-    expect(downloads.request('javascript:alert(1)', start)).toBe(false)
-    expect(start).not.toHaveBeenCalled()
-  })
-
-  it('saves its own address, opens another site in the system browser, drops the rest', () => {
-    const { downloads } = setup()
-    const start = vi.fn()
-    const openExternal = vi.fn()
-    downloads.saveOrOpen(SECRET_URL, start, openExternal)
-    expect(start).toHaveBeenCalledWith(SECRET_URL)
-    expect(openExternal).not.toHaveBeenCalled()
-    downloads.saveOrOpen('https://other.example/page', start, openExternal)
-    expect(openExternal).toHaveBeenCalledWith('https://other.example/page')
-    downloads.saveOrOpen('file:///etc/passwd', start, openExternal)
-    downloads.saveOrOpen('javascript:alert(1)', start, openExternal)
-    expect(start).toHaveBeenCalledTimes(1)
-    expect(openExternal).toHaveBeenCalledTimes(1)
-  })
-
+describe('SessionDownloads', () => {
   it('offers the save dialog in the downloads folder and never picks the path itself', () => {
     const { fire } = setup()
     const item = new FakeItem([SECRET_URL], 'video/mp4', '', '../../evil/clip.mp4')
     expect(fire(item).prevented).toBe(false)
     expect(item.dialog).toEqual({ defaultPath: '/home/op/Downloads/clip.mp4' })
-    // No save path is ever set: the system dialog asks, and asks before replacing a file.
-    expect(item.savePath).toBeNull()
+    // The item has no way to set a save path: the system dialog asks, and asks before replacing a file.
     expect('setSavePath' in item).toBe(false)
   })
 
-  it('cancels a download from another origin and says so without the address', () => {
-    const { fire, logged } = setup()
-    const item = new FakeItem(['https://other.example/f?token=s3cr3t'])
-    expect(fire(item).prevented).toBe(true)
-    expect(item.dialog).toBeNull()
-    expect(logged()).toContain('download refused (outside-hub-origin)')
-    expect(logged()).not.toMatch(/other\.example|s3cr3t|token/)
+  it.each([
+    ['a file of another site', 'https://other.example/f.zip'],
+    ['a data: address', 'data:text/csv;base64,YQ=='],
+    ['a blob the page built', `blob:${HUB}/6f1c`],
+  ])('saves %s through the same dialog, as before', (_name, url) => {
+    const { fire } = setup()
+    const item = new FakeItem([url], 'application/octet-stream', '', 'f.zip')
+    expect(fire(item).prevented).toBe(false)
+    expect(item.dialog).toEqual({ defaultPath: '/home/op/Downloads/f.zip' })
   })
 
-  it('hands a page it was asked to download back, once, and saves nothing', () => {
+  it('hands back a page it was asked to download, once, and saves nothing', () => {
     const { downloads, fire, onNotAFile } = setup()
-    downloads.request(`${HUB}/admin`, vi.fn())
+    const start = vi.fn()
+    downloads.start(`${HUB}/admin`, start)
+    expect(start).toHaveBeenCalledWith(`${HUB}/admin`)
     expect(fire(new FakeItem([`${HUB}/admin`], 'text/html')).prevented).toBe(true)
-    expect(onNotAFile).toHaveBeenCalledWith(`${HUB}/admin`)
+    expect(onNotAFile).toHaveBeenCalledTimes(1)
     // The same address reached by the page's own `download` anchor is a file again.
     const again = new FakeItem([`${HUB}/admin`], 'text/html')
     expect(fire(again).prevented).toBe(false)
+    expect(again.dialog).not.toBeNull()
     expect(onNotAFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves a file it was asked to download', () => {
+    const { downloads, fire, onNotAFile } = setup()
+    downloads.start(SECRET_URL, vi.fn())
+    expect(fire(new FakeItem([SECRET_URL])).prevented).toBe(false)
+    expect(onNotAFile).not.toHaveBeenCalled()
   })
 
   it('logs how a download ended, never with the address, its query or the file name', () => {
     const { downloads, fire, logged } = setup()
-    downloads.request(SECRET_URL, vi.fn())
+    downloads.start(SECRET_URL, vi.fn())
     for (const state of ['completed', 'cancelled', 'interrupted'] as const) {
       const item = new FakeItem([SECRET_URL])
       fire(item)

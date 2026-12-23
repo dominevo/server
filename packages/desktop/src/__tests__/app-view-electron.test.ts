@@ -110,31 +110,64 @@ describe('the Electron view of a framed hub app', () => {
     expect(win.contentView.addChildView).toHaveBeenCalledTimes(1)
   })
 
-  it('saves a file of its hub through its own web contents, and nothing from elsewhere', async () => {
+  it('fetches a window.open on its own hub through its own web contents, and no other address', async () => {
     const { host } = await makeHost()
     const handle = host.createView(TARGET)
     host.createView(TARGET)
-    // One set of download rules per partition, however many views share it.
+    // One download wiring per partition, however many views share it.
     expect(willDownload).toHaveLength(1)
     expect(handle.download(`${HUB}/api/export/e1`)).toBe(true)
     expect(downloadURL).toHaveBeenCalledWith(`${HUB}/api/export/e1`)
     expect(handle.download('https://evil.lan/f')).toBe(false)
     expect(handle.download(`blob:https://evil.lan/1`)).toBe(false)
+    expect(handle.download('data:text/plain,hi')).toBe(false)
     expect(downloadURL).toHaveBeenCalledTimes(1)
-    // A download the page starts from another origin is cancelled by the session rule.
+  })
+
+  it.each([
+    ['another origin', 'https://files.lan/f.mp4'],
+    ['a data: address', 'data:text/csv,a;b'],
+    ['a blob of the page', `blob:${HUB}/1`],
+  ])('saves a download the page starts from %s through the save dialog, as before', async (_n, url) => {
+    const { host } = await makeHost()
+    host.createView(TARGET)
     const prevent = vi.fn()
+    const setSaveDialogOptions = vi.fn()
     willDownload[0]?.(
       { preventDefault: prevent },
       {
-        getURLChain: () => ['https://evil.lan/f'],
+        getURLChain: () => [url],
         getMimeType: () => 'video/mp4',
         getContentDisposition: () => '',
-        getFilename: () => 'f.mp4',
-        setSaveDialogOptions: vi.fn(),
+        getFilename: () => '../f.mp4',
+        setSaveDialogOptions,
+        once: vi.fn(),
+      },
+    )
+    expect(prevent).not.toHaveBeenCalled()
+    expect(setSaveDialogOptions).toHaveBeenCalledWith({ defaultPath: '/home/op/Downloads/f.mp4' })
+  })
+
+  it('saves nothing when the hub answers a window.open with a page', async () => {
+    const { host, log } = await makeHost()
+    const handle = host.createView(TARGET)
+    handle.download(`${HUB}/login`)
+    const prevent = vi.fn()
+    const setSaveDialogOptions = vi.fn()
+    willDownload[0]?.(
+      { preventDefault: prevent },
+      {
+        getURLChain: () => [`${HUB}/login`],
+        getMimeType: () => 'text/html',
+        getContentDisposition: () => '',
+        getFilename: () => 'login.html',
+        setSaveDialogOptions,
         once: vi.fn(),
       },
     )
     expect(prevent).toHaveBeenCalledTimes(1)
+    expect(setSaveDialogOptions).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('a page, not a file'))
   })
 
   it('trusts the pin held for the hostname being verified', async () => {
