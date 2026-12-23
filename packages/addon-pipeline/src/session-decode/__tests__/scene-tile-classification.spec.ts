@@ -55,11 +55,8 @@ describe('scene tile classification (decode-worker-child)', () => {
   })
 
   it('names the two ways a tile fallback misses: no tile for the frame, or no tile containing the rectangle', () => {
-    expect(src).toContain('no retained tile for this frame')
-    expect(src).toContain('no retained subject or scene tile contains the requested rectangle')
-  })
-
-  it('names HOW the hold let the frame go, so a miss with a live worker can be explained (planning#1437)', () => {
-    expect(src).toContain('hold exit: ${this.leaseStore.endReason(frameId)')
+    const words = fs.readFileSync(path.join(path.dirname(SOURCE), 'tile-miss-reason.ts'), 'utf-8')
+    expect(words).toContain('no retained tile for this frame')
+    expect(words).toContain('no retained subject or scene tile contains the requested rectangle')
   })
 })

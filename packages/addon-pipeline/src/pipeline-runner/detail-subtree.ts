@@ -737,7 +737,10 @@ export async function runDetailSubtree(
     // took the lease's frames with it, so every later ask for this handle is
     // the same miss (planning#1437). A worker still `live`, or facts nobody
     // reported, stay a bare null.
-    if (nativeMiss?.miss === 'handle-expired' || isLeaseWorkerGone(nativeMiss?.lease)) {
+    if (
+      nativeMiss !== null &&
+      (nativeMiss.miss === 'handle-expired' || isLeaseWorkerGone(nativeMiss.lease))
+    ) {
       return { refusal: 'handle-expired', handleAgeMs: nativeMiss.handleAgeMs }
     }
     return null
