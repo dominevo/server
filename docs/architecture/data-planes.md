@@ -1268,3 +1268,11 @@ excludes a node after two distinct cameras fail (2/4/8/16/20 min, capped) and
 emits `node-decode-failed` once per episode. The exclusion lives in
 `detectionEligibleNodes`, so every placement path respects it; the only runner
 is never excluded (cameras stay, the event says so). There is no software fallback.
+
+The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):
+an orchestrator restart keeps the step and sends no second notice; a runner-ready
+keeps the step and clears only the excluded-until time; a new journal epoch (the
+runner restarted) or a first frame ends it. `pipelineOrchestrator.getNodePlacementHealth`
+lists every node with an open issue (`decode-failed`, `no-eligible-device`):
+`[]` is all healthy, `null` is a failed read. The admin home and Nodes page show
+it as a badge on the node.
