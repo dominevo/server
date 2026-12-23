@@ -14,8 +14,15 @@ export const AI_ASSIST_FEATURE = 'ai.assist'
 export const AiAssistReachSchema = z.enum(['hub-local', 'hub-cloud'])
 export type AiAssistReach = z.infer<typeof AiAssistReachSchema>
 
-/** A BCP 47 style tag: a primary subtag and optional script, region or variant subtags. */
-export const AiAssistLanguageSchema = z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
+/**
+ * A BCP 47 style tag: a primary subtag and optional script, region or variant subtags. 35
+ * characters is the longest tag the standard asks an implementation to hold; without the cap the
+ * subtags repeat without end and a tag becomes a place to put text.
+ */
+export const AiAssistLanguageSchema = z
+  .string()
+  .max(35)
+  .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
 export type AiAssistLanguage = z.infer<typeof AiAssistLanguageSchema>
 
 export const AiAssistLimitsSchema = z.object({
@@ -111,7 +118,8 @@ const FAILURE_MEMBERS = [
   z.object({ status: z.literal('consent-needed'), reach: AiAssistReachSchema }),
   z.object({
     status: z.literal('unavailable'),
-    reason: z.enum(['hub-not-configured', 'language-not-supported']),
+    /** `hub-not-permitted`: the caller is not a person who holds the feature (a token, a device). */
+    reason: z.enum(['hub-not-configured', 'language-not-supported', 'hub-not-permitted']),
   }),
 ] as const
 
@@ -277,6 +285,7 @@ export const aiAssistCapability = {
       kind: 'query',
       auth: 'admin',
     }),
+    /** Replace the policy: the profile people are served with, the online-service switch, the bounds. */
     setPolicy: method(AiAssistPolicySchema.strict(), z.void(), { kind: 'mutation', auth: 'admin' }),
     /** Calls and tokens per person, day and app. */
     getPeopleUsage: method(

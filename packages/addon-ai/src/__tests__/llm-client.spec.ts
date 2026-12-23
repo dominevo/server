@@ -428,3 +428,27 @@ describe('LlmClient — the wires that used to say streamed: false', () => {
     }
   })
 })
+
+describe('LlmClient redirects', () => {
+  /** A fetch that records the `redirect` mode it was called with. */
+  function redirectModes(): { fetchImpl: typeof fetch; modes: Array<RequestInit['redirect']> } {
+    const modes: Array<RequestInit['redirect']> = []
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      modes.push(init?.redirect)
+      return new Response(JSON.stringify(CHAT_OK), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    return { fetchImpl, modes }
+  }
+
+  it('a call marked noRedirect refuses to follow one; any other call is left as it was', async () => {
+    const { fetchImpl, modes } = redirectModes()
+    const client = createLlmClient({ fetchImpl })
+    const base = { profile: makeProfile(), prompt: 'hi', signal: neverAborts() }
+    expect((await client.generate({ ...base, noRedirect: true }, 5_000)).ok).toBe(true)
+    expect((await client.generate(base, 5_000)).ok).toBe(true)
+    expect(modes).toEqual(['error', undefined])
+  })
+})

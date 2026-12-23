@@ -73,3 +73,28 @@ describe('a refused ai-assist input never repeats a value', () => {
     expect(said).toContain(SENTINEL)
   })
 })
+
+describe('ai-assist: a language tag is a tag, not a place for text', () => {
+  const TAG_35 = 'de-abcdefgh-abcdefgh-abcdefgh-abcde'
+
+  it('accepts the longest tag there is and refuses a longer one, on every field that takes a tag', () => {
+    expect(TAG_35).toHaveLength(35)
+    expect(
+      AiAssistGenerateInputSchema.safeParse({ ...GENERATE, languages: [TAG_35] }).success,
+    ).toBe(true)
+    expect(
+      AiAssistTranslateInputSchema.safeParse({ ...TRANSLATE, from: TAG_35, to: 'zh-Hant-TW' })
+        .success,
+    ).toBe(true)
+    const long = `${TAG_35}f`
+    expect(AiAssistGenerateInputSchema.safeParse({ ...GENERATE, languages: [long] }).success).toBe(
+      false,
+    )
+    expect(AiAssistTranslateInputSchema.safeParse({ ...TRANSLATE, from: long }).success).toBe(false)
+    expect(AiAssistTranslateInputSchema.safeParse({ ...TRANSLATE, to: long }).success).toBe(false)
+    const chain = `en-${Array.from({ length: 5000 }, () => 'ignoreit').join('-')}`
+    expect(AiAssistGenerateInputSchema.safeParse({ ...GENERATE, languages: [chain] }).success).toBe(
+      false,
+    )
+  })
+})

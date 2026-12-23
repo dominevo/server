@@ -7,7 +7,8 @@
  * no record written here holds a prompt, an instruction, an answer or a vendor's message: ids,
  * codes and counts only.
  *
- * A gate that refuses has sent nothing to the model and writes no usage row.
+ * A gate that refuses has sent nothing to the model, writes no usage row and costs the person
+ * nothing. A call that was DISPATCHED is paid for however it ends: the text left the hub.
  */
 import { randomUUID } from 'node:crypto'
 import {
@@ -22,13 +23,15 @@ import {
   type LlmErrorCode,
   type LlmGenerateResult,
   type LlmProfile,
+  toJsonSchema,
   validateAgainstAiSchema,
 } from '@dominevo/types'
 import { AI_ASSIST_CONSUMER, type PeopleOps } from '../provider.js'
-import { CancelRegistry } from '../runtime/cancel-registry.js'
 import type { UsageRecorder } from '../usage/usage-port.js'
 import { type AssistBounds, estimateTokens, isBoundRefusal } from './bounds.js'
+import { EarlyCancels } from './early-cancels.js'
 import { firstUnsupportedLanguage } from './languages.js'
+import { mayUse } from './may-use.js'
 import {
   type AssistPrompt,
   buildGeneratePrompt,
@@ -87,6 +90,10 @@ interface Parsed<T> {
   readonly reason: RepairReason | null
 }
 
+function charsOf(texts: readonly string[]): number {
+  return texts.reduce((sum, text) => sum + text.length, 0)
+}
+
 function cancelKey(userId: string, requestId: string): string {
   return `${userId}:${requestId}`
 }
@@ -134,14 +141,14 @@ function parseTranslations(text: string, count: number): Parsed<readonly string[
 export class AssistRunner {
   private readonly live = new Map<string, LiveRun>()
   /** A cancel that arrived before its run registered: the run stops when it would start. */
-  private readonly early: CancelRegistry
+  private readonly early: EarlyCancels
   private readonly now: () => number
   private readonly mintId: () => string
 
   constructor(private readonly deps: AssistRunDeps) {
     this.now = deps.now ?? Date.now
     this.mintId = deps.mintId ?? randomUUID
-    this.early = new CancelRegistry(this.now)
+    this.early = new EarlyCancels(this.now)
   }
 
   async generate(
@@ -154,7 +161,12 @@ export class AssistRunner {
       acceptedReach: input.acceptedReach,
       appId: input.appId,
       languages: input.languages,
-      inputChars: input.prompt.length + (input.instructions?.length ?? 0),
+      // Everything of the caller's that is sent: the schema and the tags travel in the frame.
+      inputChars:
+        input.prompt.length +
+        (input.instructions?.length ?? 0) +
+        charsOf(input.languages) +
+        (input.schema !== undefined ? JSON.stringify(toJsonSchema(input.schema)).length : 0),
       batch: null,
       requestedOutputChars: input.maxOutputChars ?? null,
     }
@@ -194,7 +206,7 @@ export class AssistRunner {
   async translate(
     input: AiAssistTranslateInput & { readonly caller: CapCaller },
   ): Promise<AiAssistTranslateResult> {
-    const textChars = input.texts.reduce((sum, text) => sum + text.length, 0)
+    const textChars = charsOf(input.texts)
     const frame: RunFrame = {
       verb: 'translate',
       caller: input.caller,
@@ -202,7 +214,7 @@ export class AssistRunner {
       acceptedReach: input.acceptedReach,
       appId: input.appId,
       languages: [input.from, input.to],
-      inputChars: textChars + (input.context?.length ?? 0),
+      inputChars: textChars + (input.context?.length ?? 0) + input.from.length + input.to.length,
       batch: input.texts.length,
       requestedOutputChars: null,
     }
@@ -214,22 +226,27 @@ export class AssistRunner {
         ...(input.context !== undefined ? { context: input.context } : {}),
         nonce: this.mintId(),
       })
-      // A translation may be longer than its source; the bound is on the input, which the policy caps.
-      const maxTokens = Math.max(512, textChars * 2)
+      // A translation may be longer than its source, and never longer than any other answer.
+      const maxTokens = Math.min(Math.max(512, textChars * 2), served.limits.maxOutputChars)
       const value = await this.structured(run, served.profile, prompt, maxTokens, (text) =>
         parseTranslations(text, input.texts.length),
       )
       if ('status' in value) return value
+      if (charsOf(value.value) > served.limits.maxOutputChars) {
+        return { status: 'too-long', limits: served.limits }
+      }
       return { status: 'done', reach: served.reach, texts: [...value.value], engine: 'model' }
     })
   }
 
   /** Stop the caller's OWN run. Never throws; an id that names nothing of theirs does nothing. */
   async cancel(input: { readonly requestId: string; readonly caller: CapCaller }): Promise<void> {
+    // A token holds its user's id: it must not stop, or pre-empt, that person's run.
+    if (!mayUse(input.caller)) return
     const key = cancelKey(input.caller.userId, input.requestId)
     const run = this.live.get(key)
     if (run === undefined) {
-      this.early.cancel(key)
+      this.early.note(input.caller.userId, input.requestId)
       return
     }
     run.cancelled = true
@@ -249,6 +266,10 @@ export class AssistRunner {
     execute: (served: ServedOk, run: LiveRun) => Promise<TResult | AiAssistFailure>,
   ): Promise<TResult | AiAssistFailure> {
     const userId = frame.caller.userId
+    // The router also admits a token scoped to this capability; the feature is a person's.
+    if (!mayUse(frame.caller)) {
+      return this.refused(frame, { status: 'unavailable', reason: 'hub-not-permitted' }, {})
+    }
     let served: Served
     try {
       served = await resolveServed(this.deps)
@@ -295,7 +316,7 @@ export class AssistRunner {
     }
 
     const run: LiveRun = {
-      cancelled: this.early.takeTombstone(key),
+      cancelled: this.early.take(userId, frame.requestId),
       engineId: null,
       calls: 0,
       inputTokens: 0,
@@ -398,6 +419,8 @@ export class AssistRunner {
     const engineId = this.mintId()
     run.engineId = engineId
     run.calls += 1
+    // What a dispatched call weighs when nobody reports its tokens: a failure, a timeout, a cancel.
+    const sentTokens = estimateTokens(prompt.system.length + prompt.prompt.length)
     let result: LlmGenerateResult
     try {
       result = await this.deps.people.run({
@@ -408,10 +431,14 @@ export class AssistRunner {
         maxTokens,
         requestId: engineId,
       })
+    } catch (err) {
+      run.inputTokens += sentTokens
+      throw err
     } finally {
       run.engineId = null
     }
     if (!result.ok) {
+      run.inputTokens += sentTokens
       run.lastErrorCode = result.code
       if (run.cancelled) return { ok: false, failure: { status: 'cancelled' } }
       if (result.code === 'refusal') {
@@ -425,10 +452,7 @@ export class AssistRunner {
     }
     const reported = result.usage.inputTokens + result.usage.outputTokens
     // A service that reports no tokens is not free: charge what the text weighs.
-    run.inputTokens +=
-      reported > 0
-        ? result.usage.inputTokens
-        : estimateTokens(prompt.system.length + prompt.prompt.length)
+    run.inputTokens += reported > 0 ? result.usage.inputTokens : sentTokens
     run.outputTokens +=
       reported > 0 ? result.usage.outputTokens : estimateTokens(result.text.length)
     if (result.text.trim().length === 0) {

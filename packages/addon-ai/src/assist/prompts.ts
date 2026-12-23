@@ -1,8 +1,11 @@
 /**
  * The frames a person's run is sent in (planning#1520).
  *
- * The SYSTEM text is written here and nowhere else: it replaces the profile's system prompt, and
- * nothing a caller sends reaches it except the language tags (pattern-bounded) and numbers. The
+ * The SYSTEM text is written here and nowhere else: it replaces the profile's system prompt. Two
+ * things a caller sends do reach it: the language tags (a tag shape, 35 characters at most) and,
+ * for a structured answer, the app's schema as JSON, property names and enum values included.
+ * Both are the app's words, both are counted against the input bound by the runner, and an enum
+ * value can read like an instruction: the schema is no safer than the instructions block. The
  * app's instructions and the person's text travel in the USER turn, inside blocks closed by a
  * marker minted for the call, so text cannot close its own block and speak as the hub. This
  * lowers the odds of an injected instruction being followed; what BOUNDS the damage is elsewhere:

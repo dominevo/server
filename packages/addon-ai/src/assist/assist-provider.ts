@@ -5,13 +5,13 @@
  * not name cannot travel from a caller to the model, a record or a log line through here.
  */
 import {
-  AI_ASSIST_FEATURE,
   type AiAssistAvailability,
   type CapCaller,
   type IAiAssistProvider,
   type IScopedLogger,
 } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
+import { mayUse } from './may-use.js'
 import type { AssistPolicyAccess } from './policy-store.js'
 import type { AssistRunner } from './run.js'
 import { resolveServed, type ServedDeps, verdictOf } from './served.js'
@@ -21,12 +21,6 @@ export interface AssistProviderDeps extends Omit<ServedDeps, 'policy'> {
   readonly runner: AssistRunner
   readonly usage: PeopleUsageReader
   readonly logger: IScopedLogger
-}
-
-/** An administrator, or a person who holds the feature. A token and a device hold neither. */
-function mayUse(caller: CapCaller): boolean {
-  if (caller.deviceBinding !== undefined) return false
-  return caller.isAdmin || caller.features?.includes(AI_ASSIST_FEATURE) === true
 }
 
 export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvider {

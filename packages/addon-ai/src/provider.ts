@@ -219,9 +219,9 @@ export interface PeopleRunRequest {
 
 /**
  * The path a person's text takes to a model. Apart from `generate` on purpose: one profile and
- * one attempt (no default chain, no guardrail fallback to another profile, no retry), tools off
- * whatever the profile says, and no usage row or log line of its own: the caller accounts for
- * the run, and nothing here sees more than ids.
+ * one attempt (no default chain, no guardrail fallback to another profile, no retry), no HTTP
+ * redirect followed, and no usage row or log line of its own: the caller accounts for the run,
+ * and nothing here sees more than ids. The engine's generate path has no tool calling at all.
  */
 export interface PeopleOps {
   readonly run: (request: PeopleRunRequest) => Promise<LlmGenerateResult>
@@ -290,6 +290,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     profile: LlmProfile,
     input: LlmGenerateBaseInput,
     images: readonly LlmImage[] | undefined,
+    noRedirect = false,
   ): Promise<LlmGenerateResult> {
     if (input.requestId !== undefined && earlyCancels.takeTombstone(input.requestId)) {
       return { ok: false, code: 'timeout', message: 'the call was cancelled' }
@@ -379,6 +380,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
             ? { reasoningEffort: input.reasoningEffort }
             : {}),
           retry: resolveRetryPolicy(input.consumer, profile.retry, input.retry),
+          ...(noRedirect ? { noRedirect: true } : {}),
           signal: controller.signal,
         },
         timeoutMs,
@@ -877,7 +879,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
   const people: PeopleOps = {
     run: (request) =>
       runOn(
-        { ...request.profile, toolsEnabled: false },
+        request.profile,
         {
           consumer: AI_ASSIST_CONSUMER,
           system: request.system,
@@ -888,6 +890,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           requestId: request.requestId,
         },
         undefined,
+        true,
       ),
     cancel: (requestId) => provider.cancel({ requestId }),
   }

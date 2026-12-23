@@ -103,6 +103,11 @@ export interface LlmCallRequest {
   readonly topK?: number
   readonly reasoningEffort?: NonNullable<LlmProfile['reasoningEffort']>
   readonly retry?: LlmRetryPolicy
+  /**
+   * Refuse to follow an HTTP redirect. Set for a person's text: the address was judged local, and
+   * a 3xx from it would carry the body to a host nobody judged.
+   */
+  readonly noRedirect?: boolean
   /** Mandatory. See property 2 in the header. */
   readonly signal: AbortSignal
 }
@@ -437,7 +442,13 @@ function boundedSignal(signal: AbortSignal, timeoutMs: number): AbortSignal {
 }
 
 export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
-  const modelFor = (profile: LlmProfile): LanguageModel | null => languageModelFor(profile, deps)
+  const baseFetch = deps.fetchImpl ?? fetch
+  const noRedirectDeps: LlmClientDeps = {
+    ...deps,
+    fetchImpl: (input, init) => baseFetch(input, { ...init, redirect: 'error' }),
+  }
+  const modelFor = (profile: LlmProfile, noRedirect = false): LanguageModel | null =>
+    languageModelFor(profile, noRedirect ? noRedirectDeps : deps)
 
   return {
     supports: (kind) => SUPPORTED_KINDS.has(kind),
@@ -451,7 +462,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           message: `no client wire for kind ${request.profile.kind}`,
         }
       }
-      const model = modelFor(request.profile)
+      const model = modelFor(request.profile, request.noRedirect === true)
       if (model === null) {
         return {
           ok: false,
