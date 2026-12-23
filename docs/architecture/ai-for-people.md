@@ -81,6 +81,8 @@ by the card's own Save / Discard. "None" is a stored choice: apps are then not
 served. The sentence under the picker is the verdict of `getPolicy` in words:
 the text stays on the operator's machines, goes to an online service, or why
 nobody is served (the profile is gone, switched off, or online and not allowed).
+For an online profile the sentence sits under the switch and says in both
+positions what ON does: the text leaves the home for an online service.
 
 The page never classifies a profile itself. Whether a profile is an online
 service is the hub's verdict on the profile it stored, so:
@@ -91,6 +93,18 @@ service is the hub's verdict on the profile it stored, so:
 - a Save that changes the profile writes `allowCloud: false`. Allowing one
   online service is not allowing the next, so an online profile takes two saves:
   the choice, then the switch;
+- the permission exists only next to the switch. The hub keeps ONE `allowCloud`
+  for the policy, not one per profile or per address: with it stored, a local
+  profile whose provider is later pointed at an online address is served at
+  once, and so is an online profile moved to another online address. So the
+  page writes `allowCloud: false` whenever the stored choice is not `hub-cloud`
+  (local, gone, or None): a permission left over shows a line and a pending
+  Save that withdraws it. This holds for edits made through this page; a
+  policy written by another client is not covered;
+- the verdict is computed per read and announces nothing, so the page reads
+  the policy again whenever the profile list or the provider list it shows
+  changes (a profile edited, switched off or deleted, a provider's address
+  changed), whoever changed it;
 - `setPolicy` replaces the whole policy, so a Save sends the bounds exactly as
   `getPolicy` returned them. The page has no fields for them;
 - the picker is drawn only from a read that answered. A pending read is a

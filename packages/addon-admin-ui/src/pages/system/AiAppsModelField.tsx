@@ -19,20 +19,23 @@ import {
   useCapabilityPresence,
   useSystem,
 } from '@dominevo/ui-library'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   APPS_POLICY_KEY,
   appsModelLine,
+  consentWithdrawnOnSave,
   draftAllowCloud,
   draftProfileId,
   nextAppsPolicy,
   onlineSwitchShown,
+  verdictInputsKey,
 } from './ai-apps-model.helpers'
 import type { AppsModelDraft, AppsModelTone } from './ai-apps-model.helpers'
 import { profileModel } from './ai-page.helpers'
+import { useProviders } from './ai-provider-queries'
 
 const AI_ASSIST_CAPABILITY = 'ai-assist'
 const FIELD_ID = 'ai-apps-model'
@@ -63,9 +66,32 @@ export interface AppsModelState {
   readonly discard: () => void
 }
 
-/** The policy read, the draft over it and its save, for the card that owns the save bar. */
-export function useAppsModel(): AppsModelState {
+/**
+ * Reads the policy again when what its verdict was computed from changes. The hub computes the
+ * verdict per read and announces nothing, and the profiles and providers are edited by other
+ * parts of the page (and by anyone else): each of their lists is watched, whoever changed it.
+ * The first answer of a list is not a change.
+ */
+function useVerdictFollows(inputsKey: string | undefined): void {
+  const queryClient = useQueryClient()
+  const seen = useRef(inputsKey)
+  useEffect(() => {
+    const previous = seen.current
+    seen.current = inputsKey
+    if (previous === undefined || inputsKey === undefined || previous === inputsKey) return
+    void queryClient.invalidateQueries({ queryKey: APPS_POLICY_KEY })
+  }, [inputsKey, queryClient])
+}
+
+/**
+ * The policy read, the draft over it and its save, for the card that owns the save bar.
+ * `profiles` is the profile list as read (`undefined` while it has not answered).
+ */
+export function useAppsModel(profiles: readonly LinkableInstance[] | undefined): AppsModelState {
   const system = useSystem()
+  useVerdictFollows(verdictInputsKey(profiles?.map((p) => [p.id, p.enabled, p.kind, p.formValues])))
+  // A profile's address is its provider's: the same list the Providers tab edits.
+  useVerdictFollows(verdictInputsKey(useProviders().data))
   const presence = useCapabilityPresence(AI_ASSIST_CAPABILITY)
   const policyQuery = useQuery({
     queryKey: APPS_POLICY_KEY,
@@ -172,7 +198,6 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
           })),
         ]}
       />
-      <p className={`mt-1 text-xs ${TONE_CLASS[line.tone]}`}>{t(line.key, line.fallback)}</p>
       {onlineSwitchShown(read.view, draft) && (
         <Switch
           className="mt-2"
@@ -181,6 +206,15 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
           checked={draftAllowCloud(read.view, draft)}
           onCheckedChange={(checked) => apps.setDraft({ allowCloud: checked })}
         />
+      )}
+      <p className={`mt-1 text-xs ${TONE_CLASS[line.tone]}`}>{t(line.key, line.fallback)}</p>
+      {consentWithdrawnOnSave(read.view, draft) && (
+        <p className="mt-1 text-xs text-foreground-muted">
+          {t(
+            'ai.appsConsentWithdrawn',
+            'The permission for an online service no longer applies: Save withdraws it.',
+          )}
+        </p>
       )}
       {apps.error != null && <p className="mt-1 text-xs text-danger">{String(apps.error)}</p>}
     </div>

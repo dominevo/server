@@ -11,7 +11,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { parseCapFile } from '../lib/parse-cap.js'
+import { parseAllCaps, parseCapFile } from '../lib/parse-cap.js'
 
 const CAP = `
 import { z } from 'zod'
@@ -172,5 +172,82 @@ describe('parseCapFile — internal at cap level vs method level', () => {
     const info = parseCapFile(dir, 'probe.cap.ts')
     expect(info?.internal).toBe(true)
     expect(info?.methods.map((m) => m.internal)).toEqual([false])
+  })
+})
+
+/**
+ * `kind` is read TEXTUALLY from the options literal. A method whose options are a shared constant
+ * or hide `kind` behind a spread used to be generated as a query without a word: a run that costs
+ * tokens became a GET that clients cache and retry (`aiAssist.generate`, planning#1520).
+ */
+function capWithOptions(options: string): string {
+  return `
+import { z } from 'zod'
+import { method, type CapabilityDefinition } from '../capability.js'
+
+const RUN = { kind: 'mutation', auth: 'protected' } as const
+
+export const probeCapability = {
+  name: 'probe-thing',
+  scope: 'system',
+  methods: {
+    run: method(z.object({ text: z.string() }), z.string(), ${options}),
+  },
+} as const satisfies CapabilityDefinition
+`
+}
+
+describe('parseCapFile — a kind it cannot read is refused, by name', () => {
+  let dir = ''
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parse-cap-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  function parse(options: string): ReturnType<typeof parseCapFile> {
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), capWithOptions(options))
+    return parseCapFile(dir, 'probe.cap.ts')
+  }
+
+  it('refuses options that are a bare identifier', () => {
+    expect(() => parse('RUN')).toThrow(/probe-thing\.run\b.*kind/s)
+  })
+
+  it('refuses options whose kind is hidden behind a spread', () => {
+    expect(() => parse('{ ...RUN }')).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse("{ ...RUN, auth: 'admin' }")).toThrow(/probe-thing\.run\b.*kind/s)
+  })
+
+  it('does not take a kind nested inside an option for the method kind', () => {
+    expect(() => parse("{ ...RUN, access: { kind: 'query' } }")).toThrow(/probe-thing\.run\b/)
+  })
+
+  it('reads an inline kind next to a spread', () => {
+    expect(parse("{ kind: 'mutation', ...RUN }")?.methods[0]?.kind).toBe('mutation')
+    expect(parse("{ ...RUN, kind: 'subscription' }")?.methods[0]?.kind).toBe('subscription')
+  })
+
+  it('keeps the query default for a literal with no spread and for no options at all', () => {
+    expect(parse("{ auth: 'admin' }")?.methods[0]?.kind).toBe('query')
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), capWithOptions('X').replace(', X),', '),'))
+    expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind).toBe('query')
+  })
+})
+
+describe('the real capability files', () => {
+  const capsDir = path.resolve(__dirname, '../../packages/types/src/capabilities')
+
+  it('every cap parses: no method hides its kind', () => {
+    expect(parseAllCaps(capsDir).length).toBeGreaterThan(100)
+  })
+
+  it('ai-assist generate and translate are mutations (a run is never a cacheable GET)', () => {
+    const info = parseCapFile(capsDir, 'ai-assist.cap.ts')
+    const kinds = Object.fromEntries((info?.methods ?? []).map((m) => [m.name, m.kind]))
+    expect(kinds).toMatchObject({ generate: 'mutation', translate: 'mutation' })
   })
 })

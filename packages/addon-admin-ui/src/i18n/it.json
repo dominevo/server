@@ -2520,11 +2520,12 @@
     "appsProfileMissing": "Questo profilo non esiste più: le app non sono servite.",
     "appsProfileDisabled": "Questo profilo è spento: le app non sono servite finché non viene acceso.",
     "appsTextLocal": "Il testo delle persone resta sulle tue macchine.",
-    "appsTextOnline": "Il testo delle persone va a un servizio online.",
-    "appsOnlineNotAllowed": "Questo profilo è un servizio online: le app non sono servite finché non lo consenti.",
+    "appsTextOnline": "Acceso: il testo delle persone esce da casa tua e va a un servizio online.",
+    "appsOnlineNotAllowed": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso un servizio online.",
     "appsAllowOnline": "Consenti un servizio online",
     "appsPresenceUnknown": "Impossibile verificare se questo hub serve le app. Ricarica la pagina per riprovare.",
-    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare."
+    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare.",
+    "appsConsentWithdrawn": "Il permesso per un servizio online non vale più: Salva lo ritira."
   },
   "logging": {
     "levels": {

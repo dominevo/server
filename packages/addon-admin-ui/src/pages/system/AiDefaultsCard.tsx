@@ -38,7 +38,8 @@ import {
 export function AiDefaultsCard() {
   const { t } = useTranslation()
   const system = useSystem()
-  const profiles = useInstancesOfCap({ functionCap: 'llm' }).data ?? []
+  const profilesRead = useInstancesOfCap({ functionCap: 'llm' }).data
+  const profiles = profilesRead ?? []
   const defaultsQuery = useQuery({
     queryKey: DEFAULTS_KEY,
     queryFn: (): Promise<readonly LlmDefault[]> => system.trpcClient.llm.getDefaults.query({}),
@@ -52,7 +53,7 @@ export function AiDefaultsCard() {
   })
   // The picks are held until Save (planning#675): purpose -> profile id, '' for None.
   const [draft, setDraft] = useState<Readonly<Partial<Record<'text' | 'vision', string>>>>({})
-  const apps = useAppsModel()
+  const apps = useAppsModel(profilesRead)
 
   const servedFor = (purpose: 'text' | 'vision'): string => {
     const match = (defaultsQuery.data ?? []).find(

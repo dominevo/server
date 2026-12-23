@@ -2445,11 +2445,12 @@
     "appsProfileMissing": "This profile no longer exists: apps are not served.",
     "appsProfileDisabled": "This profile is switched off: apps are not served until it is on.",
     "appsTextLocal": "People's text stays on your machines.",
-    "appsTextOnline": "People's text goes to an online service.",
-    "appsOnlineNotAllowed": "This profile is an online service: apps are not served until you allow it.",
+    "appsTextOnline": "On: people's text leaves your home and goes to an online service.",
+    "appsOnlineNotAllowed": "Off: apps are not served. Turn it on and people's text leaves your home for an online service.",
     "appsAllowOnline": "Allow an online service",
     "appsPresenceUnknown": "Could not check whether this hub serves apps. Reload the page to try again.",
-    "appsReadFailed": "Could not read the model for apps, so it cannot be changed here. Reload the page to try again."
+    "appsReadFailed": "Could not read the model for apps, so it cannot be changed here. Reload the page to try again.",
+    "appsConsentWithdrawn": "The permission for an online service no longer applies: Save withdraws it."
   },
   "logging": {
     "levels": {

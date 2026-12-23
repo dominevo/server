@@ -6,7 +6,12 @@
  * called online, and a new profile never inherits the permission; a read that failed or has not
  * answered never draws the picker (so it can never look like "None") and never saves.
  */
-import type { AiAssistPolicy, AiAssistPolicyView, AiAssistVerdict } from '@dominevo/types'
+import type {
+  AiAssistPolicy,
+  AiAssistPolicyView,
+  AiAssistVerdict,
+  LlmProvider,
+} from '@dominevo/types'
 import { selectOption, selectOptionValues, waitForSelectRows } from '@dominevo/ui-library/testing'
 import type { LinkableInstance } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -46,9 +51,12 @@ function view(
 let mockPresence: Presence = 'present'
 let mockLlmPresence: Presence = 'present'
 let mockProfiles: LinkableInstance[] = []
-const mockGetPolicy = vi.fn((): Promise<AiAssistPolicyView> => Promise.resolve(view(null, NO_PROFILE)))
+const mockGetPolicy = vi.fn(
+  (): Promise<AiAssistPolicyView> => Promise.resolve(view(null, NO_PROFILE)),
+)
 const mockSetPolicy = vi.fn((_p: AiAssistPolicy): Promise<void> => Promise.resolve())
 const mockSetDefault = vi.fn((): Promise<void> => Promise.resolve())
+const mockListProviders = vi.fn((): Promise<readonly LlmProvider[]> => Promise.resolve([]))
 
 interface ErrorBoxProps {
   readonly message: ReactNode
@@ -70,6 +78,7 @@ vi.mock('@dominevo/ui-library', async () => {
         llm: {
           getDefaults: { query: vi.fn(() => Promise.resolve([])) },
           setDefault: { mutate: mockSetDefault },
+          listProviders: { query: mockListProviders },
         },
         aiAssist: {
           getPolicy: { query: mockGetPolicy },
@@ -78,7 +87,8 @@ vi.mock('@dominevo/ui-library', async () => {
       },
     }),
     ErrorBox: ({ message }: ErrorBoxProps) => <div role="alert">{message}</div>,
-    useCapabilityPresence: (name: string) => (name === 'ai-assist' ? mockPresence : mockLlmPresence),
+    useCapabilityPresence: (name: string) =>
+      name === 'ai-assist' ? mockPresence : mockLlmPresence,
     useInstancesOfCap: () => ({ data: mockProfiles, isLoading: false, isError: false }),
   }
 })
@@ -101,13 +111,44 @@ function profile(id: string, name: string, enabled = true): LinkableInstance {
   } satisfies LinkableInstance
 }
 
-function renderCard(): void {
+interface RenderedCard {
+  readonly client: QueryClient
+  /** Draws the card again, as a parent would after the profile list changed. */
+  readonly redraw: () => void
+}
+
+function renderCard(): RenderedCard {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  // A new element each time: the same one would be skipped as unchanged.
+  const tree = (): ReactNode => (
     <QueryClientProvider client={client}>
       <AiDefaultsCard />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const { rerender } = render(tree())
+  return { client, redraw: () => rerender(tree()) }
+}
+
+function provider(baseUrl: string): LlmProvider {
+  return {
+    id: 'prov-1',
+    addonId: 'ai',
+    providerType: 'openai-compatible',
+    name: 'Server',
+    providerConfig: { baseUrl },
+    hasKey: false,
+  }
+}
+
+const TEXT_OFF =
+  "Off: apps are not served. Turn it on and people's text leaves your home for an online service."
+const TEXT_ON = "On: people's text leaves your home and goes to an online service."
+const CONSENT_WITHDRAWN =
+  'The permission for an online service no longer applies: Save withdraws it.'
+
+/** Whether `later` comes after `earlier` in the document. */
+function isBelow(earlier: Element, later: Element): boolean {
+  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 }
 
 const PICKER = 'Model for apps'
@@ -120,6 +161,7 @@ beforeEach(() => {
   mockProfiles = [profile('p-local', 'Local model'), profile('p-cloud', 'Cloud model')]
   mockGetPolicy.mockImplementation(() => Promise.resolve(view(null, NO_PROFILE)))
   mockSetPolicy.mockImplementation(() => Promise.resolve())
+  mockListProviders.mockImplementation(() => Promise.resolve([]))
 })
 
 describe('Model for apps — what is shown', () => {
@@ -144,11 +186,8 @@ describe('Model for apps — what is shown', () => {
     renderCard()
     const toggle = await screen.findByRole('switch', { name: SWITCH })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(
-      screen.getByText(
-        'This profile is an online service: apps are not served until you allow it.',
-      ),
-    ).toBeTruthy()
+    // Under the switch, and already saying what turning it on does.
+    expect(isBelow(toggle, screen.getByText(TEXT_OFF))).toBe(true)
     expect(screen.queryByText(/cloud-not-allowed/)).toBeNull()
   })
 
@@ -157,14 +196,18 @@ describe('Model for apps — what is shown', () => {
     renderCard()
     const toggle = await screen.findByRole('switch', { name: SWITCH })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByText("People's text goes to an online service.")).toBeTruthy()
+    expect(isBelow(toggle, screen.getByText(TEXT_ON))).toBe(true)
   })
 
   it('says a switched-off profile serves nobody', async () => {
     mockProfiles = [profile('p-local', 'Local model', false)]
     mockGetPolicy.mockImplementation(() =>
       Promise.resolve(
-        view('p-local', { reach: 'hub-local', servedToPeople: false, blockedBy: 'profile-disabled' }),
+        view('p-local', {
+          reach: 'hub-local',
+          servedToPeople: false,
+          blockedBy: 'profile-disabled',
+        }),
       ),
     )
     renderCard()
@@ -344,9 +387,22 @@ describe('nextAppsPolicy', () => {
     expect(nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), { allowCloud: true })).toBeNull()
   })
 
-  it('leaves a stored permission alone when the same profile is not online', () => {
-    // The switch is not drawn for it, so nothing the operator did can have changed it.
-    expect(nextAppsPolicy(view('p-local', LOCAL, true), { profileId: 'p-local' })).toBeNull()
+  it('withdraws a stored permission whenever the saved profile is not an online service', () => {
+    // A permission left behind would serve the profile the day its address is pointed online.
+    const withdrawn = { ...READ_LIMITS, allowCloud: false }
+    expect(nextAppsPolicy(view('p-local', LOCAL, true), {})).toEqual({
+      ...withdrawn,
+      profileId: 'p-local',
+    })
+    expect(nextAppsPolicy(view('p-gone', NO_PROFILE, true), {})).toEqual({
+      ...withdrawn,
+      profileId: 'p-gone',
+    })
+    expect(nextAppsPolicy(view(null, NO_PROFILE, true), {})).toEqual({
+      ...withdrawn,
+      profileId: null,
+    })
+    expect(nextAppsPolicy(view('p-local', LOCAL, false), {})).toBeNull()
   })
 
   it('ignores a switch draft once the profile changed', () => {
@@ -355,5 +411,106 @@ describe('nextAppsPolicy', () => {
       allowCloud: true,
     })
     expect(next).toEqual({ ...READ_LIMITS, profileId: 'p-other', allowCloud: false })
+  })
+})
+
+describe('Model for apps — a permission never outlives the online profile it was given to', () => {
+  it('offers a Save that withdraws the permission of a profile that is no longer online', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL, true)))
+    renderCard()
+    expect(await screen.findByText(CONSENT_WITHDRAWN)).toBeTruthy()
+    expect(mockSetPolicy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mockSetPolicy).toHaveBeenCalledWith({
+        ...READ_LIMITS,
+        profileId: 'p-local',
+        allowCloud: false,
+      }),
+    )
+  })
+
+  it('says nothing about a permission when none is stored', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
+    renderCard()
+    await screen.findByText("People's text stays on your machines.")
+    expect(screen.queryByText(CONSENT_WITHDRAWN)).toBeNull()
+  })
+})
+
+describe('Model for apps — the verdict follows what it was computed from', () => {
+  it('reads the policy again when a profile is switched off elsewhere on the page', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
+    const card = renderCard()
+    await screen.findByText("People's text stays on your machines.")
+    expect(mockGetPolicy).toHaveBeenCalledTimes(1)
+
+    mockProfiles = [profile('p-local', 'Local model', false), profile('p-cloud', 'Cloud model')]
+    mockGetPolicy.mockImplementation(() =>
+      Promise.resolve(
+        view('p-local', {
+          reach: 'hub-local',
+          servedToPeople: false,
+          blockedBy: 'profile-disabled',
+        }),
+      ),
+    )
+    card.redraw()
+    expect(
+      await screen.findByText('This profile is switched off: apps are not served until it is on.'),
+    ).toBeTruthy()
+    expect(mockGetPolicy).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the policy again when a profile is edited or deleted', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
+    const card = renderCard()
+    await screen.findByText("People's text stays on your machines.")
+
+    mockProfiles = [
+      { ...profile('p-local', 'Local model'), formValues: { model: 'another-model' } },
+      profile('p-cloud', 'Cloud model'),
+    ]
+    card.redraw()
+    await waitFor(() => expect(mockGetPolicy).toHaveBeenCalledTimes(2))
+
+    mockProfiles = [profile('p-cloud', 'Cloud model')]
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', NO_PROFILE)))
+    card.redraw()
+    expect(
+      await screen.findByText('This profile no longer exists: apps are not served.'),
+    ).toBeTruthy()
+    expect(mockGetPolicy).toHaveBeenCalledTimes(3)
+  })
+
+  it('reads the policy again when the address of a provider changes', async () => {
+    mockListProviders.mockImplementation(() => Promise.resolve([provider('http://10.0.0.5:11434')]))
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
+    const card = renderCard()
+    await screen.findByText("People's text stays on your machines.")
+    await waitFor(() => expect(mockListProviders).toHaveBeenCalledTimes(1))
+    expect(mockGetPolicy).toHaveBeenCalledTimes(1)
+
+    // The provider dialog saved an online address and invalidated the provider list.
+    mockListProviders.mockImplementation(() =>
+      Promise.resolve([provider('https://example.com/v1')]),
+    )
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', CLOUD_BLOCKED)))
+    await card.client.invalidateQueries({ queryKey: ['llm', 'listProviders'] })
+    expect(await screen.findByRole('switch', { name: SWITCH })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(mockGetPolicy).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not read the policy again when a redraw brings the same profiles', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
+    const card = renderCard()
+    await screen.findByText("People's text stays on your machines.")
+    mockProfiles = [profile('p-local', 'Local model'), profile('p-cloud', 'Cloud model')]
+    card.redraw()
+    await screen.findByText("People's text stays on your machines.")
+    expect(mockGetPolicy).toHaveBeenCalledTimes(1)
   })
 })

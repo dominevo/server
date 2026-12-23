@@ -108,6 +108,71 @@ function inputArgument(callBody: string): string {
 }
 
 /**
+ * The pieces of `text` between its top-level commas: outside every `()`, `{}`, `[]` and every
+ * string. Expects the comment-blanked text.
+ */
+function topLevelParts(text: string): readonly string[] {
+  const parts: string[] = []
+  let depth = 0
+  let quote: string | null = null
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quote !== null) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = null
+    } else if (ch === "'" || ch === '"' || ch === '`') quote = ch
+    else if (ch === '(' || ch === '{' || ch === '[') depth++
+    else if (ch === ')' || ch === '}' || ch === ']') depth--
+    else if (ch === ',' && depth === 0) {
+      parts.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(text.slice(start))
+  return parts
+}
+
+type MethodKind = 'query' | 'mutation' | 'subscription'
+
+function isMethodKind(value: string | undefined): value is MethodKind {
+  return value === 'query' || value === 'mutation' || value === 'subscription'
+}
+
+/**
+ * The kind a `method(input, output, options)` call declares; no options, or a literal that names
+ * none, is a query.
+ *
+ * `kind` is read as TEXT, so it must be written in the call's own options literal. Options that
+ * are a shared constant, or that leave `kind` to a spread, would be generated as a query without
+ * a word — a model run became a GET that a client caches and retries. Those are refused here, by
+ * name, instead of guessed.
+ */
+function methodKindOf(callBody: string, where: string): MethodKind {
+  const options = topLevelParts(callBody)[2]?.trim() ?? ''
+  if (options === '') return 'query'
+  if (!options.startsWith('{') || !options.endsWith('}')) {
+    throw new Error(
+      `${where}: cannot read \`kind\` — the options are not an object literal (${options.slice(0, 40)}). ` +
+        "Write the options inline with `kind: 'query' | 'mutation' | 'subscription'`.",
+    )
+  }
+  const entries = topLevelParts(options.slice(1, -1)).map((entry) => entry.trim())
+  for (const entry of entries) {
+    const declared = /^kind\s*:\s*['"](\w+)['"]/.exec(entry)?.[1]
+    if (isMethodKind(declared)) return declared
+  }
+  const spread = entries.find((entry) => entry.startsWith('...'))
+  if (spread !== undefined) {
+    throw new Error(
+      `${where}: cannot read \`kind\` — the options spread ${spread} and name no \`kind\` of their own. ` +
+        "Write `kind: 'query' | 'mutation' | 'subscription'` next to the spread.",
+    )
+  }
+  return 'query'
+}
+
+/**
  * Parse a single `.cap.ts` file. Returns `null` for files that don't
  * declare a capability (e.g. helpers or schema-only modules without
  * `scope:` and `name:` keys).
@@ -194,16 +259,10 @@ export function parseCapFile(capsDir: string, file: string): CapInfo | null {
           else if (body[j] === ')') pDepth--
           j++
         }
-        const callBody = body.slice(openParenIdx + 1, j - 1)
-        let kind: 'query' | 'mutation' | 'subscription' = 'query'
-        const kindMatch = callBody.match(/kind:\s*['"](query|mutation|subscription)['"]/)
-        if (kindMatch) kind = kindMatch[1] as typeof kind
-        const deviceBound = /\bdeviceId\s*:\s*z\.number\(/.test(
-          inputArgument(scannedBody.slice(openParenIdx + 1, j - 1)),
-        )
-        const internalMethod = /\binternal\s*:\s*true\b/.test(
-          scannedBody.slice(openParenIdx + 1, j - 1),
-        )
+        const scannedCall = scannedBody.slice(openParenIdx + 1, j - 1)
+        const kind = methodKindOf(scannedCall, `${file}: ${nameMatch[1]}.${name}`)
+        const deviceBound = /\bdeviceId\s*:\s*z\.number\(/.test(inputArgument(scannedCall))
+        const internalMethod = /\binternal\s*:\s*true\b/.test(scannedCall)
         methods.push({
           name,
           kind,

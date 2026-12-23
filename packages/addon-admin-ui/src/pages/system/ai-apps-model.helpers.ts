@@ -39,11 +39,28 @@ export function draftAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft)
 }
 
 function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  // Another profile starts without the permission: allowing one online service is not allowing the next.
-  if (!isStoredProfile(read, draft)) return false
-  // No switch was drawn, so nothing the operator did can have changed it.
-  if (!onlineSwitchShown(read, draft)) return read.policy.allowCloud
+  // The permission exists only next to the switch that gives it. Another profile starts without
+  // it (allowing one online service is not allowing the next), and so does a stored profile the
+  // hub does not call online: the hub keeps ONE permission for whatever the profile later becomes,
+  // so one left behind would serve a local profile the day its address is pointed online.
+  if (!onlineSwitchShown(read, draft)) return false
   return draftAllowCloud(read, draft)
+}
+
+/**
+ * Whether a Save withdraws a permission nothing on the card shows: the stored choice is not an
+ * online service (any more) and the permission is still stored.
+ */
+export function consentWithdrawnOnSave(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
+  return isStoredProfile(read, draft) && !onlineSwitchShown(read, draft) && read.policy.allowCloud
+}
+
+/**
+ * What the hub's verdict was computed from, as far as the page can see it: a change here means
+ * the verdict in hand is about a profile that is no longer what it was. `undefined` = not read yet.
+ */
+export function verdictInputsKey(inputs: readonly unknown[] | undefined): string | undefined {
+  return inputs === undefined ? undefined : JSON.stringify(inputs)
 }
 
 /**
@@ -70,7 +87,10 @@ export interface AppsModelLine {
   readonly tone: AppsModelTone
 }
 
-/** The one sentence under the picker: where the text goes, or why apps are not served. */
+/**
+ * The one sentence under the picker (under the online switch, when there is one): where the text
+ * goes, or why apps are not served. Next to the switch both positions say what ON does.
+ */
 export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): AppsModelLine {
   if (draftProfileId(read, draft) === '') {
     return { key: 'ai.appsNotServed', fallback: 'Apps are not served by this hub.', tone: 'muted' }
@@ -107,12 +127,13 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
   return draftAllowCloud(read, draft)
     ? {
         key: 'ai.appsTextOnline',
-        fallback: "People's text goes to an online service.",
+        fallback: "On: people's text leaves your home and goes to an online service.",
         tone: 'muted',
       }
     : {
         key: 'ai.appsOnlineNotAllowed',
-        fallback: 'This profile is an online service: apps are not served until you allow it.',
+        fallback:
+          "Off: apps are not served. Turn it on and people's text leaves your home for an online service.",
         tone: 'warning',
       }
 }
