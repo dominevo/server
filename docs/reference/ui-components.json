@@ -18522,6 +18522,13 @@
       "summary": "A command whose outcome lands on the card: a refusal puts its reason on the reason line, the next success clears it. The card shows the slice the hub serves, which holds the commanded value until the device confirms i…"
     },
     {
+      "name": "REQUEST_SETTLE_MS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
+      "summary": "A press must start this long after a host-opened prompt appeared to confirm it."
+    },
+    {
       "name": "resetHubMountForTests",
       "kind": "function",
       "area": "lib",
@@ -25567,6 +25574,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/reorder-list/use-reorder-list.tsx",
       "summary": "Ordering a list of rows by hand (planning#1461): a handle per row that works by mouse, by touch and from the keyboard, announced to screen readers. The hook owns the gesture; the list's owner owns the order and decide…"
+    },
+    {
+      "name": "useRequestedPromptGuard",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
+      "summary": "Keeps a tap or a held key that was already going when a host opened the prompt from confirming it."
     },
     {
       "name": "useResolvedAddress",
