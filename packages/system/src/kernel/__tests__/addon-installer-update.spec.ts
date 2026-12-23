@@ -70,6 +70,8 @@ describe('AddonInstaller.applyUpdate', () => {
   let workspaceDir: string
   let addonsDir: string
   let installer: AddonInstaller
+  // Was the live folder in place when the new version's install ran? (planning#1449)
+  let liveDuringInstall: boolean | null = null
 
   beforeEach(async () => {
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-update-'))
@@ -92,19 +94,35 @@ describe('AddonInstaller.applyUpdate', () => {
     // Initial install of v1
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test double: the registry is replaced by a directory of built packages
     const seam = installer as unknown as {
-      installLocal: (pkg: string, sourceDir: string) => Promise<{ name: string; version: string }>
-      installFromNpm: (pkg: string) => Promise<{ name: string; version: string }>
+      installLocal: (
+        pkg: string,
+        sourceDir: string,
+        options?: { readonly keepPreviousAt?: string },
+      ) => Promise<{ name: string; version: string }>
+      installFromNpm: (
+        pkg: string,
+        version?: string,
+        options?: { readonly keepPreviousAt?: string },
+      ) => Promise<{ name: string; version: string }>
     }
-    seam.installFromNpm = async (pkg) => {
+    seam.installFromNpm = async (pkg, _version, options) => {
       const source = path.join(workspaceDir, 'test-foo')
       if (!fs.existsSync(source)) throw new Error(`Local source not found for ${pkg}`)
-      return seam.installLocal(pkg, source)
+      liveDuringInstall = fs.existsSync(path.join(addonsDir, pkg, 'package.json'))
+      return seam.installLocal(pkg, source, options)
     }
     await seam.installLocal('@dominevo/test-foo', path.join(workspaceDir, 'test-foo'))
   })
 
   afterEach(() => {
     fs.rmSync(tmpRoot, { recursive: true, force: true })
+  })
+
+  it('keeps the live folder in place while the new version installs (no gap for a runner start)', async () => {
+    fs.rmSync(path.join(workspaceDir, 'test-foo'), { recursive: true })
+    seedWorkspacePackage(workspaceDir, { name: '@dominevo/test-foo', version: '2.0.0' })
+    await installer.applyUpdate('@dominevo/test-foo')
+    expect(liveDuringInstall).toBe(true)
   })
 
   it('updates an installed addon to a newer local version', async () => {

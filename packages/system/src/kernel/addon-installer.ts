@@ -4,6 +4,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import { asJsonObject, asString, parseJsonUnknown } from '@dominevo/types'
+import { type AddonSwapGate, addonSwapGate } from './addon-swap-gate.js'
+import { recoverInterruptedSwaps, swapAddonDir } from './addon-dir-swap.js'
 import { copyDirRecursive, copyExtraFileDirs, ensureDir, stripBundledDeps } from './fs-utils.js'
 
 const execFileAsync = promisify(execFile)
@@ -275,6 +277,12 @@ export interface StagingEntryAge {
   readonly ageMs: number
 }
 
+/** Options of {@link AddonInstaller.installFromTgz}. */
+export interface InstallFromTgzOptions {
+  /** Keep the replaced copy at this path (an update's rollback backup) instead of discarding it. */
+  readonly keepPreviousAt?: string
+}
+
 /**
  * Pick the staging entries that are safe to delete.
  *
@@ -331,7 +339,14 @@ export class AddonInstaller {
    */
   private readonly inFlightStaging = new Set<string>()
 
-  constructor(config: AddonInstallerConfig, logger: IScopedLogger = noopLogger) {
+  private readonly swapGate: AddonSwapGate
+
+  constructor(
+    config: AddonInstallerConfig,
+    logger: IScopedLogger = noopLogger,
+    swapGate: AddonSwapGate = addonSwapGate,
+  ) {
+    this.swapGate = swapGate
     this.addonsDir = config.addonsDir
     this.registry = config.registry
     this.bundledAddonsDir = config.bundledAddonsDir
@@ -1045,13 +1060,14 @@ export class AddonInstaller {
   private async installLocal(
     packageName: string,
     sourceDir: string,
+    options?: InstallFromTgzOptions,
   ): Promise<{ name: string; version: string }> {
     const pkgView = readPackageJson(path.join(sourceDir, 'package.json'))
     if (!pkgView) {
       throw new Error(`Invalid package.json at ${sourceDir}`)
     }
     const targetDir = path.join(this.addonsDir, packageName)
-    return this.installCopy(packageName, sourceDir, pkgView.raw, targetDir)
+    return this.installCopy(packageName, sourceDir, pkgView.raw, targetDir, options)
   }
 
   private async installCopy(
@@ -1059,6 +1075,7 @@ export class AddonInstaller {
     sourceDir: string,
     pkgData: Record<string, unknown>,
     targetDir: string,
+    options?: InstallFromTgzOptions,
   ): Promise<{ name: string; version: string }> {
     // Auto-build if dist is missing or incomplete
     await this.ensureBuilt(packageName, sourceDir, pkgData)
@@ -1068,31 +1085,54 @@ export class AddonInstaller {
       throw new Error(`${packageName} has no dist/ after build`)
     }
 
-    await fs.promises.rm(targetDir, { recursive: true, force: true })
-    ensureDir(targetDir)
+    // Build the whole tree in a staging dir beside the target, then swap it in
+    // (planning#1449): the live folder is never removed and rebuilt in place.
+    const stagingRoot = path.join(this.addonsDir, '.staging')
+    ensureDir(stagingRoot)
+    const stagingName = `copy-${process.pid}-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    const stageDir = path.join(stagingRoot, stagingName)
+    this.inFlightStaging.add(stagingName)
+    try {
+      return await this.buildCopyAndSwap(
+        packageName,
+        sourceDir,
+        pkgData,
+        targetDir,
+        stageDir,
+        options,
+      )
+    } finally {
+      this.inFlightStaging.delete(stagingName)
+      await fs.promises.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+
+  private async buildCopyAndSwap(
+    packageName: string,
+    sourceDir: string,
+    pkgData: Record<string, unknown>,
+    targetDir: string,
+    stageDir: string,
+    options?: InstallFromTgzOptions,
+  ): Promise<{ name: string; version: string }> {
+    const distDir = path.join(sourceDir, 'dist')
+    ensureDir(stageDir)
 
     // Write stripped package.json (no @dominevo/* deps)
     await fs.promises.writeFile(
-      path.join(targetDir, 'package.json'),
+      path.join(stageDir, 'package.json'),
       JSON.stringify(stripBundledDeps(pkgData), null, 2),
     )
 
-    await copyDirRecursive(distDir, path.join(targetDir, 'dist'))
-    await copyExtraFileDirs(pkgData, sourceDir, targetDir)
+    await copyDirRecursive(distDir, path.join(stageDir, 'dist'))
+    await copyExtraFileDirs(pkgData, sourceDir, stageDir)
     // Propagate PREBUILT natives the packaged desktop planted in the bundled
     // addon copy (better-sqlite3/sharp/node-av) into the target BEFORE the npm
     // install — else that install leaves better-sqlite3 source-only on a
     // toolchain-less Mac, shadowing the good hoisted `.node` and bricking the
     // runner. No-op in dev / docker (source carries no bundled natives).
-    copyBundledNativeModules(sourceDir, targetDir, this.logger)
-    await fs.promises.writeFile(path.join(targetDir, '.install-source'), 'local')
-
-    // Mirror to centralised manifest (single source-of-truth for UI + update flow)
-    const localPkgVersion = asString(pkgData.version, '0.0.0')
-    this.manifest.upsert(packageName, {
-      version: localPkgVersion,
-      source: 'local',
-    })
+    copyBundledNativeModules(sourceDir, stageDir, this.logger)
+    await fs.promises.writeFile(path.join(stageDir, '.install-source'), 'local')
 
     // Install production dependencies (non-fatal). Skip entirely when
     // the stripped package.json has zero runtime deps — most
@@ -1108,7 +1148,7 @@ export class AddonInstaller {
       try {
         await runNpm(
           ['install', '--omit=dev', '--ignore-scripts=false'],
-          this.npmRunOptions(targetDir, 120_000),
+          this.npmRunOptions(stageDir, 120_000),
         )
       } catch (err) {
         // Non-fatal on the copy path (dev: workspace-hoisted deps usually
@@ -1126,7 +1166,7 @@ export class AddonInstaller {
     // failure here doesn't necessarily mean the addon won't load.
     try {
       await installManifestNativeDeps(
-        targetDir,
+        stageDir,
         pkgData,
         this.logger,
         this.registry,
@@ -1148,7 +1188,7 @@ export class AddonInstaller {
     // required native is still source-only, rather than dying later at addon
     // init with a cryptic bindings error. A no-op in docker/dev (npm produced a
     // working `.node`) and when the native isn't part of this addon.
-    await ensureAddonNativePrebuilds(targetDir, {
+    await ensureAddonNativePrebuilds(stageDir, {
       addonName: packageName,
       logger: this.logger,
       bundledSourceDir: sourceDir,
@@ -1156,7 +1196,17 @@ export class AddonInstaller {
 
     // Last materialisation step, mirroring installFromTgz: closure-provided
     // deps become links instead of copies.
-    this.dedupeTreeAgainstClosure(targetDir, packageName)
+    this.dedupeTreeAgainstClosure(stageDir, packageName)
+
+    await this.prepareGraveyard()
+    const aside = this.swapIn(targetDir, stageDir, options?.keepPreviousAt)
+    if (options?.keepPreviousAt === undefined) await this.discardAside(aside)
+
+    // Mirror to centralised manifest (single source-of-truth for UI + update flow)
+    this.manifest.upsert(packageName, {
+      version: asString(pkgData.version, '0.0.0'),
+      source: 'local',
+    })
 
     this.logger.info(`${packageName} — copied from ${sourceDir}`)
     return { name: pkgData.name as string, version: pkgData.version as string }
@@ -1172,6 +1222,7 @@ export class AddonInstaller {
   async installFromNpm(
     packageName: string,
     version?: string,
+    options?: InstallFromTgzOptions,
   ): Promise<{ name: string; version: string }> {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-addon-npm-'))
     const packageSpec = version ? `${packageName}@${version}` : packageName
@@ -1200,7 +1251,7 @@ export class AddonInstaller {
         },
       )
 
-      const result = await this.installFromTgz(tgzPath)
+      const result = await this.installFromTgz(tgzPath, options)
       fs.writeFileSync(path.join(this.addonsDir, result.name, '.install-source'), 'npm')
       // Override the 'bundled' source written by installFromTgz with the
       // more specific 'npm' source.
@@ -1275,50 +1326,62 @@ export class AddonInstaller {
     return tgzPath
   }
 
-  /**
-   * Evict an existing install dir by atomic rename-aside, then best-effort
-   * delete the aside copy.
-   *
-   * Why not a plain `fs.promises.rm(targetDir, {recursive})`: during a
-   * `dominevo deploy` the addon's live runner still holds its native
-   * prebuilds (`.node`/`.so`) open. On the hub's shfs/FUSE `/data/addons`,
-   * a recursive rm of a held subdir fails `ENOTEMPTY` mid-walk and leaves
-   * the dir gutted. A rename only touches the dirent (metadata), so it
-   * succeeds with the inodes still open — the old runner keeps its fds on
-   * the moved inodes until it restarts.
-   *
-   * The aside copy is removed best-effort: the held native libs are only
-   * released once the post-install `restartAddon` recycles the runner, so a
-   * failure to delete it now must NOT fail the install. Any residue is swept
-   * on the next deploy.
-   */
-  private async evictInstallDir(targetDir: string): Promise<void> {
-    if (!fs.existsSync(targetDir)) return
+  /** Journals of swaps in flight, read back by {@link recoverInterruptedSwaps} at boot. */
+  private get swapJournalDir(): string {
+    return path.join(this.addonsDir, '.swaps')
+  }
 
+  /**
+   * Repair a swap a killed process left half done (planning#1449). Call once at
+   * boot, before any addon is scanned or any runner starts.
+   */
+  recoverInterruptedSwaps(): void {
+    recoverInterruptedSwaps(this.swapJournalDir, this.logger)
+  }
+
+  /** Make the `.evicting` graveyard exist and sweep residue from earlier deploys (held libs since released). */
+  private async prepareGraveyard(): Promise<void> {
     const graveyard = path.join(this.addonsDir, '.evicting')
     ensureDir(graveyard)
-    // Sweep residue from earlier deploys first (held libs since released).
     await this.sweepGraveyard(graveyard)
+  }
 
-    const ts = new Date().toISOString().replace(/[:.]/g, '-')
-    const flatName = path.relative(this.addonsDir, targetDir).replace(/[/\\]/g, '-')
-    const asideDir = path.join(graveyard, `${flatName}-${ts}`)
-    try {
-      fs.renameSync(targetDir, asideDir)
-    } catch (renameErr: unknown) {
-      // Cross-device move (EXDEV) can't happen inside one shfs/FUSE mount,
-      // but mirror the staged-swap fallback: drop back to an in-place rm.
-      if ((renameErr as NodeJS.ErrnoException).code === 'EXDEV') {
-        await fs.promises.rm(targetDir, { recursive: true, force: true })
-        return
-      }
-      throw renameErr
-    }
-    // Best-effort delete; swallow held-open failures (released post-restart).
+  /**
+   * Replace `targetDir` with the completed `stagedDir`: two renames under the
+   * swap gate (see {@link swapAddonDir}); the replaced copy lands at `asideDir`
+   * (the graveyard by default). Never leaves `targetDir` missing.
+   *
+   * Rename-aside rather than recursive rm because during a `dominevo deploy` the
+   * old runner still holds its native prebuilds open: on shfs/FUSE a recursive
+   * rm of a held subdir fails `ENOTEMPTY` mid-walk and guts the dir, while a
+   * rename only touches the dirent.
+   */
+  private swapIn(targetDir: string, stagedDir: string, asideDir?: string): string {
+    const aside =
+      asideDir ??
+      path.join(
+        this.addonsDir,
+        '.evicting',
+        `${path
+          .relative(this.addonsDir, targetDir)
+          .replace(/[/\\]/g, '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}`,
+      )
+    swapAddonDir({
+      liveDir: targetDir,
+      stagedDir,
+      asideDir: aside,
+      journalDir: this.swapJournalDir,
+      gate: this.swapGate,
+    })
+    return aside
+  }
+
+  /** Best-effort delete of a graveyard aside; held-open inodes are swept at the next deploy. */
+  private async discardAside(asideDir: string): Promise<void> {
     await fs.promises
       .rm(asideDir, { recursive: true, force: true })
       .catch((cleanupErr: unknown) => {
-        this.logger.debug('evictInstallDir: aside cleanup deferred (likely held open)', {
+        this.logger.debug('swap: aside cleanup deferred (likely held open)', {
           meta: { asideDir, error: errMsg(cleanupErr) },
         })
       })
@@ -1598,7 +1661,10 @@ export class AddonInstaller {
   }
 
   /** Install addon from a tgz file (uploaded or downloaded) */
-  async installFromTgz(tgzPath: string): Promise<{ name: string; version: string }> {
+  async installFromTgz(
+    tgzPath: string,
+    options?: InstallFromTgzOptions,
+  ): Promise<{ name: string; version: string }> {
     // STAGED UNPACK ON THE FUSE MOUNT + ATOMIC RENAME.
     //
     // This runs on the LIVE hub event loop during a `dominevo deploy`, and
@@ -1682,9 +1748,9 @@ export class AddonInstaller {
       // Both live under `this.addonsDir` (same FUSE mount) so the rename is a
       // pure metadata op — no per-file copy, no event-loop / libuv saturation,
       // no host IO storm. This is the whole point of the staged unpack.
-      await this.evictInstallDir(targetDir)
+      await this.prepareGraveyard()
       ensureDir(path.dirname(targetDir))
-      await fs.promises.rename(pkgDir, targetDir)
+      const aside = this.swapIn(targetDir, pkgDir, options?.keepPreviousAt)
 
       // Mirror to centralised manifest. Default source is 'bundled' (the
       // most conservative); callers like installFromNpm/installFromUpload
@@ -1693,6 +1759,9 @@ export class AddonInstaller {
         version: pkgView.version,
         source: 'bundled',
       })
+
+      // The previous copy is the caller's backup when it asked to keep one.
+      if (options?.keepPreviousAt === undefined) await this.discardAside(aside)
 
       return { name: pkgView.name, version: pkgView.version }
     } finally {
@@ -1739,39 +1808,22 @@ export class AddonInstaller {
       throw new Error(`Cannot update ${packageName}: install dir ${addonDir} missing`)
     }
 
-    // 1. Backup
+    // 1. Install the new version into a staging dir and swap it in, keeping the
+    //    current copy at `backupDir`. The live folder is never missing for the
+    //    length of the install, and a failed install never touched it
+    //    (planning#1449): there is nothing to restore.
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
     const backupRoot = path.join(this.addonsDir, '.backups', packageName)
     ensureDir(backupRoot)
     const backupDir = path.join(backupRoot, ts)
-    this.logger.info(`${packageName} — backing up v${current.version} → ${backupDir}`)
-    fs.renameSync(addonDir, backupDir)
-
-    // 2. Install new version
+    this.logger.info(`${packageName} — updating from v${current.version}, backup → ${backupDir}`)
     let result: { name: string; version: string }
     try {
-      result = await this.installFromNpm(packageName, version)
+      result = await this.installFromNpm(packageName, version, { keepPreviousAt: backupDir })
     } catch (installErr) {
-      // Restore the backup so the addon stays online with the old version
-      this.logger.error(`${packageName} — install failed, restoring backup`, {
+      this.logger.error(`${packageName} — install failed, previous version kept`, {
         meta: { error: errMsg(installErr) },
       })
-      try {
-        // Defensive cleanup: install may have left a partial directory
-        if (fs.existsSync(addonDir)) {
-          fs.rmSync(addonDir, { recursive: true, force: true })
-        }
-        fs.renameSync(backupDir, addonDir)
-        this.manifest.upsert(packageName, {
-          version: current.version,
-          source: current.source,
-          lastBackupDir: undefined,
-        })
-      } catch (restoreErr) {
-        this.logger.error(`${packageName} — backup restore ALSO failed; manual recovery needed`, {
-          meta: { backupDir, error: errMsg(restoreErr) },
-        })
-      }
       throw installErr
     }
 
@@ -1851,7 +1903,11 @@ export class AddonInstaller {
 
     if (!liveDirPresent) {
       ensureDir(path.dirname(addonDir))
-      this.moveStagedInto(stagedPath, addonDir)
+      this.swapIn(
+        addonDir,
+        stagedPath,
+        path.join(this.addonsDir, '.evicting', `${packageName.replace(/[/\\]/g, '-')}-absent`),
+      )
       this.manifest.upsert(packageName, {
         version,
         source: current.source,
@@ -1861,37 +1917,19 @@ export class AddonInstaller {
       return { name: packageName, version }
     }
 
-    // 2. Backup (identical to applyUpdate)
+    // 2. Swap: the completed staged dir replaces addonDir (two renames under the
+    //    swap gate), the old copy becoming the backup. A failed swap puts it back.
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
     const backupRoot = path.join(this.addonsDir, '.backups', packageName)
     ensureDir(backupRoot)
     const backupDir = path.join(backupRoot, ts)
-    this.logger.info(`${packageName} — backing up v${current.version} → ${backupDir}`)
-    fs.renameSync(addonDir, backupDir)
-
-    // 3. Swap: move the completed staged dir into addonDir (no registry npm)
+    this.logger.info(`${packageName} — swapping v${current.version}, backup → ${backupDir}`)
     try {
-      this.moveStagedInto(stagedPath, addonDir)
+      this.swapIn(addonDir, stagedPath, backupDir)
     } catch (swapErr) {
-      // Restore the backup so the addon stays online with the old version
-      this.logger.error(`${packageName} — staged swap failed, restoring backup`, {
+      this.logger.error(`${packageName} — staged swap failed, previous version kept`, {
         meta: { error: errMsg(swapErr) },
       })
-      try {
-        if (fs.existsSync(addonDir)) {
-          fs.rmSync(addonDir, { recursive: true, force: true })
-        }
-        fs.renameSync(backupDir, addonDir)
-        this.manifest.upsert(packageName, {
-          version: current.version,
-          source: current.source,
-          lastBackupDir: undefined,
-        })
-      } catch (restoreErr) {
-        this.logger.error(`${packageName} — backup restore ALSO failed; manual recovery needed`, {
-          meta: { backupDir, error: errMsg(restoreErr) },
-        })
-      }
       throw swapErr
     }
 
@@ -1906,18 +1944,6 @@ export class AddonInstaller {
     await this.pruneBackups(packageName, backupDir)
 
     return { name: packageName, version, backupDir }
-  }
-
-  /** Move a completed staged tree to `addonDir`; a cross-device move copies then removes. */
-  private moveStagedInto(stagedPath: string, addonDir: string): void {
-    try {
-      fs.renameSync(stagedPath, addonDir)
-    } catch (renameErr: unknown) {
-      const code = (renameErr as NodeJS.ErrnoException).code
-      if (code !== 'EXDEV') throw renameErr
-      fs.cpSync(stagedPath, addonDir, { recursive: true })
-      fs.rmSync(stagedPath, { recursive: true, force: true })
-    }
   }
 
   /**
@@ -1939,10 +1965,8 @@ export class AddonInstaller {
     }
 
     const addonDir = path.join(this.addonsDir, packageName)
-    if (fs.existsSync(addonDir)) {
-      fs.rmSync(addonDir, { recursive: true, force: true })
-    }
-    fs.renameSync(entry.lastBackupDir, addonDir)
+    await this.prepareGraveyard()
+    await this.discardAside(this.swapIn(addonDir, entry.lastBackupDir))
 
     // Read the package.json of the restored install to learn its version
     const pkgJsonPath = path.join(addonDir, 'package.json')

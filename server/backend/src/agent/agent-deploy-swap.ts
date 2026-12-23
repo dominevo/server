@@ -2,6 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
+import { swapAddonDir } from '@dominevo/server/system'
 
 /**
  * Inputs for {@link applyDeployedBundle}.
@@ -29,27 +30,6 @@ function rmrf(target: string): void {
 }
 
 /**
- * Move `from` → `to` atomically when on the same filesystem; fall back to a
- * recursive copy + remove on a cross-device boundary (`EXDEV`). The agent's
- * `/data` addonsDir is frequently a different filesystem from the OS temp dir,
- * so a bare `renameSync` would throw `EXDEV` — the same fallback
- * `AddonInstaller.applyUpdateFromStaged` uses.
- */
-function moveDir(from: string, to: string): void {
-  try {
-    fs.renameSync(from, to)
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code
-    if (code === 'EXDEV') {
-      fs.cpSync(from, to, { recursive: true })
-      rmrf(from)
-    } else {
-      throw err
-    }
-  }
-}
-
-/**
  * Atomically install a deployed addon bundle into `<addonsDir>/<addonId>`.
  *
  * Unlike the old `$agent.deploy` body (`rm` the live dir, THEN untar into it),
@@ -71,7 +51,7 @@ export async function applyDeployedBundle(
   fs.mkdirSync(addonsDir, { recursive: true })
   const liveDir = path.join(addonsDir, addonId)
   // Place the temp + backup dirs as SIBLINGS of the live dir (same parent →
-  // same filesystem → atomic rename). Deriving them from the live dir's parent
+  // same filesystem). Deriving them from the live dir's parent
   // and basename keeps a scoped `addonId` like "@dominevo/addon-pipeline" — whose
   // slash would otherwise turn `.<addonId>.next` into a nested path — correct.
   const liveParent = path.dirname(liveDir)
@@ -91,37 +71,26 @@ export async function applyDeployedBundle(
     throw err
   }
 
-  // 2. Swap. Back up the live dir (if present), then move next → live. On any
-  //    failure, restore the backup so the addon stays installed at the old
-  //    version.
-  const hadLive = fs.existsSync(liveDir)
-  if (hadLive) {
-    fs.renameSync(liveDir, backupDir)
-  }
+  // 2. Swap: two renames under the swap gate (a runner start for this package
+  //    waits for them), the old copy kept aside until the new one is in place.
+  //    A failed swap puts the old copy back; a process killed between the two
+  //    renames is repaired at the next boot (`recoverInterruptedSwaps`).
   try {
-    moveDir(nextDir, liveDir)
+    swapAddonDir({
+      liveDir,
+      stagedDir: nextDir,
+      asideDir: backupDir,
+      journalDir: path.join(addonsDir, '.swaps'),
+    })
   } catch (swapErr) {
-    if (hadLive) {
-      try {
-        if (fs.existsSync(liveDir)) rmrf(liveDir)
-        fs.renameSync(backupDir, liveDir)
-      } catch (restoreErr) {
-        logger.error(
-          `agent deploy swap: restore of "${addonId}" failed after a failed swap — manual recovery may be needed`,
-          {
-            meta: {
-              backupDir,
-              error: restoreErr instanceof Error ? restoreErr.message : String(restoreErr),
-            },
-          },
-        )
-      }
-    }
+    logger.error(`agent deploy swap: swap of "${addonId}" failed - the previous copy is kept`, {
+      meta: { error: swapErr instanceof Error ? swapErr.message : String(swapErr) },
+    })
     rmrf(nextDir)
     throw swapErr
   }
 
-  // 3. Success — drop the backup.
-  if (hadLive) rmrf(backupDir)
+  // 3. Success - drop the backup.
+  rmrf(backupDir)
   return { addonDir: liveDir }
 }

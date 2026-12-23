@@ -279,6 +279,13 @@ const RunnerBootCheckSchema = z.object({
    * Optional for version skew (absent = settled).
    */
   pending: z.array(z.string()).optional(),
+  /**
+   * Runners whose addon folder is being replaced right now (an update, a deploy,
+   * a convergence): reported as updating, judged once the swap ends. Like
+   * `pending`, the check is FINAL only when this is empty. Optional for version
+   * skew (absent = none).
+   */
+  updating: z.array(z.string()).optional(),
   /** True when the plan is the hub's (`missing` is then meaningful); false on an agent. */
   planKnown: z.boolean(),
 })

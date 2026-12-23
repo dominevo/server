@@ -106,13 +106,21 @@ describe('AddonInstaller — .backups retention', () => {
     })
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test double: the registry is replaced by a directory of built packages
     const seam = installer as unknown as {
-      installLocal: (pkg: string, sourceDir: string) => Promise<{ name: string; version: string }>
-      installFromNpm: (pkg: string) => Promise<{ name: string; version: string }>
+      installLocal: (
+        pkg: string,
+        sourceDir: string,
+        options?: { readonly keepPreviousAt?: string },
+      ) => Promise<{ name: string; version: string }>
+      installFromNpm: (
+        pkg: string,
+        version?: string,
+        options?: { readonly keepPreviousAt?: string },
+      ) => Promise<{ name: string; version: string }>
     }
-    seam.installFromNpm = async (pkg) => {
+    seam.installFromNpm = async (pkg, _version, options) => {
       const source = path.join(workspaceDir, 'test-foo')
       if (!fs.existsSync(source)) throw new Error(`Local source not found for ${pkg}`)
-      return seam.installLocal(pkg, source)
+      return seam.installLocal(pkg, source, options)
     }
     await seam.installLocal(PKG, path.join(workspaceDir, 'test-foo'))
   })

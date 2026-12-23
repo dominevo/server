@@ -20,6 +20,8 @@ export interface RunnerStateRow {
   readonly addonIds: readonly string[]
   readonly state: string
   readonly refusal?: { readonly reason: string }
+  /** Its addon folder is being replaced (planning#1449). */
+  readonly updating?: boolean
 }
 
 export interface EvaluateRunnerBootCheckInput {
@@ -27,6 +29,8 @@ export interface EvaluateRunnerBootCheckInput {
   readonly planned: readonly string[] | null
   readonly processes: readonly RunnerStateRow[]
   readonly now: number
+  /** Runner ids whose addon folder is being replaced, including those with no process entry. */
+  readonly updating?: ReadonlySet<string>
 }
 
 /**
@@ -42,10 +46,15 @@ export function evaluateRunnerBootCheck(input: EvaluateRunnerBootCheckInput): Ru
   const refused: RunnerBootCheck['refused'] = []
   const missing: string[] = []
   const pending: string[] = []
+  const updating: string[] = []
   let running = 0
   for (const runnerId of expectedIds) {
     const row = byName.get(runnerId)
-    if (row === undefined) {
+    if (input.updating?.has(runnerId) === true || row?.updating === true) {
+      // Its package is being replaced: not judged until the swap ends. A runner
+      // that fails AFTER the swap is judged on the re-evaluation the swap's end triggers.
+      updating.push(runnerId)
+    } else if (row === undefined) {
       missing.push(runnerId)
     } else if (row.state === 'running') {
       running += 1
@@ -71,13 +80,14 @@ export function evaluateRunnerBootCheck(input: EvaluateRunnerBootCheckInput): Ru
     refused,
     missing,
     pending,
+    ...(updating.length > 0 ? { updating } : {}),
     planKnown: input.planned !== null,
   }
 }
 
 /** True when no runner is still on its way - only a settled verdict is pushed. */
 export function isRunnerBootCheckSettled(check: RunnerBootCheck): boolean {
-  return (check.pending ?? []).length === 0
+  return (check.pending ?? []).length === 0 && (check.updating ?? []).length === 0
 }
 
 /** True when the check found anything an operator has to act on. */
@@ -96,6 +106,8 @@ export function describeRunnerBootCheck(check: RunnerBootCheck): string {
     parts.push(`refused: ${check.refused.map((r) => `${r.runnerId} (${r.reason})`).join('; ')}`)
   }
   if (check.missing.length > 0) parts.push(`missing: ${check.missing.join(', ')}`)
+  if ((check.updating ?? []).length > 0)
+    parts.push(`updating: ${(check.updating ?? []).join(', ')}`)
   if ((check.pending ?? []).length > 0)
     parts.push(`still starting: ${(check.pending ?? []).join(', ')}`)
   return `${check.running}/${check.expected} runners running${parts.length > 0 ? ` - ${parts.join(' - ')}` : ''}`
@@ -107,6 +119,8 @@ export interface RunnerBootCheckServiceOptions {
   readonly logger: IScopedLogger
   readonly nodeId: string
   readonly planned: () => readonly string[] | null
+  /** Runner ids whose addon folder is being replaced right now. */
+  readonly updating?: () => ReadonlySet<string>
   readonly listProcesses: () => Promise<readonly RunnerStateRow[]>
   /** Called with every verdict (alerts, notifications). Never throws into the check. */
   readonly onResult?: (check: RunnerBootCheck) => void
@@ -181,6 +195,7 @@ export class RunnerBootCheckService {
       planned: this.options.planned(),
       processes,
       now: (this.options.now ?? Date.now)(),
+      ...(this.options.updating !== undefined ? { updating: this.options.updating() } : {}),
     })
     this.latest = check
     const summary = describeRunnerBootCheck(check)

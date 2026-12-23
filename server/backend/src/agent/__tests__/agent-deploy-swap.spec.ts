@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { addonSwapGate } from '@dominevo/server/system'
 import { applyDeployedBundle } from '../agent-deploy-swap.js'
 import type { IScopedLogger } from '@dominevo/types'
 
@@ -150,5 +151,28 @@ describe('applyDeployedBundle', () => {
 
     const leftovers = fs.readdirSync(addonsDir).filter((n) => n.startsWith('.onvif.next'))
     expect(leftovers).toEqual([])
+  })
+
+  it('holds the swap gate on the live dir while it swaps, and releases it (planning#1449)', async () => {
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-deploy-'))
+    const live = path.join(addonsDir, 'onvif')
+    fs.mkdirSync(live, { recursive: true })
+    fs.writeFileSync(path.join(live, 'package.json'), JSON.stringify({ version: '1.0.0' }))
+    const seen: boolean[] = []
+    const off = addonSwapGate.onChange(() => seen.push(addonSwapGate.isSwapping(live)))
+    try {
+      await applyDeployedBundle({
+        addonsDir,
+        addonId: 'onvif',
+        bundle: Buffer.from('x'),
+        extract: async (_tgz, dest) => {
+          fs.writeFileSync(path.join(dest, 'package.json'), JSON.stringify({ version: '2' }))
+        },
+        logger: noopLogger,
+      })
+    } finally {
+      off()
+    }
+    expect(seen).toEqual([true, false])
   })
 })

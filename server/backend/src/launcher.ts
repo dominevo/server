@@ -260,6 +260,8 @@ async function launch(): Promise<void> {
     },
     createLauncherLogger(),
   )
+  // A swap a killed process left half done is repaired before anything scans or starts an addon.
+  installer.recoverInterruptedSwaps()
 
   // The first-boot addon set always comes from the package; no config key
   // overrides it.

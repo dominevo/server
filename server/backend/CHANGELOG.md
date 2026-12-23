@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the folder is swapped by two renames under a gate the runner start waits on, a swap killed half-way is repaired at the next boot, and the boot check reports a runner whose package is being replaced as updating instead of failed
 
 ## [0.1.203] - 2026-12-23
 

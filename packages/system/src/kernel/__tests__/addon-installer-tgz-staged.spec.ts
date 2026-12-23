@@ -19,6 +19,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AddonSwapGate } from '../addon-swap-gate.js'
 import { AddonInstaller } from '../addon-installer.js'
 
 const PKG = '@dominevo/test-pipe'
@@ -73,7 +74,6 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
 
   it('lands dist + extra `files` dirs with NO main-thread recursive copy (swaps via rename)', async () => {
     const cpSpy = vi.spyOn(fs.promises, 'cp')
-    const renameSpy = vi.spyOn(fs.promises, 'rename')
 
     const result = await installer.installFromTgz(makeTgz(tmpRoot, '1.0.0'))
     expect(result).toEqual({ name: PKG, version: '1.0.0' })
@@ -85,8 +85,8 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
 
     // THE FIX: no `fs.promises.cp` (the file-by-file copy that wedged the host).
     expect(cpSpy).not.toHaveBeenCalled()
-    // Swapped in via an atomic rename instead.
-    expect(renameSpy).toHaveBeenCalled()
+    // Swapped in by rename (the swap journal is written and removed around it).
+    expect(fs.readdirSync(path.join(addonsDir, '.swaps'))).toEqual([])
 
     // Staging tree is cleaned up — no `install-*` residue left behind.
     const stagingRoot = path.join(addonsDir, '.staging')
@@ -110,5 +110,17 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
     expect(pj.version).toBe('2.0.0')
     expect(fs.existsSync(path.join(targetDir, 'python', 'run.py'))).toBe(true)
     expect(cpSpy).not.toHaveBeenCalled()
+  })
+
+  it('holds the swap gate on the package folder while it is replaced, and releases it', async () => {
+    await installer.installFromTgz(makeTgz(tmpRoot, '1.0.0'))
+    const gate = new AddonSwapGate()
+    const gated = new AddonInstaller({ addonsDir }, undefined, gate)
+    const targetDir = path.join(addonsDir, PKG)
+    const during: boolean[] = []
+    gate.onChange(() => during.push(gate.isSwapping(targetDir)))
+    await gated.installFromTgz(makeTgz(tmpRoot, '2.0.0'))
+    expect(during).toEqual([true, false])
+    expect(gate.isSwapping(targetDir)).toBe(false)
   })
 })

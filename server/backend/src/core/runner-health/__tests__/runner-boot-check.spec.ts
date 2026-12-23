@@ -73,6 +73,65 @@ describe('evaluateRunnerBootCheck (D877)', () => {
   })
 })
 
+describe('a runner whose package is being replaced (planning#1449)', () => {
+  it('is reported as updating, not failed, missing or pending-judged', () => {
+    const check = evaluateRunnerBootCheck({
+      planned: ['a', 'b', 'c'],
+      processes: [{ ...row('a', 'failed'), updating: true }, row('b', 'running')],
+      updating: new Set(['c']),
+      now: 1,
+    })
+    expect(check.failed).toEqual([])
+    expect(check.missing).toEqual([])
+    expect(check.updating).toEqual(['a', 'c'])
+    expect(isRunnerBootCheckSettled(check)).toBe(false)
+    expect(isRunnerBootCheckDegraded(check)).toBe(false)
+  })
+
+  it('a runner that fails after its swap ended is judged failed', () => {
+    const check = evaluateRunnerBootCheck({
+      planned: ['a'],
+      processes: [row('a', 'failed')],
+      updating: new Set(),
+      now: 1,
+    })
+    expect(check.failed).toEqual(['a'])
+    expect(check.updating).toBeUndefined()
+    expect(isRunnerBootCheckDegraded(check)).toBe(true)
+  })
+
+  it('announces nothing while updating, then judges on the change the swap end triggers', async () => {
+    const logger: IScopedLogger = {
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      child: () => logger,
+      withTags: () => logger,
+    }
+    let swapping = true
+    let state = 'failed'
+    const onResult = vi.fn()
+    const service = new RunnerBootCheckService({
+      logger,
+      nodeId: 'hub',
+      planned: () => ['z'],
+      updating: () => (swapping ? new Set(['z']) : new Set()),
+      listProcesses: async () => [row('z', state)],
+      onResult,
+    })
+    await service.run()
+    expect(onResult).not.toHaveBeenCalled()
+    expect(logger.error).not.toHaveBeenCalled()
+    swapping = false
+    state = 'running'
+    service.noteRunnerChange()
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledTimes(1))
+    expect(service.current()?.running).toBe(1)
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+})
+
 describe('RunnerBootCheckService', () => {
   const logger = (): { logger: IScopedLogger; error: ReturnType<typeof vi.fn> } => {
     const error = vi.fn()

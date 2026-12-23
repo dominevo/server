@@ -327,6 +327,15 @@ Failed deliveries are bounded by the same circuit-breaker shape as crashes:
 line saying the node is running without that package. A node missing capabilities
 never merely looks healthy.
 
+**An addon folder is replaced by two renames under the swap gate.** Install,
+update, deploy and the dev copy build the new tree beside the target, then
+`swapAddonDir` renames `live -> aside` and `staged -> live` while holding
+`addonSwapGate`; a runner start waits on the gate for its own folders, a failed
+swap puts the old copy back, and a swap a killed process left half done is
+repaired at boot (`recoverInterruptedSwaps`). The boot check lists a runner under
+replacement as `updating` and judges it after the swap ends
+([D1219](../decisions/adr-1219-an-addon-folder-is-replaced-only-through-the-swap-gate.md)).
+
 **The back-fill only reacts to a gap the node owns.** A hub delivery makes the
 node's roster lie for its whole duration — `$agent.deploy` evicts the package's
 declaration ids and `$agent.reload` re-registers every runner — and reacting to
