@@ -156,13 +156,15 @@ export function createAppleFmBackend(deps: AppleFmBackendDeps): AppleFmBackend {
       })
       const result = fromOutcome(outcome, deps.nodeId)
       if (!result.ok) {
+        // The code, never the message: the framework writes that one, and it
+        // answers a prompt that may be a person's text (D1233).
         if (result.refusalSource === 'guardrail') {
           deps.logger.warn('apple fm guardrail refused a generation', {
-            meta: { ...meta, message: result.message },
+            meta: { ...meta, code: result.code },
           })
         } else {
           deps.logger.info('apple fm generation failed', {
-            meta: { ...meta, code: result.code, message: result.message, outcome: outcome.kind },
+            meta: { ...meta, code: result.code, outcome: outcome.kind },
           })
         }
       }

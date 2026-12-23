@@ -82,6 +82,24 @@ export type ExtraArgsCheck =
   | { readonly ok: true }
   | { readonly ok: false; readonly message: string }
 
+/** Flags that raise llama-server's log level to where it prints request bodies. */
+const VERBOSE_FLAGS: ReadonlySet<string> = new Set([
+  '-v',
+  '--verbose',
+  '--log-verbose',
+  '-lv',
+  '--verbosity',
+  '--log-verbosity',
+])
+
+/**
+ * True when the server was asked to print more than its default. At that level
+ * its lines quote prompts and answers, so they are not forwarded to the log.
+ */
+export function asksVerboseOutput(extraArgs: readonly string[]): boolean {
+  return extraArgs.some((token) => VERBOSE_FLAGS.has(token.split('=')[0] ?? token))
+}
+
 /**
  * Reject an `extraArgs` list that reaches for a flag a typed field owns.
  * `--flag=value` counts as `--flag`.
@@ -184,6 +202,8 @@ export class LlamaSupervisor {
   private readonly supervisorId = 'llama'
 
   private child: ChildProcess | undefined
+  /** The child whose output was already announced as withheld (said once per child). */
+  private withheldNoticeFor: ChildProcess | undefined
   private state: RuntimeState = 'stopped'
   private cfg: LlamaStartConfig | undefined
   private _port: number | undefined
@@ -279,6 +299,14 @@ export class LlamaSupervisor {
   }
 
   private logLines(chunk: Buffer, isErr: boolean): void {
+    if (asksVerboseOutput(this.cfg?.extraArgs ?? [])) {
+      if (this.withheldNoticeFor === this.child) return
+      this.withheldNoticeFor = this.child
+      this.deps.logger.warn(
+        'llama-server output withheld: a verbosity flag in the additional arguments makes it print prompts and answers',
+      )
+      return
+    }
     for (const line of chunk.toString().split('\n')) {
       const trimmed = line.trim()
       if (trimmed.length === 0) continue

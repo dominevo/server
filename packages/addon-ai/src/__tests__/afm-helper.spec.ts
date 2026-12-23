@@ -180,6 +180,27 @@ describe('AppleFmHelper', () => {
     expect(await pending).toMatchObject({ kind: 'reply' })
   })
 
+  it('what the helper writes outside the protocol is logged by size, never by content', async () => {
+    // A stray stdout line can be half an answer, a line with no id can be a whole
+    // one, and the process's stderr is whatever the system framework prints.
+    const SENTINEL = 'TEXT-OF-A-PERSON-7f3a'
+    const spawner = fakeSpawner()
+    const { logger, entries } = createTestLogger()
+    const helper = helperWith(spawner, { logger })
+    const pending = helper.request({ op: 'probe' }, { timeoutMs: 60_000 })
+    const proc = spawner.processes[0]
+    proc?.writeRaw(`not json ${SENTINEL}\n`)
+    proc?.writeRaw(`${JSON.stringify({ ok: true, text: SENTINEL })}\n`)
+    proc?.stderr.write(`framework says ${SENTINEL}\n`)
+    await flush()
+    expect(entries.filter((e) => e.message.includes('dropped'))).toHaveLength(2)
+    const stderrLine = entries.find((e) => e.message.includes('stderr'))
+    expect(stderrLine?.extras?.meta).toEqual({ length: `framework says ${SENTINEL}`.length })
+    expect(JSON.stringify(entries)).not.toContain(SENTINEL)
+    proc?.reply({ id: proc.written[0]?.id, ok: true })
+    expect(await pending).toMatchObject({ kind: 'reply' })
+  })
+
   it('dispose kills the child and is not counted as a crash', async () => {
     const spawner = fakeSpawner()
     const helper = helperWith(spawner)

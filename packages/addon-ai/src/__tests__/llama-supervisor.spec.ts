@@ -6,7 +6,7 @@ import {
   type LlamaStartConfig,
   LlamaSupervisor,
 } from '../runtime/llama-supervisor.js'
-import { makeTestLogger } from './support/logger.js'
+import { createTestLogger, makeTestLogger, type TestLoggerHandle } from './support/logger.js'
 
 class FakeChild extends EventEmitter {
   readonly pid = 4242
@@ -46,6 +46,7 @@ function harness(
     startTimeoutMs?: number
     healthPollMs?: number
     killGraceMs?: number
+    logger?: TestLoggerHandle
   } = {},
 ): Harness {
   const children: FakeChild[] = []
@@ -59,7 +60,7 @@ function harness(
   }) as unknown as typeof import('node:child_process').spawn
   const fetchFn = (async () => ({ status: health })) as unknown as typeof fetch
   const sup = new LlamaSupervisor({
-    logger: makeTestLogger(),
+    logger: opts.logger?.logger ?? makeTestLogger(),
     spawnFn,
     fetchFn,
     pickPort: async () => 18080,
@@ -246,5 +247,40 @@ describe('buildLlamaArgs — the whole tuning surface reaches the command line',
   it('never binds wider than loopback — a managed model is node-local', () => {
     // Binding wider would publish an unauthenticated inference endpoint on the LAN.
     expect(buildLlamaArgs(base, 18080).join(' ')).toContain('--host 127.0.0.1')
+  })
+})
+
+describe('LlamaSupervisor — what the server prints', () => {
+  const SENTINEL = 'TEXT-OF-A-PERSON-7f3a'
+
+  it('forwards the server lines at the default verbosity', async () => {
+    const handle = createTestLogger()
+    const h = harness({ logger: handle })
+    await h.sup.start(config())
+    h.children[0]?.stdout.write('srv  main: model loaded\n')
+    h.children[0]?.stderr.write('warming up\n')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(handle.entries.map((e) => e.message)).toEqual(
+      expect.arrayContaining(['srv  main: model loaded', 'warming up']),
+    )
+  })
+
+  it.each([
+    ['-v'],
+    ['--verbose'],
+    ['-lv', '5'],
+    ['--log-verbosity=5'],
+    ['--verbosity', '3'],
+    ['--log-verbose'],
+  ])('with %s in the additional arguments no line is forwarded: it can quote a prompt', async (...extraArgs) => {
+    const handle = createTestLogger()
+    const h = harness({ logger: handle })
+    await h.sup.start(config({ extraArgs }))
+    h.children[0]?.stdout.write(`request: {"prompt":"${SENTINEL}"}\n`)
+    h.children[0]?.stderr.write(`slot update: ${SENTINEL}\nsecond ${SENTINEL}\n`)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(JSON.stringify(handle.entries)).not.toContain(SENTINEL)
+    // Said once, so silence does not read as "the server printed nothing".
+    expect(handle.entries.filter((e) => e.message.includes('withheld'))).toHaveLength(1)
   })
 })

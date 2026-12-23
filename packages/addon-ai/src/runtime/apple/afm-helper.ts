@@ -286,7 +286,9 @@ export class AppleFmHelper {
   private wire(proc: HelperProcess): void {
     createInterface({ input: proc.stdout }).on('line', (line) => this.onLine(line))
     createInterface({ input: proc.stderr }).on('line', (line) => {
-      this.deps.logger.debug('apple fm helper stderr', { meta: { line } })
+      // The size only: what the system framework prints there is not ours to
+      // vouch for, and it sits next to a person's text (D1233).
+      this.deps.logger.debug('apple fm helper stderr', { meta: { length: line.length } })
     })
     proc.onExit((code, signal) =>
       this.onExit(proc, `exit code ${String(code)}, signal ${String(signal)}`),
@@ -301,14 +303,14 @@ export class AppleFmHelper {
       parsed = JSON.parse(line)
     } catch {
       this.deps.logger.warn('apple fm helper wrote an unparseable line; dropped', {
-        meta: { line: line.slice(0, 200) },
+        meta: { length: line.length },
       })
       return
     }
     const envelope = AfmEnvelopeSchema.safeParse(parsed)
     if (!envelope.success) {
       this.deps.logger.warn('apple fm helper wrote a line with no id; dropped', {
-        meta: { line: line.slice(0, 200) },
+        meta: { length: line.length },
       })
       return
     }

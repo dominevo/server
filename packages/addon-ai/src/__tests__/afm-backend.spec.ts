@@ -155,4 +155,29 @@ describe('AppleFmBackend.complete', () => {
       code: 'adapter-error',
     })
   })
+
+  it('a failure is logged by its code: the message the framework wrote stays out of the log', async () => {
+    const SENTINEL = 'TEXT-OF-A-PERSON-7f3a'
+    for (const refusalSource of ['guardrail', 'model'] as const) {
+      const handle = createTestLogger()
+      const { backend } = backendWith(
+        {
+          kind: 'reply',
+          reply: {
+            id: 'afm-1',
+            ok: false,
+            code: 'refusal',
+            message: `refused: ${SENTINEL}`,
+            appleError: 'guardrailViolation',
+            refusalSource,
+          },
+        },
+        { logger: handle },
+      )
+      const result = await backend.complete(input, signal)
+      expect(result).toMatchObject({ ok: false, code: 'refusal' })
+      expect(handle.entries.length).toBeGreaterThan(0)
+      expect(JSON.stringify(handle.entries)).not.toContain(SENTINEL)
+    }
+  })
 })
