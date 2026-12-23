@@ -24,6 +24,7 @@ import {
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { MediaAdminSection } from './MediaAdminSection.js'
+import { useIntroSkip } from './use-intro-skip.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -38,8 +39,7 @@ export function MediaSettingsScreen(): React.JSX.Element {
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
   const autoplayNext = useMediaPrefsStore((s) => s.autoplayNext)
-  const introSkip = useMediaPrefsStore((s) => s.introSkip)
-  const setIntroSkip = useMediaPrefsStore((s) => s.setIntroSkip)
+  const intro = useIntroSkip()
   const introOptions = useMemo(
     () => INTRO_SKIP_MODES.map((mode) => ({ value: mode, label: t(INTRO_SKIP_LABEL[mode]) })),
     [t],
@@ -93,12 +93,15 @@ export function MediaSettingsScreen(): React.JSX.Element {
             value={stillWatching}
             onValueChange={setStillWatching}
           />
-          <SelectRow
-            label={t('media.settings.introSkip')}
-            options={introOptions}
-            value={introSkip}
-            onChange={setIntroSkip}
-          />
+          {/* the choice is the signed-in person's: no row until the hub said who that is */}
+          {intro.known ? (
+            <SelectRow
+              label={t('media.settings.introSkip')}
+              options={introOptions}
+              value={intro.mode}
+              onChange={intro.set}
+            />
+          ) : null}
           {stillWatching ? (
             <SelectRow
               label={t('media.settings.stillWatchingAfter')}

@@ -5,6 +5,7 @@
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import { authedSource } from './media-urls.js'
+import { useIsFocused } from '@react-navigation/native'
 import React, { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
@@ -59,7 +60,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const cast = useCastSheet()
   // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
   const { computer } = useMediaDevice()
-  const playing = useActiveCast()
+  // Under the player or the remote this page does not keep asking the hub what plays.
+  const playing = useActiveCast(useIsFocused())
   const onTv = playing !== null && playing.itemId === movieId ? playing : null
 
   const detail = item.data

@@ -3,6 +3,7 @@
  * and offers the height it covers (`useKitBottomInset`, host API 8); an older viewer has no such
  * hook and keeps the safe-area padding these pages always used.
  */
+import { useIsFocused } from '@react-navigation/native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKitBottomInset } from '@dominevo/viewer-kit'
 import { useActiveCast } from './use-media-cast.js'
@@ -53,5 +54,6 @@ export function useFootInset(base: number): number {
 /** The padding of a page's scroller: the foot, plus the bar while something plays on a TV. */
 export function useBottomInset(base: number): number {
   const foot = useFootInset(base)
-  return useActiveCast() === null ? foot : foot + CAST_BAR_SPACE
+  // A page under another one keeps what it last learned and asks nothing more.
+  return useActiveCast(useIsFocused()) === null ? foot : foot + CAST_BAR_SPACE
 }

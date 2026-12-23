@@ -144,6 +144,13 @@ export interface CastStartInput {
 
 export type CastControl = 'play' | 'pause' | 'seek'
 
+/** What `control` is asked; `positionMs` only for a seek. */
+export interface CastControlInput {
+  readonly sessionId: string
+  readonly action: CastControl
+  readonly positionMs?: number
+}
+
 export interface CastActions {
   readonly start: (input: CastStartInput) => Promise<CastStart>
   readonly control: (
@@ -169,11 +176,7 @@ export function useCastActions(): CastActions {
     onSettled: refresh,
   })
   const control = useMutation({
-    mutationFn: async (input: {
-      readonly sessionId: string
-      readonly action: CastControl
-      readonly positionMs?: number
-    }): Promise<boolean> => {
+    mutationFn: async (input: CastControlInput): Promise<boolean> => {
       const raw = await client.mutate(CAST_CAP, 'control', { ...input })
       return typeof raw === 'object' && raw !== null && 'ok' in raw && raw.ok === true
     },

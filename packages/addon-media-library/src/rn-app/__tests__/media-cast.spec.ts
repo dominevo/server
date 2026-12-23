@@ -205,6 +205,7 @@ describe('remoteView', () => {
       canSeek: true,
       waiting: false,
       ended: false,
+      canContinueHere: true,
     })
   })
   it('a paused session offers play', () => {
@@ -216,16 +217,22 @@ describe('remoteView', () => {
       canSeek: false,
       waiting: true,
       ended: false,
+      canContinueHere: true,
     })
     expect(remoteView(session({ state: 'buffering' })).waiting).toBe(true)
   })
-  it('an ended session offers nothing', () => {
+  it('a title that played to its end offers nothing, not even "Continue here"', () => {
     expect(remoteView(session({ state: 'ended', endedReason: 'finished' }))).toEqual({
       toggle: null,
       canSeek: false,
       waiting: false,
       ended: true,
+      canContinueHere: false,
     })
+  })
+  it('a session stopped or lost before its end can still continue here', () => {
+    for (const endedReason of ['stopped', 'receiver-gone', 'load-failed'] as const)
+      expect(remoteView(session({ state: 'ended', endedReason })).canContinueHere).toBe(true)
   })
 })
 

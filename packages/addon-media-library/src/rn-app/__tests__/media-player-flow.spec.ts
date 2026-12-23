@@ -186,6 +186,44 @@ describe('where a TV is asked to start from the player', () => {
   })
 })
 
+describe('the picture and the saved position', () => {
+  const mount = (hub: Record<string, unknown>) =>
+    mountScreen(createElement(MediaPlayerScreen, { itemId: 'm1' }), {
+      'mediaLibrary.getItem': MOVIE,
+      ...hub,
+    })
+
+  it('the picture waits for the saved position: no file is opened before it answered', async () => {
+    let answer: (saved: unknown) => void = () => undefined
+    mount({
+      'mediaLibrary.getProgress': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    })
+    await settle()
+    await settle()
+    expect(fakeHost.videoSources).toEqual([])
+    await act(async () => answer(SAVED))
+    await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
+    load(6000)
+    expect(fakeHost.seeks).toEqual([600])
+  })
+
+  it('Retry after a failure in mid-film comes back to where the picture was, not to the start', async () => {
+    const view = mount({ 'mediaLibrary.getProgress': null })
+    await waitFor(() => expect(fakeHost.video).not.toBeNull())
+    load(6000)
+    at(1234)
+    act(() => fakeHost.video?.onError?.(new Error('network')))
+    fireEvent.click(await view.findByTestId('media-cannot-retry'))
+    await waitFor(() => expect(view.queryByTestId('media-cannot-retry')).toBeNull())
+    await waitFor(() => expect(fakeHost.video).not.toBeNull())
+    load(6000)
+    expect(fakeHost.seeks.at(-1)).toBe(1234)
+  })
+})
+
 describe('the sleep timer', () => {
   const mount = async (fake = false) => {
     if (fake) fakeClock()

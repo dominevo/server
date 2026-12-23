@@ -18,14 +18,20 @@ import {
   type CastSession,
 } from './media-cast.js'
 import { useFootInset } from './media-bottom-inset.js'
-import { formatClock, formatDuration, SEEK_STEP_MS, seekTarget } from './media-progress.js'
+import {
+  formatClock,
+  formatDuration,
+  resumePositionMs,
+  SEEK_STEP_MS,
+  seekTarget,
+} from './media-progress.js'
 import { castPath } from './media-routes.js'
 import { SKIP_GLYPH } from './media-skip-glyph.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { useCastTargetName, useContinueHere } from './use-cast-sheet.js'
 import { useCastActions, useCastSession } from './use-media-cast.js'
 import { useMediaDevice } from './use-media-device.js'
-import { useItem, useMediaUrls, useNextEpisode } from './use-media.js'
+import { useItem, useMediaUrls, useNextEpisode, useProgress } from './use-media.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
@@ -105,6 +111,8 @@ export function MediaCastRemoteScreen({
   const session: CastSession | null = query.data ?? null
   const item = useItem(session?.itemId ?? null)
   const next = useNextEpisode(item.data ?? null)
+  // Where the next episode was left: the TV resumes it as the player on this device would.
+  const nextSaved = useProgress(next.data?.id ?? null)
   const urls = useMediaUrls()
   const actions = useCastActions()
   // The title takes the remote's place: Back from the player does not return to a stopped TV.
@@ -167,12 +175,14 @@ export function MediaCastRemoteScreen({
       nav.back()
     })
   const playNext = (): void => {
-    if (nextEpisode === null) return
+    // Not answered yet is not the start: a half-watched episode is not restarted, nor its position
+    // lost. The player waits the same way, and like it starts at zero once the hub has no position.
+    if (nextEpisode === null || nextSaved.isPending) return
     once(async () => {
       const answer = await actions.start({
         itemId: nextEpisode.id,
         deviceId: session.deviceId,
-        positionMs: 0,
+        positionMs: resumePositionMs(nextSaved.data ?? null, nextEpisode.durationMs),
         takeOver: true,
       })
       if (answer.ok) nav.replace(castPath(answer.session.sessionId))
@@ -280,16 +290,19 @@ export function MediaCastRemoteScreen({
               icon="skip-forward"
               label={t('media.player.next')}
               testID="media-cast-next"
+              disabled={nextSaved.isPending}
               onPress={playNext}
             />
           ) : null}
-          <MediaPrimaryButton
-            icon={computer ? 'monitor' : 'smartphone'}
-            label={t('media.cast.continueHere')}
-            testID="media-cast-continue"
-            disabled={busy || continueHere.pending}
-            onPress={() => continueHere.run(session)}
-          />
+          {remote.canContinueHere ? (
+            <MediaPrimaryButton
+              icon={computer ? 'monitor' : 'smartphone'}
+              label={t('media.cast.continueHere')}
+              testID="media-cast-continue"
+              disabled={busy || continueHere.pending}
+              onPress={() => continueHere.run(session)}
+            />
+          ) : null}
           {!remote.ended ? (
             <MediaOutlineButton
               icon="square"
@@ -300,9 +313,11 @@ export function MediaCastRemoteScreen({
             />
           ) : null}
         </View>
-        <Text style={[styles.hint, { color: colors.foregroundMuted }]} testID="media-cast-hint">
-          {t(remote.ended ? 'media.cast.continueHintEnded' : 'media.cast.continueHint')}
-        </Text>
+        {remote.canContinueHere ? (
+          <Text style={[styles.hint, { color: colors.foregroundMuted }]} testID="media-cast-hint">
+            {t(remote.ended ? 'media.cast.continueHintEnded' : 'media.cast.continueHint')}
+          </Text>
+        ) : null}
       </View>
     </ScrollView>,
   )

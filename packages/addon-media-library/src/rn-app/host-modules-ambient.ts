@@ -30,6 +30,7 @@ declare module 'react-native' {
     readonly paddingVertical?: number
     readonly margin?: number
     readonly marginTop?: number
+    readonly marginBottom?: number
     readonly marginRight?: number
     readonly gap?: number
     readonly backgroundColor?: string
@@ -155,6 +156,8 @@ declare module 'react-native' {
   }
   export interface FlatListProps<TItem> {
     readonly data: readonly TItem[]
+    readonly testID?: string
+    readonly style?: StyleProp<ViewStyle>
     readonly numColumns?: number
     readonly keyExtractor: (item: TItem) => string
     readonly renderItem: (info: { readonly item: TItem }) => ReactNode

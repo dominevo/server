@@ -18,6 +18,8 @@ export interface MediaOutlineButtonProps {
   readonly grow?: boolean
   /** Draw the glyph alone (a "more" menu); the label is still what a screen reader says. */
   readonly iconOnly?: boolean
+  /** Not pressable yet (what it needs is still being read); drawn faded. */
+  readonly disabled?: boolean
   readonly testID?: string
 }
 
@@ -29,6 +31,7 @@ export function MediaOutlineButton({
   tone = 'neutral',
   grow = false,
   iconOnly = false,
+  disabled = false,
   testID,
 }: MediaOutlineButtonProps): React.JSX.Element {
   const { colors } = useKitTheme()
@@ -37,10 +40,16 @@ export function MediaOutlineButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
       accessibilityLabel={label}
       testID={testID}
-      style={[styles.button, grow ? styles.grow : null, { borderColor: edge }]}
+      style={[
+        styles.button,
+        grow ? styles.grow : null,
+        disabled ? styles.disabled : null,
+        { borderColor: edge },
+      ]}
       onPress={() => {
         haptics.tap()
         onPress()
@@ -68,5 +77,6 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   grow: { flex: 1 },
+  disabled: { opacity: 0.45 },
   text: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
 })

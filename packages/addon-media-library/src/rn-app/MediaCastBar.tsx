@@ -136,7 +136,8 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
               onPress={toggle}
               style={[
                 styles.button,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                // one step off the bar's own colour, so the circle is seen on it in both themes
+                { backgroundColor: colors.surfaceHover, borderColor: colors.border },
               ]}
             >
               <Icon name={remote.toggle} size={18} color={colors.foreground} />

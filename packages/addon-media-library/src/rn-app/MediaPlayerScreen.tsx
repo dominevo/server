@@ -22,7 +22,8 @@ import {
   SEEK_STEP_MS,
   seekTarget,
 } from './media-progress.js'
-import { resolveLoadSeek } from './media-player-reload.js'
+import { failedLoadPosition, resolveLoadSeek } from './media-player-reload.js'
+import { useIntroSkip } from './use-intro-skip.js'
 import { bindBackgroundFlush } from './media-background-flush.js'
 import { createProgressReporter } from './media-progress-reporter.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
@@ -122,7 +123,7 @@ export function MediaPlayerScreen({
   const stillWatchingAfter = useMediaPrefsStore((s) => s.stillWatchingAfter)
   const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
   const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
-  const introSkip = useMediaPrefsStore((s) => s.introSkip)
+  const introSkip = useIntroSkip().mode
   const confirm = useConfirm()
   const writer = useMediaProgressWriter()
   const refresh = useRefreshMedia()
@@ -241,16 +242,12 @@ export function MediaPlayerScreen({
     touched()
   }, [touched])
 
-  // A clock sleep timer pauses the picture once, when it runs out; it has nothing to stop on a
-  // picture that is already paused.
-  const pausedNow = useRef(false)
-  pausedNow.current = paused || ended
+  // A clock sleep timer pauses the picture once, when it runs out.
   const showControls = controls.show
   const sleeper = usePlayerSleep({
     itemId,
     positionMs,
     onDue: () => {
-      if (pausedNow.current) return
       reporter.flush(latest.current.positionMs, latest.current.durationMs)
       setPaused(true)
       showControls()
@@ -613,7 +610,8 @@ export function MediaPlayerScreen({
               itemId,
               error: String(e),
             })
-            reloadAt.current = null
+            // Retry comes back to where the picture was, not to the start.
+            reloadAt.current = failedLoadPosition(reloadAt.current, latest.current.positionMs)
             setFailed(true)
             playback.failed()
           }}

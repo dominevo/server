@@ -8,6 +8,7 @@
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import { authedSource, type MediaUrls } from './media-urls.js'
+import { useIsFocused } from '@react-navigation/native'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type LayoutChangeEvent,
@@ -55,8 +56,8 @@ import {
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
-import { MediaOutlineButton } from './components/MediaOutlineButton.js'
-import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
+import { MediaSeriesActions } from './components/MediaSeriesActions.js'
+import { useMediaDevice } from './use-media-device.js'
 import { detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import type { MediaItemSummary, MediaSummaryRow } from './media-model.js'
@@ -226,7 +227,10 @@ export function MediaSeriesScreen({
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openSeriesMenu)
   const cast = useCastSheet()
-  const playing = useActiveCast()
+  // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
+  const { computer } = useMediaDevice()
+  // Under the player or the remote this page does not keep asking the hub what plays.
+  const playing = useActiveCast(useIsFocused())
   // an episode of this series is on a TV: the page says so itself, in place of the bar
   const onTv =
     playing !== null &&
@@ -236,6 +240,8 @@ export function MediaSeriesScreen({
       : null
   // the bar is drawn over the foot of the page: the list's end and the jump button both clear it
   const barSpace = playing !== null && onTv === null ? CAST_BAR_SPACE : 0
+  // On a computer the list ends above the bar: a row of text is never read through it.
+  const dock = computer && barSpace > 0 ? insets.bottom + SPACING.lg + barSpace : 0
   const onCast = useLatest((): void => {
     if (entry === null) return
     cast.open({
@@ -250,7 +256,7 @@ export function MediaSeriesScreen({
   const menuLabel = t('media.watch.seriesMenu')
   const actions = useMemo(
     () =>
-      hasDetail
+      hasDetail && !computer
         ? [
             ...(castable
               ? [{ id: 'media-series-cast', icon: 'cast', label: castLabel, onPress: onCast }]
@@ -263,7 +269,7 @@ export function MediaSeriesScreen({
             },
           ]
         : [],
-    [hasDetail, castable, castLabel, menuLabel, onMenu, onCast],
+    [hasDetail, computer, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
 
@@ -331,53 +337,31 @@ export function MediaSeriesScreen({
 
       <View style={styles.body}>
         {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
-        <View style={styles.ctaRow}>
-          {entry !== null ? (
-            <Pressable
-              accessibilityRole="button"
-              style={[styles.cta, styles.ctaMain, { backgroundColor: colors.primary }]}
-              onPress={() => play(entry.item)}
-            >
-              <Icon name="play" size={18} color={colors.primaryForeground} />
-              <Text style={[styles.ctaText, { color: colors.primaryForeground }]}>
-                {entry.resume
-                  ? t('media.series.resume', {
-                      code: episodeCode(entry.item),
-                      time: formatDuration(
-                        entry.item.progress === null
-                          ? 0
-                          : remainingMs(entry.item.progress, entry.item.durationMs),
-                      ),
-                    })
-                  : t('media.series.play', { code: episodeCode(entry.item) })}
-              </Text>
-            </Pressable>
-          ) : null}
-          {detail !== undefined && detail !== null && !fromStart ? (
-            <MediaWatchlistButton
-              on={detail.watchlisted === true}
-              onToggle={(next) => void setWatchlisted(seriesId, next)}
-            />
-          ) : null}
-        </View>
-        {entry !== null && fromStart ? (
-          <View style={styles.ctaRow}>
-            <MediaOutlineButton
-              icon="rotate-ccw"
-              label={t('media.movie.fromStart')}
-              grow
-              testID="media-from-start"
-              onPress={() => nav.open(playPath(entry.item.id, 0))}
-            />
-            {detail !== undefined && detail !== null ? (
-              <MediaWatchlistButton
-                grow
-                on={detail.watchlisted === true}
-                onToggle={(next) => void setWatchlisted(seriesId, next)}
-              />
-            ) : null}
-          </View>
-        ) : null}
+        <MediaSeriesActions
+          computer={computer}
+          playLabel={
+            entry === null
+              ? null
+              : entry.resume
+                ? t('media.series.resume', {
+                    code: episodeCode(entry.item),
+                    time: formatDuration(
+                      entry.item.progress === null
+                        ? 0
+                        : remainingMs(entry.item.progress, entry.item.durationMs),
+                    ),
+                  })
+                : t('media.series.play', { code: episodeCode(entry.item) })
+          }
+          onPlay={() => entry !== null && play(entry.item)}
+          onFromStart={
+            entry !== null && fromStart ? () => nav.open(playPath(entry.item.id, 0)) : null
+          }
+          onCast={castable ? () => onCast() : null}
+          onMenu={hasDetail ? () => onMenu() : null}
+          watchlisted={detail !== undefined && detail !== null ? detail.watchlisted === true : null}
+          onWatchlist={(next) => void setWatchlisted(seriesId, next)}
+        />
         {detail !== undefined && detail !== null ? (
           <MediaBlockedFor itemId={seriesId} title={detail.title} />
         ) : null}
@@ -501,6 +485,8 @@ export function MediaSeriesScreen({
       {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
         ref={listRef}
+        testID="media-series-list"
+        style={dock > 0 ? { marginBottom: dock } : undefined}
         data={episodes.data ?? []}
         keyExtractor={(ep) => ep.id}
         getItemLayout={getItemLayout}
@@ -515,7 +501,7 @@ export function MediaSeriesScreen({
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + SPACING['3xl'] + barSpace,
+          paddingBottom: insets.bottom + SPACING['3xl'] + (dock > 0 ? 0 : barSpace),
         }}
         renderItem={({ item: ep }) => (
           <EpisodeRow
@@ -670,17 +656,6 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     gap: SPACING.lg,
   },
-  cta: {
-    height: 48,
-    borderRadius: RADIUS.xl,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.md,
-  },
-  ctaRow: { flexDirection: 'row', gap: SPACING.md },
-  ctaMain: { flex: 1 },
-  ctaText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   overview: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
   pills: {
     flexDirection: 'row',

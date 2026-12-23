@@ -109,12 +109,21 @@ interface FlatListProps<T> {
   readonly ListHeaderComponent?: ReactNode
   readonly ListFooterComponent?: ReactNode
   readonly ListEmptyComponent?: ReactNode
+  readonly testID?: string
+  readonly style?: unknown
+}
+
+/** What the list leaves free under itself, so a spec can read what it does not scroll beneath. */
+function marginBottomOf(style: unknown): number | undefined {
+  if (typeof style !== 'object' || style === null) return undefined
+  const v: unknown = Reflect.get(style, 'marginBottom')
+  return typeof v === 'number' ? v : undefined
 }
 export function FlatList<T>(p: FlatListProps<T>): ReturnType<typeof createElement> {
   const items = p.data ?? []
   return createElement(
     'div',
-    null,
+    { 'data-testid': p.testID, 'data-margin-bottom': marginBottomOf(p.style) },
     p.ListHeaderComponent,
     items.length === 0
       ? p.ListEmptyComponent

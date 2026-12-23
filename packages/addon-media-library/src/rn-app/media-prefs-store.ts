@@ -1,5 +1,6 @@
 /**
- * media-prefs-store — the media surface's own preferences, kept on this device.
+ * media-prefs-store — the media surface's own preferences, kept on this device. All are the
+ * device's, except what happens in an intro, which is kept per signed-in person.
  *
  * Only a preference the player really reads lives here: "play the next episode
  * automatically", "still watching?", the subtitle size, what happens in an intro and the
@@ -48,8 +49,33 @@ export interface MediaPrefs {
   readonly stillWatching: boolean
   readonly stillWatchingAfter: number
   readonly subtitleSize: SubtitleSize
-  /** Inside an intro marker: nothing, a "Skip intro" button, or the jump by itself. */
-  readonly introSkip: IntroSkipMode
+  /**
+   * Inside an intro marker: nothing, a "Skip intro" button, or the jump by itself. A choice of the
+   * PERSON, not of the device: the hub keeps no per-person preferences for this app, so this
+   * device's store holds one entry per signed-in user id.
+   */
+  readonly introSkipByUser: IntroSkipByUser
+}
+
+export type IntroSkipByUser = Readonly<Record<string, IntroSkipMode>>
+
+/** What that person chose on this device; the default for one who never did, or who is not known yet. */
+export function introSkipFor(
+  prefs: Pick<MediaPrefs, 'introSkipByUser'>,
+  userId: string | null,
+): IntroSkipMode {
+  if (userId === null) return DEFAULT_INTRO_SKIP
+  return prefs.introSkipByUser[userId] ?? DEFAULT_INTRO_SKIP
+}
+
+function parseIntroSkipByUser(raw: unknown): IntroSkipByUser {
+  if (!isRecord(raw)) return {}
+  const out: Record<string, IntroSkipMode> = {}
+  for (const [userId, value] of Object.entries(raw)) {
+    const mode = INTRO_SKIP_MODES.find((m) => m === value)
+    if (mode !== undefined) out[userId] = mode
+  }
+  return out
 }
 
 export type SubtitleSize = 'small' | 'medium' | 'large'
@@ -62,7 +88,7 @@ export const DEFAULT_MEDIA_PREFS: MediaPrefs = {
   stillWatching: false,
   stillWatchingAfter: DEFAULT_STILL_WATCHING_AFTER,
   subtitleSize: 'medium',
-  introSkip: DEFAULT_INTRO_SKIP,
+  introSkipByUser: {},
 }
 
 function isSubtitleSize(v: unknown): v is SubtitleSize {
@@ -90,7 +116,7 @@ export function parseMediaPrefs(raw: string | null | undefined): MediaPrefs {
         subtitleSize: isSubtitleSize(o.subtitleSize)
           ? o.subtitleSize
           : DEFAULT_MEDIA_PREFS.subtitleSize,
-        introSkip: INTRO_SKIP_MODES.find((mode) => mode === o.introSkip) ?? DEFAULT_INTRO_SKIP,
+        introSkipByUser: parseIntroSkipByUser(o.introSkipByUser),
       }
     }
   } catch {
@@ -108,7 +134,7 @@ interface MediaPrefsState extends MediaPrefs {
   setStillWatching: (value: boolean) => void
   setStillWatchingAfter: (value: number) => void
   setSubtitleSize: (value: SubtitleSize) => void
-  setIntroSkip: (value: IntroSkipMode) => void
+  setIntroSkip: (userId: string, value: IntroSkipMode) => void
 }
 
 function persist(prefs: MediaPrefs): void {
@@ -119,7 +145,7 @@ function persist(prefs: MediaPrefs): void {
     stillWatching,
     stillWatchingAfter,
     subtitleSize,
-    introSkip,
+    introSkipByUser,
   } = prefs
   const value = JSON.stringify({
     autoplayNext,
@@ -128,7 +154,7 @@ function persist(prefs: MediaPrefs): void {
     stillWatching,
     stillWatchingAfter,
     subtitleSize,
-    introSkip,
+    introSkipByUser,
   })
   void loadStorage()
     .then((storage) => storage?.setItem(MEDIA_PREFS_STORAGE_KEY, value))
@@ -169,8 +195,8 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
     set({ subtitleSize: value })
     persist(get())
   },
-  setIntroSkip: (value) => {
-    set({ introSkip: value })
+  setIntroSkip: (userId, value) => {
+    set({ introSkipByUser: { ...get().introSkipByUser, [userId]: value } })
     persist(get())
   },
 }))

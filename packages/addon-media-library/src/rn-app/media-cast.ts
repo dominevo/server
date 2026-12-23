@@ -263,16 +263,28 @@ export interface CastRemoteView {
   /** The TV is loading or buffering. */
   readonly waiting: boolean
   readonly ended: boolean
+  /**
+   * "Continue here" has a second to continue at. Not once the title played to its end: it would
+   * open on the last second of something already watched.
+   */
+  readonly canContinueHere: boolean
 }
 
 export function remoteView(session: CastSession): CastRemoteView {
   if (session.state === 'ended')
-    return { toggle: null, canSeek: false, waiting: false, ended: true }
+    return {
+      toggle: null,
+      canSeek: false,
+      waiting: false,
+      ended: true,
+      canContinueHere: session.endedReason !== 'finished',
+    }
   const waiting = session.state === 'loading' || session.state === 'buffering'
   return {
     toggle: session.state === 'paused' ? 'play' : 'pause',
     canSeek: session.positionMs !== null && session.durationMs !== null && session.durationMs > 0,
     waiting,
     ended: false,
+    canContinueHere: true,
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reloadPositionFor, resolveLoadSeek } from '../media-player-reload.js'
+import { failedLoadPosition, reloadPositionFor, resolveLoadSeek } from '../media-player-reload.js'
 
 describe('reloadPositionFor', () => {
   it('reloads at the position when the source changes', () => {
@@ -43,5 +43,17 @@ describe('resolveLoadSeek', () => {
     })
     expect(resolveLoadSeek(null, true, 5_000).seekMs).toBeNull()
     expect(resolveLoadSeek(null, false, 0).seekMs).toBeNull()
+  })
+})
+
+describe('failedLoadPosition — where Retry comes back to', () => {
+  it('the last position the picture reached, so a failure in mid-film does not restart it', () => {
+    expect(failedLoadPosition(null, 1_234_000)).toBe(1_234_000)
+  })
+  it('the position a reload was on its way to, when that reload is what failed', () => {
+    expect(failedLoadPosition(42_000, 0)).toBe(42_000)
+  })
+  it('nothing when the picture never ran: the first load resumes by its own rule', () => {
+    expect(failedLoadPosition(null, 0)).toBeNull()
   })
 })

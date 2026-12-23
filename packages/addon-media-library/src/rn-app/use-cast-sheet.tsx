@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useRef, useState } from 'react'
 import { MediaCastSheet } from './MediaCastSheet.js'
-import { castOffered, castTargetsView, type CastSession } from './media-cast.js'
+import { castOffered, castTargetsView, remoteView, type CastSession } from './media-cast.js'
 import { castPath, playPath } from './media-routes.js'
 import { useCastActions, useCastTargets } from './use-media-cast.js'
 import { useMediaNav } from './use-media-nav.js'
@@ -103,7 +103,8 @@ export function useContinueHere(options: ContinueHereOptions = {}): ContinueHere
     setPending(true)
     void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session.sessionId))
       .then((stoppedAt) => {
-        const at = stoppedAt ?? session.positionMs
+        // A title that played to its end has no second to continue at: the player's own rule decides.
+        const at = remoteView(session).canContinueHere ? (stoppedAt ?? session.positionMs) : null
         const path = at === null ? playPath(session.itemId) : playPath(session.itemId, at)
         if (replace) nav.replace(path)
         else nav.open(path)

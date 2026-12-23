@@ -19,6 +19,7 @@ import { EN } from '../i18n/en.js'
 import { IT } from '../i18n/it.js'
 import { CAST_BAR_SPACE, CAST_BAR_WHERE_LINES } from '../media-bottom-inset.js'
 import { castRefusalKey } from '../media-cast.js'
+import { resumePositionMs } from '../media-progress.js'
 import { TARGETS_REFRESH_MS } from '../use-media-cast.js'
 import { fakeHost } from './host-stubs/fake-host.js'
 import { mountScreen } from './mount.js'
@@ -525,6 +526,83 @@ describe('the series page under the bar', () => {
   })
 })
 
+describe('the series page on a computer', () => {
+  const show = { id: 'sr1', kind: 'series', title: 'Harbour Lights', addedAt: 1, playable: false }
+  const first = {
+    ...movie,
+    id: 'e1',
+    kind: 'episode',
+    title: 'The Tide Table',
+    seriesId: 'sr1',
+    seasonNumber: 1,
+    episodeNumber: 1,
+  }
+  const mount = (sessions: readonly unknown[]) =>
+    mountScreen(createElement(MediaSeriesScreen, { seriesId: 'sr1' }), {
+      ...ME,
+      'mediaLibrary.getItem': show,
+      'mediaLibrary.listSeasons': [
+        { seasonNumber: 1, episodeCount: 1, watchedCount: 0, posterUrl: null },
+      ],
+      'mediaLibrary.listEpisodes': [first],
+      'mediaLibrary.listContinue': [],
+      'mediaCast.list': sessions,
+      'mediaCast.listTargets': [tv(1, 'Living room TV')],
+    })
+  const onComputer = async (run: () => Promise<void>): Promise<void> => {
+    Platform.OS = 'web'
+    windowSize.width = 1440
+    try {
+      await run()
+    } finally {
+      Platform.OS = 'ios'
+      windowSize.width = 390
+    }
+  }
+
+  it('"Play on" and the menu are buttons beside Play, not bar icons, as on the movie page', () =>
+    onComputer(async () => {
+      const view = mount([])
+      const button = await view.findByTestId('media-series-cast-button')
+      expect(button.textContent).toBe('Play on')
+      expect(view.getByTestId('media-series-menu-button')).toBeTruthy()
+      expect(fakeHost.header?.actions ?? []).toEqual([])
+      fireEvent.click(button)
+      expect(await view.findByText('Play on Living room TV')).toBeTruthy()
+    }))
+
+  it('a phone keeps both in the bar', async () => {
+    const view = mount([])
+    await view.findByText('Harbour Lights')
+    await waitFor(() =>
+      expect(fakeHost.header?.actions?.map((a) => a.id)).toEqual([
+        'media-series-cast',
+        'media-series-menu',
+      ]),
+    )
+    expect(view.queryByTestId('media-series-cast-button')).toBeNull()
+  })
+
+  it('the list ends above the bar, so no episode row is read through it', () =>
+    onComputer(async () => {
+      const view = mount([session()])
+      await view.findByTestId('media-cast-bar')
+      const list = view.getByTestId('media-series-list')
+      await waitFor(() =>
+        expect(Number(list.getAttribute('data-margin-bottom'))).toBeGreaterThanOrEqual(
+          CAST_BAR_SPACE,
+        ),
+      )
+    }))
+
+  it('no room is taken from the list while nothing plays on a TV', () =>
+    onComputer(async () => {
+      const view = mount([])
+      await view.findByTestId('media-series-cast-button')
+      expect(view.getByTestId('media-series-list').getAttribute('data-margin-bottom')).toBeNull()
+    }))
+})
+
 describe('whose playback the bar shows', () => {
   it("never another person's, even for an administrator who is told about it", async () => {
     const view = mountScreen(createElement(MediaCastBar, {}), {
@@ -564,6 +642,50 @@ describe('whose playback the bar shows', () => {
     )
     await new Promise((done) => setTimeout(done, 40))
     expect(asked).toBe(0)
+  })
+})
+
+describe('a page under the player or the remote', () => {
+  const counting = (hub: Record<string, unknown>) => {
+    const seen = { asked: 0 }
+    return {
+      seen,
+      hub: {
+        ...ME,
+        ...hub,
+        'mediaCast.listTargets': [],
+        'mediaCast.list': () => {
+          seen.asked += 1
+          return []
+        },
+      },
+    }
+  }
+  const under = (host: typeof fakeHost): void => {
+    host.focused = false
+  }
+
+  it('the movie page does not keep asking what plays on a TV', async () => {
+    const { seen, hub } = counting({
+      'mediaLibrary.getItem': movie,
+      'mediaLibrary.getProgress': null,
+    })
+    const view = mountScreen(createElement(MediaMovieScreen, { movieId: 'm1' }), hub, under)
+    await view.findByText('Play')
+    await new Promise((done) => setTimeout(done, 40))
+    expect(seen.asked).toBe(0)
+  })
+
+  it('the series page does not keep asking what plays on a TV', async () => {
+    const { seen, hub } = counting({
+      'mediaLibrary.getItem': { ...movie, id: 'sr1', kind: 'series', title: 'Harbour Lights' },
+      'mediaLibrary.listSeasons': [],
+      'mediaLibrary.listEpisodes': [],
+    })
+    const view = mountScreen(createElement(MediaSeriesScreen, { seriesId: 'sr1' }), hub, under)
+    await view.findByText('Harbour Lights')
+    await new Promise((done) => setTimeout(done, 40))
+    expect(seen.asked).toBe(0)
   })
 })
 
@@ -617,23 +739,65 @@ describe('the remote', () => {
     expect(fakeHost.navCalls.filter((c) => c.method === 'goBack').length).toBe(1)
   })
 
-  it('the next episode starts on the same TV from its beginning and takes the remote', async () => {
-    const episode = {
-      ...movie,
-      id: 'e1',
-      kind: 'episode',
-      seriesId: 'sr',
-      seasonNumber: 1,
-      episodeNumber: 1,
-    }
-    const second = { ...episode, id: 'e2', episodeNumber: 2, title: 'Second' }
-    const view = mount({
+  const episode = {
+    ...movie,
+    id: 'e1',
+    kind: 'episode',
+    seriesId: 'sr',
+    seasonNumber: 1,
+    episodeNumber: 1,
+  }
+  const second = { ...episode, id: 'e2', episodeNumber: 2, title: 'Second' }
+  const savedIn = (itemId: string, positionMs: number) => ({
+    itemId,
+    positionMs,
+    durationMs: 6_000_000,
+    watched: false,
+    updatedAt: 5,
+  })
+  const onEpisode = (hub: Record<string, unknown>) =>
+    mount({
       'mediaLibrary.getItem': episode,
       'mediaLibrary.listEpisodes': [episode, second],
       'mediaCast.get': session({ itemId: 'e1' }),
       'mediaCast.start': { ok: true, session: session({ sessionId: 's2', itemId: 'e2' }) },
+      ...hub,
+    })
+
+  it('a half-watched next episode resumes on the TV where it was left, as the player would', async () => {
+    const view = onEpisode({
+      'mediaLibrary.getProgress': (input: Readonly<Record<string, unknown>>) =>
+        input.itemId === 'e2' ? savedIn('e2', 1_803_000) : null,
     })
     const next = await view.findByTestId('media-cast-next')
+    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(next)
+    await waitFor(() => expect(starts().length).toBe(1))
+    expect(starts()[0]?.input).toEqual({
+      itemId: 'e2',
+      deviceId: 1,
+      positionMs: resumePositionMs(savedIn('e2', 1_803_000), 6_000_000),
+      takeOver: true,
+    })
+    expect(resumePositionMs(savedIn('e2', 1_803_000), 6_000_000)).toBeGreaterThan(0)
+  })
+
+  it('"Next episode" waits while where that episode was left is not known: nothing starts at zero', async () => {
+    const view = onEpisode({
+      'mediaLibrary.getProgress': (input: Readonly<Record<string, unknown>>) =>
+        input.itemId === 'e2' ? new Promise(() => undefined) : null,
+    })
+    const next = await view.findByTestId('media-cast-next')
+    expect(next.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(next)
+    await new Promise((done) => setTimeout(done, 30))
+    expect(starts()).toEqual([])
+  })
+
+  it('the next episode starts on the same TV from its beginning and takes the remote', async () => {
+    const view = onEpisode({ 'mediaLibrary.getProgress': null })
+    const next = await view.findByTestId('media-cast-next')
+    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
     fireEvent.click(next)
     fireEvent.click(next)
     await waitFor(() =>
@@ -712,9 +876,17 @@ describe('the remote', () => {
     expect(fakeHost.mutations.some((m) => m.method === 'stop')).toBe(false)
   })
 
-  it('an ended playback has no seek thumb and does not say it stops the TV', async () => {
+  it('a title that played to its end offers no "Continue here": there is no second to continue at', async () => {
     const view = mount({ 'mediaCast.get': session({ state: 'ended', endedReason: 'finished' }) })
     await view.findByText(text('media.cast.ended.finished'))
+    expect(view.queryByTestId('media-cast-continue')).toBeNull()
+    expect(view.queryByTestId('media-cast-hint')).toBeNull()
+    expect(view.queryByTestId('media-cast-thumb')).toBeNull()
+  })
+
+  it('an ended playback has no seek thumb and does not say it stops the TV', async () => {
+    const view = mount({ 'mediaCast.get': session({ state: 'ended', endedReason: 'stopped' }) })
+    await view.findByText(text('media.cast.ended.stopped'))
     expect(view.queryByTestId('media-cast-thumb')).toBeNull()
     expect(view.getByTestId('media-cast-hint').textContent).toBe(
       text('media.cast.continueHintEnded'),

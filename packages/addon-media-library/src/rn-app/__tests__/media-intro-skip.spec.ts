@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { creditsSkipVisible, introAction } from '../media-next-episode.js'
-import { DEFAULT_MEDIA_PREFS, parseMediaPrefs } from '../media-prefs-store.js'
+import {
+  DEFAULT_MEDIA_PREFS,
+  introSkipFor,
+  parseMediaPrefs,
+  useMediaPrefsStore,
+} from '../media-prefs-store.js'
 import { SPEED_OPTIONS } from '../media-tracks.js'
 
 const INTRO = { startSec: 60, endSec: 90 }
@@ -59,15 +64,32 @@ describe('creditsSkipVisible — "Skip credits" on a film', () => {
   })
 })
 
-describe('the intro setting is kept on the device', () => {
-  it('defaults to the button, and a value saved before the setting existed reads as the button', () => {
-    expect(DEFAULT_MEDIA_PREFS.introSkip).toBe('button')
-    expect(parseMediaPrefs('{"autoplayNext":false}').introSkip).toBe('button')
+describe('the intro setting belongs to the person, not to the device', () => {
+  it('defaults to the button for a person who never chose, and while who is signed in is not known', () => {
+    expect(introSkipFor(DEFAULT_MEDIA_PREFS, 'u1')).toBe('button')
+    expect(introSkipFor(parseMediaPrefs('{"introSkipByUser":{"u1":"auto"}}'), null)).toBe('button')
   })
-  it('reads off and automatic, and refuses anything else', () => {
-    expect(parseMediaPrefs('{"introSkip":"auto"}').introSkip).toBe('auto')
-    expect(parseMediaPrefs('{"introSkip":"off"}').introSkip).toBe('off')
-    expect(parseMediaPrefs('{"introSkip":"always"}').introSkip).toBe('button')
+  it('each person reads their own choice on a shared device', () => {
+    const prefs = parseMediaPrefs('{"introSkipByUser":{"u1":"auto","u2":"off"}}')
+    expect(introSkipFor(prefs, 'u1')).toBe('auto')
+    expect(introSkipFor(prefs, 'u2')).toBe('off')
+    expect(introSkipFor(prefs, 'u3')).toBe('button')
+  })
+  it('refuses a value outside the choices, and a map that is not one', () => {
+    expect(introSkipFor(parseMediaPrefs('{"introSkipByUser":{"u1":"always"}}'), 'u1')).toBe(
+      'button',
+    )
+    expect(parseMediaPrefs('{"introSkipByUser":["auto"]}').introSkipByUser).toEqual({})
+  })
+  it("a choice saved for the whole device, before it was per person, is nobody's", () => {
+    expect(introSkipFor(parseMediaPrefs('{"introSkip":"auto"}'), 'u1')).toBe('button')
+  })
+  it('one person choosing does not change what another one has', () => {
+    useMediaPrefsStore.setState({ introSkipByUser: { u2: 'off' } })
+    useMediaPrefsStore.getState().setIntroSkip('u1', 'auto')
+    const prefs = useMediaPrefsStore.getState()
+    expect(introSkipFor(prefs, 'u1')).toBe('auto')
+    expect(introSkipFor(prefs, 'u2')).toBe('off')
   })
 })
 
