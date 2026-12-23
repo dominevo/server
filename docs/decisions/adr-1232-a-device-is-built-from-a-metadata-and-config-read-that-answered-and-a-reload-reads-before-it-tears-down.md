@@ -9,6 +9,9 @@ applies-to:
   - packages/system/src/kernel/moleculer/device-meta-load.ts
   - packages/system/src/kernel/moleculer/device-config-load.ts
   - packages/types/src/device/base-device-provider.ts
+  - packages/types/src/device/restore-retryable-error.ts
+  - packages/system/src/kernel/moleculer/persisted-device-rows.ts
+  - packages/system/src/kernel/moleculer/worker-device-restore.ts
 ---
 
 ## Context
@@ -51,8 +54,9 @@ child, enters the same bounded restore retry (D347) and still throws, so a calle
 ## Consequences
 
 A device may answer ten seconds to a few minutes late after a busy boot, instead of appearing as the
-wrong kind. When the bound runs out the provider's `getStatus().error` names it; a device stays unbuilt
-until the provider restarts or something calls `reloadDevice`.
+wrong kind. When the bound runs out the provider's `getStatus().error` names it, and a failure that can
+change by itself is still retried every ten minutes (see the amendment below); one that cannot waits
+for a provider restart or a `reloadDevice`.
 
 Known exposure, unchanged by this record and made slightly more likely: while a retry runs, the
 device has no live owner, and an exporter can shrink a composed device (Alexa pushes a shrunk shape
@@ -63,8 +67,37 @@ Rows already stored as `generic` are not repaired by this. `loadContext` still b
 the placeholder meta; it is a separate change because ONVIF then starts seeing its real name and
 disabled flag.
 
+## Amendment (planning#1508): one failed read costs one row, and the bound is not the end
+
+The boot restore itself read every row's config in one `Promise.all`: one read that failed rejected the
+lot, and the provider restored NOTHING. Both boot paths (the forked runner and the in-process registry)
+now share `persisted-device-rows.ts`:
+
+- each config read settles on its own; only the rows that failed are read again (1, 2 and 5 s, and only
+  while the first attempt is under 10 s old, so a read that already held the boot for its timeout is not
+  repeated). An answer of `null` is unread, like a throw.
+- a row still unread reaches `restoreDevices` as `{ config: {}, configUnread: true }`; a row that was read
+  carries no marker. `BaseDeviceProvider.restoreDevices` re-reads a marked row BEFORE `onRestoreDevices`,
+  `deviceClassForRow`, `healSavedConfig` or any override sees it, so none of them can take `{}` for a
+  config. A row that still does not answer is held back, with its children, and joins the bounded retry
+  (D347); it is never healed, classified, quarantined as config-less or persisted from.
+- an addon built before the marker (`acceptsUnreadConfigRows` absent) is never handed such a row: it
+  would read `{}` as a config. The row is left out of that restore with a tagged warn and comes back at
+  the next addon start.
+- `listPersistedByAddon` failing is retried inline (1, 2, 5 s), then at 10, 30 and 90 s behind the
+  caller, which is never held for the slow rounds; the last failure is an ERROR naming the addon.
+- after the bounded rounds, a device whose last failure is `restoreRetryable` (a stored state that did not
+  answer, a parent not back yet: typed, never matched on the message) is tried again every ten minutes by
+  one unref'd timer per provider, cleared on shutdown. The row is dropped when it is live, answers "no
+  row", or fails with something that cannot change. The permanent-failure log and state stay; a later
+  success clears them. A vendor dial that failed, a missing class or a schema refusal are not on the list,
+  so a camera that is simply offline is not retried by this.
+
 ## Enforcement
 
 `device-build-refuses-unread-state.spec.ts`, `accessory-spawn-retry.spec.ts` and
-`base-device-provider-reload.spec.ts` each fail without the matching site. Nothing checks a NEW
+`base-device-provider-reload.spec.ts` each fail without the matching site; so do
+`persisted-device-rows.spec.ts`, `worker-device-restore-unread.spec.ts`,
+`base-device-provider-unread-config.spec.ts` and `base-device-provider-slow-retry.spec.ts` for the
+amendment. Nothing checks a NEW
 `.catch(() => null)` on a load; review only.
