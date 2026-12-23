@@ -74,7 +74,7 @@ export const NAV_SECTION_SPECS: readonly NavSectionSpec[] = [
       },
       {
         labelKey: 'nav.viewer',
-        fallback: 'Viewer',
+        fallback: 'Cameras',
         icon: 'monitor',
         path: '/live',
         hiddenWhenEmbedded: true,

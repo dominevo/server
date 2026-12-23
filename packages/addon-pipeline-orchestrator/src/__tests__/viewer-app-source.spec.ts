@@ -11,7 +11,7 @@ describe('viewer app-source', () => {
     const [viewer] = apps
     expect(AppDeclarationSchema.safeParse(viewer).success).toBe(true)
     expect(viewer?.id).toBe('viewer')
-    expect(viewer?.label).toEqual({ key: 'apps.viewer', fallback: 'Viewer' })
+    expect(viewer?.label).toEqual({ key: 'apps.viewer', fallback: 'Cameras' })
     expect(viewer?.entry).toEqual({
       kind: 'web',
       path: '/viewer/dominevo/',

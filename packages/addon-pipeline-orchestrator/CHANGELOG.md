@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The camera app is now called Cameras in the app list
+
 ## [0.1.227] - 2026-12-23
 
 ### Changed
