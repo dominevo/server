@@ -96,10 +96,28 @@ export function formatDegrees(value: number): string {
   return `${Number(value.toFixed(1))}°`
 }
 
+/** The mode every mode-powered device reads as off (`power.offValue` of its cap). */
+const OFF_MODE = 'off'
+
+/**
+ * The mode "turn on" RETURNS to: the last running mode the device recorded, while the device
+ * still accepts it. `null` when none was recorded or it is no longer offered: the caller either
+ * falls back (the hero's power button, a fixed order) or offers nothing (a notification's quick
+ * control never guesses a mode). The one rule both read (planning#1524).
+ */
+export function recordedOnMode<M extends string>(
+  available: readonly M[],
+  last: M | undefined,
+): M | null {
+  if (last === undefined || last === OFF_MODE) return null
+  return available.includes(last) ? last : null
+}
+
 /** "Turn on" returns to the mode the device last ran when it still accepts it, else the fixed order. */
 function onModeOf(available: readonly HvacMode[], last: HvacMode | undefined): HvacMode | null {
   const candidates: HvacMode[] = available.filter((m) => m !== 'off')
-  if (last !== undefined && candidates.includes(last)) return last
+  const recorded = recordedOnMode(candidates, last)
+  if (recorded !== null) return recorded
   for (const preferred of ON_MODE_PREFERENCE) {
     if (candidates.includes(preferred)) return preferred
   }

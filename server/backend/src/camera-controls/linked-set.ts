@@ -49,6 +49,11 @@ export interface ShownDeviceInfo {
   readonly disabled: boolean
   /** The `DeviceType`: the last step of the icon. */
   readonly type: string
+  /**
+   * Whether the device is reachable now. Absent = not told, which is never read as online: an
+   * offline device's last temperatures are not current (D393).
+   */
+  readonly online?: boolean | undefined
   readonly display?: DeviceDisplayOverride | undefined
   /** What the provider stored once at adopt: the quantity of a `device`-quantity reading. */
   readonly sourceInfo?: { readonly quantity?: ReadingQuantity | undefined } | undefined

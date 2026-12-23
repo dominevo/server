@@ -1,0 +1,103 @@
+{
+  "status": "ok",
+  "entries": [
+    {
+      "kind": "device",
+      "deviceId": 61,
+      "name": "Living room thermostat",
+      "family": "climate",
+      "ik": "thermometer",
+      "state": {
+        "known": true,
+        "value": "heat"
+      },
+      "tone": "primary",
+      "control": {
+        "kind": "toggle",
+        "actionId": "climate.off",
+        "label": "Climate off"
+      },
+      "thermal": {
+        "current": 20.9,
+        "target": 21,
+        "targetRange": null,
+        "unit": "°C"
+      },
+      "confirm": false,
+      "guarded": false
+    },
+    {
+      "kind": "device",
+      "deviceId": 62,
+      "name": "Bedroom thermostat",
+      "family": "climate",
+      "ik": "thermometer",
+      "state": {
+        "known": true,
+        "value": "off"
+      },
+      "tone": "muted",
+      "control": {
+        "kind": "toggle",
+        "actionId": "climate.mode",
+        "label": "Turn on"
+      },
+      "thermal": {
+        "current": 17.3,
+        "target": 18.5,
+        "targetRange": null,
+        "unit": "°C"
+      },
+      "confirm": false,
+      "guarded": false
+    },
+    {
+      "kind": "device",
+      "deviceId": 63,
+      "name": "Studio thermostat",
+      "family": "climate",
+      "ik": "thermometer",
+      "state": {
+        "known": true,
+        "value": "heat_cool"
+      },
+      "tone": "muted",
+      "control": {
+        "kind": "toggle",
+        "actionId": "climate.off",
+        "label": "Climate off"
+      },
+      "thermal": {
+        "current": 22.1,
+        "target": null,
+        "targetRange": {
+          "low": 19,
+          "high": 24.5
+        },
+        "unit": "°C"
+      },
+      "confirm": false,
+      "guarded": false
+    },
+    {
+      "kind": "device",
+      "deviceId": 64,
+      "name": "Attic thermostat",
+      "family": "climate",
+      "ik": "thermometer",
+      "state": {
+        "known": true,
+        "value": "heat"
+      },
+      "tone": "primary",
+      "control": {
+        "kind": "toggle",
+        "actionId": "climate.off",
+        "label": "Climate off"
+      },
+      "confirm": false,
+      "guarded": false
+    }
+  ],
+  "version": "4A2J5JuSdGg"
+}

@@ -419,4 +419,18 @@ describe('the tone of a camera control (planning#1414)', () => {
     expect(cameraControlToneOf({ family: 'switch', state: null })).toBe('muted')
     expect(cameraControlToneOf({ family: 'lock', state: 'unlocked' })).not.toBe('muted')
   })
+
+  it('a thermostat and a water heater read the tile table by their mode (planning#1524)', () => {
+    const tone = (family: 'climate' | 'water-heater', state: string | null) =>
+      cameraControlToneOf({ family, state })
+    expect(tone('climate', 'off')).toBe('muted')
+    expect(tone('climate', 'heat')).toBe('primary')
+    expect(tone('climate', 'cool')).toBe('info')
+    // A mode the table has no colour of its own for is running, not off: the tile's idle row.
+    expect(tone('climate', 'heat_cool')).toBe('muted')
+    expect(tone('climate', null)).toBe('muted')
+    expect(tone('water-heater', 'off')).toBe('muted')
+    expect(tone('water-heater', 'eco')).toBe('primary')
+    expect(tone('water-heater', null)).toBe('muted')
+  })
 })

@@ -404,7 +404,7 @@ export type TileOscillation = z.infer<typeof TileOscillationSchema>
  * The temperatures of a tile that heats or cools (planning#1524), as numbers a small renderer
  * draws itself ("20.9° → 19°"). `current`, `target` and both ends of `targetRange` are numbers
  * IN `unit`: a renderer writes them with it and never converts. `unit` is always '°C' today,
- * because the hub holds Celsius; one place (`thermalOf`) names the unit and would convert the
+ * because the hub holds Celsius; one place (`tileThermalOf`) names the unit and would convert the
  * numbers with it. Each number is `null` when the hub does not know it: never a 0, and never the
  * target in place of what is measured. `target` is the single setpoint, known also while the
  * device is off and for a device with no stepper (`secondary` then has no `setpoint`).

@@ -47,7 +47,6 @@ import type { HeroControl, HeroFact, HeroRow, HeroSideTile } from './hero-model.
 import type { HeroSceneMode } from './hero-scene.js'
 import {
   climateStatusText,
-  climateTargets,
   deriveClimateView,
   type ClimateView,
   fanLabelOf,
@@ -55,6 +54,7 @@ import {
   formatDegrees,
   levelWithin,
   rangeFrom,
+  recordedOnMode,
   thermalStatusText,
   type ClimateSetpointRange,
 } from './climate-view.js'
@@ -269,7 +269,6 @@ const climateContribution = contribution(
     return {
       reading: reading('climate-control', view.isOff ? 'off' : 'on'),
       tileState: { kind: 'climate', state: climateTileState(slice, view) },
-      thermal: { current: view.measured, ...climateTargets(view) },
       title: view.modeLabel,
       ...(view.isOff || slice.fanMode === ''
         ? {}
@@ -337,11 +336,11 @@ const waterHeaterContribution = contribution(
     const status = thermalStatusText(slice.targetTemp, slice.currentTemp)
     const range = rangeFrom(slice.minTemp, slice.maxTemp, 1)
     const candidates = slice.availableModes.filter((m) => m !== 'off')
-    const last = slice.lastActiveMode
     const onMode =
-      last !== undefined && candidates.includes(last)
-        ? last
-        : (WATER_ON_PREFERENCE.find((m) => candidates.includes(m)) ?? candidates[0] ?? null)
+      recordedOnMode(candidates, slice.lastActiveMode) ??
+      WATER_ON_PREFERENCE.find((m) => candidates.includes(m)) ??
+      candidates[0] ??
+      null
 
     const modeControls: Draft<HeroControl>[] = [
       {
@@ -403,7 +402,6 @@ const waterHeaterContribution = contribution(
     return {
       reading: reading('climate-control', isOff ? 'off' : 'on'),
       title: label,
-      thermal: { current: slice.currentTemp, target: slice.targetTemp, targetRange: null },
       facts: status === null ? [] : [fact('climate', 'flame', status)],
       ...(slice.currentTemp === null
         ? {}

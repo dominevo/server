@@ -561,9 +561,16 @@ export function tileLitOf(kind: TileKind, tone: HeroTone, primary: TileActionId 
   return LIT_TONES.has(tone)
 }
 
+/** The tile state a thermostat's mode word reads the table by; any other running mode is `idle`. */
+const CLIMATE_MODE_TILE_STATE: Readonly<Record<string, string>> = {
+  off: 'off',
+  heat: 'heat',
+  cool: 'cool',
+}
+
 /** What a camera's quick control reads of a device: the family and the state word it was listed with. */
 export interface CameraControlToneInput {
-  readonly family: 'switch' | 'lock' | 'cover' | 'siren' | 'button'
+  readonly family: 'switch' | 'lock' | 'cover' | 'siren' | 'button' | 'climate' | 'water-heater'
   /** The state word of the entry; `null` when the state is not known. */
   readonly state: string | null
 }
@@ -587,6 +594,12 @@ export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
         return ['cover', 'shutter', state]
       case 'siren':
         return ['siren', 'siren', state === 'active' ? 'sounding' : 'silent']
+      // The entry's word is the device's MODE (planning#1524). The tile table speaks of what the
+      // device does: a mode with no colour of its own (auto, dry, fan) is running, the idle row.
+      case 'climate':
+        return ['climate', 'climate', CLIMATE_MODE_TILE_STATE[state] ?? 'idle']
+      case 'water-heater':
+        return ['water-heater', 'water-heater', state === 'off' ? 'off' : 'heating']
     }
   })()
   return row === null ? 'muted' : (tileLookOf(row[0], row[1], row[2])?.tone ?? 'muted')

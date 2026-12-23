@@ -148,3 +148,4 @@ export {
   type ResolvedSpan,
 } from './fan-oscillation.js'
 export { resolveOwnPower } from './own-power.js'
+export { recordedOnMode } from './climate-view.js'

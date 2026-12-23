@@ -28,7 +28,6 @@ import type {
   HeroRow,
   HeroSideTile,
   HeroSideTiles,
-  HeroThermal,
 } from './hero-model.js'
 import { HERO_SCENE_ROW_IDS, HERO_SIDE_TILES_MAX } from './hero-model.js'
 import { ROW_READING_FACT_IDS } from './hero-row.js'
@@ -43,7 +42,7 @@ import {
 import { resolveOwnPower } from './own-power.js'
 import { tileIdentityOf, tileStateOf } from '../tile/tile-identity.js'
 import { tileLookOf } from '../tile/tile-look.js'
-import { leadsWithOwnTemperature } from '../tile/level-spec.js'
+import { heroThermalOfDevice } from '../tile/device-thermal.js'
 import {
   heroEnglish,
   type Draft,
@@ -288,22 +287,6 @@ function sceneOf(role: string | null, type: string, fragments: readonly HeroFrag
  * operator: one table): the scene card and a tile of the same device never disagree.
  * The icon and the backdrop stay the hero's own.
  */
-/**
- * The temperatures the device carries as numbers. Only a kind that leads with its own measured
- * temperature has them (`leadsWithOwnTemperature`: a thermostat, a water heater): a heat pump or
- * a vehicle binds the same cap and says its state. An offline device's last reading is no longer
- * current, so it says no temperature at all (D393).
- */
-function thermalOf(
-  device: HeroModelInput['device'],
-  fragments: readonly HeroFragment[],
-): HeroThermal | undefined {
-  if (!device.online) return undefined
-  const identity = tileIdentityOf(device.type, device.role)
-  if (!leadsWithOwnTemperature(identity.kind, identity.role)) return undefined
-  return fragments.find((f) => f.thermal !== undefined)?.thermal
-}
-
 function adoptTileLook(
   look: StateLook,
   type: string,
@@ -376,7 +359,13 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
   const { state, assumed, title } = stateOf(input, readings)
   const scene = sceneOf(device.role, device.type, fragments)
   const tileState = fragments.find((f) => f.tileState !== undefined)?.tileState
-  const thermal = thermalOf(device, fragments)
+  const thermal = heroThermalOfDevice({
+    type: device.type,
+    role: device.role,
+    online: device.online,
+    caps: input.caps,
+    slices: input.slices,
+  })
   const look = adoptTileLook(
     resolveHeroLook(device.role, device.type, state, scene.mode),
     device.type,

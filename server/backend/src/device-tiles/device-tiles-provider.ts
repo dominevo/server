@@ -73,7 +73,7 @@ import {
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { readValues as readWidgetValues } from './read-values.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
-import { isShownInNotification, quickFamilyOf } from '../camera-controls/quick-control.js'
+import { followsSwitchDefault, isShownInNotification } from '../camera-controls/quick-control.js'
 import {
   actionErrorCode,
   createLinkedSet,
@@ -212,7 +212,7 @@ const DEFAULT_LOCALE: Locale = 'en'
 /** The tile is in a camera's notification when nothing was chosen (the tile defaults, one table). */
 export function tileShownByDefault(input: DefaultShownInput): boolean {
   // A switch that is one of the camera's OWN functions keeps the camera-controls rule.
-  if (quickFamilyOf(input.caps)?.family === 'switch') {
+  if (followsSwitchDefault(input.caps)) {
     return isShownInNotification({
       cameraId: input.cameraId,
       features: input.caps,

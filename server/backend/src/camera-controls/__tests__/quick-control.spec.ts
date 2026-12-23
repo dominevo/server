@@ -19,6 +19,8 @@ const status = (cap: string, value: unknown) => (c: string) => (c === cap ? valu
 describe('quick control', () => {
   const CAP_OF_PREFIX: Readonly<Record<string, string>> = {
     lock: 'lock-control',
+    climate: 'climate-control',
+    waterHeater: 'water-heater',
   }
 
   it.each(QUICK_CONTROL_ACTION_IDS)('%s resolves to a vocabulary action a tap can run', (id) => {
@@ -111,5 +113,13 @@ describe('guarded controls and notification defaults (planning#1282)', () => {
     expect(shown(['cover'], DeviceRole.CoverGarage)).toBe(true)
     expect(shown(['lock-control'])).toBe(true)
     expect(shown(['switch'])).toBe(true)
+  })
+
+  it('a thermostat and a water heater are shown by default and are not guarded (planning#1524)', () => {
+    expect(shown(['climate-control'])).toBe(true)
+    expect(shown(['climate-control', 'switch'])).toBe(true)
+    expect(shown(['water-heater'])).toBe(true)
+    expect(isGuarded(['climate-control'], null)).toBe(false)
+    expect(isGuarded(['water-heater'], null)).toBe(false)
   })
 })

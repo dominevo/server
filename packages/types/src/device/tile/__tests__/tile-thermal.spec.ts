@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
 import { DeviceType } from '../../device-type.js'
 import { DeviceDetailSchema } from '../detail-schema.js'
+import { deviceTileThermal } from '../device-thermal.js'
 import { projectDeviceDetail } from '../project-device-detail.js'
 import {
   projectDeviceTile,
@@ -243,5 +244,57 @@ describe('the detail does not say the measured temperature twice', () => {
     expect(tile.value?.text).toBe('49%')
     const detail = projectDeviceDetail(model, tile, lookup)
     expect(detail.facts.find((x) => x.id === 'climate')?.text.text).toBe('19° (20.9°)')
+  })
+})
+
+/**
+ * A camera's quick control of a thermostat carries the SAME numbers as the thermostat's tile
+ * (planning#1524): `deviceTileThermal` is the tile's own path, fed the raw slices.
+ *
+ * Disarm: drop the offline gate, the kind gate or the rounding in `device-thermal.ts`, or read
+ * the single target in a range mode, and a row below stops matching its tile.
+ */
+describe('the thermal of a quick control is the tile\'s', () => {
+  const cases: readonly TileFixture[] = [
+    fixture(DeviceType.Climate, ['climate-control'], climate()),
+    fixture(DeviceType.Climate, ['climate-control'], climate({ mode: 'off' })),
+    fixture(DeviceType.Climate, ['climate-control'], climate({ currentTemp: null })),
+    fixture(
+      DeviceType.Climate,
+      ['climate-control'],
+      climate({ mode: 'heat_cool', target: null, targetLow: 19.04, targetHigh: 24.46 }),
+    ),
+    fixture(DeviceType.Climate, ['climate-control', 'switch'], {
+      ...climate(),
+      switch: { on: true, lastChangedAt: 1 },
+    }),
+    fixture(DeviceType.Climate, ['climate-control'], climate(), { online: false }),
+    fixture(DeviceType.Climate, ['climate-control'], {}),
+    fixture(DeviceType.WaterHeater, ['water-heater'], water()),
+    fixture(DeviceType.WaterHeater, ['water-heater'], water({ operationMode: null })),
+    fixture(DeviceType.WaterHeater, ['water-heater'], water(), { online: false }),
+    // Binds the thermostat's cap and leads with its state: no temperatures, on the tile or here.
+    fixture(DeviceType.HeatPump, ['climate-control'], climate()),
+    fixture(DeviceType.Switch, ['switch'], { switch: { on: true, lastChangedAt: 1 } }),
+  ]
+
+  it.each(cases.map((f, i) => [`${i}: ${f.type} ${f.caps.join('+')}`, f] as const))(
+    '%s',
+    (_label, f) => {
+      const fromSlices = deviceTileThermal({
+        type: f.type,
+        role: f.role,
+        online: f.online ?? true,
+        caps: f.caps,
+        slices: f.slices,
+      })
+      expect(fromSlices).toEqual(tileOf(f).thermal)
+    },
+  )
+
+  it('covers a device that has temperatures and ones that have none', () => {
+    const present = cases.filter((f) => tileOf(f).thermal !== undefined)
+    expect(present.length).toBeGreaterThanOrEqual(5)
+    expect(present.length).toBeLessThan(cases.length)
   })
 })

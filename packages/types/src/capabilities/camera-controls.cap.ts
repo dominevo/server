@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { HeroToneSchema } from '../device/hero/hero-state.js'
 import { IconKeySchema } from '../device/icon-catalog.js'
+import { TileThermalSchema } from '../device/tile/tile-schema.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -42,24 +43,49 @@ export const CameraControlRefusalSchema = z.enum([
 ])
 export type CameraControlRefusal = z.infer<typeof CameraControlRefusalSchema>
 
-/** The device families a quick control is derived for. */
-export const CameraControlFamilySchema = z.enum(['switch', 'lock', 'cover', 'siren', 'button'])
+/**
+ * The device families a quick control is derived for. A device that carries several is the first
+ * of `lock`, `cover`, `siren`, `climate`, `water-heater`, `switch`, `button`: a thermostat that
+ * also carries its power as a `switch` is `climate` (planning#1524).
+ */
+export const CameraControlFamilySchema = z.enum([
+  'switch',
+  'lock',
+  'cover',
+  'siren',
+  'button',
+  'climate',
+  'water-heater',
+])
 export type CameraControlFamily = z.infer<typeof CameraControlFamilySchema>
 
 /** How the phone draws the control: a toggle, a lock, a press or a one-shot run. */
 export const CameraControlKindSchema = z.enum(['toggle', 'lock', 'press', 'run'])
 export type CameraControlKind = z.infer<typeof CameraControlKindSchema>
 
-/** The ONE quick control of a device entry. `actionId` is a vocabulary action id (D983). */
+/**
+ * The ONE quick control of a device entry. `actionId` is a vocabulary action id (D983), opaque to
+ * the phone: it is sent back to `run` as it came.
+ *
+ * A thermostat's and a water heater's "turn on" is their vocabulary "set mode" action
+ * (`climate.mode`, `waterHeater.mode`). The phone names no mode: the hub supplies the last running
+ * mode the device recorded, read again when the control is run (planning#1524).
+ */
 export const CameraControlSchema = z.object({
   kind: CameraControlKindSchema,
   actionId: z.string().min(1),
-  /** English label from the vocabulary ("Unlock"). */
+  /**
+   * English, always meaningful on its own: the vocabulary label ("Unlock", "Climate off"), or
+   * "Turn on" for the mode a thermostat or a water heater returns to.
+   */
   label: z.string().min(1),
 })
 export type CameraControl = z.infer<typeof CameraControlSchema>
 
-/** The state of a device now. `known: false` is unknown, never off. */
+/**
+ * The state of a device now. `known: false` is unknown, never off. A thermostat and a water
+ * heater say their mode as the device reports it (`heat`, `heat_cool`, `eco`), `off` when off.
+ */
 export const CameraControlStateSchema = z.discriminatedUnion('known', [
   z.object({ known: z.literal(true), value: z.string().min(1) }),
   z.object({ known: z.literal(false) }),
@@ -100,8 +126,17 @@ export const CameraControlDeviceEntrySchema = z.object({
    * reading the raw state word. Absent from a hub that predates it; never part of the list's version.
    */
   tone: HeroToneSchema.optional(),
-  /** `null` while the state a direction depends on is unknown. */
+  /**
+   * `null` while the state a direction depends on is unknown, and for a thermostat or a water
+   * heater that is off with no recorded running mode it still accepts, or that has no off mode.
+   */
   control: CameraControlSchema.nullable(),
+  /**
+   * A thermostat's or a water heater's temperatures, exactly what the device's tile carries
+   * (`DeviceTile.thermal`, built by the same function). Absent for any other device, while the
+   * device is offline, and from a hub that predates it; never part of the list's version.
+   */
+  thermal: TileThermalSchema.optional(),
   /** A second tap is required: lock, cover/gate and siren. */
   confirm: z.boolean(),
   /**
@@ -140,8 +175,8 @@ export type CameraControlsListResult = z.infer<typeof CameraControlsListResultSc
 /**
  * The list a RECIPIENT sees, with the version a notification carries (planning#1438). `version`
  * hashes the STATE-FREE shape of the list (names, icons, families, guards, confirms, inputs and
- * every target id, the camera's own id included) — never a state, never which way a control
- * flips — so it moves only when the structure the phone drew moves.
+ * every target id, the camera's own id included) — never a state, never a temperature, never
+ * which way a control flips — so it moves only when the structure the phone drew moves.
  */
 export const CameraControlsListForResultSchema = z.discriminatedUnion('status', [
   z.object({

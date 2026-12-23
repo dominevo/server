@@ -13,16 +13,39 @@
  * A control that depends on the current state exists only while that state is
  * KNOWN: an unreadable state is `unknown`, never an invented off (D315, D393),
  * and the entry then carries no control.
+ *
+ * A thermostat and a water heater are powered by a MODE (the `power` hint of
+ * their cap, planning#1524). Off is the vocabulary's own fixed action. On is
+ * the vocabulary's "set mode" action, whose one open argument the HUB supplies:
+ * the last running mode the device recorded, when the device still accepts it
+ * (`recordedOnMode`, the rule the hero's power button starts from). The phone
+ * never names a mode, and with no recorded mode there is no control: a tap
+ * under a notification does not guess one.
  */
 import {
+  climateControlCapability,
   DeviceRole,
   findVocabAction,
+  recordedOnMode,
+  waterHeaterCapability,
   type CameraControl,
   type CameraControlFamily,
   type CameraControlKind,
   type CameraControlState,
-  type IndexedVocabAction,
+  type PowerHintMode,
 } from '@dominevo/types'
+
+/** The arguments of a device command. */
+export type QuickControlArgs = Readonly<Record<string, unknown>>
+
+/** What a state offers: the vocabulary action, and what the hub fills its open arguments with. */
+interface QuickPick {
+  readonly actionId: string
+  /** The value of each open argument the action leaves to its caller. */
+  readonly supplied?: QuickControlArgs
+  /** Said in place of the vocabulary label when that one names the mechanism ("Set mode"), not the tap. */
+  readonly label?: string
+}
 
 /** One family the phone can drive. */
 interface QuickFamily {
@@ -31,12 +54,10 @@ interface QuickFamily {
   readonly kind: CameraControlKind
   /** A second tap is required before the action runs. */
   readonly confirm: boolean
-  /** The status field the state is read from. */
-  readonly field: string
-  /** The status field value as a state word; `null` when it cannot be read. */
-  readonly stateOf: (value: unknown) => string | null
-  /** The action for a KNOWN state, or `null` when that state offers none. */
-  readonly pick: (state: string) => string | null
+  /** The state word of the cap's status; `null` when it cannot be read. */
+  readonly stateOf: (status: unknown) => string | null
+  /** What a KNOWN state offers, or `null` when that state offers nothing. */
+  readonly pick: (state: string, status: unknown) => QuickPick | null
   /** Every action id a run may name for this family, in either direction. */
   readonly members: readonly string[]
   /** True when `pick` needs no state at all (a toggle, a press). */
@@ -45,17 +66,78 @@ interface QuickFamily {
   readonly viewMethod: string
 }
 
-function stringState(value: unknown): string | null {
+/** The status field of a cap's status slice, read without trusting its shape. */
+function fieldOf(status: unknown, field: string): unknown {
+  if (status === null || typeof status !== 'object') return undefined
+  return Reflect.get(status, field)
+}
+
+function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function booleanState(on: string, off: string): (value: unknown) => string | null {
-  return (value) => (typeof value === 'boolean' ? (value ? on : off) : null)
+function stringState(field: string): (status: unknown) => string | null {
+  return (status) => stringOf(fieldOf(status, field))
+}
+
+function booleanState(field: string, on: string, off: string): (status: unknown) => string | null {
+  return (status) => {
+    const value = fieldOf(status, field)
+    return typeof value === 'boolean' ? (value ? on : off) : null
+  }
+}
+
+const tap = (actionId: string): QuickPick => ({ actionId })
+
+/** The status field both mode-powered caps list their accepted modes in. */
+const AVAILABLE_MODES_FIELD = 'availableModes'
+/** The open argument of both "set mode" actions (`quick-control.spec.ts` holds it to the vocabulary). */
+const MODE_ARG = 'mode'
+/** What the tap that returns a device to its recorded mode is called. */
+const TURN_ON_LABEL = 'Turn on'
+
+/** A family powered by a mode: its cap's power hint, and the two vocabulary actions of its `set` method. */
+interface ModePowerSpec {
+  readonly cap: string
+  readonly family: CameraControlFamily
+  readonly hint: PowerHintMode
+  /** The fixed action that sets the off mode. */
+  readonly off: string
+  /** The action that sets ANY mode: the hub supplies the recorded one. */
+  readonly on: string
+}
+
+function modePowerFamily(spec: ModePowerSpec): QuickFamily {
+  const { hint } = spec
+  return {
+    cap: spec.cap,
+    family: spec.family,
+    kind: 'toggle',
+    confirm: false,
+    stateOf: stringState(hint.field),
+    pick: (state, status) => {
+      const listed: unknown = fieldOf(status, AVAILABLE_MODES_FIELD)
+      const available = Array.isArray(listed)
+        ? listed.flatMap((m) => (typeof m === 'string' ? [m] : []))
+        : []
+      // Running: off is offered only when the device has an off mode to go to.
+      if (state !== hint.offValue) return available.includes(hint.offValue) ? tap(spec.off) : null
+      const mode = recordedOnMode(available, stringOf(fieldOf(status, hint.lastField)) ?? undefined)
+      return mode === null
+        ? null
+        : { actionId: spec.on, supplied: { [MODE_ARG]: mode }, label: TURN_ON_LABEL }
+    },
+    members: [spec.off, spec.on],
+    stateless: false,
+    viewMethod: 'getStatus',
+  }
 }
 
 /**
  * In the order a device is read when it carries several caps: the one that can
- * hurt most first, so a lock that also reports a switch is a lock.
+ * hurt most first, so a lock that also reports a switch is a lock. A thermostat
+ * and a water heater come before `switch`: their power is also exposed as a
+ * `switch` (`registerPowerSwitch`), and they are not a plug.
  *
  * An alarm panel is NOT a family: arming and disarming run through the alarm's
  * own arm path (open-sensor guard, entry/exit delays, state machine,
@@ -67,10 +149,9 @@ const FAMILIES: readonly QuickFamily[] = [
     family: 'lock',
     kind: 'lock',
     confirm: true,
-    field: 'state',
-    stateOf: stringState,
+    stateOf: stringState('state'),
     pick: (state) =>
-      state === 'locked' ? 'lock.unlock' : state === 'unlocked' ? 'lock.lock' : null,
+      state === 'locked' ? tap('lock.unlock') : state === 'unlocked' ? tap('lock.lock') : null,
     members: ['lock.lock', 'lock.unlock'],
     stateless: false,
     viewMethod: 'getStatus',
@@ -80,9 +161,9 @@ const FAMILIES: readonly QuickFamily[] = [
     family: 'cover',
     kind: 'toggle',
     confirm: true,
-    field: 'state',
-    stateOf: stringState,
-    pick: (state) => (state === 'closed' ? 'cover.open' : state === 'open' ? 'cover.close' : null),
+    stateOf: stringState('state'),
+    pick: (state) =>
+      state === 'closed' ? tap('cover.open') : state === 'open' ? tap('cover.close') : null,
     members: ['cover.open', 'cover.close'],
     stateless: false,
     viewMethod: 'getStatus',
@@ -92,22 +173,34 @@ const FAMILIES: readonly QuickFamily[] = [
     family: 'siren',
     kind: 'run',
     confirm: true,
-    field: 'active',
-    stateOf: booleanState('active', 'idle'),
+    stateOf: booleanState('active', 'active', 'idle'),
     pick: (state) =>
-      state === 'idle' ? 'siren.trigger' : state === 'active' ? 'siren.stop' : null,
+      state === 'idle' ? tap('siren.trigger') : state === 'active' ? tap('siren.stop') : null,
     members: ['siren.trigger', 'siren.stop'],
     stateless: false,
     viewMethod: 'getStatus',
   },
+  modePowerFamily({
+    cap: climateControlCapability.name,
+    family: 'climate',
+    hint: climateControlCapability.power,
+    off: 'climate.off',
+    on: 'climate.mode',
+  }),
+  modePowerFamily({
+    cap: waterHeaterCapability.name,
+    family: 'water-heater',
+    hint: waterHeaterCapability.power,
+    off: 'waterHeater.off',
+    on: 'waterHeater.mode',
+  }),
   {
     cap: 'switch',
     family: 'switch',
     kind: 'toggle',
     confirm: false,
-    field: 'on',
-    stateOf: booleanState('on', 'off'),
-    pick: () => 'switch.toggle',
+    stateOf: booleanState('on', 'on', 'off'),
+    pick: () => tap('switch.toggle'),
     members: ['switch.toggle'],
     stateless: true,
     viewMethod: 'getStatus',
@@ -117,24 +210,57 @@ const FAMILIES: readonly QuickFamily[] = [
     family: 'button',
     kind: 'press',
     confirm: false,
-    field: '',
     stateOf: () => null,
-    pick: () => 'button.press',
+    pick: () => tap('button.press'),
     members: ['button.press'],
     stateless: true,
     viewMethod: 'press',
   },
 ]
 
+/** The families powered by a mode. */
+const MODE_POWERED: ReadonlySet<CameraControlFamily> = new Set(['climate', 'water-heater'])
+
 /** The caps whose status a list needs to read. */
 export const QUICK_CONTROL_CAPS: readonly string[] = FAMILIES.map((f) => f.cap)
 
-/** The action a single tap runs, or `null` when it asks the person for a value. */
-function tapAction(actionId: string): IndexedVocabAction | null {
+/** The device command a single tap runs. */
+interface ResolvedTap {
+  readonly cap: string
+  readonly method: string
+  readonly args: QuickControlArgs
+  /** English, what the tap does. */
+  readonly label: string
+}
+
+/** The open arguments of a vocabulary action its caller MUST fill. */
+function requiredArgsOf(actionId: string): readonly string[] {
   const found = findVocabAction(actionId)
+  return (found?.action.openArgs ?? []).flatMap((arg) => (arg.optional === true ? [] : [arg.key]))
+}
+
+/**
+ * The command a pick runs, or `null` when a single tap cannot run it: the action is not in the
+ * vocabulary, or it asks for a value the hub does not supply (the person would have to).
+ */
+function tapOf(pick: QuickPick): ResolvedTap | null {
+  const found = findVocabAction(pick.actionId)
   if (found === undefined) return null
-  if ((found.action.openArgs ?? []).some((arg) => arg.optional !== true)) return null
-  return found
+  const supplied = pick.supplied ?? {}
+  if (requiredArgsOf(pick.actionId).some((key) => !(key in supplied))) return null
+  return {
+    cap: found.cap,
+    method: found.action.method,
+    args: { ...found.action.args, ...supplied },
+    label: pick.label ?? found.action.label.en,
+  }
+}
+
+/** What a family offers for a status now; `null` when the state is unknown or offers nothing. */
+function pickOf(family: QuickFamily, status: unknown): QuickPick | null {
+  if (family.stateless) return family.pick('', status)
+  const word = family.stateOf(status)
+  return word === null ? null : family.pick(word, status)
 }
 
 /** Every vocabulary id the table names (the spec checks each one resolves). */
@@ -186,9 +312,9 @@ export function isGuarded(features: readonly string[], role: string | null | und
 
 /**
  * Whether a linked device is in the notification controls when the operator made no choice
- * (planning#1282): a switch or a button, and a lock, gate or garage (behind the unlock). A siren
- * and a plain cover are off. A switch that is one of the camera's OWN functions is off unless
- * it is an actuator.
+ * (planning#1282): a switch or a button, a thermostat or a water heater (planning#1524), and a
+ * lock, gate or garage (behind the unlock). A siren and a plain cover are off. A switch that is
+ * one of the camera's OWN functions is off unless it is an actuator.
  */
 export function isShownInNotification(input: NotificationDefaultInput): boolean {
   const family = quickFamilyOf(input.features)
@@ -210,12 +336,6 @@ export interface QuickControlView {
   readonly confirm: boolean
 }
 
-/** The status field of a cap's status slice, read without trusting its shape. */
-function fieldOf(status: unknown, field: string): unknown {
-  if (status === null || typeof status !== 'object' || field === '') return undefined
-  return Reflect.get(status, field)
-}
-
 /**
  * The control of one device from the status of its family's cap. `status` is
  * whatever the device-manager answered for that cap: `null` or a shape that
@@ -227,14 +347,15 @@ export function quickControlOf(
 ): QuickControlView | null {
   const family = quickFamilyOf(features)
   if (family === null) return null
-  const word = family.stateOf(fieldOf(statusOfCap(family.cap), family.field))
+  const status = statusOfCap(family.cap)
+  const word = family.stateOf(status)
   const state: CameraControlState = word === null ? { known: false } : { known: true, value: word }
-  const actionId = family.stateless ? family.pick('') : word === null ? null : family.pick(word)
-  const resolved = actionId === null ? null : tapAction(actionId)
+  const pick = pickOf(family, status)
+  const resolved = pick === null ? null : tapOf(pick)
   const control: CameraControl | null =
-    actionId === null || resolved === null
+    pick === null || resolved === null
       ? null
-      : { kind: family.kind, actionId, label: resolved.action.label.en }
+      : { kind: family.kind, actionId: pick.actionId, label: resolved.label }
   return { family: family.family, state, control, confirm: family.confirm }
 }
 
@@ -244,12 +365,57 @@ export function viewPathOf(features: readonly string[]): { cap: string; method: 
   return family === null ? null : { cap: family.cap, method: family.viewMethod }
 }
 
-/** A run's resolved target: the vocabulary action, when `actionId` is one this device may be driven with. */
+/** A run's resolved target: the device command behind a control this device may be driven with. */
+export interface RunnableControl {
+  readonly cap: string
+  readonly method: string
+  /** True when the arguments are read off the device's state now: the caller reads the status first. */
+  readonly needsStatus: boolean
+  /**
+   * The arguments of the call for the status of the family's cap, or `null` when the device no
+   * longer offers this control (a "turn on" with no recorded mode, or on a device already running).
+   * A control with fixed arguments ignores the status.
+   */
+  readonly argsFor: (status: unknown) => QuickControlArgs | null
+}
+
+/**
+ * The command behind `actionId`, when it is one the list can offer for this device: a member of
+ * its family. A member whose arguments the hub supplies is resolved against the state at run time,
+ * exactly as the list resolved it, so a run never carries a value the phone chose.
+ */
 export function runnableControl(
   features: readonly string[],
   actionId: string,
-): IndexedVocabAction | null {
+): RunnableControl | null {
   const family = quickFamilyOf(features)
   if (family === null || !family.members.includes(actionId)) return null
-  return tapAction(actionId)
+  const found = findVocabAction(actionId)
+  if (found === undefined) return null
+  if (requiredArgsOf(actionId).length === 0) {
+    const fixed = tapOf(tap(actionId))
+    if (fixed === null) return null
+    return { cap: fixed.cap, method: fixed.method, needsStatus: false, argsFor: () => fixed.args }
+  }
+  return {
+    cap: found.cap,
+    method: found.action.method,
+    needsStatus: true,
+    argsFor: (status) => {
+      const pick = pickOf(family, status)
+      if (pick === null || pick.actionId !== actionId) return null
+      return tapOf(pick)?.args ?? null
+    },
+  }
+}
+
+/**
+ * Whether the notification default of a linked device is the SWITCH rule (`isShownInNotification`):
+ * a switch, and a thermostat or water heater that exposes its power as one. The tile list reads
+ * its default from the tile table for every other device.
+ */
+export function followsSwitchDefault(features: readonly string[]): boolean {
+  const family = quickFamilyOf(features)
+  if (family === null) return false
+  return family.family === 'switch' || (MODE_POWERED.has(family.family) && features.includes('switch'))
 }

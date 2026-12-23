@@ -8,6 +8,7 @@
  * action and confirmation of a (kind, role, state). The actions a tile OFFERS come
  * from the same sources `run` executes (`tile-sources.ts`).
  */
+import { tileThermalOf } from './device-thermal.js'
 import { tileOscillationOf } from './oscillation-view.js'
 import { heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
 import type { HeroMeasurementQuantity } from '../hero/hero-measurement.js'
@@ -292,32 +293,12 @@ const LEAD_QUANTITY: Readonly<Partial<Record<TileKind, HeroMeasurementQuantity>>
   weather: 'temperature',
 }
 
-/** One decimal, no trailing zero: 20.94 -> 20.9, 19 -> 19. */
-const oneDecimal = (value: number): number => Number(value.toFixed(1))
-
-/**
- * The unit the hub holds every temperature in. The tile's thermal numbers are IN this unit, and
- * `thermalOf` is the one place that pairs them with it: a display unit would convert the numbers
- * and name the unit there, together, so a label can never disagree with its number.
- */
-const HUB_TEMPERATURE_UNIT: TileThermal['unit'] = '°C'
-
 /**
  * The model's temperatures as the tile carries them: numbers in `unit`. Absent when the model
  * names none (only a kind that leads with its own temperature does, `leadsWithOwnTemperature`).
  */
 function thermalOf(model: Draft<HeroModel>): TileThermal | undefined {
-  const t = model.thermal
-  if (t === undefined) return undefined
-  return {
-    current: t.current === null ? null : oneDecimal(t.current),
-    target: t.target === null ? null : oneDecimal(t.target),
-    targetRange:
-      t.targetRange === null
-        ? null
-        : { low: oneDecimal(t.targetRange.low), high: oneDecimal(t.targetRange.high) },
-    unit: HUB_TEMPERATURE_UNIT,
-  }
+  return tileThermalOf(model.thermal)
 }
 
 /** The measured temperature written with the unit its number is in; `null` when not reported. */

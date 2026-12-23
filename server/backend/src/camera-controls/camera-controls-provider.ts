@@ -27,6 +27,7 @@
 import { controlsVersionOf } from './controls-version.js'
 import {
   cameraControlToneOf,
+  deviceTileThermal,
   kebabToCamel,
   resolveDeviceIconKey,
   type CameraControlDeviceEntry,
@@ -98,6 +99,14 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
     }
     const view = quickControlOf(device.caps, (cap) => statuses[cap])
     if (view === null) return null
+    // The tile's own temperatures, by the tile's own function (planning#1524).
+    const thermal = deviceTileThermal({
+      type: device.info.type,
+      role: device.info.role ?? null,
+      online: device.info.online === true,
+      caps: device.caps,
+      slices: statuses,
+    })
     return {
       kind: 'device',
       deviceId: device.linked.deviceId,
@@ -115,6 +124,7 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         state: view.state.known ? view.state.value : null,
       }),
       control: view.control,
+      ...(thermal === undefined ? {} : { thermal }),
       confirm: view.confirm,
       guarded: isGuarded(device.caps, device.info.role),
       ...(includeHidden ? { notification: device.notification } : {}),
@@ -287,7 +297,7 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         userId: caller.userId,
       })
     }
-    const method = found.action.method
+    const method = found.method
     let subject: LinkedSubject | null
     try {
       subject = await deps.subject(caller.userId)
@@ -309,12 +319,38 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         userId: caller.userId,
       })
     }
+    // A control whose arguments the hub supplies (the mode a thermostat returns to) reads the
+    // device's state NOW: the phone never names the value, and a list read earlier does not either.
+    let status: unknown
+    if (found.needsStatus) {
+      try {
+        const statuses = await deviceManager().getDeviceStatusAggregate({
+          deviceId: targetId,
+          caps: [found.cap],
+        })
+        status = statuses[found.cap]
+      } catch (err) {
+        return refuse(cameraId, 'unavailable', 'the device state could not be read', {
+          targetDeviceId: targetId,
+          control,
+          error: errorText(err),
+        })
+      }
+    }
+    const callArgs = found.argsFor(status)
+    if (callArgs === null) {
+      return refuse(cameraId, 'unavailable', 'the device state no longer offers this control', {
+        targetDeviceId: targetId,
+        control,
+        userId: caller.userId,
+      })
+    }
     // The same seams the hub tRPC mount runs a device command through (D1022, D1062).
     const ran = await linked.runDeviceCommand({
       targetId,
       cap: found.cap,
       method,
-      callArgs: found.action.args ?? {},
+      callArgs,
       userId: caller.userId,
       subject,
     })
