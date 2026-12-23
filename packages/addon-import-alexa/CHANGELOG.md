@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Announcements to several Echo speakers with the same text now leave as one call instead of one after another, and a speech call that Amazon does not answer within 45 s is cut: it is reported as outcome unknown (never said again) or, if it never started, as not sent
+
 ## [0.1.7] - 2026-12-18
 
 ### Changed

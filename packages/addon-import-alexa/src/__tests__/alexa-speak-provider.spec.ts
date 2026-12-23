@@ -1,6 +1,12 @@
 import type { IScopedLogger, Notification, Target } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { ALEXA_SPEAK_ADDON_ID, ALEXA_SPEAK_KIND, SPEAK_MIN_GAP_MS } from '../speak/constants.js'
+import {
+  ALEXA_SPEAK_ADDON_ID,
+  ALEXA_SPEAK_KIND,
+  SPEAK_COLLAPSE_MS,
+  SPEAK_MIN_GAP_MS,
+  SPEAK_UNKNOWN_HOLD_MS,
+} from '../speak/constants.js'
 import {
   alexaTargetKind,
   createAlexaNotificationProvider,
@@ -8,7 +14,11 @@ import {
   type SpeakBrokerView,
   type SpeakCommand,
 } from '../speak/provider.js'
-import type { EchoDevice } from '../speak/worker-protocol.js'
+import {
+  type EchoDevice,
+  SpeakNotSentError,
+  SpeakOutcomeUnknownError,
+} from '../speak/worker-protocol.js'
 
 const echo = (patch: Partial<EchoDevice> = {}): EchoDevice => ({
   id: 'echo-1',
@@ -379,5 +389,82 @@ describe('the Alexa target kind', () => {
     })
     expect(sent.success).toBe(false)
     expect(sent.error).toBe('target has no Amazon account')
+  })
+})
+
+describe('a speak that is cut or expired (planning#1495)', () => {
+  function rig(answer: (command: SpeakCommand) => Promise<never>) {
+    const spoken: SpeakCommand[] = []
+    let now = 10_000
+    const provider = createAlexaNotificationProvider({
+      brokers: () => [broker('b1', 'Home', [echo()])],
+      now: () => now,
+      logger: logger(),
+      loadTargets: async () => [target()],
+      speak: async (command) => {
+        spoken.push(command)
+        return answer(command)
+      },
+    })
+    return { provider, spoken, advance: (ms: number) => void (now += ms) }
+  }
+
+  it('passes the notification device to the call so its log lines carry it', async () => {
+    const { provider, spoken } = rig(async () => [] as never)
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(spoken[0]?.deviceId).toBe(7)
+  })
+
+  it('an outcome-unknown call is a distinct answer, and the same text is not said again for the hold, retry or not', async () => {
+    let calls = 0
+    const { provider, advance } = rig(async () => {
+      calls += 1
+      throw new SpeakOutcomeUnknownError('outcome unknown: no answer from Amazon within 45000 ms')
+    })
+    const first = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(first.success).toBe(false)
+    expect(first.error).toContain('outcome unknown')
+    expect(provider.deliveries.at(-1)?.outcome).toBe('unknown')
+    // The outbox retry long after the collapse window: still not said again.
+    advance(SPEAK_COLLAPSE_MS + 60_000)
+    const retry = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(calls).toBe(1)
+    expect(retry.success).toBe(true)
+    expect(provider.deliveries.at(-1)?.outcome).toBe('collapsed')
+    // Past the hold, the same text is allowed again.
+    advance(SPEAK_UNKNOWN_HOLD_MS)
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(calls).toBe(2)
+  })
+
+  it('an unknown outcome reported in the worker answer is treated the same', async () => {
+    let calls = 0
+    const { provider, advance } = rig(async () => {
+      calls += 1
+      return [
+        { targetId: 'echo-1', ok: false, unknown: true, error: 'outcome unknown: cut' },
+      ] as never
+    })
+    const first = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(first.error).toBe('outcome unknown: cut')
+    advance(SPEAK_COLLAPSE_MS + 1)
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(calls).toBe(1)
+  })
+
+  it('a request that expired queued is not sent and a retry within the collapse window may still speak it', async () => {
+    let calls = 0
+    const { provider, advance } = rig(async () => {
+      calls += 1
+      if (calls === 1) throw new SpeakNotSentError('not sent: still queued after 45000 ms')
+      return [{ targetId: 'echo-1', ok: true }] as never
+    })
+    const first = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(first.success).toBe(false)
+    expect(provider.deliveries.at(-1)?.outcome).toBe('not-sent')
+    advance(SPEAK_MIN_GAP_MS)
+    const retry = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(retry.success).toBe(true)
+    expect(calls).toBe(2)
   })
 })

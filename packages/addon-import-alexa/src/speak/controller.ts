@@ -58,7 +58,8 @@ export class AlexaSpeakController {
       now: this.now,
       logger: host.logger,
       loadTargets: () => host.readTargets(),
-      speak: (command) => this.utter(command.brokerId, command.mode, command.targets, command.text),
+      speak: (command) =>
+        this.utter(command.brokerId, command.mode, command.targets, command.text, command.deviceId),
     })
   }
 
@@ -172,9 +173,10 @@ export class AlexaSpeakController {
     mode: SpeakMode,
     targets: readonly string[],
     text: string,
+    deviceId: number | undefined,
   ): Promise<readonly TargetDelivery[]> {
     const echo = this.echoes.get(brokerId)
     if (echo === undefined) throw new Error('no Echo session for this Amazon account')
-    return echo.utter(mode === 'announce' ? 'announce' : 'speak', targets, text)
+    return echo.utter(mode === 'announce' ? 'announce' : 'speak', targets, text, deviceId)
   }
 }

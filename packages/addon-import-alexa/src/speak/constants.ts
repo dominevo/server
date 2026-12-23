@@ -64,3 +64,22 @@ export const ECHO_READ_DEADLINE_MS = 25_000
 
 /** A worker call whose enqueue-to-answer time passes this is logged at warn. */
 export const WORKER_SLOW_REQUEST_MS = 5_000
+
+/**
+ * A speak or announce answers its caller within this time, queue wait included. The hub stops
+ * waiting at 60 s, so this stays below it: a request not started by then is refused as not sent,
+ * one that left and has no answer is reported as outcome unknown.
+ */
+export const ECHO_SPEAK_DEADLINE_MS = 45_000
+
+/** The most one speak or announce call may hold the lane once it started; the worker cuts it too. */
+export const ECHO_SPEAK_CALL_DEADLINE_MS = 30_000
+
+/**
+ * An idle lane holds a fresh speak or announce this long, so the other members of the same burst
+ * can join the one call. The only delay a first call ever takes.
+ */
+export const ECHO_SPEAK_COALESCE_WINDOW_MS = 200
+
+/** After an unknown outcome the same text to that Echo is not said again for this long. */
+export const SPEAK_UNKNOWN_HOLD_MS = 10 * 60_000

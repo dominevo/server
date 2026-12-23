@@ -31,6 +31,8 @@ export const TargetDeliverySchema = z.object({
   targetId: z.string(),
   ok: z.boolean(),
   error: z.string().optional(),
+  /** The call was cut at its deadline: Amazon may or may not have spoken it. Never `ok`. */
+  unknown: z.boolean().optional(),
 })
 export type TargetDelivery = z.infer<typeof TargetDeliverySchema>
 
@@ -142,6 +144,8 @@ export type WorkerRequest =
       readonly op: 'speak' | 'announce'
       readonly targets: readonly string[]
       readonly text: string
+      /** The worker cuts its call after this many ms; absent = the worker's own bound. */
+      readonly deadlineMs?: number
     }
   | { readonly op: 'session_status' }
   | {
@@ -296,4 +300,23 @@ export function parseDeviceVolumes(result: unknown): ReadonlyMap<string, DeviceV
 
 export function isSpeakOp(mode: (typeof SPEAK_MODES)[number]): 'speak' | 'announce' {
   return mode === 'announce' ? 'announce' : 'speak'
+}
+
+/** The request expired while it still waited in the lane: it was never sent, safe to send again. */
+export class SpeakNotSentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpeakNotSentError'
+  }
+}
+
+/**
+ * The request was cut at its deadline after it left (or the worker died with it in flight):
+ * Amazon may have spoken it. Not a failure and not a refusal; never sent again.
+ */
+export class SpeakOutcomeUnknownError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpeakOutcomeUnknownError'
+  }
 }

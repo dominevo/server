@@ -257,11 +257,14 @@ export class BrokerEcho {
     op: 'speak' | 'announce',
     targets: readonly string[],
     text: string,
+    deviceId?: number,
   ): Promise<readonly TargetDelivery[]> {
     if (!(await this.ensureReady())) {
       throw new Error(this.notReadyReason())
     }
-    return parseDeliveries(await this.deps.worker.request({ op, targets, text }))
+    return parseDeliveries(
+      await this.deps.worker.request({ op, targets, text }, withDevice(deviceId)),
+    )
   }
 
   /**

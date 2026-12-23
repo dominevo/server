@@ -9,6 +9,9 @@ import type { IScopedLogger } from '@dominevo/types'
 import {
   ECHO_COMMAND_DEADLINE_MS,
   ECHO_READ_DEADLINE_MS,
+  ECHO_SPEAK_CALL_DEADLINE_MS,
+  ECHO_SPEAK_COALESCE_WINDOW_MS,
+  ECHO_SPEAK_DEADLINE_MS,
   WORKER_CRASH_WINDOW_MS,
   WORKER_MAX_CRASHES,
   WORKER_SLOW_REQUEST_MS,
@@ -17,6 +20,9 @@ import { scrubSecrets } from './secret-file.js'
 import {
   RATE_LIMITED_CODE,
   RateLimitedError,
+  SpeakNotSentError,
+  SpeakOutcomeUnknownError,
+  type TargetDelivery,
   type WorkerLine,
   WorkerLineSchema,
   type WorkerPush,
@@ -87,6 +93,24 @@ export interface AlexaWorker {
 interface Waiter {
   readonly resolve: (result: unknown) => void
   readonly reject: (err: Error) => void
+  /** A speak or announce caller: the targets it asked for, its device and its own deadline timer. */
+  readonly utter?: UtterAsk
+}
+
+interface UtterAsk {
+  readonly targets: readonly string[]
+  readonly deviceId: number | undefined
+  readonly enqueuedAt: number
+  timer: ReturnType<typeof setTimeout> | null
+}
+
+/** What a speak or announce entry sends: one text, the union of what its waiters asked for. */
+interface UtterState {
+  readonly op: 'speak' | 'announce'
+  readonly text: string
+  targets: readonly string[]
+  /** Not sent before this time while the lane is idle: the burst's other members may still join. */
+  readonly notBefore: number
 }
 
 interface Entry {
@@ -94,6 +118,7 @@ interface Entry {
   readonly request: WorkerRequest
   readonly key: string | null
   readonly isRead: boolean
+  readonly utter: UtterState | null
   readonly deviceId: number | undefined
   readonly enqueuedAt: number
   sentAt: number | null
@@ -113,6 +138,9 @@ const READ_OPS: ReadonlySet<WorkerRequest['op']> = new Set([
 
 function coalesceKey(request: WorkerRequest): string | null {
   switch (request.op) {
+    case 'speak':
+    case 'announce':
+      return `${request.op}:${request.text}`
     case 'set_volume':
     case 'player_state':
       return `${request.op}:${request.serial}`
@@ -233,6 +261,7 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
   let crashTimes: readonly number[] = []
   let secrets: readonly string[] = []
   let pending: Entry | null = null
+  let holdTimer: ReturnType<typeof setTimeout> | null = null
   const queue: Entry[] = []
   const pushListeners: Array<(push: WorkerPush) => void> = []
 
@@ -276,15 +305,44 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
     const waiters = entry.waiters
     entry.waiters = []
     for (const waiter of waiters) {
-      if (error === null) waiter.resolve(result)
-      else waiter.reject(error)
+      if (waiter.utter !== undefined && waiter.utter.timer !== null) {
+        clearTimeout(waiter.utter.timer)
+        waiter.utter.timer = null
+      }
+      if (error !== null) waiter.reject(error)
+      else if (waiter.utter !== undefined) waiter.resolve(answerFor(waiter.utter, result))
+      else waiter.resolve(result)
     }
+  }
+
+  /** The outcomes of the targets this caller asked for, out of a merged call's answer. */
+  function answerFor(ask: UtterAsk, result: unknown): unknown {
+    if (typeof result !== 'object' || result === null || !('outcomes' in result)) return result
+    const outcomes: unknown = result.outcomes
+    if (!Array.isArray(outcomes)) return result
+    const mine = outcomes.filter(
+      (row: TargetDelivery) =>
+        typeof row?.targetId === 'string' && ask.targets.includes(row.targetId),
+    )
+    return { outcomes: mine }
+  }
+
+  /** What a request that never got a clean answer tells its caller, by where it was. */
+  function unanswered(entry: Entry, sent: boolean, why: string): Error {
+    if (entry.utter === null) return new Error(why)
+    return sent ? new SpeakOutcomeUnknownError(why) : new SpeakNotSentError(why)
   }
 
   function failPending(err: Error): void {
     const current = pending
     pending = null
-    if (current !== null && !current.abandoned) settle(current, 'worker-gone', err)
+    if (current !== null && !current.abandoned) {
+      settle(
+        current,
+        'worker-gone',
+        current.utter === null ? err : unanswered(current, true, err.message),
+      )
+    }
   }
 
   function attach(spawned: WorkerChild): void {
@@ -387,8 +445,9 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
         meta: { crashes: crashTimes.length },
       })
       const waiting = queue.splice(0, queue.length)
-      for (const item of waiting)
-        settle(item, 'worker-gone', new Error('alexa worker restart bound reached'))
+      for (const item of waiting) {
+        settle(item, 'worker-gone', unanswered(item, false, 'alexa worker restart bound reached'))
+      }
       return
     }
     logger.warn('alexa worker exited; restarting', {
@@ -409,11 +468,44 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
 
   function pump(): void {
     if (pending !== null || child === null || failed || stopped) return
-    const next = queue.shift()
+    const next = queue[0]
     if (next === undefined) return
+    const wait = next.utter === null ? 0 : next.utter.notBefore - now()
+    if (wait > 0) {
+      // A fresh speak waits a very short, bounded window for the rest of its burst.
+      if (holdTimer === null) {
+        holdTimer = setTimeout(() => {
+          holdTimer = null
+          pump()
+        }, wait)
+        holdTimer.unref()
+      }
+      return
+    }
+    queue.shift()
     pending = next
     next.sentAt = now()
-    child.stdin.write(requestLine(next.id, next.request))
+    child.stdin.write(requestLine(next.id, wireRequest(next)))
+  }
+
+  /** The request as it goes out: a speak carries the union of its callers' targets and a call bound. */
+  function wireRequest(entry: Entry): WorkerRequest {
+    const utter = entry.utter
+    if (utter === null) return entry.request
+    const at = now()
+    const longest = entry.waiters.reduce(
+      (most, waiter) =>
+        waiter.utter === undefined
+          ? most
+          : Math.max(most, ECHO_SPEAK_DEADLINE_MS - (at - waiter.utter.enqueuedAt)),
+      0,
+    )
+    return {
+      op: utter.op,
+      targets: utter.targets,
+      text: utter.text,
+      deadlineMs: Math.max(1, Math.min(ECHO_SPEAK_CALL_DEADLINE_MS, longest)),
+    }
   }
 
   function expire(entry: Entry, deadlineMs: number): void {
@@ -436,6 +528,120 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
     )
   }
 
+  function unionTargets(entry: Entry): readonly string[] {
+    const seen = new Set<string>()
+    for (const waiter of entry.waiters) {
+      for (const target of waiter.utter?.targets ?? []) seen.add(target)
+    }
+    return [...seen]
+  }
+
+  /** One caller of a speak or announce ran out of time; the others keep theirs. */
+  function expireAsk(entry: Entry, waiter: Waiter, ask: UtterAsk): void {
+    ask.timer = null
+    const at = entry.waiters.indexOf(waiter)
+    if (at < 0 || entry.utter === null) return
+    const tags = ask.deviceId === undefined ? {} : { tags: { deviceId: ask.deviceId } }
+    const inFlight = pending === entry
+    entry.waiters = entry.waiters.filter((other) => other !== waiter)
+    if (inFlight) {
+      if (entry.waiters.length === 0) entry.abandoned = true
+      logger.warn('alexa speak cut at its deadline: outcome unknown, it is never repeated', {
+        ...tags,
+        meta: {
+          op: entry.utter.op,
+          deadlineMs: ECHO_SPEAK_DEADLINE_MS,
+          targets: ask.targets.length,
+        },
+      })
+      waiter.reject(
+        new SpeakOutcomeUnknownError(
+          `outcome unknown: no answer from Amazon within ${ECHO_SPEAK_DEADLINE_MS} ms`,
+        ),
+      )
+      return
+    }
+    entry.utter.targets = unionTargets(entry)
+    if (entry.waiters.length === 0) {
+      const queued = queue.indexOf(entry)
+      if (queued >= 0) queue.splice(queued, 1)
+    }
+    logger.warn('alexa speak expired in the queue: not sent', {
+      ...tags,
+      meta: {
+        op: entry.utter.op,
+        deadlineMs: ECHO_SPEAK_DEADLINE_MS,
+        queuedMs: now() - ask.enqueuedAt,
+      },
+    })
+    waiter.reject(
+      new SpeakNotSentError(
+        `not sent: still queued after ${ECHO_SPEAK_DEADLINE_MS} ms, the account's speech lane was busy`,
+      ),
+    )
+  }
+
+  /** A speak or announce: merged into a queued twin of the same op and text, or a new entry. */
+  function requestUtter(
+    body: Extract<WorkerRequest, { op: 'speak' | 'announce' }>,
+    options: WorkerRequestOptions | undefined,
+    resolve: (result: unknown) => void,
+    reject: (err: Error) => void,
+  ): void {
+    const at = now()
+    const ask: UtterAsk = {
+      targets: [...body.targets],
+      deviceId: options?.deviceId,
+      enqueuedAt: at,
+      timer: null,
+    }
+    const waiter: Waiter = { resolve, reject, utter: ask }
+    const key = coalesceKey(body)
+    const twin = queue.find((queued) => queued.utter !== null && queued.key === key)
+    const deadlineMs = options?.deadlineMs ?? ECHO_SPEAK_DEADLINE_MS
+    let entry = twin
+    if (entry === undefined) {
+      const id = String(nextId)
+      nextId += 1
+      entry = {
+        id,
+        request: body,
+        key,
+        isRead: false,
+        utter: {
+          op: body.op,
+          text: body.text,
+          targets: [...body.targets],
+          notBefore: at + ECHO_SPEAK_COALESCE_WINDOW_MS,
+        },
+        deviceId: options?.deviceId,
+        enqueuedAt: at,
+        sentAt: null,
+        waiters: [waiter],
+        abandoned: false,
+        timer: null,
+      }
+      enqueue(entry)
+    } else if (entry.utter !== null) {
+      const known = new Set(entry.utter.targets)
+      const duplicated = body.targets.filter((target) => known.has(target))
+      entry.waiters = [...entry.waiters, waiter]
+      entry.utter.targets = unionTargets(entry)
+      logger.info('alexa speak merged into one call with the queued ones', {
+        ...(ask.deviceId === undefined ? {} : { tags: { deviceId: ask.deviceId } }),
+        meta: {
+          op: body.op,
+          callers: entry.waiters.length,
+          targets: entry.utter.targets.length,
+          sameTargetTwice: duplicated.length,
+        },
+      })
+    }
+    const owner = entry
+    ask.timer = setTimeout(() => expireAsk(owner, waiter, ask), deadlineMs)
+    ask.timer.unref()
+  }
+
   function enqueue(entry: Entry): void {
     if (entry.isRead) {
       queue.push(entry)
@@ -453,6 +659,12 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
     const key = coalesceKey(body)
     const isRead = READ_OPS.has(body.op)
     return new Promise((resolve, reject) => {
+      if (body.op === 'speak' || body.op === 'announce') {
+        requestUtter(body, options, resolve, reject)
+        if (child === null) launch()
+        pump()
+        return
+      }
       const waiter: Waiter = { resolve, reject }
       const twin = key === null ? undefined : queue.find((queued) => queued.key === key)
       if (twin !== undefined && isRead) {
@@ -467,6 +679,7 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
         request: body,
         key,
         isRead,
+        utter: null,
         deviceId: options?.deviceId,
         enqueuedAt: now(),
         sentAt: null,
@@ -505,12 +718,16 @@ export function startAlexaWorker(deps: AlexaWorkerDeps): AlexaWorker {
     },
     stop(): void {
       stopped = true
+      if (holdTimer !== null) clearTimeout(holdTimer)
+      holdTimer = null
       const current = child
       child = null
       current?.kill('SIGTERM')
       failPending(new Error('alexa worker stopped'))
       const waiting = queue.splice(0, queue.length)
-      for (const item of waiting) settle(item, 'worker-gone', new Error('alexa worker stopped'))
+      for (const item of waiting) {
+        settle(item, 'worker-gone', unanswered(item, false, 'alexa worker stopped'))
+      }
     },
     get failed(): boolean {
       return failed

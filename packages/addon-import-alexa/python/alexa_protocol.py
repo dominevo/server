@@ -7,12 +7,20 @@ names; it is never taken from the JSON body.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Protocol
 
-from alexa_sequences import EchoTarget, build_announcement, build_speak_sequence
+from alexa_sequences import EchoTarget, build_group_announcement, build_group_speak_sequence
 
 REGION_LOCALE = {"NA": "en-US", "EU": "en-GB", "FE": "ja-JP"}
+
+# One speak or announce call may hold the worker this long. alexapy retries a throttled or
+# dropped call for 90-120 s by itself; cancelling it from outside frees the worker. The caller
+# may ask for less (`deadlineMs`, what is left of its own budget), never for more. Below the
+# addon's own deadline for the whole request (ECHO_SPEAK_DEADLINE_MS, 45 s) so a started call
+# is cut here before the addon gives up on it.
+SPEAK_CALL_DEADLINE_S = 30.0
 
 
 class Gateway(Protocol):
@@ -136,23 +144,39 @@ class Session:
         if not isinstance(text, str) or text == "":
             raise ValueError("text required")
         locale = REGION_LOCALE.get(self._gateway.region, "en-GB")
-        outcomes: list[dict] = []
-        for serial in targets:
+        deadline_s = SPEAK_CALL_DEADLINE_S
+        asked_ms = message.get("deadlineMs")
+        if isinstance(asked_ms, (int, float)) and not isinstance(asked_ms, bool) and asked_ms > 0:
+            deadline_s = min(deadline_s, asked_ms / 1000.0)
+        outcomes: dict[int, dict] = {}
+        # One call per customer: the announcement names one customer. Every Echo of the request
+        # that shares it leaves in the same call, whatever its device type.
+        by_customer: dict[str, list[tuple[int, str, EchoTarget]]] = {}
+        for index, serial in enumerate(targets):
             if not isinstance(serial, str):
-                outcomes.append({"targetId": "", "ok": False, "error": "bad target"})
+                outcomes[index] = {"targetId": "", "ok": False, "error": "bad target"}
                 continue
             target = self._gateway.target_for(serial)
             if target is None:
-                outcomes.append({"targetId": serial, "ok": False, "error": "unknown echo"})
+                outcomes[index] = {"targetId": serial, "ok": False, "error": "unknown echo"}
                 continue
+            by_customer.setdefault(target["customerId"], []).append((index, serial, target))
+        for customer_id, group in by_customer.items():
+            members = [target for _index, _serial, target in group]
             try:
                 if op == "speak":
-                    sequence = build_speak_sequence(target, text, locale)
-                    await self._gateway.speak(sequence, target["customerId"])
+                    call = self._gateway.speak(build_group_speak_sequence(members, text, locale), customer_id)
                 else:
-                    announcement = build_announcement(target, text, locale)
-                    await self._gateway.announce(announcement, target["customerId"])
-                outcomes.append({"targetId": serial, "ok": True})
-            except Exception as err:  # noqa: BLE001 — one Echo failing must not drop the others
-                outcomes.append({"targetId": serial, "ok": False, "error": str(err)})
-        return {"outcomes": outcomes}
+                    call = self._gateway.announce(build_group_announcement(members, text, locale), customer_id)
+                await asyncio.wait_for(call, timeout=deadline_s)
+                for index, serial, _target in group:
+                    outcomes[index] = {"targetId": serial, "ok": True}
+            except asyncio.TimeoutError:
+                # The call left; Amazon may have spoken it. Not a failure, and never sent again.
+                error = f"outcome unknown: amazon gave no answer within {deadline_s:.0f} s"
+                for index, serial, _target in group:
+                    outcomes[index] = {"targetId": serial, "ok": False, "unknown": True, "error": error}
+            except Exception as err:  # noqa: BLE001 — one group failing must not drop the others
+                for index, serial, _target in group:
+                    outcomes[index] = {"targetId": serial, "ok": False, "error": str(err)}
+        return {"outcomes": [outcomes[index] for index in sorted(outcomes)]}

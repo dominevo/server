@@ -25,9 +25,20 @@ import {
   ALEXA_SPEAK_KIND,
   type SpeakMode,
 } from './constants.js'
-import { admitSpeech, emptySpeechLedger, type SpeechLedger } from './rate-limit.js'
+import {
+  admitSpeech,
+  emptySpeechLedger,
+  holdSpeech,
+  releaseSpeech,
+  type SpeechLedger,
+} from './rate-limit.js'
 import { ALEXA_LEVEL_HIGH, ALEXA_SPEECH_CAPS, speechFromNotification } from './speech-text.js'
-import type { EchoDevice, TargetDelivery } from './worker-protocol.js'
+import {
+  type EchoDevice,
+  SpeakNotSentError,
+  SpeakOutcomeUnknownError,
+  type TargetDelivery,
+} from './worker-protocol.js'
 
 export type DeliveryOutcome =
   | 'spoken'
@@ -37,6 +48,10 @@ export type DeliveryOutcome =
   | 'dnd'
   | 'offline'
   | 'failed'
+  /** Expired while it waited: never sent. */
+  | 'not-sent'
+  /** Left and was cut without an answer: Amazon may have spoken it. */
+  | 'unknown'
   | 'empty'
 
 export interface DeliveryRecord {
@@ -51,6 +66,8 @@ export interface SpeakCommand {
   readonly mode: SpeakMode
   readonly targets: readonly string[]
   readonly text: string
+  /** The device the notification is about; tags every log line of the call. */
+  readonly deviceId?: number
 }
 
 /** One Amazon account (broker) as the provider sees it. */
@@ -138,6 +155,9 @@ function readString(config: Readonly<Record<string, unknown>>, key: string): str
 
 /** The lowest priority still speaks quietly, as it did before the two declared levels. */
 const SILENT_PRIORITY = 1
+
+/** Said when the worker cut a call and named no reason. */
+const UNKNOWN_OUTCOME_ERROR = 'outcome unknown: Amazon gave no answer in time'
 
 /**
  * Quiet or announce is decided PER NOTIFICATION, never per target: the lowest
@@ -231,6 +251,23 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
 
   function brokerFor(config: Record<string, unknown>): SpeakBrokerView | undefined {
     return pickBroker(ports.brokers(), config)
+  }
+
+  /** A call cut at its deadline: not a failure, not repeated. The same text stays collapsed. */
+  function unknownOutcome(
+    target: Target,
+    echoId: string,
+    speech: { readonly text: string; readonly renderedAs: SendResult['renderedAs'] },
+    error: string,
+    tags: { readonly tags?: { readonly deviceId: number } },
+  ): SendResult {
+    ledger = holdSpeech(ledger, echoId, speech.text, ports.now())
+    record({ targetId: target.id, outcome: 'unknown', at: ports.now(), error })
+    logger.warn('alexa speak outcome unknown: it will not be said again', {
+      ...tags,
+      meta: { targetId: target.id, echoId, error },
+    })
+    return { success: false, error, renderedAs: speech.renderedAs }
   }
 
   async function deliver(target: Target, notification: Notification): Promise<SendResult> {
@@ -328,8 +365,12 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
         mode,
         targets: [echoId],
         text: speech.text,
+        ...(deviceId === undefined ? {} : { deviceId }),
       })
       const one = outcomes.find((row) => row.targetId === echoId) ?? outcomes[0]
+      if (one?.unknown === true) {
+        return unknownOutcome(target, echoId, speech, one.error ?? UNKNOWN_OUTCOME_ERROR, tags)
+      }
       if (one === undefined || !one.ok) {
         const error = one?.error ?? 'speak failed'
         record({
@@ -353,6 +394,18 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
       return { success: true, renderedAs: speech.renderedAs }
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)
+      if (err instanceof SpeakOutcomeUnknownError) {
+        return unknownOutcome(target, echoId, speech, error, tags)
+      }
+      if (err instanceof SpeakNotSentError) {
+        ledger = releaseSpeech(ledger, echoId, speech.text)
+        record({ targetId: target.id, outcome: 'not-sent', at: ports.now(), error })
+        logger.warn('alexa speak not sent: it expired while it waited', {
+          ...tags,
+          meta: { targetId: target.id, echoId, error },
+        })
+        return { success: false, error, renderedAs: speech.renderedAs }
+      }
       record({
         targetId: target.id,
         outcome: 'failed',
