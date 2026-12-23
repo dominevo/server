@@ -291,6 +291,13 @@ export class UnraidIntegrationManager {
         this.#logger.debug('UnraidIntegrationManager: section read still failing', extras)
         return
       }
+      if (step.kind === 'continuing') {
+        this.#logger.warn('UnraidIntegrationManager: section read still failing — kept as unknown', {
+          ...extras,
+          meta: { ...extras.meta, failingForMs: step.durationMs, polls: step.repeats + 1 },
+        })
+        return
+      }
       this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', extras)
     },
     read: (section) => {
@@ -300,7 +307,7 @@ export class UnraidIntegrationManager {
         tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
         meta: {
           section,
-          failedForMs: ended.sinceMs,
+          failedForMs: ended.durationMs,
           polls: ended.repeats + 1,
           ...deviceIdKnownMeta(this.#id),
         },

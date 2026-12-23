@@ -890,6 +890,18 @@ describe('rule 5 — the target device gone on two agreeing reads', () => {
     expect(gone('error').length).toBeGreaterThanOrEqual(1)
   })
 
+  it('enabling the SAME block whose target is gone logs the error it withheld while disabled', async () => {
+    hub.remove(FEEDER)
+    await composer.apply(input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: false })]))
+    await flush()
+    const errors = () =>
+      log.lines.filter((l) => l.level === 'error' && l.message.includes('target device is gone'))
+    expect(errors()).toEqual([])
+    await composer.apply(input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: true })]))
+    await flush()
+    expect(errors().length).toBeGreaterThanOrEqual(1)
+  })
+
   it('a target already gone at boot fails the block by name and claims nothing', async () => {
     hub.remove(FEEDER)
     const result = await composer.apply(input([block({ composition: ADD_BATTERY })]))

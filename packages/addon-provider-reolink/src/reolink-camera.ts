@@ -79,6 +79,7 @@ import {
   type StreamProfile,
   type StreamProfilePatch,
   type StreamSignal,
+  EPISODE_RENOTIFY_MS,
   sleep,
   sleepSliceOfBattery,
   snapshotCapability,
@@ -903,6 +904,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   private consecutiveStaleHealthChecks = 0
   /** Watchdog re-subscribes since the last event: one idle episode, logged once. */
   private consecutiveWatchdogResubscribes = 0
+  /** When the watchdog last warned in the current idle episode. */
+  private watchdogWarnedAt = 0
   /** Wall-clock ms when the next health check is allowed to fire.
    *  Used by `runEventHealthCheckTick` to short-circuit between
    *  backoff windows without changing the underlying interval. */
@@ -9689,7 +9692,14 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       meta: { idleMs, lastEventAt: this.lastEventAt },
     }
     if (this.consecutiveWatchdogResubscribes === 0) {
+      this.watchdogWarnedAt = now
       this.ctx.logger.warn('Reolink event watchdog: re-subscribing after idle window', idleExtras)
+    } else if (now - this.watchdogWarnedAt >= EPISODE_RENOTIFY_MS) {
+      this.watchdogWarnedAt = now
+      this.ctx.logger.warn('Reolink event watchdog: still silent — re-subscribing', {
+        ...idleExtras,
+        meta: { ...idleExtras.meta, resubscribes: this.consecutiveWatchdogResubscribes + 1 },
+      })
     } else {
       this.ctx.logger.debug('Reolink event watchdog: re-subscribing after idle window', idleExtras)
     }

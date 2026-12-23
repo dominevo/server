@@ -3,6 +3,7 @@
  * quiet is ONE episode in the log: a warning when it starts (with the device tag), debug for
  * the re-subscribes inside it, one info line when an event ends it.
  */
+import { EPISODE_RENOTIFY_MS } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { createMotionSensorTracker } from '../motion-sensor-source.js'
 import { ReolinkCamera } from '../reolink-camera.js'
@@ -65,4 +66,30 @@ describe('Reolink event watchdog log', () => {
     })
     expect(logger.info.mock.calls.filter((c) => c[0].includes('flowing again'))).toHaveLength(1)
   })
+
+  it('says a silent camera again after the renotify interval, with the repeat count', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(1_000_000_000_000))
+      const { subject, logger } = makeSubject()
+      const run = (): Promise<void> => {
+        subject.watchdogStartedAt = 0
+        return ReolinkCamera.prototype['runEventWatchdog'].call(subject)
+      }
+      await run()
+      vi.setSystemTime(Date.now() + EPISODE_RENOTIFY_MS - 1)
+      await run()
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      vi.setSystemTime(Date.now() + 1)
+      await run()
+      expect(logger.warn).toHaveBeenCalledTimes(2)
+      expect(logger.warn.mock.calls[1]?.[1]).toMatchObject({
+        tags: { deviceId: 102 },
+        meta: { resubscribes: 3 },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
+

@@ -243,7 +243,7 @@ export {
 export { BOOT_RECOVERY_BACKOFF_MS } from './util/boot-recovery-backoff.js'
 // --- Runner runtime surface (the 8 files in the addon-runner closure) ---
 export { errMsg } from './utils/err-msg.js'
-export { EpisodeTracker } from './utils/episode-tracker.js'
+export { EPISODE_RENOTIFY_MS, EpisodeTracker } from './utils/episode-tracker.js'
 export type { EndedEpisode, EpisodeStep } from './utils/episode-tracker.js'
 export { maskUrlCredentials } from './utils/mask-url.js'
 export { asJsonObject, asString, parseJsonUnknown } from './utils/json-safe.js'

@@ -3299,7 +3299,7 @@ export {
 export { cosineSimilarity } from './utils/cosine-similarity.js'
 export { ElementConfigStore } from './utils/element-config-store.js'
 export { errMsg } from './utils/err-msg.js'
-export { EpisodeTracker } from './utils/episode-tracker.js'
+export { EPISODE_RENOTIFY_MS, EpisodeTracker } from './utils/episode-tracker.js'
 export type { EndedEpisode, EpisodeStep } from './utils/episode-tracker.js'
 export {
   collectOwnerIntegrationIds,

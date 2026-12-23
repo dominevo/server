@@ -8,9 +8,14 @@ import type { WorkerLogLevel } from './worker-protocol.js'
  * debug, and the first dial that parses again says so at info. Decoding goes on either way.
  */
 export class SpsParseEpisode {
-  readonly #episode = new EpisodeTracker<'sps'>()
+  readonly #episode: EpisodeTracker<'sps'>
 
-  constructor(private readonly emit: (line: string, level?: WorkerLogLevel) => void) {}
+  constructor(
+    private readonly emit: (line: string, level?: WorkerLogLevel) => void,
+    now: () => number = Date.now,
+  ) {
+    this.#episode = new EpisodeTracker<'sps'>(now)
+  }
 
   record(outcome: SpsParseOutcome): void {
     if (outcome.status === 'not-attempted') return
@@ -28,6 +33,11 @@ export class SpsParseEpisode {
       `decode-worker-child: SPS parse from SDP extradata failed (${outcome.code}) — ` +
       'decoding anyway, geometry comes from the first decoded frame\n'
     if (step.kind === 'repeat') this.emit(line, 'debug')
+    else if (step.kind === 'continuing')
+      this.emit(
+        `${line.trimEnd()} [still failing after ${Math.round(step.durationMs / 60_000)} min, ${step.repeats + 1} dials]\n`,
+        'warn',
+      )
     else this.emit(line, 'warn')
   }
 }

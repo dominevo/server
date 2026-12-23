@@ -204,6 +204,11 @@ class BoardSession {
         meta: { brokerId: this.id, reason: failure.reason, error: this.error },
       }
       if (step.kind === 'repeat') logger.debug('esphome: board connection still failing', extras)
+      else if (step.kind === 'continuing')
+        logger.warn('esphome: board connection still failing', {
+          ...extras,
+          meta: { ...extras.meta, failingForMs: step.durationMs, failedAttempts: step.repeats + 1 },
+        })
       else logger.warn('esphome: board connection failed', extras)
     }
   }
@@ -328,7 +333,7 @@ class BoardSession {
       meta: {
         brokerId: this.id,
         entityCount: link.entities().length,
-        ...(ended === null ? {} : { unreachableForMs: ended.sinceMs, failedAttempts: ended.repeats + 1 }),
+        ...(ended === null ? {} : { unreachableForMs: ended.durationMs, failedAttempts: ended.repeats + 1 }),
       },
     })
     this.learnAddress(address, board.name)

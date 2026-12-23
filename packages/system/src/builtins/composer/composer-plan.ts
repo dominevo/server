@@ -419,7 +419,13 @@ function planSummary(p: PlannedBlock): string {
   const target = p.target
   const parts =
     target.kind === 'existing'
-      ? [p.problems.join('; '), target.waiting ?? '', target.gone ?? '']
+      ? [
+          p.problems.join('; '),
+          target.waiting ?? '',
+          target.gone ?? '',
+          // A lost target logs at a level that follows `enabled`: toggling it is a new line.
+          target.gone !== null ? (p.block.enabled ? 'enabled' : 'disabled') : '',
+        ]
       : [p.problems.join('; ')]
   return parts.filter((part) => part !== '').join(' | ')
 }
