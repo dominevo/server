@@ -4,7 +4,7 @@ import {
   NotificationContentSchema,
   WIDGET_RENDERER_VERSION,
   WidgetNodeSchema,
-  validateNotificationContent,
+  judgeNotificationContent,
 } from '../../index.js'
 
 const text = (bind: string): Record<string, unknown> => ({ kind: 'text', bind })
@@ -18,13 +18,13 @@ const column = (children: unknown[], extra: Record<string, unknown> = {}): unkno
   ...extra,
 })
 const reasonOf = (draft: unknown): string => {
-  const verdict = validateNotificationContent(draft)
+  const verdict = judgeNotificationContent(draft)
   return verdict.ok ? 'ok' : verdict.reason
 }
 
 describe('the content of a notification (planning#1502)', () => {
   it('freezes a draft into the answer: v 1, minRenderer 1, the tree and the typed data', () => {
-    const verdict = validateNotificationContent({
+    const verdict = judgeNotificationContent({
       tree: column([
         text('event.title'),
         { kind: 'divider' },
@@ -170,5 +170,54 @@ describe('the content of a notification (planning#1502)', () => {
       },
     }
     expect(reasonOf(wide)).toBe('too-large')
+  })
+
+  it('bounds an untrusted draft before it reads it: a huge one is refused on the budget, at once', () => {
+    const huge = 'n'.repeat(52 * 1024 * 1024)
+    const crowd: unknown[] = new Array(2_000_000).fill({ kind: 'spacer' })
+    const deep = Array.from({ length: 200 }).reduce<unknown>(
+      (inner) => column([inner]),
+      text('a.b'),
+    )
+    const drafts: [string, unknown][] = [
+      [
+        'characters',
+        {
+          tree: text('event.title'),
+          data: { records: { event: { notes: { t: 'text', v: huge } } }, collections: {} },
+        },
+      ],
+      ['values', { tree: column(crowd), data }],
+      [
+        'values',
+        { tree: text('event.title'), data: { records: {}, collections: { 'event.items': crowd } } },
+      ],
+      ['depth', { tree: deep, data }],
+    ]
+    for (const [word, draft] of drafts) {
+      const started = performance.now()
+      const verdict = judgeNotificationContent(draft)
+      const took = performance.now() - started
+      expect(verdict).toEqual({ ok: false, reason: 'too-large', detail: `draft budget: ${word}` })
+      expect(took).toBeLessThan(100)
+    }
+  })
+
+  it('refuses a key that names the prototype, wherever it sits, and never drops it', () => {
+    for (const key of ['__proto__', 'constructor', 'prototype']) {
+      const inRecords = JSON.parse(
+        `{"tree":{"kind":"text","bind":"event.title"},"data":{"records":{"event":{"${key}":{"t":"text","v":"x"}}},"collections":{}}}`,
+      )
+      const inTree = JSON.parse(
+        `{"tree":{"kind":"text","bind":"event.title","${key}":{}},"data":{"records":{},"collections":{}}}`,
+      )
+      for (const draft of [inRecords, inTree]) {
+        expect(judgeNotificationContent(draft)).toEqual({
+          ok: false,
+          reason: 'bad-shape',
+          detail: `forbidden key ${key}`,
+        })
+      }
+    }
   })
 })

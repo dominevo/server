@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device a restore built late (a held-back config row, a retried or slowly retried device) is wired like one built at boot, and a child whose parent failed for good ends with one error instead of retrying forever
 - A rule kind spec says whether it delivers another rule's pictures, and ruleKindHasPictures tells which kinds a picture can be redrawn for.
 - A notification can carry its own content (rows, texts, lists) that the phone shows when the notification is expanded
+- The hub can deliver a notification's own content (rows, texts, lists) once an app sends one; the phone shows it when the notification is expanded
 
 ### Fixed
 

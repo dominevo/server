@@ -393,6 +393,57 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * The most values a draft may hold. A value costs at least two bytes of JSON (itself and a
+ * separator), so a draft with more cannot fit {@link NOTIFICATION_CONTENT_MAX_BYTES}: the bound
+ * refuses nothing the size check would have taken.
+ */
+export const NOTIFICATION_CONTENT_DRAFT_MAX_VALUES = NOTIFICATION_CONTENT_MAX_BYTES / 2
+/** How deep a draft may nest, counted over every object and array of it. */
+export const NOTIFICATION_CONTENT_DRAFT_MAX_DEPTH = 64
+
+/** Keys that reach the prototype of an object built from them: refused by name, never dropped. */
+const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+/**
+ * Bound an untrusted draft BEFORE anything reads it whole. One walk with a budget of values,
+ * characters (strings and keys) and depth, which stops at the first thing over: an array or a
+ * string is judged by its length and never walked, so a draft of any size costs a bounded amount.
+ */
+function boundDraft(draft: unknown): Refused | null {
+  const over = (word: string): Refused => ({ reason: 'too-large', detail: `draft budget: ${word}` })
+  let values = 0
+  let characters = 0
+  const pending: [unknown, number][] = [[draft, 0]]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [value, depth] = next
+    values += 1
+    if (values > NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+    if (typeof value === 'string') {
+      characters += value.length
+      if (characters > NOTIFICATION_CONTENT_MAX_BYTES) return over('characters')
+      continue
+    }
+    if (typeof value !== 'object' || value === null) continue
+    if (depth >= NOTIFICATION_CONTENT_DRAFT_MAX_DEPTH) return over('depth')
+    if (Array.isArray(value)) {
+      if (values + value.length > NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+      for (const held of value) pending.push([held, depth + 1])
+      continue
+    }
+    if (!isRecord(value)) continue
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue
+      if (FORBIDDEN_KEYS.has(key)) return { reason: 'bad-shape', detail: `forbidden key ${key}` }
+      characters += key.length
+      if (characters > NOTIFICATION_CONTENT_MAX_BYTES) return over('characters')
+      if (values + pending.length >= NOTIFICATION_CONTENT_DRAFT_MAX_VALUES) return over('values')
+      pending.push([value[key], depth + 1])
+    }
+  }
+  return null
+}
+
 /** The nodes a raw node holds directly, with the path each sits at. */
 function rawChildren(node: Record<string, unknown>, path: string): readonly [unknown, string][] {
   const children = node['children']
@@ -524,11 +575,16 @@ const pathOf = (issue: z.core.$ZodIssue | undefined): string =>
   issue === undefined ? '' : issue.path.map(String).join('.')
 
 /**
- * Judge what an addon handed in and freeze it into the answer `content/<dlv>` serves. Anything
- * the phone would refuse is refused here, whole, with the reason: the notification then goes out
- * with its title and text. The caller logs the refusal.
+ * THE judge of a notification's content: it takes an untrusted draft at the door a producer hands
+ * it in, and answers the validated content (the answer `content/<dlv>` serves) or a typed refusal.
+ * The draft is bounded first ({@link boundDraft}), then audited, parsed and measured. Anything the
+ * phone would refuse is refused here, whole, with the reason; the caller logs the refusal and
+ * tells its producer. What it returns is what a notification row stores: nothing downstream judges
+ * a content again.
  */
-export function validateNotificationContent(draft: unknown): NotificationContentVerdict {
+export function judgeNotificationContent(draft: unknown): NotificationContentVerdict {
+  const bounded = boundDraft(draft)
+  if (bounded !== null) return { ok: false, ...bounded }
   if (!isRecord(draft) || draft['tree'] === undefined || !isRecord(draft['data'])) {
     return { ok: false, reason: 'bad-shape', detail: 'tree and data are required' }
   }
