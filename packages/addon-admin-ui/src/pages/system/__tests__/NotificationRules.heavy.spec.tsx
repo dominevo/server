@@ -19,6 +19,7 @@ import type { System } from '@dominevo/sdk'
 import { ConfirmDialogProvider, SystemProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TemplateHubTrpc } from '../../../test-setup/device-template-hub'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -297,6 +298,7 @@ function mockSystemForPicker(): System {
         getBindings: { query: () => Promise.resolve({ entries: [] }) },
         listDeviceIdsByCaps: { query: mockListDeviceIdsByCaps },
       },
+      pickableEntities: fakePickableEntities(),
     },
   } as unknown as System
 }
@@ -804,6 +806,7 @@ function fullyAuthoredRule(): NcRule {
     targetUsers: ['user-bob'],
     snoozeOptions: [10, 30],
     snoozeAllowGlobal: true,
+    replaces: { ruleIds: ['r2'] },
     actions: {
       onTrigger: ['internal:a'],
     },
