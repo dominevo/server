@@ -653,3 +653,98 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
     ).toBe(true)
   })
 })
+
+describe('fan oscillation controls run against the state at run time (planning#1407)', () => {
+  const LIMITS = { min: -75, max: 75, step: 5, minSpan: 30 }
+  const fanReader = (axes: unknown): Partial<HeroLayoutReader> => ({
+    device: async () => ({
+      type: DeviceType.Fan,
+      role: null,
+      name: 'Circulator',
+      online: true,
+      features: [],
+    }),
+    caps: async () => ['fan-control'],
+    slice: async () => ({
+      speed: 40,
+      preset: '',
+      availablePresets: [],
+      direction: null,
+      oscillating: true,
+      oscillationAxes: axes,
+      lastChangedAt: 1,
+    }),
+  })
+
+  it('a span names the intent: the angles are the ones of the sweep NOW', async () => {
+    let sweep = { sweepFrom: -45, sweepTo: 45 }
+    const svc = service({
+      ...fanReader(null),
+      slice: async () => ({
+        speed: 40,
+        preset: '',
+        availablePresets: [],
+        direction: null,
+        oscillating: true,
+        oscillationAxes: { horizontal: { oscillating: true, ...sweep, ...LIMITS } },
+        lastChangedAt: 1,
+      }),
+    })
+    const press = () =>
+      svc.resolveControlCall({
+        deviceId: 7,
+        controlId: 'fan.oscillation.horizontal.span',
+        value: '60',
+        locale: 'en',
+      })
+    expect(await press()).toMatchObject({
+      status: 'ok',
+      call: {
+        method: 'setOscillationAxis',
+        args: { axis: 'horizontal', sweepFrom: -30, sweepTo: 30 },
+      },
+    })
+    sweep = { sweepFrom: 0, sweepTo: 60 }
+    expect(await press()).toMatchObject({
+      call: { args: { axis: 'horizontal', sweepFrom: 0, sweepTo: 60 } },
+    })
+  })
+
+  it('an axis linked in Customize by one leaf reaches the model and is run', async () => {
+    const svc = service(fanReader({ horizontal: { angle: 20, ...LIMITS } }))
+    const model = await svc.getHeroModel({ caller: SESSION, deviceId: 7 })
+    expect(model?.oscillation?.[0]).toMatchObject({ axis: 'horizontal', oscillating: null })
+    expect(model?.oscillation?.[0]?.fixed).toEqual({ value: 20, minus: 15, plus: 25 })
+    expect(
+      await svc.resolveControlCall({
+        deviceId: 7,
+        controlId: 'fan.oscillation.horizontal.angle',
+        value: 1,
+        locale: 'en',
+      }),
+    ).toMatchObject({ status: 'ok', call: { args: { axis: 'horizontal', angle: 25 } } })
+  })
+
+  it('a caller who may not actuate gets stale, and a stale press at a limit has no effect', async () => {
+    const svc = service(
+      fanReader({ horizontal: { oscillating: true, sweepFrom: -75, sweepTo: 45, ...LIMITS } }),
+    )
+    expect(
+      await svc.resolveControlCall({
+        deviceId: 7,
+        canActuate: false,
+        controlId: 'fan.oscillation.horizontal',
+        value: 'off',
+        locale: 'en',
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+    expect(
+      await svc.resolveControlCall({
+        deviceId: 7,
+        controlId: 'fan.oscillation.horizontal.from',
+        value: -1,
+        locale: 'en',
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+  })
+})

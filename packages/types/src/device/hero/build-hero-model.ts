@@ -404,6 +404,8 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
       ? undefined
       : fragments.find((f) => f.caption !== undefined)?.caption
 
+  const oscillation = fragments.flatMap((f) => f.oscillation ?? [])
+
   const gated: string[] = []
   if (!input.access.canActuate) {
     if (ownPower !== null) gated.push('own-power')
@@ -439,6 +441,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     rows,
     ...(measurement === undefined ? {} : { measurement }),
     ...(measurements === undefined ? {} : { measurements }),
+    ...(oscillation.length === 0 || state === 'offline' ? {} : { oscillation }),
     gated,
     provenance: contributed.flatMap((c) => provenanceOf(c.cap, c.fragment)),
   }

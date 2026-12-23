@@ -35315,5 +35315,349 @@
         }
       }
     }
+  },
+  {
+    "label": "cap fan-control: two oscillation axes (planning#1407)",
+    "file": "hero-contributions-devices.ts",
+    "input": {
+      "device": {
+        "id": 7,
+        "type": "fan",
+        "role": null,
+        "name": "Dev",
+        "online": true,
+        "integration": null,
+        "quantity": null
+      },
+      "caps": ["fan-control"],
+      "features": [],
+      "slices": {
+        "fan-control": {
+          "speed": 40,
+          "preset": "",
+          "availablePresets": [],
+          "direction": null,
+          "oscillating": true,
+          "lastChangedAt": 0,
+          "oscillationAxes": {
+            "horizontal": {
+              "oscillating": true,
+              "angle": null,
+              "sweepFrom": -45,
+              "sweepTo": 45,
+              "min": -75,
+              "max": 75,
+              "step": 5,
+              "minSpan": 30
+            },
+            "vertical": {
+              "oscillating": false,
+              "angle": 0,
+              "sweepFrom": -30,
+              "sweepTo": 30,
+              "min": -30,
+              "max": 90,
+              "step": 5,
+              "minSpan": 30
+            }
+          }
+        }
+      },
+      "now": 1700000000000,
+      "remoteCommands": null,
+      "access": {
+        "canActuate": true
+      }
+    },
+    "expected": {
+      "model": {
+        "deviceId": 7,
+        "type": "fan",
+        "role": null,
+        "name": "Dev",
+        "state": "running",
+        "stateAssumed": false,
+        "look": {
+          "icon": "fan",
+          "tone": "primary",
+          "background": "mist",
+          "animation": "spin"
+        },
+        "background": {
+          "kind": "state",
+          "token": "mist",
+          "animation": "spin"
+        },
+        "scene": {
+          "id": "fan",
+          "mode": null,
+          "level": 0.4
+        },
+        "facts": [
+          {
+            "id": "speed",
+            "icon": "fan",
+            "text": {
+              "en": "40%",
+              "it": "40%"
+            },
+            "tone": "primary"
+          }
+        ],
+        "sideTiles": {
+          "left": [
+            {
+              "label": {
+                "en": "Oscillation",
+                "it": "Oscilla"
+              },
+              "value": {
+                "en": "Yes",
+                "it": "Sì"
+              }
+            }
+          ],
+          "right": []
+        },
+        "title": {
+          "en": "Running",
+          "it": "In funzione"
+        },
+        "badges": [],
+        "remote": null,
+        "historyLabel": {
+          "en": "History",
+          "it": "Storico"
+        },
+        "consumables": null,
+        "consumption": null,
+        "ownPower": null,
+        "timedRun": null,
+        "powerSupply": null,
+        "rows": [
+          {
+            "id": "fan",
+            "icon": "fan",
+            "status": {
+              "en": "Speed 40%",
+              "it": "Velocità 40%"
+            },
+            "controls": [
+              {
+                "kind": "slider",
+                "id": "fan.speed",
+                "label": {
+                  "en": "Speed",
+                  "it": "Velocità"
+                },
+                "value": 40,
+                "min": 0,
+                "max": 100,
+                "step": 1,
+                "unit": "%",
+                "call": {
+                  "cap": "fan-control",
+                  "method": "setPercentage",
+                  "args": {}
+                },
+                "valueArg": "speed"
+              },
+              {
+                "kind": "toggle",
+                "id": "fan.oscillating",
+                "label": {
+                  "en": "Oscillate",
+                  "it": "Oscilla"
+                },
+                "on": true,
+                "turnOn": {
+                  "id": "fan.oscillate.on",
+                  "label": {
+                    "en": "Oscillate",
+                    "it": "Oscilla"
+                  },
+                  "icon": "refresh-cw",
+                  "call": {
+                    "cap": "fan-control",
+                    "method": "setOscillating",
+                    "args": {
+                      "oscillating": true
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                },
+                "turnOff": {
+                  "id": "fan.oscillate.off",
+                  "label": {
+                    "en": "Hold still",
+                    "it": "Fermo"
+                  },
+                  "icon": "square",
+                  "call": {
+                    "cap": "fan-control",
+                    "method": "setOscillating",
+                    "args": {
+                      "oscillating": false
+                    }
+                  },
+                  "emphasis": "normal",
+                  "confirm": null
+                }
+              }
+            ]
+          }
+        ],
+        "oscillation": [
+          {
+            "axis": "horizontal",
+            "label": {
+              "en": "Horizontal",
+              "it": "Orizzontale"
+            },
+            "icon": "move-horizontal",
+            "oscillating": true,
+            "sweepFrom": -45,
+            "sweepTo": 45,
+            "angle": null,
+            "min": -75,
+            "max": 75,
+            "step": 5,
+            "minSpan": 30,
+            "spanOptions": [60, 90, 120],
+            "spans": [
+              {
+                "span": 60,
+                "sweepFrom": -30,
+                "sweepTo": 30,
+                "selected": false
+              },
+              {
+                "span": 90,
+                "sweepFrom": -45,
+                "sweepTo": 45,
+                "selected": true
+              },
+              {
+                "span": 120,
+                "sweepFrom": -60,
+                "sweepTo": 60,
+                "selected": false
+              }
+            ],
+            "from": {
+              "value": -45,
+              "minus": -50,
+              "plus": -40
+            },
+            "to": {
+              "value": 45,
+              "minus": 40,
+              "plus": 50
+            },
+            "fixed": null
+          },
+          {
+            "axis": "vertical",
+            "label": {
+              "en": "Vertical",
+              "it": "Verticale"
+            },
+            "icon": "move-vertical",
+            "oscillating": false,
+            "sweepFrom": -30,
+            "sweepTo": 30,
+            "angle": 0,
+            "min": -30,
+            "max": 90,
+            "step": 5,
+            "minSpan": 30,
+            "spanOptions": [60, 90, 120],
+            "spans": [],
+            "from": null,
+            "to": null,
+            "fixed": {
+              "value": 0,
+              "minus": -5,
+              "plus": 5
+            }
+          }
+        ],
+        "gated": [],
+        "provenance": [
+          {
+            "partId": "state",
+            "cap": "fan-control"
+          },
+          {
+            "partId": "facts",
+            "cap": "fan-control"
+          },
+          {
+            "partId": "side-tiles",
+            "cap": "fan-control"
+          },
+          {
+            "partId": "scene",
+            "cap": "fan-control"
+          },
+          {
+            "partId": "fan",
+            "cap": "fan-control"
+          }
+        ]
+      },
+      "row": {
+        "deviceId": 7,
+        "name": "Dev",
+        "type": "fan",
+        "state": "running",
+        "stateAssumed": false,
+        "look": {
+          "icon": "fan",
+          "tone": "primary",
+          "background": "mist",
+          "animation": "spin"
+        },
+        "scene": {
+          "id": "fan",
+          "mode": null,
+          "level": 0.4
+        },
+        "statusLine": [
+          {
+            "en": "Running",
+            "it": "In funzione"
+          },
+          {
+            "en": "40%",
+            "it": "40%"
+          }
+        ],
+        "primary": {
+          "kind": "slider",
+          "id": "fan.speed",
+          "label": {
+            "en": "Speed",
+            "it": "Velocità"
+          },
+          "value": 40,
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "unit": "%",
+          "call": {
+            "cap": "fan-control",
+            "method": "setPercentage",
+            "args": {}
+          },
+          "valueArg": "speed"
+        },
+        "primaryGated": false,
+        "timedRun": null,
+        "extras": [],
+        "trailing": null
+      }
+    }
   }
 ]

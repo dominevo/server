@@ -34,6 +34,9 @@ export {
   HERO_ROW_LABELS,
   heroArgsWithValue,
   type HeroAction,
+  type HeroAngleStep,
+  type HeroOscillationAxis,
+  type HeroSpan,
   type HeroArgs,
   type HeroBackground,
   type HeroBadge,
@@ -137,4 +140,11 @@ export {
   type HeroLookups,
 } from './hero-resolve.js'
 export * from './media-player-view.js'
+export {
+  OSCILLATION_SPAN_PRESETS,
+  oscillationControlsOf,
+  type AngleStep,
+  type OscillationControls,
+  type ResolvedSpan,
+} from './fan-oscillation.js'
 export { resolveOwnPower } from './own-power.js'

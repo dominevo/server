@@ -666,6 +666,8 @@
   "hero.core.volumeControls.turnOn.mute": "3f609f74",
   "hero.core.volumeControls.volumeDown": "44205a2d",
   "hero.core.volumeControls.volumeUp": "3f03aed8",
+  "hero.devices.fan.axis.horizontal": "6bf39489",
+  "hero.devices.fan.axis.vertical": "80fb2d5b",
   "hero.devices.fan.directionControl.label": "61fefc0a",
   "hero.devices.fan.modeControl.label": "534e7732",
   "hero.devices.fan.oscillationControl.label": "0ddf496d",

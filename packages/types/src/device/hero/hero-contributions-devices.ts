@@ -5,7 +5,12 @@
  * (`unknown`, never `off`, D315/D393). A measurement the device did not report
  * is absent from the facts, never a zero (D393).
  */
-import { FanControlStatusSchema } from '../../capabilities/fan-control.cap.js'
+import {
+  FAN_OSCILLATION_AXES,
+  FanControlStatusSchema,
+  type FanOscillationAxis,
+  type FanOscillationAxisName,
+} from '../../capabilities/fan-control.cap.js'
 import {
   LawnMowerControlStatusSchema,
   type LawnMowerActivity,
@@ -35,7 +40,8 @@ import {
   type HeroContribution,
 } from './hero-contribution-kit.js'
 import type { HeroContext } from './hero-fragment.js'
-import type { HeroArgs, HeroControl, HeroFact, HeroRow } from './hero-model.js'
+import { oscillationControlsOf } from './fan-oscillation.js'
+import type { HeroArgs, HeroControl, HeroFact, HeroOscillationAxis, HeroRow } from './hero-model.js'
 import type { HeroState } from './hero-state.js'
 import {
   type Draft,
@@ -65,6 +71,47 @@ function ownBattery(level: number | null, ctx: HeroContext): Draft<HeroFact>[] {
 }
 
 // ── fan-control ────────────────────────────────────────────────────────────
+
+const AXIS_LABELS: Readonly<Record<FanOscillationAxisName, HeroPhrase>> = {
+  horizontal: heroPhrase('devices.fan.axis.horizontal', 'Horizontal'),
+  vertical: heroPhrase('devices.fan.axis.vertical', 'Vertical'),
+}
+
+/** An axis that reports none of its switch, sweep or angle is not there (a link of nothing). */
+function axisPresent(a: FanOscillationAxis | null | undefined): a is FanOscillationAxis {
+  return a != null && (a.oscillating !== null || a.angle !== null || a.sweepFrom !== null)
+}
+
+function oscillationAxesOf(
+  axes: { readonly [K in FanOscillationAxisName]: FanOscillationAxis | null } | undefined,
+): Draft<HeroOscillationAxis>[] {
+  if (axes === undefined) return []
+  return FAN_OSCILLATION_AXES.flatMap((name) => {
+    const a = axes[name]
+    if (!axisPresent(a)) return []
+    const { spanOptions, spans, from, to, fixed } = oscillationControlsOf(a)
+    return [
+      {
+        axis: name,
+        label: AXIS_LABELS[name],
+        icon: name === 'horizontal' ? 'move-horizontal' : 'move-vertical',
+        oscillating: a.oscillating,
+        sweepFrom: a.sweepFrom,
+        sweepTo: a.sweepTo,
+        angle: a.angle,
+        min: a.min,
+        max: a.max,
+        step: a.step,
+        minSpan: a.minSpan,
+        spanOptions,
+        spans,
+        from,
+        to,
+        fixed,
+      },
+    ]
+  })
+}
 
 const fanContribution = contribution('fan-control', FanControlStatusSchema, (slice, ctx) => {
   const speed = slice?.speed ?? null
@@ -130,6 +177,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
       valueArg: 'direction',
     })
   }
+  const oscillation = oscillationAxesOf(slice?.oscillationAxes)
   const speedText = speed === null ? null : pct(speed)
   const preset = slice?.preset ?? ''
   const status =
@@ -144,6 +192,7 @@ const fanContribution = contribution('fan-control', FanControlStatusSchema, (sli
   return {
     reading: reading('fan-control', state),
     rows: [{ id: 'fan', icon: 'fan', status, controls }],
+    ...(oscillation.length === 0 ? {} : { oscillation }),
     ...(speedText === null
       ? {}
       : {

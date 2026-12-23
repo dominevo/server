@@ -10,6 +10,7 @@ import type {
   HeroConsumablesSlot,
   HeroConsumptionSlot,
   HeroFact,
+  HeroOscillationAxis,
   HeroOwnPowerSlot,
   HeroPowerSupplySlot,
   HeroRemoteSlot,
@@ -123,6 +124,8 @@ export interface HeroFragment {
   readonly consumables?: Draft<HeroConsumablesSlot>
   readonly remote?: Draft<HeroRemoteSlot>
   readonly badges?: readonly Draft<HeroBadge>[]
+  /** The oscillation axes of a fan, in the order the cap lists them. */
+  readonly oscillation?: readonly Draft<HeroOscillationAxis>[]
   readonly rows?: readonly Draft<HeroRow>[]
   readonly artworkUrl?: string
   /** Facts for the top line, in the order the cap wants them read. */

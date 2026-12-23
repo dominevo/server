@@ -9,6 +9,11 @@
  * decide which actions a tile offers: what a tile shows and what `run` accepts
  * cannot drift apart.
  */
+import {
+  FAN_OSCILLATION_AXES,
+  type FanOscillationAxisName,
+} from '../../capabilities/fan-control.cap.js'
+import { OSCILLATION_SPAN_PRESETS } from '../hero/fan-oscillation.js'
 import type { Draft } from '../hero/hero-draft.js'
 import {
   heroArgsWithValue,
@@ -16,6 +21,7 @@ import {
   type HeroCall,
   type HeroControl,
   type HeroModel,
+  type HeroOscillationAxis,
 } from '../hero/hero-model.js'
 import type { TileIdentity } from './tile-identity.js'
 import type { TileActionId, TileKind, TileValueActionId } from './tile-vocabulary.js'
@@ -324,6 +330,97 @@ export function resolveTileCall(
     : { ok: true, call: found.call, confirm: found.confirm }
 }
 
+/** The id prefix of the oscillation controls of a fan axis (planning#1407). */
+export const OSCILLATION_CONTROL_PREFIX = 'fan.oscillation.'
+
+export const OSCILLATION_PARTS = ['span', 'from', 'to', 'angle'] as const
+export type OscillationPart = (typeof OSCILLATION_PARTS)[number]
+
+/** The control id of one axis switch (`part` absent) or one of its groups. */
+export function oscillationControlId(axis: FanOscillationAxisName, part?: OscillationPart): string {
+  return part === undefined
+    ? `${OSCILLATION_CONTROL_PREFIX}${axis}`
+    : `${OSCILLATION_CONTROL_PREFIX}${axis}.${part}`
+}
+
+interface OscillationId {
+  readonly axis: FanOscillationAxisName
+  readonly part: OscillationPart | null
+}
+
+function parseOscillationId(id: string): OscillationId | null {
+  if (!id.startsWith(OSCILLATION_CONTROL_PREFIX)) return null
+  const [axisName, part, ...rest] = id.slice(OSCILLATION_CONTROL_PREFIX.length).split('.')
+  const axis = FAN_OSCILLATION_AXES.find((a) => a === axisName)
+  if (axis === undefined || rest.length > 0) return null
+  if (part === undefined) return { axis, part: null }
+  const known = OSCILLATION_PARTS.find((p) => p === part)
+  return known === undefined ? null : { axis, part: known }
+}
+
+function axisCall(
+  axis: FanOscillationAxisName,
+  fields: Readonly<Record<string, number | boolean>>,
+): TileCallResolution {
+  return {
+    ok: true,
+    call: { cap: 'fan-control', method: 'setOscillationAxis', args: { axis, ...fields } },
+    confirm: null,
+  }
+}
+
+/**
+ * The call of an oscillation control, from the axes as they are NOW. The control names an intent
+ * (a span, one step up, on / off / toggle); the angles are the hub's, taken from the model just
+ * rebuilt, so a press made on a stale widget lands on the grid of the limits as they are today.
+ */
+function resolveOscillationCall(
+  model: Draft<HeroModel>,
+  id: OscillationId,
+  value: number | string | undefined,
+): TileCallResolution {
+  const bad: TileCallResolution = { ok: false, reason: 'invalid-value' }
+  const stale: TileCallResolution = { ok: false, reason: 'stale' }
+  const axis = model.oscillation?.find((a) => a.axis === id.axis)
+  if (axis === undefined || model.gated.includes('fan')) return stale
+  switch (id.part) {
+    case null: {
+      if (axis.oscillating === null) return stale
+      if (value === 'toggle') return axisCall(id.axis, { oscillating: axis.oscillating !== true })
+      if (value !== 'on' && value !== 'off') return bad
+      return axisCall(id.axis, { oscillating: value === 'on' })
+    }
+    case 'span': {
+      const span = typeof value === 'string' ? Number(value) : Number.NaN
+      if (!OSCILLATION_SPAN_PRESETS.includes(span)) return bad
+      const chip = axis.spans.find((s) => s.span === span)
+      return chip === undefined
+        ? stale
+        : axisCall(id.axis, { sweepFrom: chip.sweepFrom, sweepTo: chip.sweepTo })
+    }
+    case 'from':
+    case 'to':
+    case 'angle': {
+      if (value !== -1 && value !== 1) return bad
+      const step = steppedBy(axis, id.part)
+      const target = step === null ? null : value === 1 ? step.plus : step.minus
+      if (target === null) return stale
+      const field = id.part === 'from' ? 'sweepFrom' : id.part === 'to' ? 'sweepTo' : 'angle'
+      return axisCall(id.axis, { [field]: target })
+    }
+  }
+}
+
+function steppedBy(
+  axis: Draft<HeroOscillationAxis>,
+  part: 'from' | 'to' | 'angle',
+): Draft<HeroOscillationAxis>['from'] {
+  return part === 'from' ? axis.from : part === 'to' ? axis.to : axis.fixed
+}
+
+/** The fan controls that also take `toggle`: never a lock or an alarm. */
+const TOGGLE_OPERAND_IDS: ReadonlySet<string> = new Set(['fan.oscillating'])
+
 /**
  * The call a DETAIL control runs, from the model as it is NOW: the control is found among the
  * controls this caller may use (`stale` when it is not offered), then its own call is built —
@@ -336,6 +433,8 @@ export function resolveControlCall(
   value: number | string | undefined,
 ): TileCallResolution {
   const bad: TileCallResolution = { ok: false, reason: 'invalid-value' }
+  const oscillationId = parseOscillationId(controlId)
+  if (oscillationId !== null) return resolveOscillationCall(model, oscillationId, value)
   for (const control of usableControls(model)) {
     switch (control.kind) {
       case 'action':
@@ -343,8 +442,10 @@ export function resolveControlCall(
         return { ok: true, call: control.action.call, confirm: control.action.confirm }
       case 'toggle': {
         if (control.id !== controlId) break
-        if (value !== 'on' && value !== 'off') return bad
-        const action = value === 'on' ? control.turnOn : control.turnOff
+        const flipped = value === 'toggle' && TOGGLE_OPERAND_IDS.has(control.id)
+        if (value !== 'on' && value !== 'off' && !flipped) return bad
+        const on = flipped ? control.on !== true : value === 'on'
+        const action = on ? control.turnOn : control.turnOff
         return { ok: true, call: action.call, confirm: action.confirm }
       }
       case 'slider':

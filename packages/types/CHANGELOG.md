@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The recording config exports one shared check for an Events band that can never record, plus the triggers a new Events band starts with
 - A notification target can carry a debug-tools flag; the notification names a review exchange, and the verdict gains a box-off answer and a list of answers per frame.
 - Tiles carry the accent, the opposite of an action, units, a solid-tone look, a pair of both directions while a state is unknown, and ordered row actions
+- Fans with oscillation axes: the hub computes the span, From, To and fixed-angle controls and runs them by intent
 
 ### Fixed
 

@@ -667,6 +667,8 @@
   "hero.core.volumeControls.turnOn.mute": "Mute",
   "hero.core.volumeControls.volumeDown": "Volume down",
   "hero.core.volumeControls.volumeUp": "Volume up",
+  "hero.devices.fan.axis.horizontal": "Horizontal",
+  "hero.devices.fan.axis.vertical": "Vertical",
   "hero.devices.fan.directionControl.label": "Direction",
   "hero.devices.fan.modeControl.label": "Mode",
   "hero.devices.fan.oscillationControl.label": "Oscillate",

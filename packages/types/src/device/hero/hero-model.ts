@@ -19,6 +19,7 @@
  * the shape; both clients render this and nothing else. No React, no I/O.
  */
 import { z } from 'zod'
+import { FanOscillationAxisNameSchema } from '../../capabilities/fan-control.cap.js'
 import { TimedRunQuickRunSchema } from '../../capabilities/timed-run.cap.js'
 import { IconKeySchema, type IconKey } from '../icon-catalog.js'
 import {
@@ -482,6 +483,50 @@ export const HeroProvenanceSchema = z.object({
 })
 export type HeroProvenance = z.infer<typeof HeroProvenanceSchema>
 
+/** One stepper target: the angle now, and where a press down or up goes (`null` = disabled). */
+export const HeroAngleStepSchema = z.object({
+  value: z.number(),
+  minus: z.number().nullable(),
+  plus: z.number().nullable(),
+})
+export type HeroAngleStep = z.infer<typeof HeroAngleStepSchema>
+
+/** One span chip resolved against the sweep the axis has now. */
+export const HeroSpanSchema = z.object({
+  span: z.number(),
+  sweepFrom: z.number(),
+  sweepTo: z.number(),
+  selected: z.boolean(),
+})
+export type HeroSpan = z.infer<typeof HeroSpanSchema>
+
+/**
+ * One oscillation axis of a fan (planning#1407): the raw readings (`null` = not reported, never
+ * `0`) and what the hub offers on top of them. A control names an intent and the hub recomputes
+ * the angles when it runs, so none of these numbers is ever sent back by a client.
+ */
+export const HeroOscillationAxisSchema = z.object({
+  axis: FanOscillationAxisNameSchema,
+  label: HeroTextSchema,
+  icon: IconKeySchema,
+  oscillating: z.boolean().nullable(),
+  sweepFrom: z.number().nullable(),
+  sweepTo: z.number().nullable(),
+  angle: z.number().nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  step: z.number().nullable(),
+  minSpan: z.number().nullable(),
+  /** The spans that fit the limits alone; `[]` when the limits are unknown. */
+  spanOptions: z.array(z.number()),
+  /** The chips resolved now; `[]` unless the axis can sweep and its sweep is known. */
+  spans: z.array(HeroSpanSchema),
+  from: HeroAngleStepSchema.nullable(),
+  to: HeroAngleStepSchema.nullable(),
+  fixed: HeroAngleStepSchema.nullable(),
+})
+export type HeroOscillationAxis = z.infer<typeof HeroOscillationAxisSchema>
+
 export const HeroModelSchema = z.object({
   deviceId: z.number().int(),
   type: z.string(),
@@ -528,6 +573,11 @@ export const HeroModelSchema = z.object({
    * cap has one, and `measurement` too). Two or more draw the pie card; absent = not a sensor.
    */
   measurements: HeroMeasurementsSchema.optional(),
+  /**
+   * The oscillation axes of a fan that reports any (planning#1407). Absent = no axis, or the
+   * device is offline: the fan keeps its single `fan.oscillating` toggle.
+   */
+  oscillation: z.array(HeroOscillationAxisSchema).min(1).optional(),
   /** Ids of parts that actuate the device, hidden from a session that may not act on it. */
   gated: z.array(z.string()),
   provenance: z.array(HeroProvenanceSchema),
