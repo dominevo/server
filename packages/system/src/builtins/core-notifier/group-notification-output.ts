@@ -184,6 +184,35 @@ function faceForMember(
   return shows ? { face } : { face: undefined, miss: 'kind-has-no-sender-face' }
 }
 
+/**
+ * Which failed members may be sent again (planning#1406): those whose push never left, EXCEPT a
+ * fallback (at most one try overall) and a member whose fallback was sent or is pending in the same
+ * pass (the person was reached another way). The mark is the outbox's only cue; the rest of the
+ * outcome is untouched.
+ */
+function withRetryMarks(
+  members: readonly GroupMember[],
+  outcomes: readonly MemberOutcome[],
+): MemberOutcome[] {
+  const reachedIds = new Set(
+    outcomes.filter((o) => o.status === 'sent' || o.status === 'pending').map((o) => o.targetId),
+  )
+  return outcomes.map((outcome) => {
+    if (outcome.status !== 'failed' || outcome.neverLeft !== true) return outcome
+    const own = members.find((member) => member.targetId === outcome.targetId)
+    const coveredByFallback = members.some(
+      (member) =>
+        reachedIds.has(member.targetId) &&
+        member.onlyIfUndelivered?.includes(outcome.targetId) === true,
+    )
+    if (own?.onlyIfUndelivered !== undefined || coveredByFallback) {
+      const { neverLeft: _unmarked, ...plain } = outcome
+      return plain
+    }
+    return outcome
+  })
+}
+
 function summary(outcomes: readonly MemberOutcome[]): string {
   const failed = outcomes.flatMap((o) =>
     o.status === 'failed' ? [`${o.targetId}: ${o.error}`] : [],
@@ -575,7 +604,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         ? [{ targetId: outcome.targetId, ref }]
         : []
     })
-    return { groupId: group.id, outcomes, refs }
+    return { groupId: group.id, outcomes: withRetryMarks(members, outcomes), refs }
   }
 
   /** The passes running now, by group and notification key: a retry joins one instead of starting another. */
@@ -622,10 +651,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     // still running at its bound, makes the row sent (a retry of a group is never safe, planning#1177).
     const failed = members.some((outcome) => outcome.status === 'failed')
     const reached = members.some((o) => o.status === 'sent' || o.status === 'pending')
-    // A member whose push never left can be sent again without duplicating it: the row says it
-    // failed (with the members), and the outbox retries those alone (planning#1406).
-    const unsent = members.some((o) => o.status === 'failed' && o.neverLeft === true)
-    return unsent || (failed && !reached)
+    return failed && !reached
       ? { success: false, error: summary(report.outcomes), members }
       : { success: true, members }
   }

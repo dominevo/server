@@ -110,7 +110,7 @@ import {
 } from './grouped/grouped-payload.js'
 import { ncGroupSubjectText } from './grouped/grouped-text.js'
 import { lockPrincipalVars } from './lock-principal-vars.js'
-import { memberRetryOf } from './member-retry.js'
+import { describeUnreached, memberRetryOf, settledRetry } from './member-retry.js'
 import {
   anchorFellBack,
   mediaAnchor,
@@ -747,7 +747,9 @@ export interface NcDispatcherDeps {
    */
   readonly hasLinkedControls?: (deviceId: number) => Promise<boolean>
   /** `notification-output.send`, routed by `addonId`. */
-  readonly send: (input: NcSendInput) => Promise<Pick<SendResult, 'success' | 'error' | 'members'>>
+  readonly send: (
+    input: NcSendInput,
+  ) => Promise<Pick<SendResult, 'success' | 'error' | 'members' | 'skipped'>>
   /** Media-store `listByOwner` (base64-carrying files). */
   /**
    * The `publicEndpoint` base (D734) — the same ladder the artifact and
@@ -1476,20 +1478,32 @@ export class NcDispatcher {
               }),
         },
       })
-      if (!result.success) {
-        const error = result.error ?? 'send failed'
-        const retry = memberRetryOf(result.members, earlier)
-        if (retry !== undefined) return { ok: false, error, permanent: false, retry }
-        // The members a retry sent again failed in a way that must not be repeated; the ones an
-        // earlier attempt reached keep the row sent.
-        if (earlier?.reached === true && result.members !== undefined) {
-          this.deps.logger.warn('group retry ended: the rest of the members were reached before', {
-            tags: { deviceId: entry.deviceId },
-            meta: { ruleId: entry.ruleId, targetId: target.id, error },
-          })
-          return { ok: true, delivered: true }
+      // Members whose push never left are retried alone, whatever the group answered (planning#1406).
+      const retry = memberRetryOf(result.members, earlier)
+      if (retry !== undefined) {
+        const error = describeUnreached(result.members ?? [], retry.members)
+        this.deps.logger.warn('group delivery left members unsent: they are retried alone', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: target.id, members: retry.members, error },
+        })
+        return { ok: false, error, permanent: false, retry }
+      }
+      const ended =
+        earlier !== undefined && result.members !== undefined
+          ? settledRetry(result.members, earlier)
+          : undefined
+      if (ended?.unreached !== undefined) {
+        // A named member was skipped, removed or failed in a way that is not repeated: its reason
+        // stays on the row (never silent), and the row is sent when someone was reached.
+        this.deps.logger.warn('group retry ended with members unreached', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: target.id, unreached: ended.unreached },
+        })
+        if (!result.success && !earlier?.reached) {
+          return { ok: false, error: ended.unreached, permanent: false }
         }
-        return { ok: false, error, permanent: false }
+      } else if (!result.success) {
+        return { ok: false, error: result.error ?? 'send failed', permanent: false }
       }
       const shipped = attachedKinds(notification.attachments)
       const dropped = droppedKinds(entry, shipped)
@@ -1560,7 +1574,15 @@ export class NcDispatcher {
       return {
         ok: true,
         // planning#1481: only a send that reached every recipient covers another rule's row.
-        ...(deliveredEverywhere(result) ? { delivered: true } : {}),
+        // A finished retry covers when every member now got it, those of the first pass included.
+        ...((
+          ended !== undefined
+            ? ended.delivered && result.skipped === undefined
+            : deliveredEverywhere(result)
+        )
+          ? { delivered: true }
+          : {}),
+        ...(ended?.unreached !== undefined ? { unreached: ended.unreached } : {}),
         ...(verdict !== null ? { confirm: verdict } : {}),
         // The ids THIS send actually shipped — never re-derived, so a row can
         // only ever name an artefact its own delivery produced.

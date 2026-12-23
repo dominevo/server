@@ -63,7 +63,12 @@ function boot(
 }
 
 function partial(members: readonly string[], reached: boolean): NcDeliverResult {
-  return { ok: false, error: 'member down', permanent: false, retry: { members, reached } }
+  return {
+    ok: false,
+    error: 'member down',
+    permanent: false,
+    retry: { members, reached, clean: true },
+  }
 }
 
 describe('a group row with members whose push never left', () => {
@@ -78,7 +83,9 @@ describe('a group row with members whose push never left', () => {
     expect(row['attempts']).toBe(1)
     expect(row['nextAttemptAt']).toBe(105_000)
     expect(row['lastError']).toBe('member down')
-    expect(row['payload']).toMatchObject({ memberRetry: { members: ['b'], reached: true } })
+    expect(row['payload']).toMatchObject({
+      memberRetry: { members: ['b'], reached: true, clean: true },
+    })
   })
 
   it('the next attempt hands the members to the delivery, and a restart keeps them', async () => {
@@ -96,7 +103,7 @@ describe('a group row with members whose push never left', () => {
     await restarted.load()
     await restarted.drainOnce()
     expect(seen).toHaveLength(1)
-    expect(seen[0]?.payload.memberRetry).toEqual({ members: ['b'], reached: true })
+    expect(seen[0]?.payload.memberRetry).toEqual({ members: ['b'], reached: true, clean: true })
     expect(ncTable(world, 'outbox')!.get(ROW_ID)!['status']).toBe('sent')
   })
 
@@ -106,7 +113,12 @@ describe('a group row with members whose push never left', () => {
     const outbox = boot(world, async () => partial(['b'], true), 1)
     await outbox.enqueue([makeInput()])
     await outbox.drainOnce()
-    expect(ncTable(world, 'outbox')!.get(ROW_ID)!['status']).toBe('sent')
+    const row = ncTable(world, 'outbox')!.get(ROW_ID)!
+    expect(row['status']).toBe('sent')
+    // Not delivered everywhere: it must not cover another rule's row (planning#1481), and the
+    // member and its reason stay on the row.
+    expect(row['payload']).not.toHaveProperty('deliveredAt')
+    expect(row['lastError']).toBe('member down')
   })
 
   it('at the attempt bound a row nobody got is dead', async () => {

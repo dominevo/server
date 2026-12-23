@@ -169,6 +169,27 @@ describe('RelayClient.send', () => {
       )
     })
 
+    it('scrubs the hostname, a non-default port and IP literals of both families', async () => {
+      const onPort = (cause: Error) =>
+        new RelayClient(() => Promise.reject(fetchFailed(cause))).send({
+          baseUrl: 'https://relay.example.com:8443',
+          credential: CREDENTIAL,
+          payload: PAYLOAD,
+          priority: 10,
+        })
+      const named = await onPort(coded('ENOTFOUND', 'getaddrinfo ENOTFOUND relay.example.com'))
+      expect(JSON.stringify(named)).not.toContain('relay.example.com')
+      const v4 = await onPort(coded('ECONNREFUSED', 'connect ECONNREFUSED 203.0.113.7:8443'))
+      expect(v4).toMatchObject({ reason: 'fetch failed: ECONNREFUSED connect ECONNREFUSED <ip>' })
+      const v6 = await onPort(coded('ENETUNREACH', 'connect ENETUNREACH 2001:db8::7:8443 - Local'))
+      const text = JSON.stringify(v6)
+      for (const leaked of ['2001', 'db8', '8443']) expect(text).not.toContain(leaked)
+      expect(text).toContain('ENETUNREACH')
+      const bracketed = await onPort(coded('ECONNREFUSED', 'connect ECONNREFUSED [::1]:8443'))
+      expect(JSON.stringify(bracketed)).not.toContain('::1')
+      expect(JSON.stringify(bracketed)).not.toContain('8443')
+    })
+
     it('never prints the relay host, the credential or the payload', async () => {
       const cause = coded('ENOTFOUND', 'getaddrinfo ENOTFOUND relay.example.com')
       const outcome = await sendOnce(new RelayClient(() => Promise.reject(fetchFailed(cause))))

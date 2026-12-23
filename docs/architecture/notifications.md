@@ -5382,27 +5382,36 @@ outbox, which sends a group once, marked the row `dead` for an announcement that
   its late outcome is logged (`group member late outcome`) with the group and device tags.
 - **Every member outcome is one log line**, a success included (`group member delivered`, D391).
 - **The row follows the members.** `SendResult.success` is `false` only when at least one member
-  failed and none was sent or is pending, or when a member's push certainly never left (below).
-  The row is `sent` once any member was sent or is still pending; a partial failure shows only in
-  `members` and the logs. The per-member breakdown is `SendResult.members`. A group is sent once
-  (`isSentOnceTarget`): a member that failed with an unknown outcome (anything after the connection
-  was up, a timeout, a member still running at its bound) is never sent again.
+  failed and none was sent or is pending; a partial failure keeps `success: true` (an automation or
+  a test send must not read it as a failure and send again). The per-member breakdown is
+  `SendResult.members`. A group is sent once (`isSentOnceTarget`): a member that failed with an
+  unknown outcome (anything after the connection was up, a timeout, a member still running at its
+  bound) is never sent again.
 - **A member whose push never left is retried alone (planning#1406).** The relay client keeps the
-  fetch error's cause (code and message, the relay host hidden) and marks a failure `neverLeft`
-  only when it was raised before the request was written: the name did not resolve, the connection
-  was refused or timed out while connecting, the network was unreachable. The mark travels as a
-  typed field (`PushSendResult`, `SendResult.neverLeft`, `GroupMemberOutcome.neverLeft`), never by
-  matching text. A group send with such a member answers `success: false`; the dispatcher turns the
-  members into `NcMemberRetry` (`{ members, reached }`) on the row's `payload.memberRetry`, and the
-  outbox keeps the row `pending` with the direct target's backoff and attempt bound, even on a
-  sent-once target. The next attempt stamps `metadata.retryMembers`; the group then treats every
-  other member as `already-delivered` without consulting its in-process ledger, so the retry
-  survives a restart and never repeats a member that was sent, skipped, pending or of unknown
-  outcome. A named member is judged again (disabled, quiet hours, mute) and a fallback that already
-  fired is not fired again. When the retries run out the row is `sent` if any member of any attempt
-  was reached (the failed member stays in `lastError`), `dead` if none was. An external group post
-  (`group-posts-provider.ts`) has no queue: it is one pass, and a member that never left stays
-  `failed` in the post's record with the cause in `detail`.
+  fetch error's cause (code and message; the relay hostname, every IP literal and every port are
+  scrubbed) and marks a failure `neverLeft` only when it was raised before the request was written:
+  the name did not resolve, the connection was refused or timed out while connecting, the network
+  was unreachable. The mark travels as a typed field (`PushSendResult`, `SendResult.neverLeft`,
+  `GroupMemberOutcome.neverLeft`), never by matching text. The group keeps the mark only where a
+  resend is safe: a fallback member is never marked (it is tried at most once overall), and a member
+  whose fallback was sent or is pending in the same pass is not marked either (the person was reached
+  another way). The dispatcher derives the retry from `members[].neverLeft`, whatever `success` was,
+  into `NcMemberRetry` (`{ members, reached, clean }`) on the row's `payload.memberRetry`; the outbox
+  keeps the row `pending` with the direct target's backoff and attempt bound, even on a sent-once
+  target. The next attempt stamps `metadata.retryMembers`; the group then treats every other member
+  as `already-delivered` without consulting its in-process ledger, so the retry survives a restart.
+  A named member is judged again (disabled, quiet hours, mute).
+- **How a retried row ends.** `sent` when the named members were delivered; `lastError` and the log
+  (tagged with the device) name every member that was not, with its reason (`b: skipped
+  (target-disabled)`, `b: timeout`, the never-left cause when the attempts ran out). Such a row, and a
+  row whose first pass left another member unreached (`clean: false`), is not `delivered`: it does not
+  cover another rule's row (planning#1481). A retry that delivers the named members while every other
+  member was delivered by the first pass does cover. When the attempts run out the row is `sent` if
+  any member of any attempt was reached, `dead` if none was. Open: a retry can still replace a newer
+  notification that collapses with it on the phone; the collapse key lives in the push layer, so the
+  outbox cannot tell without a store of its own and none was built.
+- An external group post (`group-posts-provider.ts`) has no queue: it is one pass, and a member that
+  never left stays `failed` in the post's record with the cause in `detail`.
 - **The Alexa speak path cannot answer earlier.** `import-alexa` awaits the one Amazon behaviour
   POST (`run_behavior`); there is no accepted-versus-finished signal before it returns, so the
   speak provider keeps answering when that call does. The group bound is what keeps the caller

@@ -341,6 +341,8 @@ export interface NcGroupHold {
 export interface NcMemberRetry {
   readonly members: readonly string[]
   readonly reached: boolean
+  /** Every member outside `members` got it (or needed no send): a finished retry then covers. */
+  readonly clean: boolean
 }
 
 export interface NcOutboxPayload {
@@ -900,6 +902,11 @@ export type NcDeliverResult =
       readonly ok: true
       /** The notifier took a real send. Absent on every benign skip (snooze, opt-out, suppress). */
       readonly delivered?: true
+      /**
+       * The row ends sent with members of a group that were not reached, and why (member and
+       * reason). Written to `lastError`; such a row never covers another rule's row.
+       */
+      readonly unreached?: string
       readonly liveOmitted?: NcLiveOmittedReason
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
@@ -2359,7 +2366,16 @@ export class NcOutbox {
       !result.permanent &&
       entry.attempts + 1 >= this.maxAttempts
     ) {
-      result = { ok: true, delivered: true }
+      result = { ok: true, unreached: result.error }
+      this.logger.warn('outbox entry sent with group members unreached', {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          id: entry.id,
+          ruleId: entry.ruleId,
+          targetId: entry.targetId,
+          unreached: result.unreached,
+        },
+      })
     }
     if (result.ok) {
       const payloadPatch = {
@@ -2388,6 +2404,7 @@ export class NcOutbox {
         ...entry,
         status: 'sent',
         updatedAt: now,
+        ...(result.unreached !== undefined ? { lastError: result.unreached } : {}),
         ...(Object.keys(payloadPatch).length > 0
           ? { payload: { ...entry.payload, ...payloadPatch } }
           : {}),

@@ -49,9 +49,19 @@ function attemptCodes(cause: unknown): readonly (string | undefined)[] {
   return [codeOf(cause)]
 }
 
-/** Hides the relay's host wherever the error text names it. */
-function withoutHost(text: string, host: string): string {
-  return host === '' ? text : text.split(host).join('<relay>')
+/** An IPv6 literal, bracketed or not, with the port it may carry. */
+const IPV6_LITERAL =
+  /\[[0-9a-fA-F:.]+\](?::\d{1,5})?|(?<![0-9a-zA-Z])[0-9a-fA-F]*(?::[0-9a-fA-F]*){2,}/g
+const IPV4_LITERAL = /\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b/g
+const PORT_AFTER_MARK = /(<relay>|<ip>):\d{1,5}\b/g
+
+/** Hides the relay's hostname, every IP literal and every port wherever the error text names them. */
+function withoutHost(text: string, hostname: string): string {
+  const named = hostname === '' ? text : text.split(hostname).join('<relay>')
+  return named
+    .replace(IPV6_LITERAL, '<ip>')
+    .replace(IPV4_LITERAL, '<ip>')
+    .replace(PORT_AFTER_MARK, '$1')
 }
 
 export function describeFetchFailure(err: unknown, relayHost: string): FetchFailure {

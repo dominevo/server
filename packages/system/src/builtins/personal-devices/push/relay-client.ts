@@ -146,10 +146,10 @@ function endpoint(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${API_PREFIX}${path}`
 }
 
-/** The relay's host, to keep it out of a failure's reason; empty when the base is not a URL. */
+/** The relay's hostname (no port), to keep it out of a failure's reason; empty when not a URL. */
 function hostOf(baseUrl: string): string {
   try {
-    return new URL(baseUrl).host
+    return new URL(baseUrl).hostname
   } catch {
     return ''
   }

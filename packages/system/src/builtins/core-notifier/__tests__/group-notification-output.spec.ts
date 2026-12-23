@@ -1027,12 +1027,12 @@ describe('a member whose push never left is retried alone (planning#1406)', () =
   const members = [{ targetId: 'a' }, { targetId: 'b' }]
   const targets = [ref('a', 'app'), ref('b', 'app')]
 
-  it('reports a never-left member as a failed row even when another member got it', async () => {
+  it('keeps the answer a success when another member got it, and marks the never-left member', async () => {
     const r = rig()
     r.neverLeft.add('b')
     const { provider } = r.build(targets, [group(members)])
     const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
-    expect(result.success).toBe(false)
+    expect(result.success).toBe(true)
     expect(result.members).toEqual([
       { targetId: 'a', status: 'sent' },
       { targetId: 'b', status: 'failed', error: 'refused', neverLeft: true },
@@ -1093,5 +1093,43 @@ describe('a member whose push never left is retried alone (planning#1406)', () =
     })
     expect(r.sent.map((s) => s.targetId)).toEqual(['a'])
     expect(result.members?.[0]).toMatchObject({ targetId: 'a', status: 'failed', neverLeft: true })
+  })
+
+  it('answers a failure only when nobody was reached, never-left included', async () => {
+    const r = rig()
+    r.neverLeft.add('a')
+    r.neverLeft.add('b')
+    const { provider } = r.build(targets, [group(members)])
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.success).toBe(false)
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'failed', error: 'refused', neverLeft: true },
+      { targetId: 'b', status: 'failed', error: 'refused', neverLeft: true },
+    ])
+  })
+
+  it('a member whose fallback was sent is not marked for a retry: the person was reached', async () => {
+    const r = rig()
+    r.neverLeft.add('a')
+    const g = group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }])
+    const { provider } = r.build(targets, [g])
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'failed', error: 'refused' },
+      { targetId: 'b', status: 'sent' },
+    ])
+  })
+
+  it('a fallback that never left is never marked: only its primary is retried', async () => {
+    const r = rig()
+    r.neverLeft.add('a')
+    r.neverLeft.add('b')
+    const g = group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }])
+    const { provider } = r.build(targets, [g])
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'failed', error: 'refused', neverLeft: true },
+      { targetId: 'b', status: 'failed', error: 'refused' },
+    ])
   })
 })

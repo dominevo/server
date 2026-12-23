@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A group notification whose member's push never left is retried for that member only, with the outbox backoff, and the row ends sent when the other members got it
+- A group notification whose member's push never left is retried for that member only, with the outbox backoff, and the row ends sent when the other members got it, naming the unreached member; such a row does not suppress another rule's notification
 
 ## [0.1.89] - 2026-12-23
 
