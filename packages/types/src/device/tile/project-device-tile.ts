@@ -8,6 +8,7 @@
  * action and confirmation of a (kind, role, state). The actions a tile OFFERS come
  * from the same sources `run` executes (`tile-sources.ts`).
  */
+import { tileOscillationOf } from './oscillation-view.js'
 import { heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
 import type { HeroMeasurementQuantity } from '../hero/hero-measurement.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
@@ -537,6 +538,7 @@ export function projectDeviceTile(
   const rowActions =
     live || state === 'unknown' ? projectRowActions({ model, identity, state, look, choice }) : []
   const pair = unknownPairOf(model, identity, state, look?.pair, choice, parts)
+  const oscillation = live && identity.kind === 'fan' ? tileOscillationOf(model) : undefined
   const tone = look?.tone ?? 'muted'
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
@@ -567,6 +569,7 @@ export function projectDeviceTile(
       : {}),
     ...(pair.length >= 2 ? { pair } : {}),
     ...(rowActions.length > 0 ? { rowActions } : {}),
+    ...(oscillation === undefined ? {} : { oscillation }),
     secondary,
     guarded: tileGuarded(identity),
     talk: ctx.talk,

@@ -361,6 +361,45 @@ export const DEVICE_DESIGN_LOOK: DeviceDesignLook = {
   cell: 'neutral',
 }
 
+/** What one oscillation axis of a fan is doing, as words and flags a design reads (planning#1407). */
+export const TileOscillationAxisSchema = z.object({
+  /** The axis switch: `null` = the device reports none. */
+  on: z.boolean().nullable(),
+  /** The axis sweeps now (or may): the span, From and To groups apply. */
+  sweeping: z.boolean(),
+  /** The axis holds an angle (or may): the angle group applies. */
+  fixed: z.boolean(),
+  /** The selected span chip id (degrees, as text); `null` = none selected. */
+  span: z.string().nullable(),
+  /** `+45°`, `-45°`, `0°`; `null` = not known. */
+  from: z.string().nullable(),
+  to: z.string().nullable(),
+  angle: z.string().nullable(),
+  /** Whether a step in that direction moves anything. */
+  can: z.object({
+    fromMinus: z.boolean(),
+    fromPlus: z.boolean(),
+    toMinus: z.boolean(),
+    toPlus: z.boolean(),
+    angleMinus: z.boolean(),
+    anglePlus: z.boolean(),
+  }),
+})
+export type TileOscillationAxis = z.infer<typeof TileOscillationAxisSchema>
+
+/**
+ * A STATE MIRROR of a fan's oscillation, read by a design's binds (`tile.oscillation.<axis>.on`).
+ * It carries no command: the run goes through the control ids. A renderer that does not know this
+ * field reads nothing and draws unselected / "—".
+ */
+export const TileOscillationSchema = z.object({
+  /** The summary flag: any axis oscillates; for a single-flag fan, that flag. */
+  on: z.boolean().nullable(),
+  horizontal: TileOscillationAxisSchema.optional(),
+  vertical: TileOscillationAxisSchema.optional(),
+})
+export type TileOscillation = z.infer<typeof TileOscillationSchema>
+
 export interface DeviceTileOf<T> {
   readonly v: typeof DEVICE_TILE_VERSION
   readonly ref: TileRef
@@ -409,6 +448,8 @@ export interface DeviceTileOf<T> {
    * none (a sensor) or an offline one.
    */
   readonly rowActions?: readonly TileRowUnitOf<T>[]
+  /** A fan's oscillation state (planning#1407); absent for any other device. A mirror, no commands. */
+  readonly oscillation?: TileOscillation
   readonly secondary: readonly TileSecondaryOf<T>[]
   /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
   readonly guarded: boolean
@@ -457,6 +498,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   primaryToggle: z.literal(true).optional(),
   pair: z.array(TileActionSchema).min(2).optional(),
   rowActions: z.array(TileRowUnitSchema).optional(),
+  oscillation: TileOscillationSchema.optional(),
   secondary: z.array(TileSecondarySchema).max(2),
   guarded: z.boolean(),
   talk: z.boolean(),

@@ -13,6 +13,8 @@
  * The operator's stored choice (planning#1420) leads: the unit of the chosen primary control first,
  * then the chosen secondary controls in the order given, then the rest as they were.
  */
+import { oscillationAxesOf } from './oscillation-view.js'
+import { oscillationControlId } from './tile-sources.js'
 import { heroPhrase, type Draft } from '../hero/hero-draft.js'
 import type { HeroAction, HeroControl, HeroModel } from '../hero/hero-model.js'
 import type { Phrase } from '../../i18n/phrase.js'
@@ -131,6 +133,26 @@ function toggleControl(input: TileRowInput, id: string): readonly TileRowPartDra
   ]
 }
 
+/**
+ * A fan's oscillation (planning#1407): one switch per axis the device has, each with ABSOLUTE on / off
+ * commands (a row names no state to flip); a fan with no axes keeps its single flag.
+ */
+function oscillationParts(input: TileRowInput): readonly TileRowPartDraft[] {
+  const axes = oscillationAxesOf(input.model).filter((a) => a.oscillating !== null)
+  if (oscillationAxesOf(input.model).length === 0) return toggleControl(input, 'fan.oscillating')
+  return axes.map((axis): TileRowPartDraft => {
+    const control = oscillationControlId(axis.axis)
+    const action = (operand: 'on' | 'off'): RowAction => ({
+      command: { via: 'control', control, operand },
+      label: axis.label,
+      icon: levelIcon(axis.icon),
+      confirm: null,
+      needsInput: false,
+    })
+    return { type: 'toggle', on: axis.oscillating, turnOn: action('on'), turnOff: action('off') }
+  })
+}
+
 function unit(
   id: string,
   parts: readonly TileRowPartDraft[],
@@ -245,7 +267,7 @@ function unitsOf(input: TileRowInput): readonly TileRowUnitDraft[] {
       return [
         ...leadUnit(input),
         ...stepperUnit(input, 'setSpeed'),
-        ...unit('oscillation', toggleControl(input, 'fan.oscillating')),
+        ...unit('oscillation', oscillationParts(input)),
       ]
     case 'alarm':
       return alarmUnits(input)

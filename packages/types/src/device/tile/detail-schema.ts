@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { HeroToneSchema, type HeroTone } from '../hero/hero-state.js'
 import { IconKeySchema, type IconKey } from '../icon-catalog.js'
+import { WidgetControlSchema, type WidgetControl } from './widget-control.js'
 import { DeviceTileSchema, TileTextSchema, type DeviceTile, type TileText } from './tile-schema.js'
 
 export interface DetailFact {
@@ -98,12 +99,39 @@ export interface DetailRow {
   readonly controls: readonly DetailControl[]
 }
 
+/** One oscillation axis of a fan, with the controls the hub computed for it now (planning#1407). */
+export interface DetailOscillationAxis {
+  readonly axis: 'horizontal' | 'vertical'
+  readonly label: TileText
+  readonly icon: IconKey
+  readonly oscillating: boolean | null
+  readonly sweepFrom: number | null
+  readonly sweepTo: number | null
+  readonly angle: number | null
+  readonly min: number | null
+  readonly max: number | null
+  readonly step: number | null
+  readonly minSpan: number | null
+  /** The spans that fit the limits alone. */
+  readonly spanOptions: readonly number[]
+  /** One button, operand `toggle`; `null` when the device reports no switch for the axis. */
+  readonly toggle: WidgetControl | null
+  /** The span chips, `selected` set; `null` when none resolve now. */
+  readonly spans: WidgetControl | null
+  /** `-` / `+` steppers, `value` like `+45°`; a step that moves nothing has no command. */
+  readonly from: WidgetControl | null
+  readonly to: WidgetControl | null
+  readonly fixed: WidgetControl | null
+}
+
 export interface DeviceDetail {
   /** The same tile `getTiles` answers: identity, state, primary action. */
   readonly tile: DeviceTile
   readonly facts: readonly DetailFact[]
   readonly badges: readonly DetailBadge[]
   readonly rows: readonly DetailRow[]
+  /** A fan's oscillation axes (planning#1407); absent when it has none or the caller may not run them. */
+  readonly oscillation?: readonly DetailOscillationAxis[]
 }
 
 const text = TileTextSchema
@@ -153,6 +181,26 @@ const controlSchema: z.ZodType<DetailControl> = z.discriminatedUnion('kind', [
   }),
 ])
 
+const oscillationAxisSchema: z.ZodType<DetailOscillationAxis> = z.object({
+  axis: z.enum(['horizontal', 'vertical']),
+  label: text,
+  icon: IconKeySchema,
+  oscillating: z.boolean().nullable(),
+  sweepFrom: z.number().nullable(),
+  sweepTo: z.number().nullable(),
+  angle: z.number().nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  step: z.number().nullable(),
+  minSpan: z.number().nullable(),
+  spanOptions: z.array(z.number()),
+  toggle: WidgetControlSchema.nullable(),
+  spans: WidgetControlSchema.nullable(),
+  from: WidgetControlSchema.nullable(),
+  to: WidgetControlSchema.nullable(),
+  fixed: WidgetControlSchema.nullable(),
+})
+
 export const DeviceDetailSchema: z.ZodType<DeviceDetail> = z.object({
   tile: DeviceTileSchema,
   facts: z.array(
@@ -177,4 +225,5 @@ export const DeviceDetailSchema: z.ZodType<DeviceDetail> = z.object({
       controls: z.array(controlSchema),
     }),
   ),
+  oscillation: z.array(oscillationAxisSchema).min(1).optional(),
 })

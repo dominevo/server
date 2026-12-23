@@ -8,6 +8,7 @@ import type { CatalogLookup } from '../../i18n/translation.js'
 import type { Draft } from '../hero/hero-draft.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
 import type { DeviceDetail, DetailControl } from './detail-schema.js'
+import { detailOscillationOf } from './oscillation-view.js'
 import { resolveTileText } from './project-device-tile.js'
 import type { DeviceTile } from './tile-schema.js'
 
@@ -71,6 +72,7 @@ export function projectDeviceDetail(
   lookup: CatalogLookup,
 ): DeviceDetail {
   const t: Resolve = (p) => resolveTileText(p, lookup)
+  const oscillation = detailOscillationOf(model, t)
   return {
     tile,
     facts: model.facts.map((f) => ({ id: f.id, icon: f.icon, text: t(f.text), tone: f.tone })),
@@ -91,5 +93,6 @@ export function projectDeviceDetail(
         pills: (row.pills ?? []).map((p) => ({ icon: p.icon, text: t(p.text), tone: p.tone })),
         controls: row.controls.map((c) => controlOf(c, t)),
       })),
+    ...(oscillation === undefined ? {} : { oscillation }),
   }
 }

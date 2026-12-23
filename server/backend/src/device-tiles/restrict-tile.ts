@@ -12,6 +12,7 @@
  *   caller may not run is dropped (a volume block without its mute would mislead).
  */
 import type {
+  DeviceDetail,
   DeviceTile,
   TileAction,
   TileRowCommand,
@@ -92,4 +93,36 @@ export async function restrictTile(tile: DeviceTile, may: MayRun): Promise<TileV
   const row = await rowOf(rowActions, may)
   if (row !== undefined && row.length > 0) next = { ...next, rowActions: row }
   return { kind: 'drawn', tile: next }
+}
+
+/** What a caller may run of a fan's oscillation: the per-axis method, and the single flag. */
+export interface OscillationAccess {
+  readonly axes: boolean
+  readonly single: boolean
+}
+
+const OSCILLATION_SINGLE_ID = 'fan.oscillating'
+
+/**
+ * A detail without what the caller may not run of the oscillation (planning#1407): no axes = no
+ * `detail.oscillation` and none of the per-axis mirror; no single flag = no `fan.oscillating`
+ * control. With the axes denied and the flag allowed, the design falls back to the one toggle.
+ */
+export function restrictOscillation(detail: DeviceDetail, access: OscillationAccess): DeviceDetail {
+  if (access.axes && access.single) return detail
+  const hasAxes = detail.oscillation !== undefined
+  const { oscillation: axes, ...rest } = detail
+  const rows = access.single
+    ? detail.rows
+    : detail.rows.map((row) => ({
+        ...row,
+        controls: row.controls.filter((c) => c.kind !== 'toggle' || c.id !== OSCILLATION_SINGLE_ID),
+      }))
+  const { oscillation: mirror, ...tileRest } = detail.tile
+  let tile: DeviceTile = detail.tile
+  if (mirror !== undefined) {
+    if (hasAxes && !access.axes) tile = access.single ? { ...tileRest, oscillation: { on: mirror.on } } : tileRest
+    else if (!hasAxes && !access.single) tile = tileRest
+  }
+  return { ...rest, rows, tile, ...(access.axes && axes !== undefined ? { oscillation: axes } : {}) }
 }

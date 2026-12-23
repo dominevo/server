@@ -80,7 +80,7 @@ const g = (id: LevelGroupId, ...readings: LevelReadingId[]): LevelGroup => ({ id
 /** What a primary control is: the tile's own, a cover's open / stop / close, or none. */
 export type LevelPrimary = 'tile' | 'cover' | 'none'
 /** An extra control: one secondary of the tile, or the detail rows' own controls. */
-export type LevelExtra = TileSecondaryType | 'rows'
+export type LevelExtra = TileSecondaryType | 'rows' | 'oscillation'
 
 export interface LevelSpec {
   /** `value` draws the tile's value as the headline, `state` draws its state words. */
@@ -122,7 +122,7 @@ type LevelTable = { [K in TileKind]: { [R in TileRolesOf<K>]: LevelSpec } }
 export const DEVICE_LEVELS: LevelTable = {
   light: { light: state([POWER, SIGNAL], 'tile', ['level']) },
   switch: { plug: state([POWER, ELECTRICAL], 'tile') },
-  fan: { fan: state([POWER], 'tile', ['speed']) },
+  fan: { fan: state([POWER], 'tile', ['speed', 'oscillation']) },
   heater: { heater: state([POWER], 'tile', ['setpoint']) },
   siren: { siren: state([BATTERY], 'tile') },
   lock: { lock: state([BATTERY, SIGNAL], 'tile') },

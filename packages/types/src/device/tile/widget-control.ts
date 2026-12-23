@@ -58,6 +58,13 @@ export const WidgetControlButtonSchema = z.object({
    * the button unselected.
    */
   selectedBind: z.string().min(1).max(128).optional(),
+  /**
+   * Where the button's enabled flag is read from (a boolean `tile.*` field). Absent = always
+   * enabled; a bind that reads false or nothing draws the button disabled. A renderer that does not
+   * know this field draws it enabled: a press the hub cannot run is refused `stale`, with no effect.
+   * On a lone button, `selectedBind` reads a boolean too (selected when true).
+   */
+  enabledBind: z.string().min(1).max(128).optional(),
 })
 export type WidgetControlButton = z.infer<typeof WidgetControlButtonSchema>
 
@@ -92,6 +99,8 @@ export const WidgetControlSchema = z.discriminatedUnion('kind', [
     kind: z.literal('stepper'),
     minus: WidgetControlButtonSchema,
     value: z.string(),
+    /** Where the shown value text is read from; absent = `value` as written. A read of nothing draws "—". */
+    valueBind: z.string().min(1).max(128).optional(),
     plus: WidgetControlButtonSchema,
   }),
   z.object({

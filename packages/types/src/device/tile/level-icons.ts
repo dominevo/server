@@ -53,6 +53,9 @@ const LEVEL_CONTROL_ICONS = [
   'timer',
   'timer-off',
   'thermometer',
+  // A fan's oscillation axes (planning#1407).
+  'move-horizontal',
+  'move-vertical',
 ] as const satisfies readonly IconKey[]
 
 /** Every icon a level may reference, the one list a renderer has to cover. */

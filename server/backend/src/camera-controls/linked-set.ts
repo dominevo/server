@@ -442,7 +442,7 @@ export function createLinkedSet(
     readonly userId: string
     readonly subject: LinkedSubject
   }): Promise<
-    | { readonly status: 'ok' }
+    | { readonly status: 'ok'; readonly result: unknown }
     | { readonly status: 'no-provider' }
     | { readonly status: 'failed'; readonly error: string }
   > => {
@@ -452,8 +452,9 @@ export function createLinkedSet(
     if (typeof call !== 'function') return { status: 'no-provider' }
     const args = { deviceId: targetId, ...input.callArgs }
     const target: DeviceCommandFollowUpTarget = { deviceId: targetId, capName: cap, method }
+    let result: unknown
     try {
-      await runObservedCommand(
+      result = await runObservedCommand(
         deps.commandObserver,
         {
           capName: cap,
@@ -473,7 +474,9 @@ export function createLinkedSet(
       return { status: 'failed', error: errorText(err) }
     }
     await deps.commandFollowUp?.(target, 'ok')
-    return { status: 'ok' }
+    // The provider's own answer travels back: a method that REFUSES by value (not by throwing) must
+    // not read as success to the caller that knows its result shape.
+    return { status: 'ok', result }
   }
 
   return {

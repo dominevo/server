@@ -50,7 +50,7 @@
           }
         ],
         "primary": "tile",
-        "extras": ["speed"]
+        "extras": ["speed", "oscillation"]
       }
     },
     {

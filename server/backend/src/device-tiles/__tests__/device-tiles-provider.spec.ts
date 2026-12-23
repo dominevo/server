@@ -140,6 +140,8 @@ type TileCallResolution = Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
 interface Opts {
   readonly subject?: { isAdmin: boolean; scopes: UserScope[] } | null
   readonly lockState?: string
+  /** What the fan provider answers to `setOscillationAxis` (planning#1407). */
+  readonly axisAnswer?: unknown
   readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
   readonly commandThrows?: boolean
   /** The device accepts a command and still shows its old state (a read in the same ms). */
@@ -664,6 +666,14 @@ function world(opts: Opts = {}) {
           }),
         }
       }
+      if (controlId === 'fan.oscillation.horizontal') {
+        return {
+          status: 'ok',
+          call: { cap: 'fan-control', method: 'setOscillationAxis', args: { axis: 'horizontal' } },
+          confirm: null,
+          tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: false }),
+        }
+      }
       if (controlId !== 'lock.key') return { status: 'refused', reason: 'stale' }
       return {
         status: 'ok',
@@ -736,6 +746,10 @@ function world(opts: Opts = {}) {
       },
     },
     deviceProvider: (cap) => ({
+      setOscillationAxis: async (input: unknown) => {
+        ran.push({ cap, method: 'setOscillationAxis', input })
+        return opts.axisAnswer
+      },
       lock: async (input: unknown) => {
         ran.push({ cap, method: 'lock', input })
         if (opts.commandIgnored !== true) state.locked = true
@@ -1394,6 +1408,47 @@ describe('runControl — a detail control', () => {
       status: 'ok',
     })
     expect([...hidden.ran, ...viewOnly.ran]).toEqual([])
+  })
+})
+
+describe('runControl — a provider that refuses by value (planning#1407)', () => {
+  const axis = { deviceId: LOCK, controlId: 'fan.oscillation.horizontal' }
+  const admin = { isAdmin: true, scopes: [] }
+
+  it('an applied answer is ok', async () => {
+    const { provider } = world({ subject: admin, axisAnswer: { status: 'applied' } })
+    expect(await provider.runControl({ ...axis, caller: CALLER })).toMatchObject({ status: 'ok' })
+  })
+  it('out-of-range is invalid-value, with the reason logged on the device', async () => {
+    const { provider, logs } = world({
+      subject: admin,
+      axisAnswer: {
+        status: 'refused',
+        reason: 'out-of-range',
+        field: 'sweepTo',
+        detail: 'sweepTo is over the limit',
+        applied: ['sweepFrom'],
+      },
+    })
+    expect(await provider.runControl({ ...axis, caller: CALLER })).toEqual({
+      status: 'refused',
+      reason: 'invalid-value',
+    })
+    expect(logs.some((l) => l.message.includes('refused by the provider'))).toBe(true)
+  })
+  it('any other refusal is unavailable', async () => {
+    const { provider } = world({
+      subject: admin,
+      axisAnswer: { status: 'refused', reason: 'source-gone', detail: 'gone', applied: [] },
+    })
+    expect(await provider.runControl({ ...axis, caller: CALLER })).toEqual({
+      status: 'refused',
+      reason: 'unavailable',
+    })
+  })
+  it('a provider that answers nothing readable is not treated as refused', async () => {
+    const { provider } = world({ subject: admin, axisAnswer: undefined })
+    expect(await provider.runControl({ ...axis, caller: CALLER })).toMatchObject({ status: 'ok' })
   })
 })
 

@@ -22,7 +22,7 @@
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
 import { createHash } from 'node:crypto'
-import { restrictTile, type MayRun, type TileVerdict } from './restrict-tile.js'
+import { restrictOscillation, restrictTile, type MayRun, type TileVerdict } from './restrict-tile.js'
 import type { GridPresets } from './grid-presets.js'
 import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
@@ -43,6 +43,7 @@ import {
   type WidgetLibraryResult,
   type DeviceDetail,
   type DeviceTile,
+  FanOscillationAxisResultSchema,
   type Area,
   type IconKey,
   type ReadValueItem,
@@ -576,6 +577,24 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return { items }
   }
 
+  /**
+   * The oscillation of a detail, narrowed to what the subject may run (planning#1407): the per-axis
+   * method and the single flag are judged apart, as `restrictTile` judges a row unit. An admin skips it.
+   */
+  const withOscillationAccess = (
+    detail: DeviceDetail,
+    deviceId: number,
+    subject: LinkedSubject,
+  ): DeviceDetail => {
+    if (subject.isAdmin) return detail
+    return restrictOscillation(detail, {
+      axes:
+        detail.oscillation === undefined ||
+        linked.mayRun(subject, deviceId, 'fanControl.setOscillationAxis'),
+      single: linked.mayRun(subject, deviceId, 'fanControl.setOscillating'),
+    })
+  }
+
   const getDetail: IDeviceTilesProvider['getDetail'] = async (input) => {
     const { userId } = input.caller
     let subject: LinkedSubject
@@ -614,6 +633,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         } else if (verdict?.kind === 'drawn') {
           detail = { ...detail, tile: verdict.tile }
         }
+        if (detail !== null) detail = withOscillationAccess(detail, deviceId, subject)
       }
     }
     const revision = createHash('sha1')
@@ -719,6 +739,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
               return
             }
           }
+          detail = withOscillationAccess(detail, deviceId, subject)
           const composite = levelSpecOf(detail.tile.kind, detail.tile.role)?.parts === true
           const [wired, partIds] = await Promise.all([
             wiredOf(deviceId),
@@ -1277,6 +1298,25 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         action: what,
         error: ran.error,
       })
+    }
+    // A provider that REFUSES by value must not read as success (planning#1407): the per-axis write
+    // answers `refused` with a reason, and a tile that repaints unchanged would hide it.
+    if (call.cap === 'fan-control' && call.method === 'setOscillationAxis') {
+      const answer = FanOscillationAxisResultSchema.safeParse(ran.result)
+      if (answer.success && answer.data.status === 'refused') {
+        const { reason, field, detail, applied } = answer.data
+        log('warn', targetId, 'fan oscillation refused by the provider', {
+          reason,
+          field,
+          detail,
+          applied,
+          action: what,
+        })
+        return {
+          status: 'refused',
+          reason: reason === 'out-of-range' ? 'invalid-value' : 'unavailable',
+        }
+      }
     }
     const result = await settled(
       {

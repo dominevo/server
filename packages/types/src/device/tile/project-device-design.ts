@@ -35,6 +35,9 @@
  * (never dropped); only a name ellipsizes.
  */
 
+import { OSCILLATION_SINGLE_ID } from './oscillation-view.js'
+import { oscillationControlId } from './tile-sources.js'
+import type { DetailOscillationAxis } from './detail-schema.js'
 import { HISTORY_CATALOG } from '../../generated/history-catalog.js'
 import { phraseText } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
@@ -63,6 +66,9 @@ import {
   LEVEL_OPEN_LABEL,
   LEVEL_READING_LABELS,
   LEVEL_TOGGLE_OFF_LABEL,
+  LEVEL_OSCILLATION_ANGLE_LABEL,
+  LEVEL_OSCILLATION_FROM_LABEL,
+  LEVEL_OSCILLATION_TO_LABEL,
   LEVEL_TOGGLE_ON_LABEL,
 } from './level-words.js'
 import {
@@ -362,7 +368,7 @@ class Builder {
   /** The first slider secondary the spec names and the tile carries: S and Row show it as a stepper. */
   private primarySlider(): TileSecondary | null {
     for (const extra of this.spec.extras) {
-      if (extra === 'rows') continue
+      if (extra === 'rows' || extra === 'oscillation') continue
       const secondary = this.tile.secondary.find((s) => s.type === extra)
       if (secondary !== undefined && this.sliderOf(secondary) !== null) return secondary
     }
@@ -516,6 +522,167 @@ class Builder {
     }
   }
 
+  /**
+   * A fan's oscillation (planning#1407). Which nodes exist depends on what the device HAS (an axis,
+   * its limits, a sweep or an angle it reports), never on what it is doing: a design is state-free,
+   * and an installed renderer may ignore `showIf`, so a missing capability leaves its nodes OUT.
+   * Which group applies now is `showIf` over the tile mirror; a press on a group that does not
+   * apply is refused `stale` by the hub, with no effect.
+   */
+  private oscillation(level: WidgetSizeClass): WidgetNode | null {
+    const axes = this.input.detail.oscillation ?? []
+    const size = level === 'l' ? 'm' : 's'
+    if (axes.length === 0) {
+      const single = this.input.detail.rows
+        .flatMap((r) => r.controls)
+        .some((c) => c.kind === 'toggle' && c.id === OSCILLATION_SINGLE_ID)
+      if (!single) return null
+      this.controls['extra.oscillation'] = {
+        kind: 'buttons',
+        buttons: [
+          {
+            id: OSCILLATION_SINGLE_ID,
+            icon: 'move-horizontal',
+            command: this.toggleCommand(OSCILLATION_SINGLE_ID),
+            selectedBind: 'tile.oscillation.on',
+          },
+        ],
+      }
+      return { kind: 'controls', bind: 'controls.extra.oscillation', size }
+    }
+    const toggles = axes.filter((a) => a.toggle !== null)
+    if (level !== 'l') {
+      if (toggles.length === 0) return null
+      this.controls['extra.oscillation'] = {
+        kind: 'buttons',
+        buttons: toggles.map((a) => ({
+          id: oscillationControlId(a.axis),
+          icon: a.icon,
+          command: this.toggleCommand(oscillationControlId(a.axis)),
+          selectedBind: `tile.oscillation.${a.axis}.on`,
+        })),
+      }
+      return { kind: 'controls', bind: 'controls.extra.oscillation', size }
+    }
+    const blocks = axes.map((a) => this.axisBlock(a))
+    return blocks.length === 1 && blocks[0] !== undefined
+      ? blocks[0]
+      : { kind: 'column', space: 's', children: blocks }
+  }
+
+  private toggleCommand(controlId: string): WidgetCommand {
+    return {
+      ref: this.ref(),
+      action: `control:${controlId}`,
+      operand: { kind: 'text', value: 'toggle' },
+    }
+  }
+
+  private axisBlock(a: DetailOscillationAxis): WidgetNode {
+    const key = `osc.${a.axis}`
+    const bind = `tile.oscillation.${a.axis}`
+    const limitsKnown =
+      a.min !== null && a.max !== null && a.step !== null && a.step > 0 && a.min < a.max
+    const head: WidgetNode[] = [
+      literal(a.label.text, { size: 's', lines: 1, shrink: true, ...keep }),
+      { kind: 'spacer', ...keep },
+    ]
+    if (a.toggle !== null) {
+      this.controls[`${key}.toggle`] = {
+        kind: 'buttons',
+        buttons: [
+          {
+            id: oscillationControlId(a.axis),
+            icon: a.icon,
+            command: this.toggleCommand(oscillationControlId(a.axis)),
+            selectedBind: `${bind}.on`,
+          },
+        ],
+      }
+      head.push({ kind: 'controls', bind: `controls.${key}.toggle`, size: 'm', ...keep })
+    }
+    const children: WidgetNode[] = [{ kind: 'row', space: 's', align: 'center', children: head }]
+    const stepRow = (
+      part: 'from' | 'to' | 'angle',
+      word: Parameters<typeof phraseText>[0],
+      field: string,
+      minus: string,
+      plus: string,
+    ): WidgetNode => {
+      const id = oscillationControlId(a.axis, part)
+      const press = (dir: -1 | 1): WidgetCommand => ({
+        ref: this.ref(),
+        action: `control:${id}`,
+        operand: { kind: 'step', value: dir },
+      })
+      this.controls[`${key}.${part}`] = {
+        kind: 'stepper',
+        minus: {
+          id: `${id}.minus`,
+          icon: 'minus',
+          command: press(-1),
+          enabledBind: `${bind}.can.${minus}`,
+        },
+        value: '—',
+        valueBind: `${bind}.${field}`,
+        plus: {
+          id: `${id}.plus`,
+          icon: 'plus',
+          command: press(1),
+          enabledBind: `${bind}.can.${plus}`,
+        },
+      }
+      return {
+        kind: 'row',
+        space: 's',
+        align: 'center',
+        children: [
+          literal(this.say(word), { size: 's', ink: 'muted', lines: 1, ...keep }),
+          { kind: 'spacer', ...keep },
+          { kind: 'controls', bind: `controls.${key}.${part}`, size: 'm', ...keep },
+        ],
+      }
+    }
+    if (limitsKnown && a.sweepFrom !== null && a.sweepTo !== null) {
+      this.controls[`${key}.spans`] = {
+        kind: 'chips',
+        chips: a.spanOptions.map((span) => ({
+          id: String(span),
+          label: `${span}°`,
+          command: {
+            ref: this.ref(),
+            action: `control:${oscillationControlId(a.axis, 'span')}`,
+            operand: { kind: 'text', value: String(span) },
+          },
+        })),
+        selectedBind: `${bind}.span`,
+      }
+      children.push({
+        kind: 'column',
+        space: 'xs',
+        showIf: `${bind}.sweeping`,
+        children: [
+          ...(a.spanOptions.length > 0
+            ? [{ kind: 'controls' as const, bind: `controls.${key}.spans`, size: 'm' as const }]
+            : []),
+          stepRow('from', LEVEL_OSCILLATION_FROM_LABEL, 'from', 'fromMinus', 'fromPlus'),
+          stepRow('to', LEVEL_OSCILLATION_TO_LABEL, 'to', 'toMinus', 'toPlus'),
+        ],
+      })
+    }
+    if (limitsKnown && a.angle !== null) {
+      children.push({
+        kind: 'column',
+        space: 'xs',
+        showIf: `${bind}.fixed`,
+        children: [
+          stepRow('angle', LEVEL_OSCILLATION_ANGLE_LABEL, 'angle', 'angleMinus', 'anglePlus'),
+        ],
+      })
+    }
+    return { kind: 'column', space: 'xs', children }
+  }
+
   /** The extras of a level, in the spec's order; M takes at most {@link M_EXTRAS_MAX}, S none. */
   extras(level: WidgetSizeClass): readonly WidgetNode[] {
     if (level === 's' || level === 'row' || this.input.canActuate === false) return []
@@ -528,6 +695,11 @@ class Builder {
             if (node !== null) out.push(node)
           }
         }
+        continue
+      }
+      if (extra === 'oscillation') {
+        const node = this.oscillation(level)
+        if (node !== null) out.push(node)
         continue
       }
       const secondary = this.tile.secondary.find((s) => s.type === extra)

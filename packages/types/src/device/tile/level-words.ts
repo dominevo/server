@@ -93,3 +93,8 @@ export const LEVEL_OPEN_LABEL: Phrase = heroPhrase('level.open', 'More')
 /** The two buttons a detail-row toggle becomes: a design is state-free, so it names both ways. */
 export const LEVEL_TOGGLE_ON_LABEL: Phrase = heroPhrase('level.toggle.on', 'On')
 export const LEVEL_TOGGLE_OFF_LABEL: Phrase = heroPhrase('level.toggle.off', 'Off')
+
+/** The words of a fan's oscillation groups at L (planning#1407); the axis names come from the hero model. */
+export const LEVEL_OSCILLATION_FROM_LABEL: Phrase = heroPhrase('level.oscillation.from', 'From')
+export const LEVEL_OSCILLATION_TO_LABEL: Phrase = heroPhrase('level.oscillation.to', 'To')
+export const LEVEL_OSCILLATION_ANGLE_LABEL: Phrase = heroPhrase('level.oscillation.angle', 'Angle')

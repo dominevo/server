@@ -71,3 +71,18 @@ describe('WidgetControl', () => {
     expect(JSON.stringify(parsed)).not.toContain('slot')
   })
 })
+
+describe('the oscillation binds (planning#1407)', () => {
+  const press = { ref: { kind: 'device', deviceId: 7 }, action: 'control:x' }
+  it('a stepper may read its value from a bind, and a button its enabled flag', () => {
+    const control = {
+      kind: 'stepper',
+      minus: { id: 'm', enabledBind: 'tile.oscillation.horizontal.can.fromMinus', command: press },
+      value: '—',
+      valueBind: 'tile.oscillation.horizontal.from',
+      plus: { id: 'p', command: press },
+    }
+    expect(WidgetControlSchema.safeParse(control).success).toBe(true)
+    expect(WidgetControlSchema.safeParse({ ...control, valueBind: '' }).success).toBe(false)
+  })
+})
