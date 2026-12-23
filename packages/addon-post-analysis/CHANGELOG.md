@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Correct/Wrong tap on a detection notification whose track is gone no longer boxes the whole walk on the training frame; only a box measured at the event instant is kept
+
 ## [0.1.88] - 2026-12-23
 
 ### Changed
@@ -17,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A covered notification waits for the replacing rule and is dropped only if that rule really notified the same recipient; History shows it as replaced by the rule; the Notifications app editor can set Replaces these rules
 - A notification a rule replaces now waits out the replacing rule's wait in a group window too, and is dropped only when every folded notification is covered
 - A notification another rule replaced no longer shows in a person's own history, a rule's last run or a track's notifications; history and Activity say which rule replaced it. A summary of a group window can now be replaced, and a replaced parcel rule keeps its picture warm for the wait.
-- A Correct/Wrong tap on a detection notification whose track is gone no longer boxes the whole walk on the training frame; only a box measured at the event instant is kept
 
 ## [0.1.87] - 2026-12-22
 
