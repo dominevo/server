@@ -3,7 +3,7 @@
  * (planning#1289). Only the ids of the OPEN entry are asked, and never more than `CONFIRM_CONCURRENCY` at a
  * time, so opening an entry costs a handful of reads, not one per file of every loaded day. Pure.
  */
-import type { ArtifactCheck } from './activity-model.js'
+import type { ArtifactCheck } from './artifact-files.js'
 
 /** The most per-id reads in flight at once. */
 export const CONFIRM_CONCURRENCY = 4

@@ -27,7 +27,10 @@ describe('parseLaunch — History pre-filtered to a rule (planning#1198)', () =>
     })
   })
   it('a blank rule is no filter', () => {
-    expect(parseLaunch({ section: 'history', rule: ' ' }, user)).toEqual({ ...NO_LAUNCH, section: 'history' })
+    expect(parseLaunch({ section: 'history', rule: ' ' }, user)).toEqual({
+      ...NO_LAUNCH,
+      section: 'history',
+    })
   })
   it('a rule without section=history still opens its editor', () => {
     expect(parseLaunch({ rule: 'r1' }, user)).toMatchObject({ section: 'rules', historyRule: null })
@@ -52,7 +55,9 @@ describe('parseLaunch', () => {
   it('hides Alarm from a non-admin and the phone page from an old viewer', () => {
     expect(parseLaunch({ settingsPage: 'alarm' }, user)).toEqual(NO_LAUNCH)
     expect(parseLaunch({ settingsPage: 'alarm' }, admin).settingsPage).toBe('alarm')
-    expect(parseLaunch({ settingsPage: 'phone' }, { role: 'user', phone: false })).toEqual(NO_LAUNCH)
+    expect(parseLaunch({ settingsPage: 'phone' }, { role: 'user', phone: false })).toEqual(
+      NO_LAUNCH,
+    )
   })
   it('opens a rule in its family, defaulting to an event rule', () => {
     expect(parseLaunch({ rule: 'r1' }, user)).toMatchObject({
@@ -133,17 +138,48 @@ describe('launchForSettingsPage', () => {
       rule: null,
       ruleHistory: null,
       historyRule: null,
+      delivery: null,
     })
   })
 
   it('is a place of its own, so the section the person left the app on cannot override it', () => {
     expect(launchStateKey(launchForSettingsPage('alarm'))).not.toBe(launchStateKey(NO_LAUNCH))
-    expect(launchStateKey(launchForSettingsPage('alarm'))).not.toBe(launchStateKey(launchForSettingsPage('phone')))
+    expect(launchStateKey(launchForSettingsPage('alarm'))).not.toBe(
+      launchStateKey(launchForSettingsPage('phone')),
+    )
   })
 
   it('round-trips through the query parser an admin gets', () => {
     expect(parseLaunch({ settingsPage: 'alarm' }, { role: 'admin', phone: true })).toEqual(
       launchForSettingsPage('alarm'),
     )
+  })
+})
+
+describe('parseLaunch — a delivery open target (planning#1426, #1441)', () => {
+  it('target=delivery:<ref> opens the History at that entry', () => {
+    expect(parseLaunch({ target: 'delivery:dlv_abc' }, user)).toEqual({
+      ...NO_LAUNCH,
+      section: 'history',
+      delivery: 'dlv_abc',
+    })
+  })
+
+  it('ignores a target that is not a delivery, and a delivery with no reference', () => {
+    expect(parseLaunch({ target: 'camera:4' }, user)).toEqual(NO_LAUNCH)
+    expect(parseLaunch({ target: 'delivery:' }, user)).toEqual(NO_LAUNCH)
+  })
+
+  it('is a place of its own, so the section the person left the app on cannot override it', () => {
+    const a = parseLaunch({ target: 'delivery:dlv_a' }, user)
+    expect(launchStateKey(a)).not.toBe(launchStateKey(NO_LAUNCH))
+    expect(launchStateKey(a)).not.toBe(
+      launchStateKey(parseLaunch({ target: 'delivery:dlv_b' }, user)),
+    )
+  })
+
+  it('keeps the all-deliveries page for an admin', () => {
+    expect(parseLaunch({ settingsPage: 'deliveries' }, user).settingsPage).toBeNull()
+    expect(parseLaunch({ settingsPage: 'deliveries' }, admin).settingsPage).toBe('deliveries')
   })
 })

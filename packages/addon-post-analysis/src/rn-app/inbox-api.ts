@@ -1,0 +1,239 @@
+/**
+ * inbox-api — the History tab's reads and writes against `notificationOwnHistory` (planning#1426). One hook
+ * keeps the list (cursor paging, hub-side filters), one the unread counts, one the writes: marking and deleting
+ * are optimistic and roll back with a message when the hub refuses. A watch / push-extension credential is
+ * view-only on this cap, so a write here is the phone session's.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCapClient, useNotice, type KitCapClient } from '@dominevo/viewer-kit'
+import {
+  INITIAL_PAGING,
+  buildInboxQuery,
+  inboxQueryKey,
+  inboxView,
+  mustKeepLoading,
+  pagingFailed,
+  pagingLoaded,
+  removeEntries,
+  restoreEntries,
+  setRead,
+  unreadAfter,
+  type EntryLookup,
+  type InboxFilters,
+  type InboxPaging,
+  type InboxUnread,
+  type InboxView,
+} from './inbox-model.js'
+import {
+  InboxDeleteResultSchema,
+  InboxEntryAnswerSchema,
+  InboxMarkResultSchema,
+  InboxPageSchema,
+  InboxUnreadSchema,
+  type InboxEntry,
+} from './inbox-schemas.js'
+import { errorText } from './nc-model.js'
+import { useNcT } from './use-nc-t.js'
+
+const CAP = 'notificationOwnHistory'
+
+export interface InboxList {
+  readonly paging: InboxPaging
+  readonly setPaging: (next: (prev: InboxPaging) => InboxPaging) => void
+  readonly view: InboxView
+  readonly loadMore: () => void
+  readonly reload: () => void
+}
+
+/** The person's inbox for these filters; a filter change starts a new list (a cursor never crosses filters). */
+export function useInboxList(filters: InboxFilters): InboxList {
+  const client = useCapClient()
+  const [paging, setPaging] = useState<InboxPaging>(INITIAL_PAGING)
+  const key = inboxQueryKey(filters)
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
+  const ticket = useRef(0)
+  /** The clock the cursor was issued under: later pages reuse it so a "today" bound does not drift. */
+  const issuedAt = useRef(Date.now())
+  const [nonce, setNonce] = useState(0)
+
+  useEffect(() => {
+    const mine = ++ticket.current
+    issuedAt.current = Date.now()
+    setPaging(() => INITIAL_PAGING)
+    readPage(client, buildInboxQuery(filtersRef.current, null, issuedAt.current)).then(
+      (page) => {
+        if (ticket.current === mine) setPaging((prev) => pagingLoaded(prev, page, 'replace'))
+      },
+      () => {
+        if (ticket.current === mine) setPaging((prev) => pagingFailed(prev, 'first'))
+      },
+    )
+    return () => {
+      ticket.current++
+    }
+  }, [client, key, nonce, setPaging])
+
+  const cursor = paging.nextCursor
+  const moreState = paging.more
+  const loadMore = useCallback((): void => {
+    if (cursor === null || moreState === 'loading') return
+    const mine = ticket.current
+    setPaging((prev) => ({ ...prev, more: 'loading' }))
+    readPage(client, buildInboxQuery(filtersRef.current, cursor, issuedAt.current)).then(
+      (page) => {
+        if (ticket.current === mine) setPaging((prev) => pagingLoaded(prev, page, 'append'))
+      },
+      () => {
+        if (ticket.current === mine) setPaging((prev) => pagingFailed(prev, 'more'))
+      },
+    )
+  }, [client, cursor, moreState, setPaging])
+
+  // An empty page that still has a cursor is not "no results": keep asking until it answers something or runs out.
+  useEffect(() => {
+    if (mustKeepLoading(paging)) loadMore()
+  }, [paging, loadMore])
+
+  const reload = useCallback((): void => setNonce((n) => n + 1), [])
+  return { paging, setPaging, view: inboxView(paging), loadMore, reload }
+}
+
+async function readPage(
+  client: KitCapClient,
+  input: object,
+): Promise<{
+  readonly entries: readonly InboxEntry[]
+  readonly nextCursor?: string
+}> {
+  const page = InboxPageSchema.parse(await client.query(CAP, 'getOwnHistory', input))
+  // No `ifChangedSince` is ever sent, so the hub cannot answer `unchanged`; if it does, that is an error, not an empty list.
+  if (page.unchanged) throw new Error('unexpected unchanged answer')
+  return page
+}
+
+export interface InboxUnreadRead {
+  readonly unread: InboxUnread
+  readonly set: (next: (prev: InboxUnread) => InboxUnread) => void
+  readonly reload: () => void
+}
+
+export function useInboxUnread(): InboxUnreadRead {
+  const client = useCapClient()
+  const [unread, set] = useState<InboxUnread>({ kind: 'loading' })
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    let live = true
+    client.query(CAP, 'getOwnUnread', {}).then(
+      (raw) => {
+        if (!live) return
+        const parsed = InboxUnreadSchema.parse(raw)
+        set({ kind: 'ready', total: parsed.total, groups: parsed.groups })
+      },
+      () => {
+        if (live) set({ kind: 'failed' })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [client, nonce])
+  const reload = useCallback((): void => setNonce((n) => n + 1), [])
+  return { unread, set, reload }
+}
+
+export interface InboxWrites {
+  /** Mark these entries read / unread now; rolls back, with a message, when the hub says no. */
+  readonly mark: (entries: readonly InboxEntry[], read: boolean) => Promise<boolean>
+  /** Remove these entries now; they come back, with a message, when the hub says no. */
+  readonly remove: (entries: readonly InboxEntry[]) => Promise<boolean>
+}
+
+export function useInboxWrites(
+  paging: InboxPaging,
+  setPaging: (next: (prev: InboxPaging) => InboxPaging) => void,
+  setUnread: (next: (prev: InboxUnread) => InboxUnread) => void,
+  order: InboxFilters['order'],
+): InboxWrites {
+  const client = useCapClient()
+  const notice = useNotice()
+  const t = useNcT()
+  const entriesRef = useRef(paging.entries)
+  entriesRef.current = paging.entries
+
+  const mark = useCallback(
+    async (entries: readonly InboxEntry[], read: boolean): Promise<boolean> => {
+      const { changed } = setRead(
+        entriesRef.current,
+        entries.map((e) => e.id),
+        read,
+      )
+      if (changed.length === 0) return true
+      const ids = changed.map((e) => e.id)
+      setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
+      setUnread((prev) => unreadAfter(prev, changed, read ? -1 : 1))
+      try {
+        InboxMarkResultSchema.parse(await client.mutate(CAP, 'markOwnRead', { ids, read }))
+        return true
+      } catch (err) {
+        setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, !read).entries }))
+        setUnread((prev) => unreadAfter(prev, changed, read ? 1 : -1))
+        notice({ title: t('app.inbox.markFailed'), message: errorText(err) })
+        return false
+      }
+    },
+    [client, notice, setPaging, setUnread, t],
+  )
+
+  const remove = useCallback(
+    async (entries: readonly InboxEntry[]): Promise<boolean> => {
+      const ids = entries.map((e) => e.id)
+      const { removed } = removeEntries(entriesRef.current, ids)
+      setPaging((prev) => ({ ...prev, entries: removeEntries(prev.entries, ids).entries }))
+      const wasUnread = removed.filter((e) => e.read !== true)
+      setUnread((prev) => unreadAfter(prev, wasUnread, -1))
+      try {
+        InboxDeleteResultSchema.parse(await client.mutate(CAP, 'deleteOwn', { ids }))
+        return true
+      } catch (err) {
+        setPaging((prev) => ({ ...prev, entries: restoreEntries(prev.entries, removed, order) }))
+        setUnread((prev) => unreadAfter(prev, wasUnread, 1))
+        notice({ title: t('app.inbox.deleteFailed'), message: errorText(err) })
+        return false
+      }
+    },
+    [client, notice, order, setPaging, setUnread, t],
+  )
+
+  return useMemo(() => ({ mark, remove }), [mark, remove])
+}
+
+/** One entry by its `dlv_` reference (a push or an open target): absent, deleted and not theirs all read `missing`. */
+export function useInboxEntryByRef(ref: string | null): {
+  readonly lookup: EntryLookup
+  readonly retry: () => void
+} {
+  const client = useCapClient()
+  const [lookup, setLookup] = useState<EntryLookup>({ kind: 'loading' })
+  const [nonce, setNonce] = useState(0)
+  useEffect(() => {
+    if (ref === null) return
+    let live = true
+    setLookup({ kind: 'loading' })
+    client.query(CAP, 'getOwnEntry', { ref }).then(
+      (raw) => {
+        if (!live) return
+        const { entry } = InboxEntryAnswerSchema.parse(raw)
+        setLookup(entry === null ? { kind: 'missing' } : { kind: 'found', entry })
+      },
+      (err: unknown) => {
+        if (live) setLookup({ kind: 'failed', message: errorText(err) })
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [client, ref, nonce])
+  const retry = useCallback((): void => setNonce((n) => n + 1), [])
+  return { lookup, retry }
+}

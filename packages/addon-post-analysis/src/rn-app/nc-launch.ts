@@ -3,6 +3,7 @@
  * page, a rule, or a rule's delivery history. Pure: it turns the raw query into a validated place and drops
  * what this person or this viewer cannot show (the Alarm page is admin only, "This phone" needs API 10).
  */
+import { parseDeliveryTarget } from './inbox-model.js'
 import { NC_SECTIONS, type NcRole, type NcSectionId, type NcSettingsPageId } from './nc-model.js'
 
 export type NcRuleFamilyId = 'event' | 'timelapse' | 'summary'
@@ -16,6 +17,8 @@ export interface NcLaunch {
   readonly ruleHistory: string | null
   /** A rule whose notifications the History / Activity section opens filtered to (`section=history&rule=<id>`). */
   readonly historyRule: string | null
+  /** The `dlv_` reference of a delivery to open (`target=delivery:<ref>`, planning#1441). */
+  readonly delivery: string | null
 }
 
 export const NO_LAUNCH: NcLaunch = {
@@ -24,11 +27,12 @@ export const NO_LAUNCH: NcLaunch = {
   rule: null,
   ruleHistory: null,
   historyRule: null,
+  delivery: null,
 }
 
 /** Every section the app has: a new `NC_SECTIONS` row is a launch target with no edit here. */
 const SECTIONS: readonly NcSectionId[] = NC_SECTIONS.map((s) => s.id)
-const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm']
+const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm', 'deliveries']
 const FAMILIES: readonly NcRuleFamilyId[] = ['event', 'timelapse', 'summary']
 
 function pick<T extends string>(options: readonly T[], value: string | undefined): T | null {
@@ -53,7 +57,7 @@ export function parseLaunch(
   const historyId = ctx.role === 'admin' ? filled(params['ruleHistory']) : null
   const rawPage = pick(PAGES, params['settingsPage'])
   const page =
-    rawPage === 'alarm' && ctx.role !== 'admin'
+    (rawPage === 'alarm' || rawPage === 'deliveries') && ctx.role !== 'admin'
       ? null
       : rawPage === 'phone' && !ctx.phone
         ? null
@@ -62,11 +66,15 @@ export function parseLaunch(
   // `section=history&rule=<id>` is the History filtered to that rule; a `rule` alone is its editor.
   const historyRule = section === 'history' && page === null && historyId === null ? ruleId : null
   const rule =
-    ruleId === null || historyRule !== null ? null : { family: pick(FAMILIES, params['ruleFamily']) ?? 'event', ruleId }
+    ruleId === null || historyRule !== null
+      ? null
+      : { family: pick(FAMILIES, params['ruleFamily']) ?? 'event', ruleId }
+  const delivery = parseDeliveryTarget(params['target'])
   // A named place implies its section.
-  if (page !== null) section = 'settings'
+  if (delivery !== null && page === null && rule === null && historyId === null) section = 'history'
+  else if (page !== null) section = 'settings'
   else if (rule !== null || historyId !== null) section = 'rules'
-  return { section, settingsPage: page, rule, ruleHistory: historyId, historyRule }
+  return { section, settingsPage: page, rule, ruleHistory: historyId, historyRule, delivery }
 }
 
 /** True when the query names nothing the app can open. */
@@ -76,7 +84,8 @@ export function isEmptyLaunch(launch: NcLaunch): boolean {
     launch.settingsPage === null &&
     launch.rule === null &&
     launch.ruleHistory === null &&
-    launch.historyRule === null
+    launch.historyRule === null &&
+    launch.delivery === null
   )
 }
 
@@ -87,7 +96,7 @@ export function isEmptyLaunch(launch: NcLaunch): boolean {
 export function launchStateKey(launch: NcLaunch): string {
   return isEmptyLaunch(launch)
     ? 'notifications'
-    : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}:${launch.historyRule ?? ''}`
+    : `notifications:${launch.section ?? ''}:${launch.settingsPage ?? ''}:${launch.rule?.ruleId ?? ''}:${launch.ruleHistory ?? ''}:${launch.historyRule ?? ''}:${launch.delivery ?? ''}`
 }
 
 /**

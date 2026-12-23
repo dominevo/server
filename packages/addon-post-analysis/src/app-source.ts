@@ -8,7 +8,7 @@ import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.j
 
 export const NOTIFICATIONS_APP_ID = 'notifications'
 /** The host API the plugin bundle is built against (`hostApi` of its `index.tsx`). */
-const PLUGIN_HOST_API = 19
+const PLUGIN_HOST_API = 24
 
 /**
  * The Notifications app. `version` is the build's cache key (`readPluginVersion`); a checkout whose
@@ -31,6 +31,8 @@ export function buildNotificationsApps(version: string | null): readonly AppDecl
       },
       reach: { kind: 'hub' },
       adminOnly: false,
+      /** `delivery:<dlv_ref>`: a push or a link opens that entry of the person's own history (planning#1441). */
+      acceptsTargets: ['delivery'],
       nav: [],
       takesSharedSearch: false,
       settings: null,

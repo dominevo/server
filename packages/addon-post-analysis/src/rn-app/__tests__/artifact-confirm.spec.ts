@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { confirmBounded, CONFIRM_CONCURRENCY } from '../artifact-confirm.js'
-import type { ArtifactCheck } from '../activity-model.js'
+import type { ArtifactCheck } from '../artifact-files.js'
 
 const ABSENT: ArtifactCheck = { state: 'absent' }
 

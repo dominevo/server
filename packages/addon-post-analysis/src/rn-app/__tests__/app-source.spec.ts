@@ -17,19 +17,25 @@ describe('the Notifications app declaration', () => {
     expect(app?.entry.kind).toBe('rn-plugin')
   })
 
-  it('declares host API 4, so an older viewer shows "update the app"', () => {
+  it('accepts the delivery open target', () => {
     const [app] = buildNotificationsApps('1.0.0+abc')
-    expect(app?.entry.kind === 'rn-plugin' ? app.entry.hostApi : null).toBe(19)
+    expect(app?.acceptsTargets).toEqual(['delivery'])
+  })
+
+  it('declares host API 24 (the filter chips, the action sheet and the error state), so an older viewer shows "update the app"', () => {
+    const [app] = buildNotificationsApps('1.0.0+abc')
+    expect(app?.entry.kind === 'rn-plugin' ? app.entry.hostApi : null).toBe(24)
   })
 })
 
 describe('the Notifications sections', () => {
-  it('are History, Rules, Settings, in that order, each with a bar icon', () => {
+  it('are History, Groups, Rules, Settings, in that order, each with a bar icon', () => {
     const sections = sectionsFor('user')
-    expect(sections.map((s) => s.id)).toEqual(['history', 'rules', 'settings'])
+    expect(sections.map((s) => s.id)).toEqual(['history', 'groups', 'rules', 'settings'])
     expect(sections.every((s) => s.icon.length > 0)).toBe(true)
     expect(sections.map((s) => translatorFor('en')(s.labelKey))).toEqual([
       'History',
+      'Groups',
       'Rules',
       'Settings',
     ])

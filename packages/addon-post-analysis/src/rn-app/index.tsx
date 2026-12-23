@@ -4,6 +4,6 @@
  */
 import { NcPluginApp } from './NcPluginApp.js'
 
-/** 19: the notification detail shows its files in the kit's `MediaGallery` (planning#1289). */
-export const hostApi = 19
+/** 24: the inbox and the groups use the kit's `FilterChip`, `ActionSheet`, `ErrorState`, `SheetIconButton`, `SegmentedControl`, `TextField` and `SwatchGrid` (planning#1426); an older viewer does not load this bundle. */
+export const hostApi = 24
 export default NcPluginApp

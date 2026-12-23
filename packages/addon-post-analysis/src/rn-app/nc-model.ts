@@ -31,7 +31,7 @@ export function roleOf(me: NcMe): NcRole {
 
 // ── Sections: the slots the admin part of planning#927 step 2 fills ─────────
 
-export type NcSectionId = 'history' | 'rules' | 'settings'
+export type NcSectionId = 'history' | 'groups' | 'rules' | 'settings'
 
 export interface NcSection {
   readonly id: NcSectionId
@@ -43,9 +43,10 @@ export interface NcSection {
   readonly minRole: NcRole
 }
 
-/** History · Rules · Settings. A Buckets section goes after History later (planning#1246). */
+/** History · Groups · Rules · Settings (planning#1426). */
 export const NC_SECTIONS: readonly NcSection[] = [
   { id: 'history', labelKey: 'app.sections.history', icon: 'scroll-text', minRole: 'user' },
+  { id: 'groups', labelKey: 'app.sections.groups', icon: 'users', minRole: 'user' },
   { id: 'rules', labelKey: 'app.sections.rules', icon: 'bell', minRole: 'user' },
   { id: 'settings', labelKey: 'app.sections.settings', icon: 'settings', minRole: 'user' },
 ]
@@ -65,7 +66,7 @@ export function sectionsFor(role: NcRole): readonly NcSection[] {
 
 // ── Settings: the drill-in pages of the Settings section ─────────────────────
 
-export type NcSettingsPageId = 'phone' | 'targets' | 'snooze' | 'alarm'
+export type NcSettingsPageId = 'phone' | 'targets' | 'snooze' | 'alarm' | 'deliveries'
 
 export interface NcSettingsPage {
   readonly id: NcSettingsPageId
@@ -102,6 +103,13 @@ export const NC_SETTINGS_PAGES: readonly NcSettingsPage[] = [
     id: 'alarm',
     labelKey: 'app.settings.alarm',
     icon: 'siren',
+    minRole: 'admin',
+    needsPhone: false,
+  },
+  {
+    id: 'deliveries',
+    labelKey: 'app.settings.deliveries',
+    icon: 'scroll-text',
     minRole: 'admin',
     needsPhone: false,
   },

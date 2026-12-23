@@ -1,6 +1,6 @@
 /**
  * NcPluginApp — the root of the Notifications app. It asks the hub who is signed in, derives the role,
- * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History (the Activity timeline on a host that has one), Rules and Settings. It opens on History, or where the launch
+ * and offers the sections that role sees (`sectionsFor`) through the kit's `AppSections`: History (the person's inbox), Groups, Rules and Settings. It opens on History, or where the launch
  * parameters point (`useNcLaunch`). Each section draws its own `ScreenToolbar` (`SectionRoot`). An admin part
  * slots in as further `NC_SECTIONS` / `NC_SETTINGS_PAGES` rows with `minRole: 'admin'`.
  */
@@ -10,13 +10,14 @@ import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/view
 import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
 import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
-import { ActivityTab } from './ActivityTab.js'
+import { GroupsTab } from './GroupsTab.js'
+import { InboxTab } from './InboxTab.js'
 import { HistoryTab } from './HistoryTab.js'
 import { AlarmSettingsPage } from './AlarmSettingsPage.js'
 import { PhonePage } from './PhonePage.js'
 import { RulesTab } from './RulesTab.js'
 import { SettingsTab } from './SettingsTab.js'
-import { supportsActivity, supportsPhone } from './nc-kit-gate.js'
+import { supportsPhone } from './nc-kit-gate.js'
 import { launchForSettingsPage, launchStateKey, type NcLaunch } from './nc-launch.js'
 import { NcJumpContext } from './nc-jump.js'
 import type { NcSettingsPageId } from './nc-model.js'
@@ -27,8 +28,6 @@ import { useNcT } from './use-nc-t.js'
 
 /** Fixed for the life of the bundle: a viewer does not gain exports while running. */
 const HAS_PHONE = supportsPhone(kit)
-/** The Activity timeline needs the host's timeline core and media hand-over; an older host keeps the History list. */
-const HAS_ACTIVITY = supportsActivity(kit)
 
 export function NcPluginApp(): React.JSX.Element {
   const t = useNcT()
@@ -44,6 +43,14 @@ export function NcPluginApp(): React.JSX.Element {
     (page: NcSettingsPageId): void => setJumped(launchForSettingsPage(page)),
     [],
   )
+
+  // The group page's "history" link: the History tab opens filtered by that group.
+  const [groupHistory, setGroupHistory] = useState<string | null>(null)
+  const [groupJump, setGroupJump] = useState(0)
+  const openGroupHistory = useCallback((groupId: string): void => {
+    setGroupHistory(groupId)
+    setGroupJump((n) => n + 1)
+  }, [])
 
   const reloadMe = me.reload
   const reloadCameras = cameras.reload
@@ -80,20 +87,15 @@ export function NcPluginApp(): React.JSX.Element {
   const render = (id: NcSectionId): React.ReactElement => {
     switch (id) {
       case 'history':
-        return HAS_ACTIVITY ? (
-          <ActivityTab
-            notifiers={notifiers}
-            cameras={cameras}
-            isAdmin={roleOf(meData) === 'admin'}
-            initialRuleId={launch.historyRule}
-          />
-        ) : (
-          <HistoryTab
-            notifiers={notifiers}
-            cameras={cameras}
-            isAdmin={roleOf(meData) === 'admin'}
+        return (
+          <InboxTab
+            cameras={cameras.data}
+            initialRef={launch.delivery}
+            initialGroupId={groupHistory}
           />
         )
+      case 'groups':
+        return <GroupsTab userId={meData.id} onOpenHistory={openGroupHistory} />
       case 'rules':
         return (
           <RulesTab
@@ -113,8 +115,20 @@ export function NcPluginApp(): React.JSX.Element {
             phone={HAS_PHONE}
             initialPage={launch.settingsPage}
             extraPage={(id) => {
-              if (id === 'phone') return <PhonePage cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
+              if (id === 'phone')
+                return <PhonePage cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
               if (id === 'alarm') return <AlarmSettingsPage />
+              if (id === 'deliveries') {
+                return (
+                  <HistoryTab
+                    notifiers={notifiers}
+                    cameras={cameras}
+                    isAdmin={roleOf(meData) === 'admin'}
+                    title={t('app.settings.deliveries')}
+                    initialScope="everyone"
+                  />
+                )
+              }
               return null
             }}
           />
@@ -123,7 +137,7 @@ export function NcPluginApp(): React.JSX.Element {
   }
   const sections: readonly KitAppSection[] = sectionsFor(roleOf(meData)).map((s) => ({
     id: kitSectionId(s.id),
-    label: s.id === 'history' && HAS_ACTIVITY ? t('app.sections.activity') : t(s.labelKey),
+    label: t(s.labelKey),
     icon: s.icon,
     render: () => render(s.id),
   }))
@@ -133,8 +147,8 @@ export function NcPluginApp(): React.JSX.Element {
       <NcJumpContext.Provider value={jump}>
         <AppSections
           sections={sections}
-          initial={kitSectionId(launch.section ?? 'history')}
-          stateKey={launchStateKey(launch)}
+          initial={kitSectionId(groupJump > 0 ? 'history' : (launch.section ?? 'history'))}
+          stateKey={`${launchStateKey(launch)}|g${groupJump}`}
         />
       </NcJumpContext.Provider>
     </NcRefreshContext.Provider>

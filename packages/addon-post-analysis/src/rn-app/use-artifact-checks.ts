@@ -11,7 +11,7 @@ import {
   confirmArtifact,
   NcActivityArtifactAnswerSchema,
   type ArtifactChecks,
-} from './activity-model.js'
+} from './artifact-files.js'
 import { confirmBounded } from './artifact-confirm.js'
 
 export interface ArtifactCheckState {

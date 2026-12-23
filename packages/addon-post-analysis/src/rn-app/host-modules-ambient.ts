@@ -234,6 +234,11 @@ declare module 'react-native' {
     ) => { readonly length: number; readonly offset: number; readonly index: number }
     readonly initialNumToRender?: number
     readonly maxToRenderPerBatch?: number
+    /** The end of the list came into view (RN's `onEndReached`): the inbox loads its next page. */
+    readonly onEndReached?: () => void
+    readonly onEndReachedThreshold?: number
+    /** An element drawn under the last row. */
+    readonly ListFooterComponent?: ReactNode
     readonly windowSize?: number
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly keyboardDismissMode?: 'none' | 'on-drag' | 'interactive'
@@ -278,7 +283,10 @@ declare module 'react-native' {
   export const Platform: { readonly OS: string }
   /** The share sheet: a text message (the web build answers through `navigator.share`, and rejects without it). */
   export const Share: {
-    readonly share: (content: { readonly message: string; readonly title?: string }) => Promise<unknown>
+    readonly share: (content: {
+      readonly message: string
+      readonly title?: string
+    }) => Promise<unknown>
   }
   export const AppState: {
     readonly addEventListener: (

@@ -59,7 +59,7 @@ import type { Translate } from './i18n/index.js'
 import { useNcT } from './use-nc-t.js'
 import { useNow } from './use-now.js'
 
-type HistoryScope = 'mine' | 'everyone'
+export type HistoryScope = 'mine' | 'everyone'
 
 const TICK_MS = 60_000
 const NO_INPUT = {}
@@ -68,14 +68,20 @@ export function HistoryTab({
   notifiers,
   cameras,
   isAdmin,
+  title,
+  initialScope = 'mine',
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
   readonly cameras: NcData<readonly NcCamera[]>
   /** A confirmed administrator also gets the Mine / Everyone scope. */
   readonly isAdmin: boolean
+  /** The screen's title; the History tab's own when absent. */
+  readonly title?: string
+  /** The admin's activity page opens on everyone's deliveries. */
+  readonly initialScope?: HistoryScope
 }): React.JSX.Element {
   const t = useNcT()
-  const [scope, setScope] = useState<HistoryScope>('mine')
+  const [scope, setScope] = useState<HistoryScope>(initialScope)
   const everyone = isAdmin && scope === 'everyone'
   const language = useKitLanguage().resolved
   const client = useCapClient()
@@ -210,7 +216,7 @@ export function HistoryTab({
   const reload = (): void => void load(undefined, selection)
 
   return (
-    <SectionRoot title={t('app.sections.history')} scroll={false}>
+    <SectionRoot title={title ?? t('app.sections.history')} scroll={false}>
       <View style={styles.fill}>
         {isAdmin ? (
           <SegmentedTabs<HistoryScope>
