@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (280)
+## Enforced by CI checks (279)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -148,7 +148,6 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-nc-simulate-mirror.ts` | NC simulate-payload mirror guard — what the admin UI SENDS is what the server ACCEPTS. |
 | `scripts/check-nc-system-filter-scope.ts` | System-event filter-scope guard — the ENGINE narrows exactly what the EDITOR says it narrows. |
 | `scripts/check-nc-text-catalog.ts` | Notification-Center text-catalog guard — the shipped locales must agree. |
-| `scripts/check-no-addon-dir-swap-outside.ts` | An installed addon folder is replaced only through `swapAddonDir` (`packages/system/src/kernel/addon-dir-swap.ts`, D1219, planning#1449). |
 | `scripts/check-no-addon-level-settings.ts` | No addon-level settings (planning#440 step 8 / M5, D986). |
 | `scripts/check-no-adhoc-number-format.ts` | One number rule for the UI: a reading or measurement is formatted by `formatNumeric` (`@dominevo/ui-library`, `lib/format-numeric.ts`): the operator's precision wins, with none at most two decimals, trailing zeros trimmed. A hand-written… |
 | `scripts/check-no-array-event-subscribe.ts` | Event-subscribe guard — no ARRAY category filter in a `.subscribe(...)` call. |
@@ -311,7 +310,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (10)
+## Available but not wired into CI (11)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -323,6 +322,7 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
 | `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1111). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
+| `scripts/check-no-addon-dir-swap-outside.ts` | An installed addon folder is replaced only through `swapAddonDir` (`packages/system/src/kernel/addon-dir-swap.ts`, D1219, planning#1449). |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
