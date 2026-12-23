@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI defaults: the online-service switch reads off, with the reason, when the profile no longer goes where the permission was given; nothing is left pending after Discard.
 - AI defaults: the Model for apps line names the address people's text goes to, and a save is refused with a one-line notice when that address changed since the page showed it
 - AI, model for apps: an online model whose address cannot be read says so and its switch cannot be turned on
+- AI for apps: when where the model sends text cannot be determined, the card says so instead of blaming the address
 
 ## [0.1.163] - 2026-12-23
 

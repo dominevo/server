@@ -189,10 +189,13 @@ const TEXT_ON = "On: people's text leaves your home and goes to https://llm.exam
 const TEXT_OFF_UNNAMED =
   "Off: apps are not served. Turn it on and people's text leaves your home for an online service."
 const TEXT_ON_UNNAMED = "On: people's text leaves your home and goes to an online service."
-const TEXT_ADDRESS_UNREADABLE =
-  "The model's address cannot be read, so an online service cannot be allowed: correct it in the model's settings."
-/** An online profile whose address the hub cannot read (no scheme, say): nothing to allow. */
-const CLOUD_UNREADABLE: AiAssistVerdict = { ...CLOUD_BLOCKED, destination: null }
+const TEXT_DESTINATION_UNKNOWN =
+  "Where this model sends text cannot be determined, so an online service cannot be allowed: check the model's settings."
+/**
+ * An online profile the hub names no destination for: an address it cannot read, a provider type
+ * it does not know, a node profile with no node. Nothing to allow.
+ */
+const CLOUD_NOWHERE: AiAssistVerdict = { ...CLOUD_BLOCKED, destination: null }
 const TEXT_ADDRESS_CHANGED =
   "The model's address has changed, so nothing was saved: check where the text goes and save again."
 
@@ -272,12 +275,12 @@ describe('Model for apps — what is shown', () => {
   })
 
   it('an online profile whose address the hub cannot read: the switch cannot be turned on, and one line says why', async () => {
-    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_UNREADABLE)))
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_NOWHERE)))
     renderCard()
     const toggle = await screen.findByRole('switch', { name: SWITCH })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     expect(toggle).toBeDisabled()
-    const line = screen.getByText(TEXT_ADDRESS_UNREADABLE)
+    const line = screen.getByText(TEXT_DESTINATION_UNKNOWN)
     expect(line.tagName).toBe('P')
     expect(isBelow(toggle, line)).toBe(true)
     // Not "an online service" with a switch that would be refused, and never "has changed".
@@ -457,12 +460,12 @@ describe('Model for apps — saving', () => {
   it('a refused save whose new read shows an unreadable address says that, never that it changed', async () => {
     mockGetPolicy
       .mockImplementationOnce(() => Promise.resolve(view('p-cloud', CLOUD_BLOCKED)))
-      .mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_UNREADABLE)))
+      .mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_NOWHERE)))
     mockSetPolicy.mockImplementation(() => Promise.resolve(DESTINATION_CHANGED))
     renderCard()
     fireEvent.click(await screen.findByRole('switch', { name: SWITCH }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(TEXT_ADDRESS_UNREADABLE)).toBeTruthy()
+    expect(await screen.findByText(TEXT_DESTINATION_UNKNOWN)).toBeTruthy()
     expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
     expect(screen.getByRole('switch', { name: SWITCH })).toBeDisabled()
   })
@@ -557,8 +560,8 @@ describe('nextAppsPolicy', () => {
   })
 
   it('never turns the switch on for an online profile with no destination, and still turns it off', () => {
-    expect(nextAppsPolicy(view('p-cloud', CLOUD_UNREADABLE), { allowCloud: true })).toBeNull()
-    const off = nextAppsPolicy(view('p-cloud', CLOUD_UNREADABLE, true), { allowCloud: false })
+    expect(nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE), { allowCloud: true })).toBeNull()
+    const off = nextAppsPolicy(view('p-cloud', CLOUD_NOWHERE, true), { allowCloud: false })
     expect(off).toMatchObject({ allowCloud: false, cloudDestination: null })
   })
 

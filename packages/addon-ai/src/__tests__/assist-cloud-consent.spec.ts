@@ -164,8 +164,8 @@ describe('the permission for an online service is bound to its destination', () 
     expect(row).not.toContain('KEYSECRET')
     expect(row).not.toContain('QUERYSECRET')
     expect(JSON.stringify(w.logs)).not.toContain('llm.example.com')
-    // The same address with another query is the same destination.
-    await w.putProfile({ ...secret, baseUrl: 'https://llm.example.com/v1/?key=OTHER' })
+    // Another key is not another destination.
+    await w.putProfile({ ...secret, apiKey: 'OTHERKEYSECRET' })
     expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
   })
 
@@ -462,6 +462,35 @@ describe('the save is compared by a fingerprint of everything the permission is 
     expect(verdict.destination?.address).toBe('https://llm.example.com/v1')
   })
 
+  it('covers the base URL as it is dialed: another query or another user in it is another destination, under the same shown address', async () => {
+    const routed = { id: 'p', baseUrl: 'https://gw.example.com/v1?upstream=UPSTREAM-A' }
+    const w = await makeAssistWorld({ profile: routed })
+    const shownBefore = (await w.provider.getPolicy({})).verdict.destination
+    expect(shownBefore?.address).toBe('https://gw.example.com/v1')
+    await allow(w)
+    expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
+    // The gateway is told another upstream by the query: what people are shown does not move.
+    await w.putProfile({ ...routed, baseUrl: 'https://gw.example.com/v1?upstream=UPSTREAM-B' })
+    const shownAfter = (await w.provider.getPolicy({})).verdict.destination
+    expect(shownAfter?.address).toBe('https://gw.example.com/v1')
+    expect(shownAfter?.fingerprint).not.toBe(shownBefore?.fingerprint)
+    await expectNotInForce(w)
+    // A save drawn before the change is refused; one drawn after it allows the new upstream.
+    const { policy } = await w.provider.getPolicy({})
+    expect(
+      await w.provider.setPolicy({ ...policy, allowCloud: true, cloudDestination: shownBefore }),
+    ).toEqual(DESTINATION_CHANGED)
+    expect(await allow(w)).toEqual(SAVED)
+    await w.putProfile({
+      ...routed,
+      baseUrl: 'https://tenant-b@gw.example.com/v1?upstream=UPSTREAM-B',
+    })
+    await expectNotInForce(w)
+    // Neither the query nor the user is stored with the policy, shown or logged.
+    const said = JSON.stringify([await storedRow(w), await w.provider.getPolicy({}), w.logs])
+    expect(said).not.toMatch(/UPSTREAM|tenant-b/)
+  })
+
   it('is the same on every read and after a restart, and another one per profile, address and header', async () => {
     const w = await makeAssistWorld({ profile: ROUTED })
     const first = await fingerprintOf(w)
@@ -501,6 +530,45 @@ describe('the save is compared by a fingerprint of everything the permission is 
     const said = JSON.stringify([await w.provider.getPolicy({}), w.logs])
     expect(said).not.toContain(row.fingerprintSalt)
     expect(JSON.stringify(w.logs)).not.toContain(fingerprint)
+  })
+})
+
+describe('a stored permission the hub cannot read is no permission', () => {
+  // What a row written before fingerprints holds.
+  const OLDER = {
+    profileId: 'p',
+    providerType: 'openai-compatible',
+    address: 'https://llm.example.com/v1',
+    headersDigest: null,
+  }
+
+  async function withOlderRow(): Promise<AssistWorld> {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE, policy: { maxBatch: 7 } })
+    const { policy } = await w.provider.getPolicy({})
+    w.world.seed('assist-policy', {
+      id: 'policy',
+      data: { ...policy, allowCloud: true, cloudConsent: OLDER },
+    })
+    return w
+  }
+
+  it('reads as not allowed, with everything else of the policy, and says so in the log', async () => {
+    const w = await withOlderRow()
+    await expectNotInForce(w)
+    expect((await w.provider.getPolicy({})).policy.maxBatch).toBe(7)
+    const warned = w.logs.filter((entry) => JSON.stringify(entry).includes('not readable'))
+    expect(warned.length).toBeGreaterThan(0)
+    expect(JSON.stringify(w.logs)).not.toContain('llm.example.com')
+  })
+
+  it('does not block the save that replaces it', async () => {
+    const w = await withOlderRow()
+    expect(await allow(w)).toEqual(SAVED)
+    expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
+    expect(await storedRow(w)).toMatchObject({
+      maxBatch: 7,
+      cloudConsent: { fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) },
+    })
   })
 })
 

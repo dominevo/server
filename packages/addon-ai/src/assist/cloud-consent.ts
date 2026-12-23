@@ -13,11 +13,12 @@
  * old address asks again. Until the second reading it is only not in force.
  *
  * A destination is compared by its FINGERPRINT (`fingerprintOf`, the one place it is computed):
- * a keyed digest over the profile, the provider type, the address and the extra headers (a
- * gateway may choose its upstream by one). The key is a random salt this hub keeps in the policy
- * row and never sends, so nobody who is shown a fingerprint can test a guess of a header value
- * against it. The address is kept without credentials, query or fragment, and neither it nor the
- * fingerprint is written to a log.
+ * a keyed digest over the profile, the provider type, the base URL exactly as it is dialed (its
+ * user and query included: a gateway may choose its upstream by either) and the extra headers
+ * (or by one of those). The key is a random salt this hub keeps in the policy row and never
+ * sends, so nobody who is shown a fingerprint can test a guess of a header value against it.
+ * The address SHOWN and stored is without credentials, query or fragment, and neither the dialed
+ * URL, the shown address nor the fingerprint is written to a log.
  */
 import { createHmac, randomBytes } from 'node:crypto'
 import {
@@ -37,8 +38,12 @@ import { reachOfProfile } from './reach.js'
 
 /** The policy as the hub keeps it: what the administrator saved, plus what the switch allowed. */
 export const StoredAssistPolicySchema = AiAssistPolicySchema.extend({
-  /** `null` = no online destination is allowed, whatever `allowCloud` says. */
-  cloudConsent: AiAssistDestinationSchema.nullable().default(null),
+  /**
+   * `null` = no online destination is allowed, whatever `allowCloud` says. A value of another
+   * shape (a row older than fingerprints) is no permission either, and reads as `null`: it must
+   * not make the whole policy unreadable, or no save could ever replace it.
+   */
+  cloudConsent: AiAssistDestinationSchema.nullable().catch(null),
   /** The key of this hub's fingerprints; `null` = none minted yet (a row older than them). */
   fingerprintSalt: z.string().min(1).nullable().default(null),
 })
@@ -75,20 +80,22 @@ function addressOf(baseUrl: string): string | null {
 }
 
 /**
- * Everything a permission is bound to, as one opaque value: the profile, its provider type, the
- * address and the extra headers (whatever order they were written in). Keyed by the hub's salt.
+ * Everything a permission is bound to, as one opaque value: the profile, its provider type, what
+ * is dialed and the extra headers (whatever order they were written in). Keyed by the hub's salt.
+ * `dialed` is the base URL as the operator wrote it, user and query included, which is why it
+ * goes nowhere but into this digest.
  */
 function fingerprintOf(
   salt: string,
   profile: LlmProfile,
   providerType: string,
-  address: string | null,
+  dialed: string | null,
 ): string {
   const headers = Object.entries(extraHeadersOf(httpConnectionOf(profile)) ?? {}).sort(
     ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
   )
   return createHmac('sha256', salt)
-    .update(JSON.stringify([profile.id, providerType, address, headers]))
+    .update(JSON.stringify([profile.id, providerType, dialed, headers]))
     .digest('hex')
 }
 
@@ -96,23 +103,24 @@ function fingerprintOf(
 export function destinationOf(profile: LlmProfile, salt: string): AiAssistDestination | null {
   const spec = providerTypeOf(profile.providerType ?? '')
   if (spec === null || spec.kind !== profile.kind) return null
-  const of = (address: string | null): AiAssistDestination => ({
+  const of = (address: string | null, dialed: string | null): AiAssistDestination => ({
     providerType: spec.type,
     address,
-    fingerprint: fingerprintOf(salt, profile, spec.type, address),
+    fingerprint: fingerprintOf(salt, profile, spec.type, dialed),
   })
   if (spec.wire === 'node') {
     const nodeId = appleNodeIdOf(profile)
-    return nodeId === null ? null : of(`node:${nodeId}`)
+    return nodeId === null ? null : of(`node:${nodeId}`, `node:${nodeId}`)
   }
   const baseUrl = explicitBaseUrl(httpConnectionOf(profile))
   if (baseUrl === null) {
     // No address of its own: only a type with a fixed endpoint goes somewhere known.
     if (!spec.cloud) return null
-    return of(spec.defaultBaseUrl === undefined ? null : addressOf(spec.defaultBaseUrl))
+    const fixed = spec.defaultBaseUrl ?? null
+    return of(fixed === null ? null : addressOf(fixed), fixed)
   }
   const address = addressOf(baseUrl)
-  return address === null ? null : of(address)
+  return address === null ? null : of(address, baseUrl)
 }
 
 /** What an administrator is shown for a profile; `null` = no profile, or nowhere the hub can name. */

@@ -667,7 +667,7 @@ describe('ai-assist generate: a value of a shape', () => {
     expect(JSON.stringify(w.logs)).toContain('ai-assist repair call not sent')
   })
 
-  it('the repair call goes where the profile points now, when that is still allowed', async () => {
+  it('a local profile pointed online mid-run with nobody allowing it: the repair is not sent', async () => {
     let move: () => Promise<unknown> = async () => undefined
     const w = await makeAssistWorld({
       script: async (_request, index) => {
@@ -682,6 +682,73 @@ describe('ai-assist generate: a value of a shape', () => {
       reason: 'hub-not-configured',
     })
     expect(w.calls).toHaveLength(1)
+  })
+
+  it('an online destination allowed mid-run is still not one this person accepted: the repair is not sent', async () => {
+    let move: () => Promise<unknown> = async () => undefined
+    const w = await makeAssistWorld({
+      script: async (_request, index) => {
+        if (index === 0) await move()
+        return okAnswer('{"title":"Hi","score":85}')
+      },
+    })
+    // The administrator points the profile online AND allows it while the first answer travels.
+    move = async () => {
+      await w.putProfile(CLOUD_PROFILE)
+      const { policy, verdict } = await w.provider.getPolicy({})
+      await w.provider.setPolicy({
+        ...policy,
+        allowCloud: true,
+        cloudDestination: verdict.destination,
+      })
+    }
+    expect(await w.provider.generate(gen({ schema: SCHEMA, acceptedReach: 'hub-local' }))).toEqual({
+      status: 'consent-needed',
+      reach: 'hub-cloud',
+    })
+    expect(w.calls).toHaveLength(1)
+    expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
+  })
+
+  it('another profile chosen mid-run does not get the repair of a run it never started', async () => {
+    let move: () => Promise<unknown> = async () => undefined
+    const w = await makeAssistWorld({
+      script: async (_request, index) => {
+        if (index === 0) await move()
+        return okAnswer('{"title":"Hi","score":85}')
+      },
+    })
+    move = async () => {
+      await w.putProfile({ id: 'p2', baseUrl: 'http://other.lan:11434/v1' })
+      const { policy } = await w.provider.getPolicy({})
+      await w.provider.setPolicy({ ...policy, profileId: 'p2', cloudDestination: null })
+    }
+    expect(await w.provider.generate(gen({ schema: SCHEMA }))).toEqual({
+      status: 'unavailable',
+      reason: 'hub-not-configured',
+    })
+    expect(w.calls).toHaveLength(1)
+    // The other profile is served: only this run ended.
+    expect((await w.provider.getPolicy({})).verdict).toMatchObject({
+      reach: 'hub-local',
+      servedToPeople: true,
+    })
+  })
+
+  it('the repair goes to the address the profile has now, never to the one the run started with', async () => {
+    let move: () => Promise<unknown> = async () => undefined
+    const w = await makeAssistWorld({
+      script: async (_request, index) => {
+        if (index === 0) await move()
+        return okAnswer(index === 0 ? '{"title":"Hi","score":85}' : '{"title":"Hi","score":8}')
+      },
+    })
+    move = () => w.putProfile({ ...LOCAL_PROFILE, baseUrl: 'http://moved.lan:11434/v1' })
+    expect(await w.provider.generate(gen({ schema: SCHEMA }))).toMatchObject({ status: 'done' })
+    expect(w.calls).toHaveLength(2)
+    expect(JSON.stringify(w.calls[0]?.profile)).toContain('ollama.lan')
+    expect(JSON.stringify(w.calls[1]?.profile)).toContain('moved.lan')
+    expect(JSON.stringify(w.calls[1]?.profile)).not.toContain('ollama.lan')
   })
 
   it('prose instead of an object is repaired like any other misfit', async () => {

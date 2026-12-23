@@ -63,8 +63,9 @@ hub-only singleton with closed inputs, and the hub serves it under these rules:
    only while the profile still goes there. A profile pointed at another
    address is refused until the switch is turned on again; another model at
    the same address is not a new destination. The extra headers of the profile
-   are part of the destination, since a gateway may choose its upstream by
-   one: profile, provider type, address and headers are compared as one
+   are part of the destination, and so are the query and the user of its base
+   URL, since a gateway may choose its upstream by any of them: profile,
+   provider type, the base URL as dialed and headers are compared as one
    fingerprint, a digest keyed by a salt the hub keeps and never sends, so a
    header value cannot be guessed from it. The yes is given only for what was
    shown: the read names the destination with its fingerprint, the save echoes

@@ -34,10 +34,11 @@ export function onlineSwitchShown(read: AiAssistPolicyView, draft: AppsModelDraf
 }
 
 /**
- * An online profile the hub names no destination for: its address cannot be read (no scheme,
- * say), so there is nothing to allow and the hub would refuse the switch.
+ * An online profile the hub names no destination for: an address it cannot read (no scheme,
+ * say), a provider type it does not know, a node profile with no node. There is nothing to allow
+ * and the hub would refuse the switch.
  */
-export function addressUnreadable(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
+export function destinationUnknown(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
   return onlineSwitchShown(read, draft) && read.verdict.destination === null
 }
 
@@ -60,7 +61,7 @@ function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolea
 
 /** Whether the switch can be moved: one that would turn on with no destination cannot. */
 export function onlineSwitchLocked(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return addressUnreadable(read, draft) && !draftAllowCloud(read, draft)
+  return destinationUnknown(read, draft) && !draftAllowCloud(read, draft)
 }
 
 /**
@@ -144,9 +145,9 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
   const on = draftAllowCloud(read, draft)
   if (read.verdict.destination === null) {
     return {
-      key: 'ai.appsAddressUnreadable',
+      key: 'ai.appsDestinationUnknown',
       fallback:
-        "The model's address cannot be read, so an online service cannot be allowed: correct it in the model's settings.",
+        "Where this model sends text cannot be determined, so an online service cannot be allowed: check the model's settings.",
       tone: 'warning',
     }
   }

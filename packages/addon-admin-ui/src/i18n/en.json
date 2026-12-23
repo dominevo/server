@@ -2453,7 +2453,7 @@
     "appsTextOnlineAt": "On: people's text leaves your home and goes to {{address}}.",
     "appsOnlineNotAllowedAt": "Off: apps are not served. Turn it on and people's text leaves your home for {{address}}.",
     "appsAddressChanged": "The model's address has changed, so nothing was saved: check where the text goes and save again.",
-    "appsAddressUnreadable": "The model's address cannot be read, so an online service cannot be allowed: correct it in the model's settings."
+    "appsDestinationUnknown": "Where this model sends text cannot be determined, so an online service cannot be allowed: check the model's settings."
   },
   "logging": {
     "levels": {

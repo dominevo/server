@@ -86,9 +86,10 @@ For an online profile the sentence sits under the switch and says in both
 positions what ON does, naming the address: the text leaves the home for
 `verdict.destination.address` ("an online service" when the hub has no address
 for the provider type). An online profile with no `verdict.destination` at all
-has an address the hub cannot read (a base URL with no scheme, say): the switch
-cannot be turned on, only off, and the one line says the address cannot be read
-and must be corrected in the model's settings.
+is one the hub cannot name a destination for (a base URL with no scheme, a
+provider type it does not know, a node profile with no node): the switch cannot
+be turned on, only off, and the one line says that where the model sends text
+cannot be determined and points at the model's settings.
 
 The page never classifies a profile itself. Whether a profile is an online
 service is the hub's verdict on the profile it stored, so:
@@ -104,8 +105,8 @@ service is the hub's verdict on the profile it stored, so:
   nothing written) when the destination's fingerprint is not the profile's by
   then; the page reads the policy again, drops its draft so the switch is off
   in front of the new address, and says in one line that the model's address
-  has changed (never when the new read shows an address that cannot be read:
-  that state has its own line). The fingerprint is echoed, never drawn;
+  has changed (never when the new read names no destination at all: that
+  state has its own line). The fingerprint is echoed, never drawn;
 - the page withdraws nothing on its own, and there is nothing dormant for it to
   withdraw: the hub removes a permission whose destination no longer matches
   (below), so the switch reads off with the "not served" line, and nothing is
@@ -130,13 +131,16 @@ permission was given for (`assist/cloud-consent.ts`): the provider type, the
 address the client dials (scheme, host, port and path; no credentials, no
 query, no key) and a **fingerprint**. The fingerprint is what is compared, and
 it is computed in one function (`fingerprintOf`): an HMAC-SHA-256 over the
-profile id, the provider type, the address and the profile's extra headers,
-names and values in any order, because a gateway may choose its upstream by a
-header. Its key is a random salt the hub mints once and keeps in the policy row
+profile id, the provider type, the base URL exactly as it is dialed and the
+profile's extra headers, names and values in any order, because a gateway may
+choose its upstream by a header, by a query parameter or by the user in the
+URL. The dialed URL goes into the digest and nowhere else: two base URLs that
+differ only in their query or user show the same address and are two
+destinations. Its key is a random salt the hub mints once and keeps in the policy row
 (`fingerprintSalt`); the salt is never sent, so someone shown a fingerprint
 cannot test a guess of a header value against it. No header value is stored in
-the policy row, shown or logged, and neither the address nor the fingerprint is
-in a log line. A provider type with a fixed endpoint is bound to that endpoint
+the policy row, shown or logged, and neither the dialed URL, the shown address
+nor the fingerprint is in a log line. A provider type with a fixed endpoint is bound to that endpoint
 when the catalog names it, else to its type alone.
 
 - **Shown, then allowed.** `getPolicy` answers `verdict.destination`: the
@@ -173,7 +177,14 @@ when the catalog names it, else to its type alone.
   for it is saved as off. When the profile cannot be read the call fails and
   nothing is stored: unknown is never "allowed".
 - A policy row saved before destinations were stored carries none: its switch
-  reads off until it is turned on again.
+  reads off until it is turned on again. A stored permission of a shape the
+  hub cannot read (a row older than fingerprints) is no permission either: the
+  rest of the policy still reads, the hub logs it once, and the next save
+  replaces it.
+- Every write of the policy row is one change at a time
+  (`AssistPolicyStore.update`). A change that throws, or does not settle
+  within 30 s, fails for its caller, writes nothing and gives the turn to the
+  next one.
 - A run that asks the model a second time (the repair of a structured answer)
   reads what is served again before sending: when the permission was withdrawn
   or the profile changed since the gates it ends `unavailable`, and when the

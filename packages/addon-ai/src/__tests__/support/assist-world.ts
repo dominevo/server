@@ -116,7 +116,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   const store = ProfileStore.of(world.records, logger)
   const defaults = DefaultsStore.of(world.records)
   const usage = UsageStore.of(world.records, logger)
-  const policy = AssistPolicyStore.of(world.records)
+  const policy = AssistPolicyStore.of(world.records, logger)
   const calls: LlmCallRequest[] = []
   const script: ClientScript = options.script ?? (() => okAnswer('answer'))
   const client: LlmClient = {

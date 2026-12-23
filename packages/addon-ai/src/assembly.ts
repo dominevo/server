@@ -129,8 +129,8 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   registrations.push({ capability: llmCapability, provider: llmProvider })
   // What PEOPLE may ask of the model (planning#1520). Hub only: the policy, the bounds and the
   // usage rows are the hub's, and a person's text never chooses the node it runs on.
-  const assistPolicy = AssistPolicyStore.of(records)
   const assistLogger = deps.logger.child('ai-assist')
+  const assistPolicy = AssistPolicyStore.of(records, assistLogger)
   const served = {
     policy: assistPolicy,
     profiles: store,

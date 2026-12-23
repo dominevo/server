@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps for people: the permission for an online service now belongs to one destination (profile, provider type, address). A profile pointed at another address is not served until an administrator turns the switch on again; a hub that had it on must turn it on once more.
 - Apps for people: the online-service permission is given only for the address the administrator was shown, covers the profile's extra headers, and is removed (not paused) when the profile points elsewhere, so going back to the old address asks again
 - Apps for people: a save of the online-service switch is refused when anything it was shown for changed meanwhile (the extra headers included), a save is never overwritten by the hub withdrawing an old permission, and a run stops before asking the model a second time once the permission is gone
+- An online permission for the assistant also follows the query and the user in the model's base URL; a stored permission the hub cannot read counts as none instead of blocking the settings
 
 ## [0.1.5] - 2026-12-04
 

@@ -2528,7 +2528,7 @@
     "appsTextOnlineAt": "Acceso: il testo delle persone esce da casa tua e va a {{address}}.",
     "appsOnlineNotAllowedAt": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso {{address}}.",
     "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo.",
-    "appsAddressUnreadable": "L'indirizzo del modello non è leggibile, quindi un servizio online non può essere consentito: correggilo nelle impostazioni del modello."
+    "appsDestinationUnknown": "Non è possibile stabilire dove questo modello invia il testo, quindi un servizio online non può essere consentito: controlla le impostazioni del modello."
   },
   "logging": {
     "levels": {

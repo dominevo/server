@@ -25,7 +25,7 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   APPS_POLICY_KEY,
-  addressUnreadable,
+  destinationUnknown,
   appsModelLine,
   draftAllowCloud,
   draftProfileId,
@@ -229,8 +229,8 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
       <p className={`mt-1 break-words text-xs ${TONE_CLASS[line.tone]}`}>
         {t(line.key, line.fallback, line.values)}
       </p>
-      {/* An address the hub cannot read has its own line above: it did not "change". */}
-      {apps.addressChanged && !addressUnreadable(read.view, draft) && (
+      {/* A destination the hub cannot name has its own line above: it did not "change". */}
+      {apps.addressChanged && !destinationUnknown(read.view, draft) && (
         <p className="mt-1 text-xs text-warning" role="status">
           {t(
             'ai.appsAddressChanged',
