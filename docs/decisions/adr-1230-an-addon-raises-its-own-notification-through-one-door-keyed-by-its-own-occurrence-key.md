@@ -47,20 +47,29 @@ provided by the addon that owns the outbox.
   a person with none is `refused: no-target`.
 - **A question the hub could not answer is `failed`, never a refusal and never a send**: a partly
   read target catalogue, an unreadable media row, unreadable stored rows behind the limits. The
-  caller raises the same key again.
+  caller raises the same key again. A person whose known targets could be read is queued on
+  those and still answered `failed` once, because a holder that did not answer may own more.
 - **A raise carries a window.** `notBefore` holds it (at most 24 h: the outbox reloads only recent
   rows); `notAfter` (default: due time + 24 h) is checked before every attempt and when a retry is
   scheduled. Past it the row ends `dead` with `too-late`, or `sent` with the unreached members
   named when a group was already partly reached.
-- **Snooze, mute and a disabled target apply as they do to any row**, and a raised row they stop
-  is marked `suppressed` so the inbox skips it and history says why.
+- **Snooze and a disabled target apply as they do to any row**, and a raised row they stop is
+  marked `suppressed` so the inbox skips it and history says why. The per-rule opt-out does not
+  apply: no rule stands behind a raised row.
 - **An addon has an allowance**: 30 rows per 10 minutes, 10 per 10 minutes and 60 per day for one
-  target, 200 waiting. Only a newly queued row counts. Over it: `refused: rate-limited` with
+  target, 200 waiting. Only a newly queued row counts, and its place is taken before the write so
+  two raises at once cannot share the last one. Over it: `refused: rate-limited` with
   `retryAfterMs`, one warning and one administrator alert per window. The numbers are a first
   proposal, not a measurement.
+- **The two 10-minute windows count what leaves at once, not what is scheduled.** A row held by a
+  `notBefore` ahead of the raise is outside them, so an addon that schedules a day of reminders
+  in one pass is not refused the eleventh. It still counts in the 60 per day of its target and in
+  the 200 waiting. Counting such a row in the window it will LEAVE in was rejected for now: it
+  needs the limits to know every due time, and the day and waiting caps already bound the burst.
 - **A row whose addon was removed is not sent** (`source-unavailable`), but only on a definite
-  answer: the roster listed the addon when it raised, and two fresh reads of the roster both
-  answer without it. A restart, an update, a crash or an unreadable roster still sends.
+  answer: the roster listed the addon when it raised, a fresh read answered without it, and a
+  read at least 60 seconds later still does. Two reads taken together were the first design and
+  confirmed nothing. A restart, an update, a crash or an unreadable roster still sends.
 
 ## Consequences
 
@@ -72,6 +81,12 @@ provided by the addon that owns the outbox.
 - `category` is `home`, `media` or `system`; `alarm` is not offered because it bypasses snooze.
 - The hub has no "addon switched off" state today, only removal; an addon that is merely stopped
   keeps its waiting rows.
+- The removal is looked for only when a row is attempted, so the first row that comes due after a
+  removal (and any other due in the following 60 seconds) is still sent; later ones are not.
+- A held row is outside the burst windows whatever its hold, so `notBefore` one second ahead
+  takes an addon past them: what then bounds it is 60 per day for one target and 200 waiting.
+- A raise is a duplicate for as long as its row is stored, whatever its age. A key whose row has
+  been deleted is new again.
 - The capability ships in the server closure; a consumer addon works only against a hub that
   already has it.
 - Buttons on a raised notification are not part of this decision. The row freezes the addon and
