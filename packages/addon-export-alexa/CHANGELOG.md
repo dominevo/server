@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device that is not a camera is no longer published to Alexa as one. Its child switches, privacy and autotrack entries stay
 - A camera entry Alexa still holds for a device that is not a camera is deleted from Alexa, after two checks of the device's type 90 s apart: on a sync of that device, or after Alexa asks it for a picture
 - A device that momentarily builds nothing no longer makes the hub forget what it sent to Alexa, so removing it later still deletes it there
+- Alexa: a refused delete of a stale camera entry is retried on its own, up to three times at least 15 minutes apart, and again at once on Re-sync or when an account is linked again; a refusal met by Re-sync is counted in "Failed deliveries"
 
 ## [0.1.18] - 2026-12-22
 

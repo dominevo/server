@@ -540,6 +540,56 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
     expect(h.exported[7]).toEqual(['7__dev'])
   })
 
+  it('a Re-sync that meets a round in flight counts that round and keeps its own reset', async () => {
+    const { h } = nonCamera()
+    let release: (accepted: boolean) => void = () => {}
+    let held = false
+    const engine = new SyncEngine({
+      ...h.deps,
+      postDelete: async (userId, ids) => {
+        h.delCalls.push({ userId, ids: [...ids] })
+        if (userId !== 'b') return true
+        if (held) return false
+        held = true
+        return new Promise<boolean>((resolve) => {
+          release = resolve
+        })
+      },
+    })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(1)
+
+    const resync = engine.resync()
+    await vi.advanceTimersByTimeAsync(0)
+    release(false)
+    expect((await resync).failedCount).toBe(1)
+    // The reset survived the round that was in flight: the next pass tries at once.
+    await engine.reconcileDevice(7)
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(2)
+  })
+
+  it('an empty build names the account that refused the camera-id delete', async () => {
+    const { h, engine } = nonCamera({ endpoints: { 7: [] }, failDeleteFor: new Set(['b']) })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+    expect((await engine.pushDevice(7)).failures).toEqual(['b:7:delete'])
+  })
+
+  it('the periodic retry runs the rounds that are due, with no other pass', async () => {
+    const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+    await engine.retryCameraDeletes()
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(2)
+    expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
+  })
+
   it('a push names the account that refused the camera-id delete', async () => {
     const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
     await h.deps.setExportedEndpoints({ 7: ['7'] })
@@ -691,6 +741,25 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
         await engine.retireAskedCamera(7)
       }
       expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
+      expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
+    })
+
+    it('Re-sync and the periodic retry reach it too, and Re-sync counts the refusal', async () => {
+      const failDeleteFor = new Set(['b'])
+      const { h, engine } = nonCamera({ failDeleteFor })
+      await h.deps.setExportedEndpoints({ 7: ['7__dev'] })
+      await engine.retireAskedCamera(7)
+      await vi.advanceTimersByTimeAsync(WAIT)
+      expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(1)
+
+      expect((await engine.resync()).failedCount).toBe(1)
+      expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(2)
+
+      await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+      failDeleteFor.clear()
+      await engine.retryCameraDeletes()
+      expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
+      expect((await engine.resync()).failedCount).toBe(0)
       expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
     })
 

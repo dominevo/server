@@ -138,8 +138,9 @@ const VISIBILITY_REFRESH_INTERVAL_MS = 60_000
  *  entry its events are refused (fail closed). */
 const BOOT_VISIBILITY_DELAY_MS = 5_000
 
-/** How often every exposed camera's endpoint shape is re-checked while the
- *  detection sensors are on — a camera whose pipeline gained or (confirmed)
+/** How often a refused camera-endpoint delete is retried, and how often every
+ *  exposed camera's endpoint shape is re-checked while the detection sensors
+ *  are on — a camera whose pipeline gained or (confirmed)
  *  lost a class gets its sensors added or removed. */
 const DETECTION_CLASS_REFRESH_MS = 15 * 60_000
 
@@ -966,16 +967,22 @@ export class SkillRuntime {
 
   private scheduleDetectionClassRefresh(): void {
     const timer = setInterval(() => {
+      const engine = this.requireSyncEngine()
+      // Whatever the switches say: the only pass that runs the later rounds of
+      // a refused camera-endpoint delete on a hub whose bindings stay put.
+      void engine.retryCameraDeletes().catch((err: unknown) => {
+        this.ctx.logger.warn('export-alexa: camera endpoint retry failed', {
+          meta: { error: errMsg(err) },
+        })
+      })
       // Both surfaces follow the camera's classes (package support comes and
       // goes with its package zone).
       if (!this.view.detectionSensors && !this.view.objectDetection) return
-      void this.requireSyncEngine()
-        .reconcileAllExposed()
-        .catch((err: unknown) => {
-          this.ctx.logger.warn('export-alexa: detection-class refresh failed', {
-            meta: { error: errMsg(err) },
-          })
+      void engine.reconcileAllExposed().catch((err: unknown) => {
+        this.ctx.logger.warn('export-alexa: detection-class refresh failed', {
+          meta: { error: errMsg(err) },
         })
+      })
     }, DETECTION_CLASS_REFRESH_MS)
     timer.unref?.()
     this.addDisposer(async () => clearInterval(timer))

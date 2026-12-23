@@ -22,7 +22,8 @@ import { parseCameraEndpointId } from './endpoint-id.js'
 import { errorEnvelope } from './error-envelope.js'
 import type { DirectiveHeader } from './types.js'
 
-/** Leaves the rest of Amazon's 8 s for the re-encode and the Lambda hop. */
+/** With the type read before it (`SNAPSHOT_TYPE_READ_TIMEOUT_MS`) the worst
+ *  case is 1 s + 5 s of Amazon's 8 s; the rest is the re-encode and the Lambda hop. */
 export const SNAPSHOT_READ_TIMEOUT_MS = 5_000
 
 /** How long the device type read may hold a snapshot ask before it is taken

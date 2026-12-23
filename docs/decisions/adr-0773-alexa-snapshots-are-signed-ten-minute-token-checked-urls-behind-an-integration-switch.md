@@ -71,14 +71,18 @@ default, not a per-camera opt-in.
   delay (90 s) apart (D49). The id stays in the record until every account
   accepted the DeleteReport: no push, to all accounts or to one, drops it, and
   an empty build forgets no id at all. An account that accepted is not sent
-  the delete again; the others are retried on later passes, three automatic
-  rounds at least 15 minutes apart. An account that keeps refusing keeps the
+  the delete again; the others are retried by the addon's 15-minute pass, which
+  runs whatever the detection switches say: three automatic rounds at least
+  15 minutes apart. An account that keeps refusing keeps the
   camera entry in Alexa, and the hub keeps the id in its record, so removing
   the device still addresses it. Re-sync, and that account's pushes resuming,
   give the rounds back and try at once; Re-sync counts a refusal among its
-  failures. Where an older push already overwrote the record, the refused snapshot
-  ask starts the same confirmed delete. Accessory ids are never deleted this
-  way.
+  failures, also when it meets a round already in flight (it joins that round,
+  and its reset stands). Where an older push already overwrote the record, the
+  refused snapshot ask starts the same confirmed delete, and Re-sync and the
+  15-minute pass retry it the same way once the two reads agree; a resumed
+  account push does not reach that case, it only gives the rounds back.
+  Accessory ids are never deleted this way.
 
 ## Consequences
 

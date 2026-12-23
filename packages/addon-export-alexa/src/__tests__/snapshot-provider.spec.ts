@@ -245,6 +245,22 @@ describe('GetSnapshot → Snapshot event', () => {
     expect(asked).toEqual([101])
   })
 
+  it('a type read that throws is unknown: the snapshot is served', async () => {
+    const { d } = deps()
+    const res = (await handleGetSnapshot(
+      HEADER,
+      { endpointId: '101' },
+      {
+        ...d,
+        deviceIsNotACamera: async () => {
+          throw new Error('registry unreachable')
+        },
+      },
+      CALLER,
+    )) as { event: { header: { name: string } } }
+    expect(res.event.header.name).toBe('Snapshot')
+  })
+
   it('a type read that does not answer within its bound never holds the snapshot', async () => {
     vi.useFakeTimers()
     try {
