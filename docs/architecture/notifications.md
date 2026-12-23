@@ -5838,7 +5838,7 @@ The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GE
 (`image/jpeg`, `private, no-store`), and answers with `POST review/<dlv>` (16 KB cap, 1..64 answers).
 The plane is `review-plane.ts`, served with the other device-credential planes at access level `viewer`;
 the caller must own the delivery (`dlv_` lookup) and still be allowed to be told about the camera
-(`review-access.ts`; a failed read is a 503, never a 403). Refusals: 401 no caller, 404 unknown /
+(`review-access.ts`; a failed read is a 503, never a 403, and so is a frame that cannot be read while its set lives). Refusals: 401 no caller, 404 unknown /
 expired (a set past its `expiresAt` is expired for every reader, before the hourly sweep), 409
 `camera-gone` (a removed camera has no ownership to judge), 403 `no-access`, 409 `camera-disabled`
 (access is judged first), 503 `unavailable`.
@@ -5857,32 +5857,46 @@ the hub registered a delivery for.
 
 ## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
 
-A producer may hand a notification a content: a small tree and the values it shows, drawn by the
-phone when the notification is expanded. It sets `content: { tree, data }` on the outbox row
-(`NcOutboxPayload.content`). The shape is `NotificationContentSchema` in `@dominevo/types`
+A notification may carry a content: a small tree and the values it shows, drawn by the phone
+when the notification is expanded. The row holds it ALREADY JUDGED (`NcOutboxPayload.content` is
+the validated `NotificationContent`, never a draft). No producer field exists yet: it comes with
+the send door (`raise` gets an optional `content` that calls the judge and answers `refused`
+with the reason, planning#1504). The shape is `NotificationContentSchema` in `@dominevo/types`
 (`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
 `list` (`divided: true` draws a line between items), `spacer`, `divider`, `text`, `icon`, `swatch`,
 and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v }` under
 `data.records.<head>.<name>` and `data.collections["<head>.<name>"]`.
 
-`validateNotificationContent` judges it and names the refusal: `interactive-node` (button,
+`judgeNotificationContent` is the one judge, called at the door an untrusted draft comes in by.
+It bounds the draft before reading it whole (a budget of values, characters and depth that stops
+early: `too-large`, detail `draft budget: …`), refuses a `__proto__` / `constructor` / `prototype`
+key by name (`bad-shape`), then names the refusal: `interactive-node` (button,
 controls, image, link), `needs-source` (value, sparkline, device-tile, gauge, timeline),
 `unsupported-node`, `root-box` (a fill, outline, shape or background on the root: the host draws
 the card), `reserved-head` (`design`), `unknown-field-type`, `bad-field`, `tree-too-large` (depth
 8, 64 nodes, list limit 16, 7 columns), `bad-shape` and `too-large` (64 KB of JSON).
 
-The dispatcher freezes the content when the notification is made (`content-freeze.ts`), once per
-row, when an app delivery is about to register; a target that is not an app freezes nothing. The
-answer `{ v: 1, minRenderer, tree, data }` is written as bytes to the review-set store
-(`NcReviewSetStore.ensureContent`): row first and not ready, the bytes, then ready; 24 h, the cap
-and the hourly sweep of the review sets; never rewritten by a retry. A refusal (the reasons above,
-`no-store`, `write-failed`) is the warn line `notification content refused: the push goes with
-title and text`, tagged with the device, and the push carries no `content`.
+The dispatcher only FREEZES the content when the notification is made (`content-freeze.ts`), once
+per row, when an app delivery is about to register; it judges nothing, so a retry never judges
+again, and a target that is not an app freezes nothing. The answer `{ v: 1, minRenderer, tree,
+data }` is written as bytes to the review-set store (`NcReviewSetStore.ensureContent`): row first
+and not ready, the bytes, then ready; 24 h and the hourly sweep of the review sets; never
+rewritten by a retry. The two kinds keep separate caps (`CONTENT_SET_MAX`, `REVIEW_SET_MAX`, 500
+each): neither pushes the other out, a not-ready row is never trimmed, and the over-the-cap line
+counts one kind. A node without the content blob store does not delete a content row (the line
+`notification content not removed: this node has no content store`). A content not kept
+(`no-store`, `write-failed`, `no-delivery-index`) is the warn line `notification content refused:
+the push goes with title and text`, tagged with the device, and the push carries no `content`.
 
 The push carries `content: "content/<dlv>"`, sealed, kept through every shrink step but the last;
 a group member gets it only with a delivery of its own. `GET content/<dlv>` (`content-plane.ts`,
 access level `viewer`, device credential) serves the stored bytes as `application/json`,
 `private, no-store`. Refusals: 401 no caller, 405, 404 `unknown` (also a stranger and a delivery
-with no content; the log line `content refused` names the real reason), 404 `expired`, 403
-`no-access` (only when the delivery names a camera the caller may no longer be told about), 503
-`unavailable` (a failed read is never a 403 or a 404).
+with no content; the log line `content refused` names the real reason), 404 `expired` (only from
+an expiry: the delivery's or the row's), 403 `no-access` (only when the delivery names a camera
+the caller may no longer be told about), 503 `unavailable` (a failed read, unreadable bytes
+included, is never a 403 or a 404). The delivery index judges ownership BEFORE expiry, for every
+plane that reads it (`controls`, `live`, `review`, `content`): a stranger gets `unknown` for a
+reference past its day, held or already dropped, before and after a restart. A delivery about no
+device asks for no camera; a disabled or deleted account never gets this far, the hub's
+credential verifier authenticates nobody for it.
