@@ -1,19 +1,22 @@
 /**
- * Three personal devices on the model-driven hero card, for the per-role hero art and the
+ * Four personal devices on the model-driven hero card, for the per-role hero art and the
  * location dialog with stays (planning#1383): `/devices/981` a phone that is moving away from a
- * stay, `/devices/982` a tablet resting at a stay, `/devices/983` a watch with no fix. Load with
- * `--fixtures hero-model,personal-device-hero,helpers`. 981 answers the dialog with a stay list that
+ * stay, `/devices/982` a tablet resting at a stay, `/devices/983` a watch with no fix,
+ * `/devices/984` an e-reader. Load with
+ * `--fixtures personal-device-hero,helpers`. 981 answers the dialog with a stay list that
  * covers every address state (found, none, failed, pending), an ongoing stay and a clipped one.
  */
-import { wireHeroModel } from './_hero-wire.ts'
-import helpersArea from './helpers'
+
 import { defineFixtures } from './_define'
+import { wireHeroModel } from './_hero-wire.ts'
 import { H, MINUTE, NOW } from './_time'
+import helpersArea from './helpers'
 
 const ADDON = 'personal-devices'
 const PHONE = 981
 const TABLET = 982
 const WATCH = 983
+const READER = 984
 
 function personal(id: number, name: string, role: string) {
   return {
@@ -41,6 +44,7 @@ const DEVICES = [
   personal(PHONE, 'Ann phone', 'phone'),
   personal(TABLET, 'Living room tablet', 'tablet'),
   personal(WATCH, 'Ann watch', 'watch'),
+  personal(READER, 'Bedside reader', 'e-reader'),
 ]
 const deviceOf = (id: number | undefined) => DEVICES.find((d) => d.id === id)
 
@@ -137,7 +141,7 @@ const base = (path: string): ((i: unknown) => unknown) => {
 export default defineFixtures({
   area: 'personal-device-hero',
   description:
-    'Three personal devices (phone, tablet, watch) on the hero card, with the 24 h stays of the phone',
+    'Four personal devices (phone, tablet, watch, e-reader) on the hero card, with the 24 h stays of the phone',
   handlers: {
     'deviceManager.listAll': (i: unknown) => [
       ...(base('deviceManager.listAll')(i) as unknown[]),
@@ -181,6 +185,10 @@ export default defineFixtures({
             : undefined,
       })
     },
+    'deviceManager.listIdentityLinks': [],
+    'notificationRules.listDeviceMutes': { mutedDeviceIds: [] },
+    'userManagement.listUsers': [],
+    'deviceHistory.listSeries': [],
     'coreBlocks.getCustomization': { state: 'loaded', view: null },
     'deviceManager.getChildren': [],
     'powerSource.getStatus': {

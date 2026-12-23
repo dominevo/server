@@ -3982,7 +3982,7 @@ Enum: `"idle" \| "ch" \| "dhw" \| "frost"`
 ### `HeroLayoutRowsSchema`
 
 - `type`: `string`
-- `rows`: `("progress" \| "run-for" \| "cycle" \| "program" \| "appliance-power" \| "now-playing" \| "playback" \| "volume" \| "source" \| "contact" \| "motion-trigger" \| "lock" \| "alarm" \| "fan" \| "vacuum" \| "vacuum-suction" \| "mower" \| "feeder" \| "fountain" \| "pump-cycle" \| "automation" \| "script" \| "do-not-disturb" \| "brightness" \| "color" \| "cover" \| "valve" \| "humidifier" \| "update" \| "button" \| "climate-mode" \| "climate-fan" \| "setpoint" \| "channel" \| "control" \| "circuit" \| "heat-pump-power" \| "system-mode")[]`
+- `rows`: `("progress" \| "run-for" \| "cycle" \| "program" \| "appliance-power" \| "now-playing" \| "playback" \| "volume" \| "source" \| "contact" \| "motion-trigger" \| "lock" \| "alarm" \| "fan" \| "vacuum" \| "vacuum-suction" \| "mower" \| "feeder" \| "fountain" \| "pump-cycle" \| "automation" \| "script" \| "do-not-disturb" \| "brightness" \| "color" \| "cover" \| "valve" \| "humidifier" \| "update" \| "button" \| "climate-mode" \| "climate-fan" \| "setpoint" \| "channel" \| "control" \| "circuit" \| "heat-pump-power" \| "system-mode" \| "where")[]`
 
 ### `HfModelResolutionSchema`
 

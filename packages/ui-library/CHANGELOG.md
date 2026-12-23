@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Generated hook usePipelineOrchestratorGetNodePlacementHealth
+### Changed
+
+- A personal device's location dialog lists its last 24 hours of stays (address or Unknown location with coordinates, friendly times, a Now badge) and the selected stay is shown and centred on the map; personal devices get a hero picture per role
+- A device card draws no state caption while its state is not known, instead of a bare dash
 
 ## [0.1.98] - 2026-12-23
 
@@ -97,8 +101,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dialogs have a new, wider size (width="wider", 30% above wide) for tables shown whole.
 - The exporter devices dialog reads actions and notifiers from one source and says when one of them could not be read.
 - Device pickers read provider labels and areas from the one picker source; an unreadable device list shows no label and no area instead of an empty fleet
-- A personal device's location dialog lists its last 24 hours of stays (address or Unknown location with coordinates, friendly times, a Now badge) and the selected stay is shown and centred on the map; personal devices get a hero picture per role
-- A device card draws no state caption while its state is not known, instead of a bare dash
 
 ## [0.1.89] - 2026-12-20
 

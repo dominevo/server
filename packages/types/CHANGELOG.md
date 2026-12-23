@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineOrchestrator.getNodePlacementHealth: per-node open placement issues (null when the read failed)
 
 ### Changed
+- A personal device's hero card shows a Where row: moving or at a place, with how long ago it left
+- A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
+- The client entry exports isNotReported and NOT_REPORTED, so a client can hide a hero caption that is not reported
 
 - A notification can name where the phone's open button goes (an app and a target)
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
@@ -170,9 +173,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The fMP4 sink can cut a part every N ms (LL-HLS producer groundwork)
 - The LL-HLS relay refusal vocabulary is the JPEG relay's: the interim not-implemented reason is gone
 - Widget designs accept the calendar presets' dense-grid tokens: text size xxs, box stretch and fillIf, text width, align and grow.
-- A personal device's hero card shows a Where row: moving or at a place, with how long ago it left
-- A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
-- The client entry exports isNotReported and NOT_REPORTED, so a client can hide a hero caption that is not reported
 
 ## [0.1.122] - 2026-12-20
 
