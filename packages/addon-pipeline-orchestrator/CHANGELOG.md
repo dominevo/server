@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.226] - 2026-12-23
+
 ### Changed
 
 - A node whose inference devices are all switched off or not working is no longer handed cameras, so they are placed on a working node at once instead of being refused first.
