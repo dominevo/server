@@ -7,8 +7,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useKitBottomInset } from '@dominevo/viewer-kit'
 import { useActiveCast } from './use-media-cast.js'
 
-/** What a page's scroller adds at its end so its last row clears the "Playing on <TV>" bar. */
-export const CAST_BAR_SPACE = 76
+/** The lines "Playing on <TV>" may take in the bar: a second one on a phone, so the name is whole. */
+export const CAST_BAR_WHERE_LINES = 2
+/** The line height of that text, and of the title under it. */
+export const CAST_BAR_WHERE_LINE_HEIGHT = 16
+export const CAST_BAR_TITLE_LINE_HEIGHT = 18
+/** The room the bar takes with its picture as the tallest thing in it (one line of "Playing on"). */
+const CAST_BAR_SPACE_ONE_LINE = 76
+const CAST_BAR_PICTURE_HEIGHT = 40
+const CAST_BAR_TEXT_GAP = 2
+/**
+ * What a page's scroller adds at its end so its last row clears the "Playing on <TV>" bar, at the
+ * bar's tallest: the text column with every line of "Playing on" taken, where it outgrows the picture.
+ */
+export const CAST_BAR_SPACE =
+  CAST_BAR_SPACE_ONE_LINE +
+  Math.max(
+    0,
+    CAST_BAR_WHERE_LINES * CAST_BAR_WHERE_LINE_HEIGHT +
+      CAST_BAR_TEXT_GAP +
+      CAST_BAR_TITLE_LINE_HEIGHT -
+      CAST_BAR_PICTURE_HEIGHT,
+  )
 
 /**
  * `base` plus what covers the page's bottom: the kit inset when the host has one (never less than

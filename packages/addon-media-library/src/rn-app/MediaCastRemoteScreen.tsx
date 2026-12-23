@@ -14,6 +14,7 @@ import { castEndKey, castRefusalKey, remoteView, type CastSession } from './medi
 import { useFootInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, SEEK_STEP_MS, seekTarget } from './media-progress.js'
 import { castPath } from './media-routes.js'
+import { SKIP_GLYPH } from './media-skip-glyph.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { useCastTargetName, useContinueHere } from './use-cast-sheet.js'
 import { useCastActions, useCastSession } from './use-media-cast.js'
@@ -76,7 +77,7 @@ function RoundButton({
     >
       <Icon
         name={icon}
-        size={primary ? 30 : inside !== undefined ? 28 : 22}
+        size={primary ? 30 : inside !== undefined ? SKIP_GLYPH.row.icon : 22}
         color={primary ? colors.primaryForeground : colors.foreground}
       />
       {inside !== undefined ? (
@@ -218,7 +219,7 @@ export function MediaCastRemoteScreen({
                 ]}
               />
             </View>
-            {fraction !== null ? (
+            {fraction !== null && !remote.ended ? (
               <View
                 testID="media-cast-thumb"
                 style={[
@@ -293,8 +294,8 @@ export function MediaCastRemoteScreen({
             />
           ) : null}
         </View>
-        <Text style={[styles.hint, { color: colors.foregroundMuted }]}>
-          {t('media.cast.continueHint')}
+        <Text style={[styles.hint, { color: colors.foregroundMuted }]} testID="media-cast-hint">
+          {t(remote.ended ? 'media.cast.continueHintEnded' : 'media.cast.continueHint')}
         </Text>
       </View>
     </ScrollView>,
@@ -321,7 +322,13 @@ const styles = StyleSheet.create({
     marginLeft: -THUMB / 2,
     borderRadius: RADIUS.pill,
   },
-  inside: { position: 'absolute', fontSize: 9, fontWeight: TYPOGRAPHY.weight.bold },
+  // low in the circle, clear of the arrowhead
+  inside: {
+    position: 'absolute',
+    fontSize: SKIP_GLYPH.row.digits,
+    transform: [{ translateY: SKIP_GLYPH.row.drop }],
+    fontWeight: TYPOGRAPHY.weight.bold,
+  },
   track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
   fill: { height: 4 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },

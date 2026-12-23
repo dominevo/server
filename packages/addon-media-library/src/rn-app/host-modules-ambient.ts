@@ -258,6 +258,8 @@ declare module 'expo-image' {
     readonly transition?: number
     readonly recyclingKey?: string
     readonly accessibilityIgnoresInvertColors?: boolean
+    /** The picture could not be loaded. */
+    readonly onError?: () => void
   }
   export const Image: ComponentType<ImageProps>
 }

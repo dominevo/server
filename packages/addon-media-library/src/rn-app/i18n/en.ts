@@ -271,7 +271,7 @@ export const EN: MediaCatalog = {
     'media.cast.ended.linkExpired': 'The playback stopped after too long. Start it again.',
     'media.cast.ended.loadFailed': 'The TV could not open the file.',
     'media.cast.playingOn': 'Playing on {{name}}',
-    'media.cast.barOn': 'Playing on {{name}}',
+    'media.cast.pausedOn': 'Paused on {{name}}',
     'media.cast.tv': 'the TV',
     'media.cast.remote': 'TV remote',
     'media.cast.openRemote': 'Open the remote',
@@ -279,6 +279,7 @@ export const EN: MediaCatalog = {
     'media.cast.continueHere': 'Continue here',
     'media.cast.continueHint':
       '"Continue here" stops the TV and opens it on this device at the same second.',
+    'media.cast.continueHintEnded': '"Continue here" opens it on this device at the same second.',
     'media.cast.stop': 'Stop',
     'media.cast.controlFailed': 'The TV did not answer. Try again.',
     'media.cast.gone': 'This playback is over.',

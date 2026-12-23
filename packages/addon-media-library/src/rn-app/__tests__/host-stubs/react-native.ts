@@ -13,6 +13,8 @@ interface BoxProps {
   readonly accessibilityLabel?: string
   readonly accessibilityRole?: string
   readonly contentContainerStyle?: unknown
+  /** How many lines a text may take before it is cut, so a spec can read what is allowed to wrap. */
+  readonly numberOfLines?: number
   readonly onTouchStart?: () => void
   readonly onTouchMove?: () => void
 }
@@ -25,6 +27,7 @@ function box(tag: string) {
         'data-testid': p.testID,
         'aria-label': p.accessibilityLabel,
         role: p.accessibilityRole,
+        'data-lines': p.numberOfLines,
         onTouchStart: p.onTouchStart,
         onTouchMove: p.onTouchMove,
       },

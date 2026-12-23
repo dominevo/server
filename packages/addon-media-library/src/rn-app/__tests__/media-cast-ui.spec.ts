@@ -16,7 +16,8 @@ import { MediaCastSheet } from '../MediaCastSheet.js'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import { EN } from '../i18n/en.js'
-import { CAST_BAR_SPACE } from '../media-bottom-inset.js'
+import { IT } from '../i18n/it.js'
+import { CAST_BAR_SPACE, CAST_BAR_WHERE_LINES } from '../media-bottom-inset.js'
 import { castRefusalKey } from '../media-cast.js'
 import { TARGETS_REFRESH_MS } from '../use-media-cast.js'
 import { fakeHost } from './host-stubs/fake-host.js'
@@ -440,6 +441,46 @@ describe('the "Playing on" bar', () => {
   })
 })
 
+describe('the "Playing on" bar on a paused TV and a narrow phone', () => {
+  const mount = (state: string) =>
+    mountScreen(createElement(MediaCastBar, {}), {
+      ...ME,
+      'mediaCast.list': [session({ state })],
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+      'mediaLibrary.getItem': movie,
+    })
+
+  it('says "Paused on" the TV, in its line and in its accessible name', async () => {
+    const view = mount('paused')
+    const bar = await view.findByTestId('media-cast-bar')
+    await waitFor(() => expect(bar.textContent).toContain('Paused on Living room TV'))
+    expect(bar.textContent).not.toContain('Playing on')
+    expect(bar.getAttribute('aria-label')).toBe(
+      `Paused on Living room TV. ${text('media.cast.openRemote')}`,
+    )
+  })
+
+  it('says "Playing on" the TV while it plays, in its line and in its accessible name', async () => {
+    const view = mount('playing')
+    const bar = await view.findByTestId('media-cast-bar')
+    await waitFor(() => expect(bar.textContent).toContain('Playing on Living room TV'))
+    expect(bar.getAttribute('aria-label')).toBe(
+      `Playing on Living room TV. ${text('media.cast.openRemote')}`,
+    )
+  })
+
+  it('lets the line with the name of the TV take a second line instead of cutting it', async () => {
+    const view = mount('playing')
+    const where = await view.findByTestId('media-cast-bar-where')
+    expect(where.getAttribute('data-lines')).toBe('2')
+    expect(CAST_BAR_WHERE_LINES).toBe(2)
+  })
+
+  it('a page clears the bar at its tallest: one more line than the bar had', () => {
+    expect(CAST_BAR_SPACE).toBe(88)
+  })
+})
+
 describe('the series page under the bar', () => {
   const show = {
     id: 'sr1',
@@ -648,6 +689,23 @@ describe('the remote', () => {
       }),
     )
     expect(fakeHost.mutations.some((m) => m.method === 'stop')).toBe(false)
+  })
+
+  it('an ended playback has no seek thumb and does not say it stops the TV', async () => {
+    const view = mount({ 'mediaCast.get': session({ state: 'ended', endedReason: 'finished' }) })
+    await view.findByText(text('media.cast.ended.finished'))
+    expect(view.queryByTestId('media-cast-thumb')).toBeNull()
+    expect(view.getByTestId('media-cast-hint').textContent).toBe(
+      text('media.cast.continueHintEnded'),
+    )
+    expect(text('media.cast.continueHintEnded')).not.toMatch(/stops/i)
+    expect(IT.strings['media.cast.continueHintEnded']).not.toMatch(/ferma/i)
+  })
+
+  it('a running playback keeps the thumb and says "Continue here" stops the TV', async () => {
+    const view = mount({ 'mediaCast.get': session() })
+    expect(await view.findByTestId('media-cast-thumb')).toBeTruthy()
+    expect(view.getByTestId('media-cast-hint').textContent).toBe(text('media.cast.continueHint'))
   })
 
   it('a playback the hub no longer knows is said to be over', async () => {

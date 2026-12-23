@@ -4,6 +4,7 @@
  * button of the locked screen, and the brief hints for a double-tap seek and a volume swipe.
  */
 import React, { useEffect, useState } from 'react'
+import { SKIP_GLYPH } from './media-skip-glyph.js'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import type { SeekDirection } from './media-player-gestures.js'
@@ -94,6 +95,7 @@ export function PlayerTransport({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const row = form === 'row'
+  const glyph = row ? SKIP_GLYPH.row : SKIP_GLYPH.centre
   const skip = (label: string, icon: string, onPress: () => void): React.JSX.Element => (
     <Pressable
       accessibilityRole="button"
@@ -101,7 +103,7 @@ export function PlayerTransport({
       style={row ? styles.hit : styles.skip}
       onPress={onPress}
     >
-      <Icon name={icon} size={row ? 24 : 28} color={colors.onPicture} />
+      <Icon name={icon} size={glyph.icon} color={colors.onPicture} />
       <Text style={[row ? styles.skipTextRow : styles.skipText, { color: colors.onPicture }]}>
         10
       </Text>
@@ -274,8 +276,19 @@ const styles = StyleSheet.create({
     gap: SPACING['3xl'],
   },
   skip: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  skipText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
-  skipTextRow: { fontSize: 9, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
+  // the digits sit low in the circle, clear of the arrowhead
+  skipText: {
+    position: 'absolute',
+    fontSize: SKIP_GLYPH.centre.digits,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    transform: [{ translateY: SKIP_GLYPH.centre.drop }],
+  },
+  skipTextRow: {
+    position: 'absolute',
+    fontSize: SKIP_GLYPH.row.digits,
+    fontWeight: TYPOGRAPHY.weight.bold,
+    transform: [{ translateY: SKIP_GLYPH.row.drop }],
+  },
   playPause: {
     width: 72,
     height: 72,

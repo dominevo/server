@@ -20,14 +20,15 @@ describe('the media catalogs', () => {
 })
 
 describe('the "Playing on" bar', () => {
-  // One line beside a picture and a button on a phone: a long lead-in cuts the TV's name off.
-  const BAR_LEAD_MAX = 12
-  it('leads into the name of the TV in few letters, in every language', () => {
-    for (const catalog of [EN, IT]) {
-      const lead = (catalog.strings['media.cast.barOn'] ?? '').replace('{{name}}', '')
-      expect(lead.length).toBeGreaterThan(0)
-      expect(lead.length).toBeLessThanOrEqual(BAR_LEAD_MAX)
-    }
+  it('says playing or paused with the name of the TV, in the agreed words', () => {
+    expect(IT.strings['media.cast.playingOn']).toBe('In riproduzione su {{name}}')
+    expect(IT.strings['media.cast.pausedOn']).toBe('In pausa su {{name}}')
+    expect(EN.strings['media.cast.playingOn']).toBe('Playing on {{name}}')
+    expect(EN.strings['media.cast.pausedOn']).toBe('Paused on {{name}}')
+  })
+
+  it('has no shorter wording of its own', () => {
+    for (const catalog of [EN, IT]) expect(catalog.strings['media.cast.barOn']).toBeUndefined()
   })
 })
 

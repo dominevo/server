@@ -1,10 +1,12 @@
 /**
  * MediaPoster — one picture of the media surface: a poster or a still, with an
  * optional watched-progress bar along its foot and an optional corner badge.
+ * A title without a picture, or whose picture failed, shows a placeholder icon.
  * The data plane is authenticated, so the credential rides on the image source.
  */
-import { authedSource, type MediaUrls } from '../media-urls.js'
-import React from 'react'
+import type { MediaUrls } from '../media-urls.js'
+import { useAuthedSource } from '../use-authed-source.js'
+import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
@@ -31,6 +33,7 @@ export interface MediaPosterProps {
 
 const PLAY_SIZE = 44
 const WATCHED_ICON = 14
+const PLACEHOLDER_ICON = 28
 
 export const MediaPoster = React.memo(function MediaPoster({
   uri,
@@ -45,6 +48,9 @@ export const MediaPoster = React.memo(function MediaPoster({
   playLabel,
 }: MediaPosterProps): React.JSX.Element {
   const { colors } = useKitTheme()
+  const source = useAuthedSource(uri, headersFor)
+  const [failedUri, setFailedUri] = useState<string | null>(null)
+  const shown = source !== null && failedUri !== uri ? source : null
   return (
     <View
       style={[
@@ -52,16 +58,24 @@ export const MediaPoster = React.memo(function MediaPoster({
         { width, height, backgroundColor: colors.surface, borderColor: colors.borderSubtle },
       ]}
     >
-      {uri !== null ? (
+      {shown !== null ? (
         <Image
-          source={authedSource(uri, headersFor)}
+          source={shown}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="memory-disk"
           transition={120}
-          recyclingKey={uri}
+          recyclingKey={shown.uri}
+          onError={() => setFailedUri(shown.uri)}
         />
-      ) : null}
+      ) : (
+        <View
+          style={[StyleSheet.absoluteFill, styles.placeholder]}
+          testID="media-poster-placeholder"
+        >
+          <Icon name="clapperboard" size={PLACEHOLDER_ICON} color={colors.foregroundSubtle} />
+        </View>
+      )}
       {badge !== undefined ? (
         <View style={[styles.badge, { backgroundColor: colors.primary }]}>
           <Text style={[styles.badgeText, { color: colors.primaryForeground }]}>{badge}</Text>
@@ -109,6 +123,7 @@ export const MediaPoster = React.memo(function MediaPoster({
 
 const styles = StyleSheet.create({
   box: { borderRadius: RADIUS.xl, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  placeholder: { alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: SPACING.md,

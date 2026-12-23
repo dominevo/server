@@ -273,7 +273,7 @@ export const IT: MediaCatalog = {
       'La riproduzione si è fermata dopo troppo tempo. Avviala di nuovo.',
     'media.cast.ended.loadFailed': 'La TV non è riuscita ad aprire il file.',
     'media.cast.playingOn': 'In riproduzione su {{name}}',
-    'media.cast.barOn': 'In corso su {{name}}',
+    'media.cast.pausedOn': 'In pausa su {{name}}',
     'media.cast.tv': 'la TV',
     'media.cast.remote': 'Telecomando TV',
     'media.cast.openRemote': 'Apri il telecomando',
@@ -281,6 +281,8 @@ export const IT: MediaCatalog = {
     'media.cast.continueHere': 'Continua qui',
     'media.cast.continueHint':
       '«Continua qui» ferma la TV e lo apre su questo dispositivo dallo stesso secondo.',
+    'media.cast.continueHintEnded':
+      '«Continua qui» lo apre su questo dispositivo dallo stesso secondo.',
     'media.cast.stop': 'Ferma',
     'media.cast.controlFailed': 'La TV non ha risposto. Riprova.',
     'media.cast.gone': 'Questa riproduzione è finita.',

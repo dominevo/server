@@ -250,6 +250,11 @@ export function ownSessionOn(
   )
 }
 
+/** "Playing on <TV>" or "Paused on <TV>": what the bar says about a playback that has not ended. */
+export function castWhereKey(session: CastSession): string {
+  return session.state === 'paused' ? 'media.cast.pausedOn' : 'media.cast.playingOn'
+}
+
 /** What the remote offers for a session. */
 export interface CastRemoteView {
   /** What the big button does; `null` once the playback ended. */

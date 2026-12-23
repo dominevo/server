@@ -8,12 +8,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { useIsFocused } from '@react-navigation/native'
 import { haptics, Icon, useKitTheme } from '@dominevo/viewer-kit'
-import { remoteView } from './media-cast.js'
-import { useFootInset } from './media-bottom-inset.js'
+import { castWhereKey, remoteView } from './media-cast.js'
+import {
+  CAST_BAR_TITLE_LINE_HEIGHT,
+  CAST_BAR_WHERE_LINE_HEIGHT,
+  CAST_BAR_WHERE_LINES,
+  useFootInset,
+} from './media-bottom-inset.js'
 import { formatClock } from './media-progress.js'
 import { castPath } from './media-routes.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
-import { authedSource } from './media-urls.js'
+import { useAuthedSource } from './use-authed-source.js'
 import { useCastTargetName } from './use-cast-sheet.js'
 import { useActiveCast, useCastActions } from './use-media-cast.js'
 import { useItem, useMediaUrls } from './use-media.js'
@@ -25,6 +30,7 @@ const THUMB_WIDTH = 64
 const THUMB_HEIGHT = 40
 const BUTTON = 40
 const MAX_WIDTH = 720
+const WHERE_ICON = 14
 
 export interface MediaCastBarProps {
   /** The page already says where this title is playing (its own banner): no bar for it. */
@@ -43,11 +49,15 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
   const urls = useMediaUrls()
   const actions = useCastActions()
   const name = useCastTargetName(session?.deviceId ?? null) ?? t('media.cast.tv')
+  const detail = item.data ?? null
+  const picture = useAuthedSource(
+    urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null),
+    urls.headersFor,
+  )
   if (session === null || session.itemId === exceptItemId) return null
 
   const remote = remoteView(session)
-  const detail = item.data ?? null
-  const picture = urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null)
+  const where = t(castWhereKey(session), { name })
   const fraction =
     session.positionMs !== null && session.durationMs !== null && session.durationMs > 0
       ? Math.min(1, session.positionMs / session.durationMs)
@@ -76,7 +86,7 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${t('media.cast.playingOn', { name })}. ${t('media.cast.openRemote')}`}
+        accessibilityLabel={`${where}. ${t('media.cast.openRemote')}`}
         testID="media-cast-bar"
         onPress={() => nav.open(castPath(session.sessionId))}
         style={[
@@ -91,7 +101,7 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
           <View style={[styles.thumb, { backgroundColor: colors.surface }]}>
             {picture !== null ? (
               <Image
-                source={authedSource(picture, urls.headersFor)}
+                source={picture}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 cachePolicy="memory-disk"
@@ -100,9 +110,15 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
           </View>
           <View style={styles.text}>
             <View style={styles.where}>
-              <Icon name="cast" size={14} color={colors.primary} />
-              <Text style={[styles.whereText, { color: colors.primary }]} numberOfLines={1}>
-                {t('media.cast.barOn', { name })}
+              <View style={styles.whereIcon}>
+                <Icon name="cast" size={WHERE_ICON} color={colors.primary} />
+              </View>
+              <Text
+                style={[styles.whereText, { color: colors.primary }]}
+                numberOfLines={CAST_BAR_WHERE_LINES}
+                testID="media-cast-bar-where"
+              >
+                {where}
               </Text>
             </View>
             <Text style={[styles.line, TABULAR, { color: colors.foreground }]} numberOfLines={1}>
@@ -152,9 +168,16 @@ const styles = StyleSheet.create({
   content: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg, padding: SPACING.md },
   thumb: { width: THUMB_WIDTH, height: THUMB_HEIGHT, borderRadius: RADIUS.sm, overflow: 'hidden' },
   text: { flex: 1, gap: SPACING.xs },
-  where: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  whereText: { flex: 1, fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },
-  line: { fontSize: TYPOGRAPHY.size.md },
+  // the icon sits on the first line when the name takes a second one
+  where: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  whereIcon: { height: CAST_BAR_WHERE_LINE_HEIGHT, justifyContent: 'center' },
+  whereText: {
+    flex: 1,
+    fontSize: TYPOGRAPHY.size.sm,
+    lineHeight: CAST_BAR_WHERE_LINE_HEIGHT,
+    fontWeight: TYPOGRAPHY.weight.bold,
+  },
+  line: { fontSize: TYPOGRAPHY.size.md, lineHeight: CAST_BAR_TITLE_LINE_HEIGHT },
   button: {
     width: BUTTON,
     height: BUTTON,
