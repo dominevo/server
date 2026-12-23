@@ -22,6 +22,7 @@ import {
   type KitAppSection,
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
+import { ElsewhereShells } from './ElsewhereShells.js'
 import { FilePanes } from './FilePanes.js'
 import { FilesTab } from './FilesTab.js'
 import { HostForm } from './HostForm.js'
@@ -41,15 +42,19 @@ import {
   useHosts,
   useIdentities,
   useKnownHosts,
+  useMyShells,
   useNetMe,
   useNodeDirectory,
 } from './net-api.js'
 import { resolveBarInset } from './bottom-inset.js'
 import { machineRows, netLayout, paneCount } from './net-layout.js'
+import { elsewhereShells, type ElsewhereShell } from './net-elsewhere.js'
 import { limitsFrom } from './net-limits.js'
+import { besideAfterSelect, besideOf, nextBeside } from './net-split.js'
 import { draftOf, errorText, pinOf, type HostDraft } from './net-model.js'
 import {
   addShell,
+  adoptShell,
   attachedShells,
   bindSession,
   closeHost,
@@ -85,6 +90,11 @@ const SECTION_ICONS: Readonly<Record<BarSection, string>> = {
   files: 'archive',
   tools: 'hammer',
 }
+
+/** How often the list of shells open elsewhere is read while the terminal is on screen. */
+const ELSEWHERE_POLL_MS = 30_000
+/** Until the hub's `session` frame says how long it holds a shell, an adopted one is assumed held this long. */
+const ADOPT_GRACE_MS = 60 * 60_000
 
 type SettingsView =
   | { readonly kind: 'workspace'; readonly overlay?: 'fingerprint' | 'signIn' }
@@ -141,6 +151,8 @@ export function NetShell(): React.JSX.Element {
   /** Remounts the phone's section switch on the section the app chose (it keeps its own state otherwise). */
   const [nav, setNav] = useState(0)
   const [barInset, setBarInset] = useState(0)
+  /** Per machine, the shell kept beside the active one (wide windows); not kept between launches. */
+  const [besideBy, setBesideBy] = useState<Readonly<Record<string, string>>>({})
   const [slotTop, setSlotTop] = useState(0)
   const { width } = useWindowDimensions()
   const layout = netLayout(width, KIT_WIDE_BREAKPOINT)
@@ -253,7 +265,58 @@ export function NetShell(): React.JSX.Element {
     endRequests.current.add(shellId)
     setSession((s) => removeShell(s, hostId, shellId))
   }
+  const terminalOn = session.active !== null && section === 'terminal' && settings === null
+  const myShells = useMyShells(loaded && terminalOn)
+  const reloadShells = myShells.reload
+  useEffect(() => {
+    if (!terminalOn) return
+    const id = setInterval(reloadShells, ELSEWHERE_POLL_MS)
+    return () => clearInterval(id)
+  }, [terminalOn, reloadShells])
+  const elsewhere = elsewhereShells(myShells.data ?? [], session, hostList)
+  /** Attaches this device to a shell shown elsewhere; the hub takes it from the other device. */
+  const bringHere = (shell: ElsewhereShell): void => {
+    const target = hostOf(shell.hostId)
+    if (target === undefined) return
+    setSettings(null)
+    setSectionState('terminal')
+    setNav((n) => n + 1)
+    setSession((s) =>
+      adoptShell(
+        s,
+        target,
+        { sessionId: shell.sessionId, graceMs: ADOPT_GRACE_MS },
+        nextId,
+        Date.now(),
+      ),
+    )
+  }
+  const beside =
+    activeTab === undefined ? null : besideOf(activeTab, besideBy[activeTab.hostId] ?? null)
+  const keepBeside = (hostId: string, shellId: string | null): void =>
+    setBesideBy((kept) => {
+      const { [hostId]: _dropped, ...rest } = kept
+      return shellId === null ? rest : { ...rest, [hostId]: shellId }
+    })
+  const toggleBeside = (): void => {
+    if (activeTab === undefined) return
+    if (beside !== null) return keepBeside(activeTab.hostId, null)
+    const other = nextBeside(activeTab)
+    if (other !== null) return keepBeside(activeTab.hostId, other)
+    // One shell only: a second one opens and takes the screen, the first stays beside it.
+    const first = activeTab.activeShell
+    const result = addShell(session, activeTab.hostId, nextId, limits)
+    if (result.kind === 'refused' || first === null) return addShellTo(activeTab.hostId)
+    setSession(result.session)
+    keepBeside(activeTab.hostId, first)
+  }
+  const pickShell = (shellId: string): void => {
+    if (activeTab === undefined) return
+    keepBeside(activeTab.hostId, besideAfterSelect(activeTab, beside, shellId))
+    setSession((s) => selectShell(s, activeTab.hostId, shellId))
+  }
   const report = (hostId: string, shellId: string, r: ShellReport): void => {
+    if (r.kind === 'bind') reloadShells()
     setSession((s) => {
       switch (r.kind) {
         case 'bind':
@@ -575,14 +638,14 @@ export function NetShell(): React.JSX.Element {
             known={knownList}
             chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
             limits={limits}
-            beside={null}
+            beside={wide && paneCount(width) === 2 ? beside : null}
+            {...(wide && paneCount(width) === 2 ? { onBeside: toggleBeside } : {})}
+            footer={<ElsewhereShells shells={elsewhere} onBring={bringHere} />}
             endRequests={endRequests}
             onAddShell={() => {
               if (activeTab !== undefined) addShellTo(activeTab.hostId)
             }}
-            onSelectShell={(shellId) =>
-              setSession((s) => (s.active === null ? s : selectShell(s, s.active, shellId)))
-            }
+            onSelectShell={pickShell}
             onCloseShell={(shellId) => {
               if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
             }}

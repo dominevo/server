@@ -4,6 +4,19 @@
  * page needs no network and no CDN. It speaks `terminal-bridge` and holds no socket and no secret.
  */
 
+/**
+ * What one key event means to the page, as source: the page is a string, and the specs run this same text.
+ * Ctrl+C is never a copy: it always reaches the shell, so it always interrupts. A copy is Ctrl+Shift+C on
+ * Windows and Linux and Cmd+C on a Mac.
+ */
+export const TERMINAL_SHORTCUT_SOURCE = `function shortcutOf(e, mac) {
+    if (e.type !== 'keydown' || e.altKey) return 'pass';
+    var c = e.key === 'c' || e.key === 'C';
+    if (!c) return 'pass';
+    if (mac) return e.metaKey && !e.ctrlKey ? 'copy' : 'pass';
+    return e.ctrlKey && e.shiftKey && !e.metaKey ? 'copy' : 'pass';
+  }`
+
 /** The script of the page. Plain ES5: it runs in whatever WebView the phone has. */
 export const TERMINAL_DOC_SCRIPT = `
 (function () {
@@ -20,6 +33,21 @@ export const TERMINAL_DOC_SCRIPT = `
     var out = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
+  }
+  ${TERMINAL_SHORTCUT_SOURCE}
+  var mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+  // The frame may not own the clipboard API (a sandbox, an old WebView): the selection is then copied the old way.
+  function copySelection() {
+    if (term === null || typeof term.getSelection !== 'function') return false;
+    var text = term.getSelection();
+    if (!text) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () { document.execCommand('copy'); });
+        return true;
+      }
+    } catch (e) {}
+    try { return document.execCommand('copy'); } catch (e) { return false; }
   }
   var fontMin = 9;
   var fontMax = 20;
@@ -70,6 +98,18 @@ export const TERMINAL_DOC_SCRIPT = `
     term.loadAddon(fit);
     document.body.style.background = message.theme.background;
     term.open(document.getElementById('term'));
+    if (typeof term.attachCustomKeyEventHandler === 'function') {
+      term.attachCustomKeyEventHandler(function (e) {
+        if (shortcutOf(e, mac) !== 'copy') return true;
+        // On a Mac the browser's own copy already carries the selection; elsewhere the page copies it.
+        if (!mac) { copySelection(); e.preventDefault(); }
+        return false;
+      });
+    }
+    // A right click copies the selection on Windows and Linux, as their terminals do; with none it is the usual menu.
+    document.addEventListener('contextmenu', function (e) {
+      if (!mac && copySelection()) e.preventDefault();
+    });
     term.onData(function (d) { post({ t: 'data', d: d }); });
     term.onResize(function (size) { post({ t: 'resize', cols: size.cols, rows: size.rows }); });
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refit).observe(document.body);

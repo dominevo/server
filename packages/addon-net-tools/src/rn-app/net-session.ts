@@ -145,6 +145,49 @@ export function addShell(
   }
 }
 
+/** A shell the hub already holds (opened on another device), shown here: its machine opens and the shell re-attaches. */
+export function adoptShell(
+  session: NetSession,
+  host: HostLike,
+  held: { readonly sessionId: string; readonly graceMs: number },
+  nextId: () => string,
+  now: number,
+): NetSession {
+  const existing = session.tabs.find((t) => t.hostId === host.id)
+  const already = existing?.shells.find((s) => s.sessionId === held.sessionId)
+  if (existing !== undefined && already !== undefined)
+    return {
+      ...mapTab(session, host.id, (t) => ({ ...t, section: 'terminal', activeShell: already.id })),
+      active: host.id,
+    }
+  const shell: ShellRef = {
+    id: nextId(),
+    sessionId: held.sessionId,
+    graceMs: held.graceMs,
+    lastSeenAt: now,
+    end: null,
+  }
+  if (existing === undefined) {
+    const tab: HostTab = {
+      hostId: host.id,
+      section: 'terminal',
+      shells: [shell],
+      activeShell: shell.id,
+      shareId: host.shares[0]?.id ?? null,
+    }
+    return { tabs: [...session.tabs, tab], active: host.id }
+  }
+  return {
+    ...mapTab(session, host.id, (t) => ({
+      ...t,
+      section: 'terminal',
+      shells: [...t.shells, shell],
+      activeShell: shell.id,
+    })),
+    active: host.id,
+  }
+}
+
 export function removeShell(session: NetSession, hostId: string, shellId: string): NetSession {
   return mapTab(session, hostId, (t) => {
     const shells = t.shells.filter((s) => s.id !== shellId)

@@ -16,6 +16,7 @@ import {
   MeSchema,
   NodeDirectorySchema,
   ProtocolListSchema,
+  HeldShellListSchema,
   TransferListSchema,
   type NetBrowsableHostRow,
   type NetHostRow,
@@ -24,6 +25,7 @@ import {
   type NetMe,
   type NetNodeDirectory,
   type NetShareProtocol,
+  type NetHeldShell,
   type NetTransferJobRow,
 } from './net-schemas.js'
 
@@ -140,6 +142,17 @@ export type { NetActions } from './net-actions.js'
 export function useNetActions(): NetActions {
   const client = useCapClient()
   return useMemo(() => makeNetActions(client), [client])
+}
+
+/** The shells the hub holds for the caller, on any device (`net-hosts.listMyShells`). */
+export function useMyShells(enabled: boolean): NetData<readonly NetHeldShell[]> {
+  const client = useCapClient()
+  return useNetRead(enabled ? 'my-shells' : null, async () => {
+    const answer = HeldShellListSchema.parse(
+      await client.query('netHosts', 'listMyShells', NO_INPUT),
+    )
+    return answer.shells
+  })
 }
 
 /** The caller's transfers, newest first (`net-files.listTransfers`); a refusal is the read's error. */

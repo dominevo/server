@@ -337,6 +337,20 @@ const TransferRefusedSchema = z.object({
   reason: z.string(),
   detail: z.string().optional(),
 })
+/** One shell the hub holds for the caller (`net-hosts.listMyShells`); only what the app reads. */
+export const HeldShellSchema = z.object({
+  sessionId: z.string().min(1),
+  hostId: z.string().min(1),
+  lastActivityAt: z.number(),
+  attached: z.boolean(),
+  detachedUntil: z.number().optional(),
+  exited: z.object({ code: z.number().optional(), signal: z.string().optional() }).optional(),
+  /** The device that opened or last attached the shell, when the hub was told. */
+  deviceName: z.string().optional(),
+})
+export type NetHeldShell = z.infer<typeof HeldShellSchema>
+export const HeldShellListSchema = z.object({ shells: z.array(HeldShellSchema).readonly() })
+
 export const TransferListSchema = z.union([
   z.object({ kind: z.literal('listed'), jobs: z.array(TransferJobSchema).readonly() }),
   TransferRefusedSchema,

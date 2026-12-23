@@ -17,6 +17,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
+  ActionSheet,
   Icon,
   logger,
   useAuthHeaders,
@@ -76,6 +77,7 @@ import {
   writeFontSize,
 } from './terminal-font.js'
 import { resolveBarInset } from './bottom-inset.js'
+import { HAS_ACTION_SHEET } from './FileActions.js'
 import { keyBarBottomInset, windowShrink } from './terminal-keybar.js'
 import { shouldAutoReconnect } from './net-setup.js'
 import { useKeyboardHeight } from './use-keyboard-height.js'
@@ -190,6 +192,7 @@ export function TerminalTab({
   const [noWebView, setNoWebView] = useState<string | null>(null)
   const [ctrl, setCtrl] = useState(false)
   const [fontSize, setFontSize] = useState<number | null>(null)
+  const [fontMenu, setFontMenu] = useState(false)
   const fontRef = useRef<number>(TERMINAL_FONT.default)
   const keyboardHeight = useKeyboardHeight()
   const safeArea = useSafeAreaInsets()
@@ -365,6 +368,12 @@ export function TerminalTab({
     post({ t: 'font', size: next })
   }
 
+  const resetFont = (): void => {
+    if (fontRef.current === TERMINAL_FONT.default) return
+    keepFontSize(TERMINAL_FONT.default)
+    post({ t: 'font', size: TERMINAL_FONT.default })
+  }
+
   const onUnavailable = useCallback((detail: string): void => setNoWebView(detail), [])
   const reconnect = (): void => dispatch({ type: 'reconnect' })
   const newShell = (): void => {
@@ -483,20 +492,35 @@ export function TerminalTab({
           {status}
         </Text>
         <View style={styles.actions}>
-          <View style={styles.fontControls}>
-            <FontButton
-              label={t('net.terminal.font.smaller')}
-              glyph="A-"
-              disabled={shownFont <= TERMINAL_FONT.min}
-              onPress={() => changeFont(-1)}
-            />
-            <FontButton
-              label={t('net.terminal.font.larger')}
-              glyph="A+"
-              disabled={shownFont >= TERMINAL_FONT.max}
-              onPress={() => changeFont(1)}
-            />
-          </View>
+          {HAS_ACTION_SHEET ? (
+            <Pressable
+              onPress={() => setFontMenu(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('net.terminal.font.menu')}
+              style={[
+                styles.fontButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              testID="net-terminal-menu"
+            >
+              <Icon name="type" size={16} color={colors.foreground} />
+            </Pressable>
+          ) : (
+            <View style={styles.fontControls}>
+              <FontButton
+                label={t('net.terminal.font.smaller')}
+                glyph="A-"
+                disabled={shownFont <= TERMINAL_FONT.min}
+                onPress={() => changeFont(-1)}
+              />
+              <FontButton
+                label={t('net.terminal.font.larger')}
+                glyph="A+"
+                disabled={shownFont >= TERMINAL_FONT.max}
+                onPress={() => changeFont(1)}
+              />
+            </View>
+          )}
           {refusalButton !== null ? (
             <ActionButton
               label={t(refusalButton.labelKey)}
@@ -512,10 +536,47 @@ export function TerminalTab({
               onPress={() => dispatch({ type: 'take-back' })}
             />
           ) : shell.phase === 'refused' || shell.phase === 'closed' ? (
-            <ActionButton label={t('net.terminal.reconnect')} icon="refresh-cw" onPress={reconnect} />
+            <ActionButton
+              label={t('net.terminal.reconnect')}
+              icon="refresh-cw"
+              onPress={reconnect}
+            />
           ) : null}
         </View>
       </View>
+      {typeof ActionSheet === 'function' ? (
+        <ActionSheet
+          visible={fontMenu}
+          title={t('net.terminal.font.title', { size: shownFont })}
+          onClose={() => setFontMenu(false)}
+          actions={[
+            ...(shownFont < TERMINAL_FONT.max
+              ? [
+                  {
+                    id: 'larger',
+                    label: t('net.terminal.font.larger'),
+                    onPress: () => changeFont(1),
+                  },
+                ]
+              : []),
+            ...(shownFont > TERMINAL_FONT.min
+              ? [
+                  {
+                    id: 'smaller',
+                    label: t('net.terminal.font.smaller'),
+                    onPress: () => changeFont(-1),
+                  },
+                ]
+              : []),
+            {
+              id: 'default',
+              label: t('net.terminal.font.reset'),
+              description: t('net.terminal.font.resetHint'),
+              onPress: resetFont,
+            },
+          ]}
+        />
+      ) : null}
       <TerminalSurface
         document={TERMINAL_DOCUMENT}
         port={port}
