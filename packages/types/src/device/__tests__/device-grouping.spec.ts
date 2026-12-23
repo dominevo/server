@@ -8,6 +8,7 @@ import {
   isPickable,
   isStructuralContainer,
   passesRoomToChildren,
+  resolveStandInChild,
 } from '../device-grouping.js'
 
 const container = { type: DeviceType.Container }
@@ -164,5 +165,42 @@ describe('passesRoomToChildren', () => {
         foldedChildKeys: undefined,
       }),
     ).toBe(false)
+  })
+})
+
+describe('resolveStandInChild (planning#1524)', () => {
+  const children = [
+    { id: 11, stableId: 'p-update', type: DeviceType.Update, name: 'Firmware' },
+    { id: 12, stableId: 'p-temp', type: DeviceType.Sensor, name: 'Temperature' },
+  ]
+
+  it('a structural container is drawn as the child the shared resolver picks', () => {
+    const box = { type: DeviceType.Container, stableId: 'p', name: 'Thermostat' }
+    expect(resolveStandInChild(box, children)?.id).toBe(11)
+  })
+
+  it('a device that is its own function keeps itself, whatever children it carries', () => {
+    for (const type of [DeviceType.Climate, DeviceType.Cover, DeviceType.Switch]) {
+      expect(resolveStandInChild({ type, stableId: 'p', name: 'Thermostat' }, children)).toBeNull()
+    }
+  })
+
+  it('a pick or a preference left from when the device was a container no longer applies', () => {
+    const folded = {
+      type: DeviceType.Climate,
+      stableId: 'p',
+      name: 'Thermostat',
+      primaryChildEntityId: 'p-temp',
+      primaryChildPreference: ['update'],
+    }
+    expect(resolveStandInChild(folded, children)).toBeNull()
+    const pump = { type: DeviceType.HeatPump, stableId: 'p', primaryChildEntityId: 'p-temp' }
+    expect(resolveStandInChild(pump, children)).toBeNull()
+    // The same pick on a container still decides.
+    expect(resolveStandInChild({ ...folded, type: DeviceType.Container }, children)?.id).toBe(12)
+  })
+
+  it('a parent whose type is not known is not a container', () => {
+    expect(resolveStandInChild({ type: undefined }, children)).toBeNull()
   })
 })

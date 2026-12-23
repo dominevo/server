@@ -22,14 +22,18 @@
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
 import { createHash } from 'node:crypto'
-import { restrictOscillation, restrictTile, type MayRun, type TileVerdict } from './restrict-tile.js'
+import {
+  restrictOscillation,
+  restrictTile,
+  type MayRun,
+  type TileVerdict,
+} from './restrict-tile.js'
 import type { GridPresets } from './grid-presets.js'
 import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
   callGuarded,
   IconKeySchema,
-  primaryChildPreferenceOf,
-  resolveContainerPrimaryChild,
+  resolveStandInChild,
   kebabToCamel,
   LOCATION_ICON_FALLBACK,
   resolveIconKey,
@@ -85,11 +89,13 @@ import {
 /**
  * The containers among `visible` and what each folds in (planning#1361). A child is folded
  * under the parent `device-manager` listed it under (`groupParentId`, computed once by the
- * server for every list; nothing here decides nesting). A container is a visible device with
- * visible children; the primary child is `resolveContainerPrimaryChild` over the VISIBLE
- * children only, so a caller never learns of one it may not see. A child whose parent is not
- * visible stays a device of its own: the caller saw it before, and still does. A camera that
- * has accessories keeps its own tile (`primaryChildId` null): its accessories are its linked set.
+ * server for every list; nothing here decides nesting). Every visible device with visible
+ * children folds them, so they are not listed twice. Only a STRUCTURAL container stands in with
+ * one of them (`resolveStandInChild`, over the VISIBLE children only, so a caller never learns
+ * of one it may not see); any other parent keeps its own tile (`primaryChildId` null): a camera,
+ * a host, a device that absorbed its actuator and is the thermostat itself (planning#1524). A
+ * child whose parent is not visible stays a device of its own: the caller saw it before, and
+ * still does.
  */
 function containersOf(visible: readonly SectionDevice[]): readonly FoldedContainer[] {
   const visibleIds = new Set(visible.map((d) => d.id))
@@ -105,7 +111,8 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
       const children = byParent.get(container.id) ?? []
       const primary = container.isCamera
         ? null
-        : resolveContainerPrimaryChild(
+        : resolveStandInChild(
+            container,
             children.map((c) => ({
               id: c.id,
               stableId: c.stableId ?? '',
@@ -113,10 +120,6 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
               ...(c.role !== undefined && c.role !== null ? { role: c.role } : {}),
               name: c.name,
             })),
-            container.primaryChildEntityId,
-            container.name,
-            container.type,
-            primaryChildPreferenceOf(container),
           )
       const primaryArea = children.find((c) => c.id === primary?.id)?.areaId
       const areaId =

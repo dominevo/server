@@ -6,7 +6,6 @@
  * Noun strings stay outside — this file only decides which noun to ask for.
  */
 import {
-  CONTAINER_PRIMARY_CHILD_RULES,
   DeviceType,
   primaryChildPreferenceOf,
   resolveContainerPrimaryChild,
@@ -157,10 +156,13 @@ function meaningfulChildCount(siblings: readonly DeviceNameFields[]): number {
   return count
 }
 
-/** A container, or a type that declares which child it stands for. */
+/**
+ * Only a structural container is drawn as one of its children (planning#1524, the rule of
+ * `resolveStandInChild` in `@dominevo/types`, spelled here because the viewer copy resolves an
+ * installed release). Any other parent is itself, whatever pick it still carries.
+ */
 function parentAsksWhichChild(parent: DeviceNameFields): boolean {
-  if (parent.type === DeviceType.Container) return true
-  return CONTAINER_PRIMARY_CHILD_RULES.some((rule) => rule.deviceType === parent.type)
+  return parent.type === DeviceType.Container
 }
 
 function isContainerPrimary(

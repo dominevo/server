@@ -3,8 +3,7 @@ import {
   type DeviceSelectFilter,
   isGroupingDevice,
   isStructuralContainer,
-  primaryChildPreferenceOf,
-  resolveContainerPrimaryChild,
+  resolveStandInChild,
 } from '@dominevo/types'
 
 /**
@@ -189,12 +188,13 @@ function hasLocation(device: SuggestionFleetDevice, location: string): boolean {
   return device.location === location
 }
 
-/** The child a container stands for — the shared resolver, keyed as the server keys it. */
+/** The child a container stands for (`resolveStandInChild`): `null` for any parent that is itself. */
 function primaryChildId(
   container: SuggestionFleetDevice,
   children: readonly SuggestionFleetDevice[],
 ): number | null {
-  const primary = resolveContainerPrimaryChild(
+  const primary = resolveStandInChild(
+    container,
     children.map((c) => ({
       id: c.id,
       stableId: c.stableId,
@@ -202,10 +202,6 @@ function primaryChildId(
       ...(c.role !== undefined && c.role !== null ? { role: c.role } : {}),
       name: c.name,
     })),
-    container.primaryChildEntityId,
-    container.name,
-    container.type,
-    primaryChildPreferenceOf(container),
   )
   return primary === null ? null : primary.id
 }
@@ -218,10 +214,11 @@ function primaryChildId(
  *  - a CONTAINER is never suggested itself. A container family that is in the
  *    location (the container or any of its children) contributes ONE device:
  *    the child the container stands for — the operator's stored pick, else
- *    the automatic one (`resolveContainerPrimaryChild`, role → namesake →
- *    type). Its other children are not suggested; they stay pickable.
+ *    the automatic one (`resolveStandInChild`, role → namesake → type). Its
+ *    other children are not suggested; they stay pickable.
  *  - a type that stands for itself (a heat pump) is suggested as that device;
- *    its circuits are not.
+ *    its circuits are not, also when it still carries a pick from when it was
+ *    a container.
  *  - a container with no child (nothing to stand for) contributes nothing.
  *
  * Validity for the card (kind, capability, already assigned, the host itself)

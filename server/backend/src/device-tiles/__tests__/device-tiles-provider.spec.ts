@@ -162,6 +162,8 @@ interface Opts {
   readonly mixed?: boolean
   /** A host of a non-container type (a switch) with a port child, and a role-less child of an NVR. */
   readonly hosts?: boolean
+  /** A primary-child pick still stored on the host, from when it was a container. */
+  readonly hostPick?: string
   /** The widget watch the provider reports each read to. */
   readonly watch?: WidgetWatchTap
 }
@@ -440,6 +442,7 @@ function world(opts: Opts = {}) {
               areaId: 'a-shed',
               type: 'workload',
               stableId: 'host',
+              ...(opts.hostPick === undefined ? {} : { primaryChildEntityId: opts.hostPick }),
             },
             {
               id: HOST_PORT,
@@ -689,11 +692,14 @@ function world(opts: Opts = {}) {
       }
       return { tile, facts: [], badges: [], rows }
     },
-    getTileChoiceOptions: async ({ deviceId, choiceFrom }) => ({
-      ...CHOICE_OPTIONS,
-      deviceId,
-      stored: infos[choiceFrom ?? deviceId]?.tileChoice ?? null,
-    }),
+    getTileChoiceOptions: async ({ deviceId, choiceFrom }) => {
+      heroChoiceFrom.push({ method: 'getTileChoiceOptions', deviceId, choiceFrom })
+      return {
+        ...CHOICE_OPTIONS,
+        deviceId,
+        stored: infos[choiceFrom ?? deviceId]?.tileChoice ?? null,
+      }
+    },
     resolveControlCall: async ({
       deviceId,
       controlId,
@@ -1355,11 +1361,29 @@ describe('listSections — a non-container host (planning#1361)', () => {
     const s = await provider.listSections({ caller: CALLER })
     expect(s.devices).toContain(HOST)
     expect(s.devices).not.toContain(HOST_PORT)
+    // The host is a device of its own (planning#1524): its port is folded, it never draws the host.
     expect(s.containers.find((c) => c.id === HOST)).toEqual({
       id: HOST,
-      primaryChildId: HOST_PORT,
+      primaryChildId: null,
       childIds: [HOST_PORT],
     })
+  })
+
+  it('getTiles(host) answers the host itself, also with a pick left from when it was a container', async () => {
+    const { provider, heroItems } = world({ hosts: true, hostPick: 'host-p2' })
+    const r = await provider.getTiles({ deviceIds: [HOST], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([HOST])
+    expect(heroItems[0]?.[0]?.choiceFrom).toBeUndefined()
+    expect(r.tiles[0]?.authority).toBe(HOST)
+  })
+
+  it('the tile choice of a host is read from the host, not from a child', async () => {
+    const w = world({ hosts: true })
+    await w.provider.getTileChoice({ deviceId: HOST, caller: CALLER })
+    expect(w.heroChoiceFrom.filter((c) => c.method === 'getTileChoiceOptions')).toEqual([
+      { method: 'getTileChoiceOptions', deviceId: HOST, choiceFrom: undefined },
+    ])
   })
 
   it('a role-less child of an NVR is a row of its own, as in the admin table', async () => {

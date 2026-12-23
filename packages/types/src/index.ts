@@ -1618,6 +1618,8 @@ export {
   isStructuralContainerType,
   passesRoomToChildren,
   type PassesRoomSource,
+  resolveStandInChild,
+  type StandInParent,
   isNestedUnderParent,
   type HasDeviceType,
   type NestableDevice,

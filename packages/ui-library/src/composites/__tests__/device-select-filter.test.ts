@@ -302,6 +302,24 @@ describe('sameLocationSuggestions', () => {
     expect([...sameLocationSuggestions([container, spot1, spot2], 'Hall')]).toEqual([3519])
   })
 
+  it('a pick left on a heat pump from when it was a container does not hand the room to a circuit (planning#1524)', () => {
+    const pump = fleetRow({
+      id: 1,
+      type: 'heat-pump',
+      name: 'Heat pump',
+      location: 'Hall',
+      primaryChildEntityId: 's2',
+    })
+    const circuit = fleetRow({
+      id: 2,
+      type: 'climate',
+      name: 'Circuit 1',
+      location: 'Hall',
+      parentDeviceId: 1,
+    })
+    expect([...sameLocationSuggestions([pump, circuit], 'Hall')]).toEqual([1])
+  })
+
   it("suggests the child a container DECLARED, not the heuristic's", () => {
     // Every child is a `sensor`: the namesake tie-break would pick the
     // container's own "System" status reading. The provider declared PV.

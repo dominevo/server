@@ -14,7 +14,12 @@
  * in one place.
  */
 
-import { CONTAINER_PRIMARY_CHILD_RULES } from './container-primary-child.js'
+import {
+  CONTAINER_PRIMARY_CHILD_RULES,
+  primaryChildPreferenceOf,
+  resolveContainerPrimaryChild,
+  type ContainerChildRef,
+} from './container-primary-child.js'
 import { DeviceType } from './device-type.js'
 
 /** Anything that knows its device type. */
@@ -68,6 +73,42 @@ export function isGroupingDevice(meta: HasDeviceType | null | undefined): boolea
 /** The device is exactly a structural container (not a declared grouping type). */
 export function isStructuralContainer(meta: HasDeviceType | null | undefined): boolean {
   return meta !== null && meta !== undefined && isStructuralContainerType(meta.type)
+}
+
+/** The slice of a parent the stand-in rule reads. */
+export interface StandInParent {
+  readonly type?: string | null | undefined
+  readonly stableId?: string | undefined
+  readonly name?: string | undefined
+  /** The operator's stored pick. Read only while the parent is a structural container. */
+  readonly primaryChildEntityId?: string | null | undefined
+  /** The provider's declared preference. Read only while the parent is a structural container. */
+  readonly primaryChildPreference?: readonly string[] | null | undefined
+}
+
+/**
+ * The child a parent is DRAWN and OPERATED as, or `null` when the parent is itself
+ * (planning#1524). The one rule for every surface that shows one row per device (a tile, a
+ * name, a suggestion): only a structural container stands in with a child. Any other type is
+ * the device, whatever children it lists and whatever pick or preference it still carries
+ * from when it was a container: a device that absorbed its actuator (a fold) no longer has
+ * that actuator among its children, so the best remaining child would be an accessory.
+ *
+ * Deliberately not derived from `hasFunctionCap`: every device carries caps outside
+ * `DIAGNOSTIC_CAPS` (status, probe, ops), so the flag is `true` for a container too.
+ */
+export function resolveStandInChild(
+  parent: StandInParent,
+  children: readonly ContainerChildRef[],
+): ContainerChildRef | null {
+  if (!isStructuralContainerType(parent.type)) return null
+  return resolveContainerPrimaryChild(
+    children,
+    parent.primaryChildEntityId,
+    parent.name,
+    parent.type ?? undefined,
+    primaryChildPreferenceOf(parent),
+  )
 }
 
 /** The slice of a device the room-passing rule reads. */

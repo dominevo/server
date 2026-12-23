@@ -470,6 +470,31 @@ describe('a heat pump does not lend its name to a climate circuit', () => {
   })
 })
 
+describe('a pick left on a device that is no longer a container (planning#1524)', () => {
+  const pump = row({
+    id: 1,
+    name: 'Heat pump',
+    type: 'heat-pump',
+    stableId: 'hp',
+    parentDeviceId: null,
+    primaryChildEntityId: 'c1',
+  })
+  const circuit = row({
+    id: 2,
+    name: 'Circuit 1',
+    type: 'climate',
+    parentDeviceId: 1,
+    stableId: 'c1',
+  })
+
+  it('does not lend the parent name to the child it used to stand for', () => {
+    const nouns = deviceNameNouns('en', frameworkCatalogLookup('en'))
+    expect(formatDeviceName(circuit, 'compact', { parent: pump, siblings: [circuit] }, nouns)).toBe(
+      'Heat pump · Circuit 1',
+    )
+  })
+})
+
 describe('stripDeviceParentPrefix separators', () => {
   it.each([
     ['Zigbee hub - Door contact', 'Door contact'],
