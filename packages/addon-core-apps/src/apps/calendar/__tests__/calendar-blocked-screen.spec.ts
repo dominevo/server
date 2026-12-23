@@ -41,7 +41,7 @@ const text = (key: string, vars: Record<string, string | number> = {}): string =
   (ENGLISH[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_m, n: string) => String(vars[n] ?? ''))
 
 function hub(calendars: readonly object[], events: readonly object[] = []): void {
-  host.hub = { 'calendars-read.listCalendars': calendars, 'calendars-read.listEvents': events }
+  host.hub = { 'calendarsRead.listCalendars': calendars, 'calendarsRead.listEvents': events }
 }
 const prefs = (value: unknown): void => void host.stored.set('prefs', JSON.stringify(value))
 const within = (screen: typeof CalendarScreen): ReactNode =>

@@ -1,6 +1,6 @@
 /**
  * use-calendar-data — the hub reads and writes of the Calendar app: the calendars (`calendars-read`), the events of a
- * window, and create / update / delete through `calendars-edit`.
+ * window, and create / update / delete through `calendars-edit`. The hub mounts both under camelCase names.
  *
  * A read that fails is an error the screen says, never an empty calendar. A hub with no calendars feature answers
  * `null`: a real answer of "nothing here"; an answer that has not come is `undefined`.
@@ -32,7 +32,7 @@ export interface EventWindow {
 
 /** Every calendar the hub lists that is switched on, hub-hidden ones left out. */
 export function useCalendars(): HubRead<readonly CalendarEntry[]> {
-  const query = useCapQuery<readonly CalendarEntry[] | null>('calendars-read', 'listCalendars', undefined, {
+  const query = useCapQuery<readonly CalendarEntry[] | null>('calendarsRead', 'listCalendars', undefined, {
     retry: false,
     staleTimeMs: CALENDARS_STALE_MS,
   })
@@ -45,7 +45,7 @@ export function useCalendars(): HubRead<readonly CalendarEntry[]> {
 /** The events of `[startMs, endMs)` of every calendar; the previous window stays up while the next loads. */
 export function useCalendarEvents(window: EventWindow): HubRead<readonly CalendarEvent[]> {
   const input = useMemo<EventWindow>(() => ({ startMs: window.startMs, endMs: window.endMs }), [window.startMs, window.endMs])
-  const query = useCapQuery<readonly CalendarEvent[] | null>('calendars-read', 'listEvents', input, {
+  const query = useCapQuery<readonly CalendarEvent[] | null>('calendarsRead', 'listEvents', input, {
     retry: false,
     keepPrevious: true,
     staleTimeMs: EVENTS_STALE_MS,
@@ -98,9 +98,9 @@ export interface EventWriters {
 
 /** The three writes. A typed refusal comes back as the answer; a transport failure throws. The events window is read again after an accepted write. */
 export function useEventWriters(refreshEvents: () => void): EventWriters {
-  const create = useCapMutation<CreateInput, CalendarWriteResult>('calendars-edit', 'createEvent')
-  const update = useCapMutation<UpdateInput, CalendarWriteResult>('calendars-edit', 'updateEvent')
-  const remove = useCapMutation<RemoveInput, CalendarWriteResult>('calendars-edit', 'deleteEvent')
+  const create = useCapMutation<CreateInput, CalendarWriteResult>('calendarsEdit', 'createEvent')
+  const update = useCapMutation<UpdateInput, CalendarWriteResult>('calendarsEdit', 'updateEvent')
+  const remove = useCapMutation<RemoveInput, CalendarWriteResult>('calendarsEdit', 'deleteEvent')
   const refreshed = useCallback(
     (result: CalendarWriteResult): CalendarWriteResult => {
       if (result.ok) refreshEvents()

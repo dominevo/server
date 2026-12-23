@@ -136,7 +136,11 @@ interface QueryState {
   readonly isFetching: boolean
 }
 
+/** The hub mounts a capability under its camelCase name (`calendarsRead`): `calendars-read` answers "no procedure". */
+const MOUNTED_NAME = /^[a-z][a-zA-Z0-9]*$/
+
 function answer(cap: string, method: string, input: unknown): Promise<unknown> {
+  if (!MOUNTED_NAME.test(cap)) return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
   const handler = host.hub[`${cap}.${method}`]
   if (handler === undefined) return Promise.resolve(null)
   return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))

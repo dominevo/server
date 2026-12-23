@@ -39,9 +39,9 @@ interface HubOptions {
 
 function useHub(options: HubOptions = {}): void {
   host.hub = {
-    'calendars-read.listCalendars': options.listCalendars ?? [calendar(options.writes ?? ['create', 'update', 'delete'])],
-    'calendars-read.listEvents': options.events ?? [meeting],
-    'calendars-edit.deleteEvent': options.deleteEvent ?? { ok: true },
+    'calendarsRead.listCalendars': options.listCalendars ?? [calendar(options.writes ?? ['create', 'update', 'delete'])],
+    'calendarsRead.listEvents': options.events ?? [meeting],
+    'calendarsEdit.deleteEvent': options.deleteEvent ?? { ok: true },
     ...options.extra,
   }
 }
@@ -151,7 +151,7 @@ describe('CalendarScreen', () => {
   })
 
   it('a save the hub refuses is shown in the form, which stays open with what was typed', async () => {
-    useHub({ extra: { 'calendars-edit.updateEvent': { ok: false, reason: 'source-unavailable' } } })
+    useHub({ extra: { 'calendarsEdit.updateEvent': { ok: false, reason: 'source-unavailable' } } })
     const view = mount()
     fireEvent.click(await view.findByLabelText(/^Meeting,/))
     fireEvent.change(await view.findByTestId('calendar-form-title'), { target: { value: 'Meeting moved' } })
@@ -358,7 +358,7 @@ describe('CalendarScreen', () => {
 
     describe('a save that settles after the person moved on', () => {
       async function openThenCancelDuringSave(save: Deferred): Promise<ReturnType<typeof render>> {
-        withDentist({ 'calendars-edit.updateEvent': () => save.promise })
+        withDentist({ 'calendarsEdit.updateEvent': () => save.promise })
         const view = mount()
         fireEvent.click(await view.findByLabelText(/^Meeting,/))
         await waitFor(() => expect(titleOf(view)).toBe('Meeting'))
@@ -389,7 +389,7 @@ describe('CalendarScreen', () => {
 
       it('a New form: a save started from one New form does not close the next', async () => {
         const save = deferred()
-        withDentist({ 'calendars-edit.createEvent': () => save.promise })
+        withDentist({ 'calendarsEdit.createEvent': () => save.promise })
         const view = mount()
         await view.findByLabelText(/^Meeting,/)
         fireEvent.click(await view.findByLabelText(NEW_EVENT))
@@ -407,7 +407,7 @@ describe('CalendarScreen', () => {
 
     describe('a request made while the open form is being saved', () => {
       async function typedAndSaving(save: Deferred): Promise<ReturnType<typeof render>> {
-        withDentist({ 'calendars-edit.updateEvent': () => save.promise })
+        withDentist({ 'calendarsEdit.updateEvent': () => save.promise })
         setHost({ confirmAnswer: false, launch: { target: 'event:e1' } })
         const view = mount()
         await waitFor(() => expect(titleOf(view)).toBe('Meeting'))
@@ -552,7 +552,7 @@ describe('CalendarScreen', () => {
   describe('the form\'s write buttons', () => {
     it('Save and Delete are live while nothing is in flight, and both go off while the other write runs', async () => {
       const update = deferred()
-      useHub({ extra: { 'calendars-edit.updateEvent': () => update.promise } })
+      useHub({ extra: { 'calendarsEdit.updateEvent': () => update.promise } })
       const view = mount()
       fireEvent.click(await view.findByLabelText(/^Meeting,/))
       await view.findByTestId('calendar-form-save')
