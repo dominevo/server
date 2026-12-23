@@ -3771,6 +3771,26 @@ producing rule's `ownerUserId`. **No bytes ride tRPC**: a row carries
 contains. A digest is filed under its rule's first camera, exactly as its outbox
 row is; "everything this digest produced" is the `ruleId` filter's question.
 
+### A notification's detail shows every file it attached, and says why one is missing (planning#1289)
+
+The notifications app's detail screen (the Activity sheet on a phone, the pane on a wide screen) shows the
+files of a delivery in the viewer kit's `MediaGallery` (host API 19; the app declares `hostApi` 19). The order
+is the screen's: the gallery, the message, the facts; what sends the entry out (copy, share, export the
+source, payload, formatted or source) is the header menu. A past notification has no live tile, the still is
+selected first, a GIF autoplays muted, and Delete is per file.
+
+The library index answers only for files that still exist, so a file that is gone could not say what it was.
+The delivery therefore records, at send time, `attachments`: one `{ kind, cropOf?, artifactId? }` per file the
+send carried (`still`, `crop` with `person` or `face`, `gif`, `clip`, `audio`), including a file the hub could
+not store (no `artifactId`). It is optional in the persisted payload and in `NcHistoryEntry` (a row written
+before it has none, and its missing files show with no kind). The app tells two reasons apart: `not-stored`
+(known from the row alone) and `gone` (stored, absent from the library now; said only after the files read
+answered). The hub keeps no tombstone, so `gone` cannot tell a removed file from one past its retention.
+
+The gallery's `load` is the files read's state: an unanswered read is `loading`, a failed one is `unknown`
+(with Retry), and only an answered read with nothing is "no attachments". The items are empty until the read
+answered, so a failed read never draws files that look like they never existed.
+
 ### The prune windows are the operator's, and they are in DAYS
 
 Four windows were hardcoded in four files with no way to ask any of them. They

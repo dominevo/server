@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A detection notification carries the destination of the phone's open button
+- The notification detail in the app shows every attached file in the viewer's media gallery (needs a viewer with host API 19), with the send-out actions in a header menu, and says why a file is missing
 
 ## [0.1.89] - 2026-12-23
 
