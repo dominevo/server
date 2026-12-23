@@ -27,12 +27,13 @@ import type { NcSystemEventSubject } from '../rule-engine.js'
 import { parseConsumableSubject } from '../alerts/consumable-subject.js'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import { HUB_NODE, type NcSystemStateRow } from './system-state-ledger.js'
-import type {
-  NcStateItem,
-  NcStateItemNode,
-  NcStateSectionId,
-  NcStateSectionRead,
-  NcStateSources,
+import {
+  isEmptyReading,
+  type NcStateItem,
+  type NcStateItemNode,
+  type NcStateSectionId,
+  type NcStateSectionRead,
+  type NcStateSources,
 } from './state-model.js'
 
 export interface NcStateSourcePorts {
@@ -89,6 +90,7 @@ const PER_NODE_SECTIONS: readonly NcStateSectionId[] = ['addon-updates', 'update
 function consumableSummaryLineKey(
   params: Readonly<Record<string, string>>,
   measured: boolean,
+  empty: boolean,
 ): string {
   const form = params['form'] ?? 'part'
   if (form === 'part') {
@@ -97,11 +99,12 @@ function consumableSummaryLineKey(
       : 'summary.line.consumable.part.unmeasured'
   }
   if (form === 'tank') {
-    return params['attention'] === 'full'
-      ? 'summary.line.consumable.tank-full'
-      : 'summary.line.consumable.tank'
+    if (params['attention'] === 'full') return 'summary.line.consumable.tank-full'
+    return empty ? 'summary.line.consumable.tank.empty' : 'summary.line.consumable.tank'
   }
-  if (form === 'product') return 'summary.line.consumable.product'
+  if (form === 'product') {
+    return empty ? 'summary.line.consumable.product.empty' : 'summary.line.consumable.product'
+  }
   return 'summary.line.consumable.bin'
 }
 
@@ -129,7 +132,7 @@ function alertItem(
   const params = withConsumableItemKey(section, open)
   const lineKey =
     section === 'consumables'
-      ? consumableSummaryLineKey(params, open.measured)
+      ? consumableSummaryLineKey(params, open.measured, isEmptyReading(open.reading))
       : (open.subject.bodyKey ?? '')
   const lineParams =
     section === 'consumables' ? (({ deviceName: _deviceName, ...rest }) => rest)(params) : params
@@ -144,6 +147,7 @@ function alertItem(
     lineKey,
     params: lineParams,
     since: open.since,
+    ...(section === 'consumables' && open.reading !== undefined ? { reading: open.reading } : {}),
     ...(section === 'consumables' && deviceId !== undefined && deviceName !== undefined
       ? { device: { id: deviceId, name: deviceName } }
       : {}),

@@ -246,7 +246,10 @@ const COMPOSER_OWN_VOCAB_KEYS = new Set([
 // `textParams` — the declared vocabulary, still checked below — plus ONE name
 // the composer adds: `since` (`lineOf`), the worded time the state opened.
 // `summary.section.unavailable` is filled with `{ section }` (`blockOf`),
-// the section's own title. These are the only names allowed beyond the
+// the section's own title. The one-consumable sentence (planning#1498,
+// `single-consumable.ts`, `when-text.ts`) fills `{{when}}`, `{{day}}`,
+// `{{levelAt}}` and, around it, `{{device}}`, `{{item}}`, `{{sentence}}`.
+// These are the only names allowed beyond the
 // catalog, and only on the keys whose composer supplies them; every other
 // placeholder in these keys is still held to the declared vocabulary.
 const COMPOSER_EXTRA_VARS: readonly {
@@ -255,6 +258,9 @@ const COMPOSER_EXTRA_VARS: readonly {
 }[] = [
   { keyPrefix: 'summary.line.', names: ['since'] },
   { keyPrefix: 'summary.section.unavailable', names: ['section'] },
+  { keyPrefix: 'summary.single.consumable.', names: ['when', 'levelAt', 'day'] },
+  { keyPrefix: 'summary.single.name', names: ['device', 'item', 'sentence'] },
+  { keyPrefix: 'summary.when.at', names: ['day'] },
 ]
 function composerExtraVars(key: string): ReadonlySet<string> {
   return new Set(

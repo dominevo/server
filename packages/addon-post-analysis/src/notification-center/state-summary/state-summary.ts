@@ -20,6 +20,8 @@ import { frozenDeviceLabel, type NcDeviceNameResolver } from '../device-director
 import { localizedRowParams } from '../localized-text-params.js'
 import { evaluateRule, NC_SYSTEM_DEVICE_ID, type NcRuleSubject } from '../rule-engine.js'
 import type { NcTextCatalog } from '../text-catalog.js'
+import type { NcConsumableHistoryFacts } from './consumable-history.js'
+import { singleConsumableText } from './single-consumable.js'
 import {
   excludedGroupsOfRule,
   NC_STATE_SECTION_VAR,
@@ -173,6 +175,15 @@ export interface NcStateSummaryTextInput {
   readonly timeZone?: string
   /** The directory's CURRENT name for a device; absent = the frozen names only. */
   readonly resolveName?: NcDeviceNameResolver
+  /**
+   * The summary of ONE consumable (planning#1498): what its level history said
+   * (absent = unknown) and whether the rule is pinned to that device and item,
+   * so the title already names it and the sentence needs no names.
+   */
+  readonly single?: {
+    readonly facts?: NcConsumableHistoryFacts | undefined
+    readonly pinned: boolean
+  }
 }
 
 const DAY_MS = 86_400_000
@@ -194,24 +205,23 @@ function sinceText(
   }).format(new Date(sinceMs))
 }
 
+function deviceLabelOf(input: NcStateSummaryTextInput, item: NcStateItem): string | undefined {
+  const deviceId = item.subject.deviceId
+  if (deviceId === undefined) return undefined
+  return frozenDeviceLabel(
+    deviceId,
+    item.subject.deviceType,
+    item.params['deviceName'],
+    input.texts.language,
+    item.params['deviceParentName'],
+    input.resolveName?.(deviceId),
+  )
+}
+
 function lineOf(input: NcStateSummaryTextInput, item: NcStateItem): string {
   const since =
     item.since !== undefined ? sinceText(input.texts, item.since, input.nowMs, input.timeZone) : ''
-  const deviceId = item.subject.deviceId
-  const name = item.params['deviceName']
-  const parentName = item.params['deviceParentName']
-  const type = item.subject.deviceType
-  const deviceLabel =
-    deviceId === undefined
-      ? undefined
-      : frozenDeviceLabel(
-          deviceId,
-          type,
-          name,
-          input.texts.language,
-          parentName,
-          input.resolveName?.(deviceId),
-        )
+  const deviceLabel = deviceLabelOf(input, item)
   return input.texts.text({
     key: item.lineKey,
     vars: {
@@ -344,7 +354,41 @@ function groupByDevice(items: readonly NcStateItem[], language: string): readonl
   )
 }
 
+/** The one item of a summary that is exactly one consumable and nothing else (planning#1498). */
+export function singleConsumableOf(summary: NcStateSummary): NcStateItem | null {
+  if (summary.itemCount !== 1 || summary.unavailableCount !== 0) return null
+  const section = summary.sections.find((candidate) => candidate.items.length > 0)
+  const item = section?.items[0]
+  return section?.id === 'consumables' && item !== undefined ? item : null
+}
+
+/** The plain sentence a one-consumable summary carries, instead of its heading and bullet. */
+function singleWords(
+  input: NcStateSummaryTextInput,
+  item: NcStateItem,
+  single: NonNullable<NcStateSummaryTextInput['single']>,
+): { readonly sentence: string; readonly itemName: string } {
+  const itemName = itemNamesOf(input, [item])[0] ?? ''
+  const deviceId = item.subject.deviceId
+  const device =
+    (deviceId !== undefined ? input.resolveName?.(deviceId) : undefined) ??
+    item.device?.name ??
+    deviceLabelOf(input, item) ??
+    ''
+  const sentence = singleConsumableText({
+    texts: input.texts,
+    item,
+    nowMs: input.nowMs,
+    timeZone: input.timeZone,
+    facts: single.facts,
+    names: single.pinned ? undefined : { device, item: itemName },
+  })
+  return { sentence, itemName }
+}
+
 export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummaryText {
+  const lone = singleConsumableOf(input.summary)
+  if (lone !== null) return singleSummaryText(input, lone)
   const sectionVars: Record<string, string> = {}
   const sections: NcStateSectionText[] = []
   for (const section of input.summary.sections) {
@@ -367,5 +411,33 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
     sectionVars,
     itemNames: [...new Set(sections.flatMap((section) => section.itemNames))],
     sections,
+  }
+}
+
+function singleSummaryText(input: NcStateSummaryTextInput, item: NcStateItem): NcStateSummaryText {
+  const { sentence, itemName } = singleWords(input, item, input.single ?? { pinned: false })
+  const itemNames = itemName.length > 0 ? [itemName] : []
+  return {
+    text: sentence,
+    count: 1,
+    // Every section of the summary has its variable, empty but the one that speaks.
+    sectionVars: {
+      ...Object.fromEntries(
+        input.summary.sections.map((section) => [NC_STATE_SECTION_VAR[section.id], '']),
+      ),
+      [NC_STATE_SECTION_VAR.consumables]: sentence,
+    },
+    itemNames,
+    sections: [
+      {
+        id: 'consumables',
+        title: input.texts.text({ key: 'summary.section.consumables' }),
+        text: sentence,
+        body: sentence,
+        count: 1,
+        status: 'read',
+        itemNames,
+      },
+    ],
   }
 }

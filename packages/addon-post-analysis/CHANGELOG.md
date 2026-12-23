@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification's header menu is offered for every entry including recording exports, a file that could not be checked is marked on its own tile while the found ones stay shown, and a clip's poster no longer appears as an extra picture
 - A parked car that really left is retired even when the confirmation look is refused, and the look now goes to the node that has the camera
 - A detection notification carries the destination of the phone's open button
+- A scheduled summary of a single consumable now says it in one plain sentence (for example "Finita da ieri alle 21:10.") instead of the overview, with the moment it ran out and the last refill when the history knows them; an item measured at 0% reads empty, not almost empty
 
 ## [0.1.89] - 2026-12-23
 

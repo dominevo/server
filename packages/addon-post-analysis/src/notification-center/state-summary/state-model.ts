@@ -121,6 +121,31 @@ export interface NcStateItem {
   readonly node?: NcStateItemNode
   /** Set on a consumables item: grouped under this device name (D934). */
   readonly device?: NcStateItemDevice
+  /** Set on a consumables item whose last reading the hub still holds. */
+  readonly reading?: NcStateItemReading
+}
+
+/** The last level and verdict the hub saw for a consumable; `null` = not reported (D393). */
+export interface NcStateItemReading {
+  readonly level: number | null
+  readonly status: string | null
+}
+
+/** Is a consumable reading EMPTY: the provider says so, or the level rounds to 0 percent? */
+export function isEmptyReading(reading: NcStateItemReading | undefined): boolean {
+  if (reading === undefined) return false
+  return reading.status === 'empty' || (reading.level !== null && reading.level < 0.5)
+}
+
+/**
+ * Is the rule pinned to exactly one device and one consumable key? Its summary
+ * then needs no names: the title already says which item it is.
+ */
+export function pinnedToOneConsumable(rule: {
+  readonly conditions: { readonly systemEvent?: NcSystemEventCondition | undefined }
+}): boolean {
+  const condition = rule.conditions.systemEvent
+  return condition?.deviceIds?.length === 1 && condition.consumableKeys?.length === 1
 }
 
 /**

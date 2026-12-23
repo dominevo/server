@@ -518,8 +518,10 @@ export class NcDeviceAlerts {
         lookup: this.deps.lookup,
         ...(logger !== undefined ? { logger } : {}),
       })
-      if (open !== null) out.push(open)
-      else if (parseConsumableSubject(row.subject) !== null || isBatterySubject(row.subject)) {
+      if (open !== null) {
+        const reading = this.readingOf(row.subject)
+        out.push(reading === undefined ? open : { ...open, reading })
+      } else if (parseConsumableSubject(row.subject) !== null || isBatterySubject(row.subject)) {
         this.logger()?.debug('open alert left out of the state summary — it cannot be worded', {
           ...tagsOf(row.subject),
           meta: { subject: row.subject },
@@ -527,6 +529,20 @@ export class NcDeviceAlerts {
       }
     }
     return out
+  }
+
+  /** The last level and verdict seen for a consumable episode; absent for a battery or an unseen item. */
+  private readingOf(subject: string): NcOpenAlert['reading'] {
+    const parts = parseConsumableSubject(subject)
+    if (parts === null) return undefined
+    if (parts.legacy) {
+      const provider = this.lastProvider.get(subject)
+      return provider === undefined
+        ? undefined
+        : { level: provider.item.level, status: provider.item.status }
+    }
+    const wear = this.lastConsumable.get(itemKeyOf(parts.deviceId, parts.key))
+    return wear === undefined ? undefined : { level: wear.item.level, status: wear.item.status }
   }
 
   /**

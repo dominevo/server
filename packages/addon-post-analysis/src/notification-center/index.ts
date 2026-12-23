@@ -1359,6 +1359,9 @@ export class NotificationCenter implements NcEventConsumer {
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
       ensureNames: () => this.warmDeviceNames(),
       ...(deps.readNodeDirectory !== undefined ? { readNodes: deps.readNodeDirectory } : {}),
+      ...(deps.readConsumableLevels !== undefined
+        ? { readConsumableLevels: deps.readConsumableLevels }
+        : {}),
       ...(deps.readRunnerStates !== undefined ? { readRunners: deps.readRunnerStates } : {}),
       // The instant path's hold-off: a device offline for less than it has not
       // been announced, and is not in a summary either.

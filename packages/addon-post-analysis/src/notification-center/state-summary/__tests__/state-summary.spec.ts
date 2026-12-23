@@ -250,7 +250,9 @@ describe('state summary — content', () => {
       ports({ alerts }),
     )
     expect(at25.count).toBe(1)
-    expect(at25.text).toContain('• filter 20%')
+    // One item: a plain sentence (planning#1498), not the bulleted overview.
+    expect(at25.text).toContain('filter')
+    expect(at25.text).not.toContain('•')
     // The default (15) hears neither episode.
     expect(collect(rule({ kinds: ['device-consumable-low'] }), ports({ alerts })).itemCount).toBe(0)
   })

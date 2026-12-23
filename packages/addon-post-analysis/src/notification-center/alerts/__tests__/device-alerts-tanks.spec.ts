@@ -364,6 +364,26 @@ describe('the state summary words an open tank by the band it was RAISED as (D64
     })
   })
 
+  it('an open episode carries the last level and verdict the hub saw (planning#1498)', async () => {
+    const h = harness()
+    observeHeld(
+      h,
+      parseConsumableSliceItem({
+        key: 'water',
+        label: 'water',
+        level: 0.1,
+        status: 'empty',
+        kind: 'supply',
+        form: 'tank',
+      }),
+    )
+    await settle()
+    const open = (h.alerts.openEpisodes() ?? []).find((episode) =>
+      episode.subject.subject.endsWith(':water'),
+    )
+    expect(open?.reading).toEqual({ level: 0.1, status: 'empty' })
+  })
+
   it('the band is dropped when the episode closes', async () => {
     const h = harness()
     observeHeld(h, sliceItem('dustBin', 'full', 'waste', undefined, 'bin'))

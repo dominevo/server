@@ -20,6 +20,8 @@ export interface NcOpenAlert {
   readonly since: number
   readonly subject: NcSystemEventSubject
   readonly measured: boolean
+  /** The last consumable reading the hub saw, when it still holds one. */
+  readonly reading?: { readonly level: number | null; readonly status: string | null }
 }
 
 export interface NcUnmeasuredEpisodeInput {

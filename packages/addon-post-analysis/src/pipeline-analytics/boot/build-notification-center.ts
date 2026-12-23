@@ -58,6 +58,11 @@ import { resolveLinkedMediaCameras } from '../services/event-kinds.js'
 import { resolveMediaOwnerId } from '../track-alias-resolution.js'
 import type { AnalyticsApi, AnalyticsStores } from './boot-types.js'
 import { isCapCall, isCapNode } from './boot-types.js'
+import {
+  CONSUMABLE_LEVEL_HISTORY_KEY,
+  CONSUMABLE_LEVEL_MAX_POINTS,
+  levelSeriesOf,
+} from './consumable-level-series.js'
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
 import { sleepingCameraProbe } from './sleeping-camera-probe.js'
@@ -169,6 +174,19 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       // The state summary's node reconcile (D647 review I2): the cheap node
       // list — registry plus durable history, never `nodes.topology` (D315).
       readNodeDirectory: () => api.nodes.directory.query(),
+      // The state summary of one consumable reads its level history (planning#1498).
+      readConsumableLevels: async (query) => {
+        const result = await api.deviceHistory.query.query({
+          deviceId: query.deviceId,
+          key: CONSUMABLE_LEVEL_HISTORY_KEY,
+          scope: query.itemKey,
+          from: query.fromMs,
+          to: query.toMs,
+          resolution: query.resolution,
+          maxPoints: CONSUMABLE_LEVEL_MAX_POINTS,
+        })
+        return levelSeriesOf(result.series, query.itemKey)
+      },
       // The state summary's recovery read for crash-looped runners (D708): a
       // core block re-enabled or updated emits no `addon.started`, so its
       // crash-loop state is closed by the owner's own status, read per summary.

@@ -3044,6 +3044,21 @@ keeps `split` (`nc-rule-mirror-parity.spec.ts` against the published types),
 every schedule or time-zone edit keeps it, and its Test now answers a summary
 rule per category. The phone has no preview.
 
+**One consumable is one plain sentence (planning#1498).** When the whole summary is
+exactly one item, in the consumables section, and no section is unavailable, `{{summaryText}}`,
+the section's variable and the per-section body carry a sentence with no heading, device line,
+bullet or newline (speaker targets read it aloud): "Empty since yesterday at 21:10.", "At 7%,
+running low since yesterday at 08:17.", and for a refilled form "Last refilled Saturday.". The
+moment it ran out and the last refill come from `device-history`
+(`cap:consumables.items[].level`, scope = the item key; a raw week and an hourly 90 days, read
+through `ctx.api` before the text is built, bounded at 2 s). An unreadable, missing or slow
+history is logged with `tags: { deviceId }` and the sentence uses the episode start worded as
+"flagged since" (it is when the item went LOW, never when it ran out). A rule pinned to one device
+and one consumable key names nothing; any other rule starts with "Device, item:". `when-text.ts`
+holds the day wording (today, yesterday, weekday inside a week, day and month, on the zone's
+calendar). With two or more items the overview is unchanged except that an item measured at 0%
+(or reporting `empty`) reads empty, not "almost empty".
+
 **Where "since" survives a restart (D698).** The liveness and system-state
 ledgers load late in the boot back-fill, and every provider re-announces its
 devices at boot. An observation made before a ledger's load ANSWERED used to

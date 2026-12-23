@@ -44,7 +44,10 @@ import type { NcActionsPort } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import type { NcSceneObservation } from './scene-state-cache.js'
 import type { NcRunnerStateReads } from './state-summary/runner-recovery.js'
-import type { NcNodeDirectoryAnswer } from './state-summary/state-summary-service.js'
+import type {
+  NcNodeDirectoryAnswer,
+  NcStateSummaryServiceDeps,
+} from './state-summary/state-summary-service.js'
 import type { NcBatteryCapCensusPort } from './alerts/battery-cap-census.js'
 import type { NcSummaryPorts } from './summary/summary-producer.js'
 import type { TimelapseRenderPorts } from './timelapse/timelapse-renderer.js'
@@ -624,6 +627,12 @@ export interface NotificationCenterDeps {
    * sections (D647 review I2). Absent ⇒ those sections say "unavailable".
    */
   readonly readNodeDirectory?: () => Promise<NcNodeDirectoryAnswer>
+  /**
+   * `device-history` for ONE consumable's level — the state summary of a single
+   * item says since when it is empty and when it was last refilled
+   * (planning#1498). Absent ⇒ the sentence uses the episode's own facts.
+   */
+  readonly readConsumableLevels?: NcStateSummaryServiceDeps['readConsumableLevels']
   /**
    * The runner state (`core-blocks.list`, `nodes.getNodeAddons`) — the state
    * summary's recovery read for crash-looped runners (D708). Absent ⇒ a

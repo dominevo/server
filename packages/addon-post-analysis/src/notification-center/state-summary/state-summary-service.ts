@@ -22,9 +22,16 @@ import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import type { AddonUpdateComplete } from '../update-complete-coalescer.js'
 import { type NcRunnerStateReads, readRunningRunners } from './runner-recovery.js'
+import {
+  type NcConsumableHistoryFacts,
+  consumableHistoryFacts,
+  type NcLevelSeries,
+} from './consumable-history.js'
+import { type NcStateItem, pinnedToOneConsumable } from './state-model.js'
 import { type NcNodeView, stateSources } from './state-sources.js'
 import {
   collectStateSummary,
+  singleConsumableOf,
   isEmptyStateSummary,
   type NcStateSummary,
   type NcStateSummaryText,
@@ -80,6 +87,15 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
   readonly resolveName?: NcDeviceNameResolver
   /** Warm the directory (bounded) before a summary is worded; never throws. */
   readonly ensureNames?: () => Promise<void>
+  /**
+   * One consumable's level history, read for the summary of a single item
+   * (planning#1498). `null` = the device has no such series. A throw is an
+   * unanswered read; either way the sentence falls back to the episode's own
+   * facts.
+   */
+  readonly readConsumableLevels?: (query: NcConsumableLevelQuery) => Promise<NcLevelSeries | null>
+  /** How long the history may take before the summary is worded without it. */
+  readonly historyTimeoutMs?: number
   /** Build the rule's outbox rows for this subject and enqueue them. */
   readonly enqueue: (
     rule: NcRule,
@@ -87,6 +103,21 @@ export interface NcStateSummaryServiceDeps extends DurableKindDeps {
     origin: NcStateSummaryOrigin,
   ) => Promise<NcStateSummaryEnqueued>
 }
+
+/** One read of an item's level history: a recent raw window and an older hourly one. */
+export interface NcConsumableLevelQuery {
+  readonly deviceId: number
+  readonly itemKey: string
+  readonly fromMs: number
+  readonly toMs: number
+  readonly resolution: 'raw' | '1h'
+}
+
+/** Raw points are kept a few days; older ones are hourly rollups (device-history). */
+const HISTORY_RAW_WINDOW_MS = 7 * 86_400_000
+const HISTORY_ROLLUP_WINDOW_MS = 90 * 86_400_000
+/** The summary is never held back longer than this by a history read. */
+const DEFAULT_HISTORY_TIMEOUT_MS = 2_000
 
 /**
  * Whose row it is: a scheduled window (`system`), or a TEST an operator
@@ -246,7 +277,7 @@ export class NcStateSummaryService {
     const nowMs = this.deps.now()
     const summary = await this.collect(rule, nowMs)
     await this.deps.ensureNames?.()
-    const text = this.word(summary, nowMs)
+    const text = await this.word(rule, summary, nowMs)
     const split = systemEventSummarySplitOf(rule)
     const empty = isEmptyStateSummary(summary)
     // What would be SENT (D698): one row, or one per section with something to
@@ -310,7 +341,7 @@ export class NcStateSummaryService {
       return { recordId, split, nothingToReport: true, sections, rows: [] }
     }
     await this.deps.ensureNames?.()
-    const text = this.word(summary, nowMs)
+    const text = await this.word(rule, summary, nowMs)
     const subjects = stateSummarySubjects({
       rule,
       summary,
@@ -419,13 +450,98 @@ export class NcStateSummaryService {
     }
   }
 
-  private word(summary: NcStateSummary, nowMs: number): NcStateSummaryText {
+  /**
+   * The words of a summary. The history of a SINGLE consumable is read first,
+   * bounded (planning#1498): the text functions stay pure and take the facts.
+   */
+  private async word(
+    rule: NcRule | NcRuleInput,
+    summary: NcStateSummary,
+    nowMs: number,
+  ): Promise<NcStateSummaryText> {
+    const lone = singleConsumableOf(summary)
+    const facts = lone === null ? undefined : await this.levelFacts(lone, nowMs)
+    const timeZone = this.deps.scheduleSite?.()?.timeZone
     return stateSummaryText({
       texts: this.deps.texts(),
       summary,
       nowMs,
+      ...(timeZone !== undefined ? { timeZone } : {}),
       ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
+      ...(lone !== null ? { single: { facts, pinned: pinnedToOneConsumable(rule) } } : {}),
     })
+  }
+
+  /**
+   * What the level history says about the one item, or `undefined`. Never
+   * longer than the bound, never throws: an error, a missing series or a slow
+   * answer is a log line and the sentence falls back to the episode's facts.
+   */
+  private async levelFacts(
+    item: NcStateItem,
+    nowMs: number,
+  ): Promise<NcConsumableHistoryFacts | undefined> {
+    const read = this.deps.readConsumableLevels
+    const deviceId = item.subject.deviceId
+    const itemKey = item.params['itemKey']
+    const form = item.params['form']
+    // Only a tank or a product is "empty since" / "refilled"; the others need no history.
+    const refilled = form === 'product' || (form === 'tank' && item.params['attention'] !== 'full')
+    if (read === undefined || deviceId === undefined || itemKey === undefined || !refilled) {
+      return undefined
+    }
+    const tags = { deviceId }
+    const recentFromMs = nowMs - HISTORY_RAW_WINDOW_MS
+    const attempt = async (query: NcConsumableLevelQuery): Promise<NcLevelSeries | null> => {
+      try {
+        return await read(query)
+      } catch (err) {
+        this.deps.logger.warn('state summary: a consumable level history read failed', {
+          tags,
+          meta: {
+            item: itemKey,
+            resolution: query.resolution,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+        return null
+      }
+    }
+    const reads = Promise.all([
+      attempt({ deviceId, itemKey, fromMs: recentFromMs, toMs: nowMs, resolution: 'raw' }),
+      attempt({
+        deviceId,
+        itemKey,
+        fromMs: nowMs - HISTORY_ROLLUP_WINDOW_MS,
+        toMs: nowMs,
+        resolution: '1h',
+      }),
+    ])
+    const timeoutMs = this.deps.historyTimeoutMs ?? DEFAULT_HISTORY_TIMEOUT_MS
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), timeoutMs)
+    })
+    try {
+      const answer = await Promise.race([reads, deadline])
+      if (answer === 'timeout') {
+        this.deps.logger.warn('state summary: the level history was too slow — worded without it', {
+          tags,
+          meta: { item: itemKey, timeoutMs },
+        })
+        return undefined
+      }
+      const [recent, older] = answer
+      if (recent === null && older === null) {
+        this.deps.logger.debug('state summary: no level history for the item — worded without it', {
+          tags,
+          meta: { item: itemKey },
+        })
+      }
+      return consumableHistoryFacts({ recent, older, recentFromMs })
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private async deliver(
@@ -436,7 +552,7 @@ export class NcStateSummaryService {
     // The window's END is the moment the summary speaks for: "since" is
     // measured from it, like every other word of the row.
     await this.deps.ensureNames?.()
-    const text = this.word(summary, window.endMs)
+    const text = await this.word(rule, summary, window.endMs)
     const subjects = stateSummarySubjects({
       rule,
       summary,
