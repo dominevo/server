@@ -6,7 +6,7 @@ import type { AnswerState } from '../calendar-answers.js'
 import type { CalendarEvent } from '../calendar-types.js'
 import { useLandingTarget } from '../use-landing-target.js'
 
-const launch = vi.hoisted(() => ({ params: {} as Record<string, string> }))
+const launch = vi.hoisted((): { params: Record<string, string> } => ({ params: {} }))
 const warn = vi.hoisted(() => vi.fn())
 vi.mock('@dominevo/viewer-kit', () => ({ useKitLaunchParams: () => launch.params, logger: { warn } }))
 

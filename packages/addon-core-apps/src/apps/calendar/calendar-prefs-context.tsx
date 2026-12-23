@@ -1,7 +1,7 @@
 /**
  * calendar-prefs-context — the Calendar app's remembered choices (`calendar-prefs.ts` says what is in them),
  * shared by every screen of the app. In memory first, so a remount in the same session opens on it with no storage
- * round trip; the hub storage (`useKitHubStorage('calendar')`, key `prefs`) carries it across a restart. Unreadable
+ * round trip; this device's storage, keyed by hub (`useKitHubStorage('calendar')`, key `prefs`), carries it across a restart. Unreadable
  * storage is "nothing remembered", never a throw.
  *
  * Hub level storage: which calendars are hidden and which colour each wears is NOT written to the

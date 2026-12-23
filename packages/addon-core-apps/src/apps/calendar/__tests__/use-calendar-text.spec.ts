@@ -4,9 +4,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { PALETTE_LABEL_KEYS, REFUSAL_KEYS, SOURCE_KEYS } from '../calendar-messages.js'
 import { CALENDAR_CATALOGS, useCalendarText } from '../use-calendar-text.js'
 
-const seen = vi.hoisted(() => ({ catalogs: [] as unknown[] }))
+const seen = vi.hoisted((): { catalogs: unknown[] } => ({ catalogs: [] }))
 vi.mock('../kit-parts.js', () => ({
   useKitCatalog: (catalogs: unknown) => {
     seen.catalogs.push(catalogs)
@@ -49,6 +50,26 @@ describe('useCalendarText', () => {
     }
     expect(used.size).toBeGreaterThan(20)
     const missing = [...used].filter((key) => !has(CALENDAR_CATALOGS.en, key) || !has(CALENDAR_CATALOGS['it'] ?? {}, key))
+    expect(missing).toEqual([])
+  })
+
+  it('has every key of the tables the screens index into, in both languages', () => {
+    const tables = { PALETTE_LABEL_KEYS, REFUSAL_KEYS, SOURCE_KEYS }
+    for (const [name, table] of Object.entries(tables)) {
+      const keys = Object.values(table)
+      expect(keys.length, name).toBeGreaterThan(0)
+      const missing = keys.filter((key) => !has(CALENDAR_CATALOGS.en, key) || !has(CALENDAR_CATALOGS['it'] ?? {}, key))
+      expect(missing, name).toEqual([])
+    }
+  })
+
+  it('has every catalogue key written anywhere in the screens as a string, tables inside a component included', () => {
+    const dir = join(__dirname, '..')
+    const written = new Set<string>()
+    for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
+      for (const match of readFileSync(join(dir, file), 'utf8').matchAll(/'(v2\.calendarApp\.[\w.-]+)'/g)) written.add(match[1] ?? '')
+    }
+    const missing = [...written].filter((key) => !has(CALENDAR_CATALOGS.en, key) || !has(CALENDAR_CATALOGS['it'] ?? {}, key))
     expect(missing).toEqual([])
   })
 })

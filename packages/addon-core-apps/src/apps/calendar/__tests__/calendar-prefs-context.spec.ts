@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Calendar's preferences on the hub storage: a choice made before the store is ready is merged with the stored
+ * The Calendar's preferences in this device's storage, kept per hub: a choice made before the store is ready is merged with the stored
  * copy and written once; a stored copy (an adopted old one included) is kept under a change; another hub's
  * preferences are never shown or written under this one.
  */
@@ -16,7 +16,7 @@ interface FakeStorage {
   removeItem: ReturnType<typeof vi.fn>
 }
 
-const current = vi.hoisted(() => ({ storage: null as unknown }))
+const current = vi.hoisted((): { storage: unknown } => ({ storage: null }))
 vi.mock('../kit-parts.js', () => ({ useKitHubStorage: () => current.storage }))
 
 function fakeStorage(ready: boolean, stored: string | null): FakeStorage {
@@ -125,5 +125,40 @@ describe('CalendarPrefsProvider', () => {
     release(STORED_HIDDEN)
     await flush()
     expect(result.current.prefs.calendars['work']).toBeUndefined()
+  })
+
+  it('a choice queued against a hub whose read never answered is dropped when another hub arrives', async () => {
+    const slowA = fakeStorage(true, null)
+    slowA.getItem.mockImplementation(() => new Promise<string | null>(() => undefined))
+    current.storage = slowA
+    const { result, rerender } = renderHook(() => useCalendarPrefs(), { wrapper })
+    act(() => result.current.setHidden('home', true))
+    expect(result.current.prefs.calendars['home']?.hidden).toBe(true)
+
+    const hubB = fakeStorage(true, null)
+    current.storage = hubB
+    rerender()
+    await flush()
+    expect(result.current.prefs.calendars['home']).toBeUndefined()
+    expect(slowA.setItem).not.toHaveBeenCalled()
+    expect(hubB.setItem).not.toHaveBeenCalled()
+  })
+
+  it('a choice queued while no hub is known, then a hub that is never the first, is dropped too', async () => {
+    const unknown = fakeStorage(false, null)
+    current.storage = unknown
+    const { result, rerender } = renderHook(() => useCalendarPrefs(), { wrapper })
+    act(() => result.current.setHidden('home', true))
+
+    const hubA = fakeStorage(true, null)
+    hubA.getItem.mockImplementation(() => new Promise<string | null>(() => undefined))
+    current.storage = hubA
+    rerender()
+    const hubB = fakeStorage(true, null)
+    current.storage = hubB
+    rerender()
+    await flush()
+    expect(result.current.prefs.calendars['home']).toBeUndefined()
+    expect(hubB.setItem).not.toHaveBeenCalled()
   })
 })

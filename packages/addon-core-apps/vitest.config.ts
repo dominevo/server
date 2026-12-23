@@ -12,6 +12,8 @@ export default defineConfig({
     alias: {
       'react-native': stub('react-native'),
       '@dominevo/viewer-kit': stub('viewer-kit'),
+      '@react-navigation/native': stub('react-navigation'),
+      'react-native-safe-area-context': stub('safe-area-context'),
     },
   },
   test: {

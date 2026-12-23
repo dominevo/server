@@ -11,7 +11,7 @@ interface Query {
   isFetching: boolean
   refetch: () => void
 }
-const kit = vi.hoisted(() => ({ query: null as unknown, feature: 'pending' as string }))
+const kit = vi.hoisted((): { query: unknown; feature: string } => ({ query: null, feature: 'pending' }))
 vi.mock('@dominevo/viewer-kit', () => ({
   useCapQuery: () => kit.query,
   useCapMutation: () => vi.fn(),

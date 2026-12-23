@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /** The access gate on screen: only a real denial refuses, and a failed read offers Retry that asks the hub again. */
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CalendarGate } from '../CalendarGate.js'
 
 const kit = vi.hoisted(() => ({ state: 'pending', retry: vi.fn() }))
-vi.mock('react-native', () => ({ View: (props: { children?: unknown }) => createElement('div', null, props.children as never), StyleSheet: { create: (styles: unknown) => styles }, Platform: { OS: 'web' } }))
+vi.mock('react-native', () => ({ View: (props: { children?: ReactNode }) => createElement('div', null, props.children), StyleSheet: { create: (styles: unknown) => styles }, Platform: { OS: 'web' } }))
 vi.mock('@dominevo/viewer-kit', () => ({
   useKitTheme: () => ({ colors: { background: '#000' } }),
   EmptyState: (props: { title: string }) => createElement('p', { 'data-testid': 'denied' }, props.title),

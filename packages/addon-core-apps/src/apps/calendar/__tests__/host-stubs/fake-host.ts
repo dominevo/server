@@ -1,0 +1,306 @@
+/**
+ * A fake host for mounting the Calendar screen in jsdom: the react-native primitives as DOM nodes and the kit's hooks
+ * and components over plain React state. It is a stand-in for what the real viewer provides, not a copy of it: it
+ * draws no styling, but it keeps the behaviour the screen's specs read: a hub that answers (or does not) per cap
+ * method, a session feature that can still be pending, launch params that hand a NEW object at every open (host
+ * API 25), a confirm that answers what the spec says, and a modal that exists only while visible.
+ */
+import { createElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
+import en from '../../../../../i18n/en.json'
+
+type Handler = unknown | ((input: unknown) => unknown)
+type FeatureState = 'pending' | 'granted' | 'denied' | 'unavailable'
+type Style = unknown
+interface Children {
+  readonly children?: ReactNode
+}
+
+/** Everything a spec can steer or read. `setHost` re-renders every consumer. */
+export interface FakeHost {
+  hub: Record<string, Handler>
+  feature: FeatureState
+  launch: Readonly<Record<string, string>>
+  wide: boolean
+  confirmAnswer: boolean | Promise<boolean>
+  asked: string[]
+  navigated: string[]
+  stored: Map<string, string>
+  warnings: string[]
+}
+
+const listeners = new Set<() => void>()
+let version = 0
+
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], navigated: [], stored: new Map(), warnings: [] }
+export const platform = { OS: 'ios' }
+
+export function resetHost(): void {
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], navigated: [], stored: new Map(), warnings: [] })
+  platform.OS = 'ios'
+  bump()
+}
+
+/** Change a field and re-render. A launch is always a new object, as the host hands one at every open. */
+export function setHost(patch: Partial<Omit<FakeHost, 'launch'>> & { launch?: Readonly<Record<string, string>> }): void {
+  Object.assign(host, patch, patch.launch === undefined ? {} : { launch: { ...patch.launch } })
+  bump()
+}
+
+function bump(): void {
+  version += 1
+  listeners.forEach((listener) => listener())
+}
+
+function useHostVersion(): void {
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => version,
+  )
+}
+
+// react-native -------------------------------------------------------------------------------------------------------
+
+interface PressProps extends Children {
+  readonly onPress?: () => void
+  readonly disabled?: boolean
+  readonly testID?: string
+  readonly accessibilityLabel?: string
+  readonly style?: Style
+}
+
+function Pressable({ children, onPress, disabled, testID, accessibilityLabel }: PressProps): ReactNode {
+  return createElement(
+    'div',
+    {
+      role: 'button',
+      tabIndex: 0,
+      'data-testid': testID,
+      'aria-label': accessibilityLabel,
+      'aria-disabled': disabled === true ? 'true' : undefined,
+      onClick: disabled === true ? undefined : onPress,
+    },
+    children,
+  )
+}
+
+const plain =
+  (tag: string) =>
+  ({ children, testID, accessibilityLabel }: Children & { readonly testID?: string; readonly accessibilityLabel?: string; readonly style?: Style }): ReactNode =>
+    createElement(tag, { 'data-testid': testID, 'aria-label': accessibilityLabel }, children)
+
+export const reactNative = {
+  View: plain('div'),
+  Text: plain('span'),
+  ScrollView: plain('div'),
+  Pressable,
+  StyleSheet: { create: <T>(styles: T): T => styles, flatten: (style: Style): Style => style },
+  PixelRatio: { getFontScale: (): number => 1, get: (): number => 1 },
+  Platform: platform,
+}
+
+export const safeArea = { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }
+export const navigation = { useNavigation: () => ({ navigate: (route: string) => host.navigated.push(route), goBack: () => undefined }) }
+
+// the kit ------------------------------------------------------------------------------------------------------------
+
+const colorProxy: Record<string, string> = new Proxy({}, { get: () => '#202020' })
+const THEME = { colors: colorProxy }
+
+interface CatalogEntries {
+  readonly [key: string]: string
+}
+interface CatalogsArg {
+  readonly en: CatalogEntries
+}
+const interpolate = (text: string, vars?: Record<string, string | number>): string => text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars?.[name] ?? ''))
+
+function useKitCatalog(catalogs: CatalogsArg): (key: string, vars?: Record<string, string | number>) => string {
+  return useCallback(
+    (key, vars) => {
+      const count = vars?.['count']
+      const plural = count === undefined ? undefined : catalogs.en[`${key}_${count === 1 ? 'one' : 'other'}`]
+      return interpolate(plural ?? catalogs.en[key] ?? key, vars)
+    },
+    [catalogs],
+  )
+}
+
+interface QueryState {
+  readonly data: unknown
+  readonly isError: boolean
+  readonly isPending: boolean
+  readonly isFetching: boolean
+}
+
+function answer(cap: string, method: string, input: unknown): Promise<unknown> {
+  const handler = host.hub[`${cap}.${method}`]
+  if (handler === undefined) return Promise.resolve(null)
+  return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))
+}
+
+function useCapQuery(cap: string, method: string, input?: unknown): QueryState & { readonly refetch: () => Promise<void> } {
+  const key = JSON.stringify([cap, method, input ?? null])
+  const [state, setState] = useState<QueryState>({ data: undefined, isError: false, isPending: true, isFetching: true })
+  const run = useCallback(async (): Promise<void> => {
+    setState((previous) => ({ ...previous, isFetching: true }))
+    try {
+      const data = await answer(cap, method, input)
+      setState({ data, isError: false, isPending: false, isFetching: false })
+    } catch {
+      setState({ data: undefined, isError: true, isPending: false, isFetching: false })
+    }
+    // `key` stands for the input: a new object each render must not re-read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  useEffect(() => {
+    void run()
+  }, [run])
+  return { ...state, refetch: run }
+}
+
+function useCapMutation(cap: string, method: string): { readonly mutateAsync: (input: unknown) => Promise<unknown>; readonly isPending: boolean } {
+  const [isPending, setPending] = useState(false)
+  const mutateAsync = useCallback(
+    async (input: unknown): Promise<unknown> => {
+      setPending(true)
+      try {
+        const result = await answer(cap, method, input)
+        if (result === null) throw new Error(`fake host: no answer for ${cap}.${method}`)
+        return result
+      } finally {
+        setPending(false)
+      }
+    },
+    [cap, method],
+  )
+  return { mutateAsync, isPending }
+}
+
+const noop = (): void => undefined
+const logger = {
+  debug: noop,
+  info: noop,
+  error: noop,
+  warn: (...args: unknown[]): void => {
+    host.warnings.push(args.map(String).join(' '))
+  },
+}
+
+const storage = {
+  ready: true,
+  getItem: (key: string): Promise<string | null> => Promise.resolve(host.stored.get(key) ?? null),
+  setItem: (key: string, value: string): Promise<void> => {
+    host.stored.set(key, value)
+    return Promise.resolve()
+  },
+  removeItem: (key: string): Promise<void> => {
+    host.stored.delete(key)
+    return Promise.resolve()
+  },
+}
+
+interface ActionLike {
+  readonly id: string
+  readonly label: string
+  readonly onPress: () => void
+}
+interface ButtonLike {
+  readonly label: string
+  readonly onPress?: () => void
+  readonly disabled?: boolean
+  readonly testID?: string
+}
+
+const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
+  createElement(Pressable, { onPress, disabled: disabled === true, testID }, createElement('span', null, label))
+
+const DISMISS_MS = 450
+
+export const kit = {
+  logger,
+  useKitTheme: () => THEME,
+  KIT_THEME: { dark: colorProxy, light: colorProxy },
+  useKitCatalog,
+  useCapQuery,
+  useCapMutation,
+  useKitFeature: (): FeatureState => {
+    useHostVersion()
+    return host.feature
+  },
+  useKitFeatureRetry: () => noop,
+  useKitLaunchParams: (): Readonly<Record<string, string>> => {
+    useHostVersion()
+    return host.launch
+  },
+  useKitHubStorage: () => storage,
+  useDateLocale: (): string => 'en',
+  weekdayInitials: (): readonly string[] => ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+  useKitWideDetailLayout: (): boolean => {
+    useHostVersion()
+    return host.wide
+  },
+  useHostBack: noop,
+  useConfirm: () => async (options: { readonly title: string }): Promise<boolean> => {
+    host.asked.push(options.title)
+    return host.confirmAnswer
+  },
+  remainingDismissMs: (closedAtMs: number | null, nowMs: number): number => (closedAtMs === null ? 0 : Math.max(0, DISMISS_MS - (nowMs - closedAtMs))),
+  waitMs: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
+  SCREEN_GUTTER: 16,
+  TIME_GRID_GUTTER: 48,
+  SHEET_ICON_BUTTON_SIZE: 32,
+  CONTROL: { sm: 32, md: 40, lg: 48 },
+  ICON: { sm: 14, md: 18, lg: 20 },
+  TABULAR: {},
+  withAlpha: (color: string): string => color,
+  Icon: (): ReactNode => null,
+  SkeletonBox: plain('div'),
+  TimeGrid: (): ReactNode => null,
+  SwatchGrid: ({ swatches, selected, onSelect }: { readonly swatches: readonly { readonly id: string; readonly color: string }[]; readonly selected?: string; readonly onSelect: (id: string) => void }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-testid': 'swatch-grid', 'data-selected': selected },
+      swatches.map((swatch) => createElement('div', { key: swatch.id, 'data-swatch': swatch.id, 'data-color': swatch.color, role: 'button', onClick: () => onSelect(swatch.id) })),
+    ),
+  KitScreenScroll: plain('div'),
+  ScreenToolbar: ({ title, actions }: { readonly title: string; readonly actions?: readonly ActionLike[] }): ReactNode =>
+    createElement(
+      'div',
+      null,
+      createElement('span', null, title),
+      (actions ?? []).map((action) => createElement(Pressable, { key: action.id, onPress: action.onPress, accessibilityLabel: action.label, testID: `toolbar-${action.id}` })),
+    ),
+  SheetModal: ({ visible, children, dialogLabel }: Children & { readonly visible: boolean; readonly dialogLabel?: string }): ReactNode =>
+    visible ? createElement('div', { role: 'dialog', 'aria-label': dialogLabel }, children) : null,
+  SheetHeader: ({ title, onClose, testID }: { readonly title: string; readonly onClose: () => void; readonly testID?: string }): ReactNode =>
+    createElement('div', { 'data-testid': testID }, createElement('span', null, title), createElement(Pressable, { onPress: onClose, accessibilityLabel: 'Close' })),
+  SheetIconButton: ({ label, onPress, testID }: { readonly label: string; readonly onPress: () => void; readonly testID?: string }): ReactNode =>
+    createElement(Pressable, { onPress, testID, accessibilityLabel: label }),
+  Button: button,
+  Row: ({ label, value, onPress, testID }: { readonly label: string; readonly value?: string; readonly onPress?: () => void; readonly testID?: string }): ReactNode =>
+    createElement(Pressable, { onPress, testID, disabled: onPress === undefined }, createElement('span', null, label), createElement('span', null, value)),
+  ToggleRow: ({ label, value, onValueChange, accessory, detail }: { readonly label: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly accessory?: ReactNode; readonly detail?: ReactNode }): ReactNode =>
+    createElement('div', null, createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label)), accessory, detail),
+  TextField: ({ value, onChangeText, testID, placeholder }: { readonly value: string; readonly onChangeText: (text: string) => void; readonly testID?: string; readonly placeholder?: string }): ReactNode =>
+    createElement('input', { value, placeholder, 'data-testid': testID, onChange: (event: { target: { value: string } }) => onChangeText(event.target.value) }),
+  ActionSheet: ({ visible, actions }: { readonly visible: boolean; readonly actions: readonly ActionLike[] }): ReactNode =>
+    visible ? createElement('div', { role: 'menu' }, actions.map((action) => createElement(Pressable, { key: action.id, onPress: action.onPress }, createElement('span', null, action.label)))) : null,
+  EmptyState: ({ title, body, testID }: { readonly title: string; readonly body?: string; readonly testID?: string }): ReactNode =>
+    createElement('div', { 'data-testid': testID }, createElement('span', null, title), createElement('span', null, body)),
+  ErrorState: ({ title, body, onRetry }: { readonly title: string; readonly body?: string; readonly onRetry?: () => void }): ReactNode =>
+    createElement('div', null, createElement('span', null, title), createElement('span', null, body), createElement(Pressable, { onPress: onRetry }, createElement('span', null, 'Retry'))),
+  FilterChip: ({ label, onPress }: { readonly label: string; readonly onPress: () => void }): ReactNode => createElement(Pressable, { onPress }, createElement('span', null, label)),
+  SegmentedControl: ({ options, value, onChange }: { readonly options: readonly { readonly value: string; readonly label: string }[]; readonly value: string; readonly onChange: (value: string) => void }): ReactNode =>
+    createElement(
+      'div',
+      { 'data-value': value },
+      options.map((option) => createElement(Pressable, { key: option.value, onPress: () => onChange(option.value) }, createElement('span', null, option.label))),
+    ),
+}
+
+/** The real English catalogue, so a spec reads the same sentences a person does. */
+export const ENGLISH: Readonly<Record<string, string>> = en

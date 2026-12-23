@@ -1,14 +1,14 @@
 /**
- * kit-parts — the host API 24 pieces this app draws with, asserted present once.
+ * kit-parts — the host API 25 pieces this app draws with, asserted present once.
  *
- * The kit's typings mark every API 24 export `| undefined` ("absent on an older viewer"). This bundle
- * declares `hostApi` 24, so the host refuses to mount it on an older viewer; a missing export here means the
+ * The kit's typings mark every API 24 and 25 export `| undefined` ("absent on an older viewer"). This bundle
+ * declares `hostApi` 25, so the host refuses to mount it on an older viewer; a missing export here means the
  * host and the declaration disagree, and failing at load with the name beats a blank screen.
  */
 import * as kit from '@dominevo/viewer-kit'
 
 function part<T>(value: T | undefined, name: string): T {
-  if (value === undefined) throw new Error(`calendar: the viewer does not provide ${name} (host API 24)`)
+  if (value === undefined) throw new Error(`calendar: the viewer does not provide ${name} (host API 25)`)
   return value
 }
 

@@ -3,6 +3,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CALENDAR_PREFS_DEFAULTS } from '../calendar-prefs.js'
+import type { CalendarEntry } from '../calendar-types.js'
 import { useCalendarColors } from '../use-calendar-colors.js'
 
 const themes = vi.hoisted(() => {
@@ -17,7 +18,8 @@ vi.mock('../kit-parts.js', () => ({ KIT_THEME: themes }))
 
 describe('useCalendarColors', () => {
   it('picks the slot against the dark palette and paints it in the active theme', () => {
-    const calendars = [{ id: 'work', color: '#0000ff' }] as never
+    const work: CalendarEntry = { id: 'work', name: 'Work', source: 'addon', enabled: true, writes: [], color: '#0000ff', defaultColor: '#0000ff', visible: true }
+    const calendars = [work]
     const { result } = renderHook(() => useCalendarColors(calendars, CALENDAR_PREFS_DEFAULTS))
     // Against the dark palette #0000ff is `primary`; against the light one it would be `danger` (#0000fe).
     expect(result.current('work')).toBe(LIGHT.primary)

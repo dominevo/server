@@ -12,6 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New addon: the bundles and drawer entries of the core apps, Calendar and Intercom (not shown until their screens ship).
-- Calendar is now a bundle served by the hub: same screens, texts and gestures, with its preferences kept on the hub.
+- Calendar is now a bundle served by the hub: same screens, texts and gestures, with its preferences kept on this device, per hub.
 - Calendar sheets carry their dialog label; Calendar preferences merge a choice made before the hub storage is ready and never cross hubs.
 - Calendar targets host API 25: its own English and Italian texts, an automatic colour that ignores the theme, Retry on a failed access read.

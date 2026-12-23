@@ -1,6 +1,6 @@
 /**
  * The slice of the host's shared modules the Calendar app uses. The host provides the real modules at
- * runtime (`HOST_API = 24`); these declarations only type the calls. Adding a prop here is the review point
+ * runtime (`HOST_API = 25`); these declarations only type the calls. Adding a prop here is the review point
  * for "does the host module really take it".
  */
 declare module 'react-native' {
