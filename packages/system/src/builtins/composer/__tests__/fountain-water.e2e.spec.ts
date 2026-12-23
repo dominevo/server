@@ -69,6 +69,7 @@ function makeRecordingApi(): { readonly api: AddonApi; readonly calls: ApiCall[]
       return { deviceId: isRecord(input) ? input['deviceId'] : 0, entries: [] }
     }
     if (method === 'loadRuntimeState') return {}
+    if (method === 'loadConfig') return {}
     if (method === 'getChildrenBatch') {
       const ids = isRecord(input) ? input['parentDeviceIds'] : []
       return Object.fromEntries((Array.isArray(ids) ? ids : []).map((id) => [String(id), []]))

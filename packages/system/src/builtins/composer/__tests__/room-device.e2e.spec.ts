@@ -116,6 +116,7 @@ function makeRecordingApi(): RecordingApi {
     // A fresh device's stored runtime state: the hub answers `{}`, never
     // nothing — a load with no answer refuses the build (D677).
     if (method === 'loadRuntimeState') return {}
+    if (method === 'loadConfig') return {}
     // The accessory reconcile reads the device's children (none, for a composed device).
     if (method === 'getChildrenBatch') {
       const ids = isRecord(input) ? input['parentDeviceIds'] : []
