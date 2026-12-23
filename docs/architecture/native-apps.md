@@ -369,8 +369,9 @@ targets and icons are those of the builtin `native` declarations.
   bundle. There is no one-bundle-per-addon limit on the server.
 - **Switched on by one flag.** An app is declared only when `ready: true` in `src/core-apps.ts`
   (and its bundle is built); an app whose screens do not exist yet stays `ready: false` and lists
-  nothing. Calendar is ready: its screens live in `src/apps/calendar/` (entry `index.tsx`, keeping
-  `export const hostApi` equal to the app's `hostApi` in `core-apps.ts`, which a spec checks).
+  nothing. Calendar and Intercom are ready: their screens live in `src/apps/<appId>/` (entry
+  `index.tsx`, keeping `export const hostApi` equal to the app's `hostApi` in `core-apps.ts`, which a
+  spec checks).
   Flip `ready` only AFTER the viewer release that supports that `hostApi` is out: the list keeps
   one entry per app id, so a viewer that cannot run the bundle no longer gets the builtin screen.
 - **Calendar's stack and preferences.** The bundle carries its own navigation stack (month and
@@ -379,6 +380,12 @@ targets and icons are those of the builtin `native` declarations.
   calendars and colour choices in `useKitHubStorage('calendar')` under `prefs`. The sheet hand-over
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
+- **Intercom draws a state, not an engine.** The bundle is one screen over `useKitWalkie` (host API
+  24): rows, support, registration and the talk phase come from the host, and `press(key)` /
+  `release()` are the whole hold-to-talk. The push-kit module, the microphone permission and the audio
+  claim never leave the viewer. It declares no `requiresFeature` (the walkie methods are `baseline`);
+  that a device without the module hides the entry is the viewer's rule on the `native` route, so the
+  bundle also draws the "not available here" state for a device that opens it anyway.
 - **Installed everywhere.** A runtime dependency of `@dominevo/server` plus `protected: true`: a
   fresh hub and an existing hub that applied the new closure both install it at the next boot.
 - **One entry per app id.** While the builtin `native` declaration and this addon's `rn-plugin` one

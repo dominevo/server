@@ -17,8 +17,12 @@ describe('the core apps declarations', () => {
     expect(CORE_APPS.map((app) => app.id)).toEqual(['intercom', 'calendar'])
   })
 
-  it('declares only the ready apps, even with every bundle built', () => {
-    expect(buildCoreApps(CORE_APPS, () => '1.0.0+abc').map((app) => app.id)).toEqual(['calendar'])
+  it('declares both apps once every bundle is built, Intercom first', () => {
+    expect(buildCoreApps(CORE_APPS, () => '1.0.0+abc').map((app) => app.id)).toEqual(['intercom', 'calendar'])
+  })
+
+  it('declares nothing for an app that is not ready, even with its bundle built', () => {
+    expect(buildCoreApps(CORE_APPS.map((spec) => ({ ...spec, ready: false })), () => '1.0.0+abc')).toEqual([])
   })
 
   it('declares nothing for a ready app whose bundle is not built', () => {
@@ -28,8 +32,8 @@ describe('the core apps declarations', () => {
   it('declares only the app that is ready and built', () => {
     if (CALENDAR === undefined) throw new Error('calendar spec missing')
     const apps = buildCoreApps(
-      [ready(CALENDAR), ...CORE_APPS.filter((a) => a !== CALENDAR)],
-      () => '1.0.0+abc',
+      [ready(CALENDAR), ...CORE_APPS.filter((a) => a !== CALENDAR).map((spec) => ({ ...spec, ready: false }))],
+      (spec) => (spec.id === 'calendar' ? '1.0.0+abc' : null),
     )
     expect(apps.map((app) => app.id)).toEqual(['calendar'])
   })
@@ -74,8 +78,10 @@ describe('the core apps declarations', () => {
     }
   })
 
-  it('switches on an app only once its screens ship', () => {
-    expect(INTERCOM?.ready).toBe(false)
+  it('has both apps switched on, each with the host API of its screens', () => {
+    expect(INTERCOM?.ready).toBe(true)
     expect(CALENDAR?.ready).toBe(true)
+    expect(INTERCOM?.hostApi).toBe(25)
+    expect(CALENDAR?.hostApi).toBe(25)
   })
 })

@@ -24,8 +24,8 @@ export interface CoreAppSpec {
 export const CORE_APPS: readonly CoreAppSpec[] = [
   {
     id: 'intercom',
-    ready: false,
-    hostApi: 1,
+    ready: true,
+    hostApi: 25,
     label: { key: 'server:apps.intercom', fallback: 'Intercom' },
     order: 18,
   },

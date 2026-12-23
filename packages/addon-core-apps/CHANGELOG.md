@@ -15,3 +15,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendar is now a bundle served by the hub: same screens, texts and gestures, with its preferences kept on this device, per hub.
 - Calendar sheets carry their dialog label; Calendar preferences merge a choice made before the hub storage is ready and never cross hubs.
 - Calendar targets host API 25: its own English and Italian texts, an automatic colour that ignores the theme, Retry on a failed access read.
+- Intercom is now a bundle served by the hub: same screen, texts and hold-to-talk, in English and Italian, drawn over the viewer's walkie (the engine, the permissions and the audio stay in the viewer).

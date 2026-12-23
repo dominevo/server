@@ -13,8 +13,10 @@ default and protected: a hub cannot be left without it.
 
 An app is switched on in `src/core-apps.ts` (`ready: true`) once its screens
 exist in `src/apps/<app>/index.tsx`; until then it is not declared, so the
-viewer lists nothing. Calendar is ready; Intercom is not. The app specs run
-against stand-ins for the host modules (`src/apps/calendar/__tests__/host-stubs`). See `docs/architecture/native-apps.md`, "Core apps".
+viewer lists nothing. Calendar and Intercom are ready. The app specs run
+against stand-ins for the host modules (`src/apps/<app>/__tests__/host-stubs`);
+Intercom draws only the state of the host's `useKitWalkie`: the engine, the
+permissions and the audio claim stay in the viewer. See `docs/architecture/native-apps.md`, "Core apps".
 
 <!-- dominevo-skills-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->
 Follow the skill; do not reconstruct the procedure (any agent can open the file):
