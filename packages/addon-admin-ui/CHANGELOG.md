@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - System > Calendars shows why a listed calendar cannot be read (new sign-in needed, not reachable)
+- A group post names a member skipped because its notifier no longer belongs to the group owner
 
 ## [0.1.162] - 2026-12-23
 

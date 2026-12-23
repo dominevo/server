@@ -43,6 +43,10 @@ const SKIP_REASON_LABELS: Readonly<Record<GroupSkipReason, SkipReasonLabel>> = {
     key: 'system.notificationTestPanel.skipReason.nestedGroup',
     fallback: 'A group cannot contain a group',
   },
+  'member-not-owned': {
+    key: 'system.notificationTestPanel.skipReason.memberNotOwned',
+    fallback: 'Skipped: this notifier no longer belongs to the group owner',
+  },
   'unknown-target': {
     key: 'system.notificationTestPanel.skipReason.unknownTarget',
     fallback: 'The notifier no longer exists',
