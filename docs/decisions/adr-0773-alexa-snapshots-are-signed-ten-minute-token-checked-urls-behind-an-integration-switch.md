@@ -57,6 +57,18 @@ default, not a per-camera opt-in.
   then called the device `ENDPOINT_UNREACHABLE`. Nothing recorded is unknown,
   and the read goes ahead. Only a device of type `camera` is built as a camera
   endpoint: a type the export has no mapping for is not published.
+- The refusal covers only what the record says. A camera endpoint that Alexa
+  holds for a device that is not a camera, and that the record still lists
+  with the interface, keeps its 5 s wait until it is deleted. The sync engine
+  deletes that bare id when a device read ANSWERS with a declared type other
+  than `camera` and the device no longer builds it: on a push, and on a push
+  or reconcile that builds nothing. A failed read, a missing device and an
+  undeclared type delete nothing. The id is forgotten only once every account
+  accepted the DeleteReport, and an empty build forgets no id at all. Where a
+  later push already overwrote the record, the refused `NO_SUCH_ENDPOINT` ask
+  itself triggers one DeleteReport for that id, once per device per boot, a
+  refused one retried on a later ask up to three times. Accessory ids of such
+  a device (`__privacy`, `__autotrack`, children) are not deleted.
 
 ## Consequences
 

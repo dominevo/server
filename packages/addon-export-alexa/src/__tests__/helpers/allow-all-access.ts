@@ -56,6 +56,7 @@ export function snapshotsOff(): {
       store,
       enabled: () => false,
       exportedSignature: () => null,
+      staleCameraAsked: () => {},
       publicEndpoint: async () => ({
         ok: false,
         reason: NO_PUBLIC_ENDPOINT_REASON,

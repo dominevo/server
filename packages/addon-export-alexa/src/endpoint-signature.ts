@@ -63,6 +63,14 @@ function endpointKey(endpoint: AlexaEndpoint): string {
   return `${endpoint.endpointId}|${categories}|${interfaces}`
 }
 
+/** `signature` with one endpoint's entry taken out. */
+export function signatureWithout(signature: string, endpointId: string): string {
+  return signature
+    .split(';')
+    .filter((entry) => entry.length > 0 && !entry.startsWith(`${endpointId}|`))
+    .join(';')
+}
+
 /**
  * Stable signature of the endpoint set built for ONE device. Two builds that
  * would land identically in Alexa's registry produce the same string; any

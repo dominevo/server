@@ -9,6 +9,8 @@
 import type { AddonContext, AddonHttpReply, AddonHttpRequest } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
+import { endpointsSignature } from '../endpoint-signature.js'
+import { buildEndpointsForExposedDevice } from '../handlers/discovery.js'
 import { handleGetSnapshot } from '../handlers/snapshot-provider.js'
 import {
   MIN_SHORT_SIDE_PX,
@@ -18,7 +20,7 @@ import {
 import { handleSnapshotFetch, type SnapshotRouteDeps } from '../snapshots/snapshot-route.js'
 import { SNAPSHOT_URL_TTL_MS, SnapshotStore } from '../snapshots/snapshot-store.js'
 import { NO_PUBLIC_ENDPOINT_REASON, type PublicEndpointResult } from '../public-endpoint.js'
-import { quietLogger } from './helpers/fake-device-api.js'
+import { fakeBuildContext, quietLogger } from './helpers/fake-device-api.js'
 
 const HEADER = {
   namespace: 'Alexa.SmartVision.SnapshotProvider',
@@ -135,6 +137,7 @@ describe('GetSnapshot → Snapshot event', () => {
       now?: number
       signature?: string | null
       onRead?: () => void
+      onStaleAsk?: (deviceId: number) => void
     } = {},
   ) {
     const store = new SnapshotStore(
@@ -149,6 +152,7 @@ describe('GetSnapshot → Snapshot event', () => {
         store,
         enabled: () => opts.enabled ?? true,
         exportedSignature: () => (opts.signature === undefined ? null : opts.signature),
+        staleCameraAsked: (deviceId: number) => opts.onStaleAsk?.(deviceId),
         publicEndpoint: async (): Promise<PublicEndpointResult> =>
           opts.hub === null
             ? { ok: false, reason: NO_PUBLIC_ENDPOINT_REASON }
@@ -256,10 +260,7 @@ describe('GetSnapshot → Snapshot event', () => {
   })
 
   it('still reads the frame when the endpoint is exported with the snapshot interface, or nothing is recorded yet', async () => {
-    for (const signature of [
-      '101|CAMERA|Alexa,Alexa.SmartVision.SnapshotProvider',
-      null,
-    ]) {
+    for (const signature of ['101|CAMERA|Alexa,Alexa.SmartVision.SnapshotProvider', null]) {
       let reads = 0
       const { d } = deps({
         signature,
@@ -273,6 +274,44 @@ describe('GetSnapshot → Snapshot event', () => {
       expect(res.event.header.name).toBe('Snapshot')
       expect(reads).toBe(1)
     }
+  })
+
+  // The gate reads the interface name out of the recorded signature. Built here
+  // by the real camera builder, so a renamed interface cannot leave the gate
+  // refusing every camera, or passing every stale one.
+  it('reads the signature the camera builder really produces: served with snapshots on, refused with them off', async () => {
+    const camera = [{ id: 101, name: 'Front', type: 'camera', capNames: ['motion'] }]
+    const outcome = async (snapshots: boolean): Promise<string> => {
+      const built = await buildEndpointsForExposedDevice(
+        101,
+        fakeBuildContext(camera, { snapshots }),
+      )
+      const { d } = deps({ signature: endpointsSignature(built) })
+      const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
+        event: { header: { name: string }; payload: { type?: string } }
+      }
+      return res.event.payload.type ?? res.event.header.name
+    }
+    expect(await outcome(true)).toBe('Snapshot')
+    expect(await outcome(false)).toBe('INVALID_DIRECTIVE')
+  })
+
+  // The ask itself names an id Alexa still holds and our record no longer
+  // lists: the one place that id is still visible to the hub.
+  it('reports the stale id it was asked for, and only when the id is not in the record at all', async () => {
+    const asked: number[] = []
+    const onStaleAsk = (deviceId: number): void => {
+      asked.push(deviceId)
+    }
+    const gone = deps({ signature: '101__dev|SWITCH|Alexa,Alexa.PowerController', onStaleAsk })
+    await handleGetSnapshot(HEADER, { endpointId: '101' }, gone.d, CALLER)
+    expect(asked).toEqual([101])
+
+    const noInterface = deps({ signature: '101|CAMERA|Alexa', onStaleAsk })
+    await handleGetSnapshot(HEADER, { endpointId: '101' }, noInterface.d, CALLER)
+    const unknown = deps({ signature: null, onStaleAsk })
+    await handleGetSnapshot(HEADER, { endpointId: '101' }, unknown.d, CALLER)
+    expect(asked).toEqual([101])
   })
 })
 

@@ -74,6 +74,7 @@ function skill(instanceId: string, store: ExposedNameStore) {
     hasProactiveCredentials: () => true,
     buildEndpoints,
     mayRetire: () => false,
+    deviceIsNotACamera: async () => false,
     afterPush: () => {},
     filterForAccount: async (_userId, endpoints) => endpoints,
     postAddOrUpdate: async (_userId, endpoints) => {

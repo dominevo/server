@@ -58,7 +58,7 @@ import { alexaNameValidator } from './endpoints/alexa-name.js'
 import { GENERIC_DEVICE_TYPES } from './endpoints/generic-device.js'
 import type { AlexaEndpoint } from './endpoints/types.js'
 import { renameOnSkill } from './exposed-name-rename.js'
-import { buildEndpointsForExposedDevice } from './handlers/discovery.js'
+import { buildEndpointsForExposedDevice, readIsNotACamera } from './handlers/discovery.js'
 import {
   type DetectionSensorClass,
   detectionSensorEndpointId,
@@ -577,6 +577,7 @@ export class SkillRuntime {
       // that holds its last answer on failure; nothing else is ever deleted
       // because one build did not return it.
       mayRetire: (endpointId) => parseCameraEndpointId(endpointId).kind === 'detection',
+      deviceIsNotACamera: (deviceId) => readIsNotACamera(this.ctx.api, deviceId, this.ctx.logger),
       postAddOrUpdate: (userId, endpoints) =>
         this.requireGateway().postReport(
           userId,
@@ -787,6 +788,9 @@ export class SkillRuntime {
         store: this.snapshotStore,
         enabled: () => this.view.snapshots,
         exportedSignature: (deviceId) => this.view.exportedSignatures[deviceId] ?? null,
+        staleCameraAsked: (deviceId) => {
+          void this.syncEngine?.retireAskedCamera(deviceId)
+        },
         publicEndpoint: this.publicEndpoint,
       },
       vision: this.vision.context(),

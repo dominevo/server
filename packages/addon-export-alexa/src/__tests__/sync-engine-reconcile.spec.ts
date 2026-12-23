@@ -73,6 +73,7 @@ function makeHarness(opts: HarnessOpts = {}) {
       return opts.endpoints?.[deviceId] ?? []
     },
     mayRetire: (id) => id.includes('__det_'),
+    deviceIsNotACamera: async () => false,
     afterPush: (userId, endpoints) => {
       pushedHook.push({ userId, ids: endpoints.map((e) => e.endpointId) })
     },

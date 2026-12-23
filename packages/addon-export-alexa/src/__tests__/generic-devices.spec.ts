@@ -5,7 +5,7 @@
 import type { AddonContext } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { buildGenericDeviceEndpoint } from '../endpoints/generic-device.js'
-import { buildEndpointsForExposedDevice } from '../handlers/discovery.js'
+import { buildEndpointsForExposedDevice, readIsNotACamera } from '../handlers/discovery.js'
 import { genericPropertyFor } from '../handlers/generic-state.js'
 import { alexaLockStateFor, handleLock } from '../handlers/lock-controller.js'
 import { stateReportsFor } from '../state-reports/state-change-map.js'
@@ -78,6 +78,57 @@ describe('generic endpoint shape', () => {
       }),
     )
     expect(eps).toEqual([])
+  })
+
+  it('says once per device that a non-camera was not published, without claiming its type has no mapping', async () => {
+    const lines: string[] = []
+    const logger = {
+      ...quietLogger,
+      info: (message: string, extra?: { meta?: Record<string, unknown> }) => {
+        lines.push(`${message} ${String(extra?.meta?.['reason'] ?? '')}`)
+      },
+      warn: (message: string) => {
+        lines.push(message)
+      },
+    }
+    const context = {
+      ...fakeBuildContext([{ id: 91, name: 'Valve', type: 'valve', capNames: ['device-status'] }]),
+      logger,
+    }
+    await buildEndpointsForExposedDevice(91, context)
+    await buildEndpointsForExposedDevice(91, context)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).not.toContain('no Alexa mapping')
+    expect(lines[0]).toContain('valve')
+  })
+})
+
+describe('is this device, by a successful read, not a camera', () => {
+  const api = (device: unknown, fail = false) =>
+    fakeBuildContext([], {
+      api: {
+        deviceManager: {
+          getDevice: {
+            query: async () => {
+              if (fail) throw new Error('registry unreachable')
+              return device
+            },
+          },
+        },
+      },
+    }).ctx.api
+
+  it('yes only for a known type other than camera', async () => {
+    expect(await readIsNotACamera(api({ id: 1, type: 'switch' }), 1, quietLogger)).toBe(true)
+    expect(await readIsNotACamera(api({ id: 1, type: 'valve' }), 1, quietLogger)).toBe(true)
+  })
+
+  it('no for a camera, a missing device, a type nobody declares, and a failed read', async () => {
+    expect(await readIsNotACamera(api({ id: 1, type: 'camera' }), 1, quietLogger)).toBe(false)
+    expect(await readIsNotACamera(api(null), 1, quietLogger)).toBe(false)
+    expect(await readIsNotACamera(api({ id: 1, type: 'no-such-type' }), 1, quietLogger)).toBe(false)
+    expect(await readIsNotACamera(api({ id: 1 }), 1, quietLogger)).toBe(false)
+    expect(await readIsNotACamera(api(null, true), 1, quietLogger)).toBe(false)
   })
 })
 

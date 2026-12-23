@@ -201,6 +201,33 @@ interface BoundDeviceInfo {
   readonly capNames: readonly string[]
 }
 
+const DECLARED_DEVICE_TYPES: readonly string[] = Object.values(DeviceType)
+
+/**
+ * True only when the registry ANSWERED and the device has a declared type
+ * other than camera. A failed read, a missing device and an undeclared type
+ * are `false` — the sync engine deletes a camera endpoint on a `true`, so
+ * unknown must never read as "not a camera".
+ */
+export async function readIsNotACamera(
+  api: AddonApi,
+  deviceId: number,
+  logger: IScopedLogger,
+): Promise<boolean> {
+  try {
+    const device = await api.deviceManager.getDevice.query({ deviceId })
+    if (!device) return false
+    const type = String(device.type)
+    return DECLARED_DEVICE_TYPES.includes(type) && type !== DeviceType.Camera
+  } catch (err: unknown) {
+    logger.warn('alexa discovery: device type could not be read — treated as unknown', {
+      tags: { deviceId },
+      meta: { error: err instanceof Error ? err.message : String(err) },
+    })
+    return false
+  }
+}
+
 export async function buildEndpointsForExposedDevice(
   deviceId: number,
   deps: DeviceBuildContext,
@@ -264,10 +291,9 @@ export async function buildEndpointsForExposedDevice(
   // point is a type this export has no mapping for: publishing it through the
   // camera builder told Alexa it has a stream and a snapshot.
   if (String(device.type) !== DeviceType.Camera) {
-    deps.logger.warn('alexa discovery: device type has no Alexa mapping - not published', {
-      tags: { deviceId },
-      meta: { type: device.type, capNames: parentInfo.capNames },
-    })
+    logSkippedOnce(deps.logger, deviceId, [
+      `type "${String(device.type)}" is not a camera, and no cap bound to it yet gives it an Alexa endpoint`,
+    ])
     return []
   }
 

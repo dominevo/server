@@ -42,6 +42,9 @@ export interface SnapshotProviderContext {
   /** What Alexa was last told about a device (`endpoint-signature.ts`), or
    *  null when nothing is recorded: unknown, which is never read as absent. */
   readonly exportedSignature: (deviceId: number) => string | null
+  /** Alexa asked for a camera endpoint the record of this device does not
+   *  list at all: the caller may retire it. Never awaited by the answer. */
+  readonly staleCameraAsked: (deviceId: number) => void
   /** The hub's `publicEndpoint` role, read on every use. */
   readonly publicEndpoint: PublicEndpointReader
   /** Injectable for tests; production re-encodes with sharp. */
@@ -110,6 +113,7 @@ export async function handleGetSnapshot(
         `alexa snapshot: refused (${type}) — the endpoint is not exported with ${SNAPSHOT_INTERFACE}; Alexa holds a stale copy of it`,
         { tags: { deviceId }, meta: { endpointId: endpoint.endpointId } },
       )
+      if (entry === undefined) deps.staleCameraAsked(deviceId)
       return errorEnvelope(
         header,
         type,

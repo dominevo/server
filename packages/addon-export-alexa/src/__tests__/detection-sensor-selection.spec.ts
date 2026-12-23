@@ -151,6 +151,7 @@ describe('migration: D772 cameras move to the empty default', () => {
       filterForAccount: async (_u, endpoints) => endpoints,
       afterPush: () => {},
       mayRetire: (id) => id.includes('__det_'),
+      deviceIsNotACamera: async () => false,
       postAddOrUpdate: async (_u, endpoints) => {
         posted.push([...endpoints])
         return true

@@ -10,7 +10,7 @@
  * gone from the registry.
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { endpointsSignature, signatureLoss } from './endpoint-signature.js'
+import { endpointsSignature, signatureLoss, signatureWithout } from './endpoint-signature.js'
 import type { AlexaEndpoint } from './endpoints/types.js'
 import { withholdInvalidEndpoints } from './endpoints/validate-endpoint.js'
 import type { ExposedDeviceEntry, LinkedAccount } from './types.js'
@@ -50,6 +50,12 @@ export interface SyncEngineDeps {
    * sensors).
    */
   readonly mayRetire: (endpointId: string) => boolean
+  /**
+   * True only when a read of the device ANSWERED with a declared type other
+   * than camera. A failed read, a missing device and a type nobody declares
+   * are all `false`: unknown is never read as "not a camera".
+   */
+  readonly deviceIsNotACamera: (deviceId: number) => Promise<boolean>
   /** POST a DeleteReport to one account. Returns true on gateway 2xx. */
   readonly postDelete: (userId: string, endpointIds: readonly string[]) => Promise<boolean>
   readonly getExportedEndpoints: () => Readonly<Record<number, readonly string[]>>
@@ -135,6 +141,10 @@ const RECONCILE_ALL_CONCURRENCY = 4
  */
 export const SHRINK_CONFIRM_DELAY_MS = 90_000
 
+/** How often one boot tries to delete a camera endpoint Alexa asked for and
+ *  this device is no longer exported under (`retireAskedCamera`). */
+const ASKED_RETIRE_ATTEMPTS = 3
+
 export class SyncEngine {
   /**
    * Serializes the `recordEndpoints` read-modify-write. The build/push half of
@@ -155,6 +165,10 @@ export class SyncEngine {
 
   /** One pending shrink confirmation per device (never stacked). */
   private readonly shrinkTimers = new Map<number, ReturnType<typeof setTimeout>>()
+
+  /** Attempts spent per device by `retireAskedCamera`; a delivered delete
+   *  spends them all. In memory: a restart may ask once more, never loop. */
+  private readonly askedRetires = new Map<number, number>()
 
   constructor(private readonly deps: SyncEngineDeps) {}
 
@@ -180,9 +194,10 @@ export class SyncEngine {
     const endpoints = await this.deps.buildEndpoints(deviceId)
     if (endpoints.length === 0) {
       // An empty AddOrUpdateReport is an Alexa protocol error — never post it.
-      // Clear any stale stored ids so a later DeleteReport doesn't address
-      // endpoints we no longer build.
-      await this.recordEndpoints(deviceId, [], null)
+      // The record is kept: an empty build is what an unreadable registry
+      // looks like, and ids forgotten here are endpoints Alexa still holds
+      // that no later unexpose can delete.
+      await this.retireStaleCamera(deviceId)
       return { deviceCount: 0, endpointCount: 0, accountCount: accounts.length, failures: [] }
     }
     const endpointIds = endpoints.map((e) => e.endpointId)
@@ -193,28 +208,41 @@ export class SyncEngine {
     // transient read (an accessory behind a failed `getChildren`) is never
     // deleted on one build, because a DeleteReport destroys the user's
     // routines (D49).
-    const retired = (this.deps.getExportedEndpoints()[deviceId] ?? []).filter(
-      (id) => !endpointIds.includes(id) && this.deps.mayRetire(id),
+    const tracked = this.deps.getExportedEndpoints()[deviceId] ?? []
+    const staleCamera = (await this.isStaleCamera(deviceId, endpointIds)) ? String(deviceId) : null
+    const retired = tracked.filter(
+      (id) => !endpointIds.includes(id) && (this.deps.mayRetire(id) || id === staleCamera),
     )
     const failures: string[] = []
+    let deletesDelivered = true
     for (const account of accounts) {
       const ok = await this.postFiltered(account.userId, deviceId, endpoints)
       if (!ok) failures.push(`${account.userId}:${deviceId}`)
       if (retired.length > 0) {
         const deleted = await this.deps.postDelete(account.userId, retired)
-        if (!deleted) failures.push(`${account.userId}:${deviceId}:delete`)
+        if (!deleted) {
+          deletesDelivered = false
+          failures.push(`${account.userId}:${deviceId}:delete`)
+        }
       }
     }
     if (retired.length > 0) {
       this.deps.logger.info('alexa sync: retired endpoints the device no longer builds', {
         tags: { deviceId },
-        meta: { retired },
+        meta: { retired, delivered: deletesDelivered },
       })
     }
+    // A camera id whose delete an account refused stays tracked: the next push
+    // retries it, and an unexpose can still address it.
+    const undelivered = staleCamera !== null && !deletesDelivered ? [staleCamera] : []
     // Record the (deterministic) endpoint ids regardless of per-account post
     // success: they are what we attempted to put in Alexa, and a later
     // DeleteReport must be able to address them even if a transient post failed.
-    await this.recordEndpoints(deviceId, endpointIds, endpointsSignature(endpoints))
+    await this.recordEndpoints(
+      deviceId,
+      [...endpointIds, ...undelivered],
+      endpointsSignature(endpoints),
+    )
     return {
       deviceCount: 1, // guaranteed non-empty here (empty handled above)
       endpointCount: endpoints.length,
@@ -456,6 +484,9 @@ export class SyncEngine {
         'alexa sync: reconcile built ZERO endpoints — leaving Alexa untouched (transient registry miss)',
         { tags: { deviceId } },
       )
+      // Untouched but for one thing: the camera endpoint of a device a read
+      // now ANSWERS is not a camera. That is a decided fact, not a miss.
+      await this.retireStaleCamera(deviceId)
       return { deviceId, pushed: false }
     }
     const current = endpointsSignature(endpoints)
@@ -552,6 +583,93 @@ export class SyncEngine {
     const lanes = Math.min(RECONCILE_ALL_CONCURRENCY, Math.max(1, queue.length))
     await Promise.all(Array.from({ length: lanes }, lane))
     return { checkedDeviceIds, pushedDeviceIds }
+  }
+
+  /**
+   * Is the device's camera endpoint (the bare id) one we recorded as sent, no
+   * longer build, and — by a read that answered — not a camera's? Only then
+   * may it be deleted; everything else an empty or shrunk build leaves out is
+   * a possible failed read.
+   */
+  private async isStaleCamera(deviceId: number, builtIds: readonly string[]): Promise<boolean> {
+    const cameraId = String(deviceId)
+    if (builtIds.includes(cameraId)) return false
+    if (!(this.deps.getExportedEndpoints()[deviceId] ?? []).includes(cameraId)) return false
+    return this.deps.deviceIsNotACamera(deviceId)
+  }
+
+  private async deleteFromEveryAccount(ids: readonly string[]): Promise<boolean> {
+    let delivered = true
+    for (const account of this.deps.listLinkedAccounts()) {
+      if (!(await this.deps.postDelete(account.userId, ids))) delivered = false
+    }
+    return delivered
+  }
+
+  /**
+   * The device built NOTHING. Delete its camera endpoint when `isStaleCamera`
+   * says so, and forget that id only once every account took the delete; a
+   * refused delete leaves the record whole for the next pass.
+   */
+  private async retireStaleCamera(deviceId: number): Promise<void> {
+    if (!(await this.isStaleCamera(deviceId, []))) return
+    const cameraId = String(deviceId)
+    const delivered = await this.deleteFromEveryAccount([cameraId])
+    this.deps.logger.info(
+      'alexa sync: the device is not a camera — its camera endpoint was sent a DeleteReport',
+      { tags: { deviceId }, meta: { endpointId: cameraId, delivered } },
+    )
+    if (!delivered) return
+    const remaining = (this.deps.getExportedEndpoints()[deviceId] ?? []).filter(
+      (id) => id !== cameraId,
+    )
+    const signature = this.deps.getExportedSignatures()[deviceId]
+    await this.recordEndpoints(
+      deviceId,
+      remaining,
+      remaining.length === 0 || signature === undefined
+        ? null
+        : signatureWithout(signature, cameraId),
+    )
+  }
+
+  /**
+   * Alexa asked for the camera endpoint of a device whose record no longer
+   * lists it (`snapshot-provider.ts`): an export older than the generic ids
+   * left it there and a later push overwrote our note of it. One DeleteReport,
+   * once per device per boot; a refused one is retried on a later ask, at most
+   * `ASKED_RETIRE_ATTEMPTS` times.
+   */
+  async retireAskedCamera(deviceId: number): Promise<void> {
+    const attempts = this.askedRetires.get(deviceId) ?? 0
+    if (attempts >= ASKED_RETIRE_ATTEMPTS) return
+    if (!this.deps.listExposed().some((e) => e.deviceId === deviceId)) return
+    if (this.deps.listLinkedAccounts().length === 0 || !this.deps.hasProactiveCredentials()) return
+    const cameraId = String(deviceId)
+    const tracked = this.deps.getExportedEndpoints()[deviceId]
+    // No record: the device was never built, nothing is known. The id in the
+    // record: it is published, or `pushDevice` is the one retiring it.
+    if (tracked === undefined || tracked.includes(cameraId)) return
+    // Spent before the first await, so two asks never send two deletes; given
+    // back only when the try ended without a delivered delete.
+    this.askedRetires.set(deviceId, ASKED_RETIRE_ATTEMPTS)
+    let delivered = false
+    try {
+      if (await this.deps.deviceIsNotACamera(deviceId)) {
+        delivered = await this.deleteFromEveryAccount([cameraId])
+        this.deps.logger.info(
+          'alexa sync: Alexa asked for a camera endpoint this device is no longer exported under — DeleteReport sent',
+          { tags: { deviceId }, meta: { endpointId: cameraId, delivered, attempt: attempts + 1 } },
+        )
+      }
+    } catch (err: unknown) {
+      this.deps.logger.warn('alexa sync: retiring an asked-for camera endpoint threw', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    } finally {
+      if (!delivered) this.askedRetires.set(deviceId, attempts + 1)
+    }
   }
 
   /** Persist the endpoint ids AND the shape signature for a device.
