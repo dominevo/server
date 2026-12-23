@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1924 methods.**
+**257 capabilities · 1926 methods.**
 
 ## Method index
 
@@ -1124,6 +1124,8 @@
 | `notificationRules.deleteAlarmProfile` | mutation | admin | notification-rules |
 | `notificationRules.activateAlarmProfile` | mutation | admin | notification-rules |
 | `notificationRules.getAlarmSensors` | query | admin | notification-rules |
+| `notificationSend.raise` | mutation | admin | notification-send |
+| `notificationSend.cancel` | mutation | admin | notification-send |
 | `notifier.getStatus` | query | protected | notifier (auto) |
 | `notifier.send` | mutation | admin | notifier |
 | `notifier.cancel` | mutation | admin | notifier |
@@ -4775,6 +4777,18 @@
 | deleteAlarmProfile | `notificationRules.deleteAlarmProfile` | mutation | admin | `NcAlarmProfileIdInputSchema` | `NcAlarmConfigSchema` |
 | activateAlarmProfile | `notificationRules.activateAlarmProfile` | mutation | admin | `NcAlarmProfileIdInputSchema` | `NcAlarmConfigSchema` |
 | getAlarmSensors | `notificationRules.getAlarmSensors` | query | admin | `NcAlarmSensorsInputSchema` | `NcAlarmSensorsSchema` |
+
+### `notification-send` → `notificationSend.*`
+
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:154`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `INotificationSendProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| raise | `notificationSend.raise` | mutation | admin | `NotificationRaiseInputSchema` | `NotificationRaiseOutputSchema` |
+| cancel | `notificationSend.cancel` | mutation | admin | `NotificationCancelInputSchema` | `NotificationCancelOutputSchema` |
 
 ### `notifier` → `notifier.*`
 
