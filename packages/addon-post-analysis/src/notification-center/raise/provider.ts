@@ -161,16 +161,18 @@ export class NcRaiseProvider {
       })
       return this.answerAll(input, { status: 'refused', reason: 'caller-required' })
     }
-    const planned = await this.plan(caller, input)
-    if (!planned.ok) {
-      this.deps.logger.warn('raise not queued', {
-        meta: { addonId: caller, occurrenceKey: input.occurrenceKey, ...planned.verdict },
-      })
-      return this.answerAll(input, planned.verdict)
-    }
-    return this.withKey(caller, input.occurrenceKey, () =>
-      this.raisePlanned(caller, input, planned.plan),
-    )
+    // The key is taken before anything is read: a cancel that arrives while this raise is still
+    // planning waits for its rows, and a raise that waited is planned as of its own turn.
+    return this.withKey(caller, input.occurrenceKey, async () => {
+      const planned = await this.plan(caller, input)
+      if (!planned.ok) {
+        this.deps.logger.warn('raise not queued', {
+          meta: { addonId: caller, occurrenceKey: input.occurrenceKey, ...planned.verdict },
+        })
+        return this.answerAll(input, planned.verdict)
+      }
+      return this.raisePlanned(caller, input, planned.plan)
+    })
   }
 
   /** Write the rows of a planned raise, one per target, under the lock of its key. */
@@ -356,8 +358,8 @@ export class NcRaiseProvider {
 
   /**
    * Run one piece of work on a key of an addon after every earlier one on it has ended. A raise
-   * writes one row per target, one after another, and a cancel of its key must find all of them
-   * or none: neither runs inside the other. Work on a key waits only for work that began before
+   * plans, then writes one row per target, one after another, and a cancel of its key must find
+   * all of them or none: neither runs inside the other. Work on a key waits only for work that began before
    * it, so nothing waits in a circle, and work that throws frees the key like any other.
    */
   private async withKey<T>(

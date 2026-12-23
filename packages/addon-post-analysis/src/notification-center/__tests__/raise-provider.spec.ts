@@ -21,7 +21,11 @@
  *    queue time -> "after a restart" in the latter fails;
  *  - seed once per raise instead of once per addon -> "two first raises at once" fails;
  *  - drop the `finally` that gives a place back -> "a write that throws" fails;
- *  - drop the key lock of `raise` / `cancel` -> "a cancel during a raise to several devices" fails.
+ *  - drop the key lock of `raise` / `cancel` -> "a cancel during a raise to several devices" fails;
+ *  - take the key lock after the plan -> "a cancel that arrives while its raise is still
+ *    planning" and "a raise that waited behind its key" fail;
+ *  - judge the day on rows due AFTER the raise too -> "reminders held for later today" fails;
+ *  - keep a failed seed as the shared one -> "a seed that failed" fails.
  */
 import type { Alert, ArtifactRow, InMemoryRecords, NotificationRaiseInput } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -77,6 +81,8 @@ interface World {
   targets: readonly NcTargetRef[]
   unreadable: readonly NcUnreadableHolder[]
   catalogueFails: boolean
+  /** Held open, the catalogue read answers only once it resolves. */
+  catalogueGate: Promise<void> | null
   artifacts: Map<string, ArtifactRow | Error>
   roster: readonly NcAddonRosterEntry[]
   language: string
@@ -104,6 +110,7 @@ function makeWorld(records: InMemoryRecords = makeNcRecords()): World {
     ],
     unreadable: [],
     catalogueFails: false,
+    catalogueGate: null,
     artifacts: new Map(),
     roster: [{ id: 'agenda', name: 'Agenda' }],
     language: 'en',
@@ -112,6 +119,7 @@ function makeWorld(records: InMemoryRecords = makeNcRecords()): World {
       outbox,
       now: () => clock.now,
       catalogue: async () => {
+        if (world.catalogueGate !== null) await world.catalogueGate
         if (world.catalogueFails) throw new Error('catalogue down')
         return { targets: world.targets, unreadable: world.unreadable }
       },
@@ -583,6 +591,59 @@ describe('the allowance of an addon', () => {
     await fill(world, 1)
   })
 
+  it('reminders held for later today do not block what leaves now', async () => {
+    clock.now = START
+    const world = makeWorld()
+    const later = START + 23 * 3_600_000
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      const answer = await world.provider.raise(
+        stamped(visit({ occurrenceKey: `later${index}`, notBefore: later }), 'agenda'),
+      )
+      expect(answer.results[0]?.status).toBe('queued')
+    }
+    await fill(world, 1)
+    // One more due in the day that ends after them is one too many.
+    const over = await world.provider.raise(
+      stamped(visit({ occurrenceKey: 'over', notBefore: later + 1 }), 'agenda'),
+    )
+    expect(over.results[0]).toMatchObject({
+      status: 'refused',
+      reason: 'rate-limited',
+      retryAfterMs: later + RAISE_DAY_MS - START,
+    })
+  })
+
+  it('a seed that failed is not kept: the next raise reads the stored rows again', async () => {
+    clock.now = START
+    const world = makeWorld()
+    world.records.failReads(true)
+    const both = await Promise.all([
+      world.provider.raise(stamped(visit({ occurrenceKey: 'a' }), 'agenda')),
+      world.provider.raise(stamped(visit({ occurrenceKey: 'b' }), 'agenda')),
+    ])
+    world.records.failReads(false)
+    expect(both.map((answer) => answer.results[0]?.status)).toEqual(['failed', 'failed'])
+    await fill(world, 1)
+  })
+
+  it('a raise that waited behind its key is judged as it is when its turn comes', async () => {
+    clock.now = START
+    const world = makeWorld()
+    await fill(world, RAISE_TARGET_WINDOW_MAX)
+    await world.provider.raise(stamped(visit({ notBefore: START + 3_600_000 }), 'agenda'))
+    const release = holdWrite(world.outbox, (written) => written.includes('cancelled'), false)
+    const cancel = world.provider.cancel(stamped({ occurrenceKeys: ['visit:42'] }, 'agenda'))
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+    // Held for one second when it is asked for; its turn comes two seconds later.
+    const again = world.provider.raise(stamped(visit({ notBefore: START + 1_000 }), 'agenda'))
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+    clock.now = START + 2_000
+    release()
+    expect((await cancel).results[0]?.status).toBe('cancelled')
+    // It leaves at once now, so the ten-minute window of its target judges it.
+    expect((await again).results[0]).toMatchObject({ status: 'refused', reason: 'rate-limited' })
+  })
+
   it('no more than a day’s worth comes due within one day at one target, also after a restart', async () => {
     clock.now = START
     const world = makeWorld()
@@ -712,5 +773,27 @@ describe('cancelling through notification-send', () => {
     await world.outbox.drainOnce()
     await world.outbox.idle()
     expect(rows(world).map((row) => row['status'])).toEqual(['dead', 'dead'])
+  })
+
+  it('a cancel that arrives while its raise is still planning waits for it: nothing is sent', async () => {
+    clock.now = START
+    const world = makeWorld()
+    await world.outbox.load()
+    let open: () => void = () => undefined
+    world.catalogueGate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const raise = world.provider.raise(stamped(visit(), 'agenda'))
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+    const cancel = world.provider.cancel(stamped({ occurrenceKeys: ['visit:42'] }, 'agenda'))
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+    open()
+    expect((await raise).results[0]?.status).toBe('queued')
+    expect((await cancel).results).toEqual([
+      { occurrenceKey: 'visit:42', status: 'cancelled', rows: 1 },
+    ])
+    await world.outbox.drainOnce()
+    await world.outbox.idle()
+    expect(rows(world).map((row) => row['status'])).toEqual(['dead'])
   })
 })

@@ -15,7 +15,9 @@
  *    still running" fails;
  *  - drop the wait of a raise on the cancel of its key -> "a raise that arrives while a cancel"
  *    fails;
- *  - drop the `sourceListed` filter -> "names the addons to watch" fails.
+ *  - drop the `sourceListed` filter -> "names the addons to watch" fails;
+ *  - start a cancel without waiting for the one already running on its key -> "a second cancel
+ *    of a key" fails.
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -455,6 +457,33 @@ describe('cancelling a raised key', () => {
     await outbox.drainOnce()
     await outbox.idle()
     expect(sends).toBe(1)
+  })
+
+  it('a second cancel of a key runs after the first, so a raise waits for both', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    const outbox = boot(world, async () => ({ ok: true, delivered: true }))
+    await outbox.raiseRow(row({ notBefore: 1_060_000 }))
+    // Only the first `dead` write is held.
+    let deadWrites = 0
+    const release = holdWrite(
+      outbox,
+      (written) => written.includes(RAISE_CANCELLED) && deadWrites++ === 0,
+      false,
+    )
+    const first = outbox.cancelRaised(RULE, 'visit:42')
+    await tick()
+    const second = outbox.cancelRaised(RULE, 'visit:42')
+    await tick()
+    const again = outbox.raiseRow(row())
+    await tick()
+    await tick()
+    release()
+    expect(await first).toEqual({ status: 'cancelled', rows: 1 })
+    expect(await second).toEqual({ status: 'cancelled', rows: 1 })
+    expect(await again).toEqual({ status: 'queued', id: ROW_ID })
+    // The late write of the first cancel did not land on the new row.
+    expect(stored(world)!['status']).toBe('pending')
   })
 
   it('names the addons to watch: only those listed when they raised a row that still waits', async () => {
