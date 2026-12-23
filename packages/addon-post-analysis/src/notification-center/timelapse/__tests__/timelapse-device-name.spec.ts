@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
+import { queuedResult } from '../../__tests__/enqueue-fixtures.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { footageCoverage } from '../footage-coverage.js'
 import { TimelapseScheduler, type TimelapseSchedulerDeps } from '../timelapse-scheduler.js'
@@ -53,7 +54,7 @@ async function setup(over: Partial<TimelapseSchedulerDeps>) {
     downloadUrl: 'https://hub/e.mp4',
     fileBytes: 1_000,
   }))
-  const enqueue = vi.fn<TimelapseSchedulerDeps['enqueue']>(async () => 1)
+  const enqueue = vi.fn<TimelapseSchedulerDeps['enqueue']>(async () => queuedResult(1))
   const scheduler = new TimelapseScheduler({
     logger: makeSilentLogger(),
     now: () => NOW,

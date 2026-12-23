@@ -66,7 +66,7 @@ describe('a deleted delivery across a restart', () => {
     for (const loaded of [true, false]) {
       const restarted = boot(world, clock)
       if (loaded) await restarted.load()
-      expect(await restarted.enqueue([input()])).toBe(0)
+      expect((await restarted.enqueue([input()])).inserted).toBe(0)
       expect(restarted.pendingCount()).toBe(0)
       expect(await restarted.getEntry(id)).toBeNull()
     }

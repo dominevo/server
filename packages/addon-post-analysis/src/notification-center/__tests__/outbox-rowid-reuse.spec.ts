@@ -284,17 +284,17 @@ describe('NcOutbox — rowid records are keyed by their generation (D694)', () =
     const world = makeNcRecords()
     const outbox = makeOutbox(world)
     await outbox.load()
-    expect(await outbox.enqueue([packageInput(104, T0)])).toBe(1)
-    expect(await outbox.enqueue([packageInput(101, T0 + 90_000)])).toBe(1)
-    expect(await outbox.enqueue([packageInput(101, T0 + 90_000)])).toBe(0)
+    expect((await outbox.enqueue([packageInput(104, T0)])).inserted).toBe(1)
+    expect((await outbox.enqueue([packageInput(101, T0 + 90_000)])).inserted).toBe(1)
+    expect((await outbox.enqueue([packageInput(101, T0 + 90_000)])).inserted).toBe(0)
   })
 
   it('a reuse on the SAME camera is told apart by the record timestamp', async () => {
     const world = makeNcRecords()
     const outbox = makeOutbox(world)
     await outbox.load()
-    expect(await outbox.enqueue([packageInput(101, T0)])).toBe(1)
-    expect(await outbox.enqueue([packageInput(101, T0 + 1)])).toBe(1)
+    expect((await outbox.enqueue([packageInput(101, T0)])).inserted).toBe(1)
+    expect((await outbox.enqueue([packageInput(101, T0 + 1)])).inserted).toBe(1)
   })
 
   describe('a row written before D694', () => {
@@ -305,9 +305,9 @@ describe('NcOutbox — rowid records are keyed by their generation (D694)', () =
       await outbox.load()
       expect(outbox.hydrated()).toBe(true)
       // The boot reconcile replaying the record it was written for: no re-send.
-      expect(await outbox.enqueue([packageInput(104, T0)])).toBe(0)
+      expect((await outbox.enqueue([packageInput(104, T0)])).inserted).toBe(0)
       // A DIFFERENT record that reused the id: delivered.
-      expect(await outbox.enqueue([packageInput(101, T0 + 90_000)])).toBe(1)
+      expect((await outbox.enqueue([packageInput(101, T0 + 90_000)])).inserted).toBe(1)
     })
 
     it('cold horizon: the store probe accepts the old spelling only for the same record', async () => {
@@ -316,8 +316,8 @@ describe('NcOutbox — rowid records are keyed by their generation (D694)', () =
       const outbox = makeOutbox(world)
       // No load(): the horizon is cold, enqueue asks the store.
       expect(outbox.hydrated()).toBe(false)
-      expect(await outbox.enqueue([packageInput(104, T0)])).toBe(0)
-      expect(await outbox.enqueue([packageInput(101, T0 + 90_000)])).toBe(1)
+      expect((await outbox.enqueue([packageInput(104, T0)])).inserted).toBe(0)
+      expect((await outbox.enqueue([packageInput(101, T0 + 90_000)])).inserted).toBe(1)
     })
 
     it('a legacy row with no record timestamp cannot break the hydrate of every other row', async () => {
@@ -344,7 +344,7 @@ describe('NcOutbox — rowid records are keyed by their generation (D694)', () =
       await outbox.load()
       expect(outbox.hydrated()).toBe(true)
       // The well-formed legacy row still dedups its own record.
-      expect(await outbox.enqueue([packageInput(104, T0)])).toBe(0)
+      expect((await outbox.enqueue([packageInput(104, T0)])).inserted).toBe(0)
     })
 
     it('cold probe: a legacy row with no record timestamp dedups nothing, and says so per camera', async () => {
@@ -354,7 +354,7 @@ describe('NcOutbox — rowid records are keyed by their generation (D694)', () =
       const outbox = makeOutbox(world, logger)
       expect(outbox.hydrated()).toBe(false)
       // Same legacy spelling as this record, but unprovable: duplicate over lost.
-      expect(await outbox.enqueue([packageInput(104, T0)])).toBe(1)
+      expect((await outbox.enqueue([packageInput(104, T0)])).inserted).toBe(1)
       const warn = lines.find(
         (l) => l.level === 'warn' && l.message.includes('no record timestamp'),
       )

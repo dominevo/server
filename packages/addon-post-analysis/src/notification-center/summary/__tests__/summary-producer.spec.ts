@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { callDeferredRelease } from '../../../__tests__/support/vitest-mock.js'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcArtifactPublishMeta } from '../../artifact-index.js'
+import { failedResult, queuedResult } from '../../__tests__/enqueue-fixtures.js'
 import type { NcOutboxEnqueueInput } from '../../outbox.js'
 import type { NcSummaryAiInput, NcSummaryAiOutcome } from '../summary-ai.js'
 import { NcSummaryCollector } from '../summary-collector.js'
@@ -109,7 +110,7 @@ async function makeHarness(over: Partial<NcSummaryProducerDeps> = {}): Promise<H
     collector,
     enqueue: async (rows) => {
       enqueued.push([...rows])
-      return rows.length
+      return queuedResult(rows.length)
     },
     listTracks: async ({ deviceId }) => tracks.filter((t) => t.deviceId === deviceId),
     listMediaInfo: async () => media,
@@ -416,6 +417,40 @@ describe('NcSummaryProducer — failure posture', () => {
     h.setNow(550_000)
     expect(await h.producer.tick()).toMatchObject({ failed: 1, produced: 0 })
     expect(h.store.get('sum-1')?.generatedAt).toBeUndefined()
+  })
+
+  it('a REFUSED enqueue leaves the window unstamped; the retry sends the rows built before, no second render (planning#1505)', async () => {
+    let refuse = true
+    const h = await makeHarness({
+      enqueue: async () => (refuse ? failedResult() : queuedResult(1)),
+    })
+    await h.store.create(motionRuleInput(), 'admin')
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])
+    h.setNow(550_000)
+    expect(await h.producer.tick()).toMatchObject({ failed: 1, produced: 0 })
+    expect(h.store.get('sum-1')?.generatedAt).toBeUndefined()
+    refuse = false
+    expect(await h.producer.tick()).toMatchObject({ produced: 1 })
+    expect(h.store.get('sum-1')?.generatedAt).toBeDefined()
+    expect(h.published).toHaveLength(1)
+  })
+
+  it('settles a window the queue refused ten times, with an error log (planning#1505)', async () => {
+    const error = vi.fn()
+    const h = await makeHarness({
+      enqueue: async () => failedResult(),
+      logger: { ...makeSilentLogger(), error },
+    })
+    await h.store.create(motionRuleInput(), 'admin')
+    h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
+    h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])
+    h.setNow(550_000)
+    for (let i = 0; i < 9; i += 1) await h.producer.tick()
+    expect(h.store.get('sum-1')?.generatedAt).toBeUndefined()
+    await h.producer.tick()
+    expect(h.store.get('sum-1')?.generatedAt).toBeDefined()
+    expect(error).toHaveBeenCalledTimes(1)
   })
 
   it('delivers the counts when no public link can be minted', async () => {

@@ -68,6 +68,7 @@ import type {
   NcCoverVerdict,
   NcCoverWinner,
 } from './replace-cover.js'
+import type { NcEnqueueResult, NcEnqueueRowResult } from './enqueue-result.js'
 import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
@@ -1042,6 +1043,8 @@ export class NcOutbox {
   private readonly pending = new Map<string, NcOutboxEntry>()
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
+  /** Ids whose last enqueue write failed: looked up in the store before the next attempt. */
+  private readonly failedEnqueueIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
   private readonly deleting = new Map<
     string,
@@ -1550,17 +1553,39 @@ export class NcOutbox {
   }
 
   /**
-   * Durably enqueue a batch of delivery intents. Returns the number of
-   * rows actually inserted (dedup-key hits are silent no-ops). Called in
-   * the SAME persist moment as the triggering record write.
+   * Durably enqueue a batch of delivery intents. Answers one entry per input
+   * (planning#1505): `queued` (this call wrote it, or adopted a write that landed after a
+   * reported failure), `duplicate` (a dedup-key hit, a silent no-op) and `failed` (the store
+   * refused). A failed id is NOT remembered as known, so the caller's next attempt tries again
+   * — after looking up whether the write landed after all. Called in the SAME persist moment
+   * as the triggering record write.
    */
-  async enqueue(inputs: readonly NcOutboxEnqueueInput[]): Promise<number> {
+  async enqueue(inputs: readonly NcOutboxEnqueueInput[]): Promise<NcEnqueueResult> {
     const now = this.now()
     let inserted = 0
-    const fresh: NcOutboxEntry[] = []
+    const rows: NcEnqueueRowResult[] = []
     for (const input of inputs) {
       const id = outboxEntryId(input)
-      if (this.knownIds.has(id)) continue
+      if (this.knownIds.has(id)) {
+        rows.push({ id, status: 'duplicate' })
+        continue
+      }
+      if (this.failedEnqueueIds.has(id)) {
+        const landed = await this.readRow(id)
+        if (landed !== null) {
+          // The write the store reported as failed did land: adopt it as it is.
+          this.failedEnqueueIds.delete(id)
+          this.knownIds.add(id)
+          if (landed.status === 'pending') this.pending.set(id, landed)
+          this.logger.info('outbox enqueue adopted a row whose write had been reported failed', {
+            tags: { deviceId: input.deviceId },
+            meta: { id, ruleId: input.ruleId, targetId: input.targetId },
+          })
+          inserted += 1
+          rows.push({ id, status: 'queued' })
+          continue
+        }
+      }
       if (!this.horizonLoaded && (await this.alreadyStored(id, input))) {
         // Not a loss: the row is already there, in whatever state it reached.
         this.knownIds.add(id)
@@ -1568,26 +1593,29 @@ export class NcOutbox {
           tags: { deviceId: input.deviceId },
           meta: { id, ruleId: input.ruleId, targetId: input.targetId },
         })
+        rows.push({ id, status: 'duplicate' })
         continue
       }
       const entry = pendingFrom(input, now)
       try {
         await this.persist(entry)
+        this.failedEnqueueIds.delete(id)
         this.knownIds.add(id)
         this.pending.set(id, entry)
         inserted += 1
-        fresh.push(entry)
+        rows.push({ id, status: 'queued' })
       } catch (err) {
-        // A duplicate-PK race (another enqueue of the same intent) is a
-        // dedup hit, not a loss; other errors are logged and the intent
-        // recovered by the boot reconcile.
-        this.knownIds.add(id)
+        // The id stays UNKNOWN: remembering it made the producer's next attempt a "duplicate"
+        // of a row that was never stored (a lost calendar digest, logged as delivered).
+        this.failedEnqueueIds.add(id)
         this.logger.warn('outbox enqueue persist failed', {
-          meta: { id, error: String(err) },
+          tags: { deviceId: input.deviceId },
+          meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
         })
+        rows.push({ id, status: 'failed', error: String(err) })
       }
     }
-    return inserted
+    return { inserted, rows }
   }
 
   /** Resolves when every attempt started so far has finished (tests, shutdown). */

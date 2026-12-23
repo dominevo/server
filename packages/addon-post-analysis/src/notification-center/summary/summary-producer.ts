@@ -53,6 +53,8 @@ import {
   type SummaryArtifactRef,
   summaryCaptionText,
 } from './summary-delivery.js'
+import { EnqueueRetry } from '../enqueue-retry.js'
+import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
 import type { NcSummaryRule } from './summary-rule.js'
 import {
   filterSummaryCandidates,
@@ -238,7 +240,7 @@ export interface NcSummaryProducerDeps extends NcSummaryPorts {
    */
   readonly analyseAi?: (input: NcSummaryAiInput) => Promise<NcSummaryAiOutcome>
   /** `NcOutbox.enqueue` — the SAME durable queue a detection rule uses. */
-  readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<number>
+  readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<NcEnqueueResult>
   readonly disabledTargetIds?: (ruleId: string) => readonly string[]
   readonly settleMs?: number
   readonly lookbackMs?: number
@@ -269,6 +271,13 @@ export interface SummaryTickReport {
    * and one of those is a broken feature.
    */
   readonly skippedByAi: number
+}
+
+/** The answer of a produce whose rows the queue refused: the window stays unstamped. */
+const ENQUEUE_REFUSED = 'the notification queue refused the rows'
+
+function retryKeyOf(rule: NcSummaryRule, window: ClosedWindow): string {
+  return `${rule.id}:${window.endMs}`
 }
 
 export interface SummaryRunResult {
@@ -369,6 +378,7 @@ export function summaryEligibilityFloor(rule: NcSummaryRule): number {
 export class NcSummaryProducer {
   private timer: ReturnType<typeof setInterval> | null = null
   private tickInFlight = false
+  private readonly retry = new EnqueueRetry()
   private readonly settleMs: number
   private readonly lookbackMs: number
   private readonly tickMs: number
@@ -521,7 +531,8 @@ export class NcSummaryProducer {
       stamp: true,
       deliverEmpty: rule.deliverEmpty,
     })
-    if (rule.window.kind === 'motion') {
+    // A motion window the queue refused stays open: closing it would end the retry the window owes.
+    if (rule.window.kind === 'motion' && outcome.error !== ENQUEUE_REFUSED) {
       this.deps.collector.closeMotionWindow(rule.id, decision.window.endMs)
     }
     if (outcome.error !== undefined) report.failed += 1
@@ -602,6 +613,18 @@ export class NcSummaryProducer {
       windowEnd: window.endMs,
     }
     try {
+      // A window whose rows were built but refused by the queue: only the enqueue is tried again.
+      const held = opts.stamp ? this.retry.held(retryKeyOf(rule, window)) : undefined
+      if (held !== undefined) {
+        const retried = await this.enqueueRows(rule, window, held, meta, true)
+        if (retried === 'refused') return { produced: 0, window, error: ENQUEUE_REFUSED }
+        await this.deps.store.markGenerated(rule.id, window.endMs)
+        this.deps.logger.info('summary enqueue retried — the rows built earlier were kept', {
+          meta: { ...meta, enqueued: retried },
+        })
+        return { produced: 1, window, enqueued: retried }
+      }
+      this.retry.dropPrefix(`${rule.id}:`)
       const candidates = await this.collectCandidates(rule, window)
       const filtered = filterSummaryCandidates(candidates, rule.filters, this.deps.zoneOwner)
       const selection = selectSummaryTiles(filtered.kept, {
@@ -712,7 +735,8 @@ export class NcSummaryProducer {
         ...(rule.template !== undefined ? { template: rule.template } : {}),
         ...(ai.aiText !== undefined ? { aiText: ai.aiText } : {}),
       })
-      const enqueued = await this.deps.enqueue(rows)
+      const enqueued = await this.enqueueRows(rule, window, rows, meta, opts.stamp)
+      if (enqueued === 'refused') return { produced: 0, window, error: ENQUEUE_REFUSED }
       if (opts.stamp) await this.deps.store.markGenerated(rule.id, window.endMs)
 
       this.deps.logger.info('summary produced', {
@@ -768,6 +792,38 @@ export class NcSummaryProducer {
         error: err instanceof Error ? err.message : String(err),
       }
     }
+  }
+
+  /**
+   * One enqueue of a window's rows. `refused` = a row's write did not land: the window stays
+   * unstamped and a scheduled run keeps the rows for the next tick (ten tries, then settled with
+   * an error log). The Test button only reports.
+   */
+  private async enqueueRows(
+    rule: NcSummaryRule,
+    window: ClosedWindow,
+    rows: readonly NcOutboxEnqueueInput[],
+    meta: Record<string, unknown>,
+    scheduled: boolean,
+  ): Promise<number | 'refused'> {
+    const result = await this.deps.enqueue(rows)
+    if (!scheduled) {
+      const failed = failedRows(result)
+      if (failed.length === 0) return result.inserted
+      this.deps.logger.warn('summary test enqueue was refused by the queue', {
+        meta: { ...meta, failedIds: failed.map((row) => row.id), error: failed[0]?.error },
+      })
+      return 'refused'
+    }
+    const settled = this.retry.settle(
+      retryKeyOf(rule, window),
+      rows,
+      result,
+      this.deps.logger,
+      undefined,
+      meta,
+    )
+    return settled.done ? result.inserted : 'refused'
   }
 
   /** Every camera's tracks in the window, capped per camera and counted. */

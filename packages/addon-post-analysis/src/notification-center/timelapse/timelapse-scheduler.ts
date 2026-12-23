@@ -39,6 +39,8 @@ import {
   resolveDeviceDisplayName,
   type NcDeviceNameResolver,
 } from '../device-directory.js'
+import { EnqueueRetry } from '../enqueue-retry.js'
+import { type NcEnqueueResult, failedRows } from '../enqueue-result.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { buildTimelapseOutboxInputs, timelapsePreviewText } from './timelapse-delivery.js'
@@ -67,6 +69,9 @@ export const TIMELAPSE_LOOKBACK_MS = 8 * 86_400_000
 
 /** How often the scheduler ticks once started. */
 const TIMELAPSE_TICK_MS = 60_000
+
+/** The answer of a produce whose rows the queue refused: the pair stays unstamped. */
+const ENQUEUE_REFUSED = 'the notification queue refused the rows'
 
 /**
  * The earliest window CLOSE a (rule, device) pair may ever be offered.
@@ -116,7 +121,7 @@ export interface TimelapseSchedulerDeps {
    */
   readonly texts?: NcTextCatalog
   /** `NcOutbox.enqueue` — the SAME durable queue a detection rule uses. */
-  readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<number>
+  readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<NcEnqueueResult>
   /** Display name for the body; best-effort. */
   readonly getDeviceName?: (deviceId: number) => Promise<string | null>
   /** The device directory's current name — asked when `getDeviceName` has none. */
@@ -203,6 +208,7 @@ export class TimelapseScheduler {
   private timer: ReturnType<typeof setInterval> | null = null
   /** True only while this tick is scanning eligibility — not while ffmpeg runs. */
   private scanning = false
+  private readonly retry = new EnqueueRetry()
   private readonly inFlight = new Map<string, TimelapseRenderInFlight>()
   private readonly settleMs: number
   private readonly lookbackMs: number
@@ -395,6 +401,21 @@ export class TimelapseScheduler {
       startedAt: this.deps.now(),
     })
     try {
+      // A window whose rows were built but refused by the queue: only the enqueue is tried again.
+      const held = opts.stamp
+        ? this.retry.held(`${rule.id}:${deviceId}:${window.endMs}`)
+        : undefined
+      if (held !== undefined) {
+        const key = `${rule.id}:${deviceId}:${window.endMs}`
+        const retried = await this.enqueueRows(rule, deviceId, window, held, key, true)
+        if (retried === 'refused') return { produced: 0, window, error: ENQUEUE_REFUSED }
+        await this.deps.store.markGenerated(rule.id, deviceId, this.deps.now())
+        this.deps.logger.info('timelapse enqueue retried — the rows built earlier were kept', {
+          tags,
+          meta: { ruleId: rule.id, windowEnd: window.endMs, enqueued: retried },
+        })
+        return { produced: 1, window, enqueued: retried }
+      }
       // The display name is resolved BEFORE the render, not after: the preview
       // caption is `{{device}}` and the renderer is the thing that burns it in.
       // Resolving it afterwards would mean either a second render or a caption
@@ -455,7 +476,11 @@ export class TimelapseScheduler {
         generatedAt: this.deps.now(),
         ...(rule.template !== undefined ? { template: rule.template } : {}),
       })
-      const enqueued = await this.deps.enqueue(rows)
+      const retryKey = `${rule.id}:${deviceId}:${window.endMs}`
+      const enqueued = await this.enqueueRows(rule, deviceId, window, rows, retryKey, opts.stamp)
+      if (enqueued === 'refused') {
+        return { produced: 0, window, exportId: outcome.exportId, error: ENQUEUE_REFUSED }
+      }
       if (opts.stamp) await this.deps.store.markGenerated(rule.id, deviceId, this.deps.now())
       this.deps.logger.info('timelapse produced', {
         tags,
@@ -496,6 +521,34 @@ export class TimelapseScheduler {
     } finally {
       this.inFlight.delete(flightKey)
     }
+  }
+
+  /**
+   * One enqueue of a window's rows. `refused` = the store kept at least one row's write from
+   * landing and the pair must stay unstamped (a scheduled run holds the rows for the next tick,
+   * ten tries at most; the Test button just reports). A number = rows queued, stamp now.
+   */
+  private async enqueueRows(
+    rule: TimelapseRule,
+    deviceId: number,
+    window: ClosedWindow,
+    rows: readonly NcOutboxEnqueueInput[],
+    retryKey: string,
+    scheduled: boolean,
+  ): Promise<number | 'refused'> {
+    const result = await this.deps.enqueue(rows)
+    const meta = { ruleId: rule.id, windowStart: window.startMs, windowEnd: window.endMs }
+    if (!scheduled) {
+      const failed = failedRows(result)
+      if (failed.length === 0) return result.inserted
+      this.deps.logger.warn('timelapse test enqueue was refused by the queue', {
+        tags: { deviceId },
+        meta: { ...meta, failedIds: failed.map((row) => row.id), error: failed[0]?.error },
+      })
+      return 'refused'
+    }
+    const settled = this.retry.settle(retryKey, rows, result, this.deps.logger, deviceId, meta)
+    return settled.done ? result.inserted : 'refused'
   }
 
   /** Renders this process currently owes, newest last. Read by the rule-status

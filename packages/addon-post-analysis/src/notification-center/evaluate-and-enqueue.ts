@@ -3,6 +3,7 @@
  * The class method forwards private state through {@link EvaluateAndEnqueueHost}.
  */
 
+import { failedRows } from './enqueue-result.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { unresolvableButtons } from './action-buttons.js'
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
@@ -581,7 +582,22 @@ export async function evaluateAndEnqueue(
       alarmIntrusion !== undefined ? { alarmIntrusion } : undefined,
     )
     const entries = host.groupWindow.hold(rule, built)
-    const inserted = await host.outbox.enqueue(entries)
+    const enqueued = await host.outbox.enqueue(entries)
+    const inserted = enqueued.inserted
+    const refused = failedRows(enqueued)
+    if (refused.length > 0) {
+      // A refused write is NOT a dedup hit (planning#1505): said as the failure it is. The id is
+      // not remembered, so the next event of the track, or the boot reconcile, writes it again.
+      host.logger.error('notification row refused by the queue — not enqueued', {
+        tags: { deviceId: subject.deviceId },
+        meta: {
+          ruleId: rule.id,
+          rule: rule.name,
+          refused: refused.map((row) => row.id),
+          error: refused[0]?.error,
+        },
+      })
+    }
     // One fire = one cooldown tick, shared across the rule's targets;
     // a full dedup hit (maxPerTrack already satisfied) is NOT a fire.
     // A bypassed window is NOT consumed either: a test must not silence the

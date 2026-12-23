@@ -4,6 +4,7 @@
  */
 
 import type { CalendarEvent, IScopedLogger, TimeSite } from '@dominevo/types'
+import { EnqueueRetry, type EnqueueSettle } from '../enqueue-retry.js'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
@@ -55,6 +56,7 @@ export class NcCalendarEventsProducer {
   private inFlight = false
   /** `rule:windowEnd` keys whose unreadable calendars were already logged: once per window, not per tick. */
   private readonly loggedBlocked = new Set<string>()
+  private readonly retry = new EnqueueRetry()
   private readonly now: () => number
 
   constructor(private readonly deps: NcCalendarEventsProducerDeps) {
@@ -75,6 +77,7 @@ export class NcCalendarEventsProducer {
           const outcome = await this.runRule(rule)
           if (outcome === 'sent') report.sent += 1
           else if (outcome === 'empty') report.empty += 1
+          else if (outcome === 'failed') report.failed += 1
           else report.skipped += 1
         } catch (err) {
           report.failed += 1
@@ -92,7 +95,9 @@ export class NcCalendarEventsProducer {
     }
   }
 
-  private async runRule(rule: NcCalendarEventsRule): Promise<'sent' | 'empty' | 'skipped'> {
+  private async runRule(
+    rule: NcCalendarEventsRule,
+  ): Promise<'sent' | 'empty' | 'skipped' | 'failed'> {
     const nowMs = this.now()
     const scheduleWindow = findLastClosedWindow({
       schedule: rule.schedule,
@@ -159,9 +164,10 @@ export class NcCalendarEventsProducer {
     }
 
     const sorted = [...events].toSorted((a, b) => a.startMs - b.startMs)
-    await this.enqueue(rule, scheduleWindow, eventWindow, calendarIds, sorted)
+    const settled = await this.enqueue(rule, scheduleWindow, eventWindow, calendarIds, sorted)
+    if (!settled.done) return 'failed'
     await this.deps.store.markGenerated(rule.id, scheduleWindow.endMs)
-    return 'sent'
+    return settled.gaveUp ? 'failed' : 'sent'
   }
 
   private async enqueue(
@@ -170,7 +176,7 @@ export class NcCalendarEventsProducer {
     eventWindow: { readonly startMs: number; readonly endMs: number; readonly horizonDays: number },
     calendarIds: readonly string[],
     events: readonly CalendarEvent[],
-  ): Promise<void> {
+  ): Promise<EnqueueSettle> {
     const inputs = buildCalendarEventsOutboxInputs({
       texts: this.deps.texts,
       ruleId: rule.id,
@@ -190,7 +196,16 @@ export class NcCalendarEventsProducer {
     // `NcOutbox.enqueue` takes a BATCH — a single row is not iterable, and the
     // per-row loop here threw `inputs is not iterable` on every tick of rule
     // `9193e1f0-…` (AbfallNavi + the Example family) from 2026-10-05 14:42 onward.
-    await this.deps.outbox.enqueue(inputs)
+    const result = await this.deps.outbox.enqueue(inputs)
+    const settled = this.retry.settle(
+      `${rule.id}:${scheduleWindow.endMs}`,
+      inputs,
+      result,
+      this.deps.logger,
+      undefined,
+      { ruleId: rule.id, windowEndMs: scheduleWindow.endMs },
+    )
+    if (!settled.done || settled.gaveUp) return settled
     this.deps.logger.info('calendar-events delivered', {
       meta: {
         ruleId: rule.id,
@@ -199,5 +214,6 @@ export class NcCalendarEventsProducer {
         windowEndMs: scheduleWindow.endMs,
       },
     })
+    return settled
   }
 }

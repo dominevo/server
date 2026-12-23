@@ -93,7 +93,7 @@ describe('NcOutbox', () => {
 
   describe('enqueue', () => {
     it('persists a pending row keyed rule:track:target', async () => {
-      const inserted = await h.outbox.enqueue([makeInput()])
+      const { inserted } = await h.outbox.enqueue([makeInput()])
       expect(inserted).toBe(1)
       const id = outboxEntryId(makeInput())
       expect(id).toBe('rule-1:trk-1:tgt-1')
@@ -103,20 +103,21 @@ describe('NcOutbox', () => {
     it('dedups by the unique key — maxPerTrack:1 durably (same track, later event)', async () => {
       await h.outbox.enqueue([makeInput({ recordId: 'ev-1' })])
       const again = await h.outbox.enqueue([makeInput({ recordId: 'ev-2' })])
-      expect(again).toBe(0)
+      expect(again.inserted).toBe(0)
+      expect(again.rows.map((r) => r.status)).toEqual(['duplicate'])
       expect(ncTable(h.world, 'outbox').size).toBe(1)
     })
 
     it('a track-less record dedups per record — its rowid GENERATION, never the id alone (D694)', async () => {
       const { trackId: _t, ...noTrack } = makeInput()
       await h.outbox.enqueue([noTrack])
-      expect(await h.outbox.enqueue([noTrack])).toBe(0)
+      expect((await h.outbox.enqueue([noTrack])).inserted).toBe(0)
       expect(rowStatus(h.world, 'rule-1:ev-1@104:1000:tgt-1')).toBe('pending')
     })
 
     it('distinct targets of the same fire produce one row each', async () => {
       const n = await h.outbox.enqueue([makeInput(), makeInput({ targetId: 'tgt-2' })])
-      expect(n).toBe(2)
+      expect(n.inserted).toBe(2)
     })
   })
 
@@ -230,7 +231,7 @@ describe('NcOutbox', () => {
       await outbox2.load()
       expect(outbox2.pendingCount()).toBe(1)
       // Dedup survives the restart.
-      expect(await outbox2.enqueue([makeInput({ recordId: 'ev-99' })])).toBe(0)
+      expect((await outbox2.enqueue([makeInput({ recordId: 'ev-99' })])).inserted).toBe(0)
       await outbox2.drainOnce()
       expect(delivered2).toHaveLength(1)
       expect(rowStatus(h.world, 'rule-1:trk-1:tgt-1')).toBe('sent')
@@ -247,7 +248,7 @@ describe('NcOutbox', () => {
       })
       await outbox2.load()
       expect(outbox2.pendingCount()).toBe(0)
-      expect(await outbox2.enqueue([makeInput()])).toBe(0)
+      expect((await outbox2.enqueue([makeInput()])).inserted).toBe(0)
     })
   })
 

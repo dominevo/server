@@ -30,6 +30,7 @@
  * The interval assertion is the other half: `start()` must still leave the
  * producer RUNNING, or "does not block" would be satisfied by doing nothing.
  */
+import { queuedResult } from './enqueue-fixtures.js'
 import { ncRecordKinds } from '../record-kinds.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 import type { TimelapseRule } from '@dominevo/types'
@@ -117,7 +118,7 @@ describe('TimelapseScheduler.start', () => {
       now: () => now,
       store,
       render,
-      enqueue: async () => 1,
+      enqueue: async () => queuedResult(1),
       tickMs: 3_600_000,
     })
     stopFns.push(() => scheduler.stop())
@@ -144,7 +145,7 @@ describe('TimelapseScheduler.start', () => {
       now: () => NOW,
       store,
       render: () => never<never>(),
-      enqueue: async () => 1,
+      enqueue: async () => queuedResult(1),
       tickMs: 1_000,
     })
     stopFns.push(() => scheduler.stop())
@@ -194,7 +195,7 @@ describe('NcSummaryProducer.start', () => {
       listTracks: async () => [],
       listMediaInfo: async () => [],
       readMedia: async () => null,
-      enqueue: async () => 1,
+      enqueue: async () => queuedResult(1),
       getDeviceName: async () => 'Camera',
       publish: async () => ({ url: null, artifactId: null }),
       tickMs: 3_600_000,

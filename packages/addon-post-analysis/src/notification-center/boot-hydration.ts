@@ -121,10 +121,14 @@ export async function enqueueStateSummary(
         meta: { ruleId: rule.id, rule: rule.name, targetUsers: rule.targetUsers ?? [] },
       },
     )
-    return { inserted: 0, targetIds: [] }
+    return { inserted: 0, rows: [], targetIds: [] }
   }
-  const inserted = await host.outbox.enqueue(entries)
-  return { inserted, targetIds: entries.map((entry) => entry.targetId) }
+  const result = await host.outbox.enqueue(entries)
+  return {
+    inserted: result.inserted,
+    rows: result.rows,
+    targetIds: entries.map((entry) => entry.targetId),
+  }
 }
 /**
  * Re-read the text document and point the shared catalog at it.

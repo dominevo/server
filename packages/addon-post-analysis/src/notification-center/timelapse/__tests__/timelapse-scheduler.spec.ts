@@ -12,6 +12,7 @@ import type { TimelapseRule } from '@dominevo/types'
 import { readTimelapseGeneratedAt } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
+import { failedResult, queuedResult } from '../../__tests__/enqueue-fixtures.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { footageCoverage } from '../footage-coverage.js'
 import { TimelapseRenderError } from '../timelapse-renderer.js'
@@ -83,7 +84,9 @@ async function makeHarness(over: Partial<TimelapseSchedulerDeps> = {}): Promise<
         fileBytes: 1_000,
       })),
   )
-  const enqueue = vi.fn<TimelapseSchedulerDeps['enqueue']>(overEnqueue ?? (async () => 1))
+  const enqueue = vi.fn<TimelapseSchedulerDeps['enqueue']>(
+    overEnqueue ?? (async () => queuedResult(1)),
+  )
   const scheduler = new TimelapseScheduler({
     logger: makeSilentLogger(),
     now: () => now,
@@ -207,6 +210,36 @@ describe('TimelapseScheduler.tick', () => {
     const report = await broken.scheduler.tick()
     expect(report.failed).toBe(1)
     expect(readTimelapseGeneratedAt(broken.store.get(rule.id) ?? rule, 1441)).toBe(0)
+  })
+
+  it('a REFUSED enqueue leaves the pair unstamped; the retry sends the rows already built, no second render (planning#1505)', async () => {
+    let refuse = true
+    const h2 = await makeHarness({
+      enqueue: vi.fn(async () => (refuse ? failedResult() : queuedResult(1))),
+    })
+    const rule = await seed(h2)
+    expect((await h2.scheduler.tick()).failed).toBe(1)
+    expect(readTimelapseGeneratedAt(h2.store.get(rule.id) ?? rule, 1441)).toBe(0)
+    refuse = false
+    const report = await h2.scheduler.tick()
+    expect(report.produced).toBe(1)
+    expect(h2.render).toHaveBeenCalledTimes(1)
+    expect(h2.enqueue).toHaveBeenCalledTimes(2)
+    expect(h2.enqueue.mock.calls[1]?.[0]).toBe(h2.enqueue.mock.calls[0]?.[0])
+    expect(readTimelapseGeneratedAt(h2.store.get(rule.id) ?? rule, 1441)).toBeGreaterThan(0)
+  })
+
+  it('a queue that refuses ten times is settled with an error log, not retried forever (planning#1505)', async () => {
+    const error = vi.fn()
+    const logger = { ...makeSilentLogger(), error }
+    const h2 = await makeHarness({ enqueue: vi.fn(async () => failedResult()), logger })
+    const rule = await seed(h2)
+    for (let i = 0; i < 9; i += 1) await h2.scheduler.tick()
+    expect(readTimelapseGeneratedAt(h2.store.get(rule.id) ?? rule, 1441)).toBe(0)
+    await h2.scheduler.tick()
+    expect(readTimelapseGeneratedAt(h2.store.get(rule.id) ?? rule, 1441)).toBeGreaterThan(0)
+    expect(error).toHaveBeenCalledTimes(1)
+    expect(h2.render).toHaveBeenCalledTimes(1)
   })
 
   it('keeps every OTHER camera of the rule eligible when one fails', async () => {

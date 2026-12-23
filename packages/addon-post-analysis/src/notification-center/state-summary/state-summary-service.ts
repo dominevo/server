@@ -15,6 +15,8 @@ import type { DurableKindDeps } from '../../durable/durable-wiring.js'
 import { systemEventSummarySplitOf } from '@dominevo/types'
 import type { NcOpenAlert } from '../alerts/open-alert.js'
 import type { NcDeviceIdentity, NcDeviceNameResolver } from '../device-directory.js'
+import { EnqueueRetry } from '../enqueue-retry.js'
+import type { NcEnqueueRowResult } from '../enqueue-result.js'
 import { updatePackages } from '../event-intake.js'
 import type { NcLivenessRow } from '../liveness-ledger.js'
 import type { NcRuleSubject, NcSystemEventSubject } from '../rule-engine.js'
@@ -129,6 +131,8 @@ export type NcStateSummaryOrigin = 'system' | 'synthetic'
 /** What one enqueue did: the rows inserted and the targets they address. */
 export interface NcStateSummaryEnqueued {
   readonly inserted: number
+  /** One entry per row the outbox was asked for: a `failed` one was NOT stored (planning#1505). */
+  readonly rows: readonly NcEnqueueRowResult[]
   readonly targetIds: readonly string[]
 }
 
@@ -174,6 +178,7 @@ export class NcStateSummaryService {
   private readonly stampStore: NcStateSummaryStampStore
   readonly ledger: NcSystemStateLedger
   private readonly scheduler: NcStateSummaryScheduler
+  private readonly retry = new EnqueueRetry()
 
   /** Close every open system state of a forgotten node (#265). */
   closeNodeState(nodeId: string): number {
@@ -354,6 +359,12 @@ export class NcStateSummaryService {
     for (const subject of subjects) {
       const enqueued = await this.deps.enqueue(rule, subject, 'synthetic')
       const section = stateSummarySectionOf(subject)
+      const refused = enqueued.rows.filter((row) => row.status === 'failed')
+      if (refused.length > 0) {
+        this.deps.logger.warn('state summary TEST: the notification queue refused rows', {
+          meta: { ...meta, failedIds: refused.map((row) => row.id), error: refused[0]?.error },
+        })
+      }
       rows.push({
         recordId: subject.recordId,
         ...(section !== undefined ? { section } : {}),
@@ -567,9 +578,23 @@ export class NcStateSummaryService {
       return 0
     }
     let inserted = 0
+    const rows: NcEnqueueRowResult[] = []
     for (const subject of subjects) {
-      inserted += (await this.deps.enqueue(rule, subject, 'system')).inserted
+      const enqueued = await this.deps.enqueue(rule, subject, 'system')
+      inserted += enqueued.inserted
+      rows.push(...enqueued.rows)
     }
+    // A refused row must not be stamped as sent: the scheduler retries a throw on the next tick,
+    // inside its grace. Rows already stored are duplicates then, so only the refused ones write.
+    const settled = this.retry.settle(
+      `${rule.id}:${window.endMs}`,
+      [],
+      { inserted, rows },
+      this.deps.logger,
+      undefined,
+      { ruleId: rule.id, windowEndMs: window.endMs },
+    )
+    if (!settled.done) throw new Error('the notification queue refused part of the summary')
     return inserted
   }
 }

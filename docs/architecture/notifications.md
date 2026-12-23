@@ -2227,6 +2227,19 @@ load that lands with a stale snapshot skips every id this process already knows
 (RAM is newer than a 50 s query). Nothing is lost either way: the load only ever
 ADDS to `pending`, and the 2 s drain delivers what is there, hydrated or not.
 
+**A refused write is not a duplicate (planning#1505).** `NcOutbox.enqueue` answers one entry
+per input: `queued`, `duplicate` (a dedup hit, silent) or `failed` (the store refused). A
+failed id is NOT added to `knownIds`, so the next attempt writes it, after reading the stored
+row: a write that landed although the store reported a failure is adopted, not doubled. Every
+window producer (calendar, device report, timelapse, summary, state summary) stamps its window
+"generated" only when no row failed. A refused window stays owed and is tried again one tick
+at a time, ten times at most, then it is stamped with an ERROR on the record; a timelapse or
+summary keeps the rows it already built, so a retry never renders again (`enqueue-retry.ts`).
+A grouped close, an alarm or export push and an instant rule have no tick to come back on:
+the grouped close offers the refused rows again in the same pass (a window already out of
+its buffer is not reopened, which would re-run the pass's side effects), and the others log
+the refusal as an error naming the device and the target ids, never as "already existed".
+
 The line to read after a boot is `notification center started` (`ms`, and
 `backfill: armed`) followed by eleven `notification back-fill phase` lines and
 `notification center back-fill complete`. A caller that genuinely needs the

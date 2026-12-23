@@ -156,7 +156,7 @@ describe('I5 — what revives a crash-looped runner or a node that could not inf
       livenessHoldoffMs: 0,
       isMuted: () => false,
       texts: () => new NcTextCatalog(),
-      enqueue: async () => ({ inserted: 0, targetIds: [] }),
+      enqueue: async () => ({ inserted: 0, rows: [], targetIds: [] }),
     })
     await service.load()
     const ledger = service.ledger

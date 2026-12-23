@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { NcOutbox } from '../../outbox.js'
+import { failedResult, queuedResult } from '../../__tests__/enqueue-fixtures.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { NcCalendarEventsProducer } from '../calendar-events-producer.js'
 import type { NcCalendarEventsRule } from '../calendar-events-rule.js'
@@ -38,7 +39,7 @@ function rule(over: Partial<NcCalendarEventsRule> = {}): NcCalendarEventsRule {
 
 describe('NcCalendarEventsProducer', () => {
   it('enqueues the built rows as one batch — never one object at a time', async () => {
-    const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+    const enqueue = vi.fn(async (_batch: EnqueueBatch) => queuedResult(1))
     const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
     const store = {
       listEnabled: () => [rule()],
@@ -81,7 +82,7 @@ describe('NcCalendarEventsProducer', () => {
   })
 
   it("hands the rule's per-target settings to the row builder (D1032)", async () => {
-    const enqueue = vi.fn(async (_batch: EnqueueBatch) => 2)
+    const enqueue = vi.fn(async (_batch: EnqueueBatch) => queuedResult(2))
     const store = {
       listEnabled: () => [
         rule({
@@ -120,7 +121,7 @@ describe('NcCalendarEventsProducer', () => {
   })
 
   it('leaves a listed but unreadable calendar out of the digest and names it, instead of reading "no events" (planning#1474)', async () => {
-    const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+    const enqueue = vi.fn(async (_batch: EnqueueBatch) => queuedResult(1))
     const warn = vi.fn()
     const asked: (readonly string[])[] = []
     const producer = new NcCalendarEventsProducer({
@@ -165,7 +166,7 @@ describe('NcCalendarEventsProducer', () => {
       calendars: readonly { id: string; readBlocked?: { reason: string } }[],
       over: Partial<NcCalendarEventsRule> = {},
     ) {
-      const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+      const enqueue = vi.fn(async (_batch: EnqueueBatch) => queuedResult(1))
       const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
       const warn = vi.fn()
       const listEvents = vi.fn(async () => [
@@ -248,6 +249,61 @@ describe('NcCalendarEventsProducer', () => {
       expect(await t.producer.tick()).toMatchObject({ sent: 1, skipped: 0 })
       expect(t.enqueue).toHaveBeenCalledTimes(1)
       expect(t.markGenerated).toHaveBeenCalledWith('cal-rule-1', WINDOW_END)
+    })
+  })
+
+  describe('a refused enqueue is retried, never stamped as delivered (planning#1505)', () => {
+    function producerOf(answers: () => ReturnType<typeof queuedResult>) {
+      const enqueue = vi.fn(async (_batch: EnqueueBatch) => answers())
+      const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
+      const error = vi.fn()
+      const producer = new NcCalendarEventsProducer({
+        store: {
+          listEnabled: () => [rule()],
+          markGenerated,
+        } as unknown as NcCalendarEventsStore,
+        outbox: { enqueue } as unknown as NcOutbox,
+        calendars: {
+          listCalendars: async () => [{ id: 'cal-a' }],
+          listEvents: async () => [
+            {
+              id: 'e1',
+              calendarId: 'cal-a',
+              title: 'Rifiuti',
+              startMs: NOW + 3_600_000,
+              endMs: NOW + 7_200_000,
+              allDay: false,
+            },
+          ],
+        },
+        texts: new NcTextCatalog({ language: 'it' }),
+        logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error } as never,
+        now: () => NOW,
+      })
+      return { producer, enqueue, markGenerated, error }
+    }
+
+    it('marks nothing while the store refuses, and marks once when the next tick lands', async () => {
+      let refuse = true
+      const t = producerOf(() => (refuse ? failedResult() : queuedResult(1)))
+      expect(await t.producer.tick()).toMatchObject({ sent: 0, failed: 1 })
+      expect(t.markGenerated).not.toHaveBeenCalled()
+      refuse = false
+      expect(await t.producer.tick()).toMatchObject({ sent: 1, failed: 0 })
+      expect(t.enqueue).toHaveBeenCalledTimes(2)
+      expect(t.markGenerated).toHaveBeenCalledTimes(1)
+      expect(t.markGenerated).toHaveBeenCalledWith('cal-rule-1', WINDOW_END)
+      expect(t.error).not.toHaveBeenCalled()
+    })
+
+    it('gives up after ten ticks: marks the window and logs an error', async () => {
+      const t = producerOf(() => failedResult())
+      for (let i = 0; i < 9; i += 1) await t.producer.tick()
+      expect(t.markGenerated).not.toHaveBeenCalled()
+      await t.producer.tick()
+      expect(t.enqueue).toHaveBeenCalledTimes(10)
+      expect(t.markGenerated).toHaveBeenCalledTimes(1)
+      expect(t.error).toHaveBeenCalledTimes(1)
     })
   })
 })

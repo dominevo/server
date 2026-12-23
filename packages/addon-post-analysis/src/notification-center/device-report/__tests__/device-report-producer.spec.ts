@@ -4,6 +4,8 @@
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, type Mock, vi } from 'vitest'
+import { failedResult, queuedResult } from '../../__tests__/enqueue-fixtures.js'
+import type { NcEnqueueResult } from '../../enqueue-result.js'
 import type { NcOutbox } from '../../outbox.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import {
@@ -65,10 +67,14 @@ interface HarnessOptions {
   now?: number
   publishChart?: NcDeviceReportProducerDeps['publishChart']
   renderChart?: NcDeviceReportProducerDeps['renderChart']
+  enqueueAnswer?: () => NcEnqueueResult
 }
 
 function harness(opts: HarnessOptions = {}) {
-  const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+  const enqueue = vi.fn(
+    async (_batch: EnqueueBatch): Promise<NcEnqueueResult> =>
+      opts.enqueueAnswer?.() ?? queuedResult(1),
+  )
   const markGenerated = vi.fn(async () => rule({ generatedAt: WINDOW_END }))
   const logger = recordingLogger()
   const history =
@@ -290,5 +296,30 @@ describe('NcDeviceReportProducer chart attachment', () => {
     const logged = JSON.stringify(h.logger.info.mock.calls)
     expect(logged).toContain('shares not computed')
     expect(logged).not.toContain('heatPumpOfHousePct')
+  })
+
+  describe('a refused enqueue is retried, never stamped as delivered (planning#1505)', () => {
+    it('marks nothing while the store refuses, and once when a later tick lands', async () => {
+      let refuse = true
+      const h = harness({ enqueueAnswer: () => (refuse ? failedResult() : queuedResult(1)) })
+      expect(await h.producer.tick()).toMatchObject({ sent: 0, failed: 1 })
+      expect(h.markGenerated).not.toHaveBeenCalled()
+      refuse = false
+      expect(await h.producer.tick()).toMatchObject({ sent: 1, failed: 0 })
+      expect(h.markGenerated).toHaveBeenCalledTimes(1)
+      expect(h.markGenerated).toHaveBeenCalledWith('dr-1', WINDOW_END)
+      // The retry hands the outbox the rows it built the first time: no second render.
+      expect(h.enqueue.mock.calls[1]?.[0]).toBe(h.enqueue.mock.calls[0]?.[0])
+    })
+
+    it('gives up after ten ticks: marks the window and logs an error on the device', async () => {
+      const h = harness({ enqueueAnswer: () => failedResult() })
+      for (let i = 0; i < 9; i += 1) await h.producer.tick()
+      expect(h.markGenerated).not.toHaveBeenCalled()
+      await h.producer.tick()
+      expect(h.markGenerated).toHaveBeenCalledTimes(1)
+      expect(h.logger.error).toHaveBeenCalledTimes(1)
+      expect(h.logger.error.mock.calls[0]?.[1]).toMatchObject({ tags: { deviceId: 42 } })
+    })
   })
 })

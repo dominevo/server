@@ -11,7 +11,8 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
 import type { NcArtifactPublication } from '../hub-artifact-plane.js'
-import type { NcOutbox } from '../outbox.js'
+import { EnqueueRetry, type EnqueueSettle } from '../enqueue-retry.js'
+import type { NcOutbox, NcOutboxEnqueueInput } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { findLastClosedWindow } from '../timelapse/window-bounds.js'
@@ -72,10 +73,11 @@ export interface NcDeviceReportTickReport {
   readonly failed: number
 }
 
-type RunOutcome = 'sent' | 'empty' | 'skipped'
+type RunOutcome = 'sent' | 'empty' | 'skipped' | 'failed'
 
 export class NcDeviceReportProducer {
   private inFlight = false
+  private readonly retry = new EnqueueRetry()
   private readonly now: () => number
   /** Windows whose failed read was already logged — a retry per tick must not log per tick. */
   private readonly warnedFailures = new Set<string>()
@@ -95,6 +97,7 @@ export class NcDeviceReportProducer {
           const outcome = await this.runRule(rule)
           if (outcome === 'sent') report.sent += 1
           else if (outcome === 'empty') report.empty += 1
+          else if (outcome === 'failed') report.failed += 1
           else report.skipped += 1
         } catch (err) {
           report.failed += 1
@@ -127,9 +130,10 @@ export class NcDeviceReportProducer {
     )
     if (!reportHasValue(report)) return this.nothingToSay(rule, scheduleWindow, report)
 
-    await this.enqueue(rule, scheduleWindow, report)
+    const settled = await this.enqueue(rule, scheduleWindow, report)
+    if (!settled.done) return 'failed'
     await this.deps.store.markGenerated(rule.id, scheduleWindow.endMs)
-    return 'sent'
+    return settled.gaveUp ? 'failed' : 'sent'
   }
 
   /**
@@ -174,13 +178,40 @@ export class NcDeviceReportProducer {
     rule: NcDeviceReportRule,
     scheduleWindow: ClosedWindow,
     report: EnergyReport,
-  ): Promise<void> {
+  ): Promise<EnqueueSettle> {
+    const retryKey = `${rule.id}:${scheduleWindow.endMs}`
+    // A window whose enqueue failed keeps its built rows: the retry is the enqueue alone.
+    const inputs = this.retry.held(retryKey) ?? (await this.build(rule, scheduleWindow, report))
+    const result = await this.deps.outbox.enqueue(inputs)
+    const settled = this.retry.settle(retryKey, inputs, result, this.deps.logger, rule.deviceId, {
+      ruleId: rule.id,
+      windowEndMs: scheduleWindow.endMs,
+    })
+    if (!settled.done || settled.gaveUp) return settled
+    this.deps.logger.info('device-report delivered', {
+      tags: { deviceId: rule.deviceId },
+      meta: {
+        ruleId: rule.id,
+        targets: inputs.length,
+        windowEndMs: scheduleWindow.endMs,
+        failedReads: report.failedReads,
+        chart: inputs.some((input) => input.payload.artifacts !== undefined),
+      },
+    })
+    return settled
+  }
+
+  private async build(
+    rule: NcDeviceReportRule,
+    scheduleWindow: ClosedWindow,
+    report: EnergyReport,
+  ): Promise<readonly NcOutboxEnqueueInput[]> {
     const deviceName = this.deps.deviceName(rule.deviceId) ?? `#${String(rule.deviceId)}`
     this.logNullShares(rule, report)
     const chart = rule.attachChart
       ? await this.chartFor(rule, scheduleWindow, report, deviceName)
       : null
-    const inputs = buildDeviceReportOutboxInputs({
+    return buildDeviceReportOutboxInputs({
       texts: this.deps.texts,
       ruleId: rule.id,
       ruleName: rule.name,
@@ -195,17 +226,6 @@ export class NcDeviceReportProducer {
       logger: this.deps.logger,
       ...(chart !== null ? { chart } : {}),
       ...(rule.template !== undefined ? { template: rule.template } : {}),
-    })
-    await this.deps.outbox.enqueue(inputs)
-    this.deps.logger.info('device-report delivered', {
-      tags: { deviceId: rule.deviceId },
-      meta: {
-        ruleId: rule.id,
-        targets: inputs.length,
-        windowEndMs: scheduleWindow.endMs,
-        failedReads: report.failedReads,
-        chart: chart !== null,
-      },
     })
   }
 

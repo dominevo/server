@@ -32,6 +32,8 @@ import type {
 import { NcGroupStore } from './grouped/nc-group-store.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import type { NcCooldownStamp, NcOutboxAlarmIntrusion, NcOutboxEnqueueInput } from './outbox.js'
+import { enqueueRetrying } from './enqueue-retry.js'
+import { failedRows } from './enqueue-result.js'
 import { NcOutbox } from './outbox.js'
 import type { NcEvaluation, NcRuleSubject, NcSubjectKind } from './rule-engine.js'
 import { cooldownKey } from './rule-engine.js'
@@ -373,7 +375,9 @@ export async function closeGroupedPass(
     })
   }
 
-  const inserted = await host.outbox.enqueue(sendable)
+  const enqueued = await enqueueRetrying((rows) => host.outbox.enqueue(rows), sendable)
+  const inserted = enqueued.inserted
+  const refused = failedRows(enqueued)
   // From here on (review T9b L-5): in-memory bookkeeping and one log line, nothing that
   // can throw — the outlook read below is caught in `recognitionOutlookFor`. A throw after
   // the enqueue would seal the record `dropped` over a row that was written.
@@ -387,6 +391,28 @@ export async function closeGroupedPass(
     for (const stamp of stamps) host.lastFiredAt.set(stamp.key, stamp.at)
   }
   host.judgeDropped(rule, window, dropped, closedAt)
+  if (refused.length > 0) {
+    // NOT "already existed": the store refused the write, even after the in-pass retries
+    // (planning#1505). The window is out of its buffer and reopening it would re-run the pass's
+    // side effects, so the loss is said here, on the record, with the ids.
+    host.logger.error('grouped window closed — the notification queue refused rows', {
+      tags,
+      meta: {
+        ...base,
+        refused: refused.map((row) => row.id),
+        stored: sendable.length - refused.length,
+        error: refused[0]?.error,
+      },
+    })
+    if (refused.length === sendable.length) {
+      return {
+        closedAt,
+        outcome: 'dropped',
+        members: host.memberFates(fates, 'close-failed'),
+        enqueued: 0,
+      }
+    }
+  }
   const pendingAtClose = window.members.flatMap((m) => {
     const finality = host.grouped.finalityOf(window, m)
     return finality.final ? [] : [{ trackId: m.trackId, awaiting: finality.awaiting }]
