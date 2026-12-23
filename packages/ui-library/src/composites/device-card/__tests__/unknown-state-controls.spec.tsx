@@ -61,6 +61,7 @@ vi.mock('../../../generated/system-hooks', () => ({
   useWorkloadGetOptions: () => ({ data: hub.workloadOptions }),
   useFanPresetsGetPresets: () => ({ data: undefined }),
   useFanPresetsApplyPreset: () => ({ mutateAsync: vi.fn() }),
+  useHeroLayoutGetHeroModel: () => ({ data: undefined, refetch: vi.fn() }),
 }))
 vi.mock('../../../hooks/use-capability-presence', () => ({
   useCapabilityPresence: () => 'absent',
