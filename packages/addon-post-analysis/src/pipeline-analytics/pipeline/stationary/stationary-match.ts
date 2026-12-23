@@ -145,6 +145,10 @@ export interface StationaryWake {
   readonly strikeAgeMs: number
   /** Consecutive unassociated frames behind a `sustained-absence` wake. */
   readonly absentReads: number
+  /** How long that run of absent reads lasted (observed time). */
+  readonly absentSpanMs?: number
+  /** Something of another class stood over the entry during the run. */
+  readonly occluded?: boolean
 }
 
 /** Why a read of a pending departure did NOT count as absence (planning#1376). */
@@ -728,26 +732,41 @@ export function partitionDetectionsAgainstRegistry(input: {
       // Another same-class box elsewhere (the second parked car) neither
       // qualifies nor disqualifies the read: detection runs on the whole frame,
       // so a frame that answered covered this spot.
-      if (
-        strike.witnessedMovement === true &&
-        isOccluded(entry.bbox, entryClass, detections, detClasses)
-      ) {
+      const occluded = isOccluded(entry.bbox, entryClass, detections, detClasses)
+      if (strike.witnessedMovement === true && occluded) {
         absenceDeferrals.push({ entryId: entry.id, reason: 'occluded' })
+        // Not counted, but remembered: the run is no longer clean evidence.
+        if (strike.occluded !== true) {
+          strikeChanges.push({
+            entryId: entry.id,
+            strike: { ...strike, occluded: true },
+            reason: 'absent',
+          })
+        }
         continue
       }
       const absentReads = strike.absentReads + 1
+      const absentSince = strike.absentSince ?? now
+      const sawOccluder = strike.occluded === true || occluded
       if (strikeAgeMs >= departure.confirmMinGapMs && absentReads >= departure.absenceMinReads) {
         woken.push({
           entryId: entry.id,
           cause: 'sustained-absence',
           strikeAgeMs,
           absentReads,
+          absentSpanMs: now - absentSince,
+          occluded: sawOccluder,
         })
         continue
       }
       strikeChanges.push({
         entryId: entry.id,
-        strike: { ...strike, absentReads },
+        strike: {
+          ...strike,
+          absentReads,
+          absentSince,
+          ...(sawOccluder ? { occluded: true as const } : {}),
+        },
         reason: 'absent',
       })
       continue
@@ -791,7 +810,11 @@ export function partitionDetectionsAgainstRegistry(input: {
     // object WAS associated this frame.
     strikeChanges.push({
       entryId: entry.id,
-      strike: { ...strike, absentReads: 0 },
+      strike: {
+        armedAt: strike.armedAt,
+        absentReads: 0,
+        ...(strike.witnessedMovement === true ? { witnessedMovement: true as const } : {}),
+      },
       reason: 'held',
     })
     suppressed.add(bestIdx)

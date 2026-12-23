@@ -137,16 +137,27 @@ as a ghost, so neither the free edge nor the return fired.
   strike, an empty spot retires the entry), it is **pending**, or it got **no
   answer** (`refused`, `failed`, `timed-out`).
 - No answer decides nothing by itself: the entry is retired on the evidence the
-  wake already carries (five clean absent reads that reached its area, none
-  counted while something stood over it) and the line says
-  `decidedBy: 'evidence'` with the outcome. Without that evidence there is no
-  wake, and the entry stays. A pending look holds the retirement for at most
-  `CONFIRMATION_LOOK_WINDOW_MS`, and a strike whose evidence is complete never
-  expires unconfirmed: the look's settling, the next frame, or the strike's
-  expiry retires it.
+  wake carries, and the line says `decidedBy: 'evidence'` with the outcome, the
+  span and `occluded`. The evidence is: five clean absent reads, spanning at
+  least `EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS` (2 s: the 21 Dec departure's empty
+  reads ran 3 s or more, while five reads at 8 fps fit in under a second, which
+  is a night or glare dropout), with nothing of ANOTHER class over the entry on
+  any read of the run. The occluder check runs for every strike, witnessed or
+  not, and its result is carried to the decision. The limit: a box of the SAME
+  class standing in front is not an occluder, because from the boxes alone it
+  cannot be told from the parked car itself (that case is the plain miss rule).
+  A look that answered keeps the plain rule (five reads past the gap). Without
+  the evidence the entry stays, and the log says which condition was missing.
+- A pending look holds the retirement for at most `CONFIRMATION_LOOK_WINDOW_MS`,
+  decided by a TIMER from the first hold (no frame may ever come). The held
+  evidence ends with its strike: a re-confirmation, an expiry, a drop, or
+  forget / clear / stop release it and its timer. A strike that expires is never
+  cashed in by a later frame, which may itself read the car again. A late look
+  cannot overwrite a newer strike's outcome (per-ask token).
 - The look goes to the node the orchestrator has the camera attached to NOW,
   resolved at dispatch, then the node the last frames came from; a refusal that
-  says another node may hold the camera moves to the next one, once.
+  says another node may hold the camera moves to the next one, once, and
+  every call is bounded by a timeout.
 
 ## Enforcement
 

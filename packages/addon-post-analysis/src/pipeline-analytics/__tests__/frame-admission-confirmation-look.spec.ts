@@ -10,7 +10,11 @@ import { readNodePin, type AppRouter } from '@dominevo/types'
 import { fakeAddonContext } from '@dominevo/types/testing'
 
 import { FrameLagObserver } from '../frame-lag-observer.js'
-import { FrameAdmission, type ConfirmationLookAsk } from '../frame/frame-admission.js'
+import {
+  FrameAdmission,
+  LOOK_CALL_TIMEOUT_MS,
+  type ConfirmationLookAsk,
+} from '../frame/frame-admission.js'
 import { FrameState } from '../frame/frame-state.js'
 import type { ConfirmationLookOutcome } from '../pipeline/stationary/stationary-types.js'
 
@@ -25,6 +29,10 @@ interface World {
   lastRunner?: string
   /** One answer per node; a node absent from the map refuses `not-attached`. */
   burst: Readonly<Record<string, RunnerAnswer>>
+  /** Nodes whose burst call never comes back. */
+  hang?: readonly string[]
+  /** The assignment read never comes back. */
+  assignmentHangs?: boolean
 }
 
 function admissionWith(world: World): {
@@ -44,6 +52,7 @@ function admissionWith(world: World): {
           observer.complete()
         }
         if (op.path.endsWith('getPipelineAssignment')) {
+          if (world.assignmentHangs === true) return
           const a = world.assignment
           if (a instanceof Error) observer.error(TRPCClientError.from(a))
           else
@@ -62,6 +71,7 @@ function admissionWith(world: World): {
         }
         const node = readNodePin(op.context) ?? '(unpinned)'
         asked.push(node)
+        if (world.hang?.includes(node) === true) return
         const answer = world.burst[node] ?? { started: false, refusedBecause: 'not-attached' }
         if (answer instanceof Error) observer.error(TRPCClientError.from(answer))
         else reply(answer)
@@ -204,6 +214,43 @@ describe('FrameAdmission.requestConfirmationLook reports the outcome (planning#1
       burst: { 'node-a': { started: false, refusedBecause: 'already-bursting' } },
     })
     expect(settled).toEqual(['answered'])
+  })
+
+  it('an assignment read that never comes back times out; the remembered node is still asked', async () => {
+    const h = admissionWith({
+      assignmentHangs: true,
+      lastRunner: 'node-b',
+      burst: { 'node-b': { started: true } },
+    })
+    h.admission.requestConfirmationLook(h.ask)
+    await vi.advanceTimersByTimeAsync(3_000 + LOOK_CALL_TIMEOUT_MS + 10)
+    expect(h.asked).toEqual(['node-b'])
+    expect(h.settled).toEqual(['answered'])
+  })
+
+  it('a burst call that never comes back times out; the next node is asked, and the ask settles', async () => {
+    const h = admissionWith({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      hang: ['node-a'],
+      burst: { 'node-b': { started: true } },
+    })
+    h.admission.requestConfirmationLook(h.ask)
+    await vi.advanceTimersByTimeAsync(3_000 + LOOK_CALL_TIMEOUT_MS + 10)
+    expect(h.asked).toEqual(['node-a', 'node-b'])
+    expect(h.settled).toEqual(['answered'])
+  })
+
+  it('every node hangs: the ask settles as failed, bounded', async () => {
+    const h = admissionWith({
+      assignment: 'node-a',
+      lastRunner: 'node-b',
+      hang: ['node-a', 'node-b'],
+      burst: {},
+    })
+    h.admission.requestConfirmationLook(h.ask)
+    await vi.advanceTimersByTimeAsync(3_000 + 2 * LOOK_CALL_TIMEOUT_MS + 10)
+    expect(h.settled).toEqual(['failed'])
   })
 
   it('the assignment read fails: the remembered node is still asked', async () => {

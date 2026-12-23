@@ -21,6 +21,33 @@ import { type FrameLagObserver, isAlarmingLagReport, lagVerdict } from '../frame
 import type { ConfirmationLookReport } from '../pipeline/stationary/stationary-types.js'
 import type { FrameState } from './frame-state.js'
 
+/**
+ * How long one call of a confirmation look (the attachment read, one node's
+ * burst) may take. Two nodes plus the read stay inside the registry's window for
+ * an unanswered look, so a node that never answers costs a bounded wait, never
+ * a stuck ask.
+ */
+export const LOOK_CALL_TIMEOUT_MS = 4_000
+
+function withCallTimeout<T>(call: Promise<T>, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${what} timed out after ${String(LOOK_CALL_TIMEOUT_MS)} ms`))
+    }, LOOK_CALL_TIMEOUT_MS)
+    timer.unref?.()
+    call.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (e: unknown) => {
+        clearTimeout(timer)
+        reject(e)
+      },
+    )
+  })
+}
+
 /** The ask the stationary registry makes of {@link FrameAdmission.requestConfirmationLook}. */
 export interface ConfirmationLookAsk {
   deviceId: number
@@ -119,18 +146,20 @@ export class FrameAdmission {
   /** The nodes a look may go to, in order: attached now, then last seen. */
   private async lookCandidates(deviceId: number): Promise<readonly string[]> {
     const nodes: string[] = []
-    const assignment = await this.ctx.api.pipelineOrchestrator?.getPipelineAssignment
-      ?.query({ deviceId })
-      .catch((err: unknown) => {
-        this.ctx.logger.debug(
-          'departure confirmation look — attachment unknown, using the last runner',
-          {
-            tags: { deviceId },
-            meta: { error: String(err) },
-          },
-        )
-        return null
-      })
+    const read = this.ctx.api.pipelineOrchestrator?.getPipelineAssignment?.query({ deviceId })
+    const assignment = await (read === undefined
+      ? Promise.resolve(null)
+      : withCallTimeout(read, 'attachment read')
+    ).catch((err: unknown) => {
+      this.ctx.logger.debug(
+        'departure confirmation look — attachment unknown, using the last runner',
+        {
+          tags: { deviceId },
+          meta: { error: String(err) },
+        },
+      )
+      return null
+    })
     if (assignment) nodes.push(toNodeId(assignment.agentNodeId))
     const last = this.frameState.lastRunnerNodeByDevice.get(deviceId)
     if (last !== undefined && !nodes.includes(toNodeId(last))) nodes.push(toNodeId(last))
@@ -159,9 +188,12 @@ export class FrameAdmission {
     let outcome: ConfirmationLookReport = 'failed'
     for (const nodeId of nodes) {
       try {
-        const answer = await runnerApi.requestOccupancyBurst.mutate(
-          { deviceId: ask.deviceId, frames: ask.frames, reason: 'stationary-departure-confirm' },
-          nodePin(nodeId),
+        const answer = await withCallTimeout(
+          runnerApi.requestOccupancyBurst.mutate(
+            { deviceId: ask.deviceId, frames: ask.frames, reason: 'stationary-departure-confirm' },
+            nodePin(nodeId),
+          ),
+          `burst on ${nodeId}`,
         )
         if (answer.started || answer.refusedBecause === 'already-bursting') {
           this.ctx.logger.debug('departure confirmation look answered', {

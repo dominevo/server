@@ -6648,6 +6648,7 @@ export default class PipelineAnalyticsAddon
     }
     this.sceneEngine?.stop()
     this.sceneEngine = null
+    this.stationaryRegistry?.stop()
     if (this.sceneReloadTimer !== null) {
       clearInterval(this.sceneReloadTimer)
       this.sceneReloadTimer = null

@@ -74,6 +74,7 @@ import {
   GATE_SESSION_GAP_MS,
   GATE_WARMUP_MS,
   CONFIRMATION_LOOK_WINDOW_MS,
+  EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
   type ConfirmationLookOutcome,
   type ConfirmationLookReport,
   type DepartureStrike,
@@ -397,13 +398,15 @@ export class StationaryObjectRegistry {
    *  until the runner answers. Absent = no look was asked (nothing listening). */
   private readonly lookOutcomes = new Map<string, ConfirmationLookOutcome | 'pending'>()
   /** A retirement the evidence already proves, held only because its look is
-   *  still on its way (planning#1376). Settled by the look's no-answer, by the
-   *  strike running out, or by a frame that finds the look timed out — whichever
-   *  comes first, with or without another frame. */
-  private readonly heldWakes = new Map<
-    string,
-    { readonly deviceId: number; readonly wake: StationaryWake; readonly at: number }
-  >()
+   *  still on its way (planning#1376). Settled by the look's no-answer or by the
+   *  timer at the end of the window, whichever comes first, with or without
+   *  another frame. Cleared by a re-confirmation, a cancelled or expired strike,
+   *  a drop, and forget / clear / stop. */
+  private readonly heldWakes = new Map<string, HeldWake>()
+  /** Which ask the current outcome belongs to: a look that settles after a newer
+   *  strike asked its own must not overwrite that one's outcome. */
+  private readonly lookTokens = new Map<string, number>()
+  private nextLookToken = 0
   /** Observed time of the last look asked per entry — a held retirement asks
    *  again no sooner than `confirmMinGapMs` after it. */
   private readonly lookAskedAt = new Map<string, number>()
@@ -737,8 +740,9 @@ export class StationaryObjectRegistry {
         timestamp - askedAt >= this.departureConfig.confirmMinGapMs + CONFIRMATION_LOOK_WINDOW_MS
       if (outcome === 'pending' && !overdue) {
         // Still on its way: wait, and remember the evidence so that a look that
-        // comes back empty-handed after the session ended can still decide.
-        this.heldWakes.set(wake.entryId, { deviceId, wake, at: timestamp })
+        // comes back empty-handed after the session ended can still decide —
+        // bounded by a timer, because no frame may ever arrive.
+        this.holdWake(deviceId, wake, timestamp)
         if (this.shouldNote(wake.entryId, 'held:pending', timestamp)) {
           this.logger.info('stationary retirement held — the confirmation look is on its way', {
             tags: { deviceId },
@@ -753,11 +757,55 @@ export class StationaryObjectRegistry {
         }
         continue
       }
-      this.noteEvidenceDecision(deviceId, wake, outcome === 'pending' ? 'timed-out' : outcome)
-      this.heldWakes.delete(wake.entryId)
+      const decided: ConfirmationLookOutcome = outcome === 'pending' ? 'timed-out' : outcome
+      const missing = this.evidenceMissing(wake)
+      if (missing !== undefined) {
+        this.noteEvidenceMissing(deviceId, wake, decided, missing, timestamp)
+        continue
+      }
+      this.noteEvidenceDecision(deviceId, wake, decided)
+      this.releaseHeld(wake.entryId)
       kept.push(wake)
     }
     return kept
+  }
+
+  /**
+   * What an evidence-only retirement still lacks, if anything: the empty reads
+   * must not have had something of another class over the entry, and must SPAN
+   * a minimum time ({@link EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS}). A look that
+   * answered keeps the plain rule and never asks.
+   */
+  private evidenceMissing(wake: StationaryWake): 'occluder' | 'absence-span' | undefined {
+    if (wake.occluded === true) return 'occluder'
+    if ((wake.absentSpanMs ?? 0) < EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS) return 'absence-span'
+    return undefined
+  }
+
+  private noteEvidenceMissing(
+    deviceId: number,
+    wake: StationaryWake,
+    lookOutcome: ConfirmationLookOutcome,
+    missing: 'occluder' | 'absence-span',
+    timestamp: number,
+  ): void {
+    if (!this.shouldNote(wake.entryId, `held:${missing}`, timestamp)) return
+    this.logger.info(
+      'stationary retirement held — no answer from the look and the evidence is short',
+      {
+        tags: { deviceId },
+        meta: {
+          deviceId,
+          entryId: wake.entryId,
+          lookOutcome,
+          missing,
+          occluded: wake.occluded === true,
+          absentSpanMs: wake.absentSpanMs ?? 0,
+          minAbsentSpanMs: EVIDENCE_ONLY_MIN_ABSENCE_SPAN_MS,
+          absentReads: wake.absentReads,
+        },
+      },
+    )
   }
 
   /** The decision log: a retirement taken without an answer says WHAT decided. */
@@ -777,22 +825,66 @@ export class StationaryObjectRegistry {
           decidedBy: 'evidence',
           absentReads: wake.absentReads,
           absenceMinReads: this.departureConfig.absenceMinReads,
+          absentSpanMs: wake.absentSpanMs ?? 0,
           strikeAgeMs: wake.strikeAgeMs,
-          occluded: false,
+          occluded: wake.occluded === true,
         },
       },
     )
   }
 
+  /** Hold a wake whose look is pending; the FIRST hold starts the window timer. */
+  private holdWake(deviceId: number, wake: StationaryWake, at: number): void {
+    const held = this.heldWakes.get(wake.entryId)
+    if (held !== undefined) {
+      this.heldWakes.set(wake.entryId, { ...held, wake, at })
+      return
+    }
+    const timer = setTimeout(() => {
+      this.retireHeldOnEvidence(wake.entryId, 'timed-out')
+    }, CONFIRMATION_LOOK_WINDOW_MS)
+    timer.unref?.()
+    this.heldWakes.set(wake.entryId, { deviceId, wake, at, timer, since: Date.now() })
+  }
+
+  /** Forget a held wake and stop its timer. */
+  private releaseHeld(entryId: string): void {
+    const held = this.heldWakes.get(entryId)
+    if (held === undefined) return
+    clearTimeout(held.timer)
+    this.heldWakes.delete(entryId)
+  }
+
+  /** Forget everything a device's entries carried about their looks. */
+  private releaseLookState(entryId: string): void {
+    this.releaseHeld(entryId)
+    this.lookOutcomes.delete(entryId)
+    this.lookAskedAt.delete(entryId)
+    this.lookTokens.delete(entryId)
+  }
+
+  /** Stop every timer the registry owns. Idempotent. */
+  stop(): void {
+    for (const id of [...this.heldWakes.keys()]) this.releaseHeld(id)
+  }
+
   /**
-   * A look came back with no answer: if the evidence for the retirement was
-   * already complete and only waiting for it, decide now. The session that armed
-   * the strike has usually ended, so no frame will arrive to do it.
+   * A look came back with no answer, or its window ended: if the evidence for
+   * the retirement was already complete and only waiting for it, decide now. The
+   * session that armed the strike has usually ended, so no frame will arrive to
+   * do it. Evidence older than the window is never used, and a held wake that
+   * lacks the evidence stays held (it is released when its strike ends).
    */
   private retireHeldOnEvidence(entryId: string, outcome: ConfirmationLookOutcome): void {
     const held = this.heldWakes.get(entryId)
     if (held === undefined) return
-    this.heldWakes.delete(entryId)
+    this.releaseHeld(entryId)
+    if (Date.now() - held.since > CONFIRMATION_LOOK_WINDOW_MS + 1_000) return
+    const missing = this.evidenceMissing(held.wake)
+    if (missing !== undefined) {
+      this.noteEvidenceMissing(held.deviceId, held.wake, outcome, missing, held.at)
+      return
+    }
     this.noteEvidenceDecision(held.deviceId, held.wake, outcome)
     this.bumpStrikeCounters(held.deviceId, { wokenByAbsence: 1 })
     this.applyFrameOutcome({
@@ -829,6 +921,8 @@ export class StationaryObjectRegistry {
   /** Ask the runner for a confirmation look and remember what came of it. */
   private askConfirmationLook(deviceId: number, entryId: string, timestamp: number): void {
     if (this.requestConfirmationLook === undefined) return
+    const token = this.nextLookToken++
+    this.lookTokens.set(entryId, token)
     this.lookOutcomes.set(entryId, 'pending')
     this.lookAskedAt.set(entryId, timestamp)
     this.requestConfirmationLook({
@@ -837,8 +931,9 @@ export class StationaryObjectRegistry {
       afterMs: this.departureConfig.confirmMinGapMs,
       frames: this.departureConfig.absenceMinReads,
       onSettled: (outcome) => {
-        // An entry retired meanwhile has no outcome to remember.
-        if (!this.lookOutcomes.has(entryId)) return
+        // An entry retired meanwhile has no outcome to remember, and a look that
+        // belongs to an earlier strike is not this strike's answer.
+        if (this.lookTokens.get(entryId) !== token) return
         this.lookOutcomes.set(entryId, outcome)
         if (outcome !== 'answered') this.retireHeldOnEvidence(entryId, outcome)
       },
@@ -899,6 +994,7 @@ export class StationaryObjectRegistry {
     if (!ids) return
     for (const c of input.confirmed) {
       if (!ids.has(c.entryId)) continue
+      this.releaseHeld(c.entryId)
       const e = this.ledger.get(c.entryId)
       if (!e) continue
       // RE-ANCHOR on an unambiguous read (D174). The reference box used to be
@@ -1401,10 +1497,12 @@ export class StationaryObjectRegistry {
     this.oversizeKeptApartLogged.delete(deviceId)
     this.suppressedSinceSweep.delete(deviceId)
     this.reachSuppressedSinceSweep.delete(deviceId)
+    this.releaseDeviceLookState(deviceId)
     const ids = this.idsByDevice.get(deviceId)
     if (!ids) return
     for (const id of ids) {
       this.dirty.delete(id)
+      this.absenceNoteAt.delete(id)
       this.weakRuns.delete(id)
       this.unconfirmedWatched.delete(id)
       this.entryTraceAt.delete(id)
@@ -1412,6 +1510,15 @@ export class StationaryObjectRegistry {
       this.ledger.evict(id)
     }
     this.idsByDevice.delete(deviceId)
+  }
+
+  /** The look state (outcomes, asks, held wakes and their timers) of a device. */
+  private releaseDeviceLookState(deviceId: number): void {
+    const ids = this.idsByDevice.get(deviceId)
+    if (ids !== undefined) for (const id of ids) this.releaseLookState(id)
+    for (const [id, held] of [...this.heldWakes]) {
+      if (held.deviceId === deviceId) this.releaseLookState(id)
+    }
   }
 
   /** Delete every persisted + in-memory entry for a device (operator wipe). */
@@ -1425,10 +1532,12 @@ export class StationaryObjectRegistry {
     this.oversizeKeptApartLogged.delete(deviceId)
     this.suppressedSinceSweep.delete(deviceId)
     this.reachSuppressedSinceSweep.delete(deviceId)
+    this.releaseDeviceLookState(deviceId)
     const ids = this.idsByDevice.get(deviceId)
     if (ids) {
       for (const id of [...ids]) {
         this.dirty.delete(id)
+        this.absenceNoteAt.delete(id)
         void this.ledger.forget(id)
       }
       this.idsByDevice.delete(deviceId)
@@ -1486,18 +1595,11 @@ export class StationaryObjectRegistry {
       if (change.strike === null) {
         const lapsed = pending?.get(change.entryId)
         const lookOutcome = this.lookOutcomes.get(change.entryId)
-        if (change.reason === 'expired' && this.heldWakes.has(change.entryId)) {
-          // A strike with its full evidence must not lapse unconfirmed only
-          // because the look never answered (planning#1376).
-          this.retireHeldOnEvidence(
-            change.entryId,
-            lookOutcome === 'pending' ? 'timed-out' : (lookOutcome ?? 'timed-out'),
-          )
-        }
-        this.heldWakes.delete(change.entryId)
+        // A strike that ends — cancelled by a read of the object, or expired —
+        // takes its held evidence with it. Evidence from an earlier session is
+        // never cashed in by a later frame, which may itself read the car again.
         pending?.delete(change.entryId)
-        this.lookOutcomes.delete(change.entryId)
-        this.lookAskedAt.delete(change.entryId)
+        this.releaseLookState(change.entryId)
         if (change.reason === 'expired') {
           if (!this.idsByDevice.get(deviceId)?.has(change.entryId)) continue
           this.bumpStrikeCounters(deviceId, { expired: 1 })
@@ -1518,6 +1620,7 @@ export class StationaryObjectRegistry {
                 absentReads < this.departureConfig.absenceMinReads
                   ? 'clean-absent-reads'
                   : 'confirmation',
+              heldEvidenceDropped: lapsed?.absentSince !== undefined,
             },
           })
           continue
@@ -1823,9 +1926,7 @@ export class StationaryObjectRegistry {
 
   private dropEntry(deviceId: number, id: string): void {
     this.unconfirmedWatched.delete(id)
-    this.lookOutcomes.delete(id)
-    this.lookAskedAt.delete(id)
-    this.heldWakes.delete(id)
+    this.releaseLookState(id)
     this.absenceNoteAt.delete(id)
     this.entryTraceAt.delete(id)
     this.overlapSeenAt.delete(id)
@@ -1846,6 +1947,17 @@ export class StationaryObjectRegistry {
 }
 
 const ENTRY_TRACE_EVERY_MS = 30_000
+
+/** A wake held back by a pending look, and the timer that ends the wait. */
+interface HeldWake {
+  readonly deviceId: number
+  readonly wake: StationaryWake
+  /** Observed time of the latest frame that held it. */
+  readonly at: number
+  readonly timer: ReturnType<typeof setTimeout>
+  /** Wall-clock start of the wait. */
+  readonly since: number
+}
 
 interface EntryOverlap {
   readonly sameClass: number
