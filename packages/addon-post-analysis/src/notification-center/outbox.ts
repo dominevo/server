@@ -1017,12 +1017,12 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly onSent?: (entry: NcOutboxEntry) => Promise<void>
 }
 
-/** What one {@link NcOutbox.raiseRow} call did. */
 /** One raised key of one addon, as the cancels in progress are held by. */
 function raiseKey(ruleId: string, occurrenceKey: string | undefined): string {
   return `${ruleId}\u0000${occurrenceKey ?? ''}`
 }
 
+/** What one {@link NcOutbox.raiseRow} call did. */
 export type NcRaiseRowResult =
   | { readonly status: 'queued' | 'duplicate'; readonly id: string }
   | { readonly status: 'failed'; readonly id: string; readonly error: string }

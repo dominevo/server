@@ -61,13 +61,17 @@ provided by the addon that owns the outbox.
   two raises at once cannot share the last one. Over it: `refused: rate-limited` with
   `retryAfterMs`, one warning and one administrator alert per window. The numbers are a first
   proposal, not a measurement.
-- **The day of a target is the day its rows are DUE in** (now, or the `notBefore`), not the day
-  they were queued in: no more than 60 rows of one addon come due at one target within any 24
-  hours. Counting by queue time was the first design: 60 reminders scheduled for tomorrow then
-  refused today's immediate notifications for a day, and since a hold lasts up to 24 hours two
-  days' worth (120) could be made due in the same minute. `retryAfterMs` is the first moment a
-  row due then would be accepted. After a restart the counters are seeded from the stored rows
-  by the same moment, read two days back, once per addon.
+- **The day of a target is the day that ENDS when a row is due** (now, or the `notBefore`), not
+  the day it was queued in: a row due at D is refused when 60 rows of the addon are already due
+  at that target in the 24 hours up to and including D. Rows due after D do not count against
+  it. Counting by queue time was the first design: 60 reminders scheduled for tomorrow then
+  refused today's immediate notifications for a day. Counting every 24 hours around D was the
+  second: 60 reminders held for 23 hours then made an immediate raise wait 47 hours. The price
+  of the one-sided day is accepted: rows raised later but due earlier can fill the day before a
+  full one, so a span of 24 hours can hold up to 120. `retryAfterMs` is the first moment a row
+  due then would be accepted, rows that come due meanwhile included. After a restart the
+  counters are seeded from the stored rows by the same moment, read two days back, once per
+  addon.
 - **The two 10-minute windows count what leaves at once, not what is scheduled.** A row held by a
   `notBefore` ahead of the raise is outside them, so an addon that schedules a day of reminders
   in one pass is not refused the eleventh. It still counts in the day it is due in at its target and in
@@ -95,13 +99,14 @@ provided by the addon that owns the outbox.
   waiting raised row means no read. Looking only when a row is attempted was the first design:
   the first row due after a removal was then always sent, even days later.
 - A held row is outside the burst windows whatever its hold, so `notBefore` one second ahead
-  takes an addon past them: what then bounds it is 60 due within a day at one target and 200
-  waiting.
+  takes an addon past them: what then bounds it is 60 due in the day ending at each row at one
+  target (up to 120 in one span of 24 hours) and 200 waiting.
 - A raise and a cancel of one key of one addon never run inside each other: the provider takes
-  them one at a time per key, so a cancel that arrives while a raise is writing the rows of its
-  targets waits for all of them and never answers `cancelled` for a row that is sent afterwards,
+  them one at a time per key, so a cancel that arrives while a raise is planning or writing the
+  rows of its targets waits for all of them and never answers `cancelled` for a row that is sent afterwards,
   and a raise that arrives while a cancel is writing waits for it and is then new. Work on a key
-  waits only for work that began before it, and a raise that throws frees its key.
+  waits only for work that began before it, and a raise that throws frees its key. A store write
+  that never answers holds its key for good; no timeout was built.
 - A raise is a duplicate for as long as its row is stored, whatever its age. A key whose row has
   been deleted is new again.
 - The capability ships in the server closure; a consumer addon works only against a hub that

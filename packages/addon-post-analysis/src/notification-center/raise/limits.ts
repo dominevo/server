@@ -11,9 +11,11 @@
  * waiting.
  *
  * The day of a target is counted by when a row is DUE (now, or its `notBefore`), not by when it
- * was queued: no more than {@link RAISE_TARGET_DAY_MAX} rows come due at one target within any
- * {@link RAISE_DAY_MS}. So reminders scheduled for tomorrow do not block what leaves today, and
- * two days' worth cannot be made due in the same minute.
+ * was queued, and it is the day that ENDS at that moment: a row due at D is refused when
+ * {@link RAISE_TARGET_DAY_MAX} rows are already due in the {@link RAISE_DAY_MS} up to and
+ * including D. Rows due AFTER D do not count against it, so reminders held for later never block
+ * what leaves now. The price: rows raised later but due earlier can fill the day before a full
+ * one, so a span of 24 hours can hold up to twice the cap. That is accepted.
  *
  * A place is taken BEFORE the row is written ({@link NcRaiseLimits.count}) and given back when
  * the write did not queue it ({@link NcRaiseLimits.settle}), so two raises at once cannot both
@@ -26,7 +28,10 @@ const MINUTE_MS = 60_000
 export const RAISE_ADDON_WINDOW_MAX = 30
 /** Rows leaving at once that one addon may queue for one target in {@link RAISE_WINDOW_MS}. */
 export const RAISE_TARGET_WINDOW_MAX = 10
-/** Rows of one addon that may come DUE at one target within {@link RAISE_DAY_MS}, held ones included. */
+/**
+ * Rows of one addon that may be due at one target in the {@link RAISE_DAY_MS} ending when a new
+ * row is due, held ones included.
+ */
 export const RAISE_TARGET_DAY_MAX = 60
 /** Rows of one addon that may be waiting at once, held ones included. */
 export const RAISE_PENDING_MAX = 200
@@ -159,7 +164,7 @@ export class NcRaiseLimits {
         ok: false,
         limit: 'target-day',
         retryAfterMs: Math.max(1, freeAt - now),
-        count: dues.filter((at) => Math.abs(at - due) < RAISE_DAY_MS).length,
+        count: dues.filter((at) => at > due - RAISE_DAY_MS && at <= due).length,
       }
     }
     return ALLOWED
@@ -222,23 +227,19 @@ export class NcRaiseLimits {
 
 /**
  * When a row due at `due` may be queued for a target whose other rows are due at `dues`
- * (ascending): `due` itself when no {@link RAISE_DAY_MS} that holds it already holds
- * {@link RAISE_TARGET_DAY_MAX} of them, else the first later moment for which that is so. Two
- * moments are in one day when they are less than a day apart.
+ * (ascending): `due` itself when fewer than {@link RAISE_TARGET_DAY_MAX} of them are due in the
+ * {@link RAISE_DAY_MS} that ends at `due` (its start excluded, `due` included), else the first
+ * later moment for which that is so. Rows that come due meanwhile are counted at that moment.
  */
 function dayFreeAt(dues: readonly number[], due: number): number {
   let at = due
-  for (let index = 0; index + RAISE_TARGET_DAY_MAX <= dues.length; index += 1) {
-    const first = dues[index]
-    const last = dues[index + RAISE_TARGET_DAY_MAX - 1]
-    if (first === undefined || last === undefined) break
-    if (Math.max(last, at) - Math.min(first, at) >= RAISE_DAY_MS) continue
-    // A full day around it: the earliest moment outside is a day after its first row, and
-    // every run of rows is judged again from there.
-    at = first + RAISE_DAY_MS
-    index = -1
+  for (;;) {
+    const inDay = dues.filter((other) => other > at - RAISE_DAY_MS && other <= at)
+    const oldestOver = inDay[inDay.length - RAISE_TARGET_DAY_MAX]
+    if (oldestOver === undefined) return at
+    // The day stops being full when the row that fills it leaves it: a day after it is due.
+    at = oldestOver + RAISE_DAY_MS
   }
-  return at
 }
 
 /** The refusal of a full window: the caller may try again once the row that filled it leaves it. */

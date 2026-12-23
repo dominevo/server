@@ -2,8 +2,10 @@
  * planning#1504: how many rows one addon may queue.
  *
  * Disarm: drop any one of the four checks in `NcRaiseLimits.check` and the test named after it
- * fails; count a held row at its queue time -> "the day its rows are DUE in" fails; judge only the
- * day that ends at the new row -> "any one day around it" fails.
+ * fails; count a held row at its queue time -> "the day its rows are DUE in" fails; judge the day
+ * around the new row instead of the one that ends at it -> "the day that ENDS when it is due"
+ * fails; answer a day after the first counted row, blind to the rows due meanwhile -> "when to try
+ * again" fails.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -87,7 +89,7 @@ describe('the raise limits', () => {
       limits.settle('agenda', 'phone', later, true)
     }
     expect(limits.check('agenda', 'phone', T0 + 1, 0, later)).toMatchObject({ limit: 'target-day' })
-    expect(limits.check('agenda', 'phone', T0 + 1, 0)).toMatchObject({ limit: 'target-day' })
+    expect(limits.check('agenda', 'phone', later + 1, 0)).toMatchObject({ limit: 'target-day' })
     // The windows never saw the held rows: another target is open for a row that leaves now.
     expect(limits.check('agenda', 'tablet', T0 + 1, 0)).toEqual({ ok: true })
     expect(limits.check('agenda', 'tablet', T0 + 1, RAISE_PENDING_MAX, later)).toMatchObject({
@@ -119,26 +121,45 @@ describe('the raise limits', () => {
     expect(limits.check('agenda', 'phone', tomorrow + RAISE_DAY_MS, 0)).toEqual({ ok: true })
   })
 
-  it('a row is refused when any one day around it would hold one too many', () => {
+  it('a row is judged on the day that ENDS when it is due, never on rows due after it', () => {
     const limits = new NcRaiseLimits()
-    const half = RAISE_TARGET_DAY_MAX / 2
-    const before = T0 + 2 * HOUR_MS
-    const after = T0 + 22 * HOUR_MS
-    for (const due of [before, after]) {
-      for (let index = 0; index < half; index += 1) {
+    const later = T0 + 23 * HOUR_MS
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      limits.count('agenda', 'phone', T0, later)
+      limits.settle('agenda', 'phone', later, true)
+    }
+    // Rows due later do not hold back what is due before them.
+    expect(limits.check('agenda', 'phone', T0, 0)).toEqual({ ok: true })
+    expect(limits.check('agenda', 'phone', T0, 0, later - 1)).toEqual({ ok: true })
+    // Both edges of the day that ends at the new row: due at the same moment is inside it, and
+    // so is one millisecond less than a day later; exactly a day later is outside.
+    const refused = {
+      ok: false,
+      limit: 'target-day',
+      retryAfterMs: later + RAISE_DAY_MS - T0,
+      count: RAISE_TARGET_DAY_MAX,
+    }
+    expect(limits.check('agenda', 'phone', T0, 0, later)).toEqual(refused)
+    expect(limits.check('agenda', 'phone', T0, 0, later + RAISE_DAY_MS - 1)).toEqual(refused)
+    expect(limits.check('agenda', 'phone', T0, 0, later + RAISE_DAY_MS)).toEqual({ ok: true })
+  })
+
+  it('when to try again counts the rows that come due meanwhile', () => {
+    const limits = new NcRaiseLimits()
+    const queue = (due: number, rows: number) => {
+      for (let index = 0; index < rows; index += 1) {
         limits.count('agenda', 'phone', T0, due)
         limits.settle('agenda', 'phone', due, true)
       }
     }
-    // Between the two halves: one day holds them both and the new row.
-    expect(limits.check('agenda', 'phone', T0, 0, T0 + 12 * HOUR_MS)).toEqual({
-      ok: false,
-      limit: 'target-day',
-      retryAfterMs: before + RAISE_DAY_MS - T0,
-      count: RAISE_TARGET_DAY_MAX,
-    })
-    // A day after the first half, only the second is near.
-    expect(limits.check('agenda', 'phone', T0, 0, before + RAISE_DAY_MS)).toEqual({ ok: true })
+    // A full day due now, and a second one due twelve hours later (raised before the first).
+    queue(T0 + 12 * HOUR_MS, RAISE_TARGET_DAY_MAX)
+    queue(T0, RAISE_TARGET_DAY_MAX)
+    const verdict = limits.check('agenda', 'phone', T0, 0)
+    // A day from now the first day is over and the second one is inside the day that ends then.
+    expect(verdict).toMatchObject({ limit: 'target-day', retryAfterMs: 36 * HOUR_MS })
+    expect(limits.check('agenda', 'phone', T0 + 36 * HOUR_MS - 1, 0)).toMatchObject({ ok: false })
+    expect(limits.check('agenda', 'phone', T0 + 36 * HOUR_MS, 0)).toEqual({ ok: true })
   })
 
   it('a row that was not stored gives back the place of the moment it was due', () => {
