@@ -74,4 +74,56 @@ describe('the raise limits', () => {
     expect(limits.shouldReport('agenda', T0 + 1)).toBe(false)
     expect(limits.shouldReport('agenda', T0 + RAISE_WINDOW_MS)).toBe(true)
   })
+
+  it('a row held for later is outside both windows, inside the day and the waiting cap', () => {
+    const limits = new NcRaiseLimits()
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      expect(limits.check('agenda', 'phone', T0, 0, true)).toEqual({ ok: true })
+      limits.count('agenda', 'phone', T0, true)
+      limits.settle('agenda', 'phone', T0, true)
+    }
+    expect(limits.check('agenda', 'phone', T0 + 1, 0, true)).toMatchObject({ limit: 'target-day' })
+    expect(limits.check('agenda', 'phone', T0 + 1, 0)).toMatchObject({ limit: 'target-day' })
+    // The windows never saw the held rows: another target is open for a row that leaves now.
+    expect(limits.check('agenda', 'tablet', T0 + 1, 0)).toEqual({ ok: true })
+    expect(limits.check('agenda', 'tablet', T0 + 1, RAISE_PENDING_MAX, true)).toMatchObject({
+      limit: 'pending',
+    })
+  })
+
+  it('a held row is seeded as held', () => {
+    const limits = new NcRaiseLimits()
+    limits.seed(
+      'agenda',
+      Array.from({ length: RAISE_ADDON_WINDOW_MAX }, () => ({
+        targetId: 'phone',
+        at: T0,
+        held: true,
+      })),
+      T0,
+    )
+    expect(limits.check('agenda', 'phone', T0 + 1, 0)).toEqual({ ok: true })
+  })
+
+  it('a place is taken before the row is stored, and given back when it was not', () => {
+    const limits = new NcRaiseLimits()
+    for (let index = 0; index < RAISE_ADDON_WINDOW_MAX - 1; index += 1) {
+      limits.count('agenda', `t${index}`, T0)
+      limits.settle('agenda', `t${index}`, T0, true)
+    }
+    limits.count('agenda', 'phone', T0)
+    expect(limits.check('agenda', 'tablet', T0, 0)).toMatchObject({ limit: 'addon-window' })
+    limits.settle('agenda', 'phone', T0, false)
+    expect(limits.check('agenda', 'tablet', T0, 0)).toEqual({ ok: true })
+  })
+
+  it('a row being stored counts as waiting until its write ends', () => {
+    const limits = new NcRaiseLimits()
+    limits.count('agenda', 'phone', T0)
+    expect(limits.check('agenda', 'phone', T0, RAISE_PENDING_MAX - 1)).toMatchObject({
+      limit: 'pending',
+    })
+    limits.settle('agenda', 'phone', T0, true)
+    expect(limits.check('agenda', 'phone', T0, RAISE_PENDING_MAX - 1)).toEqual({ ok: true })
+  })
 })

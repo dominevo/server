@@ -10,6 +10,11 @@
  *  - drop the open check -> "refuses an open target" fails;
  *  - drop the owner / state / read-policy checks -> the three media tests fail;
  *  - count duplicates, or skip the seed -> "raising a key again is free" and "a restart" fail;
+ *  - count a held row in the windows, or seed it as one that left at once -> "reminders
+ *    scheduled ahead" fails; leave it out of the day -> "still counts in the day" fails;
+ *  - count after the store write instead of before -> "two raises at once" fails;
+ *  - keep the place of a row that was not stored -> "gives its place back" fails;
+ *  - queue the known devices of a person in silence -> "a person some of whose devices" fails;
  *  - report every refusal -> "tells the administrators once per window" fails.
  */
 import type { Alert, ArtifactRow, InMemoryRecords, NotificationRaiseInput } from '@dominevo/types'
@@ -18,7 +23,12 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import { NcOutbox } from '../outbox.js'
 import { NcRaiseAddonState, type NcAddonRosterEntry } from '../raise/addon-state.js'
-import { RAISE_TARGET_WINDOW_MAX, RAISE_WINDOW_MS } from '../raise/limits.js'
+import {
+  RAISE_ADDON_WINDOW_MAX,
+  RAISE_TARGET_DAY_MAX,
+  RAISE_TARGET_WINDOW_MAX,
+  RAISE_WINDOW_MS,
+} from '../raise/limits.js'
 import { NcRaiseProvider } from '../raise/provider.js'
 import { RAISE_DEFAULT_LIFETIME_MS, raiseRuleId } from '../raise/raise-row.js'
 import { RAISE_CATALOGUE_PARTIAL } from '../raise/recipients.js'
@@ -239,7 +249,31 @@ describe('raising through notification-send', () => {
       { recipient: 0, targetId: 'nowhere', status: 'failed', error: RAISE_CATALOGUE_PARTIAL },
       { recipient: 1, status: 'failed', error: RAISE_CATALOGUE_PARTIAL },
     ])
-    expect(answer.results.slice(2).map((result) => result.status)).toEqual(['queued', 'queued'])
+    expect(answer.results.slice(2).map((result) => result.status)).toEqual([
+      'queued',
+      'queued',
+      'failed',
+    ])
+  })
+
+  it('a person some of whose devices may be missing is reached on the known ones, and told so', async () => {
+    clock.now = START
+    const world = makeWorld()
+    world.unreadable = [{ addonId: 'other-notifier', error: 'timeout' }]
+    const answer = await world.provider.raise(
+      stamped(visit({ recipients: [{ kind: 'user', userId: 'ann' }] }), 'agenda'),
+    )
+    expect(answer.results).toEqual([
+      { recipient: 0, targetId: 'phone-ann', status: 'queued', deliveryId: rowId('phone-ann') },
+      { recipient: 0, targetId: 'tablet-ann', status: 'queued', deliveryId: rowId('tablet-ann') },
+      { recipient: 0, status: 'failed', error: RAISE_CATALOGUE_PARTIAL },
+    ])
+    // Raising again once every holder answers is free for the rows already there.
+    world.unreadable = []
+    const again = await world.provider.raise(
+      stamped(visit({ recipients: [{ kind: 'user', userId: 'ann' }] }), 'agenda'),
+    )
+    expect(again.results.map((result) => result.status)).toEqual(['duplicate', 'duplicate'])
   })
 
   it('an unreadable catalogue fails every recipient', async () => {
@@ -456,6 +490,74 @@ describe('the allowance of an addon', () => {
     const restarted = makeWorld(world.records)
     const over = await restarted.provider.raise(stamped(visit({ occurrenceKey: 'over' }), 'agenda'))
     expect(over.results[0]).toMatchObject({ status: 'refused', reason: 'rate-limited' })
+  })
+
+  it('reminders scheduled ahead are outside the ten-minute windows, at raise time and after a restart', async () => {
+    clock.now = START
+    const world = makeWorld()
+    const later = START + 12 * 3_600_000
+    for (let index = 0; index < RAISE_ADDON_WINDOW_MAX + 1; index += 1) {
+      const answer = await world.provider.raise(
+        stamped(visit({ occurrenceKey: `later${index}`, notBefore: later + index }), 'agenda'),
+      )
+      expect(answer.results[0]?.status).toBe('queued')
+    }
+    // The windows are untouched: what leaves now still has its whole allowance.
+    await fill(world, RAISE_TARGET_WINDOW_MAX)
+    const restarted = makeWorld(world.records)
+    const over = await restarted.provider.raise(stamped(visit({ occurrenceKey: 'over' }), 'agenda'))
+    expect(over.results[0]).toMatchObject({
+      status: 'refused',
+      reason: 'rate-limited',
+      retryAfterMs: RAISE_WINDOW_MS,
+    })
+    const tablet = await restarted.provider.raise(
+      stamped(
+        visit({ occurrenceKey: 'tab', recipients: [{ kind: 'target', targetId: 'tablet-ann' }] }),
+        'agenda',
+      ),
+    )
+    expect(tablet.results[0]?.status).toBe('queued')
+  })
+
+  it('a reminder scheduled ahead still counts in the day of its target', async () => {
+    clock.now = START
+    const world = makeWorld()
+    const later = START + 12 * 3_600_000
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      const answer = await world.provider.raise(
+        stamped(visit({ occurrenceKey: `later${index}`, notBefore: later }), 'agenda'),
+      )
+      expect(answer.results[0]?.status).toBe('queued')
+    }
+    const over = await world.provider.raise(
+      stamped(visit({ occurrenceKey: 'over', notBefore: later }), 'agenda'),
+    )
+    expect(over.results[0]).toMatchObject({ status: 'refused', reason: 'rate-limited' })
+    expect(rows(world)).toHaveLength(RAISE_TARGET_DAY_MAX)
+  })
+
+  it('two raises at once cannot both take the last place of a window', async () => {
+    clock.now = START
+    const world = makeWorld()
+    await fill(world, RAISE_TARGET_WINDOW_MAX - 1)
+    const both = await Promise.all([
+      world.provider.raise(stamped(visit({ occurrenceKey: 'left' }), 'agenda')),
+      world.provider.raise(stamped(visit({ occurrenceKey: 'right' }), 'agenda')),
+    ])
+    expect(both.map((answer) => answer.results[0]?.status).sort()).toEqual(['queued', 'refused'])
+    expect(rows(world)).toHaveLength(RAISE_TARGET_WINDOW_MAX)
+  })
+
+  it('a row that could not be stored gives its place back', async () => {
+    clock.now = START
+    const world = makeWorld()
+    await fill(world, RAISE_TARGET_WINDOW_MAX - 1)
+    world.records.failWrites(true)
+    const refused = await world.provider.raise(stamped(visit({ occurrenceKey: 'lost' }), 'agenda'))
+    world.records.failWrites(false)
+    expect(refused.results[0]?.status).toBe('failed')
+    await fill(world, 1, 70)
   })
 
   it('stores nothing while the rows it counts from cannot be read', async () => {
