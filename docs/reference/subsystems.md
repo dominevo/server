@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**31 subsystems · 11110 source files · 2107 file(s) in no subsystem.**
+**31 subsystems · 11112 source files · 2107 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -24,9 +24,9 @@ commits. A generated page may not.
 | Subsystem | Files | Documents | Freshest | State |
 | --- | --- | --- | --- | --- |
 | Kernel, addon lifecycle and boot | 140 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +104 more, 14 ADRs | 2026-12-07 | ✅ |
-| Transport and cross-node routing | 122 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +71 more, 12 ADRs | 2026-10-22 | ✅ |
+| Transport and cross-node routing | 124 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +72 more, 12 ADRs | 2026-10-22 | ✅ |
 | Capability system and codegen | 420 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +335 more, 51 ADRs | 2026-12-23 | ✅ |
-| Device model and the provider contract | 231 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +97 more, 7 ADRs | 2026-12-23 | ✅ |
+| Device model and the provider contract | 231 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +98 more, 7 ADRs | 2026-12-23 | ✅ |
 | Device providers (per vendor) | 1146 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +105 more, 14 ADRs | 2026-12-17 | ✅ |
 | Decode and the data planes | 87 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +32 more, 7 ADRs | 2026-10-13 | ⚠️ |
 | Detection execution and inference | 151 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-22 | ✅ |
@@ -72,7 +72,7 @@ Carries every call between hub, agents and addon runners, and decides which node
 
 - **Owner doc**: `docs/architecture/transport.md`
 - **Code**: `packages/system/src/kernel/transport/**`, `packages/system/src/kernel/moleculer/**`, `server/backend/src/core/moleculer/**`, `server/backend/src/core/topology/**`, `packages/types/src/node.ts`
-- **Files**: 122 (117 claimed by some document)
+- **Files**: 124 (119 claimed by some document)
 - **Uncovered**: `server/backend/src/core/moleculer` (5)
 
 ### ✅ Capability system and codegen
