@@ -94,9 +94,13 @@ export class NcReviewSetStore {
     })
   }
 
-  /** The set, or `null` when there is none. A failed read THROWS: unreadable is not absent. */
-  get(setId: string): Promise<ReviewSetRow | null> {
-    return this.read(setId)
+  /**
+   * The set, or `null` when there is none or its life is over (the sweep is hourly, so a row can
+   * outlive `expiresAt`; a reader never sees it). A failed read THROWS: unreadable is not absent.
+   */
+  async get(setId: string): Promise<ReviewSetRow | null> {
+    const row = await this.read(setId)
+    return row === null || row.expiresAt <= this.now() ? null : row
   }
 
   /** The frame of a set. */

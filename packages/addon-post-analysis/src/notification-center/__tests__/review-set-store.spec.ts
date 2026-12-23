@@ -135,6 +135,19 @@ describe('NcReviewSetStore retention', () => {
   })
 })
 
+describe('NcReviewSetStore.get past its life (planning#1499)', () => {
+  it('a set past expiresAt is gone for a reader even before the sweep ran', async () => {
+    const store = makeStore()
+    const row = buildReviewSet(input()).row
+    await store.ensure(row, Buffer.from('a'))
+    expect((await store.get(row.id))?.id).toBe(row.id)
+    clock = row.expiresAt + 1
+    expect(await store.get(row.id)).toBeNull()
+    // The row is still on disk until the sweep: only the reader's view changed.
+    expect(ncTable(world, 'review-sets').has(row.id)).toBe(true)
+  })
+})
+
 describe('device removal', () => {
   it('deletes the camera frames and rows, and only that camera', async () => {
     const store = makeStore()
