@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.89] - 2026-12-23
+
 ### Changed
 
 - A Correct/Wrong tap on a detection notification whose track is gone no longer boxes the whole walk on the training frame; only a box measured at the event instant is kept

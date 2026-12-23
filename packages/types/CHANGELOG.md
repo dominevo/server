@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.135] - 2026-12-23
+
 ### Changed
 
 - calendars: a listed calendar can carry readBlocked (sign-in-required or unreachable) when its events cannot be read
