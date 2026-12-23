@@ -461,13 +461,13 @@ export abstract class BaseDeviceProvider<
     const { ready, unread } = await this.resolveUnreadRows(savedDevices)
     this._heldBackRows = unread
     const report = await this.onRestoreDevices(ready)
-    await this.runRestorePassDone()
     if (unread.length > 0) {
       this.scheduleRestoreRetries(
         unread.map((saved) => ({ saved, error: 'stored config could not be read' })),
         (saved) => this.attemptUnreadRow(saved),
       )
     }
+    await this.runRestorePassDone()
     if (savedDevices.length === 0) return
     const failedCount = (report ? report.failedCount : 0) + unread.length
     if (failedCount > 0) {
@@ -565,6 +565,15 @@ export abstract class BaseDeviceProvider<
    * provider's own `onRestoreDevices` sees an ordinary row.
    */
   private async attemptUnreadRow(saved: SavedDevice): Promise<void> {
+    // An ANSWERED "no row" means the operator removed it while it waited: nothing to restore.
+    const meta = await this.ctx.api.deviceManager.loadMeta.query({ deviceId: saved.id })
+    if (meta === null) {
+      this.endRestoreRow(saved.id, { keepFailure: false })
+      this.ctx.logger.info('Held-back device is no longer persisted — restore ends', {
+        tags: { deviceId: saved.id, stableId: saved.stableId },
+      })
+      return
+    }
     if (saved.parentDeviceId !== null) {
       // A one-row pass cannot see its parent: without this check pass 2 would
       // drop the row as a stale one instead of waiting for the parent.
@@ -578,7 +587,18 @@ export abstract class BaseDeviceProvider<
         ? this.rowWithConfig(saved, await this.readSavedConfig(saved))
         : saved
     await this.onRestoreDevices([row])
-    this._heldBackRows = this._heldBackRows.filter((held) => held.id !== saved.id)
+  }
+
+  /**
+   * The ONE exit of a restore row that was waiting: out of the held-back list
+   * and the slow-retry queue, and, unless the failure is final and must stay
+   * reported, out of the permanent-failure state too. Every end goes through
+   * here, or a row leaks into `heldBackRows()` and a lookup refuses forever.
+   */
+  private endRestoreRow(deviceId: number, options: { readonly keepFailure: boolean }): void {
+    this._heldBackRows = this._heldBackRows.filter((held) => held.id !== deviceId)
+    this._slowRetryRows.delete(deviceId)
+    if (!options.keepFailure) this._permanentRestoreFailures.delete(deviceId)
   }
 
   /** Rows a restore pass held back (unread config) and has not built yet. */
@@ -605,7 +625,34 @@ export abstract class BaseDeviceProvider<
    */
   protected async onRestorePassDone(): Promise<void> {}
 
-  private async runRestorePassDone(): Promise<void> {
+  private _passDoneRunning: Promise<void> | null = null
+  private _passDoneNext: Promise<void> | null = null
+
+  /**
+   * One run at a time per provider, and a request made during a run gives exactly
+   * one trailing run: N retries that finish together never overlap the hook, and
+   * every caller awaits a run that STARTED after its device was built.
+   */
+  private runRestorePassDone(): Promise<void> {
+    if (this._passDoneRunning === null) return this.startPassDone()
+    if (this._passDoneNext === null) {
+      this._passDoneNext = this._passDoneRunning.then(() => {
+        this._passDoneNext = null
+        return this.startPassDone()
+      })
+    }
+    return this._passDoneNext
+  }
+
+  private startPassDone(): Promise<void> {
+    const run: Promise<void> = this.callPassDone().then(() => {
+      if (this._passDoneRunning === run) this._passDoneRunning = null
+    })
+    this._passDoneRunning = run
+    return run
+  }
+
+  private async callPassDone(): Promise<void> {
     try {
       await this.onRestorePassDone()
     } catch (err) {
@@ -716,6 +763,7 @@ export abstract class BaseDeviceProvider<
     if (this._slowRetryTimer !== null) clearTimeout(this._slowRetryTimer)
     this._slowRetryTimer = null
     this._slowRetryRows.clear()
+    this._heldBackRows = []
   }
 
   // ── Slow retry after the bound (planning#1508) ──────────────────────
@@ -769,7 +817,7 @@ export abstract class BaseDeviceProvider<
 
   /** One ERROR for a child that can never come back because its parent will not. */
   private endChildOfFailedParent(saved: SavedDevice, parentDeviceId: number): void {
-    this._slowRetryRows.delete(saved.id)
+    this.endRestoreRow(saved.id, { keepFailure: true })
     this.ctx.logger.error(
       'Device restore ends — its parent device failed for good, so it cannot be built',
       {
@@ -780,8 +828,7 @@ export abstract class BaseDeviceProvider<
   }
 
   private dropSlowRetry(deviceId: number): void {
-    this._slowRetryRows.delete(deviceId)
-    this._permanentRestoreFailures.delete(deviceId)
+    this.endRestoreRow(deviceId, { keepFailure: false })
   }
 
   private async slowRetryOne(row: SlowRetryRow): Promise<void> {
@@ -820,7 +867,7 @@ export abstract class BaseDeviceProvider<
         return
       }
       if (!isRestoreRetryableError(err)) {
-        this._slowRetryRows.delete(saved.id)
+        this.endRestoreRow(saved.id, { keepFailure: true })
         this.ctx.logger.warn('Slow restore retry ends — the failure cannot change by itself', {
           tags,
           meta: { error },
@@ -856,6 +903,7 @@ export abstract class BaseDeviceProvider<
     // A device built by a retry is wired like one built by the boot pass.
     const attempt = async (saved: SavedDevice): Promise<void> => {
       await rawAttempt(saved)
+      this.endRestoreRow(saved.id, { keepFailure: false })
       await this.runRestorePassDone()
     }
     if (this._restoreShuttingDown) {
@@ -875,7 +923,10 @@ export abstract class BaseDeviceProvider<
       onPermanentFailure: (failure) => {
         this.recordPermanentRestoreFailure(failure)
         const saved = failures.find((candidate) => candidate.saved.id === failure.deviceId)?.saved
-        if (failure.retryable !== true || saved === undefined) return
+        if (failure.retryable !== true || saved === undefined) {
+          this.endRestoreRow(failure.deviceId, { keepFailure: true })
+          return
+        }
         const parentId = saved.parentDeviceId
         if (parentId !== null && this.parentFailedForGood(parentId)) {
           this.endChildOfFailedParent(saved, parentId)
@@ -1060,6 +1111,13 @@ export abstract class BaseDeviceProvider<
       }
     }
 
+    // A device that is live again is no longer a failed restore (planning#1508).
+    this.endRestoreRow(id, { keepFailure: false })
+    for (const { row } of children) {
+      if ((await devices.getAll()).some((device) => device.stableId === row.stableId)) {
+        this.endRestoreRow(row.id, { keepFailure: false })
+      }
+    }
     await this.runRestorePassDone()
     this.ctx.logger.info('device reloaded in place from persisted rows', {
       tags: { deviceId: id },

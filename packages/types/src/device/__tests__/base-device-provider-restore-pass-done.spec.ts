@@ -27,12 +27,21 @@ class TestProvider extends BaseDeviceProvider {
   /** How many devices were live each time the hook ran. */
   readonly hookSaw: number[] = []
   hookThrows = false
+  hookDelayMs = 0
+  hookRuns = 0
+  hookActive = 0
+  hookMaxActive = 0
   liveCount: () => number = () => 0
   protected readonly deviceClasses = {
     [DeviceType.Camera]: FakeDevice as unknown as DeviceConstructor<IDevice>,
   }
   protected override async onRestorePassDone(): Promise<void> {
     this.hookSaw.push(this.liveCount())
+    this.hookRuns += 1
+    this.hookActive += 1
+    this.hookMaxActive = Math.max(this.hookMaxActive, this.hookActive)
+    if (this.hookDelayMs > 0) await new Promise((r) => setTimeout(r, this.hookDelayMs))
+    this.hookActive -= 1
     if (this.hookThrows) throw new Error('wiring blew up')
   }
   protected async onGetCreationSchema(): Promise<ConfigUISchema | null> {
@@ -64,6 +73,7 @@ function harness(plan: Plan) {
   const created: string[] = []
   const errors: string[] = []
   let getAllCalls = 0
+  let persisted = true
   const reads = new Map<number, number>()
   const provider = new TestProvider({})
   provider.liveCount = () => created.length
@@ -94,7 +104,7 @@ function harness(plan: Plan) {
     },
     api: {
       deviceManager: {
-        loadMeta: { query: async (): Promise<object | null> => ({}) },
+        loadMeta: { query: async (): Promise<object | null> => (persisted ? {} : null) },
         loadConfig: {
           query: async (input: { deviceId: number }): Promise<Record<string, unknown>> => {
             const n = (reads.get(input.deviceId) ?? 0) + 1
@@ -111,6 +121,9 @@ function harness(plan: Plan) {
     created,
     errors,
     getAllCalls: () => getAllCalls,
+    unpersist: () => {
+      persisted = false
+    },
     heal: (stableId: string) => {
       delete failing[stableId]
     },
@@ -201,5 +214,67 @@ describe('BaseDeviceProvider — a child of a parent that failed for good', () =
     expect(h.created).toEqual(['cam-1', 'cam-2'])
     expect(h.errors.filter((m) => m.includes('parent device failed for good'))).toHaveLength(0)
     await h.provider.shutdown()
+  })
+})
+
+describe('BaseDeviceProvider — a held-back row leaves the list on every exit', () => {
+  const heldIds = (h: ReturnType<typeof harness>) => h.provider.held().map((r) => r.id)
+
+  it('built', async () => {
+    const h = harness({ failing: {}, configFailures: { 2: 2 } })
+    await h.provider.restoreDevices([row(2, null, true)])
+    expect(heldIds(h)).toEqual([2])
+    await h.provider.settled()
+    expect(heldIds(h)).toEqual([])
+  })
+
+  it('failed for good (a refusal that cannot change)', async () => {
+    const h = harness({ failing: { 'cam-2': 'refused' }, configFailures: { 2: 1 } })
+    await h.provider.restoreDevices([row(2, null, true)])
+    await h.provider.settled()
+    expect(heldIds(h)).toEqual([])
+    await h.provider.shutdown()
+  })
+
+  it('no longer persisted (the operator removed it while it waited)', async () => {
+    const h = harness({ failing: {}, configFailures: { 2: 1000 } })
+    await h.provider.restoreDevices([row(2, null, true)])
+    h.unpersist()
+    await h.provider.settled()
+    expect(heldIds(h)).toEqual([])
+    await h.provider.shutdown()
+  })
+
+  it('its parent failed for good', async () => {
+    const h = harness({ failing: { 'cam-1': 'refused' }, configFailures: { 2: 1000 } })
+    await h.provider.restoreDevices([row(1), row(2, 1, true)])
+    await h.provider.settled()
+    await tick(80)
+    expect(heldIds(h)).toEqual([])
+    await h.provider.shutdown()
+  })
+
+  it('shutdown', async () => {
+    const h = harness({ failing: {}, configFailures: { 2: 1000 } })
+    await h.provider.restoreDevices([row(2, null, true)])
+    expect(heldIds(h)).toEqual([2])
+    await h.provider.shutdown()
+    expect(heldIds(h)).toEqual([])
+  })
+})
+
+describe('BaseDeviceProvider.onRestorePassDone — one run at a time', () => {
+  it('requests made during a run give exactly one trailing run, and never overlap', async () => {
+    const h = harness({ failing: {} })
+    h.provider.hookDelayMs = 20
+    await Promise.all([
+      h.provider.restoreDevices([row(1)]),
+      h.provider.restoreDevices([row(2)]),
+      h.provider.restoreDevices([row(3)]),
+    ])
+    expect(h.provider.hookMaxActive).toBe(1)
+    expect(h.provider.hookRuns).toBe(2)
+    // the trailing run started after every device was built
+    expect(h.provider.hookSaw.at(-1)).toBe(3)
   })
 })

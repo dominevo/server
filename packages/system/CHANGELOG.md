@@ -261,6 +261,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A tile's unknown-state pair and row actions are accepted by the run path with the same confirm and guard
 - The device load refusals (config, metadata, runtime state) name themselves retryable so a provider keeps trying them slowly
 - The restore log lines of a runner with a plain logger keep their deviceId tag
+- A restore that ends while held back (built, refused, removed) frees its slot, and an Ecowitt Gateway adoption says the Gateway is still being restored
 
 ### Removed
 

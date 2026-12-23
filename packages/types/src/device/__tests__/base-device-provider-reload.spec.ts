@@ -385,4 +385,22 @@ describe('BaseDeviceProvider.reloadDevice', () => {
     await expect(h.provider.reloadDevice({ stableId: 'room-1' })).rejects.toThrow('hub unreachable')
     await vi.waitFor(() => expect(h.createdClasses).toEqual(['room']))
   })
+
+  it('a device that is live again is no longer reported as a failed restore', async () => {
+    const h = harness({
+      live: [{ id: 50, stableId: 'room-1' }],
+      ids: { 'room-1': 50 },
+      rows: [
+        { id: 50, stableId: 'room-1', type: DeviceType.Camera, name: 'Room', parentDeviceId: null },
+      ],
+      // the first reload and its three bounded retries are all refused
+      createFailures: 4,
+    })
+    await expect(h.provider.reloadDevice({ stableId: 'room-1' })).rejects.toThrow()
+    await vi.waitFor(async () =>
+      expect((await h.provider.getStatus()).error).toContain('permanently failed'),
+    )
+    await h.provider.reloadDevice({ stableId: 'room-1' })
+    expect((await h.provider.getStatus()).error).toBeFalsy()
+  })
 })

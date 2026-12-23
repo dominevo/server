@@ -83,6 +83,7 @@ function harness(plan: ReadPlan) {
     },
     api: {
       deviceManager: {
+        loadMeta: { query: async (): Promise<object | null> => ({}) },
         loadConfig: {
           query: async (input: { deviceId: number }): Promise<Record<string, unknown> | null> => {
             const n = (reads.get(input.deviceId) ?? 0) + 1

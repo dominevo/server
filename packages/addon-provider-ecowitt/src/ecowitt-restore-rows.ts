@@ -1,4 +1,4 @@
-import type { SavedDevice } from '@dominevo/types'
+import { type SavedDevice, userError } from '@dominevo/types'
 import type { GatewayRowRef } from './ecowitt-integration-devices.js'
 
 /**
@@ -24,4 +24,13 @@ export function findPendingGateway(
 ): GatewayRowRef | null {
   const hit = heldBack.find((row) => row.stableId === stableId)
   return hit === undefined ? null : { id: hit.id, stableId: hit.stableId }
+}
+
+/** The refusal of an adoption while the Gateway is saved but still being restored. */
+export function gatewayRestoringError(): Error {
+  return userError(
+    'ecowitt.gateway-restoring',
+    undefined,
+    'The Gateway is saved but still being restored. Try again in a moment.',
+  )
 }

@@ -35,7 +35,11 @@ import { gatewayDeviceNativeId } from './ecowitt-discovery.js'
 import { ecowittFacades } from './ecowitt-gateway.js'
 import { ecowittMacReader } from './ecowitt-gateway-mac.js'
 import { probeGatewayMac } from './ecowitt-mac-probe.js'
-import { findPendingGateway, mergeRestorePass } from './ecowitt-restore-rows.js'
+import {
+  findPendingGateway,
+  gatewayRestoringError,
+  mergeRestorePass,
+} from './ecowitt-restore-rows.js'
 import {
   cascadeRemoveDevicesForIntegration,
   findExistingGateway,
@@ -407,13 +411,13 @@ export class EcowittProviderAddon extends BaseDeviceProvider {
     const pending = findPendingGateway(stableId, this.heldBackRows())
     if (pending !== null) {
       this.ctx.logger.warn(
-        'Ecowitt: the Gateway is waiting for its restore retry — not created again',
+        'Ecowitt: the Gateway is saved but still being restored — adoption refused',
         {
           tags: { deviceId: pending.id },
           meta: { stableId, integrationId },
         },
       )
-      return { deviceId: pending.id }
+      throw gatewayRestoringError()
     }
     const config = {
       kind: ECOWITT_GATEWAY_DEVICE_KIND,

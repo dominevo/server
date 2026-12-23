@@ -1,6 +1,10 @@
-import { DeviceType, type SavedDevice } from '@dominevo/types'
+import { DeviceType, readErrorI18n, type SavedDevice } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { findPendingGateway, mergeRestorePass } from '../ecowitt-restore-rows.js'
+import {
+  findPendingGateway,
+  gatewayRestoringError,
+  mergeRestorePass,
+} from '../ecowitt-restore-rows.js'
 
 /**
  * The provider remembers the rows of every restore pass; a row held back for an unread config
@@ -45,6 +49,15 @@ describe('findPendingGateway', () => {
 
   it('is null when no held-back row carries the stable id', () => {
     expect(findPendingGateway('ecowitt:192-0-2-7:gateway', [row(8, 'other')])).toBeNull()
+    expect(findPendingGateway('ecowitt:192-0-2-7:gateway', [])).toBeNull()
+  })
+})
+
+describe('gatewayRestoringError', () => {
+  it('is a typed refusal, and once the row has ended the lookup finds nothing to refuse', () => {
+    expect(readErrorI18n(gatewayRestoringError())?.code).toBe('ecowitt.gateway-restoring')
+    const held = [row(7, 'ecowitt:192-0-2-7:gateway')]
+    expect(findPendingGateway('ecowitt:192-0-2-7:gateway', held)).not.toBeNull()
     expect(findPendingGateway('ecowitt:192-0-2-7:gateway', [])).toBeNull()
   })
 })
