@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**287 units · 11088 source files · 280 units claimed by at least one document (11068 files).**
+**287 units · 11095 source files · 280 units claimed by at least one document (11075 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-post-analysis/src/notification-center` | 293 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +112 more, 27 ADRs | 2026-11-12 |
 | `packages/addon-admin-ui/src/pages` | 245 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +55 more, 8 ADRs | 2026-12-23 |
 | `packages/addon-pipeline/src/stream-broker` | 238 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +67 more, 21 ADRs | 2026-11-26 |
-| `packages/addon-post-analysis/src/rn-app` | 213 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
+| `packages/addon-post-analysis/src/rn-app` | 220 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
 | `packages/system/src/kernel` | 205 | `alerts-and-health`, `capabilities`, `detection-execution`, `device-model`, `kernel`, `storage`, `transport`, `update-and-release` | `architecture/overview.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +118 more, 21 ADRs | 2026-12-01 |
 | `server/backend/src/core` | 121 | `api-surface`, `auth`, `capabilities`, `device-model`, `logging`, `notification-center`, `remote-access`, `storage`, `stream-broker`, `transport`, `update-and-release` | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `architecture/logging.md`, +62 more, 7 ADRs | 2026-12-07 |
 | `packages/types/src/device` | 120 | `device-model` | `architecture/device-model.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md`, +48 more, 2 ADRs | 2026-12-23 |

@@ -17,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person's notification inbox: one durable row per person and notification with read state, unread counts, search and 35 days of history
 - A person's notification inbox answers the texts of their own tracks in one bounded read, and a group post's push now opens that person's entry in the Notifications app
 - A group post's reference now resolves also for a member whose push outcome was unknown (pending or failed after the send)
-- A detection notification carries the destination of the phone's open button
 - The Notifications app has a new History inbox (group chips, quick filters, search, filter sheet, swipe-free select mode, detail with media, rich body and a more menu) and a Groups tab; an administrator also gets an All deliveries page and an Exports and files page (recording exports and timelapse or summary files) under Settings; it needs viewer host API 24
 
 ## [0.1.89] - 2026-12-23
