@@ -56,6 +56,22 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
 }
 
 describe('orchestrator node-removal-hook', () => {
+  it('a failing episode removal does not skip the later steps, and the failure is thrown so the tombstone retries', async () => {
+    const w = world(
+      { 1: { pipelineNodeId: 'agent-1' } },
+      {
+        removePlacementEpisode: async () => {
+          throw new Error('write failed')
+        },
+      },
+    )
+    await expect(w.hook.onNodeRemoved({ nodeId: 'agent-1', removedAt: 1 })).rejects.toThrow(
+      'write failed',
+    )
+    expect(w.benchmarkRows).toEqual(['agent-2'])
+    expect(w.devices[1]).not.toHaveProperty('pipelineNodeId', 'agent-1')
+  })
+
   it('removes the node blobs and un-pins only the cameras that named the node', async () => {
     const w = world({
       1: { pipelineNodeId: 'agent-1', pipelineDeviceKey: 'openvino:GPU', audioNodeId: 'agent-1' },

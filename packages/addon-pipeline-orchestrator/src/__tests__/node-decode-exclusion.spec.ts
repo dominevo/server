@@ -276,6 +276,11 @@ describe('node decode exclusion (planning#1424)', () => {
     expect(await addon.getNodePlacementHealth()).toMatchObject([
       { nodeId: 'agent-a', issues: [{ step: 1, excluded: false }] },
     ])
+    // The window ended with the re-admit: the badge does not show a future end.
+    const [afterRestart] = (await addon.getNodePlacementHealth()) ?? []
+    expect(
+      afterRestart?.issues[0]?.kind === 'decode-failed' && afterRestart.issues[0].until,
+    ).toBeLessThanOrEqual(Date.now())
     runnerA.decodeOutcomes = journal(2, [303], 'boot-2')
     await addon.getAgentLoad()
     expect(decodeFailedEvents(captured)).toHaveLength(1)

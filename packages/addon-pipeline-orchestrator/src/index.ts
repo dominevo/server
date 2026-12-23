@@ -2423,6 +2423,9 @@ export default class PipelineOrchestratorAddon
         // The durable-state read answers its fallback (`{}`) when the settings store
         // stayed unavailable after its retries: that is "unknown", never "no episode".
         if (!this.settingsStoreReady) {
+          this.ctxIfReady?.logger.warn(
+            'settings store unavailable: excluding nodes on decode failures is paused until the stored placement episodes can be read',
+          )
           throw new Error('settings store unavailable: the stored placement episodes were not read')
         }
         return stored
@@ -2490,12 +2493,13 @@ export default class PipelineOrchestratorAddon
     for (const { nodeId, load } of entries) {
       const journal = load?.decodeOutcomes
       if (!journal) continue
-      for (const { deviceId, backend, transition } of foldDecodeJournal(
-        this.decodeLedger,
-        this.decodeJournalSeq,
-        nodeId,
-        journal,
-      )) {
+      const knownEpoch = this.decodeJournalSeq.get(nodeId)?.epoch
+      const folded = foldDecodeJournal(this.decodeLedger, this.decodeJournalSeq, nodeId, journal)
+      // A new journal epoch re-admitted the node in the ledger: the badge's window ends with it.
+      if (knownEpoch !== undefined && knownEpoch !== journal.epoch) {
+        this.placementHealth.noteReadmitted(nodeId)
+      }
+      for (const { deviceId, backend, transition } of folded) {
         if (transition.kind === 'recovered') {
           log?.info('node video decode recovered — a session reached its first frame', {
             tags: { nodeId, deviceId },

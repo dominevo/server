@@ -73,7 +73,19 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
       const agentSettings = (await deps.removeAgentSettings(nodeId)) ? 1 : 0
       const nodeBindings = (await deps.removeCapabilityBindings(nodeId)) ? 1 : 0
       const attempts = (await deps.removeAutoBenchmarkAttempts(nodeId)) ? 1 : 0
-      const episodes = (await deps.removePlacementEpisode(nodeId)) ? 1 : 0
+      // A failing episode removal must not skip the later steps: they all run, then the
+      // failure is thrown so the tombstone retries.
+      let episodes = 0
+      let episodeFailure: unknown = null
+      try {
+        episodes = (await deps.removePlacementEpisode(nodeId)) ? 1 : 0
+      } catch (error) {
+        episodeFailure = error
+        logger.warn('placement episode of a forgotten node could not be removed — retried', {
+          tags: { nodeId },
+          meta: { error: String(error) },
+        })
+      }
       const benchmarkResults = await deps.removeNodeBenchmarkResults(nodeId)
 
       let pins = 0
@@ -87,6 +99,7 @@ export function createNodeRemovalHook(deps: NodeRemovalDeps): INodeRemovalHookPr
           meta: { cleared: Object.keys(patch) },
         })
       }
+      if (episodeFailure !== null) throw episodeFailure
       logger.info('cleared node-scoped pipeline data of a forgotten node', {
         tags: { nodeId },
         meta: { agentSettings, nodeBindings, attempts, episodes, benchmarkResults, pins },
