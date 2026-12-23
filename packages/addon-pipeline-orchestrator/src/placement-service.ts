@@ -68,6 +68,7 @@ import type { PipelineSettingsStore } from './pipeline-settings-store.js'
 import type { PipelineWatchdog, WatchdogCamera } from './pipeline-watchdog.js'
 import type { WatchdogAudioSource } from './watchdog-camera.js'
 import type { PendingReason, PlacementLedger } from './placement-ledger.js'
+import { PinnedNodeRefusals } from './pinned-node-refusal.js'
 import { selectRunnerFrameSource } from './source-owner.js'
 
 /** Key under which the orchestrator stores its per-device manual pin — shared with `readPipelinePin` (index.ts) and `handleNodeDisconnect` (`node-lifecycle-handler.ts`). */
@@ -280,11 +281,7 @@ export class PlacementService {
    * because every node is currently mid-probe is worse, and that is the exact
    * shape a cold cluster start has.
    */
-  private filterInferenceUsable(
-    nodes: readonly string[],
-    deviceId: number,
-    pinnedNodeId: string | null,
-  ): readonly string[] {
+  private filterInferenceUsable(nodes: readonly string[], deviceId: number): readonly string[] {
     const usable = nodes.filter((nodeId) => this.deps.isNodeInferenceUsable(nodeId))
     if (usable.length === nodes.length) return nodes
     if (usable.length === 0) {
@@ -295,15 +292,6 @@ export class PlacementService {
           meta: { nodes: [...nodes] },
         })
       return nodes
-    }
-    if (pinnedNodeId !== null && nodes.includes(pinnedNodeId) && !usable.includes(pinnedNodeId)) {
-      // A pinned camera is never re-homed: the balancer leaves it pending. Say why.
-      this.deps
-        .ctx()
-        .logger.warn(
-          'pinned node has no usable inference device — the camera stays pending until a device is enabled or the pin moves',
-          { tags: { deviceId, nodeId: pinnedNodeId } },
-        )
     }
     this.deps.ctx().logger.info('nodes dropped from placement — no usable inference device', {
       tags: { deviceId },
@@ -532,11 +520,31 @@ export class PlacementService {
     const loads = await this.deps.loadService.collectAgentLoad({
       onlyEnabled: true,
     })
-    const eligible = this.filterInferenceUsable(
-      this.deps.topology.detectionEligibleNodes(runnerConfig.deviceId),
+    const candidates = this.deps.topology.detectionEligibleNodes(runnerConfig.deviceId)
+    const eligible = this.filterInferenceUsable(candidates, runnerConfig.deviceId)
+    const pin = this.pinnedRefusals.evaluate(
       runnerConfig.deviceId,
       preferredAgent,
+      candidates,
+      eligible,
     )
+    if (pin.reason !== null) {
+      // A pinned camera is never re-homed: it waits under the named reason
+      // (shown on its status), not under a misleading `no-frame-source`.
+      this.deps.ledger.setPendingReason(runnerConfig.deviceId, pin.reason)
+      if (pin.announce) {
+        this.deps
+          .ctx()
+          .logger.warn(
+            'pinned node has no usable inference device — the camera stays pending until a device is enabled or the pin moves',
+            {
+              tags: { deviceId: runnerConfig.deviceId, nodeId: preferredAgent ?? undefined },
+              meta: { reason: pin.reason },
+            },
+          )
+      }
+      return { success: true, kind: 'pending' } satisfies DispatchResultPending
+    }
     const nodeCaps = await this.deps.settingsStore.buildNodeCaps()
 
     // Analyzer-class cameras prefer the singleton `motionNode` role (mirrors
@@ -1587,6 +1595,8 @@ export class PlacementService {
 
   /** Last migration-skip reason per camera — the info line fires once per change. */
   private readonly migrationSkips = new Map<number, string>()
+  /** Says a pinned camera's dropped node once per change, not per dispatch. */
+  private readonly pinnedRefusals = new PinnedNodeRefusals()
 
   private noteMigrationSkipped(
     deviceId: number,

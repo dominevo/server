@@ -12,12 +12,15 @@
  *    (planning#1435). `defaultPoolExcluded` alone is not enough: with another
  *    device eligible the node still serves.
  *
- * A read that failed or never happened is `noteUnread`: it records nothing and
- * clears the previous answer — a failed measurement is unknown, never "no
- * device" (D393). The node is then neither excluded nor refused.
+ * An empty probe (the node is unreachable, or has not answered yet) is
+ * `noteUnread`: it clears the previous answer — an unanswered read is unknown,
+ * never "no device" (D393). A read that THROWS reaches neither method, so the
+ * previous verdict stands: a failed read changes nothing (D49), in either
+ * direction. A node never read is not excluded.
  */
 import type { InferenceDeviceEligibility } from './inference-device-model.js'
 import { isDefaultPoolExcluded } from './inference-device-model.js'
+import type { NodeInferenceUsabilityMirror } from './node-inference-usability-mirror.js'
 
 interface PoolRead {
   readonly poolExcluded: boolean
@@ -60,4 +63,29 @@ export class NodeDevicePoolLedger {
     const read = this.reads.get(nodeId)
     return read !== undefined && read.poolExcluded && read.nothingEligible
   }
+}
+
+/**
+ * Can this node be given cameras? The armed mirror (its accelerators are gone)
+ * AND the ledger (no device is eligible while the default pool is excluded) must
+ * both say yes.
+ */
+export function isNodeInferenceUsable(
+  mirror: Pick<NodeInferenceUsabilityMirror, 'isUsable'>,
+  ledger: Pick<NodeDevicePoolLedger, 'hasNoServableDevice'>,
+  nodeId: string,
+): boolean {
+  return mirror.isUsable(nodeId) && !ledger.hasNoServableDevice(nodeId)
+}
+
+/**
+ * Every node placement skips — what the background refresher re-reads. A node
+ * missing from this list is never read again while it is skipped, so it would
+ * stay skipped after the operator fixes it.
+ */
+export function unusableNodeIds(
+  mirror: Pick<NodeInferenceUsabilityMirror, 'unusableNodeIds'>,
+  ledger: Pick<NodeDevicePoolLedger, 'noServableNodeIds'>,
+): readonly string[] {
+  return [...new Set([...mirror.unusableNodeIds(), ...ledger.noServableNodeIds()])].toSorted()
 }

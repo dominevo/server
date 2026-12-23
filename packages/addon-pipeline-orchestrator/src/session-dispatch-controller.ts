@@ -96,6 +96,7 @@ import type { NodeTopologyService } from './node-topology.js'
 import type { PipelineSettingsStore } from './pipeline-settings-store.js'
 import type { EligibilityCatalogRead } from './orchestrator-types.js'
 import type { PendingReason, PlacementLedger } from './placement-ledger.js'
+import { PinnedNodeRefusals } from './pinned-node-refusal.js'
 
 /**
  * Fallback session-hold cap (ms) when a device's resolved
@@ -424,6 +425,8 @@ export class SessionDispatchController {
    * session opens and when the camera's detection is stopped.
    */
   private readonly sessionRefusals = new Map<number, PendingReason>()
+  /** Says a pinned camera's dropped node once per change, not per dispatch. */
+  private readonly pinnedRefusals = new PinnedNodeRefusals()
 
   /**
    * Per-device wall-clock of the last frame on which the tracker still had a
@@ -1319,17 +1322,20 @@ export class SessionDispatchController {
         tags: { deviceId },
         meta: { dropped: allEligible.filter((n) => !usableEligible.includes(n)) },
       })
-      if (
-        preferredAgent &&
-        allEligible.includes(preferredAgent) &&
-        !usableEligible.includes(preferredAgent)
-      ) {
-        // A pinned camera is never re-homed: the balancer leaves it pending. Say why.
+    }
+    const pin = this.pinnedRefusals.evaluate(deviceId, preferredAgent, allEligible, usableEligible)
+    if (pin.reason !== null) {
+      // A pinned camera is never re-homed: it waits under the named reason.
+      this.sessionRefusals.set(deviceId, pin.reason)
+      if (pin.announce) {
         log.warn(
           'pinned node has no usable inference device — the camera stays pending until a device is enabled or the pin moves',
-          { tags: { deviceId, nodeId: preferredAgent } },
+          { tags: { deviceId, nodeId: preferredAgent ?? undefined }, meta: { reason: pin.reason } },
         )
       }
+      this.deps.sessionAffinity?.forget(deviceId)
+      releaseGuard()
+      return null
     }
     const nodeCaps = await this.nodeCaps.get(CLUSTER_KEY)
     const weights = await this.nodeWeights.get(CLUSTER_KEY)

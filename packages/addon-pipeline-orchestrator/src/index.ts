@@ -201,7 +201,11 @@ import {
   NodeDecodeFailureLedger,
   type NodeDecodeTransition,
 } from './node-decode-failure-ledger.js'
-import { NodeDevicePoolLedger } from './node-device-pool-ledger.js'
+import {
+  isNodeInferenceUsable,
+  NodeDevicePoolLedger,
+  unusableNodeIds,
+} from './node-device-pool-ledger.js'
 import { NodeInferenceUsabilityMirror } from './node-inference-usability-mirror.js'
 import { NodeLifecycleHandler } from './node-lifecycle-handler.js'
 import type { NodeStressController } from './node-stress-controller.js'
@@ -726,12 +730,8 @@ export default class PipelineOrchestratorAddon
       noteDecodeCensus: (entries) => this.noteDecodeCensus(entries),
       isNodeDecodeExcluded: (nodeId) => this.decodeLedger.isExcluded(nodeId),
       forgetDecodeNode: (nodeId) => this.forgetDecodeNode(nodeId),
-      unusableInferenceNodeIds: () => [
-        ...new Set([
-          ...this.nodeInferenceUsability.unusableNodeIds(),
-          ...this.devicePools.noServableNodeIds(),
-        ]),
-      ],
+      unusableInferenceNodeIds: () =>
+        unusableNodeIds(this.nodeInferenceUsability, this.devicePools),
       isDefaultPoolExcluded: (nodeId) => this.isDefaultPoolExcluded(nodeId),
       getInferenceDeviceCaps: (nodeId) => this.getInferenceDeviceCaps(nodeId),
       readPipelineDevicePin: (deviceId) => this.readPipelineDevicePin(deviceId),
@@ -1924,6 +1924,10 @@ export default class PipelineOrchestratorAddon
       ? { ...existing, inferenceDevices: input.inferenceDevices }
       : { maxCameras: null, inferenceDevices: input.inferenceDevices }
     await this.settingsStore!.writeAgentSettings(input.agentNodeId, next)
+    // The operator changed what the node may run: the verdict the last read left
+    // (no servable device) is stale. Forget it so the retry below elects the node
+    // and the attach reads its devices afresh.
+    this.devicePools.forget(input.agentNodeId)
     this.ctx.logger.info('agentSettings.inferenceDevices updated', {
       tags: { nodeId: input.agentNodeId },
       meta: {
@@ -2370,9 +2374,7 @@ export default class PipelineOrchestratorAddon
    * (`resolveNodeInferenceUsability` is untouched).
    */
   isNodeInferenceUsable(nodeId: string): boolean {
-    return (
-      this.nodeInferenceUsability.isUsable(nodeId) && !this.devicePools.hasNoServableDevice(nodeId)
-    )
+    return isNodeInferenceUsable(this.nodeInferenceUsability, this.devicePools, nodeId)
   }
 
   /**

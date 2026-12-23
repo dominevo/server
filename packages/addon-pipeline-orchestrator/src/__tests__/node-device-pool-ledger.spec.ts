@@ -8,7 +8,12 @@ import type { InferenceDeviceDescriptor } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { resolveInferenceDeviceEligibility } from '../inference-device-model.js'
 import type { StoredInferenceDevice } from '../inference-device-model.js'
-import { NodeDevicePoolLedger } from '../node-device-pool-ledger.js'
+import {
+  isNodeInferenceUsable,
+  NodeDevicePoolLedger,
+  unusableNodeIds,
+} from '../node-device-pool-ledger.js'
+import { NodeInferenceUsabilityMirror } from '../node-inference-usability-mirror.js'
 
 function probed(key: string, available = true): InferenceDeviceDescriptor {
   const [backend = 'cuda', device = '0'] = key.split(':')
@@ -78,7 +83,7 @@ describe('NodeDevicePoolLedger — placement agrees with the refusal', () => {
     })
   }
 
-  it('a node never read, or whose read failed, is never excluded', () => {
+  it('a node never read, or whose probe came back empty, is never excluded', () => {
     const ledger = new NodeDevicePoolLedger()
     expect(ledger.hasNoServableDevice('n')).toBe(false)
     ledger.noteRead('n', read([probed(GPU)], { [GPU]: { enabled: false } }), GPU)
@@ -109,5 +114,38 @@ describe('NodeDevicePoolLedger — placement agrees with the refusal', () => {
     ledger.noteRead('n', read([probed(GPU)], { [GPU]: { enabled: false } }), GPU)
     ledger.forget('n')
     expect(ledger.hasNoServableDevice('n')).toBe(false)
+  })
+})
+
+describe('the node answers combine the armed mirror and the ledger', () => {
+  const off = read([probed(GPU)], { [GPU]: { enabled: false } })
+  const on = read([probed(GPU)], { [GPU]: { enabled: true } })
+
+  function armedUnusable(mirror: NodeInferenceUsabilityMirror, nodeId: string): void {
+    mirror.observe(nodeId, true)
+    mirror.observe(nodeId, false)
+    mirror.observe(nodeId, false)
+  }
+
+  it('usable only when BOTH say so', () => {
+    const mirror = new NodeInferenceUsabilityMirror()
+    const ledger = new NodeDevicePoolLedger()
+    ledger.noteRead('off', off, GPU)
+    armedUnusable(mirror, 'dead')
+    expect(isNodeInferenceUsable(mirror, ledger, 'off')).toBe(false)
+    expect(isNodeInferenceUsable(mirror, ledger, 'dead')).toBe(false)
+    expect(isNodeInferenceUsable(mirror, ledger, 'fine')).toBe(true)
+  })
+
+  it('the refresher list is the union, so a switched-off node is READ AGAIN and comes back', () => {
+    const mirror = new NodeInferenceUsabilityMirror()
+    const ledger = new NodeDevicePoolLedger()
+    ledger.noteRead('off', off, GPU)
+    armedUnusable(mirror, 'dead')
+    expect(unusableNodeIds(mirror, ledger)).toEqual(['dead', 'off'])
+    // The operator re-enables a device; the re-read lands.
+    ledger.noteRead('off', on, GPU)
+    expect(unusableNodeIds(mirror, ledger)).toEqual(['dead'])
+    expect(isNodeInferenceUsable(mirror, ledger, 'off')).toBe(true)
   })
 })
