@@ -53,4 +53,16 @@ describe('caller stamp cannot be supplied over the mount', () => {
     })
     expect(seen).not.toHaveProperty('callerAddonId')
   })
+
+  it('notification-send: a spoofed callerAddonId never reaches raise or cancel (planning#1504)', async () => {
+    const raise = await seenByProvider('notification-send', 'raise', {
+      occurrenceKey: 'k',
+      recipients: [{ kind: 'user', userId: 'u1' }],
+      title: 't',
+      body: 'b',
+    })
+    expect(raise).not.toHaveProperty('callerAddonId')
+    const cancel = await seenByProvider('notification-send', 'cancel', { occurrenceKeys: ['k'] })
+    expect(cancel).not.toHaveProperty('callerAddonId')
+  })
 })

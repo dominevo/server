@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CapRouteError, type CapRoute } from '../../transport/cap-route.js'
-import { type CapRouteResolver, stampCallerAddonId } from '../../transport/cap-route-resolver.js'
+import {
+  type CapRouteResolver,
+  stampCallerAddonId,
+  stampCallerForCap,
+} from '../../transport/cap-route-resolver.js'
 import type { CapCallInput, ChildCapDescriptor } from '../../transport/child-cap-protocol.js'
 import { createLocalTransport } from '../../transport/create-local-transport.js'
 import {
@@ -30,6 +34,23 @@ describe('stampCallerAddonId', () => {
     expect(stampCallerAddonId({ ref: 'r', callerAddonId: 'spoof' }, undefined)).toEqual({
       ref: 'r',
     })
+  })
+
+  it('notification-send is a stamped cap: a claim is replaced by the transport stamp, never passed through (planning#1504)', () => {
+    expect(
+      stampCallerForCap(
+        'notification-send',
+        { occurrenceKey: 'k', callerAddonId: 'spoof' },
+        'real',
+      ),
+    ).toEqual({ occurrenceKey: 'k', callerAddonId: 'real' })
+    expect(
+      stampCallerForCap(
+        'notification-send',
+        { occurrenceKey: 'k', callerAddonId: 'spoof' },
+        undefined,
+      ),
+    ).toEqual({ occurrenceKey: 'k' })
   })
 
   it('leaves unclaimed args and non-objects alone', () => {

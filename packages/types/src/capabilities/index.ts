@@ -3808,6 +3808,31 @@ export {
   notificationGroupsCapability,
 } from './notification-groups.cap.js'
 export {
+  NotificationCancelInputSchema,
+  NotificationCancelOutputSchema,
+  NotificationCancelStatusSchema,
+  NotificationRaiseInputSchema,
+  NotificationRaiseOutputSchema,
+  NotificationRaiseRefusedReasonSchema,
+  NotificationRaiseResultSchema,
+  NotificationSendCategorySchema,
+  NotificationSendMediaSchema,
+  NotificationSendMediaTypeSchema,
+  NotificationSendOpenSchema,
+  NotificationSendRecipientSchema,
+  NotificationSendTranslationSchema,
+  type INotificationSendProvider,
+  type NotificationCancelInput,
+  type NotificationCancelOutput,
+  type NotificationCancelStatus,
+  type NotificationRaiseInput,
+  type NotificationRaiseOutput,
+  type NotificationRaiseRefusedReason,
+  type NotificationRaiseResult,
+  type NotificationSendRecipient,
+  notificationSendCapability,
+} from './notification-send.cap.js'
+export {
   type GuestAccessRefusal,
   type GuestAccessResult,
   type GuestAccessState,
@@ -5135,6 +5160,7 @@ import type { lockCredentialsCapability } from './lock-credentials.cap.js'
 import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { artifactsCapability } from './artifacts.cap.js'
 import type { notificationGroupsCapability } from './notification-groups.cap.js'
+import type { notificationSendCapability } from './notification-send.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5380,6 +5406,7 @@ type AnyCapability =
   | typeof lockGuestAccessCapability
   | typeof artifactsCapability
   | typeof notificationGroupsCapability
+  | typeof notificationSendCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

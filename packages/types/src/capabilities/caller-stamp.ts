@@ -38,6 +38,9 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   // `mintDeviceToken` / `revokeDeviceTokens` are refused unless the stamp IS the personal devices
   // addon: only the owner of a phone's registration may issue or end its device credential.
   'live-view-link',
+  // `raise` / `cancel` are keyed by the calling addon (its occurrence keys, its limits): the
+  // stamp IS the sender, and a call without one is answered `caller-required`.
+  'notification-send',
 ]
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */

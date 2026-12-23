@@ -220,6 +220,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'notificationOutput',
     'notificationOwnHistory',
     'notificationRules',
+    'notificationSend',
     'notifications',
     'notifier',
     'schedulers',
