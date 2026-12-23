@@ -572,6 +572,19 @@ carries the read cap must never reach a write.
   needs a sign-in, or whose account call failed this time, and keeps its Google-given name on its
   `calendars` record so a restart does not lose it; a calendar deleted from an answering account is
   still omitted. A Home Assistant calendar whose broker is down is still dropped, not listed.
+- **Moving an event to another calendar** is `calendars-edit.moveEvent` (same feature, `calendars-move.ts`,
+  [D1228](../decisions/adr-1228-moving-a-calendar-event-copies-before-it-deletes-and-asks-about-losses-before-writing.md)).
+  Every refusal comes before anything is written: `invalid` (same calendar, reversed times), the resolve
+  refusals of a delete in the source and a create in the target, `unsupported` (the source has no
+  `getEvent`), `recurring` (an occurrence of a series; `CalendarEvent.seriesId` names the series, and one
+  occurrence alone never moves), `series-not-movable`, `would-lose` (`losses` names what a copy cannot keep:
+  guests, reminders, attachments, a video link; the caller asks, then repeats with `accept`). Two calendars of
+  ONE source that has a `moveEvent` of its own use it (Google `events.move`: same account, both calendars
+  imported and writable, only `default` events, the organizer becomes the target calendar, guests not told),
+  then apply the field changes (`changesNotSaved` when they fail). Anything else is a copy: `createEvent` in the
+  target, and only after a clean answer `deleteEvent` in the source (`leftInSource` when that did not
+  work; the event is in both). A write that timed out or threw has an unknown outcome and is answered with
+  `outcomeUnknown: true`; the aggregator never goes on to a call that could duplicate or delete after it.
 - **An imported calendar's event ids never move.** Every row carries a `uid`, minted when the row
   is imported or created; a row stored before the field existed is given one once, the first
   time the calendar is loaded, and written back. The event id is `<instance>:<uid>`.

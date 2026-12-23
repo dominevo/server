@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A personal device's Where row now shows to the owner and to an administrator only; the hero reads carry the signed-in person, and a call with no person draws the card without the row
 - An operator can choose a device's main value and its main and other controls; every tile, design, hero, widget and watch follows (hub side)
 - The notification-own-history cap gains getOwnTrackTexts (a person's own notification title and body for tracks of one camera, for the viewer timeline); a group post's member outcome carries the reference its push named
+- calendars-edit.moveEvent moves an event to another calendar (copy then delete, or the source's own move), calendar-source gains getEvent and moveEvent, and an occurrence carries seriesId
 
 ### Fixed
 
