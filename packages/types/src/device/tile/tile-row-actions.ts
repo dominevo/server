@@ -139,7 +139,8 @@ function toggleControl(input: TileRowInput, id: string): readonly TileRowPartDra
  */
 function oscillationParts(input: TileRowInput): readonly TileRowPartDraft[] {
   const axes = oscillationAxesOf(input.model).filter((a) => a.oscillating !== null)
-  if (oscillationAxesOf(input.model).length === 0) return toggleControl(input, 'fan.oscillating')
+  // No axis reports its switch (or the fan has none): the single flag is the only toggle there is.
+  if (axes.length === 0) return toggleControl(input, 'fan.oscillating')
   return axes.map((axis): TileRowPartDraft => {
     const control = oscillationControlId(axis.axis)
     const action = (operand: 'on' | 'off'): RowAction => ({

@@ -39,7 +39,7 @@ function fanSlices(axes: object | undefined, oscillating: boolean | null = true)
 
 function surfaces(
   axes: object | undefined,
-  opts: { canActuate?: boolean; oscillating?: boolean | null } = {},
+  opts: { canActuate?: boolean; oscillating?: boolean | null; online?: boolean } = {},
 ) {
   const model = buildFixture({
     label: 'fan',
@@ -49,6 +49,7 @@ function surfaces(
     features: [],
     slices: fanSlices(axes, opts.oscillating),
     ...(opts.canActuate === undefined ? {} : { canActuate: opts.canActuate }),
+    ...(opts.online === undefined ? {} : { online: opts.online }),
   })
   const draft = projectDeviceTile(model, ctx)
   const tile = resolveDeviceTile(draft, lookup)
@@ -210,6 +211,7 @@ describe('the design of a fan with oscillation', () => {
         .map((n) => n.kind === 'column' && n.showIf),
     ).toEqual([
       'tile.oscillation.horizontal.sweeping',
+      'tile.oscillation.horizontal.fixed',
       'tile.oscillation.vertical.sweeping',
       'tile.oscillation.vertical.fixed',
     ])
@@ -232,7 +234,7 @@ describe('the design of a fan with oscillation', () => {
   })
   it('nothing is dropped from L by the node budget', () => {
     const { result } = surfaces({ horizontal, vertical })
-    expect(binds(result, 'l').filter((b) => b.includes('osc.'))).toHaveLength(9)
+    expect(binds(result, 'l').filter((b) => b.includes('osc.'))).toHaveLength(10)
   })
   it('an axis the device lacks leaves its nodes out, never hidden', () => {
     const { result } = surfaces({ horizontal })
@@ -276,6 +278,46 @@ describe('the design of a fan with oscillation', () => {
     }).result
     expect(JSON.stringify(b.design)).toBe(JSON.stringify(a.design))
     expect(JSON.stringify(b.controls)).toBe(JSON.stringify(a.controls))
+  })
+  it('a reading going null or back never moves the design, commands or controls (a real fan reports the fixed angle while sweeping, off the grid)', () => {
+    const none = { oscillating: null, angle: null, sweepFrom: null, sweepTo: null }
+    const full = { oscillating: true, angle: 12, sweepFrom: -45, sweepTo: 45 }
+    const states = [
+      full,
+      { ...full, oscillating: false },
+      { ...full, angle: null },
+      { ...full, sweepFrom: null, sweepTo: null },
+      { oscillating: null, angle: 12, sweepFrom: -45, sweepTo: 45 },
+      { ...none, oscillating: false, angle: 0 },
+      { ...none, oscillating: true },
+    ]
+    const designs = states.map(
+      (st) => surfaces({ horizontal: { ...LIMITS, ...st }, vertical }).result,
+    )
+    const [first, ...rest] = designs
+    for (const r of rest) {
+      expect(JSON.stringify(r.design)).toBe(JSON.stringify(first?.design))
+      expect(JSON.stringify(r.controls)).toBe(JSON.stringify(first?.controls))
+      expect(JSON.stringify(r.commands)).toBe(JSON.stringify(first?.commands))
+    }
+  })
+  it('an angle off the grid steps to the next grid point either way', () => {
+    const { detail } = surfaces({
+      horizontal: { ...horizontal, oscillating: false, angle: 12, sweepFrom: null, sweepTo: null },
+    })
+    expect(detail.oscillation?.[0]?.fixed).toMatchObject({ value: '+12°' })
+    expect(detail.tile.oscillation?.horizontal).toMatchObject({ angle: '+12°', fixed: true })
+  })
+  it('an offline fan draws no oscillation node, as every other kind drops its extras', () => {
+    const { result } = surfaces({ horizontal, vertical }, { online: false })
+    expect(JSON.stringify(result.design)).not.toContain('oscillation')
+    expect(Object.keys(result.controls).some((k) => k.includes('osc'))).toBe(false)
+  })
+  it('a fan whose axes all report no switch keeps the single toggle in its row', () => {
+    const none = { ...LIMITS, oscillating: null, angle: null, sweepFrom: null, sweepTo: null }
+    const { draft } = surfaces({ horizontal: { ...none, angle: 0 } })
+    const unit = draft.rowActions?.find((u) => u.id === 'oscillation')
+    expect(unit?.parts[0]).toMatchObject({ turnOn: { command: { control: 'fan.oscillating' } } })
   })
   it('the fan spec names the oscillation extra after the speed', () => {
     expect(levelSpecOf('fan', 'fan')?.extras).toEqual(['speed', 'oscillation'])

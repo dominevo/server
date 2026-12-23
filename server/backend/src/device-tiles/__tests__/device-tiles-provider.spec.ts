@@ -140,6 +140,8 @@ type TileCallResolution = Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
 interface Opts {
   readonly subject?: { isAdmin: boolean; scopes: UserScope[] } | null
   readonly lockState?: string
+  /** The SWITCH detail carries a fan's oscillation axis and its single flag (planning#1407). */
+  readonly oscillation?: boolean
   /** What the fan provider answers to `setOscillationAxis` (planning#1407). */
   readonly axisAnswer?: unknown
   readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
@@ -177,6 +179,26 @@ const CHOICE_OPTIONS: TileChoiceOptions = {
     { id: 'setSpeed', kind: 'stepper', label: TEXT('Speed'), slots: ['secondary'] },
   ],
   automatic: { value: null, primaryControl: null, secondaryControls: [] },
+}
+
+const OSCILLATION_AXIS = {
+  axis: 'horizontal' as const,
+  label: { key: 'k', params: {}, text: 'Horizontal' },
+  icon: 'move-horizontal' as const,
+  oscillating: true,
+  sweepFrom: -45,
+  sweepTo: 45,
+  angle: null,
+  min: -75,
+  max: 75,
+  step: 5,
+  minSpan: 30,
+  spanOptions: [60, 90],
+  toggle: null,
+  spans: null,
+  from: null,
+  to: null,
+  fixed: null,
 }
 
 function world(opts: Opts = {}) {
@@ -592,7 +614,11 @@ function world(opts: Opts = {}) {
         ...(deviceId === LOCK
           ? { kind: 'light', role: 'light', icon: state.locked ? 'lock' : 'lock-open' }
           : {}),
-        ...(rich ? { kind: 'control', role: 'number' } : {}),
+        ...(rich
+          ? opts.oscillation === true
+            ? { kind: 'fan', role: 'fan' }
+            : { kind: 'control', role: 'number' }
+          : {}),
         ...(state.deviceName !== null ? { name: state.deviceName } : {}),
         stateText: word(state.locked ? 'Locked' : 'Unlocked'),
         ...(canActuate !== false
@@ -642,6 +668,25 @@ function world(opts: Opts = {}) {
             },
           ]
         : []
+      if (opts.oscillation === true && rich) {
+        const [first, ...others] = rows
+        const flag = {
+          kind: 'toggle' as const,
+          id: 'fan.oscillating',
+          label: word('Osc'),
+          on: true,
+        }
+        return {
+          tile: { ...tile, oscillation: { on: true } },
+          facts: [],
+          badges: [],
+          rows:
+            first === undefined
+              ? rows
+              : [{ ...first, controls: [...first.controls, flag] }, ...others],
+          oscillation: [OSCILLATION_AXIS],
+        }
+      }
       return { tile, facts: [], badges: [], rows }
     },
     getTileChoiceOptions: async ({ deviceId, choiceFrom }) => ({
@@ -1408,6 +1453,52 @@ describe('runControl — a detail control', () => {
       status: 'ok',
     })
     expect([...hidden.ran, ...viewOnly.ran]).toEqual([])
+  })
+})
+
+describe('a caller who may not run the oscillation (planning#1407)', () => {
+  const primaryOnly = {
+    isAdmin: false,
+    scopes: [
+      ...VIEW_ONLY,
+      {
+        type: 'capability' as const,
+        target: 'switch',
+        access: ['view' as const, 'create' as const],
+      },
+    ],
+  }
+  const hasFlag = (d: { rows: readonly { controls: readonly { id?: string }[] }[] }) =>
+    d.rows.some((r) => r.controls.some((c) => c.id === 'fan.oscillating'))
+
+  it('an admin keeps the axes and the flag in the detail', async () => {
+    const { provider } = world({ oscillation: true, subject: { isAdmin: true, scopes: [] } })
+    const r = await provider.getDetail({ deviceId: SWITCH, caller: CALLER })
+    if (r.unchanged || r.detail === null) throw new Error('expected a detail')
+    expect(r.detail.oscillation).toHaveLength(1)
+    expect(hasFlag(r.detail)).toBe(true)
+  })
+  it('getDetail drops the axes, the per-axis mirror and the flag', async () => {
+    const { provider } = world({ oscillation: true, subject: primaryOnly })
+    const r = await provider.getDetail({ deviceId: SWITCH, caller: CALLER })
+    if (r.unchanged || r.detail === null) throw new Error('expected a detail')
+    expect(r.detail.tile.primary).not.toBeNull()
+    expect(r.detail.oscillation).toBeUndefined()
+    expect(r.detail.tile.oscillation).toBeUndefined()
+    expect(hasFlag(r.detail)).toBe(false)
+  })
+  it('getDeviceDesigns draws no oscillation control for such a caller, and does for an admin', async () => {
+    const denied = world({ oscillation: true, subject: primaryOnly })
+    const d = await denied.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
+    const [entry] = d.designs
+    if (entry === undefined || entry.unchanged) throw new Error('expected a design')
+    expect(JSON.stringify(entry.controls)).not.toContain('oscillation')
+    expect(JSON.stringify(entry.design)).not.toContain('oscillation')
+    const allowed = world({ oscillation: true, subject: { isAdmin: true, scopes: [] } })
+    const a = await allowed.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
+    const [full] = a.designs
+    if (full === undefined || full.unchanged) throw new Error('expected a design')
+    expect(JSON.stringify(full.controls)).toContain('oscillation')
   })
 })
 

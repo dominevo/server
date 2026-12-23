@@ -530,6 +530,8 @@ class Builder {
    * apply is refused `stale` by the hub, with no effect.
    */
   private oscillation(level: WidgetSizeClass): WidgetNode | null {
+    // An offline device has no secondaries and no axes, so its extras are gone: no node either way.
+    if (this.tile.state === 'offline') return null
     const axes = this.input.detail.oscillation ?? []
     const size = level === 'l' ? 'm' : 's'
     if (axes.length === 0) {
@@ -550,7 +552,7 @@ class Builder {
       }
       return { kind: 'controls', bind: 'controls.extra.oscillation', size }
     }
-    const toggles = axes.filter((a) => a.toggle !== null)
+    const toggles = axes
     if (level !== 'l') {
       if (toggles.length === 0) return null
       this.controls['extra.oscillation'] = {
@@ -587,20 +589,18 @@ class Builder {
       literal(a.label.text, { size: 's', lines: 1, shrink: true, ...keep }),
       { kind: 'spacer', ...keep },
     ]
-    if (a.toggle !== null) {
-      this.controls[`${key}.toggle`] = {
-        kind: 'buttons',
-        buttons: [
-          {
-            id: oscillationControlId(a.axis),
-            icon: a.icon,
-            command: this.toggleCommand(oscillationControlId(a.axis)),
-            selectedBind: `${bind}.on`,
-          },
-        ],
-      }
-      head.push({ kind: 'controls', bind: `controls.${key}.toggle`, size: 'm', ...keep })
+    this.controls[`${key}.toggle`] = {
+      kind: 'buttons',
+      buttons: [
+        {
+          id: oscillationControlId(a.axis),
+          icon: a.icon,
+          command: this.toggleCommand(oscillationControlId(a.axis)),
+          selectedBind: `${bind}.on`,
+        },
+      ],
     }
+    head.push({ kind: 'controls', bind: `controls.${key}.toggle`, size: 'm', ...keep })
     const children: WidgetNode[] = [{ kind: 'row', space: 's', align: 'center', children: head }]
     const stepRow = (
       part: 'from' | 'to' | 'angle',
@@ -643,7 +643,7 @@ class Builder {
         ],
       }
     }
-    if (limitsKnown && a.sweepFrom !== null && a.sweepTo !== null) {
+    if (limitsKnown) {
       this.controls[`${key}.spans`] = {
         kind: 'chips',
         chips: a.spanOptions.map((span) => ({
@@ -670,7 +670,7 @@ class Builder {
         ],
       })
     }
-    if (limitsKnown && a.angle !== null) {
+    if (limitsKnown) {
       children.push({
         kind: 'column',
         space: 'xs',
