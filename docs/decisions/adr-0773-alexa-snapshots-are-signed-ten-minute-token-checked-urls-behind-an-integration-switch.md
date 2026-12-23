@@ -53,7 +53,8 @@ default, not a per-camera opt-in.
   refused at once with `NO_SUCH_ENDPOINT`, before any snapshot read: Alexa
   keeps endpoints it was told about once, and a read for one of them waited
   out the 5 s bound and then called the device `ENDPOINT_UNREACHABLE`. The
-  test is one registry read of the device's type, never what was last pushed:
+  test is one registry read of the device's type, given 1 s to answer (no
+  answer in time goes ahead with the snapshot), never what was last pushed:
   a Discover answer teaches Alexa shapes too and records nothing, so a record
   cannot say what Alexa holds, and a camera is never refused on it. "Not a
   camera" is a read that ANSWERED with a declared type other than `camera` and
@@ -70,8 +71,12 @@ default, not a per-camera opt-in.
   delay (90 s) apart (D49). The id stays in the record until every account
   accepted the DeleteReport: no push, to all accounts or to one, drops it, and
   an empty build forgets no id at all. An account that accepted is not sent
-  the delete again; the others are retried on later passes, three rounds per
-  boot. Where an older push already overwrote the record, the refused snapshot
+  the delete again; the others are retried on later passes, three automatic
+  rounds at least 15 minutes apart. An account that keeps refusing keeps the
+  camera entry in Alexa, and the hub keeps the id in its record, so removing
+  the device still addresses it. Re-sync, and that account's pushes resuming,
+  give the rounds back and try at once; Re-sync counts a refusal among its
+  failures. Where an older push already overwrote the record, the refused snapshot
   ask starts the same confirmed delete. Accessory ids are never deleted this
   way.
 

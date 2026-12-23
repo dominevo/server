@@ -141,9 +141,14 @@ const RECONCILE_ALL_CONCURRENCY = 4
  */
 export const SHRINK_CONFIRM_DELAY_MS = 90_000
 
-/** Rounds of camera-endpoint deletes one boot spends on a device whose
- *  accounts do not all accept (`confirmAndDeleteCamera`). */
+/** Automatic rounds of camera-endpoint deletes spent on a device whose
+ *  accounts do not all accept (`confirmAndDeleteCamera`). A Re-sync and an
+ *  account whose pushes resume give the rounds back. */
 const CAMERA_DELETE_ROUNDS = 3
+
+/** The least time between two automatic rounds: three quick reconciles would
+ *  spend them all inside one outage of the account. */
+export const CAMERA_DELETE_ROUND_SPACING_MS = 15 * 60_000
 
 interface CameraRetireState {
   /** When a read first said the device is not a camera. */
@@ -151,7 +156,19 @@ interface CameraRetireState {
   /** Accounts that accepted the DeleteReport. */
   readonly accepted: readonly string[]
   readonly rounds: number
+  /** When the last round ran; 0 before the first and after a reset. */
+  readonly lastRoundAt: number
 }
+
+/** What one pass did about a camera endpoint that must go. */
+interface CameraDeleteOutcome {
+  /** Every account accepted the delete: the id may be forgotten. */
+  readonly delivered: boolean
+  /** Accounts that refused the delete in a round run by THIS pass. */
+  readonly refusedBy: readonly string[]
+}
+
+const NOTHING_DELIVERED: CameraDeleteOutcome = { delivered: false, refusedBy: [] }
 
 export class SyncEngine {
   /**
@@ -213,8 +230,13 @@ export class SyncEngine {
       // The record is kept: an empty build is what an unreadable registry
       // looks like, and ids forgotten here are endpoints Alexa still holds
       // that no later unexpose can delete.
-      await this.retireStaleCamera(deviceId, [])
-      return { deviceCount: 0, endpointCount: 0, accountCount: accounts.length, failures: [] }
+      const refused = await this.retireStaleCamera(deviceId, [])
+      return {
+        deviceCount: 0,
+        endpointCount: 0,
+        accountCount: accounts.length,
+        failures: refused,
+      }
     }
     const endpointIds = endpoints.map((e) => e.endpointId)
     // Endpoints this device published before and no longer builds — a
@@ -250,7 +272,7 @@ export class SyncEngine {
       this.withOwedCameraId(deviceId, endpointIds),
       endpointsSignature(endpoints),
     )
-    await this.retireStaleCamera(deviceId, endpointIds)
+    failures.push(...(await this.retireStaleCamera(deviceId, endpointIds)))
     return {
       deviceCount: 1, // guaranteed non-empty here (empty handled above)
       endpointCount: endpoints.length,
@@ -284,6 +306,8 @@ export class SyncEngine {
     if (!this.deps.hasProactiveCredentials()) {
       return { deviceCount: 0, endpointCount: 0, accountCount: 0, failures: [] }
     }
+    // This account's pushes are (back) on: what it still owes is tried now.
+    this.resetCameraDeleteRounds()
     let deviceCount = 0
     let endpointCount = 0
     const failures: string[] = []
@@ -302,6 +326,14 @@ export class SyncEngine {
           endpoints.map((e) => e.endpointId),
         ),
         endpointsSignature(endpoints),
+      )
+      // Also what notices a camera id recorded AGAIN: a finished delete's
+      // memory must not let a later loss of it be forgotten without a delete.
+      failures.push(
+        ...(await this.retireStaleCamera(
+          deviceId,
+          endpoints.map((e) => e.endpointId),
+        )),
       )
       deviceCount += 1
       endpointCount += endpoints.length
@@ -410,6 +442,7 @@ export class SyncEngine {
    * (D49 / D767).
    */
   async resync(): Promise<ResyncResult> {
+    this.resetCameraDeleteRounds()
     const push = await this.pushAllExposed()
     const exposed = new Set(this.deps.listExposed().map((e) => e.deviceId))
     const unexposed = Object.entries(this.deps.getExportedEndpoints())
@@ -623,39 +656,49 @@ export class SyncEngine {
    * the type is read now and must have been read the same way at least one
    * confirmation delay ago. The first read only notes the time and schedules
    * `rerun`. Each account is sent the delete until it accepts, the ones that
-   * accepted never again, for `CAMERA_DELETE_ROUNDS` rounds per boot.
-   * Resolves `true` once every account accepted.
+   * accepted never again, for `CAMERA_DELETE_ROUNDS` automatic rounds at least
+   * `CAMERA_DELETE_ROUND_SPACING_MS` apart.
    */
-  private async confirmAndDeleteCamera(deviceId: number, rerun: () => void): Promise<boolean> {
-    if (this.cameraRetiring.has(deviceId)) return false
+  private async confirmAndDeleteCamera(
+    deviceId: number,
+    rerun: () => void,
+  ): Promise<CameraDeleteOutcome> {
+    if (this.cameraRetiring.has(deviceId)) return NOTHING_DELIVERED
     this.cameraRetiring.add(deviceId)
     try {
       if (!(await this.deps.deviceIsNotACamera(deviceId))) {
         this.cameraRetires.delete(deviceId)
-        return false
+        return NOTHING_DELIVERED
       }
       const delay = this.deps.shrinkConfirmDelayMs ?? SHRINK_CONFIRM_DELAY_MS
       const state = this.cameraRetires.get(deviceId)
+      const now = Date.now()
       if (state === undefined) {
-        this.cameraRetires.set(deviceId, { since: Date.now(), accepted: [], rounds: 0 })
+        this.cameraRetires.set(deviceId, { since: now, accepted: [], rounds: 0, lastRoundAt: 0 })
         this.deps.logger.info(
           'alexa sync: a read says the device is not a camera — its camera endpoint is deleted once a second read agrees',
           { tags: { deviceId }, meta: { confirmInMs: delay } },
         )
         this.scheduleCameraConfirm(deviceId, delay, rerun)
-        return false
+        return NOTHING_DELIVERED
       }
       const accounts = this.deps.listLinkedAccounts().map((a) => a.userId)
       const owed = accounts.filter((userId) => !state.accepted.includes(userId))
-      if (owed.length === 0) return true
-      if (Date.now() - state.since < delay || state.rounds >= CAMERA_DELETE_ROUNDS) return false
+      if (owed.length === 0) return { delivered: true, refusedBy: [] }
+      if (
+        now - state.since < delay ||
+        state.rounds >= CAMERA_DELETE_ROUNDS ||
+        now - state.lastRoundAt < CAMERA_DELETE_ROUND_SPACING_MS
+      ) {
+        return NOTHING_DELIVERED
+      }
       const cameraId = String(deviceId)
       const accepted = [...state.accepted]
       for (const userId of owed) {
         if (await this.deps.postDelete(userId, [cameraId])) accepted.push(userId)
       }
       const rounds = state.rounds + 1
-      this.cameraRetires.set(deviceId, { since: state.since, accepted, rounds })
+      this.cameraRetires.set(deviceId, { since: state.since, accepted, rounds, lastRoundAt: now })
       const refusedBy = accounts.filter((userId) => !accepted.includes(userId))
       this.deps.logger.info(
         'alexa sync: the device is not a camera — its camera endpoint was sent a DeleteReport',
@@ -665,13 +708,21 @@ export class SyncEngine {
             endpointId: cameraId,
             refusedBy,
             round: rounds,
-            lastRound: rounds >= CAMERA_DELETE_ROUNDS,
+            lastAutomaticRound: rounds >= CAMERA_DELETE_ROUNDS,
           },
         },
       )
-      return refusedBy.length === 0
+      return { delivered: refusedBy.length === 0, refusedBy }
     } finally {
       this.cameraRetiring.delete(deviceId)
+    }
+  }
+
+  /** Give every pending camera-endpoint delete its rounds back, the next one
+   *  due at once: the operator asked (Re-sync), or an account's pushes resumed. */
+  private resetCameraDeleteRounds(): void {
+    for (const [deviceId, state] of this.cameraRetires) {
+      this.cameraRetires.set(deviceId, { ...state, rounds: 0, lastRoundAt: 0 })
     }
   }
 
@@ -689,17 +740,21 @@ export class SyncEngine {
    * The record lists the device's camera endpoint and this build does not.
    * Delete it when `confirmAndDeleteCamera` says the device is decided not to
    * be a camera, and forget the id only once every account took the delete.
+   * Returns the `${userId}:${deviceId}:delete` refusals of this pass.
    * Nothing else an empty or shrunk build leaves out is touched: that can be a
    * failed read.
    */
-  private async retireStaleCamera(deviceId: number, builtIds: readonly string[]): Promise<void> {
+  private async retireStaleCamera(
+    deviceId: number,
+    builtIds: readonly string[],
+  ): Promise<readonly string[]> {
     const cameraId = String(deviceId)
     if (builtIds.includes(cameraId)) {
       this.cameraRetires.delete(deviceId)
-      return
+      return []
     }
-    if (!(this.deps.getExportedEndpoints()[deviceId] ?? []).includes(cameraId)) return
-    const delivered = await this.confirmAndDeleteCamera(deviceId, () => {
+    if (!(this.deps.getExportedEndpoints()[deviceId] ?? []).includes(cameraId)) return []
+    const outcome = await this.confirmAndDeleteCamera(deviceId, () => {
       void this.reconcileDevice(deviceId).catch((err: unknown) => {
         this.deps.logger.warn('alexa sync: camera endpoint confirmation failed', {
           tags: { deviceId },
@@ -707,7 +762,8 @@ export class SyncEngine {
         })
       })
     })
-    if (!delivered) return
+    const failures = outcome.refusedBy.map((userId) => `${userId}:${deviceId}:delete`)
+    if (!outcome.delivered) return failures
     const remaining = (this.deps.getExportedEndpoints()[deviceId] ?? []).filter(
       (id) => id !== cameraId,
     )
@@ -719,6 +775,7 @@ export class SyncEngine {
         ? null
         : signatureWithout(signature, cameraId),
     )
+    return failures
   }
 
   /**

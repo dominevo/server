@@ -25,6 +25,10 @@ import type { DirectiveHeader } from './types.js'
 /** Leaves the rest of Amazon's 8 s for the re-encode and the Lambda hop. */
 export const SNAPSHOT_READ_TIMEOUT_MS = 5_000
 
+/** How long the device type read may hold a snapshot ask before it is taken
+ *  as "unknown" and the ask goes ahead. */
+export const SNAPSHOT_TYPE_READ_TIMEOUT_MS = 1_000
+
 const SnapshotImageSchema = z.object({
   base64: z.string().min(1),
   contentType: z.string(),
@@ -80,6 +84,32 @@ async function readFrame(ctx: AddonContext, deviceId: number): Promise<Buffer | 
   }
 }
 
+/** The type read, bounded: a registry that does not answer in time is
+ *  "unknown", and unknown never refuses. */
+async function isNotACameraWithin(
+  deps: SnapshotProviderContext,
+  deviceId: number,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), SNAPSHOT_TYPE_READ_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([deps.deviceIsNotACamera(deviceId), timeout])
+  } catch (err: unknown) {
+    deps.logger.warn(
+      'alexa snapshot: the device type read failed — going ahead with the snapshot',
+      {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      },
+    )
+    return false
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export async function handleGetSnapshot(
   header: DirectiveHeader,
   endpoint: { readonly endpointId: string } | undefined,
@@ -103,7 +133,7 @@ export async function handleGetSnapshot(
   // unreachable, which it is not. The test is the device's type and nothing
   // we recorded: a Discover answer teaches Alexa shapes without a record, so a
   // record can never refuse a camera.
-  if (await deps.deviceIsNotACamera(deviceId)) {
+  if (await isNotACameraWithin(deps, deviceId)) {
     deps.logger.info(
       'alexa snapshot: refused (NO_SUCH_ENDPOINT) — the device is not a camera; Alexa holds a stale camera endpoint for it',
       { tags: { deviceId }, meta: { endpointId: endpoint.endpointId } },

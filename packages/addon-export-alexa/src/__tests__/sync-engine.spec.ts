@@ -1,5 +1,10 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { SHRINK_CONFIRM_DELAY_MS, SyncEngine, type SyncEngineDeps } from '../sync-engine.js'
+import {
+  CAMERA_DELETE_ROUND_SPACING_MS,
+  SHRINK_CONFIRM_DELAY_MS,
+  SyncEngine,
+  type SyncEngineDeps,
+} from '../sync-engine.js'
 import type { AlexaEndpoint } from '../endpoints/types.js'
 
 function ep(id: string): AlexaEndpoint {
@@ -500,15 +505,114 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
     expect(h.exported[7]).toEqual(['7__dev', '7'])
   })
 
-  it('an account that refuses is retried alone, three rounds at most, and the id stays tracked', async () => {
+  it('an account that refuses is retried alone, in spaced rounds, three at most, and the id stays tracked', async () => {
     const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
     await h.deps.setExportedEndpoints({ 7: ['7'] })
     await engine.pushDevice(7)
     await vi.advanceTimersByTimeAsync(WAIT)
     for (let i = 0; i < 10; i += 1) await engine.reconcileDevice(7)
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(1)
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+      await engine.reconcileDevice(7)
+    }
     expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
     expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
     expect(h.exported[7]).toEqual(['7__dev', '7'])
+  })
+
+  it('Re-sync retries a refusing account at once, past the spent rounds, and counts the refusal', async () => {
+    const failDeleteFor = new Set(['b'])
+    const { h, engine } = nonCamera({ failDeleteFor })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+      await engine.reconcileDevice(7)
+    }
+    const before = h.delCalls.filter((c) => c.userId === 'b').length
+    expect((await engine.resync()).failedCount).toBe(1)
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(before + 1)
+
+    failDeleteFor.clear()
+    expect((await engine.resync()).failedCount).toBe(0)
+    expect(h.exported[7]).toEqual(['7__dev'])
+  })
+
+  it('a push names the account that refused the camera-id delete', async () => {
+    const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+    expect((await engine.pushDevice(7)).failures).toEqual(['b:7:delete'])
+  })
+
+  it('an account whose pushes resume is retried at once', async () => {
+    const failDeleteFor = new Set(['b'])
+    const { h, engine } = nonCamera({ failDeleteFor })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    failDeleteFor.clear()
+    await engine.pushAllToAccount('b')
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(2)
+    expect(h.exported[7]).toEqual(['7__dev'])
+  })
+
+  it('a camera read between two non-camera reads starts the confirmation over', async () => {
+    const { h, engine, notCameras } = nonCamera()
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    notCameras.clear()
+    await engine.reconcileDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    notCameras.add(7)
+    await engine.reconcileDevice(7)
+    expect(h.delCalls).toEqual([])
+  })
+
+  it('a build that contains the camera id cancels the pending delete', async () => {
+    const endpoints: Record<number, AlexaEndpoint[]> = { 7: [generic('7__dev')] }
+    const { h, engine } = nonCamera({ endpoints })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    endpoints[7] = [ep('7')]
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    endpoints[7] = [generic('7__dev')]
+    // A first read again: the note of the earlier one went with the build.
+    await engine.pushDevice(7)
+    expect(h.delCalls).toEqual([])
+  })
+
+  it('dispose cancels a pending confirmation of the delete', async () => {
+    const { h, engine } = nonCamera()
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    engine.dispose()
+    await vi.advanceTimersByTimeAsync(WAIT * 2)
+    expect(h.delCalls).toEqual([])
+  })
+
+  it('an id recorded again as a camera, then lost again, is deleted again and never just forgotten', async () => {
+    const endpoints: Record<number, AlexaEndpoint[]> = { 7: [generic('7__dev')] }
+    const { h, engine } = nonCamera({ endpoints })
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    expect(h.delCalls).toHaveLength(2)
+
+    endpoints[7] = [ep('7')]
+    await engine.pushAllToAccount('a')
+    endpoints[7] = [generic('7__dev')]
+    await engine.pushDevice(7)
+    expect(h.exported[7]).toEqual(['7__dev', '7'])
+    expect(h.delCalls).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    expect(h.delCalls).toHaveLength(4)
+    expect(h.exported[7]).toEqual(['7__dev'])
   })
 
   it('a push to one account keeps a bare id whose delete is still owed', async () => {
@@ -581,6 +685,11 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
       await engine.retireAskedCamera(7)
       await vi.advanceTimersByTimeAsync(WAIT)
       for (let i = 0; i < 10; i += 1) await engine.retireAskedCamera(7)
+      expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(1)
+      for (let i = 0; i < 6; i += 1) {
+        await vi.advanceTimersByTimeAsync(CAMERA_DELETE_ROUND_SPACING_MS)
+        await engine.retireAskedCamera(7)
+      }
       expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
       expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
     })

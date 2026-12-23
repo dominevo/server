@@ -8,8 +8,8 @@
  */
 import type { AddonContext, AddonHttpReply, AddonHttpRequest } from '@dominevo/types'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
-import { handleGetSnapshot } from '../handlers/snapshot-provider.js'
+import { describe, expect, it, vi } from 'vitest'
+import { handleGetSnapshot, SNAPSHOT_TYPE_READ_TIMEOUT_MS } from '../handlers/snapshot-provider.js'
 import {
   MIN_SHORT_SIDE_PX,
   TARGET_SHORT_SIDE_PX,
@@ -243,6 +243,24 @@ describe('GetSnapshot → Snapshot event', () => {
     expect(res.event.payload.type).toBe('NO_SUCH_ENDPOINT')
     expect(reads).toBe(0)
     expect(asked).toEqual([101])
+  })
+
+  it('a type read that does not answer within its bound never holds the snapshot', async () => {
+    vi.useFakeTimers()
+    try {
+      const { d } = deps()
+      const pending = handleGetSnapshot(
+        HEADER,
+        { endpointId: '101' },
+        { ...d, deviceIsNotACamera: () => new Promise<boolean>(() => {}) },
+        CALLER,
+      )
+      await vi.advanceTimersByTimeAsync(SNAPSHOT_TYPE_READ_TIMEOUT_MS)
+      const res = (await pending) as { event: { header: { name: string } } }
+      expect(res.event.header.name).toBe('Snapshot')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // What was last PUSHED is not what Alexa knows: a Discover answer teaches it
