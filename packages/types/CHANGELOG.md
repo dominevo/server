@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A rule kind spec says whether it delivers another rule's pictures, and ruleKindHasPictures tells which kinds a picture can be redrawn for.
 - A notification can carry its own content (rows, texts, lists) that the phone shows when the notification is expanded
 - The hub can deliver a notification's own content (rows, texts, lists) once an app sends one; the phone shows it when the notification is expanded
+- A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport.
 
 ### Fixed
 

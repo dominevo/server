@@ -1,0 +1,179 @@
+import { z } from 'zod'
+import { ArtifactIdSchema } from '../artifacts/artifact.js'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+
+/**
+ * `notification-send` — the door an installed addon raises its own notification through
+ * (planning#1504): a message for named people, with its own text, that rides the notification
+ * centre's outbox (retry, snooze, mute, history) without a rule or a device behind it.
+ *
+ * WHO raises is the transport's `callerAddonId` stamp, never a field of the input (the cap is in
+ * `CALLER_STAMPED_CAPABILITIES` and `ADDON_KEYED_CAPS`). A call without a stamp is answered
+ * `refused: caller-required` for every recipient. Every field that has a fallback is `.optional()`,
+ * never `.default()`: a default does not run on the addon path.
+ *
+ * Provider: `pipeline-analytics` (it owns the outbox).
+ */
+
+/** One person or one target the notification is for. */
+export const NotificationSendRecipientSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('target'),
+    targetId: z.string().min(1),
+    /** Narrow a group target to these users; the centre freezes the member ids on the row. */
+    audience: z
+      .object({
+        onlyUserIds: z.array(z.string().min(1)).min(1).max(100),
+        includeUnowned: z.boolean().optional(),
+      })
+      .optional(),
+  }),
+  /** That user's own enabled targets. */
+  z.object({ kind: z.literal('user'), userId: z.string().min(1) }),
+])
+export type NotificationSendRecipient = z.infer<typeof NotificationSendRecipientSchema>
+
+export const NotificationSendTranslationSchema = z.object({
+  title: z.string().min(1).max(200),
+  body: z.string().max(4000),
+})
+
+/** Where a tap on the notification lands: an app screen, or a web address. */
+export const NotificationSendOpenSchema = z.union([
+  z.object({ app: z.string().min(1), target: z.string().min(1) }),
+  z.object({ url: z.string().min(1) }),
+])
+
+export const NotificationSendMediaTypeSchema = z.enum(['image', 'gif', 'video', 'audio'])
+
+export const NotificationSendMediaSchema = z.object({
+  artifactId: ArtifactIdSchema,
+  mediaType: NotificationSendMediaTypeSchema,
+})
+
+/** `alarm` is not offered: it bypasses snooze. */
+export const NotificationSendCategorySchema = z.enum(['home', 'media', 'system'])
+
+export const NotificationRaiseInputSchema = z.object({
+  /** The caller's own key for this occurrence: raising it again answers `duplicate`. */
+  occurrenceKey: z.string().min(1).max(200),
+  recipients: z.array(NotificationSendRecipientSchema).min(1).max(20),
+  /** Stored literally: a `{{placeholder}}` is never evaluated. */
+  title: z.string().min(1).max(200),
+  body: z.string().max(4000),
+  /** Per locale; the centre picks the hub language, else `title` / `body`. */
+  translations: z.record(z.string().min(2).max(35), NotificationSendTranslationSchema).optional(),
+  category: NotificationSendCategorySchema.optional(),
+  open: NotificationSendOpenSchema.optional(),
+  media: z.array(NotificationSendMediaSchema).max(4).optional(),
+  /** 1..5, absent = 3. */
+  priority: z.number().int().min(1).max(5).optional(),
+  /** Epoch ms, at most 24 h ahead: hold the notification until then. */
+  notBefore: z.number().int().optional(),
+  /** Epoch ms: a notification that would leave later is not sent. Absent = due time + 24 h. */
+  notAfter: z.number().int().optional(),
+})
+export type NotificationRaiseInput = z.infer<typeof NotificationRaiseInputSchema>
+
+export const NotificationRaiseRefusedReasonSchema = z.enum([
+  'caller-required',
+  'unknown-target',
+  'target-disabled',
+  'no-target',
+  'nobody',
+  'too-late',
+  'too-early',
+  'bad-open',
+  'media-unavailable',
+  'media-not-yours',
+  'media-not-readable',
+  'rate-limited',
+])
+export type NotificationRaiseRefusedReason = z.infer<typeof NotificationRaiseRefusedReasonSchema>
+
+/** One answer per recipient of the input, in the input's order (`recipient` is its index). */
+export const NotificationRaiseResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    recipient: z.number().int().nonnegative(),
+    targetId: z.string().optional(),
+    status: z.literal('queued'),
+    deliveryId: z.string(),
+  }),
+  z.object({
+    recipient: z.number().int().nonnegative(),
+    targetId: z.string().optional(),
+    status: z.literal('duplicate'),
+    deliveryId: z.string(),
+  }),
+  z.object({
+    recipient: z.number().int().nonnegative(),
+    targetId: z.string().optional(),
+    status: z.literal('refused'),
+    reason: NotificationRaiseRefusedReasonSchema,
+    retryAfterMs: z.number().int().nonnegative().optional(),
+  }),
+  /** Not stored: raise again. */
+  z.object({
+    recipient: z.number().int().nonnegative(),
+    targetId: z.string().optional(),
+    status: z.literal('failed'),
+    error: z.string(),
+  }),
+])
+export type NotificationRaiseResult = z.infer<typeof NotificationRaiseResultSchema>
+
+export const NotificationRaiseOutputSchema = z.object({
+  results: z.array(NotificationRaiseResultSchema),
+})
+export type NotificationRaiseOutput = z.infer<typeof NotificationRaiseOutputSchema>
+
+export const NotificationCancelInputSchema = z.object({
+  /** The caller's own keys; another addon's key is answered `not-found`. */
+  occurrenceKeys: z.array(z.string().min(1).max(200)).min(1).max(100),
+})
+export type NotificationCancelInput = z.infer<typeof NotificationCancelInputSchema>
+
+export const NotificationCancelStatusSchema = z.enum([
+  'cancelled',
+  'already-sent',
+  'sending',
+  'not-found',
+  'failed',
+])
+export type NotificationCancelStatus = z.infer<typeof NotificationCancelStatusSchema>
+
+export const NotificationCancelOutputSchema = z.object({
+  results: z.array(
+    z.object({
+      occurrenceKey: z.string(),
+      status: NotificationCancelStatusSchema,
+      /** How many outbox rows the key covered. */
+      rows: z.number().int().nonnegative(),
+    }),
+  ),
+})
+export type NotificationCancelOutput = z.infer<typeof NotificationCancelOutputSchema>
+
+export const notificationSendCapability = {
+  name: 'notification-send',
+  scope: 'system',
+  mode: 'singleton',
+  methods: {
+    /**
+     * Raise one notification for named recipients. Every recipient gets its own answer;
+     * the caller is the transport's stamp (an unstamped call is `refused: caller-required`).
+     */
+    raise: method(NotificationRaiseInputSchema, NotificationRaiseOutputSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /** Cancel the caller's own not-yet-sent notifications by occurrence key. */
+    cancel: method(NotificationCancelInputSchema, NotificationCancelOutputSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+  },
+  vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },
+} as const satisfies CapabilityDefinition
+export type INotificationSendProvider = InferProvider<typeof notificationSendCapability>

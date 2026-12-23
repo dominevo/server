@@ -1086,6 +1086,8 @@
   "notificationRules.setRuleTags": "admin",
   "notificationRules.testRule": "admin",
   "notificationRules.updateRule": "admin",
+  "notificationSend.cancel": "admin",
+  "notificationSend.raise": "admin",
   "notifier.cancel": "admin",
   "notifier.getStatus": "device",
   "notifier.send": "admin",

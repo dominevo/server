@@ -68,6 +68,7 @@ import type { notificationGroupsCapability } from '../capabilities/notification-
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
+import type { notificationSendCapability } from '../capabilities/notification-send.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
 import type { permissionsCapability } from '../capabilities/permissions.cap.js'
 import type { personalDeviceAppCapability } from '../capabilities/personal-device-app.cap.js'
@@ -173,6 +174,7 @@ export interface SystemProxy {
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
+  readonly notificationSend: Pick<InferProvider<typeof notificationSendCapability>, 'raise' | 'cancel'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'listStays' | 'getMovement' | 'unregister'>
@@ -1056,6 +1058,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getAlarmSensors: (input?: unknown) => dispatch('notificationRules', 'getAlarmSensors', 'query', input),
   }
 
+  const notificationSendInterface = {
+    raise: (input?: unknown) => dispatch('notificationSend', 'raise', 'mutation', input),
+    cancel: (input?: unknown) => dispatch('notificationSend', 'cancel', 'mutation', input),
+  }
+
   const osdManagerInterface = {
     getConditionSupport: (input?: unknown) => dispatch('osdManager', 'getConditionSupport', 'query', input),
     copyDeviceConfiguration: (input?: unknown) => dispatch('osdManager', 'copyDeviceConfiguration', 'mutation', input),
@@ -1591,6 +1598,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,
     notificationRules: notificationRulesInterface,
+    notificationSend: notificationSendInterface,
     osdManager: osdManagerInterface,
     permissions: permissionsInterface,
     personalDeviceApp: personalDeviceAppInterface,
