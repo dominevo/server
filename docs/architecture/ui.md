@@ -272,7 +272,7 @@ words belong to the cover roles of `TILE_GUARDED_COVER_ROLES` (garage, gate), no
 The viewer sends one message on `window` and on `document`; the page counts the same word
 for the same device within a second once. A tap already under the finger when the prompt
 opens never confirms it: a host-opened prompt takes only a press that began 400 ms after
-it appeared (`useRequestedPromptGuard`).
+it appeared, on a monotonic clock (`useRequestedPromptGuard`). A key held since before the prompt (repeat keydowns) must be released and pressed again, and a click with no press seen counts only from assistive technology (`detail` 0). A prompt the user already armed is not restarted by a host request.
 Its web build frames the page only when
 served by the hub (same origin, where an
 existing admin session is left alone) and otherwise opens it in a new tab. On

@@ -1,4 +1,4 @@
-import { type ReactElement, useCallback, useState } from 'react'
+import { type ReactElement, useCallback, useEffect, useState } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { AlarmIllustration, type AlarmLook } from '../../illustrations/AlarmIllustration'
 import { ButtonGroup } from '../../parts/ButtonGroup'
@@ -119,10 +119,10 @@ function confirmRows(
           key="confirm"
           tone="danger"
           data-testid="dc-alarm-confirm"
-          onPointerDown={guard.pressStart}
-          onKeyDown={guard.pressStart}
-          onClick={() => {
-            if (guard.clickAllowed()) run(null)
+          onPointerDown={guard.pointerDown}
+          onKeyDown={guard.keyDown}
+          onClick={(e) => {
+            if (guard.clickAllowed(e.detail)) run(null)
           }}
         >
           {label}
@@ -166,17 +166,22 @@ export function AlarmCard({
       : []),
   ]
   const guard = useRequestedPromptGuard()
+  useEffect(() => {
+    if (pending === null) guard.closed()
+  }, [pending, guard])
   const choose = (id: string): void => {
     if (id === selectedMode(model)) return
-    guard.cleared()
     if (id === ALARM_DISARMED) {
+      guard.opened()
       setPending({ kind: 'disarm' })
       return
     }
     const mode = model.modes.find((m) => m === id)
     if (mode === undefined) return
-    if (model.codeRequired !== false) setPending({ kind: 'arm', mode })
-    else actions.onArm(mode, null)
+    if (model.codeRequired !== false) {
+      guard.opened()
+      setPending({ kind: 'arm', mode })
+    } else actions.onArm(mode, null)
   }
   const run = (code: string | null): void => {
     if (pending === null) return
@@ -216,17 +221,7 @@ export function AlarmCard({
           options.length === 0
             ? []
             : pending !== null
-              ? confirmRows(
-                  pending,
-                  model,
-                  run,
-                  () => {
-                    guard.cleared()
-                    setPending(null)
-                  },
-                  guard,
-                  t,
-                )
+              ? confirmRows(pending, model, run, () => setPending(null), guard, t)
               : [
                   rowSelector('modes', {
                     control: (

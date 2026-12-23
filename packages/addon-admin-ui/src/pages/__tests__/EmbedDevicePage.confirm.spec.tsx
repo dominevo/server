@@ -83,7 +83,7 @@ const loaded = async (): Promise<void> => {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
   hub.access.mockResolvedValue(GRANT)
   hub.command.mockReset()
 })

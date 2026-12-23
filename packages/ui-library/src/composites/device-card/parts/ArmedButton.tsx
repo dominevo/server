@@ -1,5 +1,12 @@
 import type { TileConfirm } from '@dominevo/types'
-import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react'
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react'
 import { useUiText } from '../../../contexts/ui-text'
 import type { CardGlyph } from '../icons'
 import { CardButton, type CardButtonTone } from './CardButton'
@@ -59,23 +66,28 @@ export function ArmedButton({
     return () => clearTimeout(timer)
   }, [armed, windowMs])
   const guard = useRequestedPromptGuard()
+  useEffect(() => {
+    if (!armed) guard.closed()
+  }, [armed, guard])
   const arm = useCallback(() => {
     guard.requested()
     setArmed(true)
   }, [guard])
   useConfirmRequest(confirmWord, disabled !== true, arm)
-  const press = useCallback(() => {
-    if (!armed) {
-      guard.cleared()
-      setArmed(true)
-      return
-    }
-    // A tap that was already on its way when a host opened the prompt is not a confirmation.
-    if (!guard.clickAllowed()) return
-    guard.cleared()
-    setArmed(false)
-    onConfirm()
-  }, [armed, guard, onConfirm])
+  const press = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      if (!armed) {
+        guard.opened()
+        setArmed(true)
+        return
+      }
+      // A tap or a held key that was already going when a host opened the prompt is not a confirmation.
+      if (!guard.clickAllowed(event.detail)) return
+      setArmed(false)
+      onConfirm()
+    },
+    [armed, guard, onConfirm],
+  )
   return (
     <span
       className={
@@ -87,8 +99,8 @@ export function ArmedButton({
         tone={armed ? 'danger' : tone}
         glyph={glyph}
         onClick={press}
-        onPointerDown={guard.pressStart}
-        onKeyDown={guard.pressStart}
+        onPointerDown={guard.pointerDown}
+        onKeyDown={guard.keyDown}
         disabled={disabled}
         data-testid={testId}
         aria-label={label}
@@ -100,10 +112,7 @@ export function ArmedButton({
       {armed ? (
         <CardButton
           glyph="cancel"
-          onClick={() => {
-            guard.cleared()
-            setArmed(false)
-          }}
+          onClick={() => setArmed(false)}
           data-testid="dc-armed-cancel"
           className={cancelClassName ?? buttonClassName}
         >

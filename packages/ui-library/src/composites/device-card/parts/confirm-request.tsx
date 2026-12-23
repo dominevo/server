@@ -75,43 +75,78 @@ export function useConfirmRequest(
 /** A press must start this long after a host-opened prompt appeared to confirm it. */
 export const REQUEST_SETTLE_MS = 400
 
-export interface RequestedPromptGuard {
-  /** The host opened the prompt just now. */
-  readonly requested: () => void
-  /** The prompt is closed, or the user opened it by a tap. */
-  readonly cleared: () => void
-  /** A pointer or key went down on the confirming control. */
-  readonly pressStart: () => void
-  /**
-   * May this click confirm? Always, for a prompt the user opened. For a host-opened one only if
-   * its press began after the prompt had settled: a tap already in flight when the prompt
-   * appeared (its press began earlier) never confirms it. A click with no press seen (assistive
-   * technology) confirms once the prompt has settled.
-   */
-  readonly clickAllowed: () => boolean
+/** The slice of a key event the guard reads. */
+export interface GuardKeyEvent {
+  readonly key: string
+  readonly repeat: boolean
 }
 
-/** Keeps a tap that was already under the finger from confirming a prompt a host opened. */
+export interface RequestedPromptGuard {
+  /** The user opened the prompt by a tap: it is theirs, whatever the host asks next. */
+  readonly opened: () => void
+  /** The host opened the prompt just now. Ignored while a prompt is already open. */
+  readonly requested: () => void
+  /** The prompt is closed. */
+  readonly closed: () => void
+  /** A pointer went down on the confirming control. */
+  readonly pointerDown: () => void
+  /** A key went down on it: only a fresh Enter or Space starts a press; a repeat proves a held key. */
+  readonly keyDown: (event: GuardKeyEvent) => void
+  /**
+   * May this click confirm? Always, for a prompt the user opened. For a host-opened one only if
+   * its press began after the prompt had settled. A click produced by a key held since before
+   * the prompt is refused until the key is pressed again. With no press seen, only an
+   * assistive-technology click (`detail` 0) after the settle time counts: a pointer click whose
+   * press began elsewhere does not.
+   */
+  readonly clickAllowed: (detail: number) => boolean
+}
+
+/** A monotonic clock: a change of the wall clock never settles (or unsettles) a prompt. */
+const now = (): number => performance.now()
+
+/** Keeps a tap or a held key that was already going when a host opened the prompt from confirming it. */
 export function useRequestedPromptGuard(): RequestedPromptGuard {
+  const open = useRef(false)
   const openedAt = useRef<number | null>(null)
   const startedAt = useRef<number | null>(null)
+  const heldKey = useRef(false)
   return useMemo<RequestedPromptGuard>(
     () => ({
-      requested: () => {
-        openedAt.current = Date.now()
-      },
-      cleared: () => {
+      opened: () => {
+        open.current = true
         openedAt.current = null
       },
-      pressStart: () => {
-        startedAt.current = Date.now()
+      requested: () => {
+        if (open.current) return
+        open.current = true
+        openedAt.current = now()
       },
-      clickAllowed: () => {
+      closed: () => {
+        open.current = false
+        openedAt.current = null
+      },
+      pointerDown: () => {
+        startedAt.current = now()
+        heldKey.current = false
+      },
+      keyDown: (event) => {
+        if (event.repeat) {
+          heldKey.current = true
+          return
+        }
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        heldKey.current = false
+        startedAt.current = now()
+      },
+      clickAllowed: (detail) => {
         const opened = openedAt.current
         const started = startedAt.current
         startedAt.current = null
         if (opened === null) return true
-        return (started ?? Date.now()) >= opened + REQUEST_SETTLE_MS
+        if (heldKey.current) return false
+        if (started !== null) return started >= opened + REQUEST_SETTLE_MS
+        return detail === 0 && now() >= opened + REQUEST_SETTLE_MS
       },
     }),
     [],

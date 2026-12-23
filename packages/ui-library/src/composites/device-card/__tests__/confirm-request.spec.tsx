@@ -24,7 +24,7 @@ import {
 } from '../parts/confirm-request'
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
 })
 afterEach(() => {
   cleanup()
@@ -344,5 +344,81 @@ describe('a tap already under the finger when the host opens the prompt', () => 
     fireEvent.click(screen.getByTestId('dc-alarm-confirm'))
     expect(actions.onDisarm).toHaveBeenCalledTimes(1)
     expect(noop).toBeDefined()
+  })
+
+  const key = (testId: string, init: { key: string; repeat?: boolean }): void => {
+    fireEvent.keyDown(screen.getByTestId(testId), init)
+  }
+
+  it('does not confirm from a key held since before the prompt, even once repeats arrive', () => {
+    render(wrap(request(1, 'siren')))
+    settle()
+    // The held key's first keydown happened elsewhere: only its repeats are seen here.
+    key('b', { key: 'Enter', repeat: true })
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+    // Released and pressed again: a new press confirms, once.
+    key('b', { key: 'Enter' })
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirms a single Enter after the settle once, and a Space whose click comes on keyup', () => {
+    render(wrap(request(1, 'siren')))
+    settle()
+    key('b', { key: 'Enter' })
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+    cleanup()
+    run.mockReset()
+    render(wrap(request(2, 'siren')))
+    settle()
+    key('b', { key: ' ' })
+    fireEvent.keyUp(screen.getByTestId('b'), { key: ' ' })
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a pointer click whose press began elsewhere, and keeps no press for it', () => {
+    render(wrap(request(1, 'siren')))
+    settle()
+    fireEvent.click(screen.getByTestId('b'), { detail: 1 })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('measures the settle on a monotonic clock, not the wall clock', () => {
+    render(wrap(request(1, 'siren')))
+    vi.setSystemTime(Date.now() + 3_600_000)
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('a host request after the user armed the prompt neither restarts the settle nor drops the tap', () => {
+    const view = render(wrap(null))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(armed('b')).toBe('true')
+    view.rerender(wrap(request(1, 'siren')))
+    fireEvent.pointerDown(screen.getByTestId('b'))
+    fireEvent.click(screen.getByTestId('b'))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('protects the alarm confirmation from a held key and a stray pointer click', () => {
+    const actions = { onArm: vi.fn(), onDisarm: vi.fn() }
+    render(
+      <DeviceConfirmRequestProvider request={request(1, 'disarm')}>
+        <AlarmCard model={fixture(alarmFixtures(), 'alarm-away').model} actions={actions} />
+      </DeviceConfirmRequestProvider>,
+    )
+    settle()
+    const confirm = screen.getByTestId('dc-alarm-confirm')
+    fireEvent.keyDown(confirm, { key: 'Enter', repeat: true })
+    fireEvent.click(confirm)
+    fireEvent.click(confirm, { detail: 1 })
+    expect(actions.onDisarm).not.toHaveBeenCalled()
+    fireEvent.keyDown(confirm, { key: 'Enter' })
+    fireEvent.click(confirm)
+    expect(actions.onDisarm).toHaveBeenCalledTimes(1)
   })
 })
