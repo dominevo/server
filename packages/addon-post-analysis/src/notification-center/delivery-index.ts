@@ -118,6 +118,12 @@ export interface DeliveryHydration {
   readonly evicted: number
 }
 
+/** What is remembered of a delivery that is no longer held. */
+interface GoneDelivery {
+  readonly owners: ReadonlySet<string>
+  readonly cameraDeviceId: number | undefined
+}
+
 interface Held {
   readonly record: DeliveryRecord
   /** Everyone the delivery was addressed to: a group's members each own it for their own view. */
@@ -149,10 +155,11 @@ export class NcDeliveryIndex {
   /** The reference of each held delivery to its internal id: the lookup a phone's path takes. */
   private readonly byRef = new Map<string, string>()
   /**
-   * References that were held and are gone (with the camera they were about, when it had one), so
-   * a late lookup says `expired` and not `unknown`, and its log line can name the camera.
+   * References that were held and are gone (with whose they were and the camera they were about,
+   * when it had one), so a late lookup by an owner says `expired` and not `unknown`, and its log
+   * line can name the camera. A stranger is judged first and never learns that a reference existed.
    */
-  private readonly gone = new Map<string, number | undefined>()
+  private readonly gone = new Map<string, GoneDelivery>()
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -194,7 +201,7 @@ export class NcDeliveryIndex {
     for (const row of rows) {
       if (row.expiresAt <= at) {
         expired += 1
-        this.forget(row.record.ref, row.record.cameraDeviceId)
+        this.forget(row.record.ref, new Set(row.owners), row.record.cameraDeviceId)
         this.store.remove(row.record.deliveryId)
         continue
       }
@@ -204,7 +211,7 @@ export class NcDeliveryIndex {
     let evicted = 0
     for (const row of live.slice(0, Math.max(0, live.length - DELIVERY_INDEX_MAX))) {
       evicted += 1
-      this.forget(row.record.ref, row.record.cameraDeviceId)
+      this.forget(row.record.ref, new Set(row.owners), row.record.cameraDeviceId)
       this.store.remove(row.record.deliveryId)
     }
     const kept = live.slice(Math.max(0, live.length - DELIVERY_INDEX_MAX))
@@ -300,21 +307,13 @@ export class NcDeliveryIndex {
     const deliveryId = isDeliveryRef(ref) ? this.byRef.get(ref) : undefined
     const held = deliveryId === undefined ? undefined : this.entries.get(deliveryId)
     if (deliveryId === undefined || held === undefined) {
-      if (!this.gone.has(ref)) return { ok: false, reason: 'unknown' }
-      const goneCamera = this.gone.get(ref)
+      const gone = this.gone.get(ref)
+      if (gone === undefined) return { ok: false, reason: 'unknown' }
+      // Ownership is judged before expiry: a stranger is told `not-owner` (404 unknown on the wire).
       return {
         ok: false,
-        reason: 'expired',
-        ...(goneCamera === undefined ? {} : { cameraDeviceId: goneCamera }),
-      }
-    }
-    if (held.expiresAt <= this.now()) {
-      this.drop(deliveryId, held)
-      const expiredCamera = held.record.cameraDeviceId
-      return {
-        ok: false,
-        reason: 'expired',
-        ...(expiredCamera === undefined ? {} : { cameraDeviceId: expiredCamera }),
+        reason: gone.owners.has(userId) ? 'expired' : 'not-owner',
+        ...(gone.cameraDeviceId === undefined ? {} : { cameraDeviceId: gone.cameraDeviceId }),
       }
     }
     const cameraDeviceId = held.record.cameraDeviceId
@@ -322,6 +321,14 @@ export class NcDeliveryIndex {
       return {
         ok: false,
         reason: 'not-owner',
+        ...(cameraDeviceId === undefined ? {} : { cameraDeviceId }),
+      }
+    }
+    if (held.expiresAt <= this.now()) {
+      this.drop(deliveryId, held)
+      return {
+        ok: false,
+        reason: 'expired',
         ...(cameraDeviceId === undefined ? {} : { cameraDeviceId }),
       }
     }
@@ -351,13 +358,17 @@ export class NcDeliveryIndex {
   private drop(id: string, held: Held): void {
     this.entries.delete(id)
     this.byRef.delete(held.record.ref)
-    this.forget(held.record.ref, held.record.cameraDeviceId)
+    this.forget(held.record.ref, held.owners, held.record.cameraDeviceId)
     this.store?.remove(id)
   }
 
-  private forget(ref: string, cameraDeviceId: number | undefined): void {
+  private forget(
+    ref: string,
+    owners: ReadonlySet<string>,
+    cameraDeviceId: number | undefined,
+  ): void {
     this.byRef.delete(ref)
-    this.gone.set(ref, cameraDeviceId)
+    this.gone.set(ref, { owners, cameraDeviceId })
     if (this.gone.size > DELIVERY_INDEX_MAX) {
       const oldest = this.gone.keys().next().value
       if (oldest !== undefined) this.gone.delete(oldest)

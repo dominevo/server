@@ -8,9 +8,19 @@
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { buildContentSet, ContentSetRowSchema, isContentSetId } from '../content-set.js'
-import { buildReviewSet, REVIEW_SET_TTL_MS } from '../review-set.js'
+import {
+  buildContentSet,
+  CONTENT_SET_MAX,
+  ContentSetRowSchema,
+  isContentSetId,
+} from '../content-set.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
+import { buildReviewSet, REVIEW_SET_MAX, REVIEW_SET_TTL_MS } from '../review-set.js'
 import { type ContentSetBlobs, NcReviewSetStore, type ReviewSetBlobs } from '../review-set-store.js'
 import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
 
@@ -45,10 +55,10 @@ const contentBlobs: ContentSetBlobs = {
   delete: async (id) => void contents.delete(id),
 }
 
-function makeStore(withContent = true): NcReviewSetStore {
+function makeStore(withContent = true, logs?: LogLine[]): NcReviewSetStore {
   return new NcReviewSetStore({
     records: world.records,
-    logger: makeSilentLogger(),
+    logger: logs === undefined ? makeSilentLogger() : makeRecordingLogger(logs),
     blobs: frameBlobs,
     ...(withContent ? { contentBlobs } : {}),
     now: () => clock,
@@ -142,5 +152,91 @@ describe('the frozen content in the review-set store (planning#1502)', () => {
       'keeps no notification content',
     )
     expect(ncTable(world, 'review-sets').size).toBe(0)
+  })
+
+  const reviewRow = (recordId: string) =>
+    buildReviewSet({
+      recordId,
+      deviceId: 12,
+      subjectTrackId: 't1',
+      at: clock,
+      width: 10,
+      height: 10,
+      tracks: [],
+      zones: [],
+      now: clock,
+    }).row
+
+  it('a content over a full set of review sets drops none of them', async () => {
+    const store = makeStore()
+    for (let i = 0; i < REVIEW_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensure(reviewRow(`ev-${i}`), Buffer.from('j'))
+    }
+    clock += 1
+    await store.ensureContent(row('d-late'), Buffer.from('json'))
+    expect(frames.size).toBe(REVIEW_SET_MAX)
+    expect(contents.size).toBe(1)
+    expect(ncTable(world, 'review-sets').size).toBe(REVIEW_SET_MAX + 1)
+  }, 60_000)
+
+  it('a review set over a full set of contents drops none of them', async () => {
+    const store = makeStore()
+    for (let i = 0; i < CONTENT_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensureContent(row(`d-${i}`), Buffer.from('json'))
+    }
+    clock += 1
+    await store.ensure(reviewRow('ev-late'), Buffer.from('j'))
+    expect(contents.size).toBe(CONTENT_SET_MAX)
+    expect(frames.size).toBe(1)
+  }, 60_000)
+
+  it('past its own cap the oldest content goes with its bytes, the line counts contents only, and a not-ready row stays', async () => {
+    const logs: LogLine[] = []
+    const store = makeStore(true, logs)
+    await store.ensure(reviewRow('ev-old'), Buffer.from('j'))
+    // A content being written (or left by a crash): the oldest row of its kind, never the one trimmed.
+    const writing = { ...row('d-writing'), ready: false }
+    await world.records.kind(ncDurableRecordKinds['review-sets']).put({
+      id: writing.id,
+      data: { expiresAt: writing.expiresAt, createdAt: writing.createdAt, row: writing },
+    })
+    clock += 1
+    const oldest = row('d-0')
+    await store.ensureContent(oldest, Buffer.from('json'))
+    for (let i = 1; i < CONTENT_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensureContent(row(`d-${i}`), Buffer.from('json'))
+    }
+    const table = ncTable(world, 'review-sets')
+    expect(table.has(writing.id)).toBe(true)
+    expect(table.has(oldest.id)).toBe(false)
+    expect(contents.has(oldest.id)).toBe(false)
+    expect(contents.size).toBe(CONTENT_SET_MAX - 1)
+    expect(frames.size).toBe(1)
+    const lines = logs.filter((l) => l.message.includes('over the cap'))
+    expect(lines.map((l) => [l.message, l.extras])).toEqual([
+      [
+        'notification contents over the cap: the oldest were dropped',
+        { meta: { dropped: 1, cap: CONTENT_SET_MAX } },
+      ],
+    ])
+  }, 60_000)
+
+  it('a node with no content blobs leaves an expired content row in place and says so: its bytes are not orphaned', async () => {
+    const built = row()
+    await makeStore().ensureContent(built, Buffer.from('json'))
+    clock += REVIEW_SET_TTL_MS + 1
+    const logs: LogLine[] = []
+    expect(await makeStore(false, logs).prune()).toBe(0)
+    expect(ncTable(world, 'review-sets').has(built.id)).toBe(true)
+    expect(contents.has(built.id)).toBe(true)
+    expect(logs.map((l) => l.message)).toContain(
+      'notification content not removed: this node has no content store',
+    )
+    // The node that has the store removes both.
+    expect(await makeStore().prune()).toBe(1)
+    expect(contents.size).toBe(0)
   })
 })

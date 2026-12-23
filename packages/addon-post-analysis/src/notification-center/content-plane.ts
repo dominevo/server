@@ -41,6 +41,10 @@ export function createContentHandler(deps: NcContentPlaneDeps): DataPlaneHandler
     try {
       if (req.method !== 'GET') return answerJson(res, 405, { reason: 'method-not-allowed' })
       const [ref, extra] = segmentsOf(req.url)
+      // A delivery about no device has no camera to judge access by. The caller is still a live
+      // person: the hub's credential verifier reads the directory on every request and
+      // authenticates nobody for a disabled or deleted account (`credential-verifier.ts`), so such
+      // a request never reaches this handler with a caller.
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
       const refuse = (
@@ -92,7 +96,8 @@ export function createContentHandler(deps: NcContentPlaneDeps): DataPlaneHandler
           ...(deviceId === undefined ? {} : { tags: { deviceId } }),
           meta: { contentId, error: err instanceof Error ? err.message : String(err) },
         })
-        return refuse(404, 'expired', deviceId, { why: 'content-unreadable' })
+        // The row says the content lives: bytes that cannot be read are a failure, never `expired`.
+        return refuse(503, 'unavailable', deviceId, { why: 'content-unreadable' })
       }
       deps.logger.info('content opened', {
         ...(deviceId === undefined ? {} : { tags: { deviceId } }),

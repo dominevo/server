@@ -259,6 +259,14 @@ describe('refusals, the same on GET, frame and POST', () => {
     ['', 'POST', '{"answers":[{"boxId":"b1","answerId":"correct"}]}'],
   ]
 
+  it('a frame that cannot be read is 503 unavailable, never expired: the set still lives', async () => {
+    const h = await setup()
+    blobs.clear()
+    const reply = await call(h.handler, `/${h.ref}/frame`, 'ann')
+    expect(reply.status).toBe(503)
+    expect(reply.body['reason']).toBe('unavailable')
+  })
+
   it('an owner who lost access to the camera gets 403 no-access, and nothing is answered', async () => {
     const h = await setup({ mayAccess: async () => false })
     for (const [suffix, method, body] of routes) {

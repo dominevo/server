@@ -214,6 +214,45 @@ describe('the index survives a restart', () => {
     expect(after.lookup(ref, 'ann').ok).toBe(true)
   })
 
+  it('the content a delivery names survives a restart (planning#1502)', async () => {
+    clock.now = T0
+    const world = makeNcRecords()
+    const before = await bootIndex(world)
+    const ref = before.register({ ...RECORD, contentId: 'c-1' })
+    // A later registration with no content (a retry) keeps the one it had.
+    before.register({ ...RECORD, ownerUserId: 'bob', media: [] })
+    await settle()
+    const after = await bootIndex(world)
+    expect(after.lookup(ref, 'ann')).toMatchObject({ ok: true, record: { contentId: 'c-1' } })
+    expect(after.lookup(ref, 'bob')).toMatchObject({ ok: true, record: { contentId: 'c-1' } })
+  })
+
+  it('a stranger is judged before expiry: not-owner for a reference past its day, before and after a restart', async () => {
+    clock.now = T0
+    const world = makeNcRecords()
+    const before = await bootIndex(world)
+    const ref = before.register(RECORD)
+    await settle()
+    clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
+    // Still held when the stranger asks: the answer does not say it ever existed for them.
+    expect(before.lookup(ref, 'eve')).toEqual({
+      ok: false,
+      reason: 'not-owner',
+      cameraDeviceId: 12,
+    })
+    expect(before.lookup(ref, 'ann')).toMatchObject({ ok: false, reason: 'expired' })
+    expect(before.lookup(ref, 'eve')).toMatchObject({ ok: false, reason: 'not-owner' })
+    const world2 = makeNcRecords()
+    clock.now = T0
+    const first = await bootIndex(world2)
+    const ref2 = first.register(RECORD)
+    await settle()
+    clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
+    const after = await bootIndex(world2)
+    expect(after.lookup(ref2, 'eve')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(after.lookup(ref2, 'ann')).toMatchObject({ ok: false, reason: 'expired' })
+  })
+
   it('after 24 h a restart drops the row, answers expired for it, and deletes it from the store', async () => {
     clock.now = T0
     const world = makeNcRecords()

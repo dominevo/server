@@ -13,7 +13,7 @@ import {
   CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
   NotificationContentSchema,
-  validateNotificationContent,
+  judgeNotificationContent,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -105,7 +105,7 @@ async function setup(
     contentBlobs,
     now: () => clock,
   })
-  const verdict = validateNotificationContent({
+  const verdict = judgeNotificationContent({
     tree: { kind: 'text', bind: 'event.title' },
     data: { records: { event: { title: { t: 'text', v: 'Water the plants' } } }, collections: {} },
   })
@@ -221,15 +221,16 @@ describe('GET content/<dlv> (planning#1502)', () => {
     expect([unavailable.status, reasonOf(unavailable)]).toEqual([503, 'unavailable'])
   })
 
-  it('a content past its day is 404 expired, with the delivery or before it; lost bytes too; an unloaded node is 503', async () => {
+  it('a content past its day is 404 expired, with the delivery or before it; unreadable bytes and an unloaded node are 503', async () => {
     const s = await setup()
     s.advance(DELIVERY_INDEX_TTL_MS + 1)
     const late = await call(s.handler, s.path, 'ann')
     expect([late.status, reasonOf(late)]).toEqual([404, 'expired'])
+    // The row says the content lives: bytes that cannot be read are a failure, the phone may retry.
     const lost = await setup()
     lost.blobs.clear()
     const gone = await call(lost.handler, lost.path, 'ann')
-    expect([gone.status, reasonOf(gone)]).toEqual([404, 'expired'])
+    expect([gone.status, reasonOf(gone)]).toEqual([503, 'unavailable'])
     // The delivery was registered again an hour later (a retry): the content keeps its own day.
     const kept = await setup()
     kept.advance(3_600_000)
@@ -240,5 +241,18 @@ describe('GET content/<dlv> (planning#1502)', () => {
     const unloaded = await setup({ unloaded: true })
     const off = await call(unloaded.handler, unloaded.path, 'ann')
     expect([off.status, reasonOf(off)]).toEqual([503, 'unavailable'])
+  })
+
+  it('a stranger is told unknown for an expired reference too, held or already dropped', async () => {
+    const s = await setup()
+    s.advance(DELIVERY_INDEX_TTL_MS + 1)
+    // Still held, past its day: the stranger asks first.
+    const first = await call(s.handler, s.path, 'bob')
+    expect([first.status, reasonOf(first)]).toEqual([404, 'unknown'])
+    // The owner's lookup drops it; the stranger still learns nothing.
+    const owner = await call(s.handler, s.path, 'ann')
+    expect([owner.status, reasonOf(owner)]).toEqual([404, 'expired'])
+    const after = await call(s.handler, s.path, 'bob')
+    expect([after.status, reasonOf(after)]).toEqual([404, 'unknown'])
   })
 })

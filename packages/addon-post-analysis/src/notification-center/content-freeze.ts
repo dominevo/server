@@ -1,12 +1,13 @@
 /**
- * Freezing the content of a notification when it is made (planning#1502). An addon hands the hub a
- * tree and the data it binds (`NcOutboxPayload.content`); here the hub judges it, turns it into the
- * answer `content/<dlv>` serves and keeps it, once per delivery, for as long as the delivery opens.
+ * Freezing the content of a notification when it is made (planning#1502). The row holds a content
+ * that was judged at the door it came in by (`judgeNotificationContent`); here it is only FROZEN:
+ * written as the bytes `content/<dlv>` serves, once per delivery, for as long as the delivery
+ * opens. Nothing is judged here, so a retry never judges again.
  *
- * A notification with no content is the ordinary case and says nothing. Every way a content that
- * WAS handed in is not kept is a named log line (D391), and the push goes out with title and text.
+ * A notification with no content is the ordinary case and says nothing. Every way a content the
+ * row holds is not kept is a named log line (D391), and the push goes out with title and text.
  */
-import { type IScopedLogger, validateNotificationContent } from '@dominevo/types'
+import type { IScopedLogger } from '@dominevo/types'
 import { buildContentSet, type ContentSetRow } from './content-set.js'
 import type { NcOutboxEntry } from './outbox.js'
 
@@ -26,8 +27,8 @@ export async function freezeNotificationContent(
   deps: ContentFreezeDeps,
   entry: NcOutboxEntry,
 ): Promise<string | null> {
-  const draft = entry.payload.content
-  if (draft === undefined) return null
+  const content = entry.payload.content
+  if (content === undefined) return null
   const skip = (reason: string, extra: Record<string, unknown> = {}): null => {
     deps.logger.warn('notification content refused: the push goes with title and text', {
       tags: { deviceId: entry.deviceId },
@@ -42,11 +43,7 @@ export async function freezeNotificationContent(
     return null
   }
   if (deps.contents === undefined) return skip('no-store')
-  const verdict = validateNotificationContent(draft)
-  if (!verdict.ok) {
-    return skip(verdict.reason, verdict.detail === undefined ? {} : { detail: verdict.detail })
-  }
-  const bytes = Buffer.from(verdict.json, 'utf8')
+  const bytes = Buffer.from(JSON.stringify(content), 'utf8')
   const row = buildContentSet({
     deliveryId: entry.id,
     deviceId: entry.deviceId,

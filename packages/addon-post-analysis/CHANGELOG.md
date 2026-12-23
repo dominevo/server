@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Debug tools on an app notification target: the hub freezes the clean frame with its boxes and zones, and the app answers each box (correct, wrong, wrong as, box off); the answer trains from the frozen frame.
 - The Notifications app has a Debug tools switch per notifier on a rule, between its picture and its active hours.
 - A notification's own content is checked and kept for a day when the notification is made, and served only to the person it was sent to
+- The hub can deliver a notification's own content once an app sends one: it is kept for a day when the notification is made and served only to the person it was sent to
 
 ### Fixed
 

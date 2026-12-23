@@ -1,12 +1,13 @@
 /**
- * planning#1502 at the dispatcher: a row whose producer handed a content (`payload.content`) is
- * judged and frozen when the notification is made, the delivery index names it and the push names
- * `content/<dlv>`. A refused content is logged and the push goes out without the field.
+ * planning#1502 at the dispatcher: a row that holds a content (`payload.content`, judged at the
+ * door) has it frozen when the notification is made, the delivery index names it and the push names
+ * `content/<dlv>`. A content that could not be kept is logged and the push goes out without the field.
  *
  * Disarm: drop the `content` field of the send -> the first case fails; name the path without a
  * frozen content -> the refused case carries it; freeze outside the app registration -> the
  * non-app case keeps a content nobody can open.
  */
+import { judgeNotificationContent, type NotificationContent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   type LogLine,
@@ -22,6 +23,12 @@ const DRAFT = {
   tree: { kind: 'text', bind: 'event.title' },
   data: { records: { event: { title: { t: 'text', v: 'Water the plants' } } }, collections: {} },
 }
+/** What a row holds: the draft as the judge answered it at the door. */
+function judged(): NotificationContent {
+  const verdict = judgeNotificationContent(DRAFT)
+  if (!verdict.ok) throw new Error(verdict.reason)
+  return verdict.content
+}
 
 const app: NcTargetRef = {
   id: 'tgt-1',
@@ -33,7 +40,7 @@ const app: NcTargetRef = {
   liveGrant: true,
 }
 
-function entry(content?: unknown): NcOutboxEntry {
+function entry(content?: NotificationContent): NcOutboxEntry {
   return {
     id: 'rule-1:ev-1:tgt-1',
     ruleId: 'rule-1',
@@ -58,7 +65,11 @@ function entry(content?: unknown): NcOutboxEntry {
   }
 }
 
-function harness(target: NcTargetRef = app, members: readonly NcTargetRef[] = []) {
+function harness(
+  target: NcTargetRef = app,
+  members: readonly NcTargetRef[] = [],
+  over: { failWrite?: boolean; noIndex?: boolean } = {},
+) {
   const sends: NcSendInput[] = []
   const kept: Array<{ row: ContentSetRow; json: string }> = []
   const logs: LogLine[] = []
@@ -72,9 +83,10 @@ function harness(target: NcTargetRef = app, members: readonly NcTargetRef[] = []
     },
     getMediaForOwner: async () => [],
     getDeviceName: async () => 'Hub',
-    deliveryIndex: index,
+    ...(over.noIndex === true ? {} : { deliveryIndex: index }),
     contents: {
       ensureContent: async (row, bytes) => {
+        if (over.failWrite === true) throw new Error('disk full')
         kept.push({ row, json: bytes.toString('utf8') })
         return { ...row, ready: true }
       },
@@ -89,7 +101,7 @@ function harness(target: NcTargetRef = app, members: readonly NcTargetRef[] = []
 describe('the content of a notification at send (planning#1502)', () => {
   it('freezes the content once, registers it on the delivery and names content/<dlv> in the push', async () => {
     const h = harness()
-    const e = entry(DRAFT)
+    const e = entry(judged())
     await h.dispatcher.deliver(e)
     expect(h.kept).toHaveLength(1)
     expect(JSON.parse(h.kept[0]?.json ?? '')).toEqual({ v: 1, minRenderer: 1, ...DRAFT })
@@ -101,9 +113,9 @@ describe('the content of a notification at send (planning#1502)', () => {
     expect(found.ok && found.record.contentId).toBe(h.kept[0]?.row.id)
   })
 
-  it('a refused content is logged and the push goes out with title and text, without the field', async () => {
-    const h = harness()
-    const e = entry({ ...DRAFT, tree: { kind: 'controls', bind: '$.controls' } })
+  it('a content that could not be kept is logged and the push goes out with title and text, without the field', async () => {
+    const h = harness(app, [], { failWrite: true })
+    const e = entry(judged())
     await h.dispatcher.deliver(e)
     expect(h.kept).toEqual([])
     expect(h.sends).toHaveLength(1)
@@ -113,7 +125,26 @@ describe('the content of a notification at send (planning#1502)', () => {
     expect(found.ok && found.record.contentId).toBeUndefined()
     expect(
       h.logs.find((l) => l.message.startsWith('notification content refused'))?.extras,
-    ).toMatchObject({ tags: { deviceId: 0 }, meta: { reason: 'interactive-node' } })
+    ).toMatchObject({ tags: { deviceId: 0 }, meta: { reason: 'write-failed' } })
+  })
+
+  it('a node with no delivery index sends without the field and says why: the content is not dropped in silence', async () => {
+    const h = harness(app, [], { noIndex: true })
+    await h.dispatcher.deliver(entry(judged()))
+    expect(h.kept).toEqual([])
+    expect(h.sends).toHaveLength(1)
+    expect(h.sends[0]?.notification.content).toBeUndefined()
+    expect(
+      h.logs
+        .filter((l) => l.message.startsWith('notification content refused'))
+        .map((l) => l.extras),
+    ).toEqual([
+      { tags: { deviceId: 0 }, meta: expect.objectContaining({ reason: 'no-delivery-index' }) },
+    ])
+    // A row with no content says nothing there either.
+    const plain = harness(app, [], { noIndex: true })
+    await plain.dispatcher.deliver(entry())
+    expect(plain.logs.some((l) => l.message.startsWith('notification content refused'))).toBe(false)
   })
 
   it('a row with no content sends as before: nothing kept, no field, no refusal line', async () => {
@@ -133,7 +164,7 @@ describe('the content of a notification at send (planning#1502)', () => {
       enabled: true,
     }
     const h = harness(chat)
-    await h.dispatcher.deliver(entry(DRAFT))
+    await h.dispatcher.deliver(entry(judged()))
     expect(h.sends).toHaveLength(1)
     expect(h.kept).toEqual([])
     expect(h.sends[0]?.notification.content).toBeUndefined()
@@ -151,7 +182,7 @@ describe('the content of a notification at send (planning#1502)', () => {
     const a: NcTargetRef = { ...app, id: 'm-a', ownerUserId: 'u-ann' }
     const b: NcTargetRef = { ...app, id: 'm-b', ownerUserId: 'u-bob' }
     const h = harness(group, [a, b])
-    const e = entry(DRAFT)
+    const e = entry(judged())
     await h.dispatcher.deliver(e)
     expect(h.kept).toHaveLength(1)
     const ref = h.index.refOf(e.id) ?? ''

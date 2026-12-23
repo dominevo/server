@@ -8,12 +8,18 @@
  *   write="the first app notification with the correction tools for a (record, camera, subject); an answered box rewrites its row"
  *   retention="24 h after the last registration and the oldest past 500 sets, by this store; deleted with the camera by the device-removal hook"
  */
+import { z } from 'zod'
 import type { IScopedLogger, RecordKindHandle } from '@dominevo/types'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
 import { KeyedCommitLock } from '../pipeline-analytics/retrain/keyed-commit-lock.js'
-import { type ContentSetRow, ContentSetRowSchema, isContentSetId } from './content-set.js'
+import {
+  CONTENT_SET_MAX,
+  type ContentSetRow,
+  ContentSetRowSchema,
+  isContentSetId,
+} from './content-set.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import {
   REVIEW_SET_MAX,
@@ -44,6 +50,16 @@ export interface NcReviewSetStoreDeps extends DurableKindDeps {
   readonly contentBlobs?: ContentSetBlobs
   readonly now?: () => number
 }
+
+/** The two kinds of row the table holds. */
+type StoredKind = 'review' | 'content'
+
+function kindOfId(id: string): StoredKind {
+  return isContentSetId(id) ? 'content' : 'review'
+}
+
+/** The one word of a row the trim reads, whichever kind the row is. */
+const ReadyMarkSchema = z.object({ ready: z.boolean() })
 
 /** The most rows one sweep reads. */
 const SWEEP_SCAN_LIMIT = 5000
@@ -95,7 +111,7 @@ export class NcReviewSetStore {
       // whatever happens next a row exists to delete the frame by.
       if (existing === null) {
         await this.write({ ...built, ready: false })
-        await this.trimToCap(built.id)
+        await this.trimToCap(built.id, 'review')
       }
       const ready: ReviewSetRow = { ...built, ready: true }
       try {
@@ -143,7 +159,7 @@ export class NcReviewSetStore {
       }
       if (existing === null) {
         await this.writeContentRow({ ...built, ready: false })
-        await this.trimToCap(built.id)
+        await this.trimToCap(built.id, 'content')
       }
       const ready: ContentSetRow = { ...built, ready: true }
       try {
@@ -217,26 +233,36 @@ export class NcReviewSetStore {
     return removed
   }
 
-  /** The newest {@link REVIEW_SET_MAX} stay; the rest go, and say so. */
-  private async trimToCap(keepId: string): Promise<void> {
+  /**
+   * The newest of ONE kind stay, up to that kind's cap; the rest of that kind go, and say so. The
+   * two kinds share the table and never push each other out.
+   */
+  private async trimToCap(keepId: string, kind: StoredKind): Promise<void> {
+    const cap = kind === 'content' ? CONTENT_SET_MAX : REVIEW_SET_MAX
     const total = await this.rows.count({})
-    if (total <= REVIEW_SET_MAX) return
+    // Both kinds together are no more than the cap: this kind cannot be over it.
+    if (total <= cap) return
     const { rows } = await collectRecordPages(
       this.rows,
       { where: { expiresAt: { gte: RANGE_FLOOR } } },
       total,
     )
-    // A not-ready row is a set being written (or a crash's leftover the sweep takes): it counts
-    // above but is never the one dropped.
-    const oldest = rows
+    const ofKind = rows.filter((r) => kindOfId(r.id) === kind)
+    if (ofKind.length <= cap) return
+    // A not-ready row is one being written (or a crash's leftover the sweep takes): it counts
+    // above but is never the one dropped, whichever kind it is.
+    const oldest = ofKind
       .filter(
-        (r) => r.id !== keepId && ReviewSetRowSchema.safeParse(r.data['row']).data?.ready !== false,
+        (r) => r.id !== keepId && ReadyMarkSchema.safeParse(r.data['row']).data?.ready !== false,
       )
-      .slice(0, total - REVIEW_SET_MAX)
+      .slice(0, ofKind.length - cap)
     for (const row of oldest) await this.drop(row.id, row.deviceId)
-    this.logger.warn('review sets over the cap: the oldest were dropped', {
-      meta: { dropped: oldest.length, cap: REVIEW_SET_MAX },
-    })
+    this.logger.warn(
+      kind === 'content'
+        ? 'notification contents over the cap: the oldest were dropped'
+        : 'review sets over the cap: the oldest were dropped',
+      { meta: { dropped: oldest.length, cap } },
+    )
   }
 
   private drop(setId: string, deviceId: number | null): Promise<boolean> {
@@ -246,8 +272,18 @@ export class NcReviewSetStore {
   /** The frame or the content (a missing file is not an error) and then the row. Call under {@link withSet}. */
   private async dropLocked(setId: string, deviceId: number | null): Promise<boolean> {
     try {
-      if (isContentSetId(setId)) await this.contentBlobs?.delete(setId)
-      else if (deviceId !== null) await this.blobs.delete(deviceId, setId)
+      if (isContentSetId(setId)) {
+        const blobs = this.contentBlobs
+        if (blobs === undefined) {
+          // Without the store the bytes cannot be removed: the row stays to delete them by.
+          this.logger.warn('notification content not removed: this node has no content store', {
+            ...(deviceId !== null ? { tags: { deviceId } } : {}),
+            meta: { contentId: setId },
+          })
+          return false
+        }
+        await blobs.delete(setId)
+      } else if (deviceId !== null) await this.blobs.delete(deviceId, setId)
       return await this.rows.delete(setId)
     } catch (err) {
       this.logger.warn('review set not removed', {

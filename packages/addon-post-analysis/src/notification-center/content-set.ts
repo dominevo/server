@@ -11,6 +11,9 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { REVIEW_SET_TTL_MS } from './review-set.js'
 
+/** The most frozen contents kept; the oldest go first. Its own cap: review sets are counted apart. */
+export const CONTENT_SET_MAX = 500
+
 /** A content id starts with this; a review set id is bare hex, so the two never meet. */
 const CONTENT_SET_ID_PREFIX = 'c-'
 

@@ -235,7 +235,8 @@ async function sendFrame(
       tags: { deviceId: cameraId },
       meta: { setId: row.id, error: err instanceof Error ? err.message : String(err) },
     })
-    return refuse(404, 'expired', cameraId, { why: 'frame-unreadable' })
+    // The set lives (its row said so): a frame that cannot be read is a failure, never `expired`.
+    return refuse(503, 'unavailable', cameraId, { why: 'frame-unreadable' })
   }
   res.writeHead(200, {
     'content-type': 'image/jpeg',

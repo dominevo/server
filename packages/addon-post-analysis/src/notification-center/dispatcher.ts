@@ -2730,7 +2730,21 @@ export class NcDispatcher {
     contentOf: () => Promise<string | undefined> = () => Promise.resolve(undefined),
   ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
-    if (index === undefined) return notification
+    if (index === undefined) {
+      // No index, no delivery to read a content by: say so, the row held one (D391).
+      if (entry.payload.content !== undefined) {
+        this.deps.logger.warn('notification content refused: the push goes with title and text', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            reason: 'no-delivery-index',
+            ruleId: entry.ruleId,
+            targetId: entry.targetId,
+            eventId: entry.recordId,
+          },
+        })
+      }
+      return notification
+    }
     const leftOut = (targetId: string) => (kind: string) =>
       this.deps.logger.info('app delivery media left out: it has no artifact on the shelf', {
         tags: { deviceId: entry.deviceId },
