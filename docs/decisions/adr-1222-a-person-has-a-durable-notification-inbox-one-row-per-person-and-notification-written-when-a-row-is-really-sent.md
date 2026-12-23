@@ -48,13 +48,14 @@ The outbox stays the only truth for delivery. What a person SAW lives in its own
   person or device. `getOwnEntry({ ref })` answers from it for the row's whole life and falls back to the
   delivery index; the key carries the person, so another person's reference is nothing.
 - **A delete is a tombstone** (`inbox-tombstones`, same transaction family): the reconcile and the
-  first-start backfill never bring a deleted row back. The first start backfills the outbox's kept rows
-  as READ.
+  first-start backfill never bring a deleted row back. The first start's time is persisted once
+  (`inbox-first-start`, before the first pass); rows and posts created at or before it arrive READ,
+  whoever pulls them and however long the catalog stays partial, and nothing newer ever does.
 - **External group posts** are pulled over the `notificationGroups.history` RPC at boot, every
   reconcile and on a read, with a watermark, idempotent by post id, for the owners of the members that
   took them (as they are in the catalog now: a person is credited for a post only through a target they
   own that took it, so one who joined a group in the last minutes receives nothing from before their
-  device was a member, and the 10-minute overlap re-reads the recent posts for them). The pull pages
+  device was a member, and the 30-minute overlap re-reads the recent posts for them). The pull pages
   newest first until the window is covered. A read's pull is coalesced (one in flight, at most every
   15 s, waited for at most 3 s): a slow or failed pull is logged and the list answers without the posts.
   The unread count makes the same pull, so the badge and the list agree.
@@ -83,8 +84,10 @@ is what makes it durable, and it must stay idempotent. A partially failed group 
 owner of a member (the catalog, not the per-member outcome, decides who a group reaches). `actions`
 are not on an entry: the delivery index keeps action codes for 24 h only. Media of a row written after
 its delivery left the index (a late reconcile) is empty. A sent row that is only reconciled after the
-reconcile's 10-minute overlap, with a fire time older than that, is not seen again: the outbox's own
-retries finish well inside it.
+reconcile's 30-minute overlap, with a fire time older than that, is not seen again. The outbox backs
+off from 5 s, doubling to a 300 s cap over 8 attempts, so it waits 5+10+20+40+80+160+300 = 615 s
+before counting the attempts' own duration and the initial hold; 30 minutes bounds that with room.
+A reference is written only when its record is missing, so a pass over unchanged rows writes nothing.
 
 ## Enforcement
 

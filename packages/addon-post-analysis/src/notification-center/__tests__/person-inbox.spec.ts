@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NcPersonInbox, type InboxDelivery } from '../inbox/person-inbox.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
-import { makeNcRecords } from './support/nc-test-deps.js'
+import { makeNcRecords, withNcFaults } from './support/nc-test-deps.js'
 
 const logger = makeSilentLogger()
 
@@ -273,6 +273,47 @@ describe('NcPersonInbox delivery references', () => {
         .kind(ncDurableRecordKinds['inbox-refs'])
         .count({ where: { userId: 'u1' } }),
     ).toBe(0)
+  })
+})
+
+describe('NcPersonInbox references are written only when missing', () => {
+  const REF = 'dlv_cccccccccccccccc'
+
+  function counting() {
+    const base = makeNcRecords()
+    const writes: string[] = []
+    const world = withNcFaults(base, {
+      aroundWrite: async (kind, id) => {
+        if (kind.includes('inbox-refs')) writes.push(id ?? '*')
+      },
+    })
+    const inbox = new NcPersonInbox({
+      records: world.records,
+      logger,
+      now: () => 1_000_000,
+      idKey: async () => 'test-key',
+    })
+    return { inbox, writes, base }
+  }
+
+  it('a second identical record() writes no reference', async () => {
+    const { inbox, writes } = counting()
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF] }))
+    expect(writes).toHaveLength(1)
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF] }))
+    expect(writes).toHaveLength(1)
+  })
+
+  it('a reference record that was lost is written back', async () => {
+    const { inbox, writes, base } = counting()
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF] }))
+    await base.records
+      .kind(ncDurableRecordKinds['inbox-refs'])
+      .deleteWhere({ where: { userId: 'u1' } })
+    expect(await inbox.rowIdOfRef('u1', REF)).toBeUndefined()
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF] }))
+    expect(writes).toHaveLength(2)
+    expect(await inbox.rowIdOfRef('u1', REF)).toBeDefined()
   })
 })
 

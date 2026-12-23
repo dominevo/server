@@ -353,6 +353,100 @@ describe('inbox reconcile and backfill', () => {
   })
 })
 
+describe('inbox: the first start is persisted, only what came before it arrives read', () => {
+  const MIN = 60_000
+  function post(id: string, createdAt: number): GroupPost {
+    return {
+      id,
+      groupId: GROUP,
+      groupName: 'Family',
+      senderUserId: 'root',
+      title: id,
+      body: 'Hello',
+      priority: 3,
+      createdAt,
+      members: [{ targetId: appTargetId(ALICE_PHONE), status: 'sent' as const }],
+    }
+  }
+
+  it('a catalog that stays partial over two passes: the older row and post are read, the new ones unread', async () => {
+    const all: GroupPost[] = [post('old-post', T0 - 5 * MIN)]
+    let down = true
+    const w = await world({
+      withHook: false,
+      posts: async (q) =>
+        all
+          .filter((p) => q.since === undefined || p.createdAt >= q.since)
+          .toSorted((a, b) => b.createdAt - a.createdAt)
+          .slice(0, q.limit),
+      targets: async () => TARGETS,
+      unreadable: () => (down ? [{ addonId: 'core-notifier', error: 'down' }] : []),
+    })
+    await w.deliver('old-row', appTargetId(ALICE_PHONE), T0 - 4 * MIN)
+    w.clock.now = T0
+    await w.center.start()
+    await w.deliver('new-row', appTargetId(ALICE_PHONE), T0 + 2 * MIN)
+    all.push(post('new-post', T0 + 3 * MIN))
+    w.clock.now = T0 + 10 * MIN
+    await w.center.start()
+    down = false
+    w.clock.now = T0 + 20 * MIN
+    await w.center.start()
+    const read = Object.fromEntries((await w.list(ALICE)).entries.map((e) => [e.title, e.read]))
+    expect(read).toEqual({
+      'Title old-row': true,
+      'old-post': true,
+      'Title new-row': false,
+      'new-post': false,
+    })
+    w.center.stop()
+  })
+
+  it('a read that pulls the posts before the first reconcile finished leaves the old posts read', async () => {
+    const w = await world({
+      withHook: false,
+      posts: async () => [post('old-post', T0 - 5 * MIN)],
+    })
+    w.clock.now = T0
+    await w.center.start()
+    w.clock.now = T0 + MIN
+    const meta = w.records.records.kind(ncDurableRecordKinds.meta)
+    await meta.delete('inbox-posts-watermark')
+    await meta.delete('inbox-watermark')
+    await w.records.records
+      .kind(ncDurableRecordKinds.inbox)
+      .deleteWhere({ where: { userId: ALICE } })
+    const entries = (await w.list(ALICE)).entries
+    expect(entries.map((e) => [e.title, e.read])).toEqual([['old-post', true]])
+    w.center.stop()
+  })
+})
+
+describe('inbox: a late live write is credited by the next reconcile', () => {
+  it('a row fired 11 minutes before the watermark whose live write failed is credited', async () => {
+    let down = false
+    const w = await world({
+      targets: async () => {
+        if (down) throw new Error('catalog down')
+        return TARGETS
+      },
+    })
+    w.clock.now = T0
+    await w.center.start()
+    // The pass at T0 + 20 min sets the watermark there.
+    w.clock.now = T0 + 20 * 60_000
+    await w.center.start()
+    down = true
+    await w.deliver('late', appTargetId(ALICE_PHONE), T0 + 9 * 60_000)
+    down = false
+    expect((await w.list(ALICE)).entries).toHaveLength(0)
+    w.clock.now = T0 + 25 * 60_000
+    await w.center.start()
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Title late'])
+    w.center.stop()
+  })
+})
+
 describe('inbox group posts', () => {
   const post: GroupPost = {
     id: 'p1',

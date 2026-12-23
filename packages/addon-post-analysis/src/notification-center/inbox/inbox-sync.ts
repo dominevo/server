@@ -4,8 +4,8 @@
  * The live write (`NcInboxWriter.onSent`) is best effort: a restart between the send and the write
  * loses it. This pass reads the SENT outbox rows newer than a persisted watermark and credits them,
  * idempotently (a row already there merges to nothing; a tombstoned one is never written). The very
- * first run has no watermark: it backfills what the outbox kept, and marks it READ — the person
- * did not just receive it.
+ * first run has no watermark: it backfills what the outbox kept. What was created before the
+ * persisted first start arrives READ — the person did not just receive it; later rows never do.
  */
 import type { IScopedLogger, RecordsAccess } from '@dominevo/types'
 import type { GroupPostReader } from '../group-post-history.js'
@@ -16,8 +16,14 @@ import type { InboxCatalog, NcInboxWriter } from './inbox-writer.js'
 
 const WATERMARK_KEY = 'inbox-watermark'
 const POSTS_WATERMARK_KEY = 'inbox-posts-watermark'
-/** Re-read this much before a watermark: the writes are idempotent, a late row is not lost. */
-const OVERLAP_MS = 10 * 60_000
+const FIRST_START_KEY = 'inbox-first-start'
+/**
+ * Re-read this much before a watermark: the writes are idempotent, a late row is not lost. The
+ * outbox retries a failed delivery with a 5 s base doubling to a 300 s cap over 8 attempts, so it
+ * waits 5+10+20+40+80+160+300 = 615 s (outbox.ts), plus the attempts' own duration and the first
+ * hold. A row fires, then lands up to that much later: 30 minutes covers it with room.
+ */
+const OVERLAP_MS = 30 * 60_000
 const RECONCILE_ROW_LIMIT = 20_000
 /** A read pulls the group posts at most this often, and waits for the pull at most this long. */
 const PULL_MIN_INTERVAL_MS = 15_000
@@ -58,6 +64,28 @@ export class NcInboxSync {
     return typeof value.ts === 'number' && Number.isFinite(value.ts) ? value.ts : null
   }
 
+  /**
+   * The time of the very first start, persisted once before the first pass. Whatever pulls rows or
+   * posts marks as READ only what was created at or before it: the person did not just receive
+   * those, and nothing newer arrives read however long the catalog stays partial.
+   */
+  private firstStartPending: Promise<number> | undefined
+  private firstStart(): Promise<number> {
+    this.firstStartPending ??= this.loadFirstStart().catch((err: unknown) => {
+      this.firstStartPending = undefined
+      throw err
+    })
+    return this.firstStartPending
+  }
+
+  private async loadFirstStart(): Promise<number> {
+    const kept = await this.watermark(FIRST_START_KEY)
+    if (kept !== null) return kept
+    const at = this.deps.now()
+    await this.setWatermark(FIRST_START_KEY, at)
+    return at
+  }
+
   private async setWatermark(key: string, ts: number): Promise<void> {
     await this.meta.put({ id: key, data: { value: { ts } } })
   }
@@ -69,6 +97,7 @@ export class NcInboxSync {
    * target was missing are read again once the holder answers.
    */
   async reconcile(): Promise<InboxReconcileResult> {
+    const readBefore = await this.firstStart()
     const startedAt = this.deps.now()
     const mark = await this.watermark(WATERMARK_KEY)
     const firstRun = mark === null
@@ -109,10 +138,10 @@ export class NcInboxSync {
     let credited = 0
     // Oldest first: a row's group beats a direct delivery whichever came first, and the order is stable.
     for (const row of [...rows].reverse()) {
-      credited += await this.deps.writer.onSent(row, { asRead: firstRun, catalog })
+      credited += await this.deps.writer.onSent(row, { readBefore, catalog })
     }
     if (complete) await this.setWatermark(WATERMARK_KEY, startedAt)
-    await this.pullPosts(firstRun)
+    await this.pullPosts()
     return { credited, firstRun, complete }
   }
 
@@ -154,11 +183,12 @@ export class NcInboxSync {
   }
 
   /** The external group posts since their own watermark. A failed pull is logged and retried by the next one. */
-  async pullPosts(asRead = false): Promise<boolean> {
+  async pullPosts(): Promise<boolean> {
     if (this.deps.readGroupPosts === undefined) return true
-    const startedAt = this.deps.now()
     let mark: number | null
+    let readBefore: number
     try {
+      readBefore = await this.firstStart()
       mark = await this.watermark(POSTS_WATERMARK_KEY)
     } catch (err) {
       this.deps.logger.warn('inbox: the group posts watermark could not be read', {
@@ -166,8 +196,9 @@ export class NcInboxSync {
       })
       return false
     }
+    const startedAt = this.deps.now()
     const since = mark === null ? startedAt - INBOX_RETENTION_MS : mark - OVERLAP_MS
-    const ok = await this.deps.writer.pullGroupPosts(this.deps.readGroupPosts, since, asRead)
+    const ok = await this.deps.writer.pullGroupPosts(this.deps.readGroupPosts, since, readBefore)
     if (!ok) return false
     try {
       await this.setWatermark(POSTS_WATERMARK_KEY, startedAt)

@@ -56,6 +56,11 @@ export interface InboxCatalog {
 }
 
 /** The people one target reaches, from the catalog the hub already holds (never a membership made up here). */
+/** True when a notification was created at or before the install's first start: it arrives read. */
+function isBefore(createdAt: number, readBefore: number | undefined): boolean {
+  return readBefore !== undefined && createdAt <= readBefore
+}
+
 export function personsOfTarget(
   targetId: string,
   targets: readonly NcTargetRef[],
@@ -113,7 +118,7 @@ export class NcInboxWriter {
    */
   async onSent(
     entry: NcOutboxEntry,
-    options?: { readonly asRead?: boolean; readonly catalog?: InboxCatalog },
+    options?: { readonly readBefore?: number; readonly catalog?: InboxCatalog },
   ): Promise<number> {
     if (!isReallySent(entry)) return 0
     const catalog = options?.catalog ?? (await this.catalog())
@@ -160,14 +165,18 @@ export class NcInboxWriter {
         priority: entry.payload.priority,
         ruleName: entry.payload.ruleName,
         ...(entry.trackId !== undefined ? { trackId: entry.trackId } : {}),
-        ...(options?.asRead === true ? { asRead: true } : {}),
+        ...(isBefore(entry.createdAt, options?.readBefore) ? { asRead: true } : {}),
       })
     }
     return persons.length
   }
 
   /** One external post to a notifier group, for the owners of the members that took it. Idempotent by post id. */
-  async onGroupPost(post: GroupPost, asRead: boolean, catalog: InboxCatalog): Promise<number> {
+  async onGroupPost(
+    post: GroupPost,
+    readBefore: number | undefined,
+    catalog: InboxCatalog,
+  ): Promise<number> {
     const took = new Set(post.members.filter((m) => m.status === 'sent').map((m) => m.targetId))
     const owners = new Set<string>()
     for (const targetId of took) {
@@ -193,7 +202,7 @@ export class NcInboxWriter {
         groupName: post.groupName,
         priority: post.priority,
         ruleName: post.groupName,
-        ...(asRead ? { asRead: true } : {}),
+        ...(isBefore(post.createdAt, readBefore) ? { asRead: true } : {}),
       })
     }
     return owners.size
@@ -208,7 +217,7 @@ export class NcInboxWriter {
   async pullGroupPosts(
     read: GroupPostReader | undefined,
     since: number | undefined,
-    asRead: boolean,
+    readBefore: number | undefined,
   ): Promise<boolean> {
     if (read === undefined) return true
     try {
@@ -220,7 +229,7 @@ export class NcInboxWriter {
           ...(until !== undefined ? { until } : {}),
           limit: POST_PAGE,
         })
-        for (const post of posts) await this.onGroupPost(post, asRead, catalog)
+        for (const post of posts) await this.onGroupPost(post, readBefore, catalog)
         const oldest = posts.reduce<number | undefined>(
           (min, post) => (min === undefined || post.createdAt < min ? post.createdAt : min),
           undefined,

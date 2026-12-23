@@ -198,7 +198,7 @@ export class NcPersonInbox {
         sources: [...sources],
         ...(allRefs.length > 0 ? { refs: [...allRefs] } : {}),
       }
-      // A reference the row did not know is written even when nothing else changed.
+      // A reference is written only when its record is missing (a lost one is healed here).
       await this.putRefs(merged, allRefs)
       if (JSON.stringify(merged) === JSON.stringify(existing)) return 'merged'
       await this.rows.put({
@@ -212,8 +212,10 @@ export class NcPersonInbox {
 
   private async putRefs(row: InboxRow, refs: readonly string[]): Promise<void> {
     for (const ref of refs) {
+      const id = inboxRefRecordId(row.userId, ref)
+      if ((await this.refs.get(id)) !== null) continue
       await this.refs.put({
-        id: inboxRefRecordId(row.userId, ref),
+        id,
         ...(row.deviceId !== undefined ? { deviceId: row.deviceId } : {}),
         data: { userId: row.userId, id: row.id, createdAt: row.createdAt },
       })
