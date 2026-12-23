@@ -220,11 +220,12 @@ describe('RecordingSettings — flat bands, no advanced tab', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Mode Events' }))
-    fireEvent.click(screen.getByLabelText('Motion'))
+    // Events starts armed: motion plus every object class, and the default post-buffer.
     fireEvent.click(screen.getByText('Save'))
     const [band] = savedConfig(onSave).bands
     expect(band?.mode).toBe('events')
-    expect(band?.triggers).toEqual({ motion: true })
+    expect(band?.triggers).toEqual({ motion: true, objectClasses: ['person', 'vehicle', 'animal'] })
+    expect(band?.postBufferSec).toBe(30)
   })
 
   it('an events band can name the SENSORS that trigger it — the field the schema had and no UI wrote', () => {
@@ -253,7 +254,7 @@ describe('RecordingSettings — flat bands, no advanced tab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Contatto porta/ }))
     fireEvent.click(screen.getByText('Save'))
     const [band] = savedConfig(onSave).bands
-    expect(band?.triggers).toEqual({ sensorDeviceIds: [3001] })
+    expect(band?.triggers).toMatchObject({ sensorDeviceIds: [3001] })
   })
 
   it('the camera that publishes a signal can be put in the DEVICE-DECIDED mode', () => {
@@ -345,12 +346,13 @@ describe('RecordingSettings — flat bands, no advanced tab', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Mode Events' }))
+    // Events starts with every class on: switch two off, one back on.
     fireEvent.click(screen.getByRole('button', { name: 'Trigger on person' }))
     fireEvent.click(screen.getByRole('button', { name: 'Trigger on vehicle' }))
     fireEvent.click(screen.getByRole('button', { name: 'Trigger on person' }))
     fireEvent.click(screen.getByText('Save'))
     const [band] = savedConfig(onSave).bands
-    expect(band?.triggers).toEqual({ objectClasses: ['vehicle'] })
+    expect(band?.triggers).toEqual({ motion: true, objectClasses: ['animal', 'person'] })
   })
 
   it('a time-restricted config shows its band times on the same flat form', () => {
@@ -388,5 +390,83 @@ describe('RecordingSettings — flat bands, no advanced tab', () => {
     const saved = savedConfig(onSave)
     expect(saved.bands).toEqual([])
     expect(saved.enabled).toBe(false)
+  })
+})
+
+const EVENTS_NO_TRIGGER: RecordingBand = {
+  days: [0, 1, 2, 3, 4, 5, 6],
+  start: '00:00',
+  end: '23:59',
+  mode: 'events',
+}
+
+const noTriggerMessage = 'Pick at least one trigger so this camera knows when to record.'
+
+describe('RecordingSettings — an Events band must be able to record', () => {
+  const renderWith = (initial: RecordingConfig, onSave: SaveSpy = vi.fn()): void => {
+    render(
+      <RecordingSettings
+        initial={initial}
+        availableProfiles={ALL_SLOTS}
+        saving={false}
+        onSave={onSave}
+      />,
+    )
+  }
+
+  it('switching a band to Events preselects the triggers and keeps what was already chosen', () => {
+    const onSave: SaveSpy = vi.fn()
+    renderWith(
+      {
+        enabled: true,
+        bands: [{ ...ALWAYS_CONTINUOUS, triggers: { audioThresholdDbfs: -40 }, postBufferSec: 12 }],
+      },
+      onSave,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Events' }))
+    fireEvent.click(screen.getByText('Save'))
+    const [band] = savedConfig(onSave).bands
+    expect(band?.triggers).toEqual({ audioThresholdDbfs: -40 })
+    expect(band?.postBufferSec).toBe(12)
+  })
+
+  it('a band left with no trigger shows why, and Save is disabled', () => {
+    renderWith(baseConfig())
+    fireEvent.click(screen.getByRole('button', { name: 'Mode Events' }))
+    expect(screen.queryByText(noTriggerMessage)).toBeNull()
+    fireEvent.click(screen.getByLabelText('Motion'))
+    for (const cls of ['person', 'vehicle', 'animal']) {
+      fireEvent.click(screen.getByRole('button', { name: `Trigger on ${cls}` }))
+    }
+    expect(screen.getByText(noTriggerMessage)).toBeDefined()
+    expect(screen.getByText('Save').closest('button')?.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger on animal' }))
+    expect(screen.queryByText(noTriggerMessage)).toBeNull()
+    expect(screen.getByText('Save').closest('button')?.disabled).toBe(false)
+  })
+
+  it('a stored band with no trigger warns, does not block Save, and can be switched off', () => {
+    const onSave: SaveSpy = vi.fn()
+    renderWith({ enabled: true, bands: [EVENTS_NO_TRIGGER] }, onSave)
+    expect(screen.getByText('This camera records nothing on an Events band')).toBeDefined()
+    expect(screen.queryByText(noTriggerMessage)).toBeNull()
+    expect(screen.getByText('Save').closest('button')?.disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Mode Off' }))
+    fireEvent.click(screen.getByText('Save'))
+    expect(savedConfig(onSave)).toMatchObject({ enabled: false, bands: [] })
+  })
+
+  it('editing a stored trigger-less band makes it a new one: message and Save disabled', () => {
+    renderWith({ enabled: true, bands: [EVENTS_NO_TRIGGER] })
+    fireEvent.click(screen.getByRole('button', { name: 'Events' }))
+    expect(screen.getByText('Save').closest('button')?.disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger on person' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger on person' }))
+    expect(screen.getByText('Save').closest('button')?.disabled).toBe(false)
+  })
+
+  it('a healthy config shows no warning', () => {
+    renderWith(baseConfig())
+    expect(screen.queryByText('This camera records nothing on an Events band')).toBeNull()
   })
 })

@@ -102,6 +102,7 @@ import {
   loadDeviceConfig,
   type RecordingConfigsState,
   saveDeviceConfig,
+  assertNoNewUnrecordableBand,
 } from './config-store.js'
 import { buildDeviceUsage, warnOnUsageMismatch } from './device-storage-usage.js'
 import { physicalRootKey } from './eviction-domain.js'
@@ -1340,6 +1341,9 @@ export function buildRecordingProvider(deps: RecordingProviderDeps): IRecordingA
     // failure (e.g. broker not ready) is logged but does NOT fail the save — the
     // readiness queue / periodic tick retries the attach.
     setDeviceConfig: async ({ deviceId, config }): Promise<RecordingConfig> => {
+      // Every writer arrives here (the editor, camera switches, MCP, exporters): a
+      // new Events band that can never record is refused; a stored one left as it is passes.
+      assertNoNewUnrecordableBand(await loadDeviceConfig(deps.configStore, deviceId), config)
       const saved = await saveDeviceConfig(deps.configStore, deviceId, config)
       // BEFORE the re-evaluate: `onConfigChanged` reaches `evaluateDevice`,
       // which reads the config straight back. A mirror updated after it would

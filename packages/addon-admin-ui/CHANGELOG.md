@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The embedded device page opens the confirmation the app asks for (open-confirm) for the shown device; nothing runs until the user confirms
 - The Boot probe failed banner now clears by itself once the connection recovers, can be dismissed, and is translated
 - The menu entry that opens the camera app is now called Cameras
+- Texts (English and Italian) for the Events band trigger message and warning
 
 ## [0.1.163] - 2026-12-23
 

@@ -6,7 +6,12 @@
  * `unavailable`; it is never reported as "not recording". A camera the
  * operator switched off (`disabled`) is never proposed a schedule (D62).
  */
-import { RecordingConfigSchema, deriveRecordingMode, type RecordingConfig } from '@dominevo/types'
+import {
+  RecordingConfigSchema,
+  defaultEventsBandTriggers,
+  deriveRecordingMode,
+  type RecordingConfig,
+} from '@dominevo/types'
 import { type DryRunOutcome, type GatedToolSpec, type HubClient } from '@dominevo/develop'
 import { z } from 'zod'
 import { adminGated, type AdminGatedResult } from './configure-common.js'
@@ -69,7 +74,16 @@ export function eventsEveryDay(base: RecordingConfig | null): RecordingConfig {
   return {
     ...base,
     enabled: true,
-    bands: [{ days: [...EVERY_DAY], start: '00:00', end: '23:59', mode: 'events' }],
+    bands: [
+      {
+        days: [...EVERY_DAY],
+        start: '00:00',
+        end: '23:59',
+        mode: 'events',
+        // An Events band with no trigger records nothing; the server refuses it.
+        triggers: defaultEventsBandTriggers(),
+      },
+    ],
     retention: { maxAgeDays: PROPOSED_RETENTION_DAYS, ...base?.retention },
   }
 }

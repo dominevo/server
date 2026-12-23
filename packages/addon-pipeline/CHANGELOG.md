@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A stream list that omits codec, resolution or fps no longer erases what the broker already knows, so profile slots stop swapping and detection stops restarting
 - A re-publish of the same stream source that omits codec, resolution and fps no longer erases what the broker already knows (a publish that states any of them, or a changed url, is taken as stated), so profile slots stop swapping and detection stops restarting
 - The LL-HLS session plane now accepts a notification's live-view token for its own camera (it was refused as an unaccepted share token)
+- Saving a recording schedule with an Events band that has no trigger is refused with a plain message; a camera already saved that way can still be switched off or edited elsewhere
 
 ## [0.1.31] - 2026-12-21
 

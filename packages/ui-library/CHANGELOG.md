@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Generated hook usePipelineOrchestratorGetNodePlacementHealth
+
 ### Changed
 
 - A personal device's location dialog lists its last 24 hours of stays (address or Unknown location with coordinates, friendly times, a Now badge) and the selected stay is shown and centred on the map; personal devices get a hero picture per role
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device card opens its own Unlock, Disarm, garage or siren confirmation when the app asks for it; the user still confirms
+- The recording settings preselect motion and objects when a band becomes Events, show a message and hold Save on a band with no trigger, and warn on a stored one
 
 ## [0.1.98] - 2026-12-23
 

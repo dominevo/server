@@ -689,5 +689,9 @@
   "personalDevicesAddon.push.neutralBody": "New notification, open the app to see it",
   "notification-group.member-not-owned": "{targetId} is not one of your own notifiers: a personal group can only hold your own",
   "notification-group.member-unverifiable": "A notifier could not be checked right now: nothing was saved, try again",
-  "notification-group.limit-reached": "You already have {max} groups, the most one person can have"
+  "notification-group.limit-reached": "You already have {max} groups, the most one person can have",
+  "recording": {
+    "events-band-no-trigger": "An Events band needs at least one trigger (motion, an object type, sound or a sensor), or the camera records nothing.",
+    "events-band-no-post-buffer": "An Events band needs a recording time after a trigger greater than zero, or the camera records nothing."
+  }
 }

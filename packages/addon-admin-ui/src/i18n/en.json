@@ -9532,7 +9532,9 @@
       "battery": "Battery",
       "batteryMin": "Battery from (%)",
       "batteryMax": "Battery below (%)",
-      "batteryGap": "Below {{level}}% nothing is recorded, events included."
+      "batteryGap": "Below {{level}}% nothing is recorded, events included.",
+      "noTrigger": "Pick at least one trigger so this camera knows when to record.",
+      "noPostBuffer": "Set a recording time after a trigger, or this camera records nothing."
     },
     "deviceExport": {
       "linked": "Linked",
@@ -9817,7 +9819,8 @@
       "segmentRange_one": "{{count}} segment range",
       "segmentRange_other": "{{count}} segment ranges",
       "recorderUnavailable": "Recorder unavailable — the recording service may not be running for this node.",
-      "playbackHint": "Recordings play in the main player above — switch back to live from there."
+      "playbackHint": "Recordings play in the main player above — switch back to live from there.",
+      "saveFailed": "The settings were not saved"
     },
     "recordingSettings": {
       "modeOff": "Off",
@@ -9840,7 +9843,9 @@
       "maxAge": "Max age",
       "days": "days",
       "maxSize": "Max size",
-      "save": "Save"
+      "save": "Save",
+      "unarmedTitle": "This camera records nothing on an Events band",
+      "unarmedBody": "An Events band has no trigger, so it never starts a recording. Pick a trigger on that band, or remove it, then save."
     },
     "sceneSettingsForm": {
       "whatItWatches": "What it watches",

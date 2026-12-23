@@ -133,6 +133,13 @@ export function RecordingPanel({ deviceId }: HostWidgetProps): JSX.Element {
             {t('uiLibrary.recordingPanel.loadingSettings', 'Loading settings…')}
           </div>
         )}
+        {setConfig.isError ? (
+          <ErrorBox
+            className="mt-2"
+            title={t('uiLibrary.recordingPanel.saveFailed', 'The settings were not saved')}
+            message={setConfig.error.message}
+          />
+        ) : null}
       </WidgetPanel>
 
       <WidgetPanel

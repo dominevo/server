@@ -27,6 +27,9 @@
 import { z } from 'zod'
 import {
   RecordingConfigSchema,
+  bandRecordability,
+  eventsBandUnrecordableReason,
+  userError,
   deriveRecordingMode,
   migrateLegacyDeviceSignalConfig,
   stripRetiredBandPreBufferSec,
@@ -323,4 +326,34 @@ export async function saveDeviceConfig(
  */
 export function activeModeForConfig(config: RecordingModeSource): RecordingStorageMode {
   return deriveRecordingMode(config)
+}
+
+/**
+ * Refuse a save that would ADD an `events` band that can never record (no
+ * trigger, or a zero post-buffer): the camera would look armed and write
+ * nothing. Only a band that is new or edited is judged. A band that is already
+ * stored exactly as it arrives passes, so a camera that was saved misconfigured
+ * before this check can still be switched off, retuned elsewhere, or read —
+ * the stored-row read schema and the boot path never run this.
+ */
+export function assertNoNewUnrecordableBand(
+  stored: RecordingConfig,
+  incoming: RecordingConfig,
+): void {
+  const standing = bandRecordability(stored.bands, incoming.bands)
+  const blocked = incoming.bands.findIndex((_, i) => standing[i] === 'blocked')
+  const band = incoming.bands[blocked]
+  if (band === undefined) return
+  if (eventsBandUnrecordableReason(band) === 'no-trigger') {
+    throw userError(
+      'recording.events-band-no-trigger',
+      undefined,
+      'An Events band needs at least one trigger (motion, an object type, sound or a sensor), or the camera records nothing.',
+    )
+  }
+  throw userError(
+    'recording.events-band-no-post-buffer',
+    undefined,
+    'An Events band needs a recording time after a trigger greater than zero, or the camera records nothing.',
+  )
 }

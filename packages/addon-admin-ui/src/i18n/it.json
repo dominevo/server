@@ -9554,7 +9554,9 @@
       "battery": "Batteria",
       "batteryMin": "Batteria da (%)",
       "batteryMax": "Batteria sotto (%)",
-      "batteryGap": "Sotto il {{level}}% non viene registrato nulla, eventi compresi."
+      "batteryGap": "Sotto il {{level}}% non viene registrato nulla, eventi compresi.",
+      "noTrigger": "Scegli almeno un innesco, così la telecamera sa quando registrare.",
+      "noPostBuffer": "Imposta un tempo di registrazione dopo l'innesco, altrimenti la telecamera non registra nulla."
     },
     "deviceExport": {
       "linked": "Collegato",
@@ -9839,7 +9841,8 @@
       "segmentRange_one": "{{count}} intervallo di segmenti",
       "segmentRange_other": "{{count}} intervalli di segmenti",
       "recorderUnavailable": "Registratore non disponibile: il servizio di registrazione potrebbe non essere in esecuzione su questo nodo.",
-      "playbackHint": "Le registrazioni vengono riprodotte nel player principale qui sopra: da lì puoi tornare al live."
+      "playbackHint": "Le registrazioni vengono riprodotte nel player principale qui sopra: da lì puoi tornare al live.",
+      "saveFailed": "Le impostazioni non sono state salvate"
     },
     "recordingSettings": {
       "modeOff": "Off",
@@ -9862,7 +9865,9 @@
       "maxAge": "Età massima",
       "days": "giorni",
       "maxSize": "Dimensione massima",
-      "save": "Salva"
+      "save": "Salva",
+      "unarmedTitle": "Questa telecamera non registra nulla su una fascia Eventi",
+      "unarmedBody": "Una fascia Eventi non ha innesco, quindi non avvia mai una registrazione. Scegli un innesco su quella fascia, oppure rimuovila, poi salva."
     },
     "sceneSettingsForm": {
       "whatItWatches": "Cosa osserva",

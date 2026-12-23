@@ -1,4 +1,9 @@
-import { deriveRecordingMode } from '@dominevo/types'
+import {
+  DEFAULT_EVENTS_BAND_BUFFER_SEC,
+  bandTriggerSources,
+  defaultEventsBandTriggers,
+  deriveRecordingMode,
+} from '@dominevo/types'
 import type {
   RecordingBand,
   RecordingBandMode,
@@ -26,6 +31,22 @@ export function alwaysBand(mode: RecordingBandMode, rest?: Partial<RecordingBand
     end: ALL_DAY_END,
     mode,
     ...rest,
+  }
+}
+
+/**
+ * A band that has just become an `events` band: with no trigger it records
+ * nothing, so it starts on motion plus every object class, with the default
+ * post-buffer. A band that already lists any trigger, or a post-buffer, keeps
+ * exactly what it has.
+ */
+export function withEventsDefaults(band: RecordingBand): RecordingBand {
+  if (band.mode !== 'events') return band
+  const hasTrigger = bandTriggerSources(band).length > 0
+  return {
+    ...band,
+    ...(hasTrigger ? {} : { triggers: defaultEventsBandTriggers() }),
+    postBufferSec: band.postBufferSec ?? DEFAULT_EVENTS_BAND_BUFFER_SEC.postBufferSec,
   }
 }
 

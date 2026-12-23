@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CamProfileSchema, type CamProfile } from '../capabilities/schemas/streaming-shared.js'
-import { FIRST_LEVEL_MACRO_CLASSES } from '../types/labels.js'
+import { FIRST_LEVEL_MACRO_CLASSES, type FirstLevelMacroClass } from '../types/labels.js'
 
 /**
  * THE canonical event-clip pad: the time window a single-timestamp analytics
@@ -284,6 +284,133 @@ export const DEFAULT_EVENTS_BAND_BUFFER_SEC = {
   postBufferSec: 30,
 } as const
 export type DefaultEventsBandBufferSec = typeof DEFAULT_EVENTS_BAND_BUFFER_SEC
+
+/**
+ * The triggers a NEW `events` band starts with: motion plus every first-level
+ * object class. An `events` band with no trigger records nothing, so an editor
+ * (and any generated proposal) never creates one empty.
+ */
+export function defaultEventsBandTriggers(): RecordingTriggers {
+  return { motion: true, objectClasses: [...FIRST_LEVEL_MACRO_CLASSES] }
+}
+
+/** The `kind`s that a trigger source can have. */
+export type TriggerSourceKind = 'motion' | 'audio' | 'object' | 'sensor' | 'signal'
+
+/**
+ * WHICH signal opened a window.
+ *
+ * Discriminated union and not a string: two sources are PARAMETRIC — one
+ * window per macro class, one per source device — and a `${kind}:${param}`
+ * typed `string` would let `'object:persno'` compile.
+ */
+export type TriggerSource =
+  | { readonly kind: 'motion' }
+  | { readonly kind: 'audio' }
+  | { readonly kind: 'object'; readonly macroClass: FirstLevelMacroClass }
+  | { readonly kind: 'sensor'; readonly sourceDeviceId: number }
+  /** The camera itself, through its `recording-signal` cap — a LEVEL, not an
+   *  edge with a timestamp. */
+  | { readonly kind: 'signal' }
+
+/**
+ * What the shared trigger decision reads of a band: the authored band plus the
+ * one fact no operator authors, that the DEVICE decides when this band records
+ * (`RecordingConfig.deviceDecision`, set only by the recorder).
+ */
+export type TriggerBand = Pick<RecordingBand, 'mode' | 'triggers' | 'postBufferSec'> & {
+  readonly deviceSignal?: true
+}
+
+const SIGNAL_SOURCES: readonly TriggerSource[] = Object.freeze([{ kind: 'signal' } as const])
+
+/**
+ * THE sources a band listens to — the only place where a band's `triggers`
+ * become `TriggerSource[]`. The recorder's gates and the "can this band ever
+ * record" predicate below read it, so the editor, the save check and the
+ * recorder cannot disagree about what counts as a trigger.
+ */
+export function bandTriggerSources(band: TriggerBand): readonly TriggerSource[] {
+  if (band.deviceSignal === true) return SIGNAL_SOURCES
+  const t = band.triggers
+  if (t === undefined) return []
+  const sources: TriggerSource[] = []
+  if (t.motion === true) sources.push({ kind: 'motion' })
+  if (t.audioThresholdDbfs !== undefined) sources.push({ kind: 'audio' })
+  // One source PER CLASS: a band listening for `person` must not be opened by
+  // every passing car.
+  for (const macroClass of t.objectClasses ?? []) sources.push({ kind: 'object', macroClass })
+  // One source PER SOURCE DEVICE, for the same reason.
+  for (const sourceDeviceId of t.sensorDeviceIds ?? []) {
+    sources.push({ kind: 'sensor', sourceDeviceId })
+  }
+  return sources
+}
+
+/** The live post-buffer of a band, in seconds: an absent field takes the default,
+ *  an explicit value — including `0` — is honoured verbatim. */
+export function resolveBandPostBufferSec(band: Pick<RecordingBand, 'postBufferSec'>): number {
+  return band.postBufferSec ?? DEFAULT_EVENTS_BAND_BUFFER_SEC.postBufferSec
+}
+
+/** Why an `events` band can never open a recording window, or `null` when it can. */
+export type EventsBandUnrecordableReason = 'no-trigger' | 'no-post-buffer'
+
+export function eventsBandUnrecordableReason(
+  band: TriggerBand,
+): EventsBandUnrecordableReason | null {
+  if (band.mode !== 'events') return null
+  if (bandTriggerSources(band).length === 0) return 'no-trigger'
+  if (resolveBandPostBufferSec(band) <= 0) return 'no-post-buffer'
+  return null
+}
+
+/**
+ * Can this band EVER open a live recording window? False for an `events` band
+ * with no trigger source of any kind (motion, audio, object classes, sensors,
+ * the device signal) or whose resolved post-buffer is zero: both are "enabled,
+ * and records nothing, forever".
+ */
+export function eventsBandCanEverDemand(band: TriggerBand): boolean {
+  return eventsBandUnrecordableReason(band) === null
+}
+
+function sortedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortedKeys)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => [k, sortedKeys(v)]),
+  )
+}
+
+/** The same stored band, key order and the retired `preBufferSec` aside. */
+export function sameStoredBand(a: RecordingBand, b: RecordingBand): boolean {
+  const { preBufferSec: _a, ...restA } = a
+  const { preBufferSec: _b, ...restB } = b
+  return JSON.stringify(sortedKeys(restA)) === JSON.stringify(sortedKeys(restB))
+}
+
+/**
+ * How each band of `next` stands against the bands already stored:
+ * `ok` records, `stored` cannot record but is exactly as it was stored (tolerated,
+ * so a camera saved that way before the check can still be edited elsewhere or
+ * switched off), `blocked` is a new or edited band that cannot record: a save
+ * with one is refused, and the editor holds Save back.
+ */
+export type BandRecordability = 'ok' | 'stored' | 'blocked'
+
+export function bandRecordability(
+  stored: readonly RecordingBand[],
+  next: readonly RecordingBand[],
+): BandRecordability[] {
+  return next.map((band) => {
+    if (eventsBandUnrecordableReason(band) === null) return 'ok'
+    return stored.some((existing) => sameStoredBand(existing, band)) ? 'stored' : 'blocked'
+  })
+}
 
 /**
  * Drop the RETIRED band `preBufferSec` from a persisted recording config.

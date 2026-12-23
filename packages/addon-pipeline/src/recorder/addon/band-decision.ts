@@ -17,14 +17,26 @@
  * unit-testable without ffmpeg, the broker, the event bus, or a real wall clock.
  */
 import { PREBUFFER_MAX_MS } from '../../stream-broker/prebuffer.js'
-import { DEFAULT_EVENTS_BAND_BUFFER_SEC } from '@dominevo/types'
+import {
+  DEFAULT_EVENTS_BAND_BUFFER_SEC,
+  bandTriggerSources,
+  eventsBandCanEverDemand,
+  resolveBandPostBufferSec,
+} from '@dominevo/types'
 import type {
-  FirstLevelMacroClass,
+  TriggerSource,
+  TriggerSourceKind,
   RecordingBand,
   RecordingBandAudio,
   RecordingConfig,
 } from '@dominevo/types'
 import { activeBandAt, type BatteryContext } from '../band-engine.js'
+
+// The trigger vocabulary and the "can this band ever record" decision live in
+// `@dominevo/types`, shared with the save check and the editor; re-exported so the
+// recorder's imports are unchanged.
+export { bandTriggerSources, eventsBandCanEverDemand }
+export type { TriggerSource, TriggerSourceKind }
 
 /**
  * A band the DECISION reads — an authored {@link RecordingBand} plus the one
@@ -104,39 +116,9 @@ export interface BandBufferMs {
 export function resolveBandBufferMs(band: EffectiveBand): BandBufferMs {
   return {
     preMs: PREBUFFER_MAX_MS,
-    postMs: (band.postBufferSec ?? DEFAULT_EVENTS_BAND_BUFFER_SEC.postBufferSec) * 1000,
+    postMs: resolveBandPostBufferSec(band) * 1000,
   }
 }
-
-/**
- * Can this band EVER open a live recording window? False for an `events` band
- * whose resolved post-buffer is zero (only reachable by authoring an explicit
- * `0`) or which lists no trigger at all: both are "enabled, and records nothing,
- * forever". The recorder warns on it rather than dropping the device silently.
- */
-export function eventsBandCanEverDemand(band: EffectiveBand): boolean {
-  if (band.mode !== 'events') return true
-  return bandTriggerSources(band).length > 0 && resolveBandBufferMs(band).postMs > 0
-}
-
-/** The `kind`s that a trigger source can have. */
-export type TriggerSourceKind = 'motion' | 'audio' | 'object' | 'sensor' | 'signal'
-
-/**
- * WHICH signal opened a window.
- *
- * Discriminated union and not a string: two sources are PARAMETRIC — one
- * window per macro class, one per source device — and a `${kind}:${param}`
- * typed `string` would let `'object:persno'` compile.
- */
-export type TriggerSource =
-  | { readonly kind: 'motion' }
-  | { readonly kind: 'audio' }
-  | { readonly kind: 'object'; readonly macroClass: FirstLevelMacroClass }
-  | { readonly kind: 'sensor'; readonly sourceDeviceId: number }
-  /** The camera itself, through its `recording-signal` cap — a LEVEL
-   *  (see {@link holdTrigger}), not an edge with a timestamp. */
-  | { readonly kind: 'signal' }
 
 /**
  * The key under which a source keeps its windows. It is also the string
@@ -196,47 +178,6 @@ export const TRIGGER_KEY_TO_SOURCE_KIND: Readonly<Record<string, TriggerSourceKi
   // proving the `signal` source has a production feed — a mode is exactly as
   // able to be a dead knob as a trigger key was (D62).
   deviceDecision: 'signal',
-}
-
-/** The single source {@link DEVICE_DECISION_BAND} listens to, shared so the
- *  band never allocates a new one per call. */
-const SIGNAL_SOURCES: readonly TriggerSource[] = Object.freeze([{ kind: 'signal' } as const])
-
-/**
- * THE sources this band listens to — the only place where a band's `triggers`
- * become `TriggerSource[]`.
- *
- * Before there were FIVE copies of the same motion/audio if-ladder
- * (`eventsBandCanEverDemand`, `eventsBandDemanded`, `segmentRetainedForEvents`,
- * `segmentMissedByMs`, `eventsWindowCloseMs`), which with four sources
- * would have become five four-branch ladders. `RecordingController`
- * (`reportUnrecordable`, the durable reconciliation) reads the same list.
- *
- * A key in {@link UNFED_TRIGGER_KEYS} produces no sources: the band that
- * listens only to it "can never demand", and that is how the recorder
- * reports it instead of staying silent.
- */
-export function bandTriggerSources(band: EffectiveBand): readonly TriggerSource[] {
-  // The camera's own level. ONE source, unparameterized: the signal is the
-  // camera's, so there is nothing to name — and it is the ONLY source of the
-  // band the device decides through, which carries no triggers at all.
-  if (band.deviceSignal === true) return SIGNAL_SOURCES
-  const t = band.triggers
-  if (t === undefined) return []
-  const sources: TriggerSource[] = []
-  if (t.motion === true) sources.push({ kind: 'motion' })
-  if (t.audioThresholdDbfs !== undefined) sources.push({ kind: 'audio' })
-  // One source PER CLASS, not one `object` bucket: a band listening for
-  // `person` must not be opened by every passing car. The schema rejects an
-  // empty array, so an absent key is the only way to not listen.
-  for (const macroClass of t.objectClasses ?? []) sources.push({ kind: 'object', macroClass })
-  // Same reason, one source PER SOURCE DEVICE: the band that names sensor 42
-  // must not be opened by sensor 43. `MAX_SENSOR_TRIGGER_DEVICES` is what
-  // bounds the resulting key count in `TriggerState`.
-  for (const sourceDeviceId of t.sensorDeviceIds ?? []) {
-    sources.push({ kind: 'sensor', sourceDeviceId })
-  }
-  return sources
 }
 
 /**

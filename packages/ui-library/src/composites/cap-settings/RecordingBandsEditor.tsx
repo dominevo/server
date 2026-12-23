@@ -5,6 +5,9 @@ import {
   FIRST_LEVEL_MACRO_CLASSES,
   MAX_SENSOR_TRIGGER_DEVICES,
   SOURCE_CAP_ACTIVE_FIELD,
+  bandRecordability,
+  eventsBandUnrecordableReason,
+  type BandRecordability,
   type RecordingObjectTriggerClass,
 } from '@dominevo/types'
 import { DurationInput } from '../duration-input/DurationInput'
@@ -22,6 +25,7 @@ import type { RecordingBand, RecordingBandMode, TimeWindow } from '@dominevo/typ
 import {
   batteryFloorWithNoRecording,
   emptyBand,
+  withEventsDefaults,
   withBandAt,
   removeBandAt,
 } from './recording-config-form'
@@ -31,6 +35,12 @@ interface RecordingBandsEditorProps {
   readonly onChange: (bands: RecordingBand[]) => void
   /** Present when the host knows the camera — enables the sensor picker on events bands. */
   readonly sensorContext?: RecordingSensorContext
+  /**
+   * The bands as they are stored. A band that cannot record and is exactly as
+   * stored is tolerated (the server accepts it too); a new or edited one is
+   * flagged inline. Absent = nothing is stored yet.
+   */
+  readonly storedBands?: readonly RecordingBand[]
 }
 
 const BAND_MODE_VALUES: readonly RecordingBandMode[] = ['continuous', 'events']
@@ -54,10 +64,12 @@ export function RecordingBandsEditor({
   bands,
   onChange,
   sensorContext,
+  storedBands = [],
 }: RecordingBandsEditorProps): JSX.Element {
   const t = useUiText()
   const batteryOperated = sensorContext?.batteryOperated === true
   const noRecordingBelow = batteryFloorWithNoRecording(bands)
+  const standing = bandRecordability(storedBands, bands)
   return (
     <div className="space-y-2">
       {bands.length === 0 ? (
@@ -73,6 +85,7 @@ export function RecordingBandsEditor({
             onRemove={() => onChange(removeBandAt(bands, i))}
             sensorContext={sensorContext}
             showBattery={batteryOperated || band.battery !== undefined}
+            standing={standing[i] ?? 'ok'}
           />
         ))
       )}
@@ -170,13 +183,21 @@ interface BandRowProps {
   readonly onRemove: () => void
   readonly sensorContext?: RecordingSensorContext
   readonly showBattery: boolean
+  readonly standing: BandRecordability
 }
 
 function numOrUndef(value: string): number | undefined {
   return value === '' ? undefined : Number(value)
 }
 
-function BandRow({ band, onChange, onRemove, sensorContext, showBattery }: BandRowProps) {
+function BandRow({
+  band,
+  onChange,
+  onRemove,
+  sensorContext,
+  showBattery,
+  standing,
+}: BandRowProps) {
   const t = useUiText()
   const setWindow = (next: TimeWindow): void => {
     // A draft the stored band cannot hold (the last day released) keeps the previous band.
@@ -235,7 +256,7 @@ function BandRow({ band, onChange, onRemove, sensorContext, showBattery }: BandR
             <button
               key={mode}
               type="button"
-              onClick={() => onChange({ mode })}
+              onClick={() => onChange(withEventsDefaults({ ...band, mode }))}
               className={`rounded px-2 py-0.5 ${band.mode === mode ? 'bg-primary text-primary-foreground' : 'bg-surface-hover text-foreground-subtle'}`}
             >
               {bandModeLabel(t, mode)}
@@ -369,6 +390,19 @@ function BandRow({ band, onChange, onRemove, sensorContext, showBattery }: BandR
               />
             </label>
           </div>
+          {standing === 'blocked' ? (
+            <p role="alert" className="text-caption text-danger">
+              {eventsBandUnrecordableReason(band) === 'no-post-buffer'
+                ? t(
+                    'uiLibrary.recordingBands.noPostBuffer',
+                    'Set a recording time after a trigger, or this camera records nothing.',
+                  )
+                : t(
+                    'uiLibrary.recordingBands.noTrigger',
+                    'Pick at least one trigger so this camera knows when to record.',
+                  )}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

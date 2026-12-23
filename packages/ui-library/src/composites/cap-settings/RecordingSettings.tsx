@@ -1,6 +1,11 @@
 import { useState, type JSX } from 'react'
 import { Loader2, Save } from 'lucide-react'
-import { CAM_PROFILE_ORDER, deriveRecordingMode, resolveRecordingProfiles } from '@dominevo/types'
+import {
+  CAM_PROFILE_ORDER,
+  bandRecordability,
+  deriveRecordingMode,
+  resolveRecordingProfiles,
+} from '@dominevo/types'
 import type {
   RecordingBand,
   RecordingConfig,
@@ -14,8 +19,9 @@ import {
   type RecordingSensorContext,
 } from './RecordingBandsEditor'
 import { DurationInput } from '../duration-input/DurationInput'
+import { ErrorBox } from '../error-box'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
-import { alwaysBand } from './recording-config-form'
+import { alwaysBand, withEventsDefaults } from './recording-config-form'
 
 interface ModeSpec {
   readonly value: RecordingStorageMode
@@ -100,6 +106,9 @@ export function RecordingSettings({
     setCommon({ ...common, retention: { ...ret, ...patch } })
   const numOrUndef = (v: string): number | undefined => (v === '' ? undefined : Number(v))
 
+  const standing = bandRecordability(initial.bands, deviceDecision ? [] : bands)
+  const saveBlocked = standing.includes('blocked')
+
   const derivedMode = deriveRecordingMode({
     enabled: deviceDecision || bands.length > 0,
     bands,
@@ -133,7 +142,7 @@ export function RecordingSettings({
     }
     setDeviceDecision(false)
     if (mode === derivedMode) return
-    setBands([alwaysBand(mode)])
+    setBands([withEventsDefaults(alwaysBand(mode))])
   }
 
   const handleSave = (): void => {
@@ -194,7 +203,26 @@ export function RecordingSettings({
           <div className="mb-1.5 text-caption font-semibold uppercase tracking-wider text-foreground-subtle">
             {t('uiLibrary.recordingSettings.bands', 'Recording bands')}
           </div>
-          <RecordingBandsEditor bands={bands} onChange={setBands} sensorContext={sensorContext} />
+          {standing.includes('stored') ? (
+            <ErrorBox
+              variant="warning"
+              className="mb-1.5"
+              title={t(
+                'uiLibrary.recordingSettings.unarmedTitle',
+                'This camera records nothing on an Events band',
+              )}
+              message={t(
+                'uiLibrary.recordingSettings.unarmedBody',
+                'An Events band has no trigger, so it never starts a recording. Pick a trigger on that band, or remove it, then save.',
+              )}
+            />
+          ) : null}
+          <RecordingBandsEditor
+            bands={bands}
+            onChange={setBands}
+            sensorContext={sensorContext}
+            storedBands={initial.bands}
+          />
           <p className="mt-1.5 text-caption text-foreground-subtle">
             {t(
               'uiLibrary.recordingSettings.bandsHint',
@@ -281,7 +309,7 @@ export function RecordingSettings({
       <div className="flex justify-end">
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || saveBlocked}
           onClick={handleSave}
           className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
         >

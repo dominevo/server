@@ -7,6 +7,10 @@ import {
   MAX_SENSOR_TRIGGER_DEVICES,
   deriveRecordingMode,
   migrateLegacyDeviceSignalConfig,
+  bandTriggerSources,
+  defaultEventsBandTriggers,
+  eventsBandCanEverDemand,
+  eventsBandUnrecordableReason,
 } from '../recording-config.js'
 
 describe('recording-config schemas', () => {
@@ -355,5 +359,51 @@ describe('band battery condition', () => {
     expect(ok.battery).toEqual({ min: 20, max: 50 })
     expect(RecordingBandSchema.safeParse({ ...base, battery: { min: -1 } }).success).toBe(false)
     expect(RecordingBandSchema.safeParse({ ...base, battery: { max: 101 } }).success).toBe(false)
+  })
+})
+
+describe('eventsBandCanEverDemand — the one "can this band ever record" decision', () => {
+  const events = (triggers?: Record<string, unknown>, postBufferSec?: number) =>
+    RecordingBandSchema.parse({
+      days: [],
+      start: '00:00',
+      end: '23:59',
+      mode: 'events',
+      triggers,
+      postBufferSec,
+    })
+
+  it('refuses an events band with no trigger, or only empty ones', () => {
+    expect(eventsBandCanEverDemand(events(undefined))).toBe(false)
+    expect(eventsBandCanEverDemand(events({}))).toBe(false)
+    expect(eventsBandCanEverDemand(events({ motion: false }))).toBe(false)
+    expect(eventsBandUnrecordableReason(events({}))).toBe('no-trigger')
+  })
+
+  it('accepts every trigger source on its own', () => {
+    expect(eventsBandCanEverDemand(events({ motion: true }))).toBe(true)
+    expect(eventsBandCanEverDemand(events({ audioThresholdDbfs: -30 }))).toBe(true)
+    expect(eventsBandCanEverDemand(events({ objectClasses: ['person'] }))).toBe(true)
+    expect(eventsBandCanEverDemand(events({ sensorDeviceIds: [4] }))).toBe(true)
+  })
+
+  it('refuses a zero post-buffer, accepts an absent one', () => {
+    expect(eventsBandUnrecordableReason(events({ motion: true }, 0))).toBe('no-post-buffer')
+    expect(eventsBandCanEverDemand(events({ motion: true }))).toBe(true)
+  })
+
+  it('never judges a continuous band', () => {
+    const band = RecordingBandSchema.parse({ days: [], start: '00:00', end: '23:59', mode: 'continuous' })
+    expect(eventsBandCanEverDemand(band)).toBe(true)
+  })
+
+  it('the device-decision band listens to the camera signal', () => {
+    expect(eventsBandCanEverDemand({ mode: 'events', deviceSignal: true })).toBe(true)
+  })
+
+  it('the default triggers of a new events band are a band that can record', () => {
+    const triggers = defaultEventsBandTriggers()
+    expect(bandTriggerSources({ mode: 'events', triggers }).length).toBe(4)
+    expect(eventsBandCanEverDemand({ mode: 'events', triggers })).toBe(true)
   })
 })
