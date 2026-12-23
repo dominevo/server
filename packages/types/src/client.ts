@@ -190,6 +190,7 @@ export {
   ruleEditorSectionsForKind,
   ruleGroupingApplies,
   ruleKindOf,
+  ruleKindHasPictures,
   ruleKindSpec,
   ruleSeedForSection,
   searchIcons,

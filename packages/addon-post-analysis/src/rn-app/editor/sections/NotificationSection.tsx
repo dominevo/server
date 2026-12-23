@@ -6,7 +6,7 @@
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
 import { useNcT } from '../../use-nc-t.js'
-import { ruleKindSpec } from '@dominevo/types/client'
+import { ruleKindHasPictures, ruleKindSpec } from '@dominevo/types/client'
 
 import { StepperRow } from '../../ui/StepperRow.js'
 
@@ -26,7 +26,7 @@ import type {
   NcTemplateVarDescriptor,
 } from '../../form/nc-wire.js'
 import { MediaPolicyFields } from './MediaPolicyFields.js'
-import { debugToolsOffer, ruleKindHasPictures } from './debug-tools-offer.js'
+import { debugToolsOffer } from './debug-tools-offer.js'
 import { TargetOverridesFields } from './TargetOverridesFields.js'
 import {
   isStateSummaryForm,
@@ -198,7 +198,11 @@ export function NotificationSection({
         targets={(targetsQuery.data ?? [])
           .filter((tgt) => form.targetIds.includes(tgt.id))
           .map((tgt) => {
-            const debugTools = debugToolsOffer(tgt, targetKindsQuery.data, ruleKindHasPictures(kindSpec))
+            const debugTools = debugToolsOffer(
+              tgt,
+              targetKindsQuery.data,
+              ruleKindHasPictures(kindSpec),
+            )
             return {
               id: tgt.id,
               name: tgt.name,

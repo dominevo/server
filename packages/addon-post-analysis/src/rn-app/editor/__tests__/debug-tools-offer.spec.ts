@@ -1,23 +1,24 @@
 /** Who is offered the Debug tools switch, read from the kind's declaration and never a vendor name. */
 import { describe, expect, it } from 'vitest'
 import type { TargetKind, TargetKindCaps } from '../../form/nc-wire.js'
-import { NC_RULE_KIND_SPECS } from '@dominevo/types/client'
+import { NC_RULE_KIND_SPECS, ruleKindHasPictures } from '@dominevo/types/client'
 import { NOTIFIER_GROUP_KIND as HUB_GROUP_KIND } from '@dominevo/types'
 import { groupTargetKind } from '../../../../../system/src/builtins/core-notifier/group-descriptor.js'
 import { dominevoAppTargetKind } from '../../../../../system/src/builtins/personal-devices/notify/app-target-kind.js'
 import { NOTIFIER_GROUP_KIND } from '../../nc-model.js'
-import { debugToolsOffer, ruleKindHasPictures } from '../sections/debug-tools-offer.js'
+import { debugToolsOffer } from '../sections/debug-tools-offer.js'
 
-const caps = (mediaTypes: readonly string[], max = 1): TargetKindCaps => ({
-  attachments: { mediaTypes: [...mediaTypes], mode: 'url', max },
-  actions: 0,
-  levels: [],
-  format: ['text'],
-  clickUrl: false,
-  sound: false,
-  ttl: false,
-  bodyMaxLen: 200,
-}) as TargetKindCaps
+const caps = (mediaTypes: readonly string[], max = 1): TargetKindCaps =>
+  ({
+    attachments: { mediaTypes: [...mediaTypes], mode: 'url', max },
+    actions: 0,
+    levels: [],
+    format: ['text'],
+    clickUrl: false,
+    sound: false,
+    ttl: false,
+    bodyMaxLen: 200,
+  }) as TargetKindCaps
 
 const kind = (id: string, c: TargetKindCaps, addonId = 'x'): TargetKind => ({
   kind: id,
@@ -48,7 +49,9 @@ describe('debugToolsOffer', () => {
   })
   it('offers nothing for a rule that ships no picture', () => {
     expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, false)).toBeUndefined()
-    expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, false)).toBeUndefined()
+    expect(
+      debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, false),
+    ).toBeUndefined()
   })
   it('offers nothing to a kind that delivers no attachments', () => {
     expect(debugToolsOffer({ kind: 'speaker', addonId: 'x' }, KINDS, true)).toBeUndefined()

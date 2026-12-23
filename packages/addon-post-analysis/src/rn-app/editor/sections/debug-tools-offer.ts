@@ -9,24 +9,6 @@ import { NOTIFIER_GROUP_KIND } from '../../nc-model.js'
  */
 export type DebugToolsOffer = 'app' | 'group' | 'other'
 
-/** The two facts of a rule kind spec (`@dominevo/types` `NcRuleKindSpec`) that decide a picture. */
-export interface RuleKindPictureFacts {
-  readonly carriesMedia: boolean
-  readonly deliversSourceRulePictures: boolean
-}
-
-/**
- * Does a notification of this rule kind ship a picture the flag can redraw? Either its own subject
- * freezes a frame (`carriesMedia`), or it is delivered with another rule's pictures
- * (`deliversSourceRulePictures`: an alarm set off by a detection rule, built from the source rule's
- * media in `build-entries.ts` while the alarm rule's own per-notifier entry applies). Device-event,
- * system and mixed rules own no frame and borrow none: the hub finds no media owner for them
- * (dispatcher `resolveStill`, test-event `triggerCanCarryStill`).
- */
-export function ruleKindHasPictures(spec: RuleKindPictureFacts): boolean {
-  return spec.carriesMedia || spec.deliversSourceRulePictures
-}
-
 /**
  * Read from the notifier kind's declaration, like the admin page: the switch needs the kind to
  * deliver `attachments` (`sanitizeTargetOverride` drops the flag otherwise), and an app notifier is

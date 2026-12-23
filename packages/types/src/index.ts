@@ -2661,6 +2661,7 @@ export {
   ruleEditorSectionsForKind,
   ruleGroupingApplies,
   ruleKindOf,
+  ruleKindHasPictures,
   ruleKindSpec,
   ruleMatchesSection,
   ruleSection,

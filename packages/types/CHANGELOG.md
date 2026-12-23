@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fans with oscillation axes: the hub computes the span, From, To and fixed-angle controls and runs them by intent
 - Fans with oscillation axes: the Devices widget gets a toggle per axis and, in the large size, the span, From, To and angle controls; a refused oscillation write is reported as refused
 - A device a restore built late (a held-back config row, a retried or slowly retried device) is wired like one built at boot, and a child whose parent failed for good ends with one error instead of retrying forever
+- A rule kind spec says whether it delivers another rule's pictures, and ruleKindHasPictures tells which kinds a picture can be redrawn for.
 
 ### Fixed
 

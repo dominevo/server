@@ -347,6 +347,20 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
   },
 ]
 
+/**
+ * Does a notification of this rule kind ship a picture the per-notifier `debugTools` flag can
+ * redraw? Either its own subject freezes a frame (`carriesMedia`), or it is delivered with another
+ * rule's pictures (`deliversSourceRulePictures`: an alarm set off by a detection rule, built from
+ * the source rule's media in `build-entries.ts` while the alarm rule's own per-notifier entry
+ * applies). Device-event, system and mixed rules own no frame and borrow none: the hub finds no
+ * media owner for them (dispatcher `resolveStill`, test-event `triggerCanCarryStill`).
+ */
+export function ruleKindHasPictures(
+  spec: Pick<NcRuleKindSpec, 'carriesMedia' | 'deliversSourceRulePictures'>,
+): boolean {
+  return spec.carriesMedia || spec.deliversSourceRulePictures
+}
+
 /** The spec for a kind. Total by construction — every member has an entry. */
 export function ruleKindSpec(kind: NcRuleKind): NcRuleKindSpec {
   const found = NC_RULE_KIND_SPECS.find((s) => s.kind === kind)

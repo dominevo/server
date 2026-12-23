@@ -50,6 +50,7 @@ import {
   NC_GROUPING_MIN_SEC,
   ruleDeviceCompatCapQueries,
   ruleKindOf,
+  ruleKindHasPictures,
   ruleKindSpec,
   ruleTriggerZoneIds,
   stateVocabularyFor,
@@ -1383,6 +1384,7 @@ function RuleFormDialog({
             overrides={form.targetOverrides}
             targetParams={form.targetParams}
             rulePriority={form.priority}
+            debugToolsOffered={ruleKindHasPictures(kindSpec)}
             onOverridesChange={(next) => patch({ targetOverrides: next })}
             onTargetParamsChange={(next) => patch({ targetParams: next })}
             varsFor={varsFor}

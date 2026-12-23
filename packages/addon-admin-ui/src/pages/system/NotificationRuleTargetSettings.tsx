@@ -50,6 +50,12 @@ export interface NotificationRuleTargetSettingsProps {
   readonly targetParams?: NcTargetParamsMap
   /** The rule's own priority — what a target without an override inherits. */
   readonly rulePriority: number
+  /**
+   * Whether this rule's kind ships a picture the Debug tools flag can redraw
+   * (`ruleKindHasPictures`). A flag already stored on a rule that hides the switch is kept.
+   * Default true.
+   */
+  readonly debugToolsOffered?: boolean
   readonly onOverridesChange: (next: NcTargetOverrides) => void
   readonly onTargetParamsChange?: (next: NcTargetParamsMap) => void
   readonly varsFor: (slot: 'title' | 'body') => readonly NcTemplateVarDescriptor[] | undefined
@@ -259,7 +265,7 @@ function TargetPanel(props: TargetPanelProps) {
             />
           </FormField>
         )}
-        {surface === 'rule' && has('attachments') && (
+        {surface === 'rule' && props.debugToolsOffered !== false && has('attachments') && (
           <div className="flex flex-col gap-1">
             <Switch
               checked={own.debugTools === true}
