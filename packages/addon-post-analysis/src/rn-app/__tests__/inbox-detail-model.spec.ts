@@ -60,9 +60,16 @@ describe('entryExportJson', () => {
 })
 
 describe('entryMenuActions', () => {
-  it('offers the source toggle only for a body with markup, and never a payload', () => {
-    expect(entryMenuActions(ENTRY)).toEqual(['raw', 'copyContent', 'exportJson', 'copyJson'])
+  it('offers share and the source toggle only for a body with markup, and never a payload', () => {
+    expect(entryMenuActions(ENTRY)).toEqual([
+      'raw',
+      'share',
+      'copyContent',
+      'exportJson',
+      'copyJson',
+    ])
     expect(entryMenuActions({ ...ENTRY, body: 'plain' })).toEqual([
+      'share',
       'copyContent',
       'exportJson',
       'copyJson',

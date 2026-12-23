@@ -30,7 +30,13 @@ import {
   type InboxGalleryFormat,
 } from './inbox-gallery.js'
 import type { InboxEntry } from './inbox-schemas.js'
-import { KitMediaGallery, KitRichText, useClipboard, useShareFile, useShareMedia } from './kit-extras.js'
+import {
+  KitMediaGallery,
+  KitRichText,
+  useClipboard,
+  useShareFile,
+  useShareMedia,
+} from './kit-extras.js'
 import { canDeleteFiles } from './exports-model.js'
 import {
   contentText,
@@ -172,6 +178,7 @@ function EntrySheet({
   }
   const runMenu = async (action: EntryMenuAction): Promise<void> => {
     if (action === 'raw') setRaw((v) => !v)
+    else if (action === 'share') await share()
     else if (action === 'copyContent') await copy(contentText(entry.title, entry.body))
     else if (action === 'copyJson') await copy(entryExportJson(entry, sourceLabel))
     else {
@@ -192,12 +199,6 @@ function EntrySheet({
       testID="nc-inbox-detail"
       headerActions={
         <View style={styles.actions}>
-          <SheetIconButton
-            icon="share-2"
-            label={t('app.inbox.detail.share')}
-            onPress={() => void share()}
-            testID="nc-inbox-detail-share"
-          />
           {deviceId === undefined ? null : (
             <SheetIconButton
               icon="bell-off"
@@ -232,9 +233,7 @@ function EntrySheet({
           </Text>
         </View>
       ) : null}
-      {entry.body === '' ? null : (
-        <Body body={entry.body} raw={raw} />
-      )}
+      {entry.body === '' ? null : <Body body={entry.body} raw={raw} />}
       <EntryGallery entry={entry} source={sourceLabel} isAdmin={isAdmin} />
       <Delivery entry={entry} />
       {menu ? (
@@ -249,7 +248,9 @@ function EntrySheet({
                 ? raw
                   ? t('app.activity.body.formatted')
                   : t('app.activity.body.source')
-                : t(`app.activity.send.${action}`),
+                : action === 'share'
+                  ? t('app.inbox.detail.share')
+                  : t(`app.activity.send.${action}`),
             onPress: () => void runMenu(action),
           }))}
         />
@@ -274,10 +275,16 @@ function EntrySheet({
 function Body({ body, raw }: { readonly body: string; readonly raw: boolean }): React.JSX.Element {
   const { colors } = useKitTheme()
   if (!raw && KitRichText !== undefined) {
-    return <KitRichText text={body} size={TYPOGRAPHY.size.md} selectable testID="nc-inbox-detail-body" />
+    return (
+      <KitRichText text={body} size={TYPOGRAPHY.size.md} selectable testID="nc-inbox-detail-body" />
+    )
   }
   return (
-    <Text style={[styles.body, { color: colors.foreground }]} selectable testID="nc-inbox-detail-body">
+    <Text
+      style={[styles.body, { color: colors.foreground }]}
+      selectable
+      testID="nc-inbox-detail-body"
+    >
       {raw ? body : formatBody(body)}
     </Text>
   )

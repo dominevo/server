@@ -107,7 +107,7 @@ export const INBOX_EN: Readonly<Record<string, string>> = {
   'app.groups.mute.off': 'Active',
   'app.groups.mute.h1': '1 h',
   'app.groups.mute.h8': '8 h',
-  'app.groups.mute.tomorrow': 'Tomorrow',
+  'app.groups.mute.tomorrow': 'To 8:00',
   'app.groups.mute.forever': 'Always',
   'app.groups.mute.hint': 'Only this phone is muted: your other devices still receive it.',
   'app.groups.mute.failedRead':

@@ -104,17 +104,20 @@ export function Block({
   action,
   children,
 }: {
-  readonly title: string
+  /** Omitted when the page title already says it: no heading row is drawn. */
+  readonly title?: string
   readonly action?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
     <View style={styles.block}>
-      <View style={styles.blockHead}>
-        <Text style={[styles.blockTitle, { color: colors.foregroundMuted }]}>{title}</Text>
-        {action}
-      </View>
+      {title === undefined && action === undefined ? null : (
+        <View style={styles.blockHead}>
+          <Text style={[styles.blockTitle, { color: colors.foregroundMuted }]}>{title}</Text>
+          {action}
+        </View>
+      )}
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {children}
       </View>
@@ -333,9 +336,7 @@ export function SectionRoot({
       />
       {tabs}
       {scroll ? (
-        <KitScreenScroll contentContainerStyle={sectionStyles.content}>
-          {children}
-        </KitScreenScroll>
+        <KitScreenScroll contentContainerStyle={sectionStyles.content}>{children}</KitScreenScroll>
       ) : (
         <View style={sectionStyles.list}>{children}</View>
       )}

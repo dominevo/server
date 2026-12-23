@@ -90,6 +90,9 @@ export function InboxFilterSheet({
         {customOpen ? (
           <View style={styles.dates}>
             <View style={styles.date}>
+              <Text style={[styles.caption, { color: colors.foregroundMuted }]}>
+                {t('app.inbox.sheet.from')}
+              </Text>
               <TextField
                 label={t('app.inbox.sheet.from')}
                 placeholder={t('app.inbox.sheet.dateHint')}
@@ -101,6 +104,9 @@ export function InboxFilterSheet({
               />
             </View>
             <View style={styles.date}>
+              <Text style={[styles.caption, { color: colors.foregroundMuted }]}>
+                {t('app.inbox.sheet.to')}
+              </Text>
               <TextField
                 label={t('app.inbox.sheet.to')}
                 placeholder={t('app.inbox.sheet.dateHint')}
@@ -154,7 +160,8 @@ const styles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   dates: { flexDirection: 'row', gap: SPACING.lg },
-  date: { flex: 1 },
+  date: { flex: 1, minWidth: 0, gap: SPACING.sm },
+  caption: { fontSize: TYPOGRAPHY.size.sm },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',

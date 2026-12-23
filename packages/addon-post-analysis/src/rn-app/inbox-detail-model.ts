@@ -66,12 +66,13 @@ export function exportFileName(entry: InboxEntry): string {
   return `notification-${entry.id.replace(/[^A-Za-z0-9._-]+/g, '-')}.json`
 }
 
-export type EntryMenuAction = 'raw' | 'copyContent' | 'exportJson' | 'copyJson'
+export type EntryMenuAction = 'raw' | 'share' | 'copyContent' | 'exportJson' | 'copyJson'
 
 /** The menu of an entry: the source toggle only for a body that has markup. */
 export function entryMenuActions(entry: InboxEntry): readonly EntryMenuAction[] {
   return [
     ...(hasMarkup(entry.body) ? (['raw'] as const) : []),
+    'share',
     'copyContent',
     'exportJson',
     'copyJson',

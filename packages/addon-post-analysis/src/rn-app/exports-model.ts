@@ -64,8 +64,20 @@ export function exportActions(record: ExportRecord, isAdmin: boolean): ExportAct
   return { open: ready, download: ready, remove: isAdmin }
 }
 
-export function fileActions(isAdmin: boolean): { readonly remove: boolean } {
-  return { remove: canDeleteFiles({ fileOnly: true }, isAdmin) }
+export function fileActions(isAdmin: boolean): ExportActions {
+  return { open: true, download: true, remove: canDeleteFiles({ fileOnly: true }, isAdmin) }
+}
+
+/** The reason the hub gave for a failed export. */
+export function failureReason(record: ExportRecord): string | undefined {
+  return record.state === 'failed' && record.error !== null && record.error !== ''
+    ? record.error
+    : undefined
+}
+
+/** How the viewer shows a file: a clip plays, a picture or a gif is drawn. */
+export function viewerKindOf(file: ActivityFile): 'video' | 'image' {
+  return file.mediaType === 'video' ? 'video' : 'image'
 }
 
 export type ExportRow =

@@ -5,10 +5,12 @@ import {
   canDeleteFiles,
   exportActions,
   exportRows,
+  failureReason,
   fileActions,
   parseExports,
   readExportRows,
   type ExportRecord,
+  viewerKindOf,
 } from '../exports-model.js'
 
 const EXPORT: ExportRecord = {
@@ -58,9 +60,25 @@ describe('exportActions', () => {
 })
 
 describe('fileActions', () => {
-  it('a file-only card follows the file rule', () => {
-    expect(fileActions(true)).toEqual({ remove: true })
-    expect(fileActions(false)).toEqual({ remove: false })
+  it('a file opens and downloads like a ready export, and deleting follows the file rule', () => {
+    expect(fileActions(true)).toEqual({ open: true, download: true, remove: true })
+    expect(fileActions(false)).toEqual({ open: true, download: true, remove: false })
+  })
+})
+
+describe('failureReason', () => {
+  it('is the hub reason of a failed export, and nothing otherwise', () => {
+    expect(failureReason({ ...EXPORT, state: 'failed', error: 'No footage' })).toBe('No footage')
+    expect(failureReason({ ...EXPORT, state: 'failed', error: null })).toBeUndefined()
+    expect(failureReason({ ...EXPORT, state: 'ready', error: 'stale' })).toBeUndefined()
+  })
+})
+
+describe('viewerKindOf', () => {
+  it('a clip plays, a picture shows', () => {
+    expect(viewerKindOf(FILE)).toBe('video')
+    expect(viewerKindOf({ ...FILE, mediaType: 'image' })).toBe('image')
+    expect(viewerKindOf({ ...FILE, mediaType: 'gif' })).toBe('image')
   })
 })
 

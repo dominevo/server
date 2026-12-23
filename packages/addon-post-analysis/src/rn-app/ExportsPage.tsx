@@ -19,21 +19,38 @@ import {
   type ViewerMedia,
 } from '@dominevo/viewer-kit'
 import { ErrorState } from './kit24.js'
-import { ActionButton, Block, BlockSkeleton, CardRow, Muted, SectionRoot } from './NcUi.js'
+import { Block, BlockSkeleton, CardRow, Muted, SectionRoot } from './NcUi.js'
 import { fileThumbPath } from './artifact-files.js'
 import { formatBytes } from './inbox-gallery.js'
-import { exportActions, fileActions, type ExportRow } from './exports-model.js'
+import {
+  exportActions,
+  failureReason,
+  fileActions,
+  viewerKindOf,
+  type ExportActions,
+  type ExportRow,
+} from './exports-model.js'
 import { useExportsRead, useExportsWrites } from './exports-api.js'
 import { errorText, type NcCamera } from './nc-model.js'
 import type { NcData } from './nc-api.js'
-import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
+import { CONTROL, RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
 
-const THUMB = 56
+const THUMB = 48
 
 export interface ExportsPageProps {
   readonly isAdmin: boolean
   readonly cameras: NcData<readonly NcCamera[]>
+}
+
+/** What the viewer shows and what a download saves, for one row. */
+interface Target {
+  readonly title: string
+  readonly kind: 'video' | 'image'
+  readonly url: string
+  readonly fileName: string
+  readonly mime: string
+  readonly mediaId: string
 }
 
 export function ExportsPage({ isAdmin, cameras }: ExportsPageProps): React.JSX.Element {
@@ -45,59 +62,74 @@ export function ExportsPage({ isAdmin, cameras }: ExportsPageProps): React.JSX.E
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
   const download = useMediaDownload()
-  const [viewing, setViewing] = useState<{ readonly id: string; readonly url: string } | null>(null)
+  const [viewing, setViewing] = useState<{
+    readonly row: ExportRow
+    readonly target: Target
+  } | null>(null)
   const cameraName = (id: number): string =>
     cameras.data?.find((c) => c.id === id)?.name ?? String(id)
 
-  const deliver = async (url: string, fileName: string, mime: string): Promise<void> => {
-    const headers = authHeaders(url)
-    const done = await download({
-      url,
-      fileName,
-      mime,
-      ...(headers === undefined ? {} : { headers }),
-    })
-    if (!done) notice({ title: t('app.activity.downloadFailed') })
-  }
-  const resolveExport = async (exportId: string): Promise<string | null> => {
+  const targetOf = async (row: ExportRow): Promise<Target | null> => {
+    if (row.kind === 'file') {
+      const { file } = row
+      return {
+        title: t(`app.activity.fileKind.${file.kind}`),
+        kind: viewerKindOf(file),
+        url: hubUrl(file.downloadPath),
+        fileName: file.id,
+        mime: file.mime,
+        mediaId: file.id,
+      }
+    }
     try {
-      return hubUrl(await writes.linkOf(exportId))
+      return {
+        title: t('app.activity.exportCaption'),
+        kind: 'video',
+        url: hubUrl(await writes.linkOf(row.record.id)),
+        fileName: `${row.record.id}.mp4`,
+        mime: 'video/mp4',
+        mediaId: row.record.id,
+      }
     } catch {
       notice({ title: t('app.activity.exportLink') })
       return null
     }
   }
-  const open = async (exportId: string): Promise<void> => {
-    const url = await resolveExport(exportId)
-    if (url !== null) setViewing({ id: exportId, url })
+  const deliver = async (target: Target): Promise<void> => {
+    const headers = authHeaders(target.url)
+    const done = await download({
+      url: target.url,
+      fileName: target.fileName,
+      mime: target.mime,
+      ...(headers === undefined ? {} : { headers }),
+    })
+    if (!done) notice({ title: t('app.activity.downloadFailed') })
   }
-  const removeExport = async (exportId: string): Promise<void> => {
+  const open = async (row: ExportRow): Promise<void> => {
+    const target = await targetOf(row)
+    if (target !== null) setViewing({ row, target })
+  }
+  const save = async (row: ExportRow): Promise<void> => {
+    const target = await targetOf(row)
+    if (target !== null) await deliver(target)
+  }
+  const remove = async (row: ExportRow): Promise<void> => {
+    const isExport = row.kind === 'export'
     const ok = await confirm({
-      title: t('app.activity.deleteExportTitle'),
-      message: t('app.activity.deleteExportMessage'),
+      title: t(isExport ? 'app.activity.deleteExportTitle' : 'app.activity.deleteFileTitle'),
+      message: t(isExport ? 'app.activity.deleteExportMessage' : 'app.activity.deleteFileMessage'),
       confirmLabel: t('app.activity.delete'),
       destructive: true,
     })
     if (!ok) return
     try {
-      await writes.deleteExport(exportId)
+      if (row.kind === 'export') await writes.deleteExport(row.record.id)
+      else if (!(await writes.deleteFile(row.file.id))) {
+        notice({ title: t('app.activity.deleteRefused') })
+        return
+      }
       setViewing(null)
       read.reload()
-    } catch (err) {
-      notice({ title: t('app.activity.deleteFailed'), message: errorText(err) })
-    }
-  }
-  const removeFile = async (artifactId: string): Promise<void> => {
-    const ok = await confirm({
-      title: t('app.activity.deleteFileTitle'),
-      message: t('app.activity.deleteFileMessage'),
-      confirmLabel: t('app.activity.delete'),
-      destructive: true,
-    })
-    if (!ok) return
-    try {
-      if (await writes.deleteFile(artifactId)) read.reload()
-      else notice({ title: t('app.activity.deleteRefused') })
     } catch (err) {
       notice({ title: t('app.activity.deleteFailed'), message: errorText(err) })
     }
@@ -134,20 +166,20 @@ export function ExportsPage({ isAdmin, cameras }: ExportsPageProps): React.JSX.E
               testID="nc-exports-empty"
             />
           ) : (
-            <Block title={t('app.exports.title')}>
+            <Block>
               {rows.map((row, i) => (
                 <CardRow key={row.id} first={i === 0}>
-                  <ExportCard
+                  <ExportLine
                     row={row}
-                    isAdmin={isAdmin}
+                    can={
+                      row.kind === 'export'
+                        ? exportActions(row.record, isAdmin)
+                        : fileActions(isAdmin)
+                    }
                     cameraName={cameraName}
-                    onOpen={(id) => void open(id)}
-                    onDownload={async (id) => {
-                      const url = await resolveExport(id)
-                      if (url !== null) await deliver(url, `${id}.mp4`, 'video/mp4')
-                    }}
-                    onRemoveExport={(id) => void removeExport(id)}
-                    onRemoveFile={(id) => void removeFile(id)}
+                    onOpen={() => void open(row)}
+                    onDownload={() => void save(row)}
+                    onRemove={() => void remove(row)}
                   />
                 </CardRow>
               ))}
@@ -157,11 +189,14 @@ export function ExportsPage({ isAdmin, cameras }: ExportsPageProps): React.JSX.E
       )}
       {viewing === null ? null : (
         <ExportViewer
-          url={viewing.url}
-          exportId={viewing.id}
-          isAdmin={isAdmin}
-          onDownload={() => void deliver(viewing.url, `${viewing.id}.mp4`, 'video/mp4')}
-          onRemove={() => void removeExport(viewing.id)}
+          target={viewing.target}
+          canRemove={
+            viewing.row.kind === 'export'
+              ? exportActions(viewing.row.record, isAdmin).remove
+              : fileActions(isAdmin).remove
+          }
+          onDownload={() => void deliver(viewing.target)}
+          onRemove={() => void remove(viewing.row)}
           onClose={() => setViewing(null)}
         />
       )}
@@ -169,97 +204,120 @@ export function ExportsPage({ isAdmin, cameras }: ExportsPageProps): React.JSX.E
   )
 }
 
-function ExportCard({
+/** One line: picture, title and facts, then the quiet icon buttons at the end. A tap on the line opens. */
+function ExportLine({
   row,
-  isAdmin,
+  can,
   cameraName,
   onOpen,
   onDownload,
-  onRemoveExport,
-  onRemoveFile,
+  onRemove,
 }: {
   readonly row: ExportRow
-  readonly isAdmin: boolean
+  readonly can: ExportActions
   readonly cameraName: (id: number) => string
-  readonly onOpen: (exportId: string) => void
-  readonly onDownload: (exportId: string) => Promise<void>
-  readonly onRemoveExport: (exportId: string) => void
-  readonly onRemoveFile: (artifactId: string) => void
+  readonly onOpen: () => void
+  readonly onDownload: () => void
+  readonly onRemove: () => void
 }): React.JSX.Element {
   const t = useNcT()
   const language = useNcLanguage()
   const { colors } = useKitTheme()
   const when = new Date(row.atMs).toLocaleString(language)
-  if (row.kind === 'export') {
-    const { record } = row
-    const can = exportActions(record, isAdmin)
-    return (
-      <View style={styles.card} testID={`nc-export-${record.id}`}>
-        <View style={styles.head}>
-          <Glyph icon="film" />
-          <View style={styles.text}>
-            <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
-              {t('app.activity.exportCaption')} · {cameraName(record.deviceId)}
-            </Text>
-            <Text style={[styles.meta, { color: colors.foregroundSubtle }]} numberOfLines={2}>
-              {t(`app.activity.exportState.${record.state}`)} · {when}
-              {record.fileBytes === null ? '' : ` · ${formatBytes(record.fileBytes)}`}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.actions}>
-          {can.open ? (
-            <ActionButton
-              label={t('app.exports.open')}
-              icon="play"
-              onPress={() => onOpen(record.id)}
-            />
-          ) : null}
-          {can.download ? (
-            <ActionButton
-              label={t('app.activity.download')}
-              icon="download"
-              onPress={() => void onDownload(record.id)}
-            />
-          ) : null}
-          {can.remove ? (
-            <ActionButton
-              label={t('app.activity.delete')}
-              icon="trash"
-              tone="danger"
-              onPress={() => onRemoveExport(record.id)}
-            />
-          ) : null}
-        </View>
-      </View>
-    )
-  }
-  const { file } = row
+  const isExport = row.kind === 'export'
+  const camera =
+    row.kind === 'export'
+      ? cameraName(row.record.deviceId)
+      : row.file.deviceId === null
+        ? undefined
+        : cameraName(row.file.deviceId)
+  const title =
+    (isExport ? t('app.activity.exportCaption') : t(`app.activity.fileKind.${row.file.kind}`)) +
+    (camera === undefined ? '' : ` · ${camera}`)
+  const facts = isExport
+    ? [
+        t(`app.activity.exportState.${row.record.state}`),
+        when,
+        ...(row.record.fileBytes === null ? [] : [formatBytes(row.record.fileBytes)]),
+      ]
+    : [when, formatBytes(row.file.sizeBytes)]
+  const reason = isExport ? failureReason(row.record) : undefined
+  const id = isExport ? row.record.id : row.file.id
   return (
-    <View style={styles.card} testID={`nc-file-${file.id}`}>
-      <View style={styles.head}>
-        <FileThumb path={fileThumbPath(file)} />
+    <View style={styles.line} testID={`nc-${row.kind}-${id}`}>
+      <Pressable
+        onPress={can.open ? onOpen : undefined}
+        disabled={!can.open}
+        accessibilityRole={can.open ? 'button' : undefined}
+        accessibilityLabel={can.open ? `${t('app.exports.open')} ${title}` : undefined}
+        style={styles.main}
+      >
+        {row.kind === 'file' ? <FileThumb path={fileThumbPath(row.file)} /> : <Glyph icon="film" />}
         <View style={styles.text}>
-          <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>
-            {t(`app.activity.fileKind.${file.kind}`)}
-            {file.deviceId === null ? '' : ` · ${cameraName(file.deviceId)}`}
+          <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
+            {title}
           </Text>
           <Text style={[styles.meta, { color: colors.foregroundSubtle }]} numberOfLines={2}>
-            {when} · {formatBytes(file.sizeBytes)}
+            {facts.join(' · ')}
           </Text>
+          {reason === undefined ? null : (
+            <Text style={[styles.meta, { color: colors.danger }]} numberOfLines={2}>
+              {reason}
+            </Text>
+          )}
         </View>
-      </View>
-      {fileActions(isAdmin).remove ? (
-        <View style={styles.actions}>
-          <ActionButton
-            label={t('app.activity.delete')}
-            icon="trash"
-            tone="danger"
-            onPress={() => onRemoveFile(file.id)}
+      </Pressable>
+      <View style={styles.icons}>
+        {can.open ? (
+          <RowIcon
+            icon="play"
+            label={t('app.exports.open')}
+            color={colors.foregroundMuted}
+            onPress={onOpen}
           />
-        </View>
-      ) : null}
+        ) : null}
+        {can.download ? (
+          <RowIcon
+            icon="download"
+            label={t('app.activity.download')}
+            color={colors.foregroundMuted}
+            onPress={onDownload}
+          />
+        ) : null}
+        {can.remove ? (
+          <RowIcon
+            icon="trash"
+            label={t('app.activity.delete')}
+            color={colors.danger}
+            onPress={onRemove}
+          />
+        ) : null}
+      </View>
     </View>
+  )
+}
+
+/** A quiet icon button at the end of a line, at touch size. */
+function RowIcon({
+  icon,
+  label,
+  color,
+  onPress,
+}: {
+  readonly icon: string
+  readonly label: string
+  readonly color: string
+  readonly onPress: () => void
+}): React.JSX.Element {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={styles.icon}
+    >
+      <Icon name={icon} size={20} color={color} />
+    </Pressable>
   )
 }
 
@@ -267,7 +325,7 @@ function Glyph({ icon }: { readonly icon: string }): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
     <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: colors.neutralFill }]}>
-      <Icon name={icon} size={22} color={colors.foregroundSubtle} />
+      <Icon name={icon} size={20} color={colors.foregroundSubtle} />
     </View>
   )
 }
@@ -293,16 +351,14 @@ function FileThumb({ path }: { readonly path: string | null }): React.JSX.Elemen
 }
 
 function ExportViewer({
-  url,
-  exportId,
-  isAdmin,
+  target,
+  canRemove,
   onDownload,
   onRemove,
   onClose,
 }: {
-  readonly url: string
-  readonly exportId: string
-  readonly isAdmin: boolean
+  readonly target: Target
+  readonly canRemove: boolean
   readonly onDownload: () => void
   readonly onRemove: () => void
   readonly onClose: () => void
@@ -311,28 +367,38 @@ function ExportViewer({
   const { colors } = useKitTheme()
   const notice = useNotice()
   const authHeaders = useAuthHeaders()
-  const headers = authHeaders(url)
+  const headers = authHeaders(target.url)
   const media: ViewerMedia = {
-    kind: 'video',
-    url,
+    kind: target.kind,
+    url: target.url,
     ...(headers === undefined ? {} : { headers }),
   }
   return (
     <MediaViewer
       visible
-      title={t('app.activity.exportCaption')}
+      title={target.title}
       media={media}
       metaRows={[]}
       actions={
         <View style={styles.viewerActions}>
-          <ViewerButton icon="download" label={t('app.activity.download')} color={colors.foreground} onPress={onDownload} />
-          {isAdmin ? (
-            <ViewerButton icon="trash-2" label={t('app.activity.delete')} color={colors.danger} onPress={onRemove} />
+          <ViewerButton
+            icon="download"
+            label={t('app.activity.download')}
+            color={colors.foreground}
+            onPress={onDownload}
+          />
+          {canRemove ? (
+            <ViewerButton
+              icon="trash-2"
+              label={t('app.activity.delete')}
+              color={colors.danger}
+              onPress={onRemove}
+            />
           ) : null}
         </View>
       }
       accent={colors.background}
-      mediaId={exportId}
+      mediaId={target.mediaId}
       onMediaError={() => notice({ title: t('app.activity.playFailed') })}
       closeLabel={t('app.close')}
       onClose={onClose}
@@ -359,13 +425,14 @@ function ViewerButton({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: SPACING.md, flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  line: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.lg, minWidth: 0 },
   text: { flex: 1, gap: SPACING.xs },
   title: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   meta: { fontSize: TYPOGRAPHY.size.sm },
   thumb: { width: THUMB, height: THUMB, borderRadius: RADIUS.lg },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  icons: { flexDirection: 'row', alignItems: 'center' },
+  icon: { width: CONTROL.lg, height: CONTROL.lg, alignItems: 'center', justifyContent: 'center' },
   viewerActions: { flexDirection: 'row', gap: SPACING.xl, alignItems: 'center' },
 })
