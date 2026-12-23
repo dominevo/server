@@ -2,10 +2,14 @@
  * What the hub says about the addon behind a raised notification (planning#1504): its display
  * name, and whether it was removed since.
  *
- * The roster is the only source. An addon is called gone only on a DEFINITE answer: it was listed
- * when it raised, and two fresh reads of the roster in a row both answered without it. A roster
+ * The roster is the only source, and what is read from it is who is INSTALLED and under which
+ * name: no enabled state is read, so only a removal is seen here. An addon is called gone only on a DEFINITE answer:
+ * it was listed when it raised, a fresh read answered without it, and a later fresh read, at least
+ * {@link RAISE_SOURCE_GONE_CONFIRM_MS} after the first, still answers without it. Two reads taken
+ * together would confirm nothing: an update takes the addon off the roster for a moment. A roster
  * that cannot be read, that is empty, or an addon that never appeared on it (the roster does not
- * promise to list every caller) says nothing, and the notification is sent (D49).
+ * promise to list every caller) says nothing, and the notification is sent (D49). So is the one
+ * that comes due while the absence is not yet confirmed.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
@@ -32,6 +36,10 @@ export interface NcRaiseAddonStateDeps {
 
 /** How long one roster answer serves the name lookup of a raise. */
 export const RAISE_ROSTER_TTL_MS = 60_000
+/** How long one roster answer serves the "was it removed" question: a drain asks it per row. */
+export const RAISE_ROSTER_FRESH_MS = 5_000
+/** How long an addon must stay off the roster before its waiting rows are ended. */
+export const RAISE_SOURCE_GONE_CONFIRM_MS = 60_000
 
 interface RosterRead {
   readonly at: number
@@ -41,6 +49,10 @@ interface RosterRead {
 export class NcRaiseAddonState {
   private readonly now: () => number
   private cached: RosterRead | null = null
+  /** The roster read in progress: every caller that needs one meanwhile shares it. */
+  private reading: Promise<RosterRead | null> | null = null
+  /** When each addon was first read as absent; cleared when a read lists it again. */
+  private readonly absentSince = new Map<string, number>()
 
   constructor(private readonly deps: NcRaiseAddonStateDeps) {
     this.now = deps.now ?? Date.now
@@ -48,7 +60,7 @@ export class NcRaiseAddonState {
 
   /** The name and the listed state to freeze on a new row. Never throws. */
   async describe(addonId: string): Promise<NcRaiseSource> {
-    const roster = await this.read(false)
+    const roster = await this.read(RAISE_ROSTER_TTL_MS)
     if (roster === null) return { name: addonId, listed: null }
     const name = roster.byId.get(addonId)
     return name === undefined ? { name: addonId, listed: false } : { name, listed: true }
@@ -56,28 +68,48 @@ export class NcRaiseAddonState {
 
   /**
    * Was this addon removed since it raised? `wasListed` is what {@link describe} froze on the row.
-   * Only "listed then, and absent from two fresh answers now" is yes.
+   * Only "listed then, absent from a fresh answer, and still absent from one taken at least
+   * {@link RAISE_SOURCE_GONE_CONFIRM_MS} later" is yes.
    */
   async isGone(addonId: string, wasListed: boolean | undefined): Promise<boolean> {
     if (wasListed !== true) return false
-    const first = await this.read(true)
-    if (first === null || first.byId.has(addonId)) return false
-    const second = await this.read(true)
-    return second !== null && !second.byId.has(addonId)
+    const roster = await this.read(RAISE_ROSTER_FRESH_MS)
+    // An unread roster neither confirms the absence nor clears it.
+    if (roster === null) return false
+    if (roster.byId.has(addonId)) {
+      this.absentSince.delete(addonId)
+      return false
+    }
+    const since = this.absentSince.get(addonId)
+    if (since === undefined) {
+      this.absentSince.set(addonId, roster.at)
+      this.deps.logger.info(
+        'the addon behind a raised row is off the roster: its rows end if it stays off',
+        { meta: { addonId, confirmAfterMs: RAISE_SOURCE_GONE_CONFIRM_MS } },
+      )
+      return false
+    }
+    return roster.at - since >= RAISE_SOURCE_GONE_CONFIRM_MS
   }
 
-  /** One roster answer; `null` when it could not be read or listed nothing. */
-  private async read(fresh: boolean): Promise<RosterRead | null> {
-    const now = this.now()
-    if (!fresh && this.cached !== null && now - this.cached.at < RAISE_ROSTER_TTL_MS) {
-      return this.cached
-    }
+  /** One roster answer no older than `maxAgeMs`; `null` when it could not be read or listed nothing. */
+  private async read(maxAgeMs: number): Promise<RosterRead | null> {
+    if (this.cached !== null && this.now() - this.cached.at < maxAgeMs) return this.cached
+    if (this.reading !== null) return this.reading
+    const reading = this.readOnce().finally(() => {
+      this.reading = null
+    })
+    this.reading = reading
+    return reading
+  }
+
+  private async readOnce(): Promise<RosterRead | null> {
     try {
       const entries = await this.deps.listAddons()
       // An empty roster is a hub that has not answered yet, never "every addon was removed".
       if (entries.length === 0) return null
       const read: RosterRead = {
-        at: now,
+        at: this.now(),
         byId: new Map(entries.map((entry) => [entry.id, entry.name])),
       }
       this.cached = read

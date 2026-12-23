@@ -168,7 +168,7 @@ describe('a raised row in the outbox', () => {
     expect(end['lastError']).toBe(`${RAISE_TOO_LATE}: b: push failed`)
   })
 
-  it('a row whose addon is switched off is not sent', async () => {
+  it('a row whose addon is reported gone is not sent', async () => {
     clock.now = 1_000_000
     const world = makeNcRecords()
     let sends = 0
