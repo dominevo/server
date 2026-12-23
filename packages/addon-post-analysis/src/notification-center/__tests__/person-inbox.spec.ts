@@ -392,6 +392,17 @@ describe('NcPersonInbox track texts', () => {
     expect(await inbox.trackTexts('u1', 104, ['t1'])).toEqual([])
   })
 
+  it('deleting the newest row of a track leaves no text: an older row is not promoted', async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(tracked({ dedup: 'a', createdAt: 100, title: 'older' }))
+    await inbox.record(tracked({ dedup: 'b', createdAt: 300, title: 'newer' }))
+    const newer = await inbox.getByDedup('u1', 'b')
+    if (newer === null) throw new Error('row')
+    await inbox.remove('u1', [newer.id])
+    expect(await inbox.getByDedup('u1', 'a')).not.toBeNull()
+    expect(await inbox.trackTexts('u1', 104, ['t1'])).toEqual([])
+  })
+
   it('the pointer of a row written before it existed is healed by the next record', async () => {
     const { inbox, world } = makeInbox()
     await inbox.record(tracked({ dedup: 'a' }))

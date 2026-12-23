@@ -47,20 +47,28 @@ The outbox stays the only truth for delivery. What a person SAW lives in its own
   resolving to the one merged row) and removed with the row: a delete, the horizon, the cap, a removed
   person or device. `getOwnEntry({ ref })` answers from it for the row's whole life and falls back to the
   delivery index; the key carries the person, so another person's reference is nothing.
-- **A group post's push carries a reference per receiving person.** The group's delivery
-  (`core-notifier`, `deliver(..., { openInApp: true })`, asked only by an external post) mints one `dlv_`
-  reference per app member that has an owner, hands it that member with the `open` that names it
-  (`notifications`, `delivery:<ref>`), and reports it for a member that took the post (or is still running). The
-  post's record keeps it on the member (`members[].ref`), so the inbox pull, which writes the row later, credits
-  each owner of a member that took the post with that member's reference in the same write: it resolves through
-  `inbox-refs` for the row's whole life. An authored link wins and mints nothing; a member that is not an app
-  has no reference. No second registry: `inbox-refs` is the only place a reference resolves.
+- **A group post's push carries a reference per receiving person, and the post is saved before the push.**
+  The group's delivery (`core-notifier`, `deliver(..., { openInApp: true, beforePush })`, asked only by an
+  external post) mints one `dlv_` reference per app member that has an owner, hands the set to `beforePush`,
+  which saves the post with every member `pending` and its reference, and only then pushes each member with the
+  `open` that names it (`notifications`, `delivery:<ref>`); the outcomes update the same record. If the save
+  fails the push goes out without `open` and a warning is logged; if the delivery throws the provisional post is
+  removed. The inbox pull credits the owner of every member that may have received the push (`sent`, or
+  carrying a reference while `pending` or `failed` after the hand-off) with that member's reference in the same
+  write; a member refused or skipped before the hand-off has none and gets no row. So a reference resolves
+  through `inbox-refs` for the row's whole life, also after a restart between the save and the final update. An
+  authored link wins and mints nothing; a member that is not an app has no reference. No second registry:
+  `inbox-refs` is the only place a reference resolves.
 - **The timeline's notification text is a pointer, not a scan.** `getOwnTrackTexts({ deviceId, trackIds })`
   (1..200) answers the caller's newest row per track of one camera: `inbox-refs` also holds
   `<userId>|track:<deviceId>:<trackId>` -> the newest row's id (the inbox kind is at its eight indexes, and a
   keyed read needs none), written with the row, healed by a later write, removed with the row only when it names
   that row. Two keyed reads however many tracks (proved by `EXPLAIN`); another person's track, a deleted row and a
   track without a row are absent; a failed read throws.
+  Pointers exist only for rows written by this version; this ships in the same publish as the inbox itself, so
+  no hub holds older inbox rows and no migration is needed (the first-start backfill goes through the same write
+  and creates them). Deleting the newest row of a track leaves the track without a text: an older row is not
+  promoted. The method returns only the caller's own notifications, also for a camera they can no longer open.
 - **A delete is a tombstone** (`inbox-tombstones`, same transaction family): the reconcile and the
   first-start backfill never bring a deleted row back. The first start's time is persisted once
   (`inbox-first-start`, before the first pass); rows and posts created at or before it arrive READ,

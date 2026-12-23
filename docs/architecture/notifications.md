@@ -1850,7 +1850,7 @@ and the external group post call it.
 | A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
 | A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
-| A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, kept on the post's member record and credited to that owner's inbox row) |
+| A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, saved on the post before the push and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
 
 `app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`; `media` and `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.

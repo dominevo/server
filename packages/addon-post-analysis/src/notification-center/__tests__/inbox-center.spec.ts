@@ -571,6 +571,37 @@ describe('inbox group posts', () => {
     })
   })
 
+  it('a member that may have received the push is credited: pending or failed WITH a reference', async () => {
+    const REF_ALICE = 'dlv_aaaaaaaaaaaaaaaaaaaaaa'
+    const REF_BOB = 'dlv_bbbbbbbbbbbbbbbbbbbbbb'
+    const maybe: GroupPost = {
+      ...post,
+      members: [
+        { targetId: appTargetId(ALICE_PHONE), status: 'pending', ref: REF_ALICE },
+        { targetId: appTargetId(BOB_PHONE), status: 'failed', detail: 'boom', ref: REF_BOB },
+      ],
+    }
+    const w = await world({ posts: async () => [maybe] })
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Dinner'])
+    expect((await w.list(BOB)).entries.map((e) => e.title)).toEqual(['Dinner'])
+    expect(await w.provider.getOwnEntry({ ref: REF_ALICE, caller: person(ALICE) })).toMatchObject({
+      entry: { title: 'Dinner' },
+    })
+  })
+
+  it('a member with NO reference (refused or skipped before the hand-off) gets no row', async () => {
+    const refused: GroupPost = {
+      ...post,
+      members: [
+        { targetId: appTargetId(BOB_PHONE), status: 'failed', detail: 'refused' },
+        { targetId: appTargetId(ALICE_PHONE), status: 'skipped', detail: 'disabled' },
+      ],
+    }
+    const w = await world({ posts: async () => [refused] })
+    expect((await w.list(BOB)).entries).toHaveLength(0)
+    expect((await w.list(ALICE)).entries).toHaveLength(0)
+  })
+
   it('a failed pull serves the inbox without the posts and does not throw', async () => {
     const w = await world({
       posts: async () => {
@@ -930,6 +961,19 @@ describe('inbox: words, search and references', () => {
 })
 
 describe('getOwnTrackTexts', () => {
+  it('the first-start backfill writes the track pointers through the same write', async () => {
+    const w = await world({ withHook: false })
+    await w.deliver('old', appTargetId(ALICE_PHONE), T0 + 1)
+    await w.center.start()
+    const got = await w.provider.getOwnTrackTexts({
+      deviceId: 104,
+      trackIds: ['old'],
+      caller: person(ALICE),
+    })
+    expect(got.items.map((i) => i.title)).toEqual(['Title old'])
+    w.center.stop()
+  })
+
   it("answers the caller's own newest text per track, with the row id the app opens", async () => {
     const w = await world()
     await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)

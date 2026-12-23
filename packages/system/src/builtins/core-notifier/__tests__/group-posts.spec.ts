@@ -75,7 +75,17 @@ function ref(id: string, kind: string): NotificationTargetRef {
   return { id, name: id, kind, addonId: `addon-${kind}`, enabled: true }
 }
 
-async function setup(options: { burst?: number; senderBurst?: number; groups?: Target[] } = {}) {
+async function setup(
+  options: {
+    burst?: number
+    senderBurst?: number
+    groups?: Target[]
+    members?: NotificationTargetRef[]
+    failing?: ReadonlySet<string>
+    onSend?: (targetId: string) => Promise<void>
+    crashAfterKeep?: boolean
+  } = {},
+) {
   const sent: string[] = []
   const notified = new Map<string, Notification>()
   const known = options.groups ?? [GROUP]
@@ -86,7 +96,10 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
   const group = createGroupNotificationOutputProvider({
     store,
     listTargets: async () => ({
-      targets: [{ ...ref('phone-a', 'dominevo-app'), ownerUserId: 'ann' }, ref('chat', 'zentik')],
+      targets: options.members ?? [
+        { ...ref('phone-a', 'dominevo-app'), ownerUserId: 'ann' },
+        ref('chat', 'zentik'),
+      ],
       unreadable: [],
     }),
     listMemberKinds: async () => [
@@ -96,7 +109,10 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     sendToMember: async (input): Promise<SendResult> => {
       sent.push(input.targetId)
       notified.set(input.targetId, input.notification)
-      return { success: true }
+      await options.onSend?.(input.targetId)
+      return options.failing?.has(input.targetId) === true
+        ? { success: false, error: 'boom' }
+        : { success: true }
     },
     readAlarmState: async () => null,
     ledger: new MemberLedger({ now: () => 0 }),
@@ -110,7 +126,13 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
   const provider = createNotificationGroupsProvider({
     ownerActive: async () => true,
     groups: store,
-    deliver: group.deliver,
+    deliver:
+      options.crashAfterKeep === true
+        ? async (_group, _notification, _isTest, _deadlineAt, deliverOptions) => {
+            await deliverOptions?.beforePush?.([{ targetId: 'phone-a', ref: 'dlv_crash' }])
+            throw new Error('crash')
+          }
+        : group.deliver,
     posts,
     limiter: new GroupSendLimiter({ burst: options.burst ?? 5, refillMs: 60_000 }),
     senderLimiter: new GroupSendLimiter({ burst: options.senderBurst ?? 50, refillMs: 60_000 }),
@@ -121,7 +143,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     newId: () => `post-${++n}`,
     logger,
   })
-  return { provider, sent, notified }
+  return { provider, sent, notified, posts }
 }
 
 describe('notification-groups.post', () => {
@@ -207,6 +229,60 @@ describe('a post opens in the Notifications app', () => {
     expect(notified.get('phone-a')?.open).toMatchObject({ target: `delivery:${phone?.ref}` })
     expect(chat?.ref).toBeUndefined()
     expect(notified.get('chat')?.open).toBeUndefined()
+  })
+
+  it('the references are saved BEFORE the first push, outcome not yet known', async () => {
+    const seen: (readonly string[])[] = []
+    const holder: { posts?: GroupPostStore } = {}
+    const { provider, posts } = await setup({
+      onSend: async (targetId) => {
+        if (targetId !== 'phone-a' || holder.posts === undefined) return
+        const [stored] = await holder.posts.read({ limit: 10 })
+        seen.push((stored?.members ?? []).map((m) => `${m.status}:${m.ref ?? ''}`))
+      },
+    })
+    holder.posts = posts
+    await provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.[0]).toMatch(/^pending:dlv_/)
+  })
+
+  it('when the save fails the push goes out WITHOUT open and a warning says so', async () => {
+    warn.mockClear()
+    const { provider, notified, posts } = await setup()
+    vi.spyOn(posts, 'put').mockRejectedValue(new Error('disk full'))
+    await provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+    expect(notified.get('phone-a')?.open).toBeUndefined()
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('a member whose send failed after the hand-off keeps its reference on the post', async () => {
+    const { provider } = await setup({ failing: new Set(['phone-a']) })
+    await provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+    const [post] = (await provider.history({ limit: 10, caller: ADMIN })).posts
+    const phone = post?.members.find((m) => m.targetId === 'phone-a')
+    expect(phone?.status).toBe('failed')
+    expect(phone?.ref).toMatch(/^dlv_/)
+  })
+
+  it('a member refused before the hand-off has no reference on the post', async () => {
+    const { provider } = await setup({
+      members: [
+        { ...ref('phone-a', 'dominevo-app'), ownerUserId: 'ann', enabled: false },
+        ref('chat', 'zentik'),
+      ],
+    })
+    await provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+    const [post] = (await provider.history({ limit: 10, caller: ADMIN })).posts
+    expect(post?.members.find((m) => m.targetId === 'phone-a')?.ref).toBeUndefined()
+  })
+
+  it('a delivery that throws removes the provisional post', async () => {
+    const { provider, posts } = await setup({ crashAfterKeep: true })
+    await provider
+      .post({ groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN })
+      .catch(() => undefined)
+    expect(await posts.read({ limit: 10 })).toEqual([])
   })
 })
 

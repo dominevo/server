@@ -24,6 +24,10 @@ export class GroupPostStore {
     await this.posts.put({ id: post.id, at: post.createdAt, data: post })
   }
 
+  async remove(id: string): Promise<void> {
+    await this.posts.delete(id)
+  }
+
   /** Newest first. */
   async read(query: GroupPostQuery): Promise<readonly GroupPost[]> {
     const groups = this.groupsOf(query)

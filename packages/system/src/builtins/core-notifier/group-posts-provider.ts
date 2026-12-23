@@ -74,20 +74,16 @@ function memberOutcomeOf(
   outcome: MemberOutcome,
   refs: ReadonlyMap<string, string>,
 ): GroupPostMemberOutcome {
+  const ref = refs.get(outcome.targetId)
+  const own = ref === undefined ? {} : { ref }
   switch (outcome.status) {
     case 'sent':
-    case 'pending': {
-      const ref = refs.get(outcome.targetId)
-      return {
-        targetId: outcome.targetId,
-        status: outcome.status,
-        ...(ref === undefined ? {} : { ref }),
-      }
-    }
+    case 'pending':
+      return { targetId: outcome.targetId, status: outcome.status, ...own }
     case 'skipped':
       return { targetId: outcome.targetId, status: 'skipped', detail: outcome.reason }
     case 'failed':
-      return { targetId: outcome.targetId, status: 'failed', detail: outcome.error }
+      return { targetId: outcome.targetId, status: 'failed', detail: outcome.error, ...own }
   }
 }
 
@@ -247,23 +243,7 @@ export function createNotificationGroupsProvider(
       }
       const id = deps.newId()
       const image = await importPostImage(groupId, id, message, sender)
-      let report: Awaited<ReturnType<GroupPostsDeps['deliver']>>
-      try {
-        report = await deps.deliver(
-          group,
-          groupPostNotification(message, id, image?.attachment),
-          false,
-          undefined,
-          { openInApp: true },
-        )
-      } catch (err: unknown) {
-        // Nothing went out and no row is written: the image kept for this post would be an orphan.
-        if (image !== null) await releasePostImage(groupId, id, image.artifactId)
-        throw err
-      }
-      const refs = new Map(report.refs.map((entry) => [entry.targetId, entry.ref]))
-      const members = report.outcomes.map((outcome) => memberOutcomeOf(outcome, refs))
-      const post: GroupPost = {
+      const base = {
         id,
         groupId: group.id,
         groupName: group.name,
@@ -272,10 +252,46 @@ export function createNotificationGroupsProvider(
         body: message.body,
         priority: message.priority ?? 3,
         createdAt: now,
-        members,
         via,
         ...(image === null ? {} : { imageArtifactId: image.artifactId }),
+      } satisfies Omit<GroupPost, 'members'>
+      // The references are kept BEFORE any push leaves, outcome not yet known (`pending`): a restart
+      // or a failed save after the push never leaves a reference nothing resolves. If this save
+      // fails the push goes out without `open`.
+      let provisional = false
+      let report: Awaited<ReturnType<GroupPostsDeps['deliver']>>
+      try {
+        report = await deps.deliver(
+          group,
+          groupPostNotification(message, id, image?.attachment),
+          false,
+          undefined,
+          {
+            openInApp: true,
+            beforePush: async (refs) => {
+              await deps.posts.put({
+                ...base,
+                members: refs.map(
+                  (entry): GroupPostMemberOutcome => ({
+                    targetId: entry.targetId,
+                    status: 'pending',
+                    ref: entry.ref,
+                  }),
+                ),
+              })
+              provisional = true
+            },
+          },
+        )
+      } catch (err: unknown) {
+        // Nothing went out and no row is written: the image kept for this post would be an orphan.
+        if (provisional) await deps.posts.remove(id).catch(() => undefined)
+        if (image !== null) await releasePostImage(groupId, id, image.artifactId)
+        throw err
       }
+      const refs = new Map(report.refs.map((entry) => [entry.targetId, entry.ref]))
+      const members = report.outcomes.map((outcome) => memberOutcomeOf(outcome, refs))
+      const post: GroupPost = { ...base, members }
       try {
         await deps.posts.put(post)
       } catch (err: unknown) {

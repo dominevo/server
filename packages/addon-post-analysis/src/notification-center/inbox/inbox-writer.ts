@@ -191,12 +191,17 @@ export class NcInboxWriter {
     readBefore: number | undefined,
     catalog: InboxCatalog,
   ): Promise<number> {
-    const took = new Set(post.members.filter((m) => m.status === 'sent').map((m) => m.targetId))
+    // A member whose push may have reached the person: it took the post, or a reference was handed
+    // out for it and its outcome is unknown (pending, or failed after the hand-off). One refused
+    // before the hand-off has no reference and is not credited.
+    const reached = (m: GroupPost['members'][number]): boolean =>
+      m.status === 'sent' || (m.ref !== undefined && m.status !== 'skipped')
+    const took = new Set(post.members.filter(reached).map((m) => m.targetId))
     const owners = new Set<string>()
     // The references the owner's pushes carried: each resolves to the owner's own row, for its whole life.
     const refsOf = new Map<string, string[]>()
     for (const member of post.members) {
-      if (member.status !== 'sent') continue
+      if (!reached(member)) continue
       const owner = catalog.targets.find((t) => t.id === member.targetId)?.ownerUserId
       if (owner === undefined) continue
       owners.add(owner)

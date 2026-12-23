@@ -933,7 +933,7 @@ describe('a group post opens in the Notifications app (a reference per receiving
     expect(report.refs.find((entry) => entry.targetId === 'a1')?.ref).toMatch(/^dlv_[\w-]{22}$/)
   })
 
-  it('a member that failed or was skipped reports no reference', async () => {
+  it('a member refused before the hand-off has no reference; one whose send failed keeps it', async () => {
     const r = rig()
     r.failing.add('b1')
     const g = group([{ targetId: 'a1' }, { targetId: 'b1' }, { targetId: 'off' }])
@@ -946,7 +946,51 @@ describe('a group post opens in the Notifications app (a reference per receiving
       [g],
     )
     const report = await deliver(g, POST, false, undefined, { openInApp: true })
-    expect(report.refs.map((entry) => entry.targetId)).toEqual(['a1'])
+    expect(report.refs.map((entry) => entry.targetId).sort()).toEqual(['a1', 'b1'])
+  })
+
+  it('the references are kept BEFORE the first push, and a push carries only a kept reference', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a1' }, { targetId: 'b1' }])
+    const { deliver } = r.build([appMember('a1', 'alice'), appMember('b1', 'bob')], [g])
+    const kept: string[] = []
+    let sentWhenKept = -1
+    await deliver(g, POST, false, undefined, {
+      openInApp: true,
+      beforePush: async (refs) => {
+        sentWhenKept = r.sent.length
+        kept.push(...refs.map((entry) => entry.ref))
+      },
+    })
+    expect(sentWhenKept).toBe(0)
+    expect(kept).toHaveLength(2)
+    for (const sent of r.sent) {
+      const open = sent.notification.open
+      expect(open !== undefined && 'target' in open ? open.target : undefined).toMatch(
+        /^delivery:dlv_/,
+      )
+      expect(kept.map((k) => `delivery:${k}`)).toContain(
+        open !== undefined && 'target' in open ? open.target : '',
+      )
+    }
+  })
+
+  it('when keeping the references fails the push goes out without open and the report has none', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a1' }])
+    const { deliver } = r.build([appMember('a1', 'alice')], [g])
+    const report = await deliver(g, POST, false, undefined, {
+      openInApp: true,
+      beforePush: async () => {
+        throw new Error('disk full')
+      },
+    })
+    expect(r.sent).toHaveLength(1)
+    expect(r.sent[0]?.notification.open).toBeUndefined()
+    expect(report.refs).toEqual([])
+    expect(r.lines.some((l) => l.level === 'warn' && l.message.includes('could not be kept'))).toBe(
+      true,
+    )
   })
 
   it('an authored link wins: no reference, the open stays the link', async () => {
