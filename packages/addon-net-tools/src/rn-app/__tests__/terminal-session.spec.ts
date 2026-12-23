@@ -35,7 +35,12 @@ function run(events: readonly ShellEvent[], from: ShellState = initialShell()) {
   return { state, effect }
 }
 
-const ATTACH_FRAME: WireFrame = { kind: 'attached', sessionId: 's-1', replayedBytes: 12, truncated: false }
+const ATTACH_FRAME: WireFrame = {
+  kind: 'attached',
+  sessionId: 's-1',
+  replayedBytes: 12,
+  truncated: false,
+}
 const EXIT_FRAME: WireFrame = { kind: 'exit', code: 0, signal: null }
 
 describe('a shell the hub ended', () => {
@@ -54,16 +59,17 @@ describe('a shell the hub ended', () => {
     expect(state.sessionId).toBeNull()
   })
 
-  it.each(['bad-control', 'idle', 'protocol'])(
-    'an error frame (%s) then the close ends the shell, never a re-attach',
-    (reason) => {
-      let step = stepShell(live(), error(reason))
-      step = stepShell(step.state, { type: 'closed', now: 3_000 })
-      expect(step.state.phase).toBe('refused')
-      expect(step.state.sessionId).toBeNull()
-      expect(step.effect).toEqual({ kind: 'none' })
-    },
-  )
+  it.each([
+    'bad-control',
+    'shell-error',
+    'protocol',
+  ])('an error frame (%s) then the close ends the shell, never a re-attach', (reason) => {
+    let step = stepShell(live(), error(reason))
+    step = stepShell(step.state, { type: 'closed', now: 3_000 })
+    expect(step.state.phase).toBe('refused')
+    expect(step.state.sessionId).toBeNull()
+    expect(step.effect).toEqual({ kind: 'none' })
+  })
 })
 
 const live = (): ShellState => run([{ type: 'open' }, { type: 'frame', frame: SESSION }]).state

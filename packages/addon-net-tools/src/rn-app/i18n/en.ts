@@ -227,7 +227,6 @@ export const EN: NetCatalog = {
     'net.terminal.refusal.sshOff': 'SSH is turned off for this machine',
     'net.terminal.refusal.otherNode':
       'This machine is reached from another node, which cannot open a terminal yet',
-    'net.terminal.refusal.idle': 'The terminal closed after a long silence',
     'net.terminal.refusal.shellError': 'The terminal failed',
     'net.terminal.refusal.protocol':
       'The terminal connection sent something the hub does not understand',
@@ -468,5 +467,15 @@ export const EN: NetCatalog = {
     'net.connect.differs.title': 'The code changed while you were confirming',
     'net.connect.differs.body':
       'The machine now shows a different code from the one you read. It was not confirmed: stop and check before trying again.',
+    'net.device.phone': 'Phone',
+    'net.device.tablet': 'Tablet',
+    'net.device.computer': 'Computer',
+    'net.device.browser': 'Browser',
+    'net.elsewhere.heldOn': 'Waiting, it was on {{device}}',
+    'net.favourite.add': 'Add to favourites',
+    'net.favourite.remove': 'Delete from favourites',
+    'net.favourite.mark': 'Favourite',
+    'net.upload.existsAsk': 'A file with this name is already there. Replace it?',
+    'net.upload.replace': 'Replace',
   },
 }

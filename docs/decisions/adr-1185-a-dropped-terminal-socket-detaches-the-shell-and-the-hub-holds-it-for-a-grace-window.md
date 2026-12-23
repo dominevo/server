@@ -25,7 +25,8 @@ a root-equivalent door, and the limits would stop meaning anything).
 ## Decision
 
 A socket that closes WITHOUT a client `{type:'close'}` control DETACHES the shell
-instead of ending it. The hub holds it for a grace window (10 minutes) and keeps
+instead of ending it. The hub holds it for a grace window (one hour, planning#1516;
+ten minutes before) and keeps
 the last 256 KiB of its output in a ring that drops the oldest bytes; a held shell
 gives the pty no backpressure. A new shell's first text frame is
 `{type:'session', sessionId, graceMs, tailBytes, limits}`; the id is 192 random
@@ -37,7 +38,10 @@ until its tail was replayed once, then the replay is followed by `exit` and the
 close. Refusals are named: `session-gone`, `session-not-yours` (an administrator
 gets no exception), `too-many-terminals-host`, `too-many-terminals-user`, `too-many-terminals` (3 per host, 4 per user
 administrators included, 8 on the hub). A held shell counts against every limit.
-The 15-minute idle rule keeps applying. Nothing is persisted: grace passed, an
+There is no idle rule (planning#1516): silence never ends a shell somebody is attached
+to, and a detached one lives exactly its grace window. A dial and a re-attach may name
+their device (`&device=`, plain text, 64 characters); the shell carries the name of the
+last one, and `listMyShells` returns it as `deviceName`. Nothing is persisted: grace passed, an
 exit already replayed or an addon restart all answer `session-gone`.
 `net-hosts.listMyShells` and `closeShell` let the owner see and end their shells.
 

@@ -1,13 +1,20 @@
 /**
  * UploadsStrip — the files being sent to this share, above the list: one row each with its progress, a
- * cancel while it waits or moves, and its own refusal with a retry when it failed. A file that arrived is
+ * cancel while it waits or moves, and its own refusal with a retry when it failed. A name that is taken
+ * asks instead: the file is replaced only when the person taps Replace. A file that arrived is
  * not listed: the folder under the strip shows it.
  */
 import React from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, ProgressStrip, useKitTheme, type Progress } from '@dominevo/viewer-kit'
-import { Block, CardRow, Muted, Primary } from './NetUi.js'
-import { uploadFraction, uploadReasonKey, uploadsBusy, type UploadItem } from './net-uploads.js'
+import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
+import {
+  canReplace,
+  uploadFraction,
+  uploadReasonKey,
+  uploadsBusy,
+  type UploadItem,
+} from './net-uploads.js'
 import { CONTROL, ICON, SPACING, controlHitSlop } from './net-tokens.js'
 import type { Translate } from './i18n/index.js'
 import { useNetT } from './use-net-t.js'
@@ -27,7 +34,7 @@ export function uploadLine(item: UploadItem, t: Translate): string {
         : t('net.upload.percent', { percent: Math.round(fraction * 100) })
     }
     case 'failed':
-      return t(uploadReasonKey(item.reason ?? ''))
+      return canReplace(item) ? t('net.upload.existsAsk') : t(uploadReasonKey(item.reason ?? ''))
   }
 }
 
@@ -63,6 +70,7 @@ export interface UploadsStripProps {
   readonly items: readonly UploadItem[]
   readonly onCancel: (id: string) => void
   readonly onRetry: (id: string) => void
+  readonly onReplace: (id: string) => void
   readonly onDismiss: (id: string) => void
   readonly onClear: () => void
 }
@@ -71,6 +79,7 @@ export function UploadsStrip({
   items,
   onCancel,
   onRetry,
+  onReplace,
   onDismiss,
   onClear,
 }: UploadsStripProps): React.JSX.Element | null {
@@ -99,7 +108,13 @@ export function UploadsStrip({
                   </View>
                 ) : null}
               </View>
-              {item.state === 'failed' && item.reason !== 'bad-name' ? (
+              {canReplace(item) ? (
+                <ActionButton
+                  label={t('net.upload.replace')}
+                  tone="danger"
+                  onPress={() => onReplace(item.id)}
+                />
+              ) : item.state === 'failed' && item.reason !== 'bad-name' ? (
                 <IconPress
                   icon="refresh-cw"
                   label={t('net.transfer.retry')}

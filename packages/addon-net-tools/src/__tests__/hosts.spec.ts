@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALICE, hostInput, hubFixture, shareInput } from './hub-fixture.js'
+import { ALICE, BOB, hostInput, hubFixture, shareInput } from './hub-fixture.js'
 
 const KEYCHAIN_MARKER = {
   $secret: 'secret://net-tools/addon/identities[i1].password',
@@ -68,6 +68,22 @@ describe('net-hosts registry', () => {
       shares: [share],
     })
     expect(await fx.hosts.updateHost({ hostId: 'nope', host: hostInput(host) })).toBeNull()
+  })
+
+  it('a machine is no favourite until its owner says so, and the mark belongs to that person alone', async () => {
+    const fx = hubFixture()
+    const host = await fx.hosts.createHost(hostInput({ label: 'NAS', address: '192.0.2.10' }))
+    expect(host.favourite).toBe(false)
+    const marked = await fx.hosts.updateHost({
+      hostId: host.id,
+      host: hostInput({ ...host, favourite: true }),
+    })
+    expect(marked?.favourite).toBe(true)
+    expect((await fx.hosts.listHosts())[0]?.favourite).toBe(true)
+    const bob = fx.as(BOB).hosts
+    const theirs = await bob.createHost(hostInput({ label: 'NAS', address: '192.0.2.10' }))
+    expect(theirs.favourite).toBe(false)
+    expect((await bob.listHosts()).map((h) => h.favourite)).toEqual([false])
   })
 
   it('an identity view never carries a secret, and an edit keeps the stored one', async () => {

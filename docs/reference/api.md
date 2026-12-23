@@ -4519,7 +4519,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:309`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:316`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`

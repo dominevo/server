@@ -14,7 +14,8 @@
  *
  * A socket that drops DETACHES its shell (planning#1247, D1185): the hub holds it for a grace
  * window, keeps the tail of its output, and a re-attach by session id replays that tail. Only a
- * client `close` control, the idle rule, the grace expiry or the owner ends a held shell.
+ * client `close` control, the grace expiry or the owner ends a held shell. Silence never ends a shell
+ * somebody is attached to (planning#1516): no clock runs while a socket is on it.
  */
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
@@ -51,8 +52,6 @@ import {
   type TerminalServerControl,
 } from '../shared/terminal-protocol.js'
 
-/** No byte either way for this long ends the shell. */
-export const TERMINAL_IDLE_MS = 15 * 60_000
 /** Shells open at once on this hub (held ones included). */
 export const MAX_TERMINALS = 8
 /** Shells one person holds at once, an administrator included. */
@@ -60,7 +59,9 @@ export const MAX_TERMINALS_PER_USER = 4
 /** Shells one person holds at once on one host. */
 export const MAX_TERMINALS_PER_HOST = 3
 /** A shell whose socket dropped is held this long for a re-attach. */
-export const TERMINAL_GRACE_MS = 10 * 60_000
+export const TERMINAL_GRACE_MS = 60 * 60_000
+/** The longest device name a shell carries. */
+export const TERMINAL_DEVICE_NAME_MAX = 64
 /** The output a held shell keeps for the re-attach. */
 export const TERMINAL_TAIL_BYTES = 256 * 1024
 /** A frame from the client larger than this is a protocol violation (keystrokes are small). */
@@ -96,7 +97,6 @@ export interface TerminalDeps {
   /** The door to the node that reaches a remote host; absent in a spec that serves only the hub. */
   readonly reach?: ReachPort
   readonly nodeStreams?: AddonNodeStreams
-  readonly idleMs?: number
   readonly graceMs?: number
   readonly tailBytes?: number
   readonly maxTerminals?: number
@@ -126,7 +126,6 @@ type EndReason =
   | 'client-close'
   | 'owner-close'
   | 'grace-expired'
-  | 'idle-timeout'
   | 'shell-error'
   | 'bad-control'
   | 'protocol-violation'
@@ -146,6 +145,7 @@ const QUIET_END: ReadonlySet<EndReason> = new Set<EndReason>([
 interface DialAddress {
   readonly kind: 'dial'
   readonly hostId: string
+  readonly deviceName: string | null
   readonly cols: number
   readonly rows: number
 }
@@ -153,6 +153,7 @@ interface DialAddress {
 interface AttachAddress {
   readonly kind: 'attach'
   readonly sessionId: string
+  readonly deviceName: string | null
   readonly cols: number
   readonly rows: number
 }
@@ -182,13 +183,14 @@ interface HeldSession {
   shell: TerminalShell | null
   attachment: Attachment | null
   lastActivityAt: number
+  /** The device the shell is open on, as its last client named it. */
+  deviceName: string | null
   detachedUntil: number | null
   exitFrame: TerminalServerControl | null
   exit: ShellExit | null
   /** The shell ended while nobody was attached; its tail waits for one replay. */
   exited: boolean
   paused: boolean
-  cancelIdle: (() => void) | null
   cancelGrace: (() => void) | null
   ended: boolean
 }
@@ -198,16 +200,33 @@ function dimension(raw: string | null, fallback: number): number {
   return Number.isInteger(n) && n >= 1 && n <= TERMINAL_MAX_DIMENSION ? n : fallback
 }
 
+/** The device a client says it is: plain text, no control characters, bounded. Absent when it says nothing. */
+function deviceNameOf(raw: string | null): string | null {
+  if (raw === null) return null
+  const plain = [...raw]
+    .filter((ch) => {
+      const code = ch.codePointAt(0) ?? 0
+      return code >= 0x20 && code !== 0x7f
+    })
+    .join('')
+    .trim()
+    .slice(0, TERMINAL_DEVICE_NAME_MAX)
+    .trim()
+  return plain.length === 0 ? null : plain
+}
+
 function parseAddress(url: string | undefined): TerminalAddress | null {
   const query = (url ?? '').split('?')[1] ?? ''
   const params = new URLSearchParams(query)
   const cols = dimension(params.get('cols'), TERMINAL_DEFAULT_COLS)
   const rows = dimension(params.get('rows'), TERMINAL_DEFAULT_ROWS)
+  const deviceName = deviceNameOf(params.get('device'))
   const sessionId = params.get('sessionId')
-  if (sessionId !== null && sessionId.length > 0) return { kind: 'attach', sessionId, cols, rows }
+  if (sessionId !== null && sessionId.length > 0)
+    return { kind: 'attach', sessionId, deviceName, cols, rows }
   const hostId = params.get('hostId')
   if (hostId === null || hostId.length === 0) return null
-  return { kind: 'dial', hostId, cols, rows }
+  return { kind: 'dial', hostId, deviceName, cols, rows }
 }
 
 function userOf(req: IncomingMessage): string {
@@ -235,7 +254,7 @@ function toBuffer(data: RawData): Buffer {
 function closeCodeOf(reason: EndReason): number {
   if (reason === 'bad-control') return CLOSE_PROTOCOL
   if (reason === 'protocol-violation') return CLOSE_TOO_BIG
-  if (reason.startsWith('refused:') || reason === 'idle-timeout') return CLOSE_POLICY
+  if (reason.startsWith('refused:')) return CLOSE_POLICY
   if (reason === 'shell-error') return CLOSE_INTERNAL
   return CLOSE_NORMAL
 }
@@ -246,7 +265,6 @@ function sendTo(ws: WebSocket, control: TerminalHubFrame): void {
 
 export function createTerminalService(deps: TerminalDeps): TerminalService {
   const { logger } = deps
-  const idleMs = deps.idleMs ?? TERMINAL_IDLE_MS
   const graceMs = deps.graceMs ?? TERMINAL_GRACE_MS
   const tailBytes = deps.tailBytes ?? TERMINAL_TAIL_BYTES
   const limits: NetShellLimits = {
@@ -299,19 +317,13 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   const touch = (s: HeldSession): void => {
     if (s.ended) return
     s.lastActivityAt = now()
-    // A shell that already exited has no clock but the grace window.
-    if (s.exited) return
-    s.cancelIdle?.()
-    s.cancelIdle = schedule(() => end(s, 'idle-timeout'), idleMs)
   }
 
   /** One teardown, one log line, for every way a terminal stops (D391). */
   function end(s: HeldSession, reason: EndReason, detail?: string): void {
     if (s.ended) return
     s.ended = true
-    s.cancelIdle?.()
     s.cancelGrace?.()
-    s.cancelIdle = null
     s.cancelGrace = null
     sessions.delete(s.id)
     const attachment = s.attachment
@@ -394,8 +406,6 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   const markExited = (s: HeldSession): void => {
     if (s.ended || s.exited) return
     s.exited = true
-    s.cancelIdle?.()
-    s.cancelIdle = null
     s.exitFrame ??= { type: 'exit' }
     s.shell?.stream.destroy()
     s.shell?.close()
@@ -478,7 +488,12 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     })
   }
 
-  const newSession = (user: string, userId: string, hostId: string): HeldSession => ({
+  const newSession = (
+    user: string,
+    userId: string,
+    hostId: string,
+    deviceName: string | null,
+  ): HeldSession => ({
     id: randomBytes(SESSION_ID_BYTES).toString('base64url'),
     userId,
     user,
@@ -489,12 +504,12 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     shell: null,
     attachment: null,
     lastActivityAt: now(),
+    deviceName,
     detachedUntil: null,
     exitFrame: null,
     exit: null,
     exited: false,
     paused: false,
-    cancelIdle: null,
     cancelGrace: null,
     ended: false,
   })
@@ -518,7 +533,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       return refuse(ws, user, 'too-many-terminals-user', tags, startedAt)
     if (sessions.size >= limits.hub) return refuse(ws, user, 'too-many-terminals', tags, startedAt)
     // Reserved now, so two dials racing through `prepare` cannot both take the last slot.
-    const s = newSession(user, caller.userId, address.hostId)
+    const s = newSession(user, caller.userId, address.hostId, address.deviceName)
     const attachment: Attachment = { ws }
     s.attachment = attachment
     sessions.set(s.id, s)
@@ -620,6 +635,8 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     s.cancelGrace?.()
     s.cancelGrace = null
     s.detachedUntil = null
+    // The shell is on this device now: the one it was open on no longer has it.
+    s.deviceName = address.deviceName
     const attachment: Attachment = { ws }
     s.attachment = attachment
     wireSocket(s, attachment)
@@ -686,6 +703,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
           startedAt: s.startedAt,
           lastActivityAt: s.lastActivityAt,
           attached: s.attachment !== null,
+          ...(s.deviceName !== null ? { deviceName: s.deviceName } : {}),
           ...(s.detachedUntil !== null ? { detachedUntil: s.detachedUntil } : {}),
           ...(s.exited ? { exited: { ...s.exit } } : {}),
         }))

@@ -944,7 +944,7 @@ the `$node-streams` service:
 The Net tools terminal socket does not own its shell
 ([D1185](../decisions/adr-1185-a-dropped-terminal-socket-detaches-the-shell-and-the-hub-holds-it-for-a-grace-window.md)).
 A socket that drops without a `{type:'close'}` control detaches it: the addon holds the
-shell for 10 minutes, keeps the last 256 KiB of output in a ring (oldest dropped, no
+shell for one hour (no idle rule ends a shell while a socket is attached), keeps the last 256 KiB of output in a ring (oldest dropped, no
 backpressure to the pty), and `?sessionId=` re-attaches, replaying the ring as binary
 frames then `{type:'attached', replayedBytes, truncated}`. A new shell announces itself
 with `{type:'session', sessionId, graceMs, tailBytes, limits}`. One attachment at a time;

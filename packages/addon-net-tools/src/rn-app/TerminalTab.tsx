@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   ActionSheet,
   Icon,
+  KIT_WIDE_BREAKPOINT,
   logger,
   useAuthHeaders,
   useCapClient,
@@ -59,7 +60,8 @@ import {
   type ShellState,
   type ShellStep,
 } from './terminal-session.js'
-import type { SessionLimits } from './terminal-wire.js'
+import { deviceKind, type SessionLimits } from './terminal-wire.js'
+import { netLayout } from './net-layout.js'
 import {
   applySticky,
   keyRowShown,
@@ -178,6 +180,10 @@ export function TerminalTab({
 }: TerminalTabProps): React.JSX.Element {
   const t = useNetT()
   const windowSize = useWindowDimensions()
+  // The name the hub shows for this shell on the person's other devices (the host offers none).
+  const deviceName = t(
+    `net.device.${deviceKind(Platform.OS, netLayout(Math.min(windowSize.width, windowSize.height), KIT_WIDE_BREAKPOINT))}`,
+  )
   const { colors } = useKitTheme()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
@@ -214,10 +220,11 @@ export function TerminalTab({
         sessionId,
         cols,
         rows,
+        deviceName,
         web: IS_WEB,
         pageOrigin: IS_WEB ? window.location.origin : null,
       }),
-    [hubUrl, authHeaders, host.id],
+    [hubUrl, authHeaders, host.id, deviceName],
   )
   // Set when this page is off the hub's origin and no ticket could be minted for the socket.
   const [crossOrigin, setCrossOrigin] = useState(false)

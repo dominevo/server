@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { elsewhereShells } from '../net-elsewhere.js'
+import { elsewhereLine, elsewhereShells } from '../net-elsewhere.js'
 import { adoptShell, emptySession, openHost } from '../net-session.js'
 
 const HOSTS = [
@@ -89,5 +89,29 @@ describe('bringing a shell here', () => {
     )
     const twice = adoptShell(once, HOSTS[0]!, { sessionId: 'there', graceMs: 1 }, nextId, 6)
     expect(twice.tabs[0]!.shells).toHaveLength(1)
+  })
+})
+
+describe('where a shell held elsewhere is', () => {
+  const row = { sessionId: 's', hostId: 'nas', hostLabel: 'NAS' }
+
+  it('names the device that shows it, or the one it was last on while the hub only holds it', () => {
+    expect(elsewhereLine({ ...row, attached: true, deviceName: 'Phone' })).toEqual({
+      key: 'net.elsewhere.shown',
+      device: 'Phone',
+    })
+    expect(elsewhereLine({ ...row, attached: false, deviceName: 'Phone' })).toEqual({
+      key: 'net.elsewhere.heldOn',
+      device: 'Phone',
+    })
+  })
+
+  it('says so plainly when the hub knows no device', () => {
+    expect(elsewhereLine({ ...row, attached: true, deviceName: null }).key).toBe(
+      'net.elsewhere.shownUnknown',
+    )
+    expect(elsewhereLine({ ...row, attached: false, deviceName: null }).key).toBe(
+      'net.elsewhere.held',
+    )
   })
 })

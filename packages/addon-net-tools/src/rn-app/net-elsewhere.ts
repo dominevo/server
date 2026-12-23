@@ -54,3 +54,20 @@ export function elsewhereShells(
       (a, b) => a.hostLabel.localeCompare(b.hostLabel) || a.sessionId.localeCompare(b.sessionId),
     )
 }
+
+/** The line under a shell held elsewhere: which catalog key says where it is, and the device it names. */
+export interface ElsewhereLine {
+  readonly key:
+    | 'net.elsewhere.shown'
+    | 'net.elsewhere.shownUnknown'
+    | 'net.elsewhere.heldOn'
+    | 'net.elsewhere.held'
+  readonly device: string | null
+}
+
+export function elsewhereLine(shell: ElsewhereShell): ElsewhereLine {
+  const device = shell.deviceName
+  if (shell.attached)
+    return { key: device === null ? 'net.elsewhere.shownUnknown' : 'net.elsewhere.shown', device }
+  return { key: device === null ? 'net.elsewhere.held' : 'net.elsewhere.heldOn', device }
+}

@@ -649,6 +649,7 @@ export function FilesTab({
             items={uploads.items}
             onCancel={uploads.cancel}
             onRetry={uploads.retry}
+            onReplace={uploads.replace}
             onDismiss={uploads.dismiss}
             onClear={uploads.clear}
           />

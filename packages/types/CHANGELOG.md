@@ -16,7 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A personal device's hero card shows a Where row: moving or at a place, with how long ago it left
 - A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
 - The client entry exports isNotReported and NOT_REPORTED, so a client can hide a hero caption that is not reported
-
 - The notification-own-history cap gains inbox filters (group, unread, media, critical, search, period, order) and getOwnUnread, markOwnRead, deleteOwn, getOwnEntry
 - A notification can name where the phone's open button goes (an app and a target)
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
@@ -37,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification can carry its own content (rows, texts, lists) that the phone shows when the notification is expanded
 - The hub can deliver a notification's own content (rows, texts, lists) once an app sends one; the phone shows it when the notification is expanded
 - A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport.
+- net-hosts: a host carries favourite (default false) and a held shell carries deviceName.
 
 ### Fixed
 

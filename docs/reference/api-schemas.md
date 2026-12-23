@@ -6937,6 +6937,7 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 - `identityId?`: `string \| null = null`
 - `managedIntegrationId?`: `string \| null = null`
 - `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
+- `favourite?`: `boolean = false`
 
 ### `NetHostKeyCheckSchema`
 
@@ -6957,6 +6958,7 @@ Enum: `"reach" \| "host-key" \| "sign-in"`
 - `identityId?`: `string \| null = null`
 - `managedIntegrationId?`: `string \| null = null`
 - `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
+- `favourite?`: `boolean = false`
 - `id`: `string`
 - `ownerUserId`: `string`
 - `shares`: `NetShareSchema[]`
@@ -7165,6 +7167,7 @@ Enum: `"create" \| "replace"`
 - `startedAt`: `number`
 - `lastActivityAt`: `number`
 - `attached`: `boolean`
+- `deviceName?`: `string`
 - `detachedUntil?`: `number`
 - `exited?`: `NetShellExitSchema`
 

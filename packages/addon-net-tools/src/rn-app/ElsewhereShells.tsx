@@ -7,7 +7,7 @@ import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
-import type { ElsewhereShell } from './net-elsewhere.js'
+import { type ElsewhereLine, type ElsewhereShell, elsewhereLine } from './net-elsewhere.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
@@ -21,6 +21,8 @@ export function ElsewhereShells({
   onBring,
 }: ElsewhereShellsProps): React.JSX.Element | null {
   const t = useNetT()
+  const lineText = (line: ElsewhereLine): string =>
+    line.device === null ? t(line.key) : t(line.key, { device: line.device })
   const { colors } = useKitTheme()
   const [open, setOpen] = useState(false)
   if (shells.length === 0) return null
@@ -53,15 +55,7 @@ export function ElsewhereShells({
                 <View style={styles.row}>
                   <View style={styles.rowText}>
                     <Primary text={shell.hostLabel} />
-                    <Muted
-                      text={
-                        !shell.attached
-                          ? t('net.elsewhere.held')
-                          : shell.deviceName === null
-                            ? t('net.elsewhere.shownUnknown')
-                            : t('net.elsewhere.shown', { device: shell.deviceName })
-                      }
-                    />
+                    <Muted text={lineText(elsewhereLine(shell))} />
                   </View>
                   <ActionButton
                     label={t('net.elsewhere.bring')}

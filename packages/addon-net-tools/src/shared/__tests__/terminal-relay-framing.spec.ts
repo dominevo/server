@@ -13,7 +13,7 @@ const sample: readonly RelayFrame[] = [
   { type: 'resize', cols: 132, rows: 43 },
   { type: 'exit', code: 3, signal: null },
   { type: 'exit', code: null, signal: 'SIGTERM' },
-  { type: 'error', reason: 'idle-timeout' },
+  { type: 'error', reason: 'shell-error' },
 ]
 
 describe('terminal relay framing', () => {

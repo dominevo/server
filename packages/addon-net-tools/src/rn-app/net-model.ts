@@ -288,8 +288,17 @@ export function toUpdateBody(
       identityId: draft.identityId === NO_SIGN_IN ? null : draft.identityId,
       managedIntegrationId: host.managedIntegrationId,
       terminal: { ...host.terminal, ssh: draft.ssh, port },
+      favourite: host.favourite,
     },
   }
+}
+
+/** The body of `updateHost` that only sets or clears the favourite mark: the machine as it is, plus the mark. */
+export function toFavouriteBody(
+  host: NetHostRow,
+  favourite: boolean,
+): Readonly<Record<string, unknown>> {
+  return toUpdateBody({ ...host, favourite }, draftOf(host))
 }
 
 /** The body of `createHost`. */

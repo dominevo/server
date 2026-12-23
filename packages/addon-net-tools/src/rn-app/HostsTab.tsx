@@ -9,6 +9,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import {
   DataList,
   DataListRow,
+  Icon,
   Section,
   StatusPill,
   type KitColumn,
@@ -26,12 +27,15 @@ import { hostChipKind } from './net-chip.js'
 import { keyStatus } from './net-status.js'
 import { ProtocolChip } from './ProtocolChip.js'
 import { RemoveHostScreen } from './RemoveHostScreen.js'
-import { type NetData } from './net-api.js'
+import { type NetData, useNetActions } from './net-api.js'
+import { useProblem } from './NetProblem.js'
+import { problemOfError } from './net-problem.js'
 import {
   buildHostRows,
   draftOf,
   NEW_HOST_DRAFT,
   pinOf,
+  toFavouriteBody,
   type HostDraft,
   type HostRow,
 } from './net-model.js'
@@ -140,6 +144,16 @@ export function HostsTab({
 
   const changed = (): void => {
     reloadAll()
+  }
+
+  const actions = useNetActions()
+  const problem = useProblem()
+  // save-discard: a favourite is a one-tap mark on a list row, kept on the hub at once; there is no draft to discard
+  const markFavourite = (host: NetHostRow, favourite: boolean): void => {
+    actions
+      .updateHost(toFavouriteBody(host, favourite))
+      .then(changed)
+      .catch((err: unknown) => problem(problemOfError('save', err)))
   }
 
   const identityList = identities.data ?? []
@@ -333,6 +347,14 @@ export function HostsTab({
                         onPress: () => openForm(row.host.id),
                       },
                       {
+                        id: 'favourite',
+                        label: row.host.favourite
+                          ? t('net.favourite.remove')
+                          : t('net.favourite.add'),
+                        icon: 'star',
+                        onPress: () => markFavourite(row.host, !row.host.favourite),
+                      },
+                      {
                         id: 'key',
                         label: t('net.key.check'),
                         icon: 'info',
@@ -349,6 +371,18 @@ export function HostsTab({
                   />
                   <View style={styles.pillRow}>
                     <KeyPill state={row.keyState} />
+                    {row.host.favourite ? (
+                      <View
+                        style={styles.favourite}
+                        accessibilityLabel={t('net.favourite.mark')}
+                        testID={`net-host-favourite:${row.host.id}`}
+                      >
+                        <Icon name="star" size={14} color={colors.primary} />
+                        <Text style={[styles.favouriteText, { color: colors.foregroundMuted }]}>
+                          {t('net.favourite.mark')}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               </View>
@@ -374,7 +408,15 @@ function KeyPill({ state }: { readonly state: HostRow['keyState'] }): React.JSX.
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // The pill shares the text column with the row, inset like the row's own text.
-  pillRow: { alignItems: 'flex-start', paddingLeft: SPACING.lg, paddingBottom: SPACING.lg },
+  pillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingLeft: SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
+  favourite: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  favouriteText: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.medium },
   hostRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: SPACING.lg },
   chipSlot: { paddingTop: SPACING.md },
   rowFill: { flex: 1 },

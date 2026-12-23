@@ -231,7 +231,6 @@ export const IT: NetCatalog = {
     'net.terminal.refusal.sshOff': 'SSH è disattivato per questa macchina',
     'net.terminal.refusal.otherNode':
       'Questa macchina è raggiunta da un altro nodo, che non può ancora aprire un terminale',
-    'net.terminal.refusal.idle': 'Il terminale si è chiuso dopo un lungo silenzio',
     'net.terminal.refusal.shellError': 'Il terminale ha avuto un errore',
     'net.terminal.refusal.protocol':
       "La connessione del terminale ha inviato qualcosa che l'hub non capisce",
@@ -475,5 +474,15 @@ export const IT: NetCatalog = {
     'net.connect.differs.title': 'Il codice è cambiato mentre confermavi',
     'net.connect.differs.body':
       'La macchina ora mostra un codice diverso da quello che hai letto. Non è stata confermata: fermati e controlla prima di riprovare.',
+    'net.device.phone': 'Telefono',
+    'net.device.tablet': 'Tablet',
+    'net.device.computer': 'Computer',
+    'net.device.browser': 'Browser',
+    'net.elsewhere.heldOn': 'In attesa, era su {{device}}',
+    'net.favourite.add': 'Aggiungi ai preferiti',
+    'net.favourite.remove': 'Togli dai preferiti',
+    'net.favourite.mark': 'Preferita',
+    'net.upload.existsAsk': 'Esiste già un file con questo nome. Vuoi sostituirlo?',
+    'net.upload.replace': 'Sostituisci',
   },
 }

@@ -19,8 +19,8 @@ import {
   type UploadItem,
   type UploadOutcome,
   type UploadTarget,
+  uploadPlanePath,
 } from './net-uploads.js'
-import { planePath } from './net-transfer.js'
 
 export interface ShareUploads {
   readonly items: readonly UploadItem[]
@@ -30,6 +30,8 @@ export interface ShareUploads {
   readonly add: (target: UploadTarget, dir: string, files: readonly KitPickedFile[]) => void
   readonly cancel: (id: string) => void
   readonly retry: (id: string) => void
+  /** The person said to replace the file of that name on the machine. */
+  readonly replace: (id: string) => void
   readonly dismiss: (id: string) => void
   readonly clear: () => void
 }
@@ -61,7 +63,7 @@ export function useShareUploads(onUploaded: () => void): ShareUploads | null {
     const controller = new AbortController()
     aborts.current.set(next.id, controller)
     dispatch({ kind: 'start', id: next.id })
-    const url = hubUrl(planePath('upload', next.address))
+    const url = hubUrl(uploadPlanePath(next))
     const auth = headers(url)
     const settle = (outcome: UploadOutcome): void => {
       aborts.current.delete(next.id)
@@ -116,6 +118,7 @@ export function useShareUploads(onUploaded: () => void): ShareUploads | null {
         else controller.abort()
       },
       retry: (id) => dispatch({ kind: 'retry', id }),
+      replace: (id) => dispatch({ kind: 'replace', id }),
       dismiss: (id) => dispatch({ kind: 'dismiss', id }),
       clear: () => dispatch({ kind: 'clear' }),
     }

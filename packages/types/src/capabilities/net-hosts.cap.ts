@@ -120,6 +120,11 @@ export const NetHostInputSchema = z.object({
    */
   managedIntegrationId: z.string().nullable().default(null),
   terminal: NetHostTerminalSchema.default(() => NetHostTerminalSchema.parse({})),
+  /**
+   * The owner keeps this machine at the top of their lists. A host is private to its owner, so the mark is
+   * that person's alone and follows them to every device.
+   */
+  favourite: z.boolean().default(false),
 })
 export type NetHostInput = z.input<typeof NetHostInputSchema>
 
@@ -270,6 +275,8 @@ export const NetShellSchema = z.object({
   lastActivityAt: z.number().int().nonnegative(),
   /** A socket is attached right now. */
   attached: z.boolean(),
+  /** The device the shell is open on (or was last), as that client named it. */
+  deviceName: z.string().min(1).max(64).optional(),
   /** When the hub ends a detached shell nobody re-attached. */
   detachedUntil: z.number().int().nonnegative().optional(),
   /** The shell already ended; its tail waits to be replayed once. */

@@ -97,6 +97,8 @@ export const HostSchema = z.looseObject({
   identityId: z.string().nullable(),
   managedIntegrationId: z.string().nullable(),
   terminal: TerminalSchema,
+  /** Absent on a host written before the mark existed: not a favourite. */
+  favourite: z.boolean().default(false),
   shares: z.array(ShareSchema).readonly(),
   createdAt: z.number(),
   updatedAt: z.number(),

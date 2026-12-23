@@ -1,12 +1,12 @@
 /**
  * net-uploads — the queue of files a person is sending to one share, pure. Files go one at a time, in the
  * order picked; each keeps its own progress and its own refusal, so one name that already exists does not
- * stop the others. A file that arrived leaves the queue (the folder listing shows it); what stays is what
+ * stop the others, and that one is replaced only after the person says so. A file that arrived leaves the queue (the folder listing shows it); what stays is what
  * still moves and what failed. The bytes themselves travel through the kit's upload (`useKitFileUpload`), never a cap.
  */
 import type { KitUploadResult } from '@dominevo/viewer-kit'
 import { isEntryName, joinPath, refusalKey } from './net-model.js'
-import { reasonOfBody, type ShareFileAddress } from './net-transfer.js'
+import { planePath, reasonOfBody, type ShareFileAddress } from './net-transfer.js'
 
 export type UploadState = 'queued' | 'sending' | 'failed'
 
@@ -23,6 +23,8 @@ export interface UploadItem {
   readonly total: number
   /** Why it failed: a refusal of the plane, or `network` / `bad-name` / `file-gone`. */
   readonly reason: string | null
+  /** The person said to replace the file of this name that is already there. */
+  readonly replace: boolean
 }
 
 export interface UploadOutcome {
@@ -57,6 +59,8 @@ export type UploadEvent =
     }
   | { readonly kind: 'settle'; readonly id: string; readonly outcome: UploadOutcome }
   | { readonly kind: 'retry'; readonly id: string }
+  /** The person's answer to a name that is taken: send it again, over the file that is there. */
+  | { readonly kind: 'replace'; readonly id: string }
   | { readonly kind: 'dismiss'; readonly id: string }
   /** Drop every failed file. */
   | { readonly kind: 'clear' }
@@ -87,6 +91,7 @@ function queued(
     sent: 0,
     total: file.size ?? 0,
     reason: valid ? null : 'bad-name',
+    replace: false,
   }
 }
 
@@ -117,11 +122,28 @@ export function reduceUploads(
         : items.filter((item) => item.id !== event.id)
     case 'retry':
       return patch(items, event.id, (item) => ({ ...item, state: 'queued', sent: 0, reason: null }))
+    case 'replace':
+      return patch(items, event.id, (item) =>
+        canReplace(item)
+          ? { ...item, state: 'queued', sent: 0, reason: null, replace: true }
+          : item,
+      )
     case 'dismiss':
       return items.filter((item) => item.id !== event.id)
     case 'clear':
       return items.filter((item) => item.state !== 'failed')
   }
+}
+
+/** The name is taken on the machine: the one failure the person can answer with "replace it". */
+export function canReplace(item: UploadItem): boolean {
+  return item.state === 'failed' && item.reason === 'exists'
+}
+
+/** Where the file's bytes go. A NEW file unless the person said to replace the one that is there. */
+export function uploadPlanePath(item: UploadItem): string {
+  const path = planePath('upload', item.address)
+  return item.replace ? `${path}&replace=1` : path
 }
 
 /** The file to send now: the first one waiting, and only while none is on the wire. */

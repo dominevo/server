@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canReplace,
   nextUpload,
   reduceUploads,
   uploadFraction,
   uploadOutcome,
+  uploadPlanePath,
   uploadReasonKey,
   uploadsBusy,
   type UploadItem,
@@ -74,6 +76,36 @@ describe('the upload queue', () => {
     const mixed = add(failed, 'b.txt')
     expect(reduceUploads(mixed, { kind: 'clear' }).map((i) => i.name)).toEqual(['b.txt'])
     expect(uploadsBusy(failed)).toBe(false)
+  })
+  it('a name that is taken is replaced only after the person says so, and only that file', () => {
+    const [a, b] = add([], 'a.txt', 'b.txt')
+    expect(uploadPlanePath(a!)).toBe('/addon/net-tools/upload/h/s?path=docs%2Fa.txt')
+    const taken = reduceUploads([a!, b!], {
+      kind: 'settle',
+      id: a!.id,
+      outcome: { state: 'failed', reason: 'exists' },
+    })
+    expect(canReplace(taken[0]!)).toBe(true)
+    expect(canReplace(taken[1]!)).toBe(false)
+    // A plain retry asks for a NEW file again: it never replaces on its own.
+    const retried = reduceUploads(taken, { kind: 'retry', id: a!.id })
+    expect(uploadPlanePath(retried[0]!)).toBe('/addon/net-tools/upload/h/s?path=docs%2Fa.txt')
+    const replacing = reduceUploads(taken, { kind: 'replace', id: a!.id })
+    expect([replacing[0]!.state, replacing[0]!.reason]).toEqual(['queued', null])
+    expect(uploadPlanePath(replacing[0]!)).toBe(
+      '/addon/net-tools/upload/h/s?path=docs%2Fa.txt&replace=1',
+    )
+    expect(uploadPlanePath(replacing[1]!)).toBe('/addon/net-tools/upload/h/s?path=docs%2Fb.txt')
+  })
+  it('replace does nothing to a file that failed for another reason', () => {
+    const [a] = add([], 'a.txt')
+    const failed = reduceUploads([a!], {
+      kind: 'settle',
+      id: a!.id,
+      outcome: { state: 'failed', reason: 'network' },
+    })
+    expect(canReplace(failed[0]!)).toBe(false)
+    expect(reduceUploads(failed, { kind: 'replace', id: a!.id })).toEqual(failed)
   })
   it('a cancelled file leaves the queue, a failed one stays with its reason', () => {
     const [a, b] = add([], 'a.txt', 'b.txt')

@@ -235,7 +235,6 @@ describe('terminal service', () => {
   async function start(
     reachNodeId: string,
     overrides: {
-      idleMs?: number
       maxTerminals?: number
       maxTerminalsPerUser?: number
       maxTerminalsPerHost?: number
@@ -477,21 +476,17 @@ describe('terminal service', () => {
     expect(shells[0]?.closed).toBe(1)
   })
 
-  it('ends a shell that moves no byte for the idle time, and a byte resets the clock', async () => {
-    const { host, lines } = await start('hub', { idleMs: 150 })
+  it('never ends an attached shell for silence: no clock runs while somebody is on it', async () => {
+    const clock = fakeClock()
+    const { host, lines } = await start('hub', { clock })
     const ws = connect(`hostId=${host.id}`)
     await opening(ws)
     await waitFor(() => shells.length === 1)
-    for (let i = 0; i < 3; i++) {
-      await new Promise((r) => setTimeout(r, 80))
-      ws.send(Buffer.from('x'), { binary: true })
-    }
+    clock.advance(24 * 60 * 60_000)
     expect(service.active()).toBe(1)
-    const frame = nextText(ws)
-    expect(await frame).toEqual({ type: 'error', reason: 'idle-timeout' })
-    await waitFor(() => service.active() === 0)
-    expect(shells[0]?.closed).toBe(1)
-    expect(lines.some((l) => (l.meta as { reason?: string })?.reason === 'idle-timeout')).toBe(true)
+    expect(shells[0]?.closed).toBe(0)
+    expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
+    expect(lines.some((l) => l.msg === 'net-terminal: closed')).toBe(false)
   })
 
   it('refuses a shell beyond the cap and frees the slot when one closes', async () => {
@@ -623,7 +618,7 @@ describe('terminal service', () => {
       expect(first).toEqual({
         type: 'session',
         sessionId,
-        graceMs: 600_000,
+        graceMs: 3_600_000,
         tailBytes: 262_144,
         limits: { perHost: 3, perUser: 4, hub: 8 },
       })
@@ -668,7 +663,11 @@ describe('terminal service', () => {
       const { host, lines } = await start('hub', { clock })
       const { ws, sessionId } = await dialShell(host.id)
       await drop(ws, sessionId)
-      clock.advance(599_999)
+      expect(
+        service.listShells('user-alice').shells.find((x) => x.sessionId === sessionId)
+          ?.detachedUntil,
+      ).toBe(clock.now() + 3_600_000)
+      clock.advance(3_599_999)
       expect(service.active()).toBe(1)
       clock.advance(1)
       expect(service.active()).toBe(0)
@@ -688,7 +687,7 @@ describe('terminal service', () => {
       await drop(ws, sessionId)
       const again = await reattach(sessionId)
       await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
-      clock.advance(600_001)
+      clock.advance(3_600_001)
       expect(service.active()).toBe(1)
       expect(shells[0]?.closed).toBe(0)
     })
@@ -790,6 +789,33 @@ describe('terminal service', () => {
       const gone = await reattach(sessionId)
       await waitFor(() => jsonOf(gone.frames).length === 1)
       expect(jsonOf(gone.frames)).toEqual([{ type: 'error', reason: 'session-gone' }])
+    })
+
+    it('names the device a shell is open on, and a re-attach from another device renames it', async () => {
+      const { host } = await start('hub')
+      const { ws, sessionId } = await dialShell(host.id, '&device=Phone%20in%20the%20hall')
+      const mine = () =>
+        service.listShells('user-alice').shells.find((x) => x.sessionId === sessionId)
+      expect(mine()?.deviceName).toBe('Phone in the hall')
+      await drop(ws, sessionId)
+      expect(mine()?.deviceName).toBe('Phone in the hall')
+      const again = await reattach(sessionId, 'cols=100&rows=30&device=Desk%20computer')
+      await waitFor(() => jsonOf(again.frames).some((j) => j.type === 'attached'))
+      expect(mine()?.deviceName).toBe('Desk computer')
+    })
+
+    it('a shell dialled without a device name has none, and a name is cut to plain bounded text', async () => {
+      const { host } = await start('hub')
+      const plain = await dialShell(host.id)
+      const long = await dialShell(
+        host.id,
+        `&device=${encodeURIComponent(`  a\u0007b\n${'x'.repeat(200)}`)}`,
+      )
+      const of = (id: string) =>
+        service.listShells('user-alice').shells.find((x) => x.sessionId === id)
+      expect(of(plain.sessionId)).toBeDefined()
+      expect('deviceName' in (of(plain.sessionId) ?? {})).toBe(false)
+      expect(of(long.sessionId)?.deviceName).toBe(`ab${'x'.repeat(62)}`)
     })
 
     it('lets the owner list and close their shells, and nobody else', async () => {

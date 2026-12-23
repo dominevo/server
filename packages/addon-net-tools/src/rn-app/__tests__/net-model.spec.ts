@@ -24,6 +24,7 @@ import {
   shareChoices,
   toCreateBody,
   toIdentityBody,
+  toFavouriteBody,
   toUpdateBody,
 } from '../net-model.js'
 import { HostKeyCheckSchema, IdentitySchema, BrowsableListSchema } from '../net-schemas.js'
@@ -92,6 +93,20 @@ describe('the host draft and its bodies', () => {
       agentForwarding: true,
       startupSnippet: 'echo hi',
       futureTerminalSetting: 'kept',
+    })
+  })
+  it('an edit keeps the favourite mark, and the mark alone changes nothing else of the machine', () => {
+    const host = { ...hostFixture(), favourite: true }
+    const edited = toUpdateBody(host, { ...draftOf(host), label: 'Other' }).host as Record<
+      string,
+      unknown
+    >
+    expect(edited.favourite).toBe(true)
+    const unmarked = toFavouriteBody(host, false)
+    expect(unmarked.hostId).toBe('h1')
+    expect(unmarked.host).toEqual({
+      ...(toUpdateBody(host, draftOf(host)).host as object),
+      favourite: false,
     })
   })
   it('a create sends the SSH port and the Terminal switch the form asks, no sign-in as null', () => {

@@ -137,6 +137,8 @@ export interface TerminalEndpointInput {
   readonly sessionId?: string | null
   readonly cols: number
   readonly rows: number
+  /** The name this device gives the shell, shown on the person's other devices. */
+  readonly deviceName?: string | null
   readonly web: boolean
   /** The page's own origin on the web, `null` elsewhere. */
   readonly pageOrigin: string | null
@@ -169,6 +171,7 @@ export function terminalEndpoint(input: TerminalEndpointInput): TerminalEndpoint
         : { kind: 'attach', sessionId: input.sessionId },
       input.cols,
       input.rows,
+      input.deviceName ?? null,
     )}`,
   )
   if (input.web && originOf(http) !== (input.pageOrigin ?? '').toLowerCase())
@@ -264,7 +267,6 @@ const TERMINAL_REFUSALS: Readonly<Record<string, string>> = {
   'taken-over': 'net.terminal.takenOver',
   'ssh-not-enabled': 'net.terminal.refusal.sshOff',
   'terminal-not-available-from-node': 'net.terminal.refusal.otherNode',
-  'idle-timeout': 'net.terminal.refusal.idle',
   'shell-error': 'net.terminal.refusal.shellError',
   'protocol-violation': 'net.terminal.refusal.protocol',
   'bad-control': 'net.terminal.refusal.protocol',

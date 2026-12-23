@@ -72,13 +72,18 @@ export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal | 
 
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
 export interface FilesService extends INetFilesProvider {
-  /** Write a NEW file from a peer-bytes ticket minted on the reach node's host. `owner` is the host's owner. */
+  /**
+   * Write a file from a peer-bytes ticket minted on the reach node's host. `owner` is the host's owner.
+   * A NEW file unless `replace` is set: a name that is taken is refused `exists`, and only the person's
+   * explicit answer to that refusal replaces it.
+   */
   upload(input: {
     readonly owner: string
     readonly hostId: string
     readonly shareId: string
     readonly path: string
     readonly ticket: PeerBytesTicket
+    readonly replace?: boolean
   }): Promise<NetFilesUploadResult>
   /**
    * Whether `path` would download: the same route (key, sign-in, share) as an offer and a
@@ -101,12 +106,16 @@ export interface FilesService extends INetFilesProvider {
     readonly shareId: string
     readonly path: string
   }): Promise<NetFilesStreamOfferResult>
-  /** The same for a NEW file written from the stream: the node checks it can be created first. */
+  /**
+   * The same for a file written from the stream: a NEW one unless `replace` is set, and the node checks
+   * it can be created first.
+   */
   offerUploadStream(input: {
     readonly owner: string
     readonly hostId: string
     readonly shareId: string
     readonly path: string
+    readonly replace?: boolean
   }): Promise<NetFilesStreamOfferResult>
   /** The node a share is reached from, or `null` for a host that is not the owner's. */
   reachNodeOf(owner: string, hostId: string): Promise<string | null>
@@ -274,7 +283,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   /** Offline is asked BEFORE the route, so no keychain entry is read for a node that is not there. */
   const streamOffer = async (
     op: 'offerDownloadStream' | 'offerUploadStream',
-    input: { owner: string; hostId: string; shareId: string; path: string },
+    input: { owner: string; hostId: string; shareId: string; path: string; replace?: boolean },
   ): Promise<NetFilesStreamOfferResult> => {
     const { owner, hostId, shareId, path } = input
     const host = await registry.get(owner, hostId)
@@ -313,7 +322,13 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       const result =
         op === 'offerDownloadStream'
           ? await reach.shareOfferDownloadStream(r.reachNodeId, hostId, r.route, r.path)
-          : await reach.shareOfferUploadStream(r.reachNodeId, hostId, r.route, r.path, 'create')
+          : await reach.shareOfferUploadStream(
+              r.reachNodeId,
+              hostId,
+              r.route,
+              r.path,
+              input.replace === true ? 'replace' : 'create',
+            )
       logOutcome(op, hostId, result)
       return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
     } catch (err) {
@@ -469,14 +484,20 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logOutcome('mkdir', hostId, result)
       return result
     },
-    upload: async ({ owner, hostId, shareId, path, ticket }) => {
+    upload: async ({ owner, hostId, shareId, path, ticket, replace }) => {
       const r = await route(owner, hostId, shareId, path, 'write')
       const result: NetFilesUploadResult =
         r.kind !== 'route'
           ? r
           : isShareRoot(r, r.path)
             ? refuse('failed', 'an upload needs a file name')
-            : await reach.shareWriteFromTicket(r.reachNodeId, r.route, r.path, ticket, 'create')
+            : await reach.shareWriteFromTicket(
+                r.reachNodeId,
+                r.route,
+                r.path,
+                ticket,
+                replace === true ? 'replace' : 'create',
+              )
       logOutcome('upload', hostId, result)
       return result
     },

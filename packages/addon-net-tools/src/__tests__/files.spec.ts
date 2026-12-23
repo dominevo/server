@@ -526,6 +526,31 @@ describe('net-files', () => {
       expect(fx.calls).toEqual([])
     })
 
+    it('write a NEW file unless the person said to replace the one that is there', async () => {
+      const fx = hubFixture()
+      const { host, share } = await browsable(fx)
+      const at = { owner: ALICE.userId, hostId: host.id, shareId: share.id, path: 'a.bin' }
+      const ticket = {
+        url: 'http://127.0.0.1:1/t',
+        hostNodeId: 'hub',
+        expiresAtMs: 1,
+        declaredBytes: 1,
+      }
+      fx.calls.length = 0
+      await fx.filesService.upload({ ...at, ticket })
+      await fx.filesService.upload({ ...at, ticket, replace: true })
+      await fx.filesService.offerUploadStream(at)
+      await fx.filesService.offerUploadStream({ ...at, replace: true })
+      expect(fx.calls.filter((c) => c.op === 'write').map((c) => c.mode)).toEqual([
+        'create',
+        'replace',
+      ])
+      expect(fx.calls.filter((c) => c.op === 'offer-upload').map((c) => c.mode)).toEqual([
+        'create',
+        'replace',
+      ])
+    })
+
     it('refuse an upload onto the share folder itself without asking the node', async () => {
       const fx = hubFixture()
       const { host, share } = await browsable(fx)

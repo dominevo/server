@@ -83,9 +83,9 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
         ticket: offer.ticket,
       }
     },
-    upload: async ({ owner, path, ticket }) => {
+    upload: async ({ owner, path, ticket, replace }) => {
       owners.push(owner)
-      seen.push(`upload:${path}`)
+      seen.push(replace === true ? `upload-replace:${path}` : `upload:${path}`)
       if (uploadAnswer !== null) return uploadAnswer
       const opened = await bytes.peerBytes.open(ticket)
       if (opened.kind !== 'body') throw new Error('source refused')
@@ -207,6 +207,14 @@ describe('net-files browser byte path', () => {
       bytes: PAYLOAD.length,
     })
     expect(fake.stored.get('in/new.bin')?.equals(PAYLOAD)).toBe(true)
+  })
+
+  it('an upload replaces a file only when the address says so, and says nothing by default', async () => {
+    const { url, fake } = await mount('upload')
+    await fetch(`${url}/h1/s1?path=a.bin`, { method: 'PUT', body: PAYLOAD })
+    await fetch(`${url}/h1/s1?path=a.bin&replace=1`, { method: 'PUT', body: PAYLOAD })
+    await fetch(`${url}/h1/s1?path=a.bin&replace=yes`, { method: 'PUT', body: PAYLOAD })
+    expect(fake.seen).toEqual(['upload:a.bin', 'upload-replace:a.bin', 'upload:a.bin'])
   })
 
   it('a refused upload answers its reason and never pulls the body', async () => {
@@ -420,9 +428,14 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
       const r = await offerDownloadStream(nodeDeps, { hostId, path, connection: dial })
       return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
     },
-    offerUploadStream: async ({ hostId, path }) => {
+    offerUploadStream: async ({ hostId, path, replace }) => {
       calls.push(`offer-upload:${path}`)
-      const r = await offerUploadStream(nodeDeps, { hostId, path, connection: dial })
+      const r = await offerUploadStream(nodeDeps, {
+        hostId,
+        path,
+        connection: dial,
+        mode: replace === true ? 'replace' : 'create',
+      })
       return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
     },
   }
@@ -540,6 +553,17 @@ describe('net-files browser byte path, a host reached from another node', () => 
     expect(await response.json()).toEqual({ reason: 'exists' })
     expect(share.files.get('/a.txt')?.toString()).toBe('mine')
     expect(pair.opened()).toBe(0)
+  })
+
+  it('an upload that says to replace swaps the file that is there, whole', async () => {
+    const share = memoryShare({ '/a.txt': Buffer.from('mine') })
+    const { url } = await mount('upload', share)
+    const response = await fetch(`${url}/h1/s1?path=%2Fa.txt&replace=1`, {
+      method: 'PUT',
+      body: BIG,
+    })
+    expect(response.status).toBe(201)
+    expect(share.files.get('/a.txt')?.equals(BIG)).toBe(true)
   })
 
   it('a browser that goes away mid-upload ends the node side, which discards the partial file, and logs it', async () => {

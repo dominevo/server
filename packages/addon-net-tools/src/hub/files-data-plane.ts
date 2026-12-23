@@ -51,6 +51,11 @@ interface FileAddress {
   readonly path: string
   /** `check=1`: answer whether the file would download, without sending it. */
   readonly check: boolean
+  /**
+   * `replace=1` on an upload: the person was told a file of that name is there and said to replace it.
+   * Anything else writes a NEW file and is refused `exists` when the name is taken.
+   */
+  readonly replace: boolean
 }
 
 function parseAddress(url: string | undefined): FileAddress | null {
@@ -67,6 +72,7 @@ function parseAddress(url: string | undefined): FileAddress | null {
     shareId: decodeURIComponent(shareId),
     path,
     check: params.get('check') === '1',
+    replace: params.get('replace') === '1',
   }
 }
 

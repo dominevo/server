@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { limitsFrom, shellAllowance } from '../net-limits.js'
-import { dialQuery, parseWireFrame } from '../terminal-wire.js'
+import { deviceKind, dialQuery, parseWireFrame } from '../terminal-wire.js'
 
 const SESSION_FRAME = (limits: unknown): string =>
   JSON.stringify({
@@ -78,5 +78,22 @@ describe('the session wire', () => {
     expect(dialQuery({ kind: 'attach', sessionId: 's-1' }, 100, 30)).toBe(
       'sessionId=s-1&cols=100&rows=30',
     )
+  })
+
+  it('names its device on a dial and on a re-attach, and says nothing when it has no name', () => {
+    expect(dialQuery({ kind: 'new', hostId: 'h1' }, 80, 24, 'Phone & tablet')).toBe(
+      'hostId=h1&cols=80&rows=24&device=Phone%20%26%20tablet',
+    )
+    expect(dialQuery({ kind: 'attach', sessionId: 's-1' }, 80, 24, 'Computer')).toBe(
+      'sessionId=s-1&cols=80&rows=24&device=Computer',
+    )
+    expect(dialQuery({ kind: 'new', hostId: 'h1' }, 80, 24, null)).toBe('hostId=h1&cols=80&rows=24')
+  })
+
+  it('labels the device by what it is: a phone, a tablet, a computer', () => {
+    expect(deviceKind('ios', 'phone')).toBe('phone')
+    expect(deviceKind('android', 'wide')).toBe('tablet')
+    expect(deviceKind('web', 'wide')).toBe('computer')
+    expect(deviceKind('web', 'phone')).toBe('browser')
   })
 })

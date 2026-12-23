@@ -72,13 +72,34 @@ export type DialTarget =
   | { readonly kind: 'new'; readonly hostId: string }
   | { readonly kind: 'attach'; readonly sessionId: string }
 
-/** The query of a terminal dial; a re-attach names the session, never the host. */
-export function dialQuery(target: DialTarget, cols: number, rows: number): string {
+/** What kind of device this is, for the name a shell carries: the hub lists it on the person's other devices. */
+export type DeviceKind = 'phone' | 'tablet' | 'computer' | 'browser'
+
+/** The host offers no device name, so the app says what it is: by platform and by the room it has. */
+export function deviceKind(os: string, layout: 'phone' | 'wide'): DeviceKind {
+  if (os === 'web') return layout === 'wide' ? 'computer' : 'browser'
+  return layout === 'wide' ? 'tablet' : 'phone'
+}
+
+/**
+ * The query of a terminal dial; a re-attach names the session, never the host. `deviceName` is the name
+ * the hub shows for this shell on the person's other devices.
+ */
+export function dialQuery(
+  target: DialTarget,
+  cols: number,
+  rows: number,
+  deviceName: string | null = null,
+): string {
   const who =
     target.kind === 'new'
       ? `hostId=${encodeURIComponent(target.hostId)}`
       : `sessionId=${encodeURIComponent(target.sessionId)}`
-  return `${who}&cols=${String(cols)}&rows=${String(rows)}`
+  const device =
+    deviceName === null || deviceName.length === 0
+      ? ''
+      : `&device=${encodeURIComponent(deviceName)}`
+  return `${who}&cols=${String(cols)}&rows=${String(rows)}${device}`
 }
 
 /** The explicit end of a shell: it ends at once instead of detaching for its grace. */
