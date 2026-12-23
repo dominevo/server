@@ -1022,6 +1022,13 @@ export type NcRaiseRowResult =
   | { readonly status: 'queued' | 'duplicate'; readonly id: string }
   | { readonly status: 'failed'; readonly id: string; readonly error: string }
 
+/** A raise whose row is being stored: a second raise of the id joins it, a cancel waits for it. */
+interface NcRaiseInProgress {
+  readonly ruleId: string
+  readonly occurrenceKey: string | undefined
+  readonly work: Promise<NcRaiseRowResult>
+}
+
 /** What {@link NcOutbox.cancelRaised} did for one occurrence key. */
 export interface NcRaiseCancelResult {
   readonly status: 'cancelled' | 'already-sent' | 'sending' | 'not-found' | 'failed'
@@ -1137,7 +1144,7 @@ export class NcOutbox {
   /** Raised rows cancelled while their send was in flight: a failure of that send is not retried. */
   private readonly cancelledInFlight = new Set<string>()
   /** The raise of a row id in progress: a second raise of the same id waits for its answer. */
-  private readonly raising = new Map<string, Promise<NcRaiseRowResult>>()
+  private readonly raising = new Map<string, NcRaiseInProgress>()
   /** Row id -> when its last retry was logged. Evicted when the row settles. */
   private readonly retryLoggedAt = new Map<string, number>()
   /** Rows really delivered a moment ago: row id to delivery time (planning#1481). */
@@ -1761,43 +1768,47 @@ export class NcOutbox {
     const id = outboxEntryId(input)
     const running = this.raising.get(id)
     if (running !== undefined) {
-      const first = await running
+      const first = await running.work
       return first.status === 'failed' ? first : { status: 'duplicate', id }
     }
     const work = this.raiseRowOnce(input, id).finally(() => {
       this.raising.delete(id)
     })
-    this.raising.set(id, work)
+    this.raising.set(id, {
+      ruleId: input.ruleId,
+      occurrenceKey: input.payload.raise?.occurrenceKey,
+      work,
+    })
     return work
   }
 
   private async raiseRowOnce(input: NcOutboxEnqueueInput, id: string): Promise<NcRaiseRowResult> {
     if (this.pending.has(id)) return { status: 'duplicate', id }
-    if (this.knownIds.has(id) || !this.horizonLoaded) {
-      let row: Awaited<ReturnType<RecordKindHandle<DurableLedgerBody>['get']>>
-      try {
-        row = await this.rows.get(id)
-      } catch (err) {
-        this.logger.warn('raised row not stored: the outbox could not be read', {
-          tags: { deviceId: input.deviceId },
-          meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
-        })
-        return { status: 'failed', id, error: `the outbox could not be read: ${String(err)}` }
-      }
-      if (row !== null) {
-        const stored = rowToEntry(id, row.data)
-        const neverLeft =
-          stored !== null &&
-          stored.status === 'dead' &&
-          stored.lastError === RAISE_CANCELLED &&
-          stored.attempts === 0
-        if (!neverLeft) {
-          this.knownIds.add(id)
-          return { status: 'duplicate', id }
-        }
-      } else if (this.knownIds.has(id)) {
+    // The store is asked every time: what this process remembers covers only the rows the boot
+    // reloaded, and a key sent before that window is still a key that was sent.
+    let row: Awaited<ReturnType<RecordKindHandle<DurableLedgerBody>['get']>>
+    try {
+      row = await this.rows.get(id)
+    } catch (err) {
+      this.logger.warn('raised row not stored: the outbox could not be read', {
+        tags: { deviceId: input.deviceId },
+        meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+      })
+      return { status: 'failed', id, error: `the outbox could not be read: ${String(err)}` }
+    }
+    if (row !== null) {
+      const stored = rowToEntry(id, row.data)
+      const neverLeft =
+        stored !== null &&
+        stored.status === 'dead' &&
+        stored.lastError === RAISE_CANCELLED &&
+        stored.attempts === 0
+      if (!neverLeft) {
+        this.knownIds.add(id)
         return { status: 'duplicate', id }
       }
+    } else if (this.knownIds.has(id)) {
+      return { status: 'duplicate', id }
     }
     const entry = pendingFrom(input, this.now())
     try {
@@ -1819,8 +1830,17 @@ export class NcOutbox {
    * another addon's key is never found). A waiting row ends `dead`, {@link RAISE_CANCELLED}; a
    * row being sent is left to finish and, if that send fails, is not tried again. `rows` counts
    * every row the key covers, in memory and in the store.
+   *
+   * A raise of the key still being stored is waited for first, so its row is cancelled and not
+   * missed. A row is judged as it is when its turn comes, never as it was when the cancel began:
+   * one that left while an earlier row was being written is counted as sent and left alone.
    */
   async cancelRaised(ruleId: string, occurrenceKey: string): Promise<NcRaiseCancelResult> {
+    const storing = [...this.raising.values()].filter(
+      (raise) => raise.ruleId === ruleId && raise.occurrenceKey === occurrenceKey,
+    )
+    // A raise answers its own caller; here only its end matters.
+    await Promise.all(storing.map((raise) => raise.work.catch(() => undefined)))
     const now = this.now()
     const mine = (entry: NcOutboxEntry): boolean =>
       entry.ruleId === ruleId && raiseOf(entry)?.occurrenceKey === occurrenceKey
@@ -1853,11 +1873,15 @@ export class NcOutbox {
         })
       }
     }
-    for (const entry of [...this.pending.values()]) {
-      if (!mine(entry)) continue
-      seen.add(entry.id)
-      if (this.inFlight.has(entry.id)) {
-        this.cancelledInFlight.add(entry.id)
+    const waiting = [...this.pending.values()].filter(mine).map((entry) => entry.id)
+    for (const id of waiting) {
+      // Taken again after every await: the row may have been sent, or changed, meanwhile. One
+      // that is no longer waiting is left to the store read below, which says how it ended.
+      const entry = this.pending.get(id)
+      if (entry === undefined) continue
+      seen.add(id)
+      if (this.inFlight.has(id)) {
+        this.cancelledInFlight.add(id)
         sending += 1
         continue
       }
@@ -1873,8 +1897,13 @@ export class NcOutbox {
         const entry = rowToEntry(row.id, row.data)
         if (entry === null || seen.has(entry.id) || !mine(entry)) continue
         seen.add(entry.id)
+        // Still being settled by its own attempt: the store does not say yet how it ended.
+        if (this.inFlight.has(entry.id)) {
+          if (this.pending.has(entry.id)) this.cancelledInFlight.add(entry.id)
+          sending += 1
+        }
         // A waiting row this process never loaded (the boot has not read it yet).
-        if (entry.status === 'pending') await end(entry)
+        else if (entry.status === 'pending') await end(entry)
         else if (entry.status === 'sent') sent += 1
         else cancelled += 1
       }

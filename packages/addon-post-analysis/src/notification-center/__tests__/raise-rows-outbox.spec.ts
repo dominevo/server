@@ -5,7 +5,12 @@
  *  - drop `addon-raise` from `OUTBOX_RECORD_KINDS` -> "a restart keeps a waiting row" fails;
  *  - drop the `notAfter` check before the attempt -> "a restart after notAfter" fails;
  *  - drop the `notAfter` check on the retry -> "a retry that would land late" fails;
- *  - drop the cancel mark of an in-flight row -> "a row being sent" fails.
+ *  - drop the cancel mark of an in-flight row -> "a row being sent" fails;
+ *  - read the store only for an id this process remembers -> "a key sent longer ago" fails;
+ *  - drop the `raising` map -> "two raises of one key at once" fails;
+ *  - end the row a cancel took before its first await -> "a row sent while the cancel was
+ *    writing" fails;
+ *  - drop the wait on the raises in progress -> "a cancel that arrives while its raise" fails.
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -58,6 +63,34 @@ function boot(
 }
 
 const stored = (world: InMemoryRecords, id = ROW_ID) => ncTable(world, 'outbox')!.get(id)
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/**
+ * Hold one store write of the outbox until the returned function is called: before it reaches
+ * the store, or (`after`) once it is stored but before the outbox hears of it.
+ */
+function holdWrite(
+  outbox: NcOutbox,
+  when: (written: string) => boolean,
+  after: boolean,
+): () => void {
+  const rows: unknown = Reflect.get(outbox, 'rows')
+  if (typeof rows !== 'object' || rows === null) throw new Error('the outbox has no row store')
+  const put: unknown = Reflect.get(rows, 'put')
+  if (typeof put !== 'function') throw new Error('the row store has no put')
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  Reflect.set(rows, 'put', async (written: unknown): Promise<unknown> => {
+    if (!when(JSON.stringify(written))) return Reflect.apply(put, rows, [written])
+    if (!after) await gate
+    const out: unknown = await Reflect.apply(put, rows, [written])
+    if (after) await gate
+    return out
+  })
+  return () => release()
+}
 
 describe('a raised row in the outbox', () => {
   it('is keyed by addon, encoded occurrence key and target', async () => {
@@ -161,6 +194,69 @@ describe('a raised row in the outbox', () => {
     await outbox.drainOnce()
     expect(await outbox.raiseRow(row())).toEqual({ status: 'duplicate', id: ROW_ID })
     expect(stored(world)!['status']).toBe('sent')
+  })
+
+  it('a key sent longer ago than the outbox reloads is still a duplicate after a restart', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    let sends = 0
+    const deliver = async (): Promise<NcDeliverResult> => {
+      sends += 1
+      return { ok: true, delivered: true }
+    }
+    const first = boot(world, deliver)
+    await first.raiseRow(row())
+    await first.drainOnce()
+    await first.idle()
+    expect(sends).toBe(1)
+    clock.now += 8 * 24 * 3_600_000
+    const restarted = boot(world, deliver)
+    await restarted.load()
+    expect(await restarted.raiseRow(row())).toEqual({ status: 'duplicate', id: ROW_ID })
+    await restarted.drainOnce()
+    await restarted.idle()
+    expect(sends).toBe(1)
+    expect(stored(world)!['status']).toBe('sent')
+  })
+
+  it('two raises of one key at once store one row: one is queued, the other a duplicate', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    let sends = 0
+    const outbox = boot(world, async () => {
+      sends += 1
+      return { ok: true, delivered: true }
+    })
+    await outbox.load()
+    let writes = 0
+    const release = holdWrite(
+      outbox,
+      () => {
+        writes += 1
+        return true
+      },
+      false,
+    )
+    const both = Promise.all([outbox.raiseRow(row()), outbox.raiseRow(row())])
+    await tick()
+    release()
+    expect((await both).map((answer) => answer.status).sort()).toEqual(['duplicate', 'queued'])
+    expect(writes).toBe(1)
+    await outbox.drainOnce()
+    await outbox.idle()
+    expect(sends).toBe(1)
+  })
+
+  it('two raises of one key at once both fail when the one write is refused', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    const outbox = boot(world, async () => ({ ok: true, delivered: true }))
+    await outbox.load()
+    world.failWrites(true)
+    const both = await Promise.all([outbox.raiseRow(row()), outbox.raiseRow(row())])
+    expect(both.map((answer) => answer.status)).toEqual(['failed', 'failed'])
+    world.failWrites(false)
+    expect(await outbox.raiseRow(row())).toEqual({ status: 'queued', id: ROW_ID })
   })
 
   it('a refused write is not remembered: the next raise stores the row', async () => {
@@ -284,6 +380,58 @@ describe('cancelling a raised key', () => {
     await first.raiseRow(row({ notBefore: 1_060_000 }))
     const cold = boot(world, async () => ({ ok: true, delivered: true }))
     expect(await cold.cancelRaised(RULE, 'visit:42')).toEqual({ status: 'cancelled', rows: 1 })
+    expect(stored(world)).toMatchObject({ status: 'dead', lastError: RAISE_CANCELLED })
+  })
+
+  it('a row sent while the cancel was writing another stays sent, and is not counted cancelled', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    let sends = 0
+    const outbox = boot(world, async () => {
+      sends += 1
+      return { ok: true, delivered: true }
+    })
+    const otherId = `${RULE}:visit%3A42:tgt-2`
+    await outbox.raiseRow(row({ targetId: 'tgt-1', notBefore: 1_500_000 }))
+    await outbox.raiseRow(row({ targetId: 'tgt-2' }))
+    const release = holdWrite(
+      outbox,
+      (written) => written.includes('tgt-1') && written.includes(RAISE_CANCELLED),
+      false,
+    )
+    const cancel = outbox.cancelRaised(RULE, 'visit:42')
+    await tick()
+    await outbox.drainOnce()
+    await outbox.idle()
+    expect(sends).toBe(1)
+    release()
+    // One row was cancelled, the other left: the key is cancelled for the row still waiting.
+    expect(await cancel).toEqual({ status: 'cancelled', rows: 2 })
+    expect(stored(world, otherId)!['status']).toBe('sent')
+    expect(stored(world, otherId)!['lastError']).toBeUndefined()
+    expect(stored(world)).toMatchObject({ status: 'dead', lastError: RAISE_CANCELLED })
+  })
+
+  it('a cancel that arrives while its raise is being stored waits for it, then cancels the row', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    let sends = 0
+    const outbox = boot(world, async () => {
+      sends += 1
+      return { ok: true, delivered: true }
+    })
+    await outbox.load()
+    const release = holdWrite(outbox, (written) => written.includes('"pending"'), true)
+    const raise = outbox.raiseRow(row())
+    await tick()
+    const cancel = outbox.cancelRaised(RULE, 'visit:42')
+    await tick()
+    release()
+    expect(await raise).toEqual({ status: 'queued', id: ROW_ID })
+    expect(await cancel).toEqual({ status: 'cancelled', rows: 1 })
+    await outbox.drainOnce()
+    await outbox.idle()
+    expect(sends).toBe(0)
     expect(stored(world)).toMatchObject({ status: 'dead', lastError: RAISE_CANCELLED })
   })
 })
