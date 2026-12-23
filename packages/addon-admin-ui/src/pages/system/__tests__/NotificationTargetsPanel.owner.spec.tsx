@@ -56,7 +56,7 @@ vi.mock('../../../components/instances/InstancesTable', () => ({
 }))
 
 // The relay hub id line has its own spec (PushRelayHubId.spec.tsx) and needs the auth context.
-vi.mock('../PushRelayHubId', () => ({ PushRelayHubId: () => null }))
+vi.mock('../PushRelayHubId', () => ({ PushRelayHubId: () => <div data-testid="relay-hub-id" /> }))
 
 import { NotificationTargetsPanel } from '../NotificationTargetsPanel'
 
@@ -100,6 +100,11 @@ describe('NotificationTargetsPanel list shape', () => {
   it('has no Source column: the owner is the only extra column', () => {
     renderPanel()
     expect(screen.getByTestId('columns').textContent).toBe('owner')
+  })
+
+  it('shows the relay hub id line', () => {
+    renderPanel()
+    expect(screen.getByTestId('relay-hub-id')).toBeTruthy()
   })
 
   it('opens a target by clicking its row', () => {

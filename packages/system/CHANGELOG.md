@@ -263,7 +263,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The restore log lines of a runner with a plain logger keep their deviceId tag
 - A restore that ends while held back (built, refused, removed) frees its slot, and an Ecowitt Gateway adoption says the Gateway is still being restored
 - A phone push names where the notification's own content is read, and a group member gets it only with its own delivery
-- The push relay hub ID is created on the first read of the relay info, by a phone or by an administrator opening the notification targets
+- The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 
 ### Removed
 
