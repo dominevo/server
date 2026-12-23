@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1896 of 1912 methods.
+ * Coverage: 1897 of 1913 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1327,6 +1327,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineOrchestrator.getNodeBenchmarkStatus": "Node benchmark — the active run (or the last one) and the node in benchmark mode.",
   "pipelineOrchestrator.getNodeCapacityVerdict": "Node capacity verdict — per node with any fresh measurement: the detection capacity (the node total over its devices, each at the cell for the model it runs now), the decode capacity, and the smaller of the two with the plane that limits. The decode capacity is for the HEAVIEST measured profile (the fewest streams), the one a node is sized for. A plane that was not measured is null, never zero; complete is true only when both are measured and fresh.",
   "pipelineOrchestrator.getNodeInferenceDevices": "DEVICE-AWARE merged view of ONE node's inference accelerators. Joins each physical device the node HAS — probed live via a node-pinned platformProbe.getCapabilities (the platform-probe singleton is targeted by the nodeId cap INPUT, since a nodePin context is ignored by a singleton mount) — with its stored opt-in (enabled/weight) and the object-detection defaultModelId the executor would run for that deviceKey. Disabled-but-configured keys still appear. An unreachable node returns reachable:false + best-effort stored-only devices (never throws). Read surface for the cluster/agent multi-device UI — hence a default (read-level) auth, matching the other getAgent* reads.",
+  "pipelineOrchestrator.getNodePlacementHealth": "Per node, why placement avoids it right now (planning#1424): the open decode-failed episode and/or the lack of a usable inference device. Only nodes with an open issue are listed, so [] is \"every node answered healthy\". null means the read FAILED (the persisted episodes could not be read): never to be shown as healthy.",
   "pipelineOrchestrator.getPipelineAssignment": "Get one camera's assignment, or null if unassigned.",
   "pipelineOrchestrator.getPipelineAssignments": "Get the full camera-to-agent assignment map.",
   "pipelineOrchestrator.getPipelineDevicePin": "Read a camera's persisted inference-device pin (pipelineDeviceKey). Returns the concrete device key, or null when unpinned (auto). Lets the UI show the current pin alongside the node pin (parity with the node-pin value carried on the assignment record).",

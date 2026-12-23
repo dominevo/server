@@ -3587,6 +3587,9 @@ export const usePipelineOrchestratorGetAudioNodeLoad: typeof trpc.pipelineOrches
 /** Generated alias around `trpc.pipelineOrchestrator.getAudioAssignments.useQuery`. */
 export const usePipelineOrchestratorGetAudioAssignments: typeof trpc.pipelineOrchestrator.getAudioAssignments.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getAudioAssignments.useQuery)
 
+/** Generated alias around `trpc.pipelineOrchestrator.getNodePlacementHealth.useQuery`. */
+export const usePipelineOrchestratorGetNodePlacementHealth: typeof trpc.pipelineOrchestrator.getNodePlacementHealth.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getNodePlacementHealth.useQuery)
+
 /** Generated alias around `trpc.pipelineOrchestrator.getAgentSettings.useQuery`. */
 export const usePipelineOrchestratorGetAgentSettings: typeof trpc.pipelineOrchestrator.getAgentSettings.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getAgentSettings.useQuery)
 

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1912 methods.**
+**256 capabilities · 1913 methods.**
 
 ## Method index
 
@@ -1338,6 +1338,7 @@
 | `pipelineOrchestrator.getAudioAssignment` | query | protected | pipeline-orchestrator |
 | `pipelineOrchestrator.getAudioNodeLoad` | query | protected | pipeline-orchestrator |
 | `pipelineOrchestrator.getAudioAssignments` | query | protected | pipeline-orchestrator |
+| `pipelineOrchestrator.getNodePlacementHealth` | query | protected | pipeline-orchestrator |
 | `pipelineOrchestrator.getAgentSettings` | query | protected | pipeline-orchestrator |
 | `pipelineOrchestrator.listAgentSettings` | query | protected | pipeline-orchestrator |
 | `pipelineOrchestrator.removeAgentSettings` | mutation | admin | pipeline-orchestrator |
@@ -5092,7 +5093,7 @@
 
 ### `pipeline-orchestrator` → `pipelineOrchestrator.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-orchestrator.cap.ts:867`
+- **Source:** `packages/types/src/capabilities/pipeline-orchestrator.cap.ts:900`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton` · nodeIdMode: `data`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IPipelineOrchestratorProvider`
@@ -5124,6 +5125,7 @@
 | getAudioAssignment | `pipelineOrchestrator.getAudioAssignment` | query | protected | `{ deviceId: number }` | `{ nodeId: string; pinned: boolean; assignedAt: number } \| null` |
 | getAudioNodeLoad | `pipelineOrchestrator.getAudioNodeLoad` | query | protected | `void` | `({ nodeId: string; deviceCount: number })[]` |
 | getAudioAssignments | `pipelineOrchestrator.getAudioAssignments` | query | protected | `void` | `({ deviceId: number; nodeId: string; pinned: boolean; assignedAt: number })[]` |
+| getNodePlacementHealth | `pipelineOrchestrator.getNodePlacementHealth` | query | protected | `void` | `NodePlacementHealthEntrySchema[] \| null` |
 | getAgentSettings | `pipelineOrchestrator.getAgentSettings` | query | protected | `{ agentNodeId: string }` | `{ maxCameras?: number \| null = null; detectWeight?: number; detect?: boolean; decode?: boolean; audio?: boolean; ingest?: boolean; decodeBudgetMb?: number; maxLiveDecodeWorkers?: number; reachableHost?: string; color?: "node-a" \| "node-b" \| "node-c" \| "node-d" \| "node-e" \| "node-f" \| "node-g" \| "node-h"; stepSettings?: Record<string, Record<string, unknown>>; stepEnabled?: Record<string, boolean>; inferenceDevices?: Record<string, { enabled: boolean; weight?: number; maxSessions?: number; steps?: Record<string, { modelId?: string; settings?: Record<string, unknown>; jumpDeviceKey?: string; enabled?: boolean }> }> } \| null` |
 | listAgentSettings | `pipelineOrchestrator.listAgentSettings` | query | protected | `void` | `({ nodeId: string; settings: { maxCameras?: number \| null = null; detectWeight?: number; detect?: boolean; decode?: boolean; audio?: boolean; ingest?: boolean; decodeBudgetMb?: number; maxLiveDecodeWorkers?: number; reachableHost?: string; color?: "node-a" \| "node-b" \| "node-c" \| "node-d" \| "node-e" \| "node-f" \| "node-g" \| "node-h"; stepSettings?: Record<string, Record<string, unknown>>; stepEnabled?: Record<string, boolean>; inferenceDevices?: Record<string, { enabled: boolean; weight?: number; maxSessions?: number; steps?: Record<string, { modelId?: string; settings?: Record<string, unknown>; jumpDeviceKey?: string; enabled?: boolean }> }> } })[]` |
 | removeAgentSettings | `pipelineOrchestrator.removeAgentSettings` | mutation | admin | `{ agentNodeId: string }` | `{ success: boolean; removed: boolean }` |

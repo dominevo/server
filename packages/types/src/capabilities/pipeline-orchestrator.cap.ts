@@ -864,6 +864,39 @@ export const OccupancyLookAnswerSchema = z.object({
 })
 export type OccupancyLookAnswer = z.infer<typeof OccupancyLookAnswerSchema>
 
+/**
+ * Why a node is out of placement (planning#1424). `decode-failed`: its video
+ * decode produced no frames. `no-eligible-device`: it has no inference device a
+ * camera can run on (the refusal vocabulary of `PendingReason`, planning#1435).
+ */
+export const NodePlacementIssueKindSchema = z.enum(['decode-failed', 'no-eligible-device'])
+export type NodePlacementIssueKind = z.infer<typeof NodePlacementIssueKindSchema>
+
+/** One open reason a node is kept out of placement. */
+export const NodePlacementIssueSchema = z.object({
+  kind: NodePlacementIssueKindSchema,
+  /** When the orchestrator first saw it (epoch ms). */
+  since: z.number(),
+  /** When the exclusion window ends (epoch ms); null when the issue has no window. */
+  until: z.number().nullable(),
+  /** `true` while the node is out of placement; `false` once its window ended and it is retried. */
+  excluded: z.boolean(),
+  /** Failed windows so far in the episode (backoff step); null when the issue has none. */
+  step: z.number().int().nullable(),
+  /** The node was the only runner: it could not be excluded and its cameras stayed. */
+  couldNotExclude: z.boolean(),
+  /** Cameras the failure was seen on (decode-failed); empty otherwise. */
+  deviceIds: z.array(z.number().int()).readonly(),
+})
+export type NodePlacementIssue = z.infer<typeof NodePlacementIssueSchema>
+
+/** A node with at least one open placement issue. */
+export const NodePlacementHealthEntrySchema = z.object({
+  nodeId: z.string(),
+  issues: z.array(NodePlacementIssueSchema).readonly(),
+})
+export type NodePlacementHealthEntry = z.infer<typeof NodePlacementHealthEntrySchema>
+
 export const pipelineOrchestratorCapability = {
   name: 'pipeline-orchestrator',
   scope: 'system',
@@ -1116,6 +1149,17 @@ export const pipelineOrchestratorCapability = {
     // not routing. Using `agentNodeId` keeps the call on the hub as
     // intended.
 
+    /**
+     * Per node, why placement avoids it right now (planning#1424): the open
+     * decode-failed episode and/or the lack of a usable inference device. Only
+     * nodes with an open issue are listed, so `[]` is "every node answered
+     * healthy". `null` means the read FAILED (the persisted episodes could not be
+     * read): never to be shown as healthy.
+     */
+    getNodePlacementHealth: method(
+      z.void(),
+      z.array(NodePlacementHealthEntrySchema).readonly().nullable(),
+    ),
     /** Read one agent's settings. Null when not yet seeded. */
     getAgentSettings: method(
       z.object({ agentNodeId: z.string() }),

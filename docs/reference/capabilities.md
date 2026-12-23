@@ -248,7 +248,7 @@ Singleton or collection providers, addressed without a device.
 | `personal-device-self` | 6 | — | — | — | — | `provider-personal-devices` |
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
-| `pipeline-orchestrator` | 75 | — | — | — | — | `pipeline-orchestrator` |
+| `pipeline-orchestrator` | 76 | — | — | — | — | `pipeline-orchestrator` |
 | `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |
 | `places` | 4 | — | — | — | — | `pipeline-orchestrator` |
 | `plate-gallery` | 18 | — | — | — | — | `pipeline-analytics` |

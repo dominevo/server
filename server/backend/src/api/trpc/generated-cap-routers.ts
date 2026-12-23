@@ -14851,6 +14851,14 @@ export function createCapRouter_pipelineOrchestrator(
         const p = requireCapProvider('pipeline-orchestrator', () => getProvider(ctx))
         return p.getAudioAssignments()
       }),
+    getNodePlacementHealth: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(pipelineOrchestratorCapability.methods.getNodePlacementHealth.output)
+      .query(async ({ input, ctx }) => {
+        void input
+        const p = requireCapProvider('pipeline-orchestrator', () => getProvider(ctx))
+        return p.getNodePlacementHealth()
+      }),
     getAgentSettings: protectedProcedure
       .input(pipelineOrchestratorCapability.methods.getAgentSettings.input.loose())
       .output(pipelineOrchestratorCapability.methods.getAgentSettings.output)

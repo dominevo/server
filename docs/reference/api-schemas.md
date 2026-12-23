@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1555 shared schemas.**
+**1558 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7254,6 +7254,25 @@ Enum: `"keep-both" \| "skip" \| "replace"`
 
 - `{ state: "served"; leaf: HttpsLeafInfoSchema }`
 - `{ state: "not-issued"; reason: string }`
+
+### `NodePlacementHealthEntrySchema`
+
+- `nodeId`: `string`
+- `issues`: `NodePlacementIssueSchema[]`
+
+### `NodePlacementIssueKindSchema`
+
+Enum: `"decode-failed" \| "no-eligible-device"`
+
+### `NodePlacementIssueSchema`
+
+- `kind`: `NodePlacementIssueKindSchema`
+- `since`: `number`
+- `until`: `number \| null`
+- `excluded`: `boolean`
+- `step`: `number \| null`
+- `couldNotExclude`: `boolean`
+- `deviceIds`: `number[]`
 
 ### `NodeRemovedInputSchema`
 

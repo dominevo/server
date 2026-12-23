@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1912 method paths across 256 capabilities.
+ * Coverage: 1913 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1357,6 +1357,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineOrchestrator.getNodeBenchmarkStatus': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getNodeCapacityVerdict': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getNodeInferenceDevices': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineOrchestrator.getNodePlacementHealth': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getPipelineAssignment': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getPipelineAssignments': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getPipelineDevicePin': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
