@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ConfigUISchema } from '../../interfaces/config-ui.js'
 import { BaseDeviceProvider } from '../base-device-provider.js'
 import type { DeviceConstructor } from '../device-context.js'
@@ -55,11 +55,13 @@ function harness(opts: {
   const decommissioned: number[] = []
   const created: Array<{ stableId: string; parentDeviceId: number | null }> = []
 
+  let live: readonly LiveDevice[] = opts.live ?? []
+
   const devices = {
-    getAll: async (): Promise<readonly IDevice[]> =>
-      (opts.live ?? []).map((d) => d as unknown as IDevice),
+    getAll: async (): Promise<readonly IDevice[]> => live.map((d) => d as unknown as IDevice),
     decommission: async (deviceId: number): Promise<void> => {
       decommissioned.push(deviceId)
+      live = live.filter((d) => d.id !== deviceId)
     },
     create: async (
       stableId: string,
@@ -72,6 +74,7 @@ function harness(opts: {
         throw new Error('hub unreachable')
       }
       created.push({ stableId, parentDeviceId })
+      live = [...live, { id: opts.ids[stableId] ?? -1, stableId }]
       return new FakeDevice(stableId) as unknown as IDevice
     },
   }
@@ -295,5 +298,26 @@ describe('BaseDeviceProvider.reloadDevice', () => {
       await new Promise((r) => setTimeout(r, 5))
     }
     expect(h.created.map((c) => c.stableId)).toEqual(['cam-nvr', 'cam-child'])
+  })
+
+  it('a child is not built before its refused parent is back', async () => {
+    const h = harness({
+      live: [{ id: 40, stableId: 'nvr-1' }],
+      ids: { 'nvr-1': 40, 'cam-1': 41 },
+      rows: [
+        { id: 40, stableId: 'nvr-1', type: DeviceType.Camera, name: 'NVR', parentDeviceId: null },
+        { id: 41, stableId: 'cam-1', type: DeviceType.Camera, name: 'Cam', parentDeviceId: 40 },
+      ],
+      // The first create and the parent's first retry are both refused.
+      createFailures: 2,
+    })
+
+    await expect(h.provider.reloadDevice({ stableId: 'nvr-1' })).rejects.toThrow('hub unreachable')
+    await vi.waitFor(() => expect(h.created).toHaveLength(2))
+
+    expect(h.created).toEqual([
+      { stableId: 'nvr-1', parentDeviceId: null },
+      { stableId: 'cam-1', parentDeviceId: 40 },
+    ])
   })
 })

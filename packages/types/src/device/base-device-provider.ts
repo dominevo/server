@@ -724,7 +724,7 @@ export abstract class BaseDeviceProvider<
             return saved === null ? [] : [{ saved, error: `parent device ${id} not restored` }]
           }),
         ],
-        (saved) => this.attemptReloadCreate(saved),
+        (saved) => this.attemptReloadCreate(saved, id),
       )
       throw err
     }
@@ -766,7 +766,13 @@ export abstract class BaseDeviceProvider<
   /** A persisted row as the restore retry names it; `null` for a type this build does not know. */
   private savedOfRow(row: ReloadRow): SavedDevice | null {
     const type = Object.values(DeviceType).find((known) => known === row.type)
-    if (type === undefined) return null
+    if (type === undefined) {
+      this.ctx.logger.warn('reloadDevice: row of an unknown type is not retried', {
+        tags: { deviceId: row.id, stableId: row.stableId },
+        meta: { type: row.type },
+      })
+      return null
+    }
     return {
       id: row.id,
       stableId: row.stableId,
@@ -779,12 +785,22 @@ export abstract class BaseDeviceProvider<
     }
   }
 
-  /** One create of a reloaded device; a registry that already holds it is success. */
-  private async attemptReloadCreate(saved: SavedDevice): Promise<void> {
+  /**
+   * One create of a reloaded device; a registry that already holds it is
+   * success. `pendingParentId` names the reloaded parent when it is itself
+   * waiting for a retry: its children are not built before it is back.
+   */
+  private async attemptReloadCreate(saved: SavedDevice, pendingParentId?: number): Promise<void> {
     const devices = this.ctx.kernel.devices
     if (!devices) throw new Error(`${this.providerName}: kernel.devices unavailable`)
     const Class = this.deviceClassForRow(saved)
     if (!Class) throw new Error(`no device class registered for type "${saved.type}"`)
+    if (pendingParentId !== undefined && saved.parentDeviceId === pendingParentId) {
+      const live = await devices.getAll()
+      if (!live.some((device) => device.id === pendingParentId)) {
+        throw new Error(`parent device ${pendingParentId} not restored`)
+      }
+    }
     try {
       await devices.create(saved.stableId, Class, {}, saved.parentDeviceId)
     } catch (err) {
