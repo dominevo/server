@@ -24,7 +24,11 @@ export const RAISE_CLASS_NAME = 'addon-raise'
 
 const RULE_PREFIX = 'addon:'
 
-/** Why a raised row ended `sent` without a notification leaving (the inbox skips it). */
+/**
+ * Why a raised row ended `sent` without a notification leaving (the inbox skips it).
+ * `opted-out` is the per-rule opt-out of a target: no rule stands behind a raised row, so
+ * nothing sets it on one today.
+ */
 export type NcRaiseSuppressed = 'snooze' | 'target-disabled' | 'opted-out'
 
 /** The suppressed mark as a delivery result carries it: present only on a raised row. */
