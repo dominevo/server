@@ -6,13 +6,17 @@
  *    gone the first time" fails;
  *  - keep the first-absent mark when the addon is listed again -> "an addon that came back" fails;
  *  - answer gone for an addon that was never listed -> "never listed" fails;
- *  - read the roster on every question -> "one roster read serves" fails.
+ *  - read the roster on every question -> "one roster read serves" fails;
+ *  - watch on every tick -> "is watched at most once per interval" fails;
+ *  - keep an absence across a read that lists the addon again -> "a watch that sees the addon
+ *    back" fails.
  */
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import {
   NcRaiseAddonState,
   RAISE_ROSTER_FRESH_MS,
+  RAISE_ROSTER_WATCH_MS,
   RAISE_SOURCE_GONE_CONFIRM_MS,
   type NcAddonRosterEntry,
 } from '../raise/addon-state.js'
@@ -128,5 +132,47 @@ describe('the source of a raise', () => {
     roster.now += 1
     await roster.state.isGone('agenda', true)
     expect(roster.reads).toBe(2)
+  })
+
+  it('watched ahead of time: two watches confirm a removal, so the first question is answered gone', async () => {
+    const roster = rosterOf([OTHER])
+    await roster.state.watch(['agenda'])
+    roster.now += RAISE_ROSTER_WATCH_MS
+    await roster.state.watch(['agenda'])
+    roster.now += 3_600_000
+    expect(await roster.state.isGone('agenda', true)).toBe(true)
+  })
+
+  it('is watched at most once per interval, never for nobody, and a failed watch changes nothing', async () => {
+    const roster = rosterOf([OTHER])
+    await roster.state.watch([])
+    expect(roster.reads).toBe(0)
+    await roster.state.watch(['agenda'])
+    roster.now += RAISE_ROSTER_WATCH_MS - 1
+    await roster.state.watch(['agenda'])
+    expect(roster.reads).toBe(1)
+    // The watches that follow cannot read: the absence noted before is neither confirmed nor lost.
+    roster.answer = new Error('down')
+    roster.now += 1
+    await roster.state.watch(['agenda'])
+    roster.now += RAISE_ROSTER_WATCH_MS - 1
+    await roster.state.watch(['agenda'])
+    expect(roster.reads).toBe(2)
+    roster.now += RAISE_ROSTER_FRESH_MS
+    expect(await roster.state.isGone('agenda', true)).toBe(false)
+    roster.answer = [OTHER]
+    roster.now += RAISE_ROSTER_FRESH_MS
+    expect(await roster.state.isGone('agenda', true)).toBe(true)
+  })
+
+  it('a watch that sees the addon back forgets the absence, whoever it was watching for', async () => {
+    const roster = rosterOf([OTHER])
+    await roster.state.watch(['agenda'])
+    roster.now += RAISE_ROSTER_WATCH_MS
+    roster.answer = [AGENDA, OTHER]
+    await roster.state.watch(['weather'])
+    roster.now += RAISE_ROSTER_WATCH_MS
+    roster.answer = [OTHER]
+    expect(await roster.state.isGone('agenda', true)).toBe(false)
   })
 })

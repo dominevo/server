@@ -10,6 +10,11 @@
  * that cannot be read, that is empty, or an addon that never appeared on it (the roster does not
  * promise to list every caller) says nothing, and the notification is sent (D49). So is the one
  * that comes due while the absence is not yet confirmed.
+ *
+ * The roster is not only asked when a row is attempted: while raised rows wait, the centre's drain
+ * tick calls {@link NcRaiseAddonState.watch} for their addons, at most once per
+ * {@link RAISE_ROSTER_WATCH_MS}. A removal is therefore noted and confirmed within about two
+ * minutes, whenever the row is due, and a row due later finds it confirmed at its first attempt.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
@@ -40,6 +45,11 @@ export const RAISE_ROSTER_TTL_MS = 60_000
 export const RAISE_ROSTER_FRESH_MS = 5_000
 /** How long an addon must stay off the roster before its waiting rows are ended. */
 export const RAISE_SOURCE_GONE_CONFIRM_MS = 60_000
+/**
+ * How often the roster is watched while raised rows wait. A little over the confirmation wait, so
+ * the watch after the one that noted an absence always confirms it.
+ */
+export const RAISE_ROSTER_WATCH_MS = RAISE_SOURCE_GONE_CONFIRM_MS + RAISE_ROSTER_FRESH_MS
 
 interface RosterRead {
   readonly at: number
@@ -53,6 +63,8 @@ export class NcRaiseAddonState {
   private reading: Promise<RosterRead | null> | null = null
   /** When each addon was first read as absent; cleared when a read lists it again. */
   private readonly absentSince = new Map<string, number>()
+  /** When the roster was last watched, whatever that read answered. */
+  private watchedAt: number | null = null
 
   constructor(private readonly deps: NcRaiseAddonStateDeps) {
     this.now = deps.now ?? Date.now
@@ -75,11 +87,27 @@ export class NcRaiseAddonState {
     if (wasListed !== true) return false
     const roster = await this.read(RAISE_ROSTER_FRESH_MS)
     // An unread roster neither confirms the absence nor clears it.
-    if (roster === null) return false
-    if (roster.byId.has(addonId)) {
-      this.absentSince.delete(addonId)
-      return false
-    }
+    return roster !== null && this.judge(addonId, roster)
+  }
+
+  /**
+   * Look at the roster for the addons whose raised rows are waiting, ahead of their due time.
+   * At most one read per {@link RAISE_ROSTER_WATCH_MS}, none for nobody; a read that fails
+   * changes nothing. Never throws.
+   */
+  async watch(addonIds: readonly string[]): Promise<void> {
+    if (addonIds.length === 0) return
+    const now = this.now()
+    if (this.watchedAt !== null && now - this.watchedAt < RAISE_ROSTER_WATCH_MS) return
+    this.watchedAt = now
+    const roster = await this.read(RAISE_ROSTER_FRESH_MS)
+    if (roster === null) return
+    for (const addonId of new Set(addonIds)) this.judge(addonId, roster)
+  }
+
+  /** Note what one roster answer says about one addon; `true` = its removal is confirmed. */
+  private judge(addonId: string, roster: RosterRead): boolean {
+    if (roster.byId.has(addonId)) return false
     const since = this.absentSince.get(addonId)
     if (since === undefined) {
       this.absentSince.set(addonId, roster.at)
@@ -111,6 +139,10 @@ export class NcRaiseAddonState {
       const read: RosterRead = {
         at: this.now(),
         byId: new Map(entries.map((entry) => [entry.id, entry.name])),
+      }
+      // An addon that is listed again was not removed, whoever this read was made for.
+      for (const addonId of [...this.absentSince.keys()]) {
+        if (read.byId.has(addonId)) this.absentSince.delete(addonId)
       }
       this.cached = read
       return read

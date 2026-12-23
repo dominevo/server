@@ -81,8 +81,12 @@ provided by the addon that owns the outbox.
 - `category` is `home`, `media` or `system`; `alarm` is not offered because it bypasses snooze.
 - The hub has no "addon switched off" state today, only removal; an addon that is merely stopped
   keeps its waiting rows.
-- The removal is looked for only when a row is attempted, so the first row that comes due after a
-  removal (and any other due in the following 60 seconds) is still sent; later ones are not.
+- The removal is looked for ahead of a row's due time: while a raised row waits, the centre's
+  drain tick reads the roster for its addon, at most once per 65 seconds, and notes the first
+  absence and its confirmation. A row due more than about two minutes after a removal is not
+  sent; one due inside those two minutes may still be. A read that fails changes nothing, and no
+  waiting raised row means no read. Looking only when a row is attempted was the first design:
+  the first row due after a removal was then always sent, even days later.
 - A held row is outside the burst windows whatever its hold, so `notBefore` one second ahead
   takes an addon past them: what then bounds it is 60 per day for one target and 200 waiting.
 - A raise is a duplicate for as long as its row is stored, whatever its age. A key whose row has
