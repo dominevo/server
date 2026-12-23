@@ -102,6 +102,42 @@ beforeEach(() => {
 })
 
 describe('answerBox', () => {
+  it('a retry after the ledger write threw is saved, with one frame for the track and no mark failure (planning#1499)', async () => {
+    // A mark on a track that already stages is a no-op, and a frame is keyed by (device, instant,
+    // track): the fakes model exactly that, so a duplicate would show as a second key.
+    const staging = new Set<string>()
+    const frames = new Map<string, string>()
+    let ledgerWrites = 0
+    const h = await harness({
+      mark: async (input) => {
+        staging.add(input.trackId)
+        return { ok: true as const }
+      },
+      land: async (input) => {
+        frames.set(`${input.deviceId}/${input.epochMs}/${input.subject.trackId}`, 'frame')
+        return { ok: true as const }
+      },
+    })
+    const record = h.deps.verdicts.record
+    const flaky: NcReviewAnswerDeps = {
+      ...h.deps,
+      verdicts: {
+        record: async (row) => {
+          ledgerWrites += 1
+          if (ledgerWrites === 1) throw new Error('ledger down')
+          await record(row)
+        },
+      },
+    }
+    await expect(answerBox(flaky, h.setId, 'b1', 'correct', BY)).rejects.toThrow('ledger down')
+    expect((await h.sets.get(h.setId))?.boxes[0]?.answered).toBeNull()
+    const retry = await answerBox(flaky, h.setId, 'b1', 'correct', BY)
+    expect(retry.status).toBe('saved')
+    expect([...staging]).toHaveLength(1)
+    expect(frames.size).toBe(1)
+    expect(h.recorded).toHaveLength(1)
+  })
+
   it('two simultaneous answers on one box give one saved and one already, and one frame', async () => {
     const h = await harness()
     const [a, b] = await Promise.all([

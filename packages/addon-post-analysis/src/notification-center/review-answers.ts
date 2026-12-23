@@ -183,6 +183,11 @@ async function answerLocked(
   }
   const tags = { deviceId: row.deviceId }
   const trackId = await survivorOf(deps, row, box.trackId)
+  // The mark goes BEFORE the frame on purpose: it is the step that can refuse (`trained`,
+  // `budget`), and a frame landed for a track the retrain flow then refused would sit in the
+  // collection with no operator intent behind it. A frame that fails after a good mark leaves a
+  // mark on a track that stages anyway; a retry marks it again (a no-op on a staging track) and
+  // lands the frame under the same (device, instant, track) key, which merges, never duplicates.
   const marked = await deps.markTrackForRetrain({ deviceId: row.deviceId, trackId })
   if (!marked.ok && marked.reason !== 'unknown-track') {
     deps.logger.info('review answer changed nothing — the retrain flow refused the mark', {
