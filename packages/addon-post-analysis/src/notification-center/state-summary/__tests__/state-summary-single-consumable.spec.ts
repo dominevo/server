@@ -141,14 +141,14 @@ describe('one consumable, measured empty', () => {
 
   it('says since when it ran out when the history knows', () => {
     const facts = { emptySince: at(22, 21, 10) }
-    expect(wordsOf([empty], { facts }).text).toBe('Finita da ieri alle 21:10.')
+    expect(wordsOf([empty], { facts }).text).toBe('Serbatoio vuoto da ieri alle 21:10.')
     expect(wordsOf([empty], { facts, language: 'en' }).text).toBe(
       'Empty since yesterday at 09:10 PM.',
     )
   })
 
   it('without the moment it ran out, words the episode start so it stays true', () => {
-    expect(wordsOf([empty]).text).toBe('Finita, segnalata da ieri alle 08:17.')
+    expect(wordsOf([empty]).text).toBe('Serbatoio vuoto, segnalato da ieri alle 08:17.')
     expect(wordsOf([empty], { language: 'en' }).text).toBe(
       'Empty, flagged since yesterday at 08:17 AM.',
     )
@@ -160,17 +160,17 @@ describe('one consumable, measured empty', () => {
       status: 'empty',
     })
     expect(wordsOf([byStatus], { facts: { emptySince: at(23, 7, 5) } }).text).toBe(
-      'Finita da oggi alle 07:05.',
+      'Serbatoio vuoto da oggi alle 07:05.',
     )
   })
 
   it('adds the last refill from the history, only for a refilled form', () => {
     const facts = { emptySince: at(22, 21, 10), refilledAt: at(19, 9, 0) }
     expect(wordsOf([empty], { facts }).text).toBe(
-      "Finita da ieri alle 21:10. Riempita l'ultima volta sabato.",
+      'Serbatoio vuoto da ieri alle 21:10. Ultimo riempimento sabato.',
     )
     expect(wordsOf([empty], { facts, language: 'en' }).text).toBe(
-      'Empty since yesterday at 09:10 PM. Last refilled Saturday.',
+      'Empty since yesterday at 09:10 PM. Last refilled on Saturday.',
     )
     const salt = provider(5357, 'water', 'product', at(22, 8, 17), { level: 0 })
     expect(wordsOf([salt], { facts }).text).toBe(
@@ -178,10 +178,39 @@ describe('one consumable, measured empty', () => {
     )
   })
 
-  it('a refill a week or more back names the day and the month', () => {
-    expect(wordsOf([empty], { facts: { refilledAt: at(2, 9, 0) } }).text).toContain(
-      "Riempita l'ultima volta 2 dicembre.",
+  it('a refill a week or more back names the day and the month, with the right article', () => {
+    const refilled = (day: number, language?: 'en') =>
+      wordsOf([empty], { facts: { refilledAt: at(day, 9, 0) }, ...(language ? { language } : {}) })
+        .text
+    expect(refilled(2)).toContain('Ultimo riempimento il 2 dicembre.')
+    expect(refilled(8)).toContain("Ultimo riempimento l'8 dicembre.")
+    expect(refilled(11)).toContain("Ultimo riempimento l'11 dicembre.")
+    expect(refilled(2, 'en')).toContain('Last refilled on 2 December.')
+    // The weekday, yesterday and today take no article of their own.
+    expect(refilled(19)).toContain('Ultimo riempimento sabato.')
+    expect(refilled(19, 'en')).toContain('Last refilled on Saturday.')
+    expect(refilled(22)).toContain('Ultimo riempimento ieri.')
+    expect(refilled(22, 'en')).toContain('Last refilled yesterday.')
+  })
+
+  it('an empty-since a week or more back reads "dal" / "dall\'" and "since" in English', () => {
+    const since = (day: number, language?: 'en') =>
+      wordsOf([empty], {
+        facts: { emptySince: at(day, 21, 10) },
+        ...(language ? { language } : {}),
+      }).text
+    expect(since(12)).toBe('Serbatoio vuoto dal 12 dicembre alle 21:10.')
+    expect(since(8)).toBe("Serbatoio vuoto dall'8 dicembre alle 21:10.")
+    expect(since(11)).toBe("Serbatoio vuoto dall'11 dicembre alle 21:10.")
+    expect(since(12, 'en')).toBe('Empty since 12 December at 09:10 PM.')
+  })
+
+  it('the tank wording takes no gender from the item: it says serbatoio', () => {
+    const food = provider(5357, 'water', 'tank', at(22, 8, 17), { level: 0 })
+    expect(wordsOf([food], { facts: { emptySince: at(22, 21, 10) } }).text).toBe(
+      'Serbatoio vuoto da ieri alle 21:10.',
     )
+    expect(wordsOf([food]).text).toBe('Serbatoio vuoto, segnalato da ieri alle 08:17.')
   })
 })
 
@@ -222,7 +251,7 @@ describe('one consumable, no measured level', () => {
 
   it('a full tank and a bin say full', () => {
     const tank = provider(5357, 'water', 'tank', at(23, 7, 55), undefined, 'full')
-    expect(wordsOf([tank]).text).toBe('Piena da oggi alle 07:55.')
+    expect(wordsOf([tank]).text).toBe('Serbatoio pieno da oggi alle 07:55.')
     const bin = provider(5357, 'water', 'bin', at(23, 7, 55))
     expect(wordsOf([bin]).text).toBe('Pieno da oggi alle 07:55.')
     expect(wordsOf([bin], { language: 'en' }).text).toBe('Full since today at 07:55 AM.')
@@ -276,12 +305,12 @@ describe('names', () => {
       pinned: false,
       facts: { emptySince: at(22, 21, 10) },
     }).text
-    expect(text).toBe('Fontanella, acqua: Finita da ieri alle 21:10.')
+    expect(text).toBe('Fontanella, acqua: Serbatoio vuoto da ieri alle 21:10.')
   })
 
   it('a pinned rule names nothing', () => {
     expect(wordsOf([empty], { facts: { emptySince: at(22, 21, 10) } }).text).toBe(
-      'Finita da ieri alle 21:10.',
+      'Serbatoio vuoto da ieri alle 21:10.',
     )
   })
 })
@@ -297,9 +326,9 @@ describe('what is NOT a one-consumable summary stays as it was', () => {
     const words = wordsOf(two, { rule })
     expect(words.text).toContain('Consumabili:\n')
     expect(words.text).toContain('Fontanella:')
-    expect(words.text).toMatch(/• .* vuota/)
-    expect(words.text).toContain('quasi vuota')
-    expect(words.text.match(/quasi vuota/g)).toHaveLength(1)
+    expect(words.text).toMatch(/• .*: serbatoio vuoto/)
+    expect(words.text).toContain('serbatoio quasi vuoto')
+    expect(words.text.match(/serbatoio quasi vuoto/g)).toHaveLength(1)
   })
 
   it('a product measured empty reads empty in the overview, in English too', () => {
@@ -318,6 +347,6 @@ describe('what is NOT a one-consumable summary stays as it was', () => {
         deviceIds: undefined,
       }),
     })
-    expect(words.text).toBe('Fontanella, acqua: Finita, segnalata da ieri alle 08:17.')
+    expect(words.text).toBe('Fontanella, acqua: Serbatoio vuoto, segnalato da ieri alle 08:17.')
   })
 })

@@ -538,7 +538,7 @@ export class NcStateSummaryService {
           meta: { item: itemKey },
         })
       }
-      return consumableHistoryFacts({ recent, older, recentFromMs })
+      return consumableHistoryFacts({ recent, older, recentFromMs, nowMs })
     } finally {
       clearTimeout(timer)
     }

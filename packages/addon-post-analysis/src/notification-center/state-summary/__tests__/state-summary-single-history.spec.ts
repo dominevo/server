@@ -80,8 +80,8 @@ const SERIES: NcLevelSeries = {
     { t: EMPTY_AT, value: 0.1 },
   ],
 }
-const FALLBACK = 'Finita, segnalata da ieri alle 08:00.'
-const WITH_HISTORY = /^Finita da (ieri|oggi) alle \d\d:\d\d\. Riempita l'ultima volta (.+)\.$/
+const FALLBACK = 'Serbatoio vuoto, segnalato da ieri alle 08:00.'
+const WITH_HISTORY = /^Serbatoio vuoto da (ieri|oggi) alle \d\d:\d\d\. Ultimo riempimento (.+)\.$/
 
 function build(
   over: Partial<NcStateSummaryServiceDeps>,

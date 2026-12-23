@@ -3048,10 +3048,17 @@ rule per category. The phone has no preview.
 exactly one item, in the consumables section, and no section is unavailable, `{{summaryText}}`,
 the section's variable and the per-section body carry a sentence with no heading, device line,
 bullet or newline (speaker targets read it aloud): "Empty since yesterday at 21:10.", "At 7%,
-running low since yesterday at 08:17.", and for a refilled form "Last refilled Saturday.". The
+running low since yesterday at 08:17.", and for a refilled form "Last refilled on Saturday." (Italian: "Serbatoio vuoto da ieri alle 21:10. Ultimo riempimento sabato.", "dal 12 dicembre", "dall'8 dicembre"; a tank is worded "serbatoio" because the items using it differ in gender). The
 moment it ran out and the last refill come from `device-history`
-(`cap:consumables.items[].level`, scope = the item key; a raw week and an hourly 90 days, read
-through `ctx.api` before the text is built, bounded at 2 s). An unreadable, missing or slow
+(`cap:consumables.items[].level`, scope = the item key; a raw read of 7 days and an hourly
+rollup of 90 days, read through `ctx.api` before the text is built, bounded at 2 s). Raw points
+are purged past their retention (`rawDays`, 7 by default, set per cluster or per device), and a raw
+read of a longer window answers what is left without saying it was cut, so the two reads are
+joined into ONE sequence with no gap: the rollup up to the first raw point (or the whole window
+when a value held before it proves raw reaches back), then raw. A rollup bucket that overlaps raw is
+left out; one before it can carry a real refill. An empty run that starts at the first reading
+anyone knows has no known start (older points were purged) unless an earlier reading, rollup
+included, was not empty; then no "empty since" is worded and the sentence says "flagged since". An unreadable, missing or slow
 history is logged with `tags: { deviceId }` and the sentence uses the episode start worded as
 "flagged since" (it is when the item went LOW, never when it ran out). A rule pinned to one device
 and one consumable key names nothing; any other rule starts with "Device, item:". `when-text.ts`

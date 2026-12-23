@@ -35,31 +35,33 @@ export function isEmptyLevel(level: number): boolean {
   return level < EMPTY_BELOW_PERCENT
 }
 
-function ordered(series: NcLevelSeries): readonly NcLevelSample[] {
-  const all = series.before === null ? series.samples : [series.before, ...series.samples]
-  return all.toSorted((a, b) => a.t - b.t)
+function sortedByTime(samples: readonly NcLevelSample[]): readonly NcLevelSample[] {
+  return samples.toSorted((a, b) => a.t - b.t)
+}
+
+/** A series with the value held before its window, as one list of samples. */
+function withBefore(series: NcLevelSeries): readonly NcLevelSample[] {
+  return series.before === null ? series.samples : [series.before, ...series.samples]
 }
 
 /**
  * When the trailing run of empty readings began. `undefined` when the newest
  * reading is not empty (the history disagrees with the item), and when the run
- * reaches back to the value held before the window (its start is unknown).
+ * starts at the first reading anyone knows: whatever came before that reading
+ * was purged or never recorded, so the level may have been empty for longer.
+ * A run is dated only when an earlier reading proves the level was not empty.
  */
-function emptySinceOf(series: NcLevelSeries): number | undefined {
-  const seq = ordered(series)
+function emptySinceOf(seq: readonly NcLevelSample[]): number | undefined {
   const last = seq.at(-1)
   if (last === undefined || !isEmptyLevel(last.value)) return undefined
   let start = seq.length - 1
   while (start > 0 && isEmptyLevel(seq[start - 1]?.value ?? 100)) start -= 1
-  const first = seq[start]
-  if (first === undefined) return undefined
-  const heldFromBefore = start === 0 && series.before !== null && first.t === series.before.t
-  return heldFromBefore ? undefined : first.t
+  if (start === 0) return undefined
+  return seq[start]?.t
 }
 
-/** The time of the last refill in a series: a rise of {@link REFILL_RISE_PERCENT} from the running low. */
-function lastRefillOf(series: NcLevelSeries): number | undefined {
-  const seq = ordered(series)
+/** The time of the last refill in a sequence: a rise of {@link REFILL_RISE_PERCENT} from the running low. */
+function lastRefillOf(seq: readonly NcLevelSample[]): number | undefined {
   let low = seq[0]?.value
   let refill: number | undefined
   for (const sample of seq.slice(1)) {
@@ -73,27 +75,51 @@ function lastRefillOf(series: NcLevelSeries): number | undefined {
 }
 
 /**
- * The facts of one item. `recent` is the raw window (precise to the sample);
- * `older` is the coarse rollup that reaches further back, consulted for a
- * refill only when the raw window holds none, and only before the raw window
- * began (a refill inside it that raw did not show is an artifact of the bucket).
+ * Where the raw window PROVABLY begins. Raw points are purged past their
+ * retention (a week by default, configurable per cluster and per device), and
+ * a raw read of a longer window simply answers what is left — nothing says
+ * that it was cut. Two things prove coverage: a value held before the window
+ * (the series reaches back past it), or the first sample actually returned.
+ * Without either, raw proves nothing and the rollup is used up to `nowMs`.
  */
-export function consumableHistoryFacts(input: {
+function rawCoverageStart(input: ConsumableHistoryInput): number {
+  const { recent } = input
+  if (recent === null) return input.nowMs
+  if (recent.before !== null) return input.recentFromMs
+  const first = sortedByTime(recent.samples)[0]
+  return first !== undefined ? first.t : input.nowMs
+}
+
+interface ConsumableHistoryInput {
+  /** The raw read of the window: precise to the sample, but only as far back as raw is kept. */
   readonly recent: NcLevelSeries | null
+  /** The coarse rollup that reaches further back. */
   readonly older: NcLevelSeries | null
-  /** Where the raw window began. */
+  /** Where the raw window was ASKED to begin. */
   readonly recentFromMs: number
-}): NcConsumableHistoryFacts {
-  const emptySince = input.recent !== null ? emptySinceOf(input.recent) : undefined
-  const fromRecent = input.recent !== null ? lastRefillOf(input.recent) : undefined
-  const refilledAt =
-    fromRecent ??
-    (input.older !== null
-      ? lastRefillOf({
+  readonly nowMs: number
+}
+
+/**
+ * The facts of one item, read over ONE sequence with no gap: the rollup up to
+ * where raw provably begins, then the raw samples. A rollup bucket that starts
+ * at or after that point overlaps raw and only restates it, so it is left out
+ * (a refill seen only there is an artifact of the bucket); a bucket before it
+ * covers the days raw no longer holds, and a refill there is real.
+ */
+export function consumableHistoryFacts(input: ConsumableHistoryInput): NcConsumableHistoryFacts {
+  const coverageStart = rawCoverageStart(input)
+  const olderPart =
+    input.older === null
+      ? []
+      : withBefore({
           before: input.older.before,
-          samples: input.older.samples.filter((sample) => sample.t < input.recentFromMs),
+          samples: input.older.samples.filter((sample) => sample.t < coverageStart),
         })
-      : undefined)
+  const recentPart = input.recent === null ? [] : withBefore(input.recent)
+  const seq = sortedByTime([...olderPart, ...recentPart])
+  const emptySince = emptySinceOf(seq)
+  const refilledAt = lastRefillOf(seq)
   return {
     ...(emptySince !== undefined ? { emptySince } : {}),
     ...(refilledAt !== undefined ? { refilledAt } : {}),

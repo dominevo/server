@@ -12,7 +12,7 @@
  * which stays true.
  */
 import type { NcTextCatalog } from '../text-catalog.js'
-import { ncDayText, ncWhenText } from '../when-text.js'
+import { ncOnDayText, ncSinceText } from '../when-text.js'
 import { isEmptyLevel, type NcConsumableHistoryFacts } from './consumable-history.js'
 import { isEmptyReading, type NcStateItem } from './state-model.js'
 
@@ -68,13 +68,13 @@ function levelOf(item: NcStateItem): number | null {
 /** The first sentence: the state, and since when it is true. */
 function stateSentence(input: NcSingleConsumableInput, form: NcSingleForm): string {
   const { texts, item, nowMs, timeZone, facts } = input
-  const at = (atMs: number): string => ncWhenText({ texts, atMs, nowMs, timeZone })
+  const at = (atMs: number): string => ncSinceText({ texts, atMs, nowMs, timeZone })
   const since = item.since ?? nowMs
   const level = levelOf(item)
   const base = 'summary.single.consumable'
   if (form === 'tank-full' || form === 'bin') {
     const vars = {
-      when: at(since),
+      since: at(since),
       ...(level !== null ? { levelAt: levelAtText(texts, level) } : {}),
     }
     return texts.text({ key: `${base}.${form}${level !== null ? '.measured' : ''}`, vars })
@@ -82,26 +82,26 @@ function stateSentence(input: NcSingleConsumableInput, form: NcSingleForm): stri
   if (form === 'part') {
     // A worn part is "to replace"; a measured one still above zero is running low.
     if (level === null || isEmptyLevel(level)) {
-      return texts.text({ key: `${base}.part`, vars: { when: at(since) } })
+      return texts.text({ key: `${base}.part`, vars: { since: at(since) } })
     }
     return texts.text({
       key: `${base}.low.measured`,
-      vars: { when: at(since), levelAt: levelAtText(texts, level) },
+      vars: { since: at(since), levelAt: levelAtText(texts, level) },
     })
   }
   if (isEmptyReading(item.reading)) {
     const emptySince = facts?.emptySince
     return emptySince !== undefined && emptySince <= nowMs
-      ? texts.text({ key: `${base}.${form}.empty`, vars: { when: at(emptySince) } })
-      : texts.text({ key: `${base}.${form}.empty.flagged`, vars: { when: at(since) } })
+      ? texts.text({ key: `${base}.${form}.empty`, vars: { since: at(emptySince) } })
+      : texts.text({ key: `${base}.${form}.empty.flagged`, vars: { since: at(since) } })
   }
   if (level !== null) {
     return texts.text({
       key: `${base}.low.measured`,
-      vars: { when: at(since), levelAt: levelAtText(texts, level) },
+      vars: { since: at(since), levelAt: levelAtText(texts, level) },
     })
   }
-  return texts.text({ key: `${base}.low`, vars: { when: at(since) } })
+  return texts.text({ key: `${base}.low`, vars: { since: at(since) } })
 }
 
 /** The second sentence, for the forms that are refilled, when the history knows it. */
@@ -112,7 +112,7 @@ function refillSentence(input: NcSingleConsumableInput, form: NcSingleForm): str
   return input.texts.text({
     key: `summary.single.consumable.refilled.${form}`,
     vars: {
-      day: ncDayText({
+      on: ncOnDayText({
         texts: input.texts,
         atMs: refilledAt,
         nowMs: input.nowMs,

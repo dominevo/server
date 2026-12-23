@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { NcTextCatalog } from '../text-catalog.js'
-import { ncDayText, ncWhenText } from '../when-text.js'
+import { ncDayText, ncOnDayText, ncSinceText } from '../when-text.js'
 
 const IT = new NcTextCatalog({ language: 'it' })
 const EN = new NcTextCatalog({ language: 'en' })
@@ -67,21 +67,54 @@ describe('ncDayText', () => {
   })
 })
 
-describe('ncWhenText', () => {
+describe('ncSinceText', () => {
   const now = utc(2026, 12, 23, 12, 0)
 
   it('joins the day and the clock', () => {
     expect(
-      ncWhenText({ texts: IT, atMs: utc(2026, 12, 22, 21, 10), nowMs: now, timeZone: 'UTC' }),
-    ).toBe('ieri alle 21:10')
+      ncSinceText({ texts: IT, atMs: utc(2026, 12, 22, 21, 10), nowMs: now, timeZone: 'UTC' }),
+    ).toBe('da ieri alle 21:10')
     expect(
-      ncWhenText({ texts: EN, atMs: utc(2026, 12, 23, 7, 55), nowMs: now, timeZone: 'UTC' }),
-    ).toBe('today at 07:55 AM')
+      ncSinceText({ texts: EN, atMs: utc(2026, 12, 23, 7, 55), nowMs: now, timeZone: 'UTC' }),
+    ).toBe('since today at 07:55 AM')
   })
 
   it('takes the Italian article of one o’clock', () => {
     expect(
-      ncWhenText({ texts: IT, atMs: utc(2026, 12, 23, 1, 10), nowMs: now, timeZone: 'UTC' }),
-    ).toBe("oggi all'01:10")
+      ncSinceText({ texts: IT, atMs: utc(2026, 12, 23, 1, 10), nowMs: now, timeZone: 'UTC' }),
+    ).toBe("da oggi all'01:10")
+  })
+})
+
+describe('the words a date needs', () => {
+  const now = utc(2026, 12, 23, 12, 0)
+  const since = (texts: NcTextCatalog, day: number) =>
+    ncSinceText({ texts, atMs: utc(2026, 12, day, 21, 10), nowMs: now, timeZone: 'UTC' })
+  const on = (texts: NcTextCatalog, day: number) =>
+    ncOnDayText({ texts, atMs: utc(2026, 12, day, 21, 10), nowMs: now, timeZone: 'UTC' })
+
+  it('a date from a week back is "dal", the 8th and the 11th elide, a weekday keeps "da"', () => {
+    expect(since(IT, 12)).toBe('dal 12 dicembre alle 21:10')
+    expect(since(IT, 8)).toBe("dall'8 dicembre alle 21:10")
+    expect(since(IT, 11)).toBe("dall'11 dicembre alle 21:10")
+    expect(since(IT, 21)).toBe('da lunedì alle 21:10')
+    expect(since(IT, 22)).toBe('da ieri alle 21:10')
+    expect(
+      ncSinceText({ texts: IT, atMs: utc(2026, 12, 12, 1, 10), nowMs: now, timeZone: 'UTC' }),
+    ).toBe("dal 12 dicembre all'01:10")
+    expect(since(EN, 12)).toBe('since 12 December at 09:10 PM')
+    expect(since(EN, 21)).toBe('since Monday at 09:10 PM')
+  })
+
+  it('"on" a day: il / l\' for a date, nothing for the weekday, yesterday, today', () => {
+    expect(on(IT, 12)).toBe('il 12 dicembre')
+    expect(on(IT, 8)).toBe("l'8 dicembre")
+    expect(on(IT, 11)).toBe("l'11 dicembre")
+    expect(on(IT, 21)).toBe('lunedì')
+    expect(on(IT, 22)).toBe('ieri')
+    expect(on(IT, 23)).toBe('oggi')
+    expect(on(EN, 12)).toBe('on 12 December')
+    expect(on(EN, 21)).toBe('on Monday')
+    expect(on(EN, 22)).toBe('yesterday')
   })
 })
