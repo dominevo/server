@@ -5919,10 +5919,10 @@ such a notification: the outbox row is of kind `addon-raise`, `deviceId` 0, `rul
 | Which words | the `translations` entry in the hub's language, else `title` / `body`; frozen on `payload.raise` and sent verbatim (`NcDispatcher.buildRaised`), a `{{placeholder}}` is text |
 | When | held until `notBefore` (at most 24 h ahead, `too-early`); not sent after `notAfter` (default: due + 24 h), checked before each attempt and on each retry (`too-late`) |
 | Same key again | `duplicate`, the first words stand; a cancelled key that never left may be raised again. The store is asked on every raise (`NcOutbox.raiseRow`), so a key sent before the 7 days the outbox reloads at boot is still a duplicate for as long as its row is kept |
-| Cancel | the caller's own keys: `cancelled`, `already-sent`, `sending` (in flight, not retried), `not-found`, `failed`. A raise of the key still being stored is waited for first; a row that left while the cancel was writing another is counted as sent and left as it is (`NcOutbox.cancelRaised`) |
+| Cancel | the caller's own keys: `cancelled`, `already-sent`, `sending` (in flight, not retried), `not-found`, `failed`. A raise and a cancel of one key run one at a time (`NcRaiseProvider.withKey`): a cancel waits for every row of a raise in progress, to several devices included, and a raise that arrives while a cancel is writing waits for it and is then new (`NcOutbox.raiseRow`); a row that left while the cancel was writing another is counted as sent and left as it is (`NcOutbox.cancelRaised`) |
 | Tap | `open: { app, target }` or `{ url }`, through `decideOpenTarget`; an invalid one is `bad-open` |
 | Media | hub artifact ids, checked at raise (`media-unavailable`, `media-not-yours`, `media-not-readable`); a file gone at send time is left out, logged |
-| Too many | `raise/limits.ts`: 30 rows / 10 min per addon, 10 / 10 min and 60 / day per addon and target, 200 waiting; `rate-limited` + `retryAfterMs`, one warning and one administrator alert per window. A row held by a `notBefore` ahead of the raise is outside the two 10-minute windows (they bound what leaves in a burst) and inside the day and the waiting cap; the row freezes `payload.raise.notBefore` so a restart seeds it as held. A place is taken before the store write and given back for a duplicate or a failed write |
+| Too many | `raise/limits.ts`: 30 rows / 10 min per addon, 10 / 10 min per addon and target, 60 DUE within any 24 h per addon and target, 200 waiting; `rate-limited` + `retryAfterMs`, one warning and one administrator alert per window. A row held by a `notBefore` ahead of the raise is outside the two 10-minute windows (they bound what leaves in a burst) and inside the waiting cap. The day is counted by when a row is due (now, or its `notBefore`), never by when it was queued: reminders scheduled for tomorrow do not block what leaves today, and `retryAfterMs` is the first moment a row due then would pass. The row freezes `payload.raise.notBefore`, and a restart seeds the counters from the stored rows of the last two days by that moment, once per addon (`NcRaiseProvider.seedLimits`). A place is taken before the store write and given back for a duplicate, a failed write or a write that throws |
 | Addon removed | `raise/addon-state.ts`: only "listed when it raised, absent from a fresh roster read, and still absent from one taken at least 60 s later" ends the row `source-unavailable`. One roster read serves every row asked about within 5 s. While a raised row waits, the drain tick watches the roster for its addon, at most once per 65 s |
 
 `failed` means the caller raises the same key again: the target catalogue was only partly read, a
@@ -5930,8 +5930,9 @@ media row or the stored rows behind the limits could not be read, or the write w
 never used for a refusal. Nothing was stored for that answer; the one exception is a person on a
 partly read catalogue, whose known targets were queued beside it and answer `duplicate` next time.
 
-The first read that lacks the addon confirms nothing (an update takes an addon off the roster for
-a moment); a second one, at least 60 s later, does. Those reads do not wait for a row to come due:
+The first read that lacks the addon confirms nothing (the roster drops an addon only when a rescan of the addons on disk does not
+find its package, which a rescan that runs while the package is being replaced can also see;
+an ordinary update restarts the addon and keeps it listed); a second one, at least 60 s later, does. Those reads do not wait for a row to come due:
 while at least one raised row waits, the centre's drain tick reads the roster for the addons of
 those rows (`NcOutbox.raisedPendingSources` → `NcRaiseAddonState.watch`), at most once per 65 s
 (`RAISE_ROSTER_WATCH_MS`), with no timer of its own. So a row due more than about two minutes

@@ -10,7 +10,12 @@
  *  - drop the `raising` map -> "two raises of one key at once" fails;
  *  - end the row a cancel took before its first await -> "a row sent while the cancel was
  *    writing" fails;
- *  - drop the wait on the raises in progress -> "a cancel that arrives while its raise" fails.
+ *  - drop the wait on the raises in progress -> "a cancel that arrives while its raise" fails;
+ *  - drop the `inFlight` test of the store rows in `cancelRaised` -> "a row whose sent write is
+ *    still running" fails;
+ *  - drop the wait of a raise on the cancel of its key -> "a raise that arrives while a cancel"
+ *    fails;
+ *  - drop the `sourceListed` filter -> "names the addons to watch" fails.
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -23,6 +28,7 @@ import {
   raiseRowInput,
   raiseRuleId,
 } from '../raise/raise-row.js'
+import { holdWrite } from './support/hold-write.js'
 import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
 
 const clock = { now: 1_000_000 }
@@ -64,33 +70,6 @@ function boot(
 
 const stored = (world: InMemoryRecords, id = ROW_ID) => ncTable(world, 'outbox')!.get(id)
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-
-/**
- * Hold one store write of the outbox until the returned function is called: before it reaches
- * the store, or (`after`) once it is stored but before the outbox hears of it.
- */
-function holdWrite(
-  outbox: NcOutbox,
-  when: (written: string) => boolean,
-  after: boolean,
-): () => void {
-  const rows: unknown = Reflect.get(outbox, 'rows')
-  if (typeof rows !== 'object' || rows === null) throw new Error('the outbox has no row store')
-  const put: unknown = Reflect.get(rows, 'put')
-  if (typeof put !== 'function') throw new Error('the row store has no put')
-  let release: () => void = () => undefined
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  Reflect.set(rows, 'put', async (written: unknown): Promise<unknown> => {
-    if (!when(JSON.stringify(written))) return Reflect.apply(put, rows, [written])
-    if (!after) await gate
-    const out: unknown = await Reflect.apply(put, rows, [written])
-    if (after) await gate
-    return out
-  })
-  return () => release()
-}
 
 describe('a raised row in the outbox', () => {
   it('is keyed by addon, encoded occurrence key and target', async () => {
@@ -433,5 +412,77 @@ describe('cancelling a raised key', () => {
     await outbox.idle()
     expect(sends).toBe(0)
     expect(stored(world)).toMatchObject({ status: 'dead', lastError: RAISE_CANCELLED })
+  })
+
+  it('a row whose sent write is still running answers sending, and stays sent', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    const outbox = boot(world, async () => ({ ok: true, delivered: true }))
+    await outbox.raiseRow(row())
+    const release = holdWrite(outbox, (written) => written.includes('"sent"'), false)
+    const drain = outbox.drainOnce()
+    await tick()
+    await tick()
+    // Sent, no longer waiting in memory, and the store still says `pending`.
+    expect(outbox.pendingCount()).toBe(0)
+    expect(stored(world)!['status']).toBe('pending')
+    expect(await outbox.cancelRaised(RULE, 'visit:42')).toEqual({ status: 'sending', rows: 1 })
+    release()
+    await drain
+    await outbox.idle()
+    expect(stored(world)!['status']).toBe('sent')
+    expect(stored(world)!['lastError']).toBeUndefined()
+  })
+
+  it('a raise that arrives while a cancel of its key is writing waits for it, then is new', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    let sends = 0
+    const outbox = boot(world, async () => {
+      sends += 1
+      return { ok: true, delivered: true }
+    })
+    await outbox.raiseRow(row({ notBefore: 1_060_000 }))
+    const release = holdWrite(outbox, (written) => written.includes(RAISE_CANCELLED), false)
+    const cancel = outbox.cancelRaised(RULE, 'visit:42')
+    await tick()
+    const again = outbox.raiseRow(row())
+    await tick()
+    release()
+    expect(await cancel).toEqual({ status: 'cancelled', rows: 1 })
+    expect(await again).toEqual({ status: 'queued', id: ROW_ID })
+    expect(stored(world)!['status']).toBe('pending')
+    await outbox.drainOnce()
+    await outbox.idle()
+    expect(sends).toBe(1)
+  })
+
+  it('names the addons to watch: only those listed when they raised a row that still waits', async () => {
+    clock.now = 1_000_000
+    const world = makeNcRecords()
+    const outbox = boot(world, async () => ({ ok: true, delivered: true }))
+    const raised = (addonId: string, sourceListed?: boolean) =>
+      raiseRowInput({
+        raise: {
+          addonId,
+          occurrenceKey: 'k',
+          title: 't',
+          body: 'b',
+          notAfter: clock.now + 900_000,
+          ...(sourceListed !== undefined ? { sourceListed } : {}),
+        },
+        targetId: 'tgt-1',
+        sourceName: addonId,
+        priority: 3,
+        now: clock.now,
+        notBefore: clock.now + 60_000,
+      })
+    expect(outbox.raisedPendingSources()).toEqual([])
+    await outbox.raiseRow(raised('agenda', true))
+    await outbox.raiseRow(raised('weather', false))
+    await outbox.raiseRow(raised('garden'))
+    expect(outbox.raisedPendingSources()).toEqual(['agenda'])
+    await outbox.cancelRaised(raiseRuleId('agenda'), 'k')
+    expect(outbox.raisedPendingSources()).toEqual([])
   })
 })

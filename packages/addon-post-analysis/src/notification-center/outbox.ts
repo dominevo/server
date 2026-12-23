@@ -1018,6 +1018,11 @@ export interface NcOutboxDeps extends DurableKindDeps {
 }
 
 /** What one {@link NcOutbox.raiseRow} call did. */
+/** One raised key of one addon, as the cancels in progress are held by. */
+function raiseKey(ruleId: string, occurrenceKey: string | undefined): string {
+  return `${ruleId}\u0000${occurrenceKey ?? ''}`
+}
+
 export type NcRaiseRowResult =
   | { readonly status: 'queued' | 'duplicate'; readonly id: string }
   | { readonly status: 'failed'; readonly id: string; readonly error: string }
@@ -1145,6 +1150,8 @@ export class NcOutbox {
   private readonly cancelledInFlight = new Set<string>()
   /** The raise of a row id in progress: a second raise of the same id waits for its answer. */
   private readonly raising = new Map<string, NcRaiseInProgress>()
+  /** The end of the cancel running on each raised key ({@link raiseKey}), while one runs. */
+  private readonly cancelling = new Map<string, Promise<void>>()
   /** Row id -> when its last retry was logged. Evicted when the row settles. */
   private readonly retryLoggedAt = new Map<string, number>()
   /** Rows really delivered a moment ago: row id to delivery time (planning#1481). */
@@ -1766,6 +1773,14 @@ export class NcOutbox {
    */
   async raiseRow(input: NcOutboxEnqueueInput): Promise<NcRaiseRowResult> {
     const id = outboxEntryId(input)
+    // A cancel of this key that is still writing ends first: the raise then finds the key
+    // cancelled, and is new. Asked again after every wait, until none is running.
+    const key = raiseKey(input.ruleId, input.payload.raise?.occurrenceKey)
+    let cancel = this.cancelling.get(key)
+    while (cancel !== undefined) {
+      await cancel
+      cancel = this.cancelling.get(key)
+    }
     const running = this.raising.get(id)
     if (running !== undefined) {
       const first = await running.work
@@ -1832,10 +1847,34 @@ export class NcOutbox {
    * every row the key covers, in memory and in the store.
    *
    * A raise of the key still being stored is waited for first, so its row is cancelled and not
-   * missed. A row is judged as it is when its turn comes, never as it was when the cancel began:
+   * missed; a raise that arrives while the cancel writes waits for it in turn ({@link raiseRow}),
+   * and a second cancel of the key runs after the first. A raise that writes several rows is
+   * kept whole by its caller (`NcRaiseProvider`, one key at a time). A row is judged as it is when its turn comes, never as it was when the cancel began:
    * one that left while an earlier row was being written is counted as sent and left alone.
    */
   async cancelRaised(ruleId: string, occurrenceKey: string): Promise<NcRaiseCancelResult> {
+    const key = raiseKey(ruleId, occurrenceKey)
+    const earlier = this.cancelling.get(key)
+    const work = (earlier ?? Promise.resolve()).then(() =>
+      this.cancelRaisedOnce(ruleId, occurrenceKey),
+    )
+    // What a raise of the key waits for: the end of the cancel, whatever it answered.
+    const ended = work.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.cancelling.set(key, ended)
+    try {
+      return await work
+    } finally {
+      if (this.cancelling.get(key) === ended) this.cancelling.delete(key)
+    }
+  }
+
+  private async cancelRaisedOnce(
+    ruleId: string,
+    occurrenceKey: string,
+  ): Promise<NcRaiseCancelResult> {
     const storing = [...this.raising.values()].filter(
       (raise) => raise.ruleId === ruleId && raise.occurrenceKey === occurrenceKey,
     )

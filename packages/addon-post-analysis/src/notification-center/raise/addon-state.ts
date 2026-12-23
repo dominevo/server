@@ -6,7 +6,8 @@
  * name: no enabled state is read, so only a removal is seen here. An addon is called gone only on a DEFINITE answer:
  * it was listed when it raised, a fresh read answered without it, and a later fresh read, at least
  * {@link RAISE_SOURCE_GONE_CONFIRM_MS} after the first, still answers without it. Two reads taken
- * together would confirm nothing: an update takes the addon off the roster for a moment. A roster
+ * together would confirm nothing: a rescan of the addons on disk that runs while a package is
+ * being replaced can miss it (an ordinary update restarts the addon and keeps it listed). A roster
  * that cannot be read, that is empty, or an addon that never appeared on it (the roster does not
  * promise to list every caller) says nothing, and the notification is sent (D49). So is the one
  * that comes due while the absence is not yet confirmed.
