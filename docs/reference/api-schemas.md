@@ -7498,6 +7498,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `eventId?`: `string`
 - `deliveryRef?`: `string`
 - `review?`: `string`
+- `content?`: `string`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 

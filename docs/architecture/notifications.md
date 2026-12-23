@@ -5854,3 +5854,35 @@ buttons carry `verdict: true`.
 In a group send the app members get the rule's own media (resolved once per row, no button minted for
 it) and the index registers the codes of the notification that was sent; `review` reaches only a member
 the hub registered a delivery for.
+
+## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
+
+A producer may hand a notification a content: a small tree and the values it shows, drawn by the
+phone when the notification is expanded. It sets `content: { tree, data }` on the outbox row
+(`NcOutboxPayload.content`). The shape is `NotificationContentSchema` in `@dominevo/types`
+(`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
+`list` (`divided: true` draws a line between items), `spacer`, `divider`, `text`, `icon`, `swatch`,
+and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v }` under
+`data.records.<head>.<name>` and `data.collections["<head>.<name>"]`.
+
+`validateNotificationContent` judges it and names the refusal: `interactive-node` (button,
+controls, image, link), `needs-source` (value, sparkline, device-tile, gauge, timeline),
+`unsupported-node`, `root-box` (a fill, outline, shape or background on the root: the host draws
+the card), `reserved-head` (`design`), `unknown-field-type`, `bad-field`, `tree-too-large` (depth
+8, 64 nodes, list limit 16, 7 columns), `bad-shape` and `too-large` (64 KB of JSON).
+
+The dispatcher freezes the content when the notification is made (`content-freeze.ts`), once per
+row, when an app delivery is about to register; a target that is not an app freezes nothing. The
+answer `{ v: 1, minRenderer, tree, data }` is written as bytes to the review-set store
+(`NcReviewSetStore.ensureContent`): row first and not ready, the bytes, then ready; 24 h, the cap
+and the hourly sweep of the review sets; never rewritten by a retry. A refusal (the reasons above,
+`no-store`, `write-failed`) is the warn line `notification content refused: the push goes with
+title and text`, tagged with the device, and the push carries no `content`.
+
+The push carries `content: "content/<dlv>"`, sealed, kept through every shrink step but the last;
+a group member gets it only with a delivery of its own. `GET content/<dlv>` (`content-plane.ts`,
+access level `viewer`, device credential) serves the stored bytes as `application/json`,
+`private, no-store`. Refusals: 401 no caller, 405, 404 `unknown` (also a stranger and a delivery
+with no content; the log line `content refused` names the real reason), 404 `expired`, 403
+`no-access` (only when the delivery names a camera the caller may no longer be told about), 503
+`unavailable` (a failed read is never a 403 or a 404).
