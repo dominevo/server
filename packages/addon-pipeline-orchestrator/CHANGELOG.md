@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Viewer app declares the camera landing target
 - A node excluded for decode failure keeps its backoff step across an orchestrator restart, a runner restart and a new runner epoch, so the operator is notified once per episode; getNodePlacementHealth lists each node's open placement issues
 - The dispatch reconcile re-checks each camera whose detection is already armed once every 10 to 12 minutes instead of on every slot change, which cut thousands of redundant registrations an hour and still repairs a lost slot event
+- The web viewer ships 0.1.208.
 
 ## [0.1.226] - 2026-12-23
 
