@@ -13,6 +13,7 @@ export interface FeatureCatalogDeclaration extends FeatureDeclaration {
 }
 
 export const FEATURE_CATALOG: readonly FeatureCatalogDeclaration[] = [
+  {"id":"ai.assist","app":"viewer","label":{"key":"feature.ai.assist","fallback":"AI assistant"},"description":{"key":"feature.ai.assist.description","fallback":"Send text to the model the hub offers to people, for example to draft, summarise or translate in an app."},"defaultRoles":["admin","viewer"],"capName":"ai-assist"},
   {"id":"analytics.faces","app":"viewer","label":{"key":"feature.analytics.faces","fallback":"Faces"},"description":{"key":"feature.analytics.faces.description","fallback":"Review, assign and curate recognised faces."},"defaultRoles":["admin"],"capName":"face-gallery"},
   {"id":"analytics.plates","app":"viewer","label":{"key":"feature.analytics.plates","fallback":"Plates"},"description":{"key":"feature.analytics.plates.description","fallback":"Review and correct recognised licence plates."},"defaultRoles":["admin"],"capName":"plate-gallery"},
   {"id":"analytics.retrain","app":"viewer","label":{"key":"feature.analytics.retrain","fallback":"Retraining"},"description":{"key":"feature.analytics.retrain.description","fallback":"Curate and annotate frames for model retraining."},"defaultRoles":["admin"],"capName":"pipeline-analytics"},

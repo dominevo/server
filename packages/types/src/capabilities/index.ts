@@ -4770,6 +4770,66 @@ export {
   calendarsEditCapability,
 } from './calendars-edit.cap.js'
 export {
+  AI_ASSIST_FEATURE,
+  AI_ASSIST_POLICY_DEFAULTS,
+  type AiAssistAvailability,
+  AiAssistAvailabilitySchema,
+  type AiAssistCapabilities,
+  AiAssistCapabilitiesSchema,
+  type AiAssistFailure,
+  AiAssistFailureSchema,
+  type AiAssistGenerateDone,
+  AiAssistGenerateDoneSchema,
+  type AiAssistGenerateInput,
+  AiAssistGenerateInputSchema,
+  type AiAssistGenerateResult,
+  AiAssistGenerateResultSchema,
+  type AiAssistLanguage,
+  AiAssistLanguageSchema,
+  type AiAssistLimits,
+  AiAssistLimitsSchema,
+  type AiAssistPeopleUsageRow,
+  AiAssistPeopleUsageRowSchema,
+  type AiAssistPolicy,
+  AiAssistPolicySchema,
+  type AiAssistPolicyView,
+  AiAssistPolicyViewSchema,
+  type AiAssistReach,
+  AiAssistReachSchema,
+  type AiAssistTranslateDone,
+  AiAssistTranslateDoneSchema,
+  type AiAssistTranslateInput,
+  AiAssistTranslateInputSchema,
+  type AiAssistTranslateResult,
+  AiAssistTranslateResultSchema,
+  type AiAssistVerdict,
+  AiAssistVerdictSchema,
+  type IAiAssistProvider,
+  aiAssistCapability,
+} from './ai-assist.cap.js'
+export {
+  AI_SCHEMA_MAX_ITEMS,
+  AI_SCHEMA_MAX_PROPERTIES,
+  AI_SCHEMA_MAX_STRING,
+  AI_SCHEMA_VIOLATIONS,
+  type AiJsonSchemaDocument,
+  type AiJsonValue,
+  AiJsonValueSchema,
+  AiSchema,
+  type AiSchemaArray,
+  AiSchemaArraySchema,
+  type AiSchemaLeaf,
+  type AiSchemaLeafObject,
+  AiSchemaLeafObjectSchema,
+  AiSchemaLeafSchema,
+  type AiSchemaNode,
+  AiSchemaNodeSchema,
+  type AiSchemaValidation,
+  type AiSchemaViolation,
+  toJsonSchema,
+  validateAgainstAiSchema,
+} from './ai-assist-schema.js'
+export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
   CALENDARS_VIEW_FEATURE,
@@ -5074,6 +5134,7 @@ import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
+import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
@@ -5348,6 +5409,7 @@ type AnyCapability =
   | typeof calendarsCapability
   | typeof calendarsEditCapability
   | typeof calendarsReadCapability
+  | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
   | typeof motionDetectionCapability

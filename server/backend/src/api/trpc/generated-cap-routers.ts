@@ -29,6 +29,7 @@ import { addonsCapability } from '@dominevo/types'
 import { addressRoleSourceCapability } from '@dominevo/types'
 import { adminUiCapability } from '@dominevo/types'
 import { aiActionsCapability } from '@dominevo/types'
+import { aiAssistCapability } from '@dominevo/types'
 import { airQualitySensorCapability } from '@dominevo/types'
 import { alarmPanelCapability } from '@dominevo/types'
 import { alertsCapability } from '@dominevo/types'
@@ -1081,6 +1082,74 @@ export function createCapRouter_aiActions(
         const p = resolveProvider('ai-actions', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runAction(methodInput as any)
+      }),
+  })
+}
+
+// ── ai-assist (singleton) ───────────────────────────────────────────
+
+type AiAssistProvider = InferProvider<typeof aiAssistCapability>
+
+export function createCapRouter_aiAssist(
+  getProvider: (ctx: TrpcContext) => AiAssistProvider | null,
+  _createRemoteProxy?: (capName: string, nodeId: string) => AiAssistProvider | null,
+) {
+  return trpcRouter({
+    getAvailability: protectedProcedure
+      .input(aiAssistCapability.methods.getAvailability.input.loose())
+      .output(aiAssistCapability.methods.getAvailability.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getAvailability(input as any)
+      }),
+    generate: protectedProcedure
+      .input(aiAssistCapability.methods.generate.input.loose())
+      .output(aiAssistCapability.methods.generate.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.generate(input as any)
+      }),
+    translate: protectedProcedure
+      .input(aiAssistCapability.methods.translate.input.loose())
+      .output(aiAssistCapability.methods.translate.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.translate(input as any)
+      }),
+    cancel: protectedProcedure
+      .input(aiAssistCapability.methods.cancel.input.loose())
+      .output(aiAssistCapability.methods.cancel.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.cancel(input as any)
+      }),
+    getPolicy: adminProcedure
+      .input(aiAssistCapability.methods.getPolicy.input.loose())
+      .output(aiAssistCapability.methods.getPolicy.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPolicy(input as any)
+      }),
+    setPolicy: adminProcedure
+      .input(aiAssistCapability.methods.setPolicy.input.loose())
+      .output(aiAssistCapability.methods.setPolicy.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setPolicy(input as any)
+      }),
+    getPeopleUsage: adminProcedure
+      .input(aiAssistCapability.methods.getPeopleUsage.input.loose())
+      .output(aiAssistCapability.methods.getPeopleUsage.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('ai-assist', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPeopleUsage(input as any)
       }),
   })
 }
@@ -21251,6 +21320,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly addressRoleSource: ReturnType<typeof createCapRouter_addressRoleSource>
   readonly adminUi: ReturnType<typeof createCapRouter_adminUi>
   readonly aiActions: ReturnType<typeof createCapRouter_aiActions>
+  readonly aiAssist: ReturnType<typeof createCapRouter_aiAssist>
   readonly airQualitySensor: ReturnType<typeof createCapRouter_airQualitySensor>
   readonly alarmPanel: ReturnType<typeof createCapRouter_alarmPanel>
   readonly alerts: ReturnType<typeof createCapRouter_alerts>

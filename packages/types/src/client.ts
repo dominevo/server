@@ -476,3 +476,22 @@ export type {
 } from './schemas/widget-design.js'
 // planning#1353: clients hide a hero caption whose value is the not-reported marker.
 export { isNotReported, NOT_REPORTED } from './device/hero/hero-text.js'
+// planning#1520: the shell validates an on-device engine's answer with the hub's own rule.
+export {
+  AI_SCHEMA_MAX_ITEMS,
+  AI_SCHEMA_MAX_PROPERTIES,
+  AI_SCHEMA_MAX_STRING,
+  AiSchema,
+  toJsonSchema,
+  validateAgainstAiSchema,
+} from './capabilities/ai-assist-schema.js'
+export type {
+  AiJsonSchemaDocument,
+  AiJsonValue,
+  AiSchemaArray,
+  AiSchemaLeaf,
+  AiSchemaLeafObject,
+  AiSchemaNode,
+  AiSchemaValidation,
+  AiSchemaViolation,
+} from './capabilities/ai-assist-schema.js'

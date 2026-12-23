@@ -12,6 +12,7 @@ import type { addonsCapability } from '../capabilities/addons.cap.js'
 import type { addonSettingsCapability } from '../capabilities/addon-settings.cap.js'
 import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.js'
 import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
+import type { aiAssistCapability } from '../capabilities/ai-assist.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
 import type { artifactsCapability } from '../capabilities/artifacts.cap.js'
@@ -118,6 +119,7 @@ export interface SystemProxy {
   readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
+  readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
   readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
@@ -297,6 +299,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const aiActionsInterface = {
     listActions: (input?: unknown) => dispatch('aiActions', 'listActions', 'query', input),
     runAction: (input?: unknown) => dispatch('aiActions', 'runAction', 'mutation', input),
+  }
+
+  const aiAssistInterface = {
+    getAvailability: (input?: unknown) => dispatch('aiAssist', 'getAvailability', 'query', input),
+    generate: (input?: unknown) => dispatch('aiAssist', 'generate', 'query', input),
+    translate: (input?: unknown) => dispatch('aiAssist', 'translate', 'query', input),
+    cancel: (input?: unknown) => dispatch('aiAssist', 'cancel', 'mutation', input),
+    getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
+    setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),
+    getPeopleUsage: (input?: unknown) => dispatch('aiAssist', 'getPeopleUsage', 'query', input),
   }
 
   const alertsInterface = {
@@ -1542,6 +1554,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     addonSettings: addonSettingsInterface,
     addonWidgets: addonWidgetsInterface,
     aiActions: aiActionsInterface,
+    aiAssist: aiAssistInterface,
     alerts: alertsInterface,
     apps: appsInterface,
     artifacts: artifactsInterface,

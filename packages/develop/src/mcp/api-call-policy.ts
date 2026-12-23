@@ -262,6 +262,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'addonRoutes',
   'addonSettings',
   'aiActions',
+  'aiAssist',
   'alerts',
   'audioAnalysis',
   'audioAnalyzer',

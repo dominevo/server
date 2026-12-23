@@ -39,6 +39,7 @@ import {
   addressRoleSourceCapability,
   adminUiCapability,
   aiActionsCapability,
+  aiAssistCapability,
   airQualitySensorCapability,
   alarmPanelCapability,
   alertsCapability,
@@ -298,6 +299,7 @@ import {
   createCapRouter_addressRoleSource,
   createCapRouter_adminUi,
   createCapRouter_aiActions,
+  createCapRouter_aiAssist,
   createCapRouter_airQualitySensor,
   createCapRouter_alarmPanel,
   createCapRouter_alerts,
@@ -719,6 +721,10 @@ export function mountAllCaps(services: MountAllCapsServices) {
         >['listActions'],
       }
     }, remoteCapProxy),
+    aiAssist: createCapRouter_aiAssist(
+      (_ctx) => reg?.getSingleton<InferProvider<typeof aiAssistCapability>>('ai-assist') ?? null,
+      remoteCapProxy,
+    ),
     airQualitySensor: createCapRouter_airQualitySensor(
       (_ctx) =>
         requireDeviceScoped(reg, 'air-quality-sensor') as InferProvider<

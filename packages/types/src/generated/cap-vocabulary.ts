@@ -7768,6 +7768,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'admin UI plumbing — pages, widgets and routes, not something a device does',
   },
+  'ai-assist': {
+    scope: 'system',
+    notOperatorFacing: 'model and training machinery — no device action',
+  },
   'alerts': {
     scope: 'system',
     notOperatorFacing: 'the alert centre — read and acknowledged on its own page',
