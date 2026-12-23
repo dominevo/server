@@ -42,13 +42,17 @@ async function jpeg(width: number, height: number): Promise<Buffer> {
     .toBuffer()
 }
 
-function ctxWithSnapshot(bytes: Buffer | null): AddonContext {
+function ctxWithSnapshot(bytes: Buffer | null, onRead?: () => void): AddonContext {
   return {
     api: {
       snapshot: {
         getSnapshot: {
-          query: async () =>
-            bytes === null ? null : { base64: bytes.toString('base64'), contentType: 'image/jpeg' },
+          query: async () => {
+            onRead?.()
+            return bytes === null
+              ? null
+              : { base64: bytes.toString('base64'), contentType: 'image/jpeg' }
+          },
         },
       },
     },
@@ -124,7 +128,14 @@ describe('toAlexaJpeg', () => {
 
 describe('GetSnapshot → Snapshot event', () => {
   function deps(
-    opts: { bytes?: Buffer | null; enabled?: boolean; hub?: string | null; now?: number } = {},
+    opts: {
+      bytes?: Buffer | null
+      enabled?: boolean
+      hub?: string | null
+      now?: number
+      signature?: string | null
+      onRead?: () => void
+    } = {},
   ) {
     const store = new SnapshotStore(
       () => 'k',
@@ -133,10 +144,11 @@ describe('GetSnapshot → Snapshot event', () => {
     return {
       store,
       d: {
-        ctx: ctxWithSnapshot(opts.bytes === undefined ? Buffer.from('x') : opts.bytes),
+        ctx: ctxWithSnapshot(opts.bytes === undefined ? Buffer.from('x') : opts.bytes, opts.onRead),
         logger: quietLogger,
         store,
         enabled: () => opts.enabled ?? true,
+        exportedSignature: () => (opts.signature === undefined ? null : opts.signature),
         publicEndpoint: async (): Promise<PublicEndpointResult> =>
           opts.hub === null
             ? { ok: false, reason: NO_PUBLIC_ENDPOINT_REASON }
@@ -204,6 +216,63 @@ describe('GetSnapshot → Snapshot event', () => {
       event: { payload: { type: string } }
     }
     expect(res.event.payload.type).toBe('ENDPOINT_UNREACHABLE')
+  })
+
+  // What Alexa was last told about the device is the authority on whether an
+  // id has a picture. An id it still holds from an older export is refused
+  // without a snapshot read: the read is bounded at 5 s and its failure reads
+  // ENDPOINT_UNREACHABLE, which is a claim about the device, not about the ask.
+  it('NO_SUCH_ENDPOINT, without a snapshot read, for an id the device is no longer exported under', async () => {
+    let reads = 0
+    const { d } = deps({
+      bytes: null,
+      signature: '101__dev|THERMOSTAT|Alexa,Alexa.EndpointHealth,Alexa.ThermostatController',
+      onRead: () => {
+        reads += 1
+      },
+    })
+    const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
+      event: { header: { namespace: string }; payload: { type: string } }
+    }
+    expect(res.event.header.namespace).toBe('Alexa')
+    expect(res.event.payload.type).toBe('NO_SUCH_ENDPOINT')
+    expect(reads).toBe(0)
+  })
+
+  it('INVALID_DIRECTIVE, without a snapshot read, for an endpoint exported without the snapshot interface', async () => {
+    let reads = 0
+    const { d } = deps({
+      bytes: null,
+      signature: '101|CAMERA|Alexa,Alexa.EndpointHealth,Alexa.RTCSessionController',
+      onRead: () => {
+        reads += 1
+      },
+    })
+    const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
+      event: { payload: { type: string } }
+    }
+    expect(res.event.payload.type).toBe('INVALID_DIRECTIVE')
+    expect(reads).toBe(0)
+  })
+
+  it('still reads the frame when the endpoint is exported with the snapshot interface, or nothing is recorded yet', async () => {
+    for (const signature of [
+      '101|CAMERA|Alexa,Alexa.SmartVision.SnapshotProvider',
+      null,
+    ]) {
+      let reads = 0
+      const { d } = deps({
+        signature,
+        onRead: () => {
+          reads += 1
+        },
+      })
+      const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
+        event: { header: { name: string } }
+      }
+      expect(res.event.header.name).toBe('Snapshot')
+      expect(reads).toBe(1)
+    }
   })
 })
 

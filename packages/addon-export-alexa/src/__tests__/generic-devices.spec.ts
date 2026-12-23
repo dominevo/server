@@ -66,6 +66,19 @@ describe('generic endpoint shape', () => {
     )
     expect(eps).toEqual([])
   })
+
+  // Only a camera becomes a camera endpoint. A type this export has no mapping
+  // for used to fall through to the camera builder and was published as a
+  // CAMERA with a stream and a snapshot interface it could never serve.
+  it('a device type with no mapping is not published as a camera', async () => {
+    const eps = await buildEndpointsForExposedDevice(
+      1,
+      fakeBuildContext([{ id: 1, name: 'Valve', type: 'valve', capNames: ['device-status'] }], {
+        snapshots: true,
+      }),
+    )
+    expect(eps).toEqual([])
+  })
 })
 
 describe('generic state', () => {

@@ -55,6 +55,7 @@ export function snapshotsOff(): {
       logger: quiet,
       store,
       enabled: () => false,
+      exportedSignature: () => null,
       publicEndpoint: async () => ({
         ok: false,
         reason: NO_PUBLIC_ENDPOINT_REASON,

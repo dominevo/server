@@ -786,6 +786,7 @@ export class SkillRuntime {
         logger: this.ctx.logger,
         store: this.snapshotStore,
         enabled: () => this.view.snapshots,
+        exportedSignature: (deviceId) => this.view.exportedSignatures[deviceId] ?? null,
         publicEndpoint: this.publicEndpoint,
       },
       vision: this.vision.context(),

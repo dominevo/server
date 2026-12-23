@@ -49,6 +49,14 @@ default, not a per-camera opt-in.
   may still view the camera (S1, else 403). 200 with `image/jpeg`,
   `cache-control: private, no-store`, `content-encoding: identity`. Never a
   redirect.
+- `GetSnapshot` is answered from what Alexa was last told about the device
+  (the exported signature) before any read: an id the device is no longer
+  exported under is `NO_SUCH_ENDPOINT`, an endpoint exported without the
+  interface is `INVALID_DIRECTIVE`, both at once. Alexa keeps endpoints it was
+  told about once, and a read for one of them waited out the 5 s bound and
+  then called the device `ENDPOINT_UNREACHABLE`. Nothing recorded is unknown,
+  and the read goes ahead. Only a device of type `camera` is built as a camera
+  endpoint: a type the export has no mapping for is not published.
 
 ## Consequences
 
@@ -65,6 +73,6 @@ default, not a per-camera opt-in.
 ## Enforcement
 
 `snapshot-provider.spec.ts` (the event shape, the URL, the switch, no public
-address, no frame; the route's 200 / 410 expired / 410 tampered / 410 switched
+address, no frame, the two refusals without a read; the route's 200 / 410 expired / 410 tampered / 410 switched
 off / 401 / 403 cases; the re-encode sizes; the route wiring) and the R2
 scenarios in `endpoint-shape-validation.spec.ts`.

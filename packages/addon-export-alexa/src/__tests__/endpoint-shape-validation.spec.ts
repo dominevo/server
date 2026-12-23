@@ -125,7 +125,7 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: 'thermostat temperature',
-    devices: [{ id: 1, name: 'Living', type: 'thermostat', capNames: ['temperature-sensor'] }],
+    devices: [{ id: 1, name: 'Living', type: 'sensor', capNames: ['temperature-sensor'] }],
   },
   { name: 'camera with snapshots (R2)', devices: [cam(['motion', 'ptz'])], snapshots: true },
   {

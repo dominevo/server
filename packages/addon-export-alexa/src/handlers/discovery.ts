@@ -13,7 +13,7 @@
  */
 
 import type { AddonApi, AddonContext, IScopedLogger } from '@dominevo/types'
-import { AlarmPanelStatusSchema } from '@dominevo/types'
+import { AlarmPanelStatusSchema, DeviceType } from '@dominevo/types'
 import type { VerifiedDirectiveIdentity } from '../directive-router.js'
 import {
   buildAlarmPanelEndpoint,
@@ -258,6 +258,17 @@ export async function buildEndpointsForExposedDevice(
   // the reason a panel behind an unexpected type still exports.
   if (parentInfo.capNames.includes(CAP_ALARM_PANEL)) {
     return [await buildAlarmPanelEndpointFor(parentInfo, api, deps)]
+  }
+
+  // Only a camera becomes a camera endpoint. Anything else that reaches this
+  // point is a type this export has no mapping for: publishing it through the
+  // camera builder told Alexa it has a stream and a snapshot.
+  if (String(device.type) !== DeviceType.Camera) {
+    deps.logger.warn('alexa discovery: device type has no Alexa mapping - not published', {
+      tags: { deviceId },
+      meta: { type: device.type, capNames: parentInfo.capNames },
+    })
+    return []
   }
 
   const children = await api.deviceManager.getChildren
