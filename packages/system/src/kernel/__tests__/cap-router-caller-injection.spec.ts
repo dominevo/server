@@ -18,6 +18,7 @@
 
 import {
   cameraControlsCapability,
+  heroLayoutCapability,
   method,
   type CapCaller,
   type CapabilityDefinition,
@@ -359,6 +360,40 @@ describe('caller: required — a device credential (planning#1285)', () => {
       expect.objectContaining({ caller: { userId: 'u-owner', isAdmin: false, deviceBinding: 31 } }),
       expect.objectContaining({ caller: { userId: 'u-owner', isAdmin: false } }),
     ])
+  })
+})
+
+describe('caller: required — hero-layout reads carry the router caller (planning#1383)', () => {
+  const forged = { userId: 'victim', isAdmin: true, deviceBinding: 99 }
+
+  it.each([
+    ['getHeroModel', { deviceId: 5, caller: forged }],
+    ['getDetail', { deviceId: 5, locale: 'en', caller: forged }],
+  ])('%s hands the provider the session caller, never the client one', (name, input) => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(heroLayoutCapability, services)
+    router[name]!.call(input, viewerCtx)
+    expect(calls[0]!.args[0]).toMatchObject({
+      deviceId: 5,
+      caller: { userId: 'user-9', isAdmin: false },
+    })
+    expect(calls[0]!.args[0]).not.toMatchObject({ caller: { userId: 'victim' } })
+  })
+
+  it('keeps the device the token is bound to, and a call with no session fails closed', () => {
+    const { services, calls } = makeServices()
+    const router = buildRouter(heroLayoutCapability, services)
+    router.getDetail!.call(
+      { deviceId: 5, locale: 'en', caller: forged },
+      { user: { id: 'u-owner', isAdmin: false, isApiKey: true, scopes: [], deviceBinding: 31 } },
+    )
+    expect(calls[0]!.args[0]).toMatchObject({
+      caller: { userId: 'u-owner', isAdmin: false, deviceBinding: 31 },
+    })
+    expect(() =>
+      router.getDetail!.call({ deviceId: 5, locale: 'en', caller: forged }, {}),
+    ).toThrow()
+    expect(calls).toHaveLength(1)
   })
 })
 

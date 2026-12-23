@@ -83,6 +83,10 @@ export const heroLayoutCapability = {
     getHeroModel: method(heroInput, HeroModelSchema.nullable(), {
       auth: 'protected',
       role: 'baseline',
+      // The Where row of a personal device is the owner's (or an administrator's): the router hands
+      // the session's caller on, and a call that holds none (an addon, the system) is drawn without it.
+      caller: 'required',
+      systemCaller: true,
     }),
     /**
      * The list rows of many devices in ONE call, projected from the same model as
@@ -113,7 +117,8 @@ export const heroLayoutCapability = {
         locale: LocaleSchema,
       }),
       DeviceDetailSchema.nullable(),
-      { auth: 'protected', role: 'baseline' },
+      // As `getHeroModel`: the caller decides whether a personal device's Where row is drawn.
+      { auth: 'protected', role: 'baseline', caller: 'required', systemCaller: true },
     ),
     /**
      * What a tile action RUNS: the model's own call, never one a client names. `stale` = the tile

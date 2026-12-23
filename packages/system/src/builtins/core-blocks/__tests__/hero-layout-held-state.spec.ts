@@ -3,7 +3,7 @@
  * before it (planning#1443): the real mirror, the real command hold, the real hero service.
  */
 
-import type { CommandHoldOptions, DeviceTile, IScopedLogger } from '@dominevo/types'
+import type { CapCaller, CommandHoldOptions, DeviceTile, IScopedLogger } from '@dominevo/types'
 import { DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -98,6 +98,8 @@ function rig(facts: Facts, options?: Record<string, CommandHoldOptions>) {
   return { h, stop, hero, tile, run }
 }
 
+const SESSION: CapCaller = { userId: 'alice', isAdmin: false }
+
 describe('the tile read right after a command shows the held state (planning#1443)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -154,7 +156,7 @@ describe('the tile read right after a command shows the held state (planning#144
     })
     await r.run(resolved)
     expect(r.h.mirror.capSlice(DEVICE, 'brightness')).toMatchObject({ level: 80 })
-    const detail = await r.hero.getHeroModel({ deviceId: DEVICE })
+    const detail = await r.hero.getHeroModel({ caller: SESSION, deviceId: DEVICE })
     expect(JSON.stringify(detail)).toContain('80')
     r.stop()
   })

@@ -109,7 +109,7 @@ import { extractSettingsSchema } from './extract-settings-schema.js'
 import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
 import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
 import { reportDroppedTranslations } from './hero-catalog-report.js'
-import { HeroLayoutService } from './hero-layout-service.js'
+import { HeroLayoutService, movementReader } from './hero-layout-service.js'
 import { heroSliceReader } from './hero-layout-slice.js'
 import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { LinkContributionReconciler } from './link-contributions.js'
@@ -450,8 +450,9 @@ export class CoreBlocksAddon extends BaseAddon {
         switchOptions: (deviceId) => switchOptionsOf(requireApi(), deviceId),
         powerSupplySettable: async (deviceId) =>
           (await requireApi().powerSource.getStatus.query({ deviceId })).switchSettable ?? null,
-        movement: (deviceId, locale) =>
-          requireApi().personalDeviceApp.getMovement.query({ deviceId, locale }),
+        movement: movementReader((input) =>
+          requireApi().personalDeviceApp.getMovement.query(input),
+        ),
       },
     })
   }

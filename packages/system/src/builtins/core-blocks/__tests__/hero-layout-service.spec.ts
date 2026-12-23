@@ -1,5 +1,5 @@
-import { DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS } from '@dominevo/types'
-import type { IScopedLogger } from '@dominevo/types'
+import { DeviceRole, DeviceType, SWITCH_DEFAULT_OPTIONS, userError } from '@dominevo/types'
+import type { CapCaller, IScopedLogger } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { HeroLookups } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -8,17 +8,22 @@ import { HeroLayoutService, type HeroLayoutReader } from '../hero-layout-service
 interface Logged {
   readonly message: string
   readonly tags: unknown
+  readonly level?: 'debug' | 'warn'
 }
 
+const SESSION: CapCaller = { userId: 'alice', isAdmin: false }
+
 function logger(into: Logged[]): IScopedLogger {
-  const line = (message: string, ctx?: { tags?: unknown }): void => {
-    into.push({ message, tags: ctx?.tags })
-  }
+  const line =
+    (level: 'debug' | 'warn') =>
+    (message: string, ctx?: { tags?: unknown }): void => {
+      into.push({ message, tags: ctx?.tags, level })
+    }
   const self: IScopedLogger = {
-    debug: line,
-    info: line,
-    warn: line,
-    error: line,
+    debug: line('debug'),
+    info: line('warn'),
+    warn: line('warn'),
+    error: line('warn'),
     child: () => self,
     withTags: () => self,
   }
@@ -66,13 +71,13 @@ describe('hero-layout provider', () => {
   })
 
   it('getDetail serves the device hero with its tile, and null for an unreadable device (tagged)', async () => {
-    const detail = await service({}).getDetail({ deviceId: 7, locale: 'en' })
+    const detail = await service({}).getDetail({ caller: SESSION, deviceId: 7, locale: 'en' })
     expect(detail?.tile.authority).toBe(7)
     const logs: Logged[] = []
     const none = await service(
       { device: async () => Promise.reject(new Error('gone')) },
       logs,
-    ).getDetail({ deviceId: 7, locale: 'en' })
+    ).getDetail({ caller: SESSION, deviceId: 7, locale: 'en' })
     expect(none).toBeNull()
     expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":7}')).toBe(true)
   })
@@ -86,7 +91,7 @@ describe('hero-layout provider', () => {
   it('a switch whose provider says it cannot be set offers no on/off', async () => {
     const model = await service({
       switchOptions: async () => ({ supportsSetState: false, supportsPowerCycle: true }),
-    }).getHeroModel({ deviceId: 7 })
+    }).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(model?.ownPower).toBeNull()
   })
 
@@ -97,7 +102,7 @@ describe('hero-layout provider', () => {
         switchOptions: async () => Promise.reject(new Error('request timed out')),
       },
       logs,
-    ).getHeroModel({ deviceId: 7 })
+    ).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(model?.ownPower).not.toBeNull()
     const line = logs.find((l) => l.message.includes('switch options'))
     expect(line?.tags).toEqual({ deviceId: 7 })
@@ -119,6 +124,7 @@ describe('hero-layout provider', () => {
       ...camera,
       powerSupplySettable: async () => false,
     }).getHeroModel({
+      caller: SESSION,
       deviceId: 21,
     })
     expect(refused?.powerSupply?.powerOn).toBeNull()
@@ -131,7 +137,7 @@ describe('hero-layout provider', () => {
         powerSupplySettable: async () => Promise.reject(new Error('timed out')),
       },
       logs,
-    ).getHeroModel({ deviceId: 21 })
+    ).getHeroModel({ caller: SESSION, deviceId: 21 })
     expect(unread?.powerSupply?.powerOn).not.toBeNull()
     expect(logs.find((l) => l.message.includes('power supply'))?.tags).toEqual({
       deviceId: 21,
@@ -150,19 +156,22 @@ describe('hero-layout provider', () => {
       }),
       caps: async () => ['numeric-sensor'],
       slice: async () => ({ value: 49.9, lastFetchedAt: 1 }),
-    }).getHeroModel({ deviceId: 7 })
+    }).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(JSON.stringify(model)).toContain('"49.9 Hz"')
   })
 
   it('an unknown device answers null and says so on the record, tagged', async () => {
     const logs: Logged[] = []
-    const model = await service({ device: async () => null }, logs).getHeroModel({ deviceId: 9 })
+    const model = await service({ device: async () => null }, logs).getHeroModel({
+      caller: SESSION,
+      deviceId: 9,
+    })
     expect(model).toBeNull()
     expect(logs).toEqual([expect.objectContaining({ tags: { deviceId: 9 } })])
   })
 
   it('builds the model from the bound caps and their slices', async () => {
-    const model = await service({}).getHeroModel({ deviceId: 7 })
+    const model = await service({}).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(model?.state).toBe('on')
     expect(model?.ownPower?.source).toBe('switch')
   })
@@ -173,6 +182,7 @@ describe('hero-layout provider', () => {
       { slice: async () => Promise.reject(new Error('boom')) },
       logs,
     ).getHeroModel({
+      caller: SESSION,
       deviceId: 7,
     })
     expect(model?.state).toBe('unknown')
@@ -182,7 +192,10 @@ describe('hero-layout provider', () => {
   })
 
   it('the remote is offered to any type when it holds commands', async () => {
-    const model = await service({ remoteCommands: async () => 3 }).getHeroModel({ deviceId: 7 })
+    const model = await service({ remoteCommands: async () => 3 }).getHeroModel({
+      caller: SESSION,
+      deviceId: 7,
+    })
     expect(model?.remote).toMatchObject({ commands: 3, open: { id: 'remote.open' } })
   })
 
@@ -190,21 +203,29 @@ describe('hero-layout provider', () => {
     const model = await service({
       remoteCommands: async () => Promise.reject(new Error('x')),
     }).getHeroModel({
+      caller: SESSION,
       deviceId: 7,
     })
     expect(model?.remote).toMatchObject({ commands: null, open: { id: 'remote.open' } })
   })
 
   it('a remote with no commands shows no button', async () => {
-    const model = await service({ remoteCommands: async () => 0 }).getHeroModel({ deviceId: 7 })
+    const model = await service({ remoteCommands: async () => 0 }).getHeroModel({
+      caller: SESSION,
+      deviceId: 7,
+    })
     expect(model?.remote).toBeNull()
   })
 
   it('a caller that may not act is told what to hide', async () => {
     const reader = { slice: vi.fn(async () => ({ on: true, lastChangedAt: 1 })) }
-    const model = await service(reader).getHeroModel({ deviceId: 7, canActuate: false })
+    const model = await service(reader).getHeroModel({
+      caller: SESSION,
+      deviceId: 7,
+      canActuate: false,
+    })
     expect(model?.gated).toContain('own-power')
-    const open = await service(reader).getHeroModel({ deviceId: 7 })
+    const open = await service(reader).getHeroModel({ caller: SESSION, deviceId: 7 })
     expect(open?.gated).toEqual([])
   })
 })
@@ -287,13 +308,13 @@ describe('hero texts reach the wire through the injected catalog lookup', () => 
   }
 
   it('carries {en, it}, Italian read from the catalog', async () => {
-    const m = await service(metered).getHeroModel({ deviceId: 1 })
+    const m = await service(metered).getHeroModel({ caller: SESSION, deviceId: 1 })
     expect(m?.sideTiles?.right[0]?.label).toEqual({ en: 'Power', it: 'Potenza' })
   })
 
   it('answers English in every language when the catalog has nothing', async () => {
     const empty: HeroLookups = () => () => undefined
-    const m = await service(metered, [], empty).getHeroModel({ deviceId: 1 })
+    const m = await service(metered, [], empty).getHeroModel({ caller: SESSION, deviceId: 1 })
     expect(m?.sideTiles?.right[0]?.label).toEqual({ en: 'Power', it: 'Power' })
   })
 })
@@ -472,13 +493,16 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
     caps: async () => ['location'],
     slice: async () => ({ latitude: 45, longitude: 9, lastChangedAt: 1 }),
   }
-  const whereOf = (model: { rows?: readonly { id: string }[] } | null): boolean =>
-    JSON.stringify(model).includes('"where"')
+  const OWNER: CapCaller = { userId: 'alice', isAdmin: false }
+  const whereOf = (model: unknown): boolean => JSON.stringify(model).includes('"where"')
 
   it('answers: the hero carries the Where row', async () => {
     const movement = vi.fn(async () => MOVING)
-    const model = await service({ ...personal, movement }).getHeroModel({ deviceId: 5 })
-    expect(movement).toHaveBeenCalledWith(5, 'en')
+    const model = await service({ ...personal, movement }).getHeroModel({
+      deviceId: 5,
+      caller: OWNER,
+    })
+    expect(movement).toHaveBeenCalledWith(5, 'en', OWNER)
     expect(whereOf(model)).toBe(true)
   })
 
@@ -487,7 +511,10 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
     try {
       const logs: Logged[] = []
       const movement = vi.fn(() => new Promise<never>(() => undefined))
-      const pending = service({ ...personal, movement }, logs).getHeroModel({ deviceId: 5 })
+      const pending = service({ ...personal, movement }, logs).getHeroModel({
+        deviceId: 5,
+        caller: OWNER,
+      })
       await vi.advanceTimersByTimeAsync(3000)
       const model = await pending
       expect(model).not.toBeNull()
@@ -501,7 +528,10 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
   it('throws: the hero is served without the row, with a tagged warning', async () => {
     const logs: Logged[] = []
     const movement = vi.fn(async () => Promise.reject(new Error('geocoder down')))
-    const model = await service({ ...personal, movement }, logs).getHeroModel({ deviceId: 5 })
+    const model = await service({ ...personal, movement }, logs).getHeroModel({
+      deviceId: 5,
+      caller: OWNER,
+    })
     expect(model).not.toBeNull()
     expect(whereOf(model)).toBe(false)
     expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":5}')).toBe(true)
@@ -520,9 +550,10 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
         features: [],
       }),
       movement,
-    }).getHeroModel({ deviceId: 5 })
+    }).getHeroModel({ deviceId: 5, caller: OWNER })
     await service({ ...personal, caps: async () => ['battery'], movement }).getHeroModel({
       deviceId: 5,
+      caller: OWNER,
     })
     expect(movement).not.toHaveBeenCalled()
   })
@@ -532,7 +563,46 @@ describe('hero Where row: the bounded movement read (planning#1383)', () => {
     const svc = service({ ...personal, movement })
     await svc.getRowModels({ deviceIds: [5] })
     expect(movement).not.toHaveBeenCalled()
-    await svc.getDetail({ deviceId: 5, locale: 'it' })
-    expect(movement).toHaveBeenCalledWith(5, 'it')
+    await svc.getDetail({ deviceId: 5, locale: 'it', caller: OWNER })
+    expect(movement).toHaveBeenCalledWith(5, 'it', OWNER)
+  })
+  it('forwards the caller it was given, unchanged, to the stays read', async () => {
+    const movement = vi.fn(async () => MOVING)
+    const admin: CapCaller = { userId: 'root', isAdmin: true, deviceBinding: 9 }
+    await service({ ...personal, movement }).getDetail({ deviceId: 5, locale: 'en', caller: admin })
+    expect(movement).toHaveBeenCalledWith(5, 'en', admin)
+  })
+
+  it('a call with no caller (an addon, the system) draws no Where row and never asks the stays', async () => {
+    const movement = vi.fn(async () => MOVING)
+    const logs: Logged[] = []
+    const svc = service({ ...personal, movement }, logs)
+    // The router always stamps a caller; the type says so, an in-process call may still hold none.
+    // A call with no session reaches the provider without the field the type requires.
+    const model = await Reflect.apply(svc.getHeroModel, svc, [{ deviceId: 5 }])
+    const detail = await Reflect.apply(svc.getDetail, svc, [{ deviceId: 5, locale: 'en' }])
+    expect(model).not.toBeNull()
+    expect(detail).not.toBeNull()
+    expect(whereOf(model)).toBe(false)
+    expect(JSON.stringify(detail)).not.toContain('"where"')
+    expect(movement).not.toHaveBeenCalled()
+    expect(logs.filter((l) => l.level === 'warn')).toEqual([])
+  })
+
+  it('a refusal for a person who may not see it: the card without the row, debug only, no warning', async () => {
+    const logs: Logged[] = []
+    const movement = vi.fn(async () =>
+      Promise.reject(userError('personal-device.not-owner', { id: 5 }, 'not yours')),
+    )
+    const model = await service({ ...personal, movement }, logs).getHeroModel({
+      deviceId: 5,
+      caller: { userId: 'bob', isAdmin: false },
+    })
+    expect(model).not.toBeNull()
+    expect(whereOf(model)).toBe(false)
+    expect(logs.filter((l) => l.level === 'warn')).toEqual([])
+    expect(
+      logs.some((l) => l.level === 'debug' && JSON.stringify(l.tags) === '{"deviceId":5}'),
+    ).toBe(true)
   })
 })

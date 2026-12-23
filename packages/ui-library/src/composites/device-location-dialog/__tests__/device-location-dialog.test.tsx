@@ -45,6 +45,8 @@ const STAY = {
   endsAfterWindow: false,
 }
 let staysEnabled: boolean | undefined
+// The window the stays were last asked for.
+let staysAsked: { sinceMs: number; untilMs: number } | null = null
 
 vi.mock('../../../generated/system-hooks', () => ({
   useLocationGetStatus: () => ({ data: fix, isPending: false }),
@@ -92,8 +94,12 @@ vi.mock('../../../generated/system-hooks', () => ({
         }
       : undefined,
   }),
-  usePersonalDeviceAppListStays: (_input: unknown, opts?: { enabled?: boolean }) => {
+  usePersonalDeviceAppListStays: (
+    input: { sinceMs: number; untilMs: number },
+    opts?: { enabled?: boolean },
+  ) => {
     staysEnabled = opts?.enabled
+    staysAsked = { sinceMs: input.sinceMs, untilMs: input.untilMs }
     return {
       data: { stays: [STAY], truncated: false },
       isPending: false,
@@ -183,6 +189,7 @@ describe('DeviceLocationDialog', () => {
     deviceAnswered = true
     deviceType = 'camera'
     staysEnabled = undefined
+    staysAsked = null
   })
   afterEach(() => {
     cleanup()
@@ -300,5 +307,22 @@ describe('DeviceLocationDialog', () => {
     open()
     expect(staysEnabled).toBe(false)
     expect(screen.queryByTestId('device-stays')).toBeNull()
+  })
+
+  it('a reopened dialog asks for the 24 h that end NOW, not the window it was first mounted with', () => {
+    deviceType = 'personal-device'
+    const element = (isOpen: boolean) => (
+      <DeviceLocationDialog open={isOpen} onClose={() => undefined} deviceId={7} deviceName="Car" />
+    )
+    const view = render(element(false))
+    // Mounted closed, long before it is opened.
+    vi.setSystemTime(NOW + 3 * 3_600_000)
+    view.rerender(element(true))
+    expect(staysAsked?.untilMs).toBe(NOW + 3 * 3_600_000)
+    expect(staysAsked?.sinceMs).toBe(NOW + 3 * 3_600_000 - 24 * 3_600_000)
+    view.rerender(element(false))
+    vi.setSystemTime(NOW + 5 * 3_600_000)
+    view.rerender(element(true))
+    expect(staysAsked?.untilMs).toBe(NOW + 5 * 3_600_000)
   })
 })

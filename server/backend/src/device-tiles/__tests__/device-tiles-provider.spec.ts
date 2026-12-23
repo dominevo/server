@@ -163,6 +163,8 @@ function world(opts: Opts = {}) {
   const actionRuns: { actionId: string; deviceId: number }[] = []
   const heroItems: TileRequest[][] = []
   const heroActuate: (boolean | undefined)[] = []
+  /** The caller each detail read carried (the Where row of a personal device is decided on it). */
+  const heroCallers: unknown[] = []
   // What a test changes between two reads of the same world.
   const state = {
     unlinked: new Set<number>(),
@@ -550,8 +552,9 @@ function world(opts: Opts = {}) {
         }),
       )
     },
-    getDetail: async ({ deviceId, canActuate }) => {
+    getDetail: async ({ deviceId, canActuate, caller }) => {
       heroActuate.push(canActuate)
+      heroCallers.push(caller)
       if (state.detailThrows.has(deviceId)) throw new Error('the hero read failed')
       const word = (t: string) => ({ key: 'k', params: {}, text: t })
       const rich = deviceId === SWITCH
@@ -719,6 +722,7 @@ function world(opts: Opts = {}) {
     actionRuns,
     heroItems,
     heroActuate,
+    heroCallers,
     logs,
     state,
     clusterCalls,
@@ -925,6 +929,14 @@ describe('getDetail', () => {
     ).toEqual({
       unchanged: true,
     })
+  })
+
+  it('hands the hero the caller of the request, on the gated re-read too', async () => {
+    const { provider, heroCallers } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    await provider.getDetail({ deviceId: LOCK, caller: CALLER })
+    await provider.getDeviceDesigns({ deviceIds: [LOCK], caller: CALLER })
+    expect(heroCallers.length).toBeGreaterThanOrEqual(4)
+    expect(heroCallers.every((c) => c === CALLER)).toBe(true)
   })
 
   it('a device the caller may not see reads as unknown, and the hero is not asked', async () => {

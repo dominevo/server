@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineOrchestrator.getNodePlacementHealth: per-node open placement issues (null when the read failed)
 
 ### Changed
+
 - A personal device's hero card shows a Where row: moving or at a place, with how long ago it left
 - A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
 - The client entry exports isNotReported and NOT_REPORTED, so a client can hide a hero caption that is not reported
@@ -20,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
 - Add EpisodeTracker, the helper that logs a repeating condition once per episode.
 - A notification delivery records every file it attached by kind (still, crop, GIF, clip, audio), stored or not
+- A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
+- Add EpisodeTracker, the helper that logs a repeating condition once per episode.
+- A personal device's Where row now shows to the owner and to an administrator only; the hero reads carry the signed-in person, and a call with no person draws the card without the row
 
 ### Fixed
 

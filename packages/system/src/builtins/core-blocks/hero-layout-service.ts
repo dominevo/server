@@ -24,7 +24,9 @@ import {
   DeviceType,
   type Draft,
   type HeroModel,
+  type CapCaller,
   type PersonalDeviceMovement,
+  readErrorI18n,
   type HeroRowModel,
   projectDeviceRow,
   type HeroLookups,
@@ -72,10 +74,41 @@ export interface HeroLayoutReader {
    */
   readonly powerSupplySettable: (deviceId: number) => Promise<boolean | null>
   /**
-   * Where a personal device is against its stays, the address in `locale` (`personal-device-app.getMovement`).
+   * Where a personal device is against its stays, the address in `locale` (`personal-device-app.getMovement`),
+   * as `caller` may see it: the stay service refuses a person who is neither the owner nor an administrator.
    * Asked only for a personal device with a `location` binding; throws when it cannot be asked.
    */
-  readonly movement?: (deviceId: number, locale: string) => Promise<PersonalDeviceMovement>
+  readonly movement?: (
+    deviceId: number,
+    locale: string,
+    caller: CapCaller,
+  ) => Promise<PersonalDeviceMovement>
+}
+
+/** What `personal-device-app.getMovement` is called with. */
+export type MovementCall = {
+  readonly deviceId: number
+  readonly locale: string
+  readonly caller: CapCaller
+}
+
+/**
+ * The `movement` reader over a `getMovement` call. The caller travels in the input: the method is
+ * `caller: 'required'`, so the addon's link chain refuses a call that holds none.
+ */
+export function movementReader(
+  read: (input: MovementCall) => Promise<PersonalDeviceMovement>,
+): NonNullable<HeroLayoutReader['movement']> {
+  return (deviceId, locale, caller) => read({ deviceId, locale, caller })
+}
+
+/** The refusals of the stay service that mean "this person may not see where it is": no row, no warning. */
+const WHERE_REFUSALS: readonly string[] = ['personal-device.not-owner', 'personal-device.not-found']
+
+/** The language and the person a Where row is asked for; absent = not asked. */
+interface WhereAsk {
+  readonly locale: string
+  readonly caller: CapCaller
 }
 
 export interface HeroLayoutServiceDeps {
@@ -127,6 +160,15 @@ const LOCATION_CAP = 'location'
 /** How long a hero waits for the stays of a personal device; later, it is drawn without its Where row. */
 const MOVEMENT_WAIT_MS = 3000
 
+/**
+ * The Where row is asked only for a call that carries a caller. The type says every call does (the
+ * router stamps it); an addon's or the system's call reaches the provider with none, and then the row
+ * is left out: an identity is never made up for it.
+ */
+function whereAsk(locale: string, caller: CapCaller | undefined): WhereAsk | null {
+  return caller === undefined ? null : { locale, caller }
+}
+
 /** Models built at once for a list; the cap bounds the list, this bounds the fan-out on the registry. */
 const ROW_MODELS_CONCURRENCY = 16
 
@@ -138,10 +180,10 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     rows: [...resolveHeroLayout(deviceType, role ?? null).rows],
   })
 
-  readonly getHeroModel: IHeroLayoutProvider['getHeroModel'] = async ({ deviceId, canActuate }) => {
-    // `getHeroModel` takes no locale, so its Where row is read in English; the UI reads the hero
-    // through `getDeviceDetail`, which carries the caller's locale.
-    const draft = await this.draftOf(deviceId, canActuate, 'en')
+  readonly getHeroModel: IHeroLayoutProvider['getHeroModel'] = async (input) => {
+    // `getHeroModel` takes no locale: the texts of the row are phrases, resolved for every language
+    // like the rest of the model; only the address of a stay is read once, in English.
+    const draft = await this.draftOf(input.deviceId, input.canActuate, whereAsk('en', input.caller))
     return draft === null ? null : resolveHeroModel(draft, this.deps.lookups)
   }
 
@@ -149,17 +191,17 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   private async draftOf(
     deviceId: number,
     canActuate: boolean | undefined,
-    whereLocale: string | null,
+    where: WhereAsk | null,
   ): Promise<Draft<HeroModel> | null> {
-    return (await this.read(deviceId, canActuate, whereLocale))?.draft ?? null
+    return (await this.read(deviceId, canActuate, where))?.draft ?? null
   }
 
   /** The draft and the latest state change among the slices it was built from. */
   private async read(
     deviceId: number,
     canActuate: boolean | undefined,
-    /** The language to ask the Where row in; `null` = not asked (a tile or a row has no such row). */
-    whereLocale: string | null = null,
+    /** Who asks, in which language; `null` = the Where row is not asked (a tile, a row, a call with no caller). */
+    where: WhereAsk | null = null,
   ): Promise<{
     readonly draft: Draft<HeroModel>
     readonly changedAt: number | null
@@ -195,10 +237,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       ? await this.powerSupplySettable(deviceId)
       : null
     const movement =
-      whereLocale !== null &&
-      device.type === DeviceType.PersonalDevice &&
-      bound.includes(LOCATION_CAP)
-        ? await this.movement(deviceId, whereLocale)
+      where !== null && device.type === DeviceType.PersonalDevice && bound.includes(LOCATION_CAP)
+        ? await this.movement(deviceId, where)
         : undefined
     const draft = buildHeroModel({
       device: {
@@ -230,9 +270,10 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     deviceId,
     canActuate,
     locale,
+    caller,
   }) => {
     try {
-      const built = await this.read(deviceId, canActuate, locale)
+      const built = await this.read(deviceId, canActuate, whereAsk(locale, caller))
       if (built === null) return null
       const lookup = this.deps.lookups(locale)
       const tile = resolveDeviceTile(
@@ -446,7 +487,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
    */
   private async movement(
     deviceId: number,
-    locale: string,
+    where: WhereAsk,
   ): Promise<PersonalDeviceMovement | undefined> {
     const read = this.deps.reader.movement
     if (read === undefined) return undefined
@@ -455,8 +496,19 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       const timeout = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('timed out')), MOVEMENT_WAIT_MS)
       })
-      return await Promise.race([read(deviceId, locale), timeout])
+      return await Promise.race([read(deviceId, where.locale, where.caller), timeout])
     } catch (error) {
+      const code = readErrorI18n(error)?.code
+      if (code !== undefined && WHERE_REFUSALS.includes(code)) {
+        this.deps.logger.debug(
+          'hero model: this caller may not see where the device is; no Where row',
+          {
+            tags: { deviceId },
+            meta: { code },
+          },
+        )
+        return undefined
+      }
       this.deps.logger.warn(
         'hero model: the stays of a personal device did not answer; no Where row',
         {

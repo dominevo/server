@@ -99,7 +99,14 @@ export function DeviceLocationDialog({
 
   // The stays of a personal device (a phone's trail); other devices have none, so nothing is asked.
   const isPersonal = device.data?.type === 'personal-device'
-  const [windowEnd] = useState(() => Date.now())
+  // The window ends when the dialog OPENS: a dialog kept mounted while closed would otherwise show
+  // the 24 h that ended when it was mounted, and a wrong "Now".
+  const [windowEnd, setWindowEnd] = useState(() => Date.now())
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setWindowEnd(Date.now())
+  }
   const stays = usePersonalDeviceAppListStays(
     {
       deviceId,

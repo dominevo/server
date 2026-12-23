@@ -532,7 +532,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     // Not visible reads as unknown: the same answer as an id that does not exist.
     let detail: DeviceDetail | null = null
     if (mayView(subject, userId, deviceId)) {
-      detail = await hero().getDetail({ deviceId, locale: lang })
+      detail = await hero().getDetail({ deviceId, locale: lang, caller: input.caller })
       if (detail !== null) {
         const item: TileRequest = {
           deviceId,
@@ -545,6 +545,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             deviceId,
             canActuate: false,
             locale: lang,
+            caller: input.caller,
           })
         }
       }
@@ -613,7 +614,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           return
         }
         try {
-          let detail = await hero().getDetail({ deviceId, locale: lang })
+          let detail = await hero().getDetail({ deviceId, locale: lang, caller: input.caller })
           let canActuate = true
           if (detail === null) {
             unavailable.push(deviceId)
@@ -627,7 +628,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           const denied = await deniedDevices([item], [detail.tile], subject, lang)
           if (denied.has(deviceId)) {
             canActuate = false
-            detail = await hero().getDetail({ deviceId, canActuate: false, locale: lang })
+            detail = await hero().getDetail({
+              deviceId,
+              canActuate: false,
+              locale: lang,
+              caller: input.caller,
+            })
             if (detail === null) {
               unavailable.push(deviceId)
               return
