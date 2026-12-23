@@ -104,7 +104,7 @@ function build(
     texts: () => new NcTextCatalog({ language: 'it' }),
     enqueue: async (_rule, subject) => {
       sent.push(subject)
-      return { inserted: 1, targetIds: ['t'] }
+      return { inserted: 1, rows: [], targetIds: ['t'] }
     },
     ...over,
   })
