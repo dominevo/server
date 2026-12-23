@@ -33,6 +33,14 @@ export function onlineSwitchShown(read: AiAssistPolicyView, draft: AppsModelDraf
   )
 }
 
+/**
+ * An online profile the hub names no destination for: its address cannot be read (no scheme,
+ * say), so there is nothing to allow and the hub would refuse the switch.
+ */
+export function addressUnreadable(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
+  return onlineSwitchShown(read, draft) && read.verdict.destination === null
+}
+
 /** The switch position the operator is looking at. */
 export function draftAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
   return draft.allowCloud ?? read.policy.allowCloud
@@ -45,7 +53,14 @@ function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolea
   // No switch, nothing to say: the hub's answer goes back as read. There is no dormant permission
   // for the page to withdraw: the hub itself withdraws one whose destination no longer matches,
   // so a profile that moved reads off here and stays off when it moves back.
-  return onlineSwitchShown(read, draft) ? draftAllowCloud(read, draft) : read.policy.allowCloud
+  if (!onlineSwitchShown(read, draft)) return read.policy.allowCloud
+  // Nothing was shown, so nothing is allowed; turning it off stays possible.
+  return draftAllowCloud(read, draft) && read.verdict.destination !== null
+}
+
+/** Whether the switch can be moved: one that would turn on with no destination cannot. */
+export function onlineSwitchLocked(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
+  return addressUnreadable(read, draft) && !draftAllowCloud(read, draft)
 }
 
 /**
@@ -59,8 +74,8 @@ export function verdictInputsKey(inputs: readonly unknown[] | undefined): string
 /**
  * The whole policy a Save writes, or `null` when nothing differs from what was read. Everything
  * the page does not edit (the limits) goes back exactly as read. With the switch on it carries
- * the destination this read showed: the hub refuses the save when the profile goes elsewhere by
- * then, so nobody allows an address they did not see.
+ * the destination this read showed, fingerprint included: the hub refuses the save when anything
+ * the fingerprint covers differs by then, so nobody allows a destination they did not see.
  */
 export function nextAppsPolicy(
   read: AiAssistPolicyView,
@@ -127,7 +142,15 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
     }
   }
   const on = draftAllowCloud(read, draft)
-  const address = read.verdict.destination?.address ?? null
+  if (read.verdict.destination === null) {
+    return {
+      key: 'ai.appsAddressUnreadable',
+      fallback:
+        "The model's address cannot be read, so an online service cannot be allowed: correct it in the model's settings.",
+      tone: 'warning',
+    }
+  }
+  const address = read.verdict.destination.address
   // A provider type the hub knows no address for is still "an online service", in the same line.
   if (address === null) {
     return on

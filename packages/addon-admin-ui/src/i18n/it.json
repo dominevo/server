@@ -2527,7 +2527,8 @@
     "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare.",
     "appsTextOnlineAt": "Acceso: il testo delle persone esce da casa tua e va a {{address}}.",
     "appsOnlineNotAllowedAt": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso {{address}}.",
-    "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo."
+    "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo.",
+    "appsAddressUnreadable": "L'indirizzo del modello non è leggibile, quindi un servizio online non può essere consentito: correggilo nelle impostazioni del modello."
   },
   "logging": {
     "levels": {

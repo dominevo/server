@@ -25,10 +25,12 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   APPS_POLICY_KEY,
+  addressUnreadable,
   appsModelLine,
   draftAllowCloud,
   draftProfileId,
   nextAppsPolicy,
+  onlineSwitchLocked,
   onlineSwitchShown,
   verdictInputsKey,
 } from './ai-apps-model.helpers'
@@ -61,8 +63,9 @@ export interface AppsModelState {
   readonly saving: boolean
   readonly error: unknown
   /**
-   * The last Save turned the online switch on for an address the profile no longer has: the hub
-   * wrote nothing, and the policy was read again. Cleared by the next edit.
+   * The last Save turned the online switch on for a destination the profile no longer has (its
+   * address or anything else the hub binds the permission to): the hub wrote nothing, and the
+   * policy was read again. Cleared by the next edit.
    */
   readonly addressChanged: boolean
   /**
@@ -219,13 +222,15 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
           aria-label={switchLabel}
           label={switchLabel}
           checked={draftAllowCloud(read.view, draft)}
+          disabled={onlineSwitchLocked(read.view, draft)}
           onCheckedChange={(checked) => apps.setDraft({ allowCloud: checked })}
         />
       )}
       <p className={`mt-1 break-words text-xs ${TONE_CLASS[line.tone]}`}>
         {t(line.key, line.fallback, line.values)}
       </p>
-      {apps.addressChanged && (
+      {/* An address the hub cannot read has its own line above: it did not "change". */}
+      {apps.addressChanged && !addressUnreadable(read.view, draft) && (
         <p className="mt-1 text-xs text-warning" role="status">
           {t(
             'ai.appsAddressChanged',

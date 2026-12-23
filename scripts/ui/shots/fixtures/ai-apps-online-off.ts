@@ -13,7 +13,11 @@ export default defineFixtures({
     ...aiArea.handlers,
     'aiAssist.getPolicy': appsPolicyView('p-cloud-text', false, {
       reach: 'hub-cloud',
-      destination: { providerType: 'openai-compatible', address: 'https://llm.example.com/v1' },
+      destination: {
+        providerType: 'openai-compatible',
+        address: 'https://llm.example.com/v1',
+        fingerprint: 'fixture-fingerprint',
+      },
       servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     }),

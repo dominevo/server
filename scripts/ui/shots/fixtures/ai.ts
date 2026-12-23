@@ -118,9 +118,15 @@ const INSTANCES = [
   },
 ]
 
+interface AppsDestinationFixture {
+  readonly providerType: string
+  readonly address: string | null
+  readonly fingerprint: string
+}
+
 interface AppsVerdictFixture {
   readonly reach: 'hub-local' | 'hub-cloud' | null
-  readonly destination: { readonly providerType: string; readonly address: string | null } | null
+  readonly destination: AppsDestinationFixture | null
   readonly servedToPeople: boolean
   readonly blockedBy: 'no-profile' | 'profile-disabled' | 'cloud-not-allowed' | null
 }

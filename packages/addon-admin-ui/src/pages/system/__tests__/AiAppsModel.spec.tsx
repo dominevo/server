@@ -36,14 +36,17 @@ const READ_LIMITS = {
 const AT_HOME: AiAssistDestination = {
   providerType: 'ollama',
   address: 'http://ollama.lan:11434/v1',
+  fingerprint: 'FINGERPRINT-HOME',
 }
 const ONLINE: AiAssistDestination = {
   providerType: 'openai-compatible',
   address: 'https://llm.example.com/v1',
+  fingerprint: 'FINGERPRINT-ONLINE',
 }
 const MOVED: AiAssistDestination = {
   providerType: 'openai-compatible',
   address: 'https://other.example.net/v1',
+  fingerprint: 'FINGERPRINT-MOVED',
 }
 const LOCAL: AiAssistVerdict = {
   reach: 'hub-local',
@@ -186,6 +189,10 @@ const TEXT_ON = "On: people's text leaves your home and goes to https://llm.exam
 const TEXT_OFF_UNNAMED =
   "Off: apps are not served. Turn it on and people's text leaves your home for an online service."
 const TEXT_ON_UNNAMED = "On: people's text leaves your home and goes to an online service."
+const TEXT_ADDRESS_UNREADABLE =
+  "The model's address cannot be read, so an online service cannot be allowed: correct it in the model's settings."
+/** An online profile whose address the hub cannot read (no scheme, say): nothing to allow. */
+const CLOUD_UNREADABLE: AiAssistVerdict = { ...CLOUD_BLOCKED, destination: null }
 const TEXT_ADDRESS_CHANGED =
   "The model's address has changed, so nothing was saved: check where the text goes and save again."
 
@@ -253,12 +260,40 @@ describe('Model for apps — what is shown', () => {
   })
 
   it('falls back to "an online service" for a provider type whose endpoint the hub cannot name', async () => {
-    const unnamed = { ...CLOUD_SERVED, destination: { providerType: 'openai', address: null } }
+    const unnamed = {
+      ...CLOUD_SERVED,
+      destination: { providerType: 'openai', address: null, fingerprint: 'FINGERPRINT-UNNAMED' },
+    }
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', unnamed, true)))
     renderCard()
     expect(await screen.findByText(TEXT_ON_UNNAMED)).toBeTruthy()
     fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
     expect(screen.getByText(TEXT_OFF_UNNAMED)).toBeTruthy()
+  })
+
+  it('an online profile whose address the hub cannot read: the switch cannot be turned on, and one line says why', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_UNREADABLE)))
+    renderCard()
+    const toggle = await screen.findByRole('switch', { name: SWITCH })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(toggle).toBeDisabled()
+    const line = screen.getByText(TEXT_ADDRESS_UNREADABLE)
+    expect(line.tagName).toBe('P')
+    expect(isBelow(toggle, line)).toBe(true)
+    // Not "an online service" with a switch that would be refused, and never "has changed".
+    expect(screen.queryByText(TEXT_OFF_UNNAMED)).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
+    expect(mockSetPolicy).not.toHaveBeenCalled()
+  })
+
+  it('never draws the fingerprint of a destination', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_SERVED, true)))
+    renderCard()
+    await screen.findByText(TEXT_ON)
+    expect(document.body.innerHTML).not.toContain('FINGERPRINT')
   })
 
   it('says a switched-off profile serves nobody', async () => {
@@ -419,6 +454,19 @@ describe('Model for apps — saving', () => {
     )
   })
 
+  it('a refused save whose new read shows an unreadable address says that, never that it changed', async () => {
+    mockGetPolicy
+      .mockImplementationOnce(() => Promise.resolve(view('p-cloud', CLOUD_BLOCKED)))
+      .mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_UNREADABLE)))
+    mockSetPolicy.mockImplementation(() => Promise.resolve(DESTINATION_CHANGED))
+    renderCard()
+    fireEvent.click(await screen.findByRole('switch', { name: SWITCH }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(TEXT_ADDRESS_UNREADABLE)).toBeTruthy()
+    expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
+    expect(screen.getByRole('switch', { name: SWITCH })).toBeDisabled()
+  })
+
   it('hides the switch for a profile not saved yet and never carries the permission to it', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_SERVED, true)))
     renderCard()
@@ -506,6 +554,12 @@ describe('nextAppsPolicy', () => {
       allowCloud: false,
       cloudDestination: null,
     })
+  })
+
+  it('never turns the switch on for an online profile with no destination, and still turns it off', () => {
+    expect(nextAppsPolicy(view('p-cloud', CLOUD_UNREADABLE), { allowCloud: true })).toBeNull()
+    const off = nextAppsPolicy(view('p-cloud', CLOUD_UNREADABLE, true), { allowCloud: false })
+    expect(off).toMatchObject({ allowCloud: false, cloudDestination: null })
   })
 
   it('echoes the destination of the read with the switch on, and none with it off', () => {
