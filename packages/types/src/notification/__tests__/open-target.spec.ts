@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { mintDeliveryRef } from '../delivery-ref.js'
 import { NotificationOpenSchema, decideOpenTarget } from '../open-target.js'
 
 describe('decideOpenTarget (planning#1441)', () => {
@@ -40,6 +41,21 @@ describe('decideOpenTarget (planning#1441)', () => {
       target: 'event:ev-1',
       icon: 'calendar-days',
     })
+  })
+
+  it('a delivery opens that notification in the Notifications history, by its opaque reference', () => {
+    const ref = mintDeliveryRef()
+    expect(decideOpenTarget({ subject: { kind: 'delivery', deliveryRef: ref } })).toEqual({
+      app: 'notifications',
+      target: `delivery:${ref}`,
+      icon: 'bell',
+    })
+  })
+
+  it('never names a delivery by anything but the opaque reference (no internal id)', () => {
+    expect(
+      decideOpenTarget({ subject: { kind: 'delivery', deliveryRef: 'rule-1:ev-1:tgt-1' } }),
+    ).toBeUndefined()
   })
 
   it('a system event opens the admin page it taps into, as a url', () => {

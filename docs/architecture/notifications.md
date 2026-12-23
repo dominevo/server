@@ -1838,10 +1838,10 @@ and the external group post call it.
 | A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
 | A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
-| A group message with no link | none: `notifications` is not an `apps.listApps` id, the app does what `tap` does |
+| A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (no producer wired yet: an external group post has no reference where the push is built) |
+| An external group post with no link | none: the app does what `tap` does |
 
-`app` is the `apps.listApps` id; the apps declare `acceptsTargets` (`viewer` `camera`, `media` `item`,
-`calendar` `day`/`event`). `open` rides every shrink step that keeps `tap` and goes with it.
+`app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`; `media` and `notifications` none yet). `open` rides every shrink step that keeps `tap` and goes with it.
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 

@@ -27,15 +27,13 @@ parse, `icon` is a catalog icon key the hub picks per destination. `decideOpenTa
 authored or a sender supplied wins and becomes `{url}`; a detection is `viewer` `camera:<deviceId>@<epochMs>`;
 a media item is `media` `item:<itemId>`; a calendar reminder is `calendar` `day:`/`event:`; a system event
 stays `{url}` to the admin page (the operator: admin for now, a device detail page in the future dashboard
-app replaces it). A destination whose app is not an `apps.listApps` id gets no `open` (a group message's
-"that notification in the History" has no app id today), and the app then does what `tap` does. `tap` stays
+app replaces it). A group message or any notification named by its delivery is `notifications` `delivery:<dlv_ reference>` with the `bell` icon, and only the opaque reference the phone's push already carries is accepted (an internal outbox or post id yields no `open`). An external group post carries no such reference where the push is built (the push mints a fresh one with nothing behind it), so it opens only its supplied link, else it keeps `tap`. `tap` stays
 until an app that reads `open` has shipped. The field is `.optional()`, never a default.
 
 ## Consequences
 
 The push carries a few dozen more sealed bytes; `open` is shed together with `tap` at the first body cut,
-and counted by the same relay budget check as every other field. Each app declares the kinds it parses in
-`acceptsTargets` (`viewer`: `camera`, `media`: `item`, `calendar`: `day`, `event`). Non-native notifiers
+and counted by the same relay budget check as every other field. An app declares `acceptsTargets` only for kinds its app parses (`viewer`: `camera`, `calendar`: `day`, `event`); `media` and `notifications` declare none yet, so a target opens the app at its start. Non-native notifiers
 ignore `open`.
 
 ## Enforcement

@@ -9,11 +9,13 @@
  */
 import { z } from 'zod'
 import type { IconKey } from '../device/icon-catalog.js'
+import { isDeliveryRef } from './delivery-ref.js'
 
 /** The app ids a destination names (`apps.listApps`). */
 export const OPEN_APP_VIEWER = 'viewer'
 export const OPEN_APP_MEDIA = 'media'
 export const OPEN_APP_CALENDAR = 'calendar'
+export const OPEN_APP_NOTIFICATIONS = 'notifications'
 
 /** A landing target: `<kind>:<value>`, the shape an app's `acceptsTargets` kinds are matched against. */
 const OpenTargetSchema = z.string().regex(/^[a-z][a-z0-9-]*:.+$/)
@@ -34,6 +36,8 @@ export type OpenSubject =
   | { readonly kind: 'media-item'; readonly itemId: string }
   | { readonly kind: 'calendar-day'; readonly day: string }
   | { readonly kind: 'calendar-event'; readonly eventId: string }
+  /** One notification in the History: named by the opaque `dlv_` reference the phone's push carries. */
+  | { readonly kind: 'delivery'; readonly deliveryRef: string }
   /** The admin page a system event taps into. */
   | { readonly kind: 'admin-page'; readonly url: string }
   | { readonly kind: 'none' }
@@ -47,6 +51,7 @@ export interface OpenInput {
 const ICON_CAMERA: IconKey = 'camera'
 const ICON_MEDIA: IconKey = 'film'
 const ICON_CALENDAR: IconKey = 'calendar-days'
+const ICON_DELIVERY: IconKey = 'bell'
 const ICON_ADMIN: IconKey = 'settings'
 const ICON_LINK: IconKey = 'external-link'
 
@@ -76,6 +81,11 @@ export function decideOpenTarget(input: OpenInput): NotificationOpen | undefined
       return appTarget(OPEN_APP_CALENDAR, `day:${subject.day}`, ICON_CALENDAR)
     case 'calendar-event':
       return appTarget(OPEN_APP_CALENDAR, `event:${subject.eventId}`, ICON_CALENDAR)
+    case 'delivery':
+      // Only the opaque reference: an internal outbox or post id never leaves the hub.
+      return isDeliveryRef(subject.deliveryRef)
+        ? appTarget(OPEN_APP_NOTIFICATIONS, `delivery:${subject.deliveryRef}`, ICON_DELIVERY)
+        : undefined
     case 'admin-page':
       return { url: subject.url, icon: ICON_ADMIN }
     case 'none':

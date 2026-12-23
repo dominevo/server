@@ -2544,6 +2544,7 @@ export {
   NotificationOpenSchema,
   OPEN_APP_CALENDAR,
   OPEN_APP_MEDIA,
+  OPEN_APP_NOTIFICATIONS,
   OPEN_APP_VIEWER,
   type OpenInput,
   type OpenSubject,
