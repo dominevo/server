@@ -111,6 +111,8 @@ async function harness(
     failEnsure?: boolean
     failTracks?: boolean
     targets?: readonly NcTargetRef[]
+    /** Counts every button grant the dispatcher mints. */
+    mints?: { count: number }
   } = {},
 ): Promise<Harness> {
   const sends: NcSendInput[] = []
@@ -139,6 +141,16 @@ async function harness(
       return []
     },
     deliveryIndex: index,
+    ...(opts.mints === undefined
+      ? {}
+      : {
+          buildActions: async () => {
+            opts.mints!.count += 1
+            return [
+              { id: 'mute', label: 'Mute', url: `https://hub.test/a/code-${opts.mints!.count}` },
+            ]
+          },
+        }),
     indexArtifact: async (bytes) => {
       const artifactId = `art-${shelved.size}`
       shelved.set(artifactId, bytes)
@@ -319,5 +331,33 @@ describe('one still for a notifier that is not the app (planning#1499)', () => {
     expect(memberId).not.toBe(groupId)
     expect(h.shelved.get(memberId)?.byteLength).not.toBe(h.shelved.get(groupId)?.byteLength)
     expect(h.ensured).toHaveLength(1)
+  })
+
+  it('a group with two app members registers the codes of the notification it SENT, and mints once (planning#1499)', async () => {
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'core-notifier',
+      name: 'Family',
+      kind: 'group',
+      enabled: true,
+      memberIds: ['m-app', 'm-app2', 'm-zentik'],
+    }
+    const member = { ...app, id: 'm-app' }
+    const second = { ...app, id: 'm-app2', ownerUserId: 'u-bob' }
+    const other = { ...phone, id: 'm-zentik' }
+    const mints = { count: 0 }
+    const h = await harness({ targets: [group, member, second, other], mints })
+    const e = entry({ media: 'best', mediaImage: 'clean' })
+    await h.dispatcher.deliver(e)
+    const sent = h.sends[0]?.notification
+    const sentCodes = (sent?.actions ?? []).map((a) => (a.url ?? '').split('/').pop())
+    expect(sentCodes).toHaveLength(1)
+    const ref = h.index.refOf(e.id) ?? ''
+    for (const user of ['u-alice', 'u-bob']) {
+      const found = h.index.lookup(ref, user)
+      expect(found.ok).toBe(true)
+      expect(found.ok ? found.record.actionCodes : undefined).toEqual(sentCodes)
+    }
+    expect(mints.count).toBe(1)
   })
 })

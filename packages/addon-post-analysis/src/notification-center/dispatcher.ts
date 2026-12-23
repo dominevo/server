@@ -1482,6 +1482,7 @@ export class NcDispatcher {
       // delivery by, so it is read after the registration and never invented here.
       // Frozen at most once per send, by the first app recipient that registers.
       let frozen: Promise<string | undefined> | undefined
+      let memberMedia: Promise<NcNotificationInput> | undefined
       const named = await this.byDeliveryId(
         entry,
         target,
@@ -1489,17 +1490,20 @@ export class NcDispatcher {
         () => (frozen ??= this.reviewSetOf(entry, built)),
         buildRow === entry
           ? undefined
-          : async () => {
-              // The group's app members get what the rule asked for, not the flagged still.
-              const normal = await this.buildNotification(entry, target, cycleFacts)
-              const { memberAttachments: _live, ...media } = deliverableNotification(
-                normal.notification,
-                target.fields,
-                entry.payload.targetSettings,
-                target.kind,
-              ).notification
-              return media
-            },
+          : () =>
+              (memberMedia ??= (async () => {
+                // The group's app members get what the rule asked for, not the flagged still: its
+                // media only, resolved once per row, with no button minted (the buttons sent are the
+                // group notification's, and those are the codes the index registers).
+                const normal = await this.buildNotification(entry, target, cycleFacts, false)
+                const { memberAttachments: _live, ...media } = deliverableNotification(
+                  normal.notification,
+                  target.fields,
+                  entry.payload.targetSettings,
+                  target.kind,
+                ).notification
+                return media
+              })()),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
@@ -2734,7 +2738,16 @@ export class NcDispatcher {
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
-          notification: memberMedia === undefined ? groupNotification : await memberMedia(),
+          notification:
+            memberMedia === undefined
+              ? groupNotification
+              : {
+                  ...(await memberMedia()),
+                  // The buttons are the ones this send carries, not the rebuilt notification's.
+                  ...(groupNotification.actions === undefined
+                    ? {}
+                    : { actions: groupNotification.actions }),
+                },
           index,
           onLeftOut: leftOut(member.id),
         })
@@ -3065,6 +3078,8 @@ export class NcDispatcher {
     authored: NcOutboxEntry,
     target: NcTargetRef,
     cycleFacts: NcApplianceCycleFacts,
+    /** False: only the media is wanted, so no button grant is minted for a notification never sent. */
+    mintButtons = true,
   ): Promise<NcBuiltNotification> {
     const texts = await this.rowTexts(authored, cycleFacts)
     const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
@@ -3120,7 +3135,7 @@ export class NcDispatcher {
     // one person tapping cannot leave another person's button already spent.
     // Best-effort — a mint that fails costs the buttons, never the
     // notification about the event.
-    const minted = await this.mintActions(entry, target, resolved.stillSource)
+    const minted = mintButtons ? await this.mintActions(entry, target, resolved.stillSource) : []
     // A kind with NO button budget cannot show the verdict choices as buttons
     // (the degrade engine would drop them whole), so they travel as links in
     // the body instead. Every other button on such a kind is dropped as before.
