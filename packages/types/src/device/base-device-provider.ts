@@ -696,7 +696,7 @@ export abstract class BaseDeviceProvider<
     // From here the device is down. A create the hub refused (a build that
     // could not read its stored state, D677) enters the SAME bounded retry as
     // the boot restore, and still throws so the caller keeps its fallback.
-    const reloaded: SavedDevice = {
+    const reloaded = this.savedOfRow({
       id,
       stableId,
       type: meta.type,
@@ -704,8 +704,7 @@ export abstract class BaseDeviceProvider<
       location: meta.location ?? null,
       disabled: meta.disabled ?? false,
       parentDeviceId: meta.parentDeviceId ?? null,
-      config: {},
-    }
+    })
     try {
       await devices.create(stableId, Class, {}, meta.parentDeviceId ?? null)
     } catch (err) {
@@ -719,7 +718,7 @@ export abstract class BaseDeviceProvider<
       )
       this.scheduleRestoreRetries(
         [
-          { saved: reloaded, error },
+          ...(reloaded === null ? [] : [{ saved: reloaded, error }]),
           ...children.flatMap((row) => {
             const saved = this.savedOfRow(row)
             return saved === null ? [] : [{ saved, error: `parent device ${id} not restored` }]

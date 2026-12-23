@@ -60,6 +60,8 @@ function makeFakeApi(): { api: AddonApi; calls: ApiCall[] } {
             // A fresh device's stored runtime state: the hub answers `{}`,
             // never nothing — a load with no answer refuses the build (D677).
             if (method === 'loadRuntimeState') return {}
+            // Likewise a device without config: the hub answers `{}` (D677).
+            if (method === 'loadConfig') return {}
             return undefined
           }),
           query: vi.fn(async (input: unknown) => {
