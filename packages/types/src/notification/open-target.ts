@@ -40,6 +40,8 @@ export type OpenSubject =
   | { readonly kind: 'delivery'; readonly deliveryRef: string }
   /** The admin page a system event taps into. */
   | { readonly kind: 'admin-page'; readonly url: string }
+  /** An app screen its own addon named (planning#1504): the app id and a `<kind>:<value>` target. */
+  | { readonly kind: 'app-target'; readonly app: string; readonly target: string }
   | { readonly kind: 'none' }
 
 export interface OpenInput {
@@ -54,6 +56,14 @@ const ICON_CALENDAR: IconKey = 'calendar-days'
 const ICON_DELIVERY: IconKey = 'bell'
 const ICON_ADMIN: IconKey = 'settings'
 const ICON_LINK: IconKey = 'external-link'
+
+/** The icon of the apps the hub knows; an app outside this list gets the link icon. */
+const APP_ICONS: ReadonlyMap<string, IconKey> = new Map([
+  [OPEN_APP_VIEWER, ICON_CAMERA],
+  [OPEN_APP_MEDIA, ICON_MEDIA],
+  [OPEN_APP_CALENDAR, ICON_CALENDAR],
+  [OPEN_APP_NOTIFICATIONS, ICON_DELIVERY],
+])
 
 function appTarget(
   app: string,
@@ -101,6 +111,11 @@ export function decideOpenTarget(input: OpenInput): NotificationOpen | undefined
         : undefined
     case 'admin-page':
       return isOpenableUrl(subject.url) ? { url: subject.url, icon: ICON_ADMIN } : undefined
+    case 'app-target':
+      // The app parses its own target; only the `<kind>:<value>` shape is checked here.
+      return subject.app.length > 0 && OpenTargetSchema.safeParse(subject.target).success
+        ? appTarget(subject.app, subject.target, APP_ICONS.get(subject.app) ?? ICON_LINK)
+        : undefined
     case 'none':
       return undefined
   }

@@ -34,7 +34,9 @@ export function isReallySent(entry: NcOutboxEntry): boolean {
   return (
     entry.status === 'sent' &&
     entry.payload.groupedInto === undefined &&
-    entry.payload.replacedBy === undefined
+    entry.payload.replacedBy === undefined &&
+    // A raised row a snooze or a muted target silenced ended `sent` with nothing leaving.
+    entry.payload.suppressed === undefined
   )
 }
 

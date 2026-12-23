@@ -11,11 +11,14 @@ import {
   type NotificationEventKind,
 } from '@dominevo/types'
 import type { NcOutboxEntry } from './outbox.js'
+import { ADDON_RAISE_KIND } from './raise/raise-row.js'
 
 /** The event kind of an outbox row, from the delivery it was enqueued under and what its subject holds. */
 export function eventKindOf(entry: NcOutboxEntry): NotificationEventKind {
   const { delivery, subject } = entry.payload
   if (delivery === 'system-event' || subject.systemEvent !== undefined) return 'system-event'
+  // A notification an addon raised has no event behind it: a group routes it as a system notice.
+  if (delivery === ADDON_RAISE_KIND) return 'system-event'
   if (delivery === 'timelapse') return 'timelapse'
   if (delivery === 'ai-summary') return 'summary'
   if (delivery === 'calendar-events') return 'calendar'
