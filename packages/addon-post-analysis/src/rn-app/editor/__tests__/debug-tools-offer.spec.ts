@@ -1,7 +1,12 @@
 /** Who is offered the Debug tools switch, read from the kind's declaration and never a vendor name. */
 import { describe, expect, it } from 'vitest'
 import type { TargetKind, TargetKindCaps } from '../../form/nc-wire.js'
-import { debugToolsOffer } from '../sections/debug-tools-offer.js'
+import { NC_RULE_KIND_SPECS } from '@dominevo/types/client'
+import { NOTIFIER_GROUP_KIND as HUB_GROUP_KIND } from '@dominevo/types'
+import { groupTargetKind } from '../../../../../system/src/builtins/core-notifier/group-descriptor.js'
+import { dominevoAppTargetKind } from '../../../../../system/src/builtins/personal-devices/notify/app-target-kind.js'
+import { NOTIFIER_GROUP_KIND } from '../../nc-model.js'
+import { debugToolsOffer, ruleKindHasPictures } from '../sections/debug-tools-offer.js'
 
 const caps = (mediaTypes: readonly string[], max = 1): TargetKindCaps => ({
   attachments: { mediaTypes: [...mediaTypes], mode: 'url', max },
@@ -41,7 +46,7 @@ describe('debugToolsOffer', () => {
   it('reads a group as its own offer: one drawn picture, the review set for its app members', () => {
     expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, true)).toBe('group')
   })
-  it('offers nothing for a rule kind whose subject owns no frame', () => {
+  it('offers nothing for a rule that ships no picture', () => {
     expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, false)).toBeUndefined()
     expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, false)).toBeUndefined()
   })
@@ -51,5 +56,38 @@ describe('debugToolsOffer', () => {
   it('offers nothing while the kinds are unanswered or the kind is unknown', () => {
     expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, undefined, true)).toBeUndefined()
     expect(debugToolsOffer({ kind: 'ghost', addonId: 'x' }, KINDS, true)).toBeUndefined()
+  })
+})
+
+describe('against the real declarations', () => {
+  it("reads the hub's group descriptor as a group", () => {
+    const group = groupTargetKind()
+    expect(debugToolsOffer(group, [group], true)).toBe('group')
+  })
+  it("reads the app notifier's own descriptor as the app", () => {
+    const app = dominevoAppTargetKind('personal-devices')
+    expect(app.caps.attachments.mediaTypes).toContain('live-grant')
+    expect(debugToolsOffer(app, [app], true)).toBe('app')
+  })
+  it("keeps the app bundle's group kind constant equal to the hub's", () => {
+    expect(NOTIFIER_GROUP_KIND).toBe(HUB_GROUP_KIND)
+  })
+})
+
+describe('which rule kinds ship a picture the switch can redraw', () => {
+  it('is decided for every real kind: only the camera kinds and the alarm', () => {
+    const offered = NC_RULE_KIND_SPECS.filter(ruleKindHasPictures).map((spec) => spec.kind)
+    const withheld = NC_RULE_KIND_SPECS.filter((spec) => !ruleKindHasPictures(spec)).map(
+      (spec) => spec.kind,
+    )
+    expect(withheld).toEqual(['device-events', 'system', 'mixed'])
+    expect(offered).toContain('alarm')
+    expect(offered).toHaveLength(NC_RULE_KIND_SPECS.length - 3)
+  })
+  it('offers the switch for an alarm rule', () => {
+    const alarm = NC_RULE_KIND_SPECS.find((spec) => spec.kind === 'alarm')
+    expect(alarm).toBeDefined()
+    expect(alarm !== undefined && ruleKindHasPictures(alarm)).toBe(true)
+    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, true)).toBe('app')
   })
 })

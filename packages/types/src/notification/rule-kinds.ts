@@ -165,6 +165,14 @@ export interface NcRuleKindSpec {
    */
   readonly carriesMedia: boolean
   /**
+   * Does a notification of this kind arrive with ANOTHER rule's pictures, though the kind owns no
+   * frame itself? Only the alarm kind: an alarm set off by a detection rule is delivered as one
+   * combined row carrying that rule's picture (`build-entries.ts`, `alarmSource`), while the
+   * alarm rule's own per-notifier overrides still apply to it. Independent of `carriesMedia`,
+   * which keeps meaning "the kind's own subject freezes a frame".
+   */
+  readonly deliversSourceRulePictures: boolean
+  /**
    * Does anything about this kind's subject describe a REGION of the frame?
    *
    * `false` removes the two controls that cut one — the zone crop and the image
@@ -225,6 +233,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: true,
     carriesSubjectCrop: true,
+    deliversSourceRulePictures: false,
   },
   {
     kind: 'sensor',
@@ -234,6 +243,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: true,
     carriesSubjectCrop: true,
+    deliversSourceRulePictures: false,
     blurb:
       'A doorbell press or a linked sensor changing state. The picture comes from the camera the sensor is attributed to.',
   },
@@ -254,6 +264,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: true,
     carriesSubjectCrop: true,
+    deliversSourceRulePictures: false,
     blurb:
       'Fires when the count in a camera frame or a zone crosses your threshold and holds. Pick the camera first — the zone list is that camera’s.',
   },
@@ -278,6 +289,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: true,
     carriesSubjectCrop: false,
+    deliversSourceRulePictures: false,
     blurb:
       'Fires on a confirmed sampling window of audio, never on a picture. Name the sounds and/or keep a level threshold — with neither it can never match.',
     mediaBlurb:
@@ -291,6 +303,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: false,
     carriesSubjectCrop: false,
+    deliversSourceRulePictures: false,
     blurb:
       'A device or its stream going away or coming back, switched off or on, a battery or consumable running low, a camera detecting nothing. There is no frame to attach.',
   },
@@ -302,6 +315,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: false,
     carriesSubjectCrop: false,
+    deliversSourceRulePictures: false,
     blurb:
       'The installation itself: a node leaving, an addon crash-looping, an update available or installed, a backup or an export finishing.',
   },
@@ -313,6 +327,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: true,
     carriesMedia: false,
     carriesSubjectCrop: false,
+    deliversSourceRulePictures: true,
     blurb:
       'The alarm panel: refused, arming, armed, entry delay, triggered, re-armed, sensor bypass, disarmed.',
     mediaBlurb:
@@ -326,6 +341,7 @@ export const NC_RULE_KIND_SPECS: readonly NcRuleKindSpec[] = [
     editable: false,
     carriesMedia: false,
     carriesSubjectCrop: false,
+    deliversSourceRulePictures: false,
     blurb:
       'This rule mixes events from more than one family (device events, system, alarm). It keeps firing as it is, but it can no longer be edited: create one rule per family, then delete this one.',
   },
