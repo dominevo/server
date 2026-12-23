@@ -6,7 +6,7 @@
  * only runner — then the cameras stay and the event says so.
  */
 import { EventCategory, type IScopedLogger, type SystemEvent } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import PipelineOrchestratorAddon from '../index.js'
 import {
   makeFakeBroker,
@@ -177,7 +177,39 @@ describe('node decode exclusion (planning#1424)', () => {
     expect((await addon.dispatchCamera(makeRunnerCameraConfig(603))).kind).toBe('assigned')
   })
 
-  it('M5: a node that went offline is readmitted at once, with a fresh start', async () => {
+  it('a node that could not be excluded is never announced as re-admitted', async () => {
+    const lines: LoggedLine[] = []
+    const { runners } = await boot(['agent-a'], lines)
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
+    runnerA.decodeOutcomes = journal(2, [601, 602])
+    await addon.getAgentLoad()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3 * 60_000 })
+    try {
+      await addon.getAgentLoad()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(lines.some((l) => l.message.includes('exclusion window ended'))).toBe(false)
+  })
+
+  it('an excluded node IS announced as re-admitted when its window ends', async () => {
+    const lines: LoggedLine[] = []
+    const { runners } = await boot(['agent-a', 'agent-b'], lines)
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
+    runnerA.decodeOutcomes = journal(2, [301, 302])
+    await addon.getAgentLoad()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3 * 60_000 })
+    try {
+      await addon.getAgentLoad()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(lines.some((l) => l.message.includes('exclusion window ended'))).toBe(true)
+  })
+
+  it('M5: a node that blinks offline is readmitted at once but keeps its episode: no second notice, the next window is longer', async () => {
     const { broker, runners, captured } = await boot(['agent-a', 'agent-b'])
     const runnerA = runners.get('agent-a')
     if (!runnerA) throw new Error('runner missing')
@@ -188,12 +220,49 @@ describe('node decode exclusion (planning#1424)', () => {
     broker.removeNode('agent-a')
     wireRunnerToBroker(broker, 'agent-a', runnerA)
     broker.addNode('agent-a')
-    // The returning node reports a journal that starts over; the same
-    // two cameras failing again is a NEW episode, announced again.
-    runnerA.decodeOutcomes = { epoch: EPOCH, headSeq: 0, recent: [] }
+    // Back in placement at once, the episode still open.
+    const health = await addon.getNodePlacementHealth()
+    expect(health?.[0]?.issues[0]).toMatchObject({
+      kind: 'decode-failed',
+      step: 1,
+      excluded: false,
+    })
+    // The same journal read again, and then one more failing camera: step 2, not announced again.
+    runnerA.decodeOutcomes = journal(3, [303])
     await addon.getAgentLoad()
+    runnerA.decodeOutcomes = journal(4, [304])
+    await addon.getAgentLoad()
+    expect(decodeFailedEvents(captured)).toHaveLength(1)
+    const later = await addon.getNodePlacementHealth()
+    expect(later?.[0]?.issues[0]).toMatchObject({ step: 2 })
+  })
+
+  it('a restarted runner (new journal epoch) ends the episode: a new failure is announced again', async () => {
+    const { runners, captured } = await boot(['agent-a', 'agent-b'])
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
     runnerA.decodeOutcomes = journal(2, [301, 302])
     await addon.getAgentLoad()
+    runnerA.decodeOutcomes = { epoch: 'boot-2', headSeq: 0, recent: [] }
+    await addon.getAgentLoad()
+    expect(await addon.getNodePlacementHealth()).toEqual([])
+    runnerA.decodeOutcomes = journal(4, [303, 304], 'boot-2')
+    await addon.getAgentLoad()
     expect(decodeFailedEvents(captured)).toHaveLength(2)
+  })
+
+  it('the node placement health read names the excluded node, its window and its cameras', async () => {
+    const { runners } = await boot(['agent-a', 'agent-b'])
+    const runnerA = runners.get('agent-a')
+    if (!runnerA) throw new Error('runner missing')
+    expect(await addon.getNodePlacementHealth()).toEqual([])
+    runnerA.decodeOutcomes = journal(2, [301, 302])
+    await addon.getAgentLoad()
+    const health = await addon.getNodePlacementHealth()
+    expect(health).toHaveLength(1)
+    expect(health?.[0]).toMatchObject({
+      nodeId: 'agent-a',
+      issues: [{ kind: 'decode-failed', excluded: true, step: 1, deviceIds: [301, 302] }],
+    })
   })
 })

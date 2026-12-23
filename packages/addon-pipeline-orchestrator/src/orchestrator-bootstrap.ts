@@ -202,7 +202,7 @@ export interface OrchestratorBootstrapDeps {
   /** Is the node inside a decode-failure exclusion window? (planning#1424) */
   readonly isNodeDecodeExcluded: (nodeId: string) => boolean
   /** Forget a node's decode-failure ledger and journal position: it went away or its runner restarted. */
-  readonly forgetDecodeNode: (nodeId: string) => void
+  readonly readmitDecodeNode: (nodeId: string) => void
   /** See `SessionDispatchControllerDeps.unusableInferenceNodeIds`. */
   readonly unusableInferenceNodeIds: () => readonly string[]
   /** See `PlacementServiceDeps.isDefaultPoolExcluded`. */
@@ -1086,7 +1086,7 @@ export async function buildOrchestratorControllers(
     // The node's runner came up (new readiness epoch): forget its answer BEFORE
     // the re-attach, and ask — never await — a census (D696, review F1).
     onRunnerReady: (nodeId) => {
-      deps.forgetDecodeNode(nodeId)
+      deps.readmitDecodeNode(nodeId)
       sliceGate.forgetNode(nodeId)
       void sliceGate.refresh('runner-ready')
     },
@@ -1109,7 +1109,7 @@ export async function buildOrchestratorControllers(
       // counting for the motion-slice gate (an offline node cannot reach the
       // hub's `setCapSlice`), until it reconnects and answers (D696, D58).
       sliceGate.noteOffline(nodeId)
-      deps.forgetDecodeNode(nodeId)
+      deps.readmitDecodeNode(nodeId)
       void sliceGate.refresh('agent-offline')
       nodeLifecycle.unsubscribeDetectionPipelineReadiness(nodeId)
       audio.markNodeOffline(nodeId)

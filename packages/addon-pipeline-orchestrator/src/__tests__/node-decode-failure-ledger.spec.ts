@@ -147,6 +147,56 @@ describe('NodeDecodeFailureLedger — a silent source is not the node', () => {
   })
 })
 
+describe('NodeDecodeFailureLedger — an episode that outlives a runner start or a restart', () => {
+  it('readmit puts the node back in placement but keeps the step: the next failure is the next window, not a new episode', () => {
+    const { ledger } = rig()
+    fail(ledger, 1)
+    fail(ledger, 2)
+    ledger.readmit('mac')
+    expect(ledger.isExcluded('mac')).toBe(false)
+    expect(fail(ledger, 1)).toMatchObject({
+      kind: 'excluded',
+      step: 2,
+      windowMs: 4 * MIN,
+      firstOfEpisode: false,
+    })
+  })
+
+  it('readmit of an unknown node, or one with no episode, creates nothing', () => {
+    const { ledger } = rig()
+    ledger.readmit('nobody')
+    expect(ledger.snapshot('nobody')).toBeNull()
+    fail(ledger, 1)
+    ledger.readmit('mac')
+    expect(ledger.snapshot('mac')).toBeNull()
+  })
+
+  it('a restored episode keeps excluding until its time, then retries with the step it had', () => {
+    const { ledger, advance } = rig()
+    const until = 1_000_000 + 4 * MIN
+    ledger.restore('mac', { step: 2, excludedUntil: until })
+    expect(ledger.isExcluded('mac')).toBe(true)
+    expect(ledger.snapshot('mac')).toEqual({ step: 2, excludedUntil: until })
+    advance(4 * MIN)
+    expect(ledger.isExcluded('mac')).toBe(false)
+    expect(fail(ledger, 1)).toMatchObject({ step: 3, windowMs: 8 * MIN, firstOfEpisode: false })
+  })
+
+  it('a restored episode whose window already ended is readmitted without announcing it again', () => {
+    const { ledger } = rig()
+    ledger.restore('mac', { step: 1, excludedUntil: 1_000_000 - 1 })
+    expect(ledger.isExcluded('mac')).toBe(false)
+    expect(ledger.takeReadmitted()).toEqual([])
+  })
+
+  it('a first frame clears a restored episode', () => {
+    const { ledger } = rig()
+    ledger.restore('mac', { step: 2, excludedUntil: 1_000_000 + MIN })
+    expect(ledger.observe('mac', 1, 'first-frame')).toEqual({ kind: 'recovered' })
+    expect(ledger.snapshot('mac')).toBeNull()
+  })
+})
+
 describe('foldDecodeJournal', () => {
   type Outcome = 'first-frame' | 'no-first-frame' | 'no-source-data'
   const entry = (seq: number, deviceId: number, outcome: Outcome) => ({
@@ -226,5 +276,18 @@ describe('foldDecodeJournal', () => {
       answer('a', 2, [entry(1, 1, 'no-source-data'), entry(2, 2, 'no-source-data')]),
     )
     expect(out).toEqual([])
+  })
+
+  it('a folded transition names the journal entry that caused it', () => {
+    const { ledger } = rig()
+    const pos = new Map<string, DecodeJournalPosition>()
+    foldDecodeJournal(ledger, pos, 'mac', answer('a', 0, []))
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('a', 7, [entry(5, 1, 'no-first-frame'), entry(7, 2, 'no-first-frame')]),
+    )
+    expect(out[0]?.seq).toBe(7)
   })
 })

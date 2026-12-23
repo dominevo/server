@@ -55,6 +55,12 @@ interface NodeDecodeState {
   readmitPending: boolean
 }
 
+/** What of a node's open episode the ledger itself owns (the rest lives with the episode book). */
+export interface NodeDecodeEpisodeState {
+  readonly step: number
+  readonly excludedUntil: number
+}
+
 export class NodeDecodeFailureLedger {
   private readonly nodes = new Map<string, NodeDecodeState>()
 
@@ -119,8 +125,52 @@ export class NodeDecodeFailureLedger {
     return [...this.nodes.keys()].filter((id) => this.isExcluded(id)).toSorted()
   }
 
+  /** Wholly forget a node: its episode is over (a first frame, a restarted runner, a removed node). */
   forget(nodeId: string): void {
     this.nodes.delete(nodeId)
+  }
+
+  /**
+   * Put the node back in placement NOW but keep the episode: a runner that comes
+   * up (or a node that blinks offline) is not proof it decodes, so the next
+   * failure is the next, longer window and does not notify again. Only a first
+   * frame, a changed journal epoch or a removed node end the episode.
+   */
+  readmit(nodeId: string): void {
+    const state = this.nodes.get(nodeId)
+    if (state === undefined) return
+    if (state.step === 0) {
+      this.nodes.delete(nodeId)
+      return
+    }
+    state.excludedUntil = 0
+    state.readmitPending = false
+    state.failures.clear()
+  }
+
+  /** The open episode of a node, as it is persisted; `null` when it has none. */
+  snapshot(nodeId: string): NodeDecodeEpisodeState | null {
+    const state = this.nodes.get(nodeId)
+    if (state === undefined || state.step === 0) return null
+    return { step: state.step, excludedUntil: state.excludedUntil }
+  }
+
+  /** Every node with an open episode (sorted). */
+  episodeNodeIds(): readonly string[] {
+    return [...this.nodes.keys()].filter((id) => this.snapshot(id) !== null).toSorted()
+  }
+
+  /**
+   * Re-open a persisted episode after an orchestrator restart. A window that
+   * already ended is not announced again as re-admitted.
+   */
+  restore(nodeId: string, episode: NodeDecodeEpisodeState): void {
+    this.nodes.set(nodeId, {
+      failures: new Map(),
+      step: episode.step,
+      excludedUntil: episode.excludedUntil,
+      readmitPending: episode.excludedUntil > this.now(),
+    })
   }
 
   private fresh(): NodeDecodeState {
@@ -142,6 +192,8 @@ export interface DecodeJournalAnswer {
 }
 
 export interface FoldedDecodeTransition {
+  /** The journal entry the transition came from. */
+  readonly seq: number
   readonly deviceId: number
   readonly backend: string | null
   readonly transition: NodeDecodeTransition
@@ -178,7 +230,7 @@ export function foldDecodeJournal(
     if (entry.seq <= after) continue
     const transition = ledger.observe(nodeId, entry.deviceId, entry.outcome)
     if (transition !== null) {
-      out.push({ deviceId: entry.deviceId, backend: entry.backend, transition })
+      out.push({ seq: entry.seq, deviceId: entry.deviceId, backend: entry.backend, transition })
     }
   }
   return out

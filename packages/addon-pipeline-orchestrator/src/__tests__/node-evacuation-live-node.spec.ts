@@ -41,6 +41,9 @@ interface HarnessOptions {
   readonly eligible?: readonly string[]
   /** What the census reports, in order — a lighter excluded node must lose to this list. */
   readonly loads?: readonly RunnerLocalLoad[]
+  /** The candidates as if no node were decode-excluded; defaults to `eligible`. */
+  readonly eligibleIgnoringDecode?: readonly string[]
+  readonly onReconnect?: 'restore' | 'rebalance'
 }
 
 function harness(opts: HarnessOptions) {
@@ -75,13 +78,17 @@ function harness(opts: HarnessOptions) {
     attachOn,
     writeDeviceStore,
     loadService: { dropNode, collectAgentLoad: async () => loads.map((l) => ({ ...l })) },
-    topology: { detectionEligibleNodes: () => eligible },
+    topology: {
+      detectionEligibleNodes: () => eligible,
+      detectionEligibleNodesIgnoringDecodeExclusion: () => opts.eligibleIgnoringDecode ?? eligible,
+    },
     settingsStore: { buildNodeCaps: async () => ({}), buildNodeWeights: async () => ({}) },
     failoverPolicy: () => ({
       onDisconnect: opts.onDisconnect,
       pinnedOnDisconnect: opts.pinnedOnDisconnect,
-      onReconnect: 'rebalance',
+      onReconnect: opts.onReconnect ?? 'rebalance',
     }),
+    schedulePendingRetry: () => {},
     isSessionCamera: () => false,
     deregisterSession: () => {},
     logger: makeSilentLogger(),
@@ -149,5 +156,32 @@ describe('handleNodeDisconnect — evacuating a live node', () => {
     expect(h.detachOn).not.toHaveBeenCalled()
     expect(h.attachOn).not.toHaveBeenCalled()
     expect(h.dropNode).toHaveBeenCalledWith(NODE)
+  })
+})
+
+describe('handleNodeConnect — restore on a node that is still decode-excluded', () => {
+  it('leaves the cameras alone: the node is out of placement, it is not "without a frame source"', async () => {
+    const h = harness({
+      onDisconnect: 'migrate',
+      pinnedOnDisconnect: 'leave-pinned',
+      onReconnect: 'restore',
+      eligible: ['node-b'],
+      eligibleIgnoringDecode: ['node-b', NODE],
+    })
+    await h.handler.handleNodeConnect(NODE)
+    expect(h.ledger.getPendingReason(2)).toBeUndefined()
+    expect(h.ledger.getPendingReason(1)).toBeUndefined()
+    expect(h.attachOn).not.toHaveBeenCalled()
+  })
+
+  it('a node that is not eligible for any other reason is still marked no-frame-source', async () => {
+    const h = harness({
+      onDisconnect: 'migrate',
+      pinnedOnDisconnect: 'leave-pinned',
+      onReconnect: 'restore',
+      eligible: ['node-b'],
+    })
+    await h.handler.handleNodeConnect(NODE)
+    expect(h.ledger.getPendingReason(2)).toBe('no-frame-source')
   })
 })

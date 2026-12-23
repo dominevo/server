@@ -12,6 +12,7 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
   const agentSettings = new Set(['agent-1', 'agent-2'])
   const bindings = new Set(['agent-1', 'agent-2'])
   const attempts = new Set(['agent-1', 'agent-2'])
+  const episodes = new Set(['agent-1'])
   const benchmarkRows = ['agent-1', 'agent-1', 'agent-2']
   const log: IScopedLogger = {
     debug: () => undefined,
@@ -25,6 +26,7 @@ function world(devices: Record<number, Store>, overrides: Partial<NodeRemovalDep
     removeAgentSettings: async (id) => agentSettings.delete(id),
     removeCapabilityBindings: async (id) => bindings.delete(id),
     removeAutoBenchmarkAttempts: async (id) => attempts.delete(id),
+    removePlacementEpisode: async (id) => episodes.delete(id),
     removeNodeBenchmarkResults: async (id) => {
       let removed = 0
       for (let i = benchmarkRows.length - 1; i >= 0; i--) {
@@ -65,6 +67,7 @@ describe('orchestrator node-removal-hook', () => {
       'agent-settings': 1,
       'node-bindings': 1,
       'auto-benchmark-attempts': 1,
+      'placement-episodes': 1,
       'node-benchmark-results': 2,
       'camera-node-pins': 2,
     })

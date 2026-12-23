@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- pipelineOrchestrator.getNodePlacementHealth: per-node open placement issues (null when the read failed)
+
 ### Changed
 
 - A notification can name where the phone's open button goes (an app and a target)

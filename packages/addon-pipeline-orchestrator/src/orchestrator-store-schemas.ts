@@ -145,3 +145,28 @@ export const StoredCameraPipelineSettingsSchema = z.object({
 
 export const CameraSettingsMapSchema = z.record(z.string(), StoredCameraPipelineSettingsSchema)
 export type CameraSettingsMapBlob = z.infer<typeof CameraSettingsMapSchema>
+
+// ── placementEpisodes: nodeId → the OPEN decode-failed episode (planning#1424) ──
+//
+// The open episode of a node's placement exclusion, so an orchestrator restart
+// keeps the backoff step and sends no second notification. Written only while an
+// episode is open and removed when it closes (a first decoded frame, a restarted
+// runner, a removed node). Every field a later release may add is `.optional()`:
+// stored values are not defaulted on read (#1491).
+export const StoredPlacementEpisodeSchema = z.object({
+  reason: z.literal('decode-failed'),
+  since: z.number(),
+  step: z.number().int().min(1),
+  until: z.number(),
+  movedDeviceIds: z.array(z.number().int()).optional(),
+  couldNotExclude: z.boolean().optional(),
+  backend: z.string().nullable().optional(),
+  /** The runner's journal epoch the episode was judged under: a different one is a restarted node. */
+  epoch: z.string().optional(),
+  /** The newest journal entry already folded in, so a restart resumes where it stopped. */
+  seq: z.number().int().optional(),
+})
+export type StoredPlacementEpisode = z.infer<typeof StoredPlacementEpisodeSchema>
+
+export const PlacementEpisodesSchema = z.record(z.string(), StoredPlacementEpisodeSchema)
+export type PlacementEpisodesBlob = z.infer<typeof PlacementEpisodesSchema>

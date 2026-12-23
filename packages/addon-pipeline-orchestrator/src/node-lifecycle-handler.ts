@@ -336,6 +336,14 @@ export class NodeLifecycleHandler {
     // undefined source-owner the answer is camera-independent; when P2d makes
     // ownership per-camera, this guard moves inside the restore loop.
     if (!this.deps.topology.detectionEligibleNodes().includes(nodeId)) {
+      // Out of placement only because its video decode failed (planning#1424): not a node
+      // without a frame source. Its cameras keep what they have and its window decides.
+      if (this.deps.topology.detectionEligibleNodesIgnoringDecodeExclusion().includes(nodeId)) {
+        this.deps.logger.info('restore skipped — node is excluded from placement (decode failed)', {
+          tags: { nodeId },
+        })
+        return
+      }
       this.deps.logger.warn('restore skipped — node not frame-source eligible', {
         tags: { nodeId },
         meta: { eligibleNodes: this.deps.topology.detectionEligibleNodes().join(',') },

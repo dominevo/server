@@ -93,6 +93,7 @@ import type {
   PipelineSchema,
   IngestOwner,
   NodeInferenceDevices,
+  NodePlacementHealthEntry,
   PipelineAssignment,
   PipelineInferenceResultPayload,
   PipelineOrchestratorGlobalMetrics,
@@ -206,6 +207,7 @@ import {
   NodeDevicePoolLedger,
   unusableNodeIds,
 } from './node-device-pool-ledger.js'
+import { decodeFailedCameraLine, NodePlacementHealth } from './node-placement-health.js'
 import { NodeInferenceUsabilityMirror } from './node-inference-usability-mirror.js'
 import { NodeLifecycleHandler } from './node-lifecycle-handler.js'
 import type { NodeStressController } from './node-stress-controller.js'
@@ -280,6 +282,8 @@ import { EffectiveSharesService } from './load-balancing/effective-shares-servic
 import {
   AgentSettingsMapSchema,
   AutoBenchmarkAttemptsSchema,
+  PlacementEpisodesSchema,
+  type PlacementEpisodesBlob,
   CameraSettingsMapSchema,
   NodeBindingsSchema,
   type AgentSettingsMapBlob,
@@ -729,7 +733,7 @@ export default class PipelineOrchestratorAddon
       isNodeInferenceUsable: (nodeId) => this.isNodeInferenceUsable(nodeId),
       noteDecodeCensus: (entries) => this.noteDecodeCensus(entries),
       isNodeDecodeExcluded: (nodeId) => this.decodeLedger.isExcluded(nodeId),
-      forgetDecodeNode: (nodeId) => this.forgetDecodeNode(nodeId),
+      readmitDecodeNode: (nodeId) => this.readmitDecodeNode(nodeId),
       unusableInferenceNodeIds: () =>
         unusableNodeIds(this.nodeInferenceUsability, this.devicePools),
       isDefaultPoolExcluded: (nodeId) => this.isDefaultPoolExcluded(nodeId),
@@ -789,6 +793,8 @@ export default class PipelineOrchestratorAddon
     this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
     this.initTimestamp = Date.now()
     this.declareRowMapKeys()
+    // The open decode episode survives a restart: restored before the first census folds a journal.
+    await this.placementHealth.restore()
 
     // Record kinds (D881, phase 2 steps 12-15) — declared FIRST, before any
     // store or controller that depends on them.  hub-only: the addon's
@@ -1645,6 +1651,11 @@ export default class PipelineOrchestratorAddon
   // delegates plus whatever orchestration (rebalance, refreshNodeCapabilities,
   // redispatch, event emission) isn't the store's concern.
 
+  /** Per node, why placement avoids it (planning#1424); `null` when the open episodes could not be read. */
+  async getNodePlacementHealth(): Promise<readonly NodePlacementHealthEntry[] | null> {
+    return this.placementHealth.read()
+  }
+
   async getAgentSettings(input: {
     readonly agentNodeId: string
   }): Promise<AgentPipelineSettings | null> {
@@ -2122,6 +2133,7 @@ export default class PipelineOrchestratorAddon
   forgetInferenceDeviceProbe(nodeId: string): void {
     this.absentInferenceDevices.delete(nodeId)
     this.devicePools.forget(nodeId)
+    this.placementHealth.forgetInference(nodeId)
     this.defaultKeyUnknownLogged.delete(nodeId)
     if (!this.lastInferenceDeviceProbe.delete(nodeId)) return
     this.ctx.logger.info('inference device probe forgotten — the node left', {
@@ -2299,6 +2311,7 @@ export default class PipelineOrchestratorAddon
       }
       this.devicePools.noteRead(nodeId, eligibility, defaultKey)
     }
+    this.placementHealth.noteInferenceUsable(nodeId, this.isNodeInferenceUsable(nodeId))
     return eligible
   }
 
@@ -2387,13 +2400,65 @@ export default class PipelineOrchestratorAddon
   /** Newest journal position already folded in, per node (see `foldDecodeJournal`). */
   private readonly decodeJournalSeq = new Map<string, DecodeJournalPosition>()
 
-  /** The node went away or its runner restarted: what was judged about it is stale, and it is readmitted at once. */
+  private placementEpisodesHandle: DurableState<PlacementEpisodesBlob> | null = null
+
+  /** The open decode-failed episodes, in the addon's own settings store (`placementEpisodes`). */
+  private placementEpisodesState(): DurableState<PlacementEpisodesBlob> {
+    this.placementEpisodesHandle ??= this.state('placementEpisodes', PlacementEpisodesSchema, {})
+    return this.placementEpisodesHandle
+  }
+
+  /** Why each node is out of placement, and the open episode that survives a restart (planning#1424). */
+  private readonly placementHealth = new NodePlacementHealth({
+    now: () => Date.now(),
+    ledger: this.decodeLedger,
+    positions: this.decodeJournalSeq,
+    store: {
+      read: () => this.placementEpisodesState().get(),
+      write: (blob) => this.placementEpisodesState().set(blob),
+    },
+  })
+
+  /**
+   * The node's runner started or the node blinked offline: it is back in
+   * placement at once, but the EPISODE is kept (its step, so a flapping runner
+   * neither starts over nor notifies again). A first frame, a changed journal
+   * epoch or the node's removal end it.
+   */
+  private readmitDecodeNode(nodeId: string): void {
+    this.decodeLedger.readmit(nodeId)
+    this.decodeJournalSeq.delete(nodeId)
+    this.placementHealth.noteReadmitted(nodeId)
+    void this.placementHealth.sync()
+  }
+
+  /** The node was removed: its episode is gone with it. */
   private forgetDecodeNode(nodeId: string): void {
     this.decodeLedger.forget(nodeId)
     this.decodeJournalSeq.delete(nodeId)
+    this.placementHealth.forgetInference(nodeId)
+    void this.placementHealth.sync()
   }
 
+  private pendingDecodeCensus: Promise<void> | null = null
+
   private noteDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
+    // Restored episodes seed the journal positions: the first census waits for them.
+    if (this.pendingDecodeCensus === null && !this.placementHealth.isRestored()) {
+      this.pendingDecodeCensus = this.placementHealth
+        .restore()
+        .then(() => {
+          this.pendingDecodeCensus = null
+          this.foldDecodeCensus(entries)
+        })
+        .catch(() => undefined)
+      return
+    }
+    if (this.pendingDecodeCensus !== null) return
+    this.foldDecodeCensus(entries)
+  }
+
+  private foldDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
     const log = this.ctxIfReady?.logger
     for (const { nodeId, load } of entries) {
       const journal = load?.decodeOutcomes
@@ -2409,24 +2474,28 @@ export default class PipelineOrchestratorAddon
             tags: { nodeId, deviceId },
           })
         } else {
-          this.onNodeDecodeExcluded(nodeId, transition, backend)
+          const couldNotExclude = this.onNodeDecodeExcluded(nodeId, transition, backend)
+          this.placementHealth.noteExcluded(nodeId, transition, { couldNotExclude, backend })
         }
       }
     }
     for (const nodeId of this.decodeLedger.takeReadmitted()) {
+      // A node that could not be excluded never left placement: nothing to re-admit.
+      if (this.placementHealth.couldNotExclude(nodeId)) continue
       log?.info('node video decode exclusion window ended — back in the placement candidate set', {
         tags: { nodeId },
       })
     }
+    void this.placementHealth.sync()
   }
 
   private onNodeDecodeExcluded(
     nodeId: string,
     transition: Extract<NodeDecodeTransition, { kind: 'excluded' }>,
     backend: string | null,
-  ): void {
+  ): boolean {
     const ctx = this.ctxIfReady
-    if (!ctx) return
+    if (!ctx) return false
     // Is there another runner the cameras could move to? Judged against the
     // candidates as if nothing were excluded, minus this node and any other
     // excluded or inference-dead one. None = the node is the only runner: it
@@ -2437,7 +2506,7 @@ export default class PipelineOrchestratorAddon
       (candidate) =>
         candidate !== nodeId &&
         !this.decodeLedger.isExcluded(candidate) &&
-        this.nodeInferenceUsability.isUsable(candidate),
+        this.isNodeInferenceUsable(candidate),
     )
     const couldNotExclude = alternatives.length === 0
     if (couldNotExclude) {
@@ -2461,9 +2530,11 @@ export default class PipelineOrchestratorAddon
     }
     for (const deviceId of transition.deviceIds) {
       ctx.logger.warn(
-        couldNotExclude
-          ? 'camera session ended without a first frame on a decode-failed node — it stays, no other runner'
-          : 'camera session ended without a first frame on a decode-failed node — moving it',
+        decodeFailedCameraLine({
+          couldNotExclude,
+          pinned: this.ledger?.getAssignment(deviceId)?.pinned === true,
+          pinnedPolicy: this.failoverPolicy.pinnedOnDisconnect,
+        }),
         { tags: { deviceId }, meta: { nodeId, step: transition.step } },
       )
     }
@@ -2484,7 +2555,7 @@ export default class PipelineOrchestratorAddon
         ),
       )
     }
-    if (couldNotExclude) return
+    if (couldNotExclude) return true
     // The cameras the node holds move through the failover path, honouring the
     // pinned-camera policy. Detached first: the node is alive and would keep decoding nothing.
     void this.nodeLifecycle
@@ -2495,6 +2566,7 @@ export default class PipelineOrchestratorAddon
           meta: { error: errMsg(err) },
         })
       })
+    return false
   }
 
   /**
@@ -3316,6 +3388,12 @@ export default class PipelineOrchestratorAddon
           return rest
         })
         return removed
+      },
+      removePlacementEpisode: async (nodeId) => {
+        const had = this.decodeLedger.snapshot(nodeId) !== null
+        this.forgetDecodeNode(nodeId)
+        await this.placementHealth.sync()
+        return had
       },
       removeNodeBenchmarkResults: async (nodeId) =>
         (await this.nodeBenchmarkStore?.deleteResultsOfNode(nodeId)) ?? 0,
