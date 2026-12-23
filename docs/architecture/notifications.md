@@ -5923,17 +5923,22 @@ such a notification: the outbox row is of kind `addon-raise`, `deviceId` 0, `rul
 | Tap | `open: { app, target }` or `{ url }`, through `decideOpenTarget`; an invalid one is `bad-open` |
 | Media | hub artifact ids, checked at raise (`media-unavailable`, `media-not-yours`, `media-not-readable`); a file gone at send time is left out, logged |
 | Too many | `raise/limits.ts`: 30 rows / 10 min per addon, 10 / 10 min and 60 / day per addon and target, 200 waiting; `rate-limited` + `retryAfterMs`, one warning and one administrator alert per window. A row held by a `notBefore` ahead of the raise is outside the two 10-minute windows (they bound what leaves in a burst) and inside the day and the waiting cap; the row freezes `payload.raise.notBefore` so a restart seeds it as held. A place is taken before the store write and given back for a duplicate or a failed write |
-| Addon removed | `raise/addon-state.ts`: only "listed when it raised, absent from a fresh roster read, and still absent from one taken at least 60 s later" ends the row `source-unavailable`. One roster read serves every row asked about within 5 s |
+| Addon removed | `raise/addon-state.ts`: only "listed when it raised, absent from a fresh roster read, and still absent from one taken at least 60 s later" ends the row `source-unavailable`. One roster read serves every row asked about within 5 s. While a raised row waits, the drain tick watches the roster for its addon, at most once per 65 s |
 
 `failed` means the caller raises the same key again: the target catalogue was only partly read, a
 media row or the stored rows behind the limits could not be read, or the write was refused. It is
 never used for a refusal. Nothing was stored for that answer; the one exception is a person on a
 partly read catalogue, whose known targets were queued beside it and answer `duplicate` next time.
 
-The addon-removed check runs when a row is attempted, and the first read that lacks the addon
-confirms nothing (an update takes an addon off the roster for a moment). So a row that comes due
-before a second read, 60 s later, has confirmed the removal is SENT; the rows due after that are
-not. An addon that is switched off but still installed is not seen at all: the roster read carries
+The first read that lacks the addon confirms nothing (an update takes an addon off the roster for
+a moment); a second one, at least 60 s later, does. Those reads do not wait for a row to come due:
+while at least one raised row waits, the centre's drain tick reads the roster for the addons of
+those rows (`NcOutbox.raisedPendingSources` → `NcRaiseAddonState.watch`), at most once per 65 s
+(`RAISE_ROSTER_WATCH_MS`), with no timer of its own. So a row due more than about two minutes
+after a removal finds it confirmed at its first attempt and is NOT sent, however far ahead it was
+held; one due within about two minutes of the removal may still be sent. A read that fails changes
+nothing, so a roster that stays unreadable sends the row; and with no raised row waiting the
+roster is not read at all. An addon that is switched off but still installed is not seen at all: the roster read carries
 no enabled state.
 
 Snooze and the target's own off switch apply to a raised row like any other. They end the row

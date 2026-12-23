@@ -2013,6 +2013,19 @@ export class NcOutbox {
     return [...out.values()]
   }
 
+  /**
+   * The addons that have a raised row waiting and were on the roster when they raised it: the
+   * ones whose removal would end a row. Empty when no such row waits.
+   */
+  raisedPendingSources(): readonly string[] {
+    const addons = new Set<string>()
+    for (const entry of this.pending.values()) {
+      const raise = raiseOf(entry)
+      if (raise?.sourceListed === true) addons.add(raise.addonId)
+    }
+    return [...addons]
+  }
+
   /** How many rows of one addon are still waiting, as this process holds them. */
   raisedPendingCount(ruleId: string): number {
     let count = 0

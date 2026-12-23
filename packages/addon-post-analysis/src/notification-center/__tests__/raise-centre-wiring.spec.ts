@@ -2,8 +2,12 @@
  * planning#1504: the notification centre serves the `notification-send` door and asks the
  * roster about a raised row before it sends it.
  *
- * Disarm: drop `raiseSourceGone` from the outbox the centre builds -> "a row whose addon was
- * removed" fails (the held row is sent too).
+ * Disarm:
+ *  - drop `raiseSourceGone` from the outbox the centre builds -> "a row whose addon was
+ *    removed" fails (the held row is sent too);
+ *  - drop the roster watch from the drain tick -> "a row due an hour after its addon was
+ *    removed" fails (its first attempt is the first sighting, so it is sent);
+ *  - watch with no raised row waiting -> "nothing raised, nothing read" fails.
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +15,7 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import { NotificationCenter } from '../index.js'
 import {
   RAISE_ROSTER_FRESH_MS,
+  RAISE_ROSTER_WATCH_MS,
   RAISE_SOURCE_GONE_CONFIRM_MS,
   type NcAddonRosterEntry,
 } from '../raise/addon-state.js'
@@ -31,6 +36,8 @@ interface Wired {
   readonly sent: (string | undefined)[]
   now: number
   roster: readonly NcAddonRosterEntry[]
+  rosterDown: boolean
+  rosterReads: number
 }
 
 function wire(withDoor: boolean): Wired {
@@ -40,6 +47,8 @@ function wire(withDoor: boolean): Wired {
     world,
     sent,
     now: 1_000_000,
+    rosterDown: false,
+    rosterReads: 0,
     roster: [
       { id: 'agenda', name: 'Agenda' },
       { id: 'weather', name: 'Weather' },
@@ -65,7 +74,11 @@ function wire(withDoor: boolean): Wired {
         ? {
             raise: {
               describeArtifact: async () => null,
-              listAddons: async () => wired.roster,
+              listAddons: async () => {
+                wired.rosterReads += 1
+                if (wired.rosterDown) throw new Error('roster down')
+                return wired.roster
+              },
             },
           }
         : {}),
@@ -125,5 +138,78 @@ describe('the centre serves notification-send', () => {
       ),
     )
     expect(wired.sent).toEqual(['Visit at {{time}}'])
+  })
+
+  const HOUR_MS = 3_600_000
+  const later = (wired: Wired) => ({
+    ...visit,
+    occurrenceKey: 'visit:43',
+    title: 'Later',
+    notBefore: wired.now + HOUR_MS,
+  })
+  const laterRow = (wired: Wired) =>
+    rowsOf(wired.world).find((stored) => stored['recordId'] === 'visit:43')
+
+  /** Let the drain tick watch the roster once more: past the watch interval, until it has read. */
+  async function nextWatch(wired: Wired): Promise<void> {
+    const before = wired.rosterReads
+    wired.now += RAISE_ROSTER_WATCH_MS
+    await vi.waitFor(() => expect(wired.rosterReads).toBeGreaterThan(before))
+  }
+
+  it('a row due an hour after its addon was removed is not sent: its first attempt finds the removal confirmed', async () => {
+    const wired = wire(true)
+    await wired.center.buildSendProvider()?.raise(later(wired))
+    const dueAt = wired.now + HOUR_MS
+    wired.roster = [{ id: 'weather', name: 'Weather' }]
+    await wired.center.start({ evaluation: true })
+    await nextWatch(wired)
+    await nextWatch(wired)
+    expect(laterRow(wired)).toMatchObject({ status: 'pending', attempts: 0 })
+    wired.now = dueAt + 1
+    await vi.waitFor(() =>
+      expect(laterRow(wired)).toMatchObject({
+        status: 'dead',
+        attempts: 0,
+        lastError: RAISE_SOURCE_UNAVAILABLE,
+      }),
+    )
+    expect(wired.sent).toEqual([])
+  })
+
+  it('a roster that could not be read during the hour confirms nothing: the row is sent', async () => {
+    const wired = wire(true)
+    await wired.center.buildSendProvider()?.raise(later(wired))
+    const dueAt = wired.now + HOUR_MS
+    wired.roster = [{ id: 'weather', name: 'Weather' }]
+    wired.rosterDown = true
+    await wired.center.start({ evaluation: true })
+    await nextWatch(wired)
+    await nextWatch(wired)
+    await nextWatch(wired)
+    // The roster answers again as the row comes due: that is the first sighting, not a removal.
+    wired.rosterDown = false
+    wired.now = dueAt + 1
+    await vi.waitFor(() => expect(wired.sent).toEqual(['Later']))
+    expect(laterRow(wired)).toMatchObject({ status: 'sent' })
+  })
+
+  it('nothing raised, nothing read: the roster is watched only while a raised row waits', async () => {
+    const wired = wire(true)
+    await wired.center.start({ evaluation: true })
+    for (let round = 0; round < 3; round += 1) {
+      wired.now += RAISE_ROSTER_WATCH_MS
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    }
+    expect(wired.rosterReads).toBe(0)
+    // A raised row that left is no longer watched for either.
+    await wired.center.buildSendProvider()?.raise(visit)
+    await vi.waitFor(() => expect(wired.sent).toEqual(['Visit at {{time}}']))
+    const after = wired.rosterReads
+    for (let round = 0; round < 3; round += 1) {
+      wired.now += RAISE_ROSTER_WATCH_MS
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    }
+    expect(wired.rosterReads).toBe(after)
   })
 })

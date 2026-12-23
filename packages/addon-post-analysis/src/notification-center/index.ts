@@ -836,6 +836,8 @@ export class NotificationCenter implements NcEventConsumer {
    * promise chain, preserving the persist order.
    */
   private evalChain: Promise<void> = Promise.resolve()
+  /** The roster the send door judges a raising addon by; `null` when the door is not wired. */
+  private readonly raiseAddonState: NcRaiseAddonState | null
   private drainTimer: ReturnType<typeof setInterval> | null = null
   private reloadTimer: ReturnType<typeof setInterval> | null = null
   private drainTicks = 0
@@ -1562,14 +1564,14 @@ export class NotificationCenter implements NcEventConsumer {
         : {}),
       ...(deps.dispatcher.tapBase !== undefined ? { tapBase: deps.dispatcher.tapBase } : {}),
     })
-    const raiseAddonState =
+    const raiseAddonState = (this.raiseAddonState =
       deps.raise === undefined
         ? null
         : new NcRaiseAddonState({
             logger: this.logger.child('raise'),
             listAddons: deps.raise.listAddons,
             ...(deps.now !== undefined ? { now: deps.now } : {}),
-          })
+          }))
     this.outbox = new NcOutbox({
       ...durableStore,
       raiseSourceGone: async (entry) => {
@@ -4272,7 +4274,20 @@ export class NotificationCenter implements NcEventConsumer {
     return Math.min(now, this.grouped.watermarkCeiling() ?? now)
   }
   private drainTick(): Promise<void> {
+    this.watchRaiseRoster()
     return this.groupWindow.flushDue().then(() => runDrainTick(this.drainSnoozeHost()))
+  }
+
+  /**
+   * While a raised row waits, keep an eye on its addon ahead of the row's due time, so a removal
+   * is confirmed before the row is attempted and not by it. Not awaited: the drain does not wait
+   * for the roster, and the watch never throws. No waiting raised row, no read.
+   */
+  private watchRaiseRoster(): void {
+    if (this.raiseAddonState === null) return
+    const addons = this.outbox.raisedPendingSources()
+    if (addons.length === 0) return
+    void this.raiseAddonState.watch(addons)
   }
 
   /** A timer flushed a window between drain ticks: snoozes, then the rows that are ready. */
