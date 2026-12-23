@@ -249,7 +249,7 @@ Singleton or collection providers, addressed without a device.
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
 | `pipeline-orchestrator` | 76 | — | — | — | — | `pipeline-orchestrator` |
-| `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |
+| `pipeline-runner` | 19 | — | — | — | — | `pipeline-runner` |
 | `places` | 4 | — | — | — | — | `pipeline-orchestrator` |
 | `plate-gallery` | 18 | — | — | — | — | `pipeline-analytics` |
 | `platform-probe` | 5 | — | — | — | — | `platform-probe` |

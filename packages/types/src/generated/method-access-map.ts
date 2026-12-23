@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1913 method paths across 256 capabilities.
+ * Coverage: 1914 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1403,6 +1403,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineRunner.abortNodeBench': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.attachCamera': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.detachCamera': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'pipelineRunner.getAcceleratorVerdicts': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineRunner.getAllCameraMetrics': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineRunner.getCameraMetrics': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineRunner.getLocalCameras': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

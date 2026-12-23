@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1897 of 1913 methods.
+ * Coverage: 1898 of 1914 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1373,6 +1373,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineRunner.abortNodeBench": "Stop the run; what it finished is kept.",
   "pipelineRunner.attachCamera": "Attach a camera to this runner. Subscribes to local broker.",
   "pipelineRunner.detachCamera": "Detach a camera. Unsubscribes from local broker, clears queues.",
+  "pipelineRunner.getAcceleratorVerdicts": "The model-load verdicts THIS node saved (OpenVINO compile probe, Core ML load probe): per model and device, ok / suspect / crashed, how many times it crashed and when last, and the runtime it was measured under. Model names only, never paths. Read-only: nothing is loaded. A folder that cannot be read says why; a node that never probed says none-recorded. Target a node with the { nodeId } routing input.",
   "pipelineRunner.getAllCameraMetrics": "All per-camera metrics in one round-trip.",
   "pipelineRunner.getCameraMetrics": "Per-camera metrics for cameras attached to this runner.",
   "pipelineRunner.getLocalCameras": "List the deviceIds currently attached to this runner.",
