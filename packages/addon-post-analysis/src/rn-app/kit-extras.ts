@@ -5,9 +5,11 @@
  * clipboard, the JSON shared as text).
  */
 import * as kit from '@dominevo/viewer-kit'
-import type { KitSendTestCall } from '@dominevo/viewer-kit'
+import type { KitSendTestCall, KitShareMedia } from '@dominevo/viewer-kit'
 import {
   supportsClipboard,
+  supportsGallery,
+  supportsShareMedia,
   supportsRichText,
   supportsSelector,
   supportsShareFile,
@@ -65,3 +67,16 @@ function useAbsentTestCall(): KitSendTestCall {
 /** The kit's `useKitSendTestCall`; on an older viewer a stand-in the page never reaches (it renders only when `HAS_TEST_CALL`). */
 export const useSendTestCall: () => KitSendTestCall =
   HAS_TEST_CALL && kit.useKitSendTestCall !== undefined ? kit.useKitSendTestCall : useAbsentTestCall
+
+/** The viewer's media gallery (host API 19), or `undefined` on a viewer that has none (the caller says so). */
+export const KitMediaGallery = supportsGallery(kit) ? kit.MediaGallery : undefined
+
+function useAbsentShareMedia(): KitShareMedia {
+  return { share: async () => 'failed' }
+}
+
+/** The kit's `useKitShareMedia` (a file by URL through the share sheet); on an older viewer a stand-in that fails, so the gallery says it could not share. */
+export const useShareMedia: () => KitShareMedia =
+  supportsShareMedia(kit) && kit.useKitShareMedia !== undefined
+    ? kit.useKitShareMedia
+    : useAbsentShareMedia

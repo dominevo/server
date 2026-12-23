@@ -21,6 +21,8 @@ const ABSENT = {
   KitRichText: undefined,
   Selector: undefined,
   useKitSendTestCall: undefined,
+  MediaGallery: undefined,
+  useKitShareMedia: undefined,
 }
 const FILE = { name: 'a.json', mimeType: 'application/json', text: '{}' }
 
@@ -37,6 +39,8 @@ describe('kit-extras with the kit extras', () => {
       KitRichText,
       Selector: undefined,
       useKitSendTestCall: undefined,
+      MediaGallery: undefined,
+      useKitShareMedia: undefined,
     })
     expect(m.useClipboard).toBe(kitClipboard)
     expect(m.useShareFile).toBe(kitShareFile)
@@ -87,5 +91,20 @@ describe('kit-extras test call (host API 17)', () => {
     const off = await load(ABSENT)
     expect(off.HAS_TEST_CALL).toBe(false)
     expect(off.useSendTestCall).not.toBe(useKitSendTestCall)
+  })
+})
+
+describe('kit-extras media gallery (host API 19)', () => {
+  it('is the kit export when present and undefined on an older host (the caller says so)', async () => {
+    const MediaGallery = (): null => null
+    expect((await load({ ...ABSENT, MediaGallery })).KitMediaGallery).toBe(MediaGallery)
+    expect((await load(ABSENT)).KitMediaGallery).toBeUndefined()
+  })
+
+  it('shares media through the kit hook, and fails (never throws) on an older host', async () => {
+    const useKitShareMedia = (): { share(): Promise<'shared'> } => ({ share: async () => 'shared' })
+    expect((await load({ ...ABSENT, useKitShareMedia })).useShareMedia).toBe(useKitShareMedia)
+    const off = await load(ABSENT)
+    await expect(off.useShareMedia().share({ url: '/a.jpg' })).resolves.toBe('failed')
   })
 })

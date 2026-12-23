@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native'
 import { Muted } from './NcUi.js'
 import { SheetFrame } from './SheetFrame.js'
 import { ActivityDetailBody, type ActivityEntryNames } from './ActivityDetailBody.js'
+import { ActivityEntryMenu, useEntryView } from './ActivityEntryMenu.js'
 import { ActivityViewer } from './ActivityViewer.js'
 import type { ActivityItem } from './activity-model.js'
 import { useEntryActions } from './use-entry-actions.js'
@@ -25,9 +26,16 @@ interface EntryProps {
   readonly onClose: () => void
 }
 
-export function ActivityEntrySheet({ item, names, isAdmin, onClose, onChanged }: EntryProps): React.JSX.Element {
+export function ActivityEntrySheet({
+  item,
+  names,
+  isAdmin,
+  onClose,
+  onChanged,
+}: EntryProps): React.JSX.Element {
   const language = useNcLanguage()
-  const actions = useEntryActions(item, isAdmin, onChanged, onClose)
+  const actions = useEntryActions(item, onChanged, onClose)
+  const view = useEntryView()
   if (actions.viewing !== null) {
     return <ActivityViewer item={item} names={names} isAdmin={isAdmin} actions={actions} />
   }
@@ -37,8 +45,20 @@ export function ActivityEntrySheet({ item, names, isAdmin, onClose, onChanged }:
       subtitle={new Date(item.atMs).toLocaleString(language)}
       testID="nc-activity-entry"
       onClose={onClose}
+      headerActions={
+        item.export === undefined ? (
+          <ActivityEntryMenu item={item} names={names} view={view} />
+        ) : undefined
+      }
     >
-      <ActivityDetailBody item={item} names={names} actions={actions} head={false} />
+      <ActivityDetailBody
+        item={item}
+        names={names}
+        actions={actions}
+        view={view}
+        isAdmin={isAdmin}
+        head={false}
+      />
     </SheetFrame>
   )
 }
@@ -51,10 +71,17 @@ export function ActivityDetailPane({
   onChanged,
   onClose,
 }: EntryProps): React.JSX.Element {
-  const actions = useEntryActions(item, isAdmin, onChanged, onClose)
+  const actions = useEntryActions(item, onChanged, onClose)
+  const view = useEntryView()
   return (
     <View style={styles.pane} testID="nc-activity-pane">
-      <ActivityDetailBody item={item} names={names} actions={actions} />
+      <ActivityDetailBody
+        item={item}
+        names={names}
+        actions={actions}
+        view={view}
+        isAdmin={isAdmin}
+      />
       <ActivityViewer item={item} names={names} isAdmin={isAdmin} actions={actions} />
     </View>
   )

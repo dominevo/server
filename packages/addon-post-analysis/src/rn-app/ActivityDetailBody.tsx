@@ -1,27 +1,19 @@
 /**
  * ActivityDetailBody — every detail of one Activity entry, the same in the sheet (a phone) and the pane (a
- * wide screen): title, subtitle and body (formatted or as the source), the facts of the record, the files
- * gallery (a selected preview and a strip to switch), and the actions that send it out (copy, share, export
- * the source as JSON, show the payload). Opening, downloading and deleting a file are `use-entry-actions`.
+ * wide screen), in the order the operator signed off (planning#1289): the files as the kit's gallery, the
+ * message, then the facts of the record. What sends the entry out is the header menu (`ActivityEntryMenu`).
+ * Deleting a file is the gallery's action (`ActivityGallery`); an export keeps its own open button.
  */
-import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useKitTheme, useNotice } from '@dominevo/viewer-kit'
+import React from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { useKitTheme } from '@dominevo/viewer-kit'
 import { ActionButton, CardRow, Muted } from './NcUi.js'
-import { FileTile } from './ActivityThumb.js'
+import { ActivityEntryMenu, type EntryView } from './ActivityEntryMenu.js'
+import { ActivityGallery } from './ActivityGallery.js'
+import { formatBytes } from './gallery-model.js'
 import type { ActivityFile, ActivityItem } from './activity-model.js'
-import {
-  contentText,
-  entryExportJson,
-  exportFileName,
-  formatBody,
-  hasMarkup,
-  subtitleOf,
-  payloadOf,
-  pickPreview,
-} from './activity-detail-model.js'
-import { KitRichText, useClipboard, useShareFile } from './kit-extras.js'
-import { shareText, type SendOutcome } from './share-content.js'
+import { formatBody, payloadOf, subtitleOf } from './activity-detail-model.js'
+import { KitRichText } from './kit-extras.js'
 import type { EntryActions } from './use-entry-actions.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
@@ -53,105 +45,51 @@ export function statusText(item: ActivityItem, t: Tr): string {
   return t(`app.activity.status.${item.status}`)
 }
 
-function bytesText(bytes: number): string {
-  const mb = bytes / 1_048_576
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
-}
-
 export function ActivityDetailBody({
   item,
   names,
   actions,
+  view,
+  isAdmin,
   head = true,
 }: {
   readonly item: ActivityItem
   readonly names: ActivityEntryNames
   readonly actions: EntryActions
+  readonly view: EntryView
+  readonly isAdmin: boolean
   /** Draw the title and the date: off inside the sheet, whose own header already says them. */
   readonly head?: boolean
 }): React.JSX.Element {
   const t = useNcT()
   const language = useNcLanguage()
   const { colors } = useKitTheme()
-  const notice = useNotice()
-  const clipboard = useClipboard()
-  const fileShare = useShareFile()
-  const [raw, setRaw] = useState(false)
-  const [payloadShown, setPayloadShown] = useState(false)
-  const [selected, setSelected] = useState<string | undefined>(undefined)
   const when = (ms: number): string => new Date(ms).toLocaleString(language)
   const entry = item.entry
   const exportRecord = item.export
-  const markup = item.body !== undefined && hasMarkup(item.body)
   const payload = payloadOf(item)
-  const preview = pickPreview(item.files, selected)
   const subtitle = subtitleOf(item, names.title)
-
-  const tell = (outcome: SendOutcome): void => {
-    notice({ title: t(`app.activity.send.${outcome}`) })
-  }
-  const copy = async (text: string): Promise<void> => {
-    tell((await clipboard.copy(text)) ? 'copied' : await shareText(text, names.title))
-  }
 
   return (
     <View style={styles.root}>
       {head ? (
-        <View style={styles.head}>
-          <Text style={[styles.title, { color: colors.foreground }]}>{names.title}</Text>
-          {subtitle === undefined ? null : <Muted text={subtitle} />}
-          <Muted text={when(item.atMs)} />
+        <View style={styles.headRow}>
+          <View style={styles.head}>
+            <Text style={[styles.title, { color: colors.foreground }]}>{names.title}</Text>
+            {subtitle === undefined ? null : <Muted text={subtitle} />}
+            <Muted text={when(item.atMs)} />
+          </View>
+          {exportRecord === undefined ? (
+            <ActivityEntryMenu item={item} names={names} view={view} />
+          ) : null}
         </View>
       ) : subtitle === undefined ? null : (
         <Muted text={subtitle} />
       )}
-      <View style={styles.sendRow}>
-        {markup ? (
-          <ActionButton
-            label={raw ? t('app.activity.body.formatted') : t('app.activity.body.source')}
-            icon={raw ? 'type' : 'code'}
-            onPress={() => setRaw((v) => !v)}
-          />
-        ) : null}
-        <ActionButton
-          label={t('app.activity.send.copyContent')}
-          icon="copy"
-          onPress={() => void copy(contentText(names.title, item.body))}
-        />
-        <ActionButton
-          label={t('app.activity.send.shareContent')}
-          icon="share"
-          onPress={() =>
-            void shareText(contentText(names.title, item.body), names.title).then(tell)
-          }
-        />
-        <ActionButton
-          label={t('app.activity.send.exportJson')}
-          icon="file-text"
-          onPress={() =>
-            void fileShare
-              .share({
-                name: exportFileName(item),
-                mimeType: 'application/json',
-                text: entryExportJson(item, names),
-              })
-              .then((o) => tell(o === 'downloaded' ? 'saved' : o))
-          }
-        />
-        <ActionButton
-          label={t('app.activity.send.copyJson')}
-          icon="braces"
-          onPress={() => void copy(entryExportJson(item, names))}
-        />
-        {payload === undefined ? null : (
-          <ActionButton
-            label={payloadShown ? t('app.activity.payload.hide') : t('app.activity.payload.show')}
-            icon="package"
-            onPress={() => setPayloadShown((v) => !v)}
-          />
-        )}
-      </View>
-      {payload !== undefined && payloadShown ? (
+      {exportRecord === undefined ? (
+        <ActivityGallery item={item} source={names.camera} isAdmin={isAdmin} actions={actions} />
+      ) : null}
+      {payload !== undefined && view.payloadShown ? (
         <View
           style={[styles.payload, { backgroundColor: colors.surface, borderColor: colors.border }]}
         >
@@ -163,14 +101,14 @@ export function ActivityDetailBody({
       {item.body === undefined ? null : (
         <CardRow first>
           <View style={styles.bodyBox}>
-            {!raw && KitRichText !== undefined ? (
+            {!view.raw && KitRichText !== undefined ? (
               <KitRichText text={item.body} size={TYPOGRAPHY.size.md} selectable />
             ) : (
               <Text
                 selectable
-                style={[raw ? styles.source : styles.body, { color: colors.foreground }]}
+                style={[view.raw ? styles.source : styles.body, { color: colors.foreground }]}
               >
-                {raw ? item.body : formatBody(item.body)}
+                {view.raw ? item.body : formatBody(item.body)}
               </Text>
             )}
           </View>
@@ -215,56 +153,14 @@ export function ActivityDetailBody({
         <>
           <Fact label={t('app.activity.detail.profile')} value={exportRecord.profile} />
           {exportRecord.fileBytes === null ? null : (
-            <Fact label={t('app.activity.detail.size')} value={bytesText(exportRecord.fileBytes)} />
+            <Fact
+              label={t('app.activity.detail.size')}
+              value={formatBytes(exportRecord.fileBytes)}
+            />
           )}
         </>
       )}
-      {exportRecord === undefined ? (
-        <View style={styles.files}>
-          <Muted text={t('app.activity.detail.files')} />
-          {preview === undefined ? null : (
-            <FileTile
-              large
-              file={preview}
-              label={t('app.activity.openFile', { name: fileKindText(preview, t) })}
-              onPress={() => actions.setViewing({ kind: 'file', file: preview })}
-            />
-          )}
-          {item.files.length > 1 ? (
-            // scroll-inset-ok: a horizontal strip, not a screen scroller
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.strip}
-            >
-              {item.files.map((file) => (
-                <View
-                  key={file.id}
-                  style={[
-                    styles.thumb,
-                    { borderColor: file.id === preview?.id ? colors.primary : colors.border },
-                  ]}
-                >
-                  <FileTile
-                    file={file}
-                    label={fileKindText(file, t)}
-                    onPress={() => setSelected(file.id)}
-                  />
-                </View>
-              ))}
-            </ScrollView>
-          ) : null}
-          {item.files.length === 0 && !item.filesUnknown ? (
-            <Muted text={t('app.activity.detail.noFiles')} />
-          ) : null}
-          {item.filesUnknown ? <Muted text={t('app.activity.detail.filesUnknown')} /> : null}
-          {item.missingFileIds.length > 0 ? (
-            <Muted
-              text={t('app.activity.detail.filesMissing', { count: item.missingFileIds.length })}
-            />
-          ) : null}
-        </View>
-      ) : exportRecord.state === 'ready' ? (
+      {exportRecord === undefined ? null : exportRecord.state === 'ready' ? (
         <ActionButton
           label={t('app.activity.openFile', { name: t('app.activity.kind.export') })}
           icon="play"
@@ -303,7 +199,8 @@ const FACT_LABEL_WIDTH = 120
 
 const styles = StyleSheet.create({
   root: { gap: SPACING.md },
-  head: { gap: SPACING.sm, paddingBottom: SPACING.md },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  head: { flex: 1, gap: SPACING.sm, paddingBottom: SPACING.md },
   title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   bodyBox: { flex: 1, gap: SPACING.md },
   body: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
@@ -317,9 +214,5 @@ const styles = StyleSheet.create({
   },
   factLabel: { width: FACT_LABEL_WIDTH, fontSize: TYPOGRAPHY.size.sm },
   factValue: { flex: 1, fontSize: TYPOGRAPHY.size.md },
-  files: { gap: SPACING.md },
-  strip: { gap: SPACING.md },
-  thumb: { borderWidth: 2, borderRadius: RADIUS.md, overflow: 'hidden' },
-  sendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   payload: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md },
 })

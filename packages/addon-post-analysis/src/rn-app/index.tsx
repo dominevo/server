@@ -4,5 +4,6 @@
  */
 import { NcPluginApp } from './NcPluginApp.js'
 
-export const hostApi = 13
+/** 19: the notification detail shows its files in the kit's `MediaGallery` (planning#1289). */
+export const hostApi = 19
 export default NcPluginApp

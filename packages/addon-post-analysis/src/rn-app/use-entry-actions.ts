@@ -1,11 +1,19 @@
 /**
- * use-entry-actions — what the entry detail can DO to its files, shared by the sheet (a phone) and the pane
- * (a wide screen): open one in the viewer, download it, delete it. An administrator may try to delete any
- * file; anyone else only the files of their own deliveries (the hub refuses the rest, and the refusal is
- * said). The viewer is one state, so the two surfaces never stack two modals.
+ * use-entry-actions — what the entry detail can DO, shared by the sheet (a phone) and the pane (a wide
+ * screen): save a file, delete one, open a recording export. An administrator may try to delete any file;
+ * anyone else only the files of their own deliveries (the hub refuses the rest, and the refusal is said).
+ * The export viewer is one state, so the two surfaces never stack two modals. A file is opened, shared and
+ * paged through by the gallery (`ActivityGallery`), never here.
  */
 import { useState } from 'react'
-import { useAuthHeaders, useCapClient, useConfirm, useHubUrl, useMediaDownload, useNotice } from '@dominevo/viewer-kit'
+import {
+  useAuthHeaders,
+  useCapClient,
+  useConfirm,
+  useHubUrl,
+  useMediaDownload,
+  useNotice,
+} from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import { callNcAction } from './nc-api.js'
 import { errorText } from './nc-model.js'
@@ -15,13 +23,14 @@ import { useNcT } from './use-nc-t.js'
 const DeleteAnswerSchema = z.object({ deleted: z.boolean(), removedIds: z.array(z.string()) })
 const ExportLinkSchema = z.object({ url: z.string().min(1) })
 
-export type Viewing = { readonly kind: 'file'; readonly file: ActivityFile } | { readonly kind: 'export' }
+export type Viewing = { readonly kind: 'export' }
 
 export interface EntryActions {
   readonly viewing: Viewing | null
   readonly setViewing: (next: Viewing | null) => void
   readonly exportUrl: string | null
-  readonly canDelete: boolean
+  /** The files were read again, or one was removed: the timeline reads again. */
+  readonly refresh: () => void
   readonly openExport: () => Promise<void>
   readonly deliver: (url: string, fileName: string, mime: string) => Promise<void>
   readonly removeFile: (file: ActivityFile) => Promise<void>
@@ -30,7 +39,6 @@ export interface EntryActions {
 
 export function useEntryActions(
   item: ActivityItem,
-  isAdmin: boolean,
   onChanged: () => void,
   onDone: () => void,
 ): EntryActions {
@@ -45,9 +53,8 @@ export function useEntryActions(
   const [exportUrl, setExportUrl] = useState<string | null>(null)
   const exportRecord = item.export
 
-  const canDelete = (isAdmin || (item.type === 'delivery' && !item.fileOnly)) && viewing?.kind === 'file'
-
-  const finish = (): void => {
+  /** An export is gone with its card: close. A file leaves its entry open, now showing that file as removed. */
+  const finishExport = (): void => {
     setViewing(null)
     onChanged()
     onDone()
@@ -57,7 +64,7 @@ export function useEntryActions(
     viewing,
     setViewing,
     exportUrl,
-    canDelete,
+    refresh: onChanged,
     openExport: async () => {
       if (exportRecord === undefined) return
       try {
@@ -72,7 +79,12 @@ export function useEntryActions(
     },
     deliver: async (url, fileName, mime) => {
       const headers = authHeaders(url)
-      const done = await download({ url, fileName, mime, ...(headers === undefined ? {} : { headers }) })
+      const done = await download({
+        url,
+        fileName,
+        mime,
+        ...(headers === undefined ? {} : { headers }),
+      })
       if (!done) notice({ title: t('app.activity.downloadFailed') })
     },
     removeFile: async (file) => {
@@ -83,16 +95,20 @@ export function useEntryActions(
         destructive: true,
       })
       if (!ok) return
-      try {
-        const answer = await callNcAction(client, 'nc.deleteArtifact', { artifactId: file.id }, DeleteAnswerSchema)
-        if (!answer.deleted) {
-          notice({ title: t('app.activity.deleteRefused') })
-          return
-        }
-        finish()
-      } catch (err) {
-        notice({ title: t('app.activity.deleteFailed'), message: errorText(err) })
+      // A failure is thrown: the gallery says it could not delete and keeps the file in place.
+      const answer = await callNcAction(
+        client,
+        'nc.deleteArtifact',
+        { artifactId: file.id },
+        DeleteAnswerSchema,
+      )
+      if (!answer.deleted) {
+        notice({ title: t('app.activity.deleteRefused') })
+        return
       }
+      onChanged()
+      // A file nobody delivered is its own card: it goes with the file.
+      if (item.fileOnly) onDone()
     },
     removeExport: async () => {
       if (exportRecord === undefined) return
@@ -105,7 +121,7 @@ export function useEntryActions(
       if (!ok) return
       try {
         await client.mutate('recordingExport', 'deleteExport', { exportId: exportRecord.id })
-        finish()
+        finishExport()
       } catch (err) {
         notice({ title: t('app.activity.deleteFailed'), message: errorText(err) })
       }

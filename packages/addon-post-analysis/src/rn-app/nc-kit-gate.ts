@@ -1,5 +1,5 @@
 /**
- * nc-kit-gate — which host API 10 exports does this viewer carry? The bundle declares `hostApi` 13 (planning#1268), so an older viewer does not load it; "This phone" and
+ * nc-kit-gate — which host API 10 exports does this viewer carry? The bundle declares `hostApi` 19 (planning#1289: the media gallery), so an older viewer does not load it; "This phone" and
  * the launch parameters still appear only when the exports are really there. Detecting the exports (never a version number) is the pattern the host API documents for later additions.
  */
 
@@ -66,4 +66,17 @@ export const TEST_CALL_KIT_EXPORTS = ['useKitSendTestCall'] as const
 
 export function supportsTestCall(kit: Readonly<Record<string, unknown>>): boolean {
   return hasFunctions(kit, TEST_CALL_KIT_EXPORTS)
+}
+
+/**
+ * The notification's media gallery (host API 19). The app declares `hostApi` 19, so a viewer that loads it has
+ * the gallery; the check stays by presence, and a host without it draws a sentence instead of a local copy.
+ */
+export function supportsGallery(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasComponents(kit, ['MediaGallery'])
+}
+
+/** Sharing a picture by its URL (host API 16). */
+export function supportsShareMedia(kit: Readonly<Record<string, unknown>>): boolean {
+  return hasFunctions(kit, ['useKitShareMedia'])
 }

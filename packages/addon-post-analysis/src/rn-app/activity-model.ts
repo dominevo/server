@@ -63,7 +63,14 @@ export const NcActivityFilesAnswerSchema = z.object({
   hasMore: z.boolean(),
 })
 
-export const NcExportStateSchema = z.enum(['queued', 'rendering', 'ready', 'failed', 'expired', 'deleted'])
+export const NcExportStateSchema = z.enum([
+  'queued',
+  'rendering',
+  'ready',
+  'failed',
+  'expired',
+  'deleted',
+])
 export const NcActivityExportSchema = z.object({
   id: z.string().min(1),
   deviceId: z.number(),
@@ -78,7 +85,11 @@ export const NcActivityExportSchema = z.object({
 export type ActivityExport = z.infer<typeof NcActivityExportSchema>
 
 /** The kinds an artifact index keeps only as companions of another file. */
-export const ACTIVITY_POSTER_KINDS: readonly string[] = ['timelapse-preview', 'event-still', 'event-audio']
+export const ACTIVITY_POSTER_KINDS: readonly string[] = [
+  'timelapse-preview',
+  'event-still',
+  'event-audio',
+]
 /** Every kind `nc.listArtifacts` knows: a delivery's still and audio are posters, listed only when asked for. */
 export const ACTIVITY_FILE_KINDS: readonly string[] = [
   'timelapse',
@@ -89,6 +100,21 @@ export const ACTIVITY_FILE_KINDS: readonly string[] = [
 ]
 
 // ── Items ─────────────────────────────────────────────────────────────────────
+
+/** Whether an entry's files could be shown: `loading` not answered yet, `ready` answered (possibly with none), `unknown` the read failed or was never asked. */
+export type ActivityFilesLoad = 'loading' | 'ready' | 'unknown'
+
+/** A file the delivery attached that cannot be shown, with what the send recorded about it. */
+/** One attached file as the send recorded it. */
+export type ActivityAttachment = NonNullable<NcHistoryEntry['attachments']>[number]
+
+export interface ActivityMissingFile {
+  /** `undefined`: the row was written before the kinds were recorded. */
+  readonly kind: ActivityAttachment['kind'] | undefined
+  readonly cropOf?: ActivityAttachment['cropOf']
+  /** `not-stored`: the hub could not keep it when it sent. `gone`: it was kept and is not in the library now (removed or past retention). */
+  readonly reason: 'not-stored' | 'gone'
+}
 
 export type ActivityStatus = 'sent' | 'pending' | 'dead' | 'gone' | 'replaced'
 export type ActivityType = 'delivery' | 'export' | 'file'
@@ -129,6 +155,11 @@ export interface ActivityItem {
   readonly missingFileIds: readonly string[]
   /** The delivery names files and the files read has not answered: whether they exist is not known. */
   readonly filesUnknown: boolean
+  /** Every file the delivery attached that exists, in the delivery's order, posters included (the card's `files` hides a poster). */
+  readonly attached: readonly ActivityFile[]
+  readonly filesLoad: ActivityFilesLoad
+  /** What was attached and cannot be shown, never derived while the files read is unanswered. */
+  readonly missingFiles: readonly ActivityMissingFile[]
   readonly entry: NcHistoryEntry | undefined
   readonly export: ActivityExport | undefined
   /** A file nobody delivered: deleting it is the admin's, never inferred from a delivery of the person's. */
@@ -191,6 +222,44 @@ function sourceState<T>(reads: readonly ActivityRead<T>[]): {
   return { pending, errors, asked }
 }
 
+function filesLoadOf(
+  named: boolean,
+  reads: { readonly pending: boolean; readonly errors: readonly string[]; readonly asked: boolean },
+): ActivityFilesLoad {
+  if (!named) return 'ready'
+  if (reads.pending) return 'loading'
+  return reads.asked && reads.errors.length === 0 ? 'ready' : 'unknown'
+}
+
+/**
+ * What the delivery attached that the library cannot show. A file the hub never stored is known from the
+ * row alone; one that was stored and is not in the library is only called gone once the files read has
+ * answered (an unanswered read is not "it is gone").
+ */
+function missingFilesOf(
+  e: NcHistoryEntry,
+  files: ReadonlyMap<string, ActivityFile>,
+  filesKnown: boolean,
+): readonly ActivityMissingFile[] {
+  const out: ActivityMissingFile[] = []
+  const recorded = new Set<string>()
+  for (const a of e.attachments ?? []) {
+    const cropOf = a.cropOf === undefined ? {} : { cropOf: a.cropOf }
+    if (a.artifactId === undefined) {
+      out.push({ kind: a.kind, ...cropOf, reason: 'not-stored' })
+      continue
+    }
+    recorded.add(a.artifactId)
+    if (filesKnown && !files.has(a.artifactId))
+      out.push({ kind: a.kind, ...cropOf, reason: 'gone' })
+  }
+  for (const id of new Set(e.artifactIds ?? [])) {
+    if (filesKnown && !recorded.has(id) && !files.has(id))
+      out.push({ kind: undefined, reason: 'gone' })
+  }
+  return out
+}
+
 function byNewest(a: ActivityItem, b: ActivityItem): number {
   if (a.atMs !== b.atMs) return b.atMs - a.atMs
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
@@ -198,7 +267,9 @@ function byNewest(a: ActivityItem, b: ActivityItem): number {
 
 /** The files a card draws: a poster that belongs to another file of the same card is shown through that file. */
 export function cardFiles(files: readonly ActivityFile[]): readonly ActivityFile[] {
-  const posters = new Set(files.flatMap((f) => (f.posterArtifactId === undefined ? [] : [f.posterArtifactId])))
+  const posters = new Set(
+    files.flatMap((f) => (f.posterArtifactId === undefined ? [] : [f.posterArtifactId])),
+  )
   return files.filter((f) => !posters.has(f.id))
 }
 
@@ -207,7 +278,10 @@ export function cardFiles(files: readonly ActivityFile[]): readonly ActivityFile
  * merged. Files resolve by the delivery's `artifactIds`, across every loaded day (a file is captured when
  * its event happened, a delivery fires when it was sent: they can sit in neighbouring days).
  */
-export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 'everyone'): ActivityView {
+export function joinActivity(
+  reads: ActivityReads,
+  scope: 'mine' | 'everyone' = 'everyone',
+): ActivityView {
   const histories = sourceState(reads.history)
   const fileReads = sourceState(reads.files)
   const exportReads = sourceState([reads.exports])
@@ -255,6 +329,9 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
       files: cardFiles(own),
       missingFileIds: filesKnown ? missing : [],
       filesUnknown: !filesKnown && ids.length > 0,
+      attached: own,
+      filesLoad: filesLoadOf(ids.length > 0, fileReads),
+      missingFiles: missingFilesOf(e, files, filesKnown),
       entry: e,
       export: undefined,
       fileOnly: false,
@@ -262,7 +339,8 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
   }
 
   const posterOfAnother = new Set<string>()
-  for (const f of files.values()) if (f.posterArtifactId !== undefined) posterOfAnother.add(f.posterArtifactId)
+  for (const f of files.values())
+    if (f.posterArtifactId !== undefined) posterOfAnother.add(f.posterArtifactId)
   // A file nobody delivered is a card only where it is certain to be nobody's: the files list is not scoped
   // to the caller, so "Mine" shows only the files of the caller's own deliveries, and while the deliveries
   // are not all known a delivery's own files would show up twice.
@@ -287,6 +365,9 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
       files: [f],
       missingFileIds: [],
       filesUnknown: false,
+      attached: [f],
+      filesLoad: 'ready',
+      missingFiles: [],
       entry: undefined,
       export: undefined,
       fileOnly: true,
@@ -311,6 +392,9 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
       files: [],
       missingFileIds: [],
       filesUnknown: false,
+      attached: [],
+      filesLoad: 'ready',
+      missingFiles: [],
       entry: undefined,
       export: x,
       fileOnly: false,
@@ -404,7 +488,12 @@ export async function readHistoryDay(
     let resume: number | undefined
     let cut = false
     for (let page = 0; page < ACTIVITY_MAX_PAGES; page++) {
-      const cursor = held === undefined ? undefined : resume !== undefined ? { until: resume } : nextHistoryCursor(held)
+      const cursor =
+        held === undefined
+          ? undefined
+          : resume !== undefined
+            ? { until: resume }
+            : nextHistoryCursor(held)
       const answer = parse(
         await call({
           limit: HISTORY_PAGE_SIZE,
@@ -501,7 +590,12 @@ export const NO_ACTIVITY_FILTERS: ActivityFilterState = {
 export function activityFiltersActive(f: ActivityFilterState): boolean {
   return (
     f.search.trim() !== '' ||
-    f.kinds.length + f.ruleIds.length + f.targetIds.length + f.deviceIds.length + f.statuses.length > 0
+    f.kinds.length +
+      f.ruleIds.length +
+      f.targetIds.length +
+      f.deviceIds.length +
+      f.statuses.length >
+      0
   )
 }
 
@@ -528,7 +622,14 @@ export function applyActivityFilters(
     if (!within(f.deviceIds, String(i.deviceId))) return false
     if (!within(f.statuses, i.status)) return false
     if (query === '') return true
-    const hay = [i.title, i.body, i.ruleName, i.error, ...i.files.map((x) => x.title), ...extraText(i)]
+    const hay = [
+      i.title,
+      i.body,
+      i.ruleName,
+      i.error,
+      ...i.files.map((x) => x.title),
+      ...extraText(i),
+    ]
       .filter((x): x is string => x !== undefined && x !== null)
       .join('\n')
     return fold(hay).includes(query)
@@ -590,6 +691,7 @@ const MIME_EXTENSION: Readonly<Record<string, string>> = {
 
 /** The cache and share name of a file: its id and the extension its mime says. */
 export function fileNameOf(file: ActivityFile): string {
-  const ext = MIME_EXTENSION[file.mime] ?? file.mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') ?? 'bin'
+  const ext =
+    MIME_EXTENSION[file.mime] ?? file.mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') ?? 'bin'
   return `${file.id}.${ext === '' ? 'bin' : ext}`
 }

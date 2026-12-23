@@ -16,6 +16,7 @@ export function SheetFrame({
   testID,
   onBack,
   footer,
+  headerActions,
   children,
 }: {
   readonly title: string
@@ -26,6 +27,8 @@ export function SheetFrame({
   readonly onBack?: () => void
   /** Pinned under the scrolling body, so a Save bar is always reachable. */
   readonly footer?: React.ReactNode
+  /** Buttons before back / close (the entry's menu). */
+  readonly headerActions?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
   const { colors } = useKitTheme()
@@ -38,6 +41,7 @@ export function SheetFrame({
       onClose={onClose}
       headerRight={
         <View style={styles.headerButtons}>
+          {headerActions}
           {onBack === undefined ? null : (
             <Pressable
               onPress={onBack}

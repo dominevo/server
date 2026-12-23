@@ -19,7 +19,7 @@ describe('the Notifications app declaration', () => {
 
   it('declares host API 4, so an older viewer shows "update the app"', () => {
     const [app] = buildNotificationsApps('1.0.0+abc')
-    expect(app?.entry.kind === 'rn-plugin' ? app.entry.hostApi : null).toBe(13)
+    expect(app?.entry.kind === 'rn-plugin' ? app.entry.hostApi : null).toBe(19)
   })
 })
 
