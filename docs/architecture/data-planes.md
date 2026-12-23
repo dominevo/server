@@ -1270,9 +1270,10 @@ emits `node-decode-failed` once per episode. The exclusion lives in
 is never excluded (cameras stay, the event says so). There is no software fallback.
 
 The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):
-an orchestrator restart keeps the step and sends no second notice; a runner-ready
-keeps the step and clears only the excluded-until time; a new journal epoch (the
-runner restarted) or a first frame ends it. `pipelineOrchestrator.getNodePlacementHealth`
+an orchestrator restart keeps the step and sends no second notice; a runner-ready,
+an agent coming back or a new journal epoch (read from its start) re-admits the node and
+keeps the step; only a first frame or the node's removal ends the episode. A census waits
+while the stored episodes cannot be read. `pipelineOrchestrator.getNodePlacementHealth`
 lists every node with an open issue (`decode-failed`, `no-eligible-device`):
 `[]` is all healthy, `null` is a failed read. The admin home and Nodes page show
 it as a badge on the node.

@@ -30,10 +30,15 @@ one notification.
 The OPEN episode of a node's decode exclusion is stored in orchestrator-owned
 settings (`placementEpisodes`, keyed by node id): reason, since, backoff step,
 until, the cameras moved, and the journal epoch and sequence it had reached. A
-restart restores it, keeps the step and sends no second notification. It is
-removed when the node's runner restarts (a different journal epoch) or when a
-first frame decodes. A runner-ready or a reconnect clears only the excluded-until
-time and keeps the step.
+restart restores it, keeps the step and sends no second notification. Only a
+first frame that decodes, or the removal of the node, closes it. A runner-ready,
+an agent that comes back, or a new journal epoch (the runner restarted) re-admits
+the node and KEEPS its step; the position is kept too, and a new epoch's journal
+is folded from its start, so a first frame written before the next census is not
+lost. While the stored episodes could not be read, a census waits (the restore is
+retried at the next one) instead of being folded into an empty ledger. A failed
+read or write is logged, a removal whose write failed is retried and not reported
+done, and each stored entry is parsed alone: a malformed one costs only itself.
 
 One read, `pipelineOrchestrator.getNodePlacementHealth`, lists per node every
 open issue: `decode-failed` (the episode above) and `no-eligible-device` (the
@@ -56,5 +61,6 @@ and the detail on click; the viewer shows nothing.
 ## Enforcement
 
 Specs: `node-placement-health.spec.ts` (persistence shape, restart, first-frame
-and epoch removal, null on a failed read), `node-decode-exclusion.spec.ts` (the
-step survives runner-ready), `node-placement-badge.spec.tsx` (unknown is not healthy).
+and re-admit on a new epoch, null on a failed read, a bad entry), `node-decode-exclusion.spec.ts` (the
+step survives runner-ready and a first frame before the next census closes it; a census
+waits for a failed restore), `node-placement-badge.spec.tsx` (unknown is not healthy).
