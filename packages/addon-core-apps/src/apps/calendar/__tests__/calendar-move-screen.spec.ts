@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+/**
+ * Changing the calendar of an event from the edit form (planning#1501), over the fake host: the Change row exists only
+ * for a session that may delete in the event's calendar and only when a destination exists; a repeating event moves
+ * alone and says so; the hub's answers are shown case by case.
+ */
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { createElement } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
+import { CalendarScreen } from '../CalendarScreen.js'
+import { host, resetHost, setHost } from './host-stubs/fake-host.js'
+
+vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
+vi.mock(
+  'react-native-safe-area-context',
+  async () => (await import('./host-stubs/fake-host.js')).safeArea,
+)
+vi.mock(
+  '@react-navigation/native',
+  async () => (await import('./host-stubs/fake-host.js')).navigation,
+)
+vi.mock('@dominevo/viewer-kit', async () => (await import('./host-stubs/fake-host.js')).kit)
+
+const NOW = new Date()
+const at = (hour: number): number =>
+  new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate(), hour).getTime()
+
+const calendar = (id: string, name: string, over: Record<string, unknown> = {}): object => ({
+  id,
+  name,
+  source: 'addon',
+  enabled: true,
+  writes: ['create', 'update', 'delete'],
+  color: '#336699',
+  defaultColor: '#336699',
+  visible: true,
+  instanceId: 'acct-a',
+  ...over,
+})
+const FAMILY = calendar('hub:family', 'Family')
+const WORK = calendar('hub:work', 'Work')
+const dentist = {
+  id: 'e1',
+  calendarId: 'hub:family',
+  title: 'Dentist',
+  startMs: at(10),
+  endMs: at(11),
+}
+const weekly = { ...dentist, seriesId: 's1' }
+
+function useHub(
+  options: {
+    readonly calendars?: readonly object[]
+    readonly event?: object
+    readonly extra?: Record<string, unknown>
+  } = {},
+): void {
+  host.hub = {
+    'calendarsRead.listCalendars': options.calendars ?? [FAMILY, WORK],
+    'calendarsRead.listEvents': [options.event ?? dentist],
+    ...options.extra,
+  }
+}
+
+type View = ReturnType<typeof render>
+const mount = (): View =>
+  render(createElement(CalendarPrefsProvider, null, createElement(CalendarScreen)))
+const later = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const noForm = (view: View): boolean => view.queryByTestId('calendar-form-title') === null
+
+async function openEdit(view: View): Promise<void> {
+  fireEvent.click(await view.findByLabelText(/^Dentist,/))
+  await view.findByTestId('calendar-form-save')
+}
+async function pickWork(view: View): Promise<void> {
+  fireEvent.click(view.getByTestId('calendar-form-calendar'))
+  fireEvent.click(await view.findByText('Work'))
+}
+const save = (view: View): void => void fireEvent.click(view.getByTestId('calendar-form-save'))
+const errorText = (view: View): Promise<string> =>
+  waitFor(() => view.getByTestId('calendar-form-error')).then((el) => el.textContent ?? '')
+
+const moveCalls: unknown[] = []
+/** A move handler that records each input and answers the given results in order, the last one for any further call. */
+function recording(...answers: unknown[]): (input: unknown) => unknown {
+  let n = 0
+  return (input) => {
+    moveCalls.push(input)
+    return answers[Math.min(n++, answers.length - 1)]
+  }
+}
+
+beforeEach(() => {
+  resetHost()
+  moveCalls.length = 0
+})
+afterEach(cleanup)
+
+describe('the Change row', () => {
+  it('shows the current calendar with Change when a destination exists and the session may delete', async () => {
+    useHub()
+    const view = mount()
+    await openEdit(view)
+    expect(view.getByTestId('calendar-form-calendar').textContent).toContain('Family')
+    expect(view.getByTestId('calendar-form-calendar').textContent).toContain('Change')
+  })
+  it('is hidden for a calendar that lists no delete', async () => {
+    useHub({
+      calendars: [calendar('hub:family', 'Family', { writes: ['create', 'update'] }), WORK],
+    })
+    const view = mount()
+    await openEdit(view)
+    expect(view.getByTestId('calendar-form-calendar').textContent).not.toContain('Change')
+  })
+  it('is hidden for a session without the edit feature', async () => {
+    useHub()
+    setHost({ feature: 'denied' })
+    const view = mount()
+    fireEvent.click(await view.findByLabelText(/^Dentist,/))
+    expect(view.queryByTestId('calendar-form-calendar')).toBeNull()
+  })
+  it('is hidden when there is no destination', async () => {
+    useHub({ calendars: [FAMILY] })
+    const view = mount()
+    await openEdit(view)
+    expect(view.getByTestId('calendar-form-calendar').textContent).not.toContain('Change')
+  })
+  it('a repeating event is offered only calendars of its own account', async () => {
+    useHub({
+      event: weekly,
+      calendars: [FAMILY, WORK, calendar('hub:other', 'Other', { instanceId: 'acct-b' })],
+    })
+    const view = mount()
+    await openEdit(view)
+    fireEvent.click(view.getByTestId('calendar-form-calendar'))
+    expect(await view.findByText('Work')).toBeTruthy()
+    expect(view.queryByText('Other')).toBeNull()
+  })
+})
+
+describe('Save with another calendar', () => {
+  it('moves and closes the form', async () => {
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording({ ok: true }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(moveCalls).toEqual([
+      { calendarId: 'hub:family', eventId: 'e1', targetCalendarId: 'hub:work' },
+    ])
+  })
+
+  it('reloads the events after the move', async () => {
+    let reads = 0
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording({ ok: true }),
+        'calendarsRead.listEvents': () => ((reads += 1), [dentist]),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    const before = reads
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
+  })
+
+  it('a refusal that names losses is asked once, then sent again with exactly those accepted', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording(
+          { ok: false, reason: 'would-lose', losses: ['guests', 'reminders'] },
+          { ok: true },
+        ),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(host.askedMessages).toEqual(['The new calendar cannot keep: the guests, the reminders.'])
+    expect(moveCalls[1]).toMatchObject({ accept: ['guests', 'reminders'] })
+  })
+
+  it('a loss the app does not know is named generically, asked, and sent back', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording(
+          { ok: false, reason: 'would-lose', losses: ['hologram'] },
+          { ok: true },
+        ),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(host.askedMessages).toEqual([
+      'The new calendar cannot keep: something else this event has.',
+    ])
+    expect(moveCalls[1]).toMatchObject({ accept: ['hologram'] })
+  })
+
+  it('declining the question leaves the form open and sends nothing more', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording({
+          ok: false,
+          reason: 'would-lose',
+          losses: ['guests'],
+        }),
+      },
+    })
+    setHost({ confirmAnswer: false })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(host.asked.length).toBe(1))
+    await later(40)
+    expect(moveCalls.length).toBe(1)
+    expect(noForm(view)).toBe(false)
+  })
+
+  it('an unknown outcome says the event may have moved, asks to reload, and does not retry', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording({
+          ok: false,
+          reason: 'source-unavailable',
+          outcomeUnknown: true,
+        }),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    expect(await errorText(view)).toBe(
+      'The event may have moved. Reload the calendar before trying again.',
+    )
+    await later(40)
+    expect(moveCalls.length).toBe(1)
+  })
+
+  it('a copy left in the source closes the form with a notice', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording({
+          ok: true,
+          leftInSource: { reason: 'source-failed' },
+        }),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await waitFor(() => expect(host.notices.length).toBe(1))
+    expect(host.notices[0]?.message).toContain('may still be in the old one')
+  })
+
+  it('changes that were not saved after the move close the form with a notice', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording({
+          ok: true,
+          changesNotSaved: { reason: 'source-failed' },
+        }),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    fireEvent.change(view.getByTestId('calendar-form-title'), { target: { value: 'Dentist 2' } })
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await waitFor(() => expect(host.notices.length).toBe(1))
+    expect(host.notices[0]?.message).toContain('other changes were not saved')
+    expect(moveCalls[0]).toMatchObject({ event: { title: 'Dentist 2' } })
+  })
+
+  it.each([
+    ['not-organizer', 'Only the organiser of this event can move it.'],
+    [
+      'series-not-movable',
+      'This repeating event cannot move to that calendar. Pick one of the same account.',
+    ],
+    ['recurring', 'This event repeats: it can only move as a whole series.'],
+    ['not-found', 'The event no longer exists.'],
+    ['brand-new-reason', 'The event could not be moved.'],
+  ])('a %s refusal has its own sentence and keeps the form open', async (reason, text) => {
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording({ ok: false, reason }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    expect(await errorText(view)).toBe(text)
+    expect(noForm(view)).toBe(false)
+  })
+})
+
+describe('a repeating event', () => {
+  it('moves alone: scope series, no event', async () => {
+    useHub({ event: weekly, extra: { 'calendarsEdit.moveEvent': recording({ ok: true }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(moveCalls).toEqual([
+      { calendarId: 'hub:family', eventId: 'e1', targetCalendarId: 'hub:work', scope: 'series' },
+    ])
+  })
+
+  it('says it cannot move and change at once, and Save is off, instead of failing late', async () => {
+    useHub({ event: weekly, extra: { 'calendarsEdit.moveEvent': recording({ ok: true }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    fireEvent.change(view.getByTestId('calendar-form-title'), { target: { value: 'Dentist 2' } })
+    expect(view.getByTestId('calendar-form-series-note').textContent).toContain(
+      'cannot move and change at the same time',
+    )
+    expect(view.getByTestId('calendar-form-save').closest('[aria-disabled="true"]')).not.toBeNull()
+    save(view)
+    await later(30)
+    expect(moveCalls.length).toBe(0)
+  })
+})

@@ -15,6 +15,7 @@ import { CalendarNavBar } from './CalendarNavBar.js'
 import { CalendarsList } from './CalendarsList.js'
 import { DayEventsSheet } from './DayEventsSheet.js'
 import { EventDetailSheet, type ReadOnlyReason } from './EventDetailSheet.js'
+import { isSeries, moveTargets as moveTargetsOf } from './calendar-move-model.js'
 import { EventFormSheet } from './EventFormSheet.js'
 import { blockedNotice } from './calendar-blocked.js'
 import { answerOf, combineAnswers, type AnswerState } from './calendar-answers.js'
@@ -107,6 +108,14 @@ export function CalendarScreen(): React.JSX.Element {
   const subjectCalendar = subject === null ? undefined : calendars.find((calendar) => calendar.id === subject.calendarId)
   const mayUpdate = settled && edit.granted && canWrite(subjectCalendar, 'update')
   const mayDelete = settled && edit.granted && canWrite(subjectCalendar, 'delete')
+  // The move removes the event from its calendar, so it needs the same right Delete does.
+  const moveTargets = useMemo(
+    () =>
+      sheet.kind === 'form' && sheet.editing !== null && mayDelete
+        ? moveTargetsOf(calendars, subjectCalendar, sheet.editing)
+        : [],
+    [sheet, mayDelete, calendars, subjectCalendar],
+  )
   const readOnlyReason = readOnlyReasonOf(answers, edit.granted, subjectCalendar, mayUpdate)
 
   const actions: readonly KitHeaderAction[] = [
@@ -189,6 +198,8 @@ export function CalendarScreen(): React.JSX.Element {
         initial={sheet.kind === 'form' ? sheet.initial : newEventState(selectedMs, nowMs, null)}
         editing={sheet.kind === 'form' && sheet.editing !== null}
         calendars={calendars}
+        moveTargets={moveTargets}
+        series={sheet.kind === 'form' && sheet.editing !== null && isSeries(sheet.editing)}
         locale={locale}
         saving={writers.saving}
         deleting={writers.deleting}

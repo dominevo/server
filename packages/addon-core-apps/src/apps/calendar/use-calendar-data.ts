@@ -10,7 +10,7 @@ import { useCallback, useMemo } from 'react'
 import { answerOf, type AnswerState } from './calendar-answers.js'
 import { isHidden, type CalendarPrefs } from './calendar-prefs.js'
 import { useKitFeature } from './kit-parts.js'
-import type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarWriteResult } from './calendar-types.js'
+import type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarMoveEventInput, CalendarMoveResult, CalendarWriteResult } from './calendar-types.js'
 
 const CALENDARS_STALE_MS = 30_000
 const EVENTS_STALE_MS = 15_000
@@ -92,15 +92,18 @@ export interface EventWriters {
   readonly create: (input: CreateInput) => Promise<CalendarWriteResult>
   readonly update: (input: UpdateInput) => Promise<CalendarWriteResult>
   readonly remove: (input: RemoveInput) => Promise<CalendarWriteResult>
+  /** A refusal is the answer; a transport failure throws. */
+  readonly move: (input: CalendarMoveEventInput) => Promise<CalendarMoveResult>
   readonly saving: boolean
   readonly deleting: boolean
 }
 
-/** The three writes. A typed refusal comes back as the answer; a transport failure throws. The events window is read again after an accepted write. */
+/** The four writes (create, update, remove, move). A typed refusal comes back as the answer; a transport failure throws. The events window is read again after an accepted write. */
 export function useEventWriters(refreshEvents: () => void): EventWriters {
   const create = useCapMutation<CreateInput, CalendarWriteResult>('calendarsEdit', 'createEvent')
   const update = useCapMutation<UpdateInput, CalendarWriteResult>('calendarsEdit', 'updateEvent')
   const remove = useCapMutation<RemoveInput, CalendarWriteResult>('calendarsEdit', 'deleteEvent')
+  const moveEvent = useCapMutation<CalendarMoveEventInput, CalendarMoveResult>('calendarsEdit', 'moveEvent')
   const refreshed = useCallback(
     (result: CalendarWriteResult): CalendarWriteResult => {
       if (result.ok) refreshEvents()
@@ -108,14 +111,24 @@ export function useEventWriters(refreshEvents: () => void): EventWriters {
     },
     [refreshEvents],
   )
+  // A move whose outcome is unknown may have happened: the ranges are read again so the screen shows what is true.
+  const movedRefresh = useCallback(
+    (result: CalendarMoveResult): CalendarMoveResult => {
+      if (result.ok || result.outcomeUnknown === true) refreshEvents()
+      return result
+    },
+    [refreshEvents],
+  )
   const { mutateAsync: createAsync } = create
+  const { mutateAsync: moveAsync } = moveEvent
   const { mutateAsync: updateAsync } = update
   const { mutateAsync: removeAsync } = remove
   return {
     create: useCallback((input) => createAsync(input).then(refreshed), [createAsync, refreshed]),
     update: useCallback((input) => updateAsync(input).then(refreshed), [updateAsync, refreshed]),
     remove: useCallback((input) => removeAsync(input).then(refreshed), [removeAsync, refreshed]),
-    saving: create.isPending || update.isPending,
+    move: useCallback((input) => moveAsync(input).then(movedRefresh), [moveAsync, movedRefresh]),
+    saving: create.isPending || update.isPending || moveEvent.isPending,
     deleting: remove.isPending,
   }
 }

@@ -3,9 +3,19 @@
  * (`calendars-read`, `calendars-edit`) so a field the hub renames fails to compile here. Types only: nothing of
  * `@dominevo/types` reaches the bundle.
  */
-import type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarWriteRefusalReason, CalendarWriteResult } from '@dominevo/types'
+import type {
+  CalendarEntry,
+  CalendarEvent,
+  CalendarEventDraft,
+  CalendarMoveEventInput,
+  CalendarMoveLoss,
+  CalendarMoveRefusalReason,
+  CalendarMoveResult,
+  CalendarWriteRefusalReason,
+  CalendarWriteResult,
+} from '@dominevo/types'
 
-export type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarWriteResult }
+export type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarMoveEventInput, CalendarMoveLoss, CalendarMoveRefusalReason, CalendarMoveResult, CalendarWriteResult }
 /** Why a write was refused. */
 export type CalendarWriteRefusal = CalendarWriteRefusalReason
 

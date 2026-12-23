@@ -24,6 +24,10 @@ export interface FakeHost {
   wide: boolean
   confirmAnswer: boolean | Promise<boolean>
   asked: string[]
+  /** The message of every confirm that was asked, in order. */
+  askedMessages: string[]
+  /** Every notice shown: title and message. */
+  notices: { readonly title: string; readonly message: string | null }[]
   navigated: string[]
   stored: Map<string, string>
   warnings: string[]
@@ -32,11 +36,11 @@ export interface FakeHost {
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], navigated: [], stored: new Map(), warnings: [] }
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [] }
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], navigated: [], stored: new Map(), warnings: [] })
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [] })
   platform.OS = 'ios'
   bump()
 }
@@ -248,9 +252,13 @@ export const kit = {
     return host.wide
   },
   useHostBack: noop,
-  useConfirm: () => async (options: { readonly title: string }): Promise<boolean> => {
+  useConfirm: () => async (options: { readonly title: string; readonly message?: string }): Promise<boolean> => {
     host.asked.push(options.title)
+    host.askedMessages.push(options.message ?? '')
     return host.confirmAnswer
+  },
+  useNotice: () => (options: { readonly title: string; readonly message?: string }): void => {
+    host.notices.push({ title: options.title, message: options.message ?? null })
   },
   remainingDismissMs: (closedAtMs: number | null, nowMs: number): number => (closedAtMs === null ? 0 : Math.max(0, DISMISS_MS - (nowMs - closedAtMs))),
   waitMs: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),

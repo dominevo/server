@@ -2,7 +2,12 @@
  * calendar-messages — which sentence a refused write gets. Literal keys, so the i18n guard sees each one.
  */
 import type { CalendarPaletteSlot } from './calendar-palette.js'
-import type { CalendarEntry, CalendarWriteRefusal } from './calendar-types.js'
+import type {
+  CalendarEntry,
+  CalendarMoveLoss,
+  CalendarMoveRefusalReason,
+  CalendarWriteRefusal,
+} from './calendar-types.js'
 
 export const REFUSAL_KEYS: Readonly<Record<CalendarWriteRefusal, string>> = {
   'read-only': 'v2.calendarApp.refusal.read-only',
@@ -30,4 +35,40 @@ export const SOURCE_KEYS: Readonly<Record<CalendarEntry['source'], string>> = {
   ha: 'v2.calendarApp.source.ha',
   addon: 'v2.calendarApp.source.addon',
   imported: 'v2.calendarApp.source.imported',
+}
+
+/** What a copy into another calendar does not keep. */
+export const LOSS_KEYS: Readonly<Record<CalendarMoveLoss, string>> = {
+  guests: 'v2.calendarApp.move.loss.guests',
+  reminders: 'v2.calendarApp.move.loss.reminders',
+  attachments: 'v2.calendarApp.move.loss.attachments',
+  'video-link': 'v2.calendarApp.move.loss.video-link',
+  private: 'v2.calendarApp.move.loss.private',
+  free: 'v2.calendarApp.move.loss.free',
+  colour: 'v2.calendarApp.move.loss.colour',
+}
+const LOSS_UNKNOWN_KEY = 'v2.calendarApp.move.loss.unknown'
+const LOSS_KEY_BY_NAME: ReadonlyMap<string, string> = new Map(Object.entries(LOSS_KEYS))
+
+/** The sentence part for a loss; a value this app does not know is still named, generically. */
+export function lossKey(loss: string): string {
+  return LOSS_KEY_BY_NAME.get(loss) ?? LOSS_UNKNOWN_KEY
+}
+
+/** Why a move was refused. Every reason has its own text; a reason this app does not know gets the plain one. */
+export const MOVE_REFUSAL_KEYS: Readonly<Record<CalendarMoveRefusalReason, string>> = {
+  ...REFUSAL_KEYS,
+  recurring: 'v2.calendarApp.move.refusal.recurring',
+  'series-not-movable': 'v2.calendarApp.move.refusal.series-not-movable',
+  'not-organizer': 'v2.calendarApp.move.refusal.not-organizer',
+  'would-lose': 'v2.calendarApp.move.refusal.would-lose',
+}
+const MOVE_REFUSAL_UNKNOWN_KEY = 'v2.calendarApp.move.refusal.unknown'
+
+const MOVE_REFUSAL_KEY_BY_NAME: ReadonlyMap<string, string> = new Map(
+  Object.entries(MOVE_REFUSAL_KEYS),
+)
+
+export function moveRefusalKey(reason: string): string {
+  return MOVE_REFUSAL_KEY_BY_NAME.get(reason) ?? MOVE_REFUSAL_UNKNOWN_KEY
 }

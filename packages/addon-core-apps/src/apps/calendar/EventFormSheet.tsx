@@ -1,6 +1,6 @@
 /**
  * EventFormSheet — create or change an event: title, all-day, start and end, calendar, place and notes. Save is disabled
- * until `problemsOf` is empty; a refusal from the hub is printed under the form and the sheet stays open. Reminders,
+ * until `problemsOf` is empty (and, on a repeating event, until a move is not combined with other edits); a refusal from the hub is printed under the form and the sheet stays open. Reminders,
  * repeat and links are not here: the hub's event has no such fields yet (`calendar-types.ts`).
  */
 import React, { useEffect, useMemo, useState } from 'react'
@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { ActionSheet, Button, Row, TextField } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
-import { SPACING, TYPOGRAPHY } from './tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
+import { seriesMoveWithEdits } from './calendar-move-model.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
 import { isFormDirty, problemsOf, withAllDay, withEnd, withStart, writableCalendars, type EventFormState, type FormProblem } from './calendar-form-model.js'
 import { SOURCE_KEYS } from './calendar-messages.js'
@@ -20,9 +21,13 @@ export interface EventFormSheetProps {
   readonly visible: boolean
   /** The state to start from: `newEventState` or `stateFromEvent`. Read when the sheet opens. */
   readonly initial: EventFormState
-  /** True when changing an existing event: its calendar cannot be moved. */
+  /** True when changing an existing event. */
   readonly editing: boolean
   readonly calendars: readonly CalendarEntry[]
+  /** Editing only: the calendars the event can move to (`moveTargets`); empty hides the change, as does a session that may not delete. */
+  readonly moveTargets?: readonly CalendarEntry[]
+  /** The event repeats: it moves as a whole, and not together with other edits. */
+  readonly series?: boolean
   readonly locale: string
   readonly saving: boolean
   /** A delete is in flight: Save is off meanwhile, as Delete is while a save is. */
@@ -39,11 +44,13 @@ export interface EventFormSheetProps {
 
 type Picking = 'start' | 'end' | 'calendar' | null
 
+const NO_CALENDARS: readonly CalendarEntry[] = []
+
 export function EventFormSheet(props: EventFormSheetProps): React.JSX.Element {
   return props.visible ? <OpenEventForm {...props} /> : <></>
 }
 
-function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
+function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, series = false, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -59,6 +66,9 @@ function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, 
   const chosen = calendars.find((calendar) => calendar.id === state.calendarId)
   const when = (ms: number): string => (state.allDay ? shortDayTitle(ms, locale) : `${shortDayTitle(ms, locale)}  ${clockLabel(ms, locale)}`)
   const hint = problemHint(problems, t)
+  const canChange = editing && moveTargets.length > 0
+  const seriesConflict = seriesMoveWithEdits(series, initial, state)
+  const choices = editing ? [...calendars.filter((calendar) => calendar.id === initial.calendarId), ...moveTargets] : writable
   return (
     <SheetModal
       visible
@@ -75,15 +85,22 @@ function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, 
           <Row label={t('v2.calendarApp.form.starts')} value={when(state.startMs)} onPress={() => setPicking('start')} testID="calendar-form-starts" />
           <Row label={t('v2.calendarApp.form.ends')} value={when(state.endMs)} onPress={() => setPicking('end')} testID="calendar-form-ends" last />
         </View>
+        {canChange ? <Text style={[styles.label, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.form.calendar')}</Text> : null}
         <View>
           <Row
-            label={t('v2.calendarApp.form.calendar')}
-            value={chosen?.name ?? t('v2.calendarApp.form.chooseCalendar')}
-            onPress={editing ? undefined : () => setPicking('calendar')}
+            label={canChange ? (chosen?.name ?? '') : t('v2.calendarApp.form.calendar')}
+            value={canChange ? t('v2.calendarApp.form.change') : (chosen?.name ?? t('v2.calendarApp.form.chooseCalendar'))}
+            leading={canChange && chosen !== undefined ? <View style={[styles.dot, { backgroundColor: chosen.color }]} /> : undefined}
+            onPress={editing && !canChange ? undefined : () => setPicking('calendar')}
             testID="calendar-form-calendar"
             last
           />
         </View>
+        {canChange && series ? (
+          <Text style={[styles.note, { color: seriesConflict ? colors.danger : colors.foregroundMuted }]} testID="calendar-form-series-note">
+            {t(seriesConflict ? 'v2.calendarApp.move.seriesEdits' : 'v2.calendarApp.move.seriesNote')}
+          </Text>
+        ) : null}
         {!editing && writable.length === 0 ? <Text style={[styles.note, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.form.noWritable')}</Text> : null}
         <TextField label={t('v2.calendarApp.form.location')} placeholder={t('v2.calendarApp.form.location')} value={state.location} onChangeText={(location) => setState({ ...state, location })} />
         <TextField label={t('v2.calendarApp.form.notes')} placeholder={t('v2.calendarApp.form.notes')} value={state.notes} onChangeText={(notes) => setState({ ...state, notes })} />
@@ -97,7 +114,7 @@ function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, 
       </ScrollView>
       <View style={styles.actions}>
         <Button label={t('v2.common.cancel')} kind="secondary" grow onPress={onClose} />
-        <Button label={t('common.save')} grow disabled={problems.length > 0 || deleting} busy={saving} onPress={() => onSave(state)} testID="calendar-form-save" />
+        <Button label={t('common.save')} grow disabled={problems.length > 0 || deleting || seriesConflict} busy={saving} onPress={() => onSave(state)} testID="calendar-form-save" />
       </View>
       <DateTimeSheet
         visible={picking === 'start'}
@@ -125,8 +142,8 @@ function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, 
       />
       <ActionSheet
         visible={picking === 'calendar'}
-        title={t('v2.calendarApp.form.calendar')}
-        actions={writable.map((calendar) => ({
+        title={t(editing ? 'v2.calendarApp.move.pickTitle' : 'v2.calendarApp.form.calendar')}
+        actions={choices.map((calendar) => ({
           id: calendar.id,
           label: calendar.name,
           description: t(SOURCE_KEYS[calendar.source]),
@@ -148,6 +165,8 @@ function problemHint(problems: readonly FormProblem[], t: (key: string) => strin
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, gap: SPACING.lg },
   body: { gap: SPACING.lg },
+  label: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.bold, textTransform: 'uppercase' },
+  dot: { width: SPACING.lg, height: SPACING.lg, borderRadius: RADIUS.pill },
   note: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.regular },
   actions: { flexDirection: 'row', gap: SPACING.lg },
 })

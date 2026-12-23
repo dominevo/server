@@ -44,6 +44,8 @@ export interface SheetRequests {
   /** The open sheet's identity, to be checked when a write answers. */
   readonly instance: () => number
   readonly isCurrent: (instance: number) => boolean
+  /** Resolves once the dismissal of the last close is over: a notice shown before that lands on the closing modal (native). */
+  readonly afterDismiss: () => Promise<void>
   /** Wraps a save or delete so a request waits until it settles. */
   readonly track: <T>(write: Promise<T>) => Promise<T>
   readonly onFormDirtyChange: (dirty: boolean) => void
@@ -183,6 +185,9 @@ export function useSheetRequests(deps: SheetRequestDeps): SheetRequests {
     instance: useCallback(() => instanceRef.current, []),
     isCurrent: useCallback((instance: number) => mounted.current && instanceRef.current === instance, []),
     track,
+    afterDismiss: useCallback(async () => {
+      if (Platform.OS !== 'web') await waitMs(remainingDismissMs(closedAtMs.current, Date.now()))
+    }, []),
     onFormDirtyChange: useCallback((dirty: boolean) => {
       formDirty.current = dirty
     }, []),
