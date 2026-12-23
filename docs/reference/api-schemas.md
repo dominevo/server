@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1558 shared schemas.**
+**1560 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6210,6 +6210,16 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `deviceId`: `number`
 - `states`: `string[]`
 
+### `NcHistoryAttachmentKindSchema`
+
+Enum: `"still" \| "crop" \| "gif" \| "clip" \| "audio"`
+
+### `NcHistoryAttachmentSchema`
+
+- `kind`: `NcHistoryAttachmentKindSchema`
+- `cropOf?`: `"person" \| "face"`
+- `artifactId?`: `string`
+
 ### `NcHistoryEntrySchema`
 
 - `id`: `string`
@@ -6230,6 +6240,7 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `title?`: `string`
 - `body?`: `string`
 - `artifactIds?`: `string[]`
+- `attachments?`: `NcHistoryAttachmentSchema[]`
 - `groupedInto?`: `string`
 - `replacedBy?`: `{ ruleId: string; ruleName: string }`
 - `liveOmitted?`: `NcLiveOmittedReasonSchema`
