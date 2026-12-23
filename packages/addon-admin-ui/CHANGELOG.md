@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.163] - 2026-12-23
-
 ### Changed
 
 - A group post names a member skipped because its notifier no longer belongs to the group owner
