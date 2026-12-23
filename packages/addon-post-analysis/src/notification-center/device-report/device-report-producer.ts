@@ -77,7 +77,7 @@ type RunOutcome = 'sent' | 'empty' | 'skipped' | 'failed'
 
 export class NcDeviceReportProducer {
   private inFlight = false
-  private readonly retry = new EnqueueRetry()
+  private readonly retry = new EnqueueRetry(() => this.deps.now?.() ?? Date.now())
   private readonly now: () => number
   /** Windows whose failed read was already logged — a retry per tick must not log per tick. */
   private readonly warnedFailures = new Set<string>()
@@ -92,7 +92,10 @@ export class NcDeviceReportProducer {
     const report = { examined: 0, sent: 0, empty: 0, skipped: 0, failed: 0 }
     try {
       const rules = this.deps.store.listEnabled()
-      this.retry.retain(rules.map((rule) => rule.id))
+      this.retry.retain(
+        rules.map((rule) => rule.id),
+        this.deps.logger,
+      )
       for (const rule of rules) {
         report.examined += 1
         try {

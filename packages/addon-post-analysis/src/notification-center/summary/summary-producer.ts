@@ -378,7 +378,7 @@ export function summaryEligibilityFloor(rule: NcSummaryRule): number {
 export class NcSummaryProducer {
   private timer: ReturnType<typeof setInterval> | null = null
   private tickInFlight = false
-  private readonly retry = new EnqueueRetry()
+  private readonly retry = new EnqueueRetry(() => this.deps.now())
   private readonly settleMs: number
   private readonly lookbackMs: number
   private readonly tickMs: number
@@ -430,7 +430,10 @@ export class NcSummaryProducer {
       const now = this.deps.now()
       const rules = this.deps.store.listEnabled()
       this.deps.collector.retainRules(rules.map((r) => r.id))
-      this.retry.retain(rules.map((r) => r.id))
+      this.retry.retain(
+        rules.map((r) => r.id),
+        this.deps.logger,
+      )
       const abandoned = this.deps.collector.sweep(now)
       if (abandoned > 0) {
         // Non-zero means the close hook is missing closes, which silently

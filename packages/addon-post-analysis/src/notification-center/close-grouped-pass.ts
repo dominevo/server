@@ -32,7 +32,6 @@ import type {
 import { NcGroupStore } from './grouped/nc-group-store.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import type { NcCooldownStamp, NcOutboxAlarmIntrusion, NcOutboxEnqueueInput } from './outbox.js'
-import { enqueueRetrying } from './enqueue-retry.js'
 import { failedRows } from './enqueue-result.js'
 import { NcOutbox } from './outbox.js'
 import type { NcEvaluation, NcRuleSubject, NcSubjectKind } from './rule-engine.js'
@@ -377,7 +376,7 @@ export async function closeGroupedPass(
     })
   }
 
-  const enqueued = await enqueueRetrying((rows) => host.outbox.enqueue(rows), sendable)
+  const enqueued = await host.outbox.enqueue(sendable)
   const inserted = enqueued.inserted
   const refused = failedRows(enqueued)
   // The rows answer in the order of the inputs: which TARGETS the store kept and which it refused.
@@ -391,19 +390,31 @@ export async function closeGroupedPass(
   // can throw — the outlook read below is caught in `recognitionOutlookFor`. A throw after
   // the enqueue would seal the record `dropped` over a row that was written.
   // C11: the tester's group of one never enters the ledger a real subject is judged by.
-  if (inserted > 0 && window.origin !== 'synthetic') {
+  // A refused row is now the queue's: it is retried under the same id off this pass, so the track
+  // is stamped notified when ANY row was written or is owed (the stamp is per (rule, track)).
+  const owed = inserted > 0 || refused.length > 0
+  if (owed && window.origin !== 'synthetic') {
     for (const f of kept) {
       host.notifiedTracks.add(rule.id, [f.member.trackId, ...f.member.absorbedIds], closedAt)
     }
   }
-  if (inserted > 0 && !window.flags.bypassCooldown) {
-    for (const stamp of stamps) host.lastFiredAt.set(stamp.key, stamp.at)
+  const stampCooldowns = (): void => {
+    if (window.flags.bypassCooldown) return
+    for (const stamp of stamps) {
+      host.lastFiredAt.set(stamp.key, Math.max(host.lastFiredAt.get(stamp.key) ?? 0, stamp.at))
+    }
   }
+  if (inserted > 0) stampCooldowns()
+  host.outbox.refusedRows.offer(sendable, enqueued, {
+    what: 'grouped notification row',
+    meta: { ruleId: rule.id, rule: rule.name, windowKey: window.key },
+    onLanded: stampCooldowns,
+  })
   host.judgeDropped(rule, window, dropped, closedAt)
   if (refused.length > 0) {
-    // NOT "already existed": the store refused the write, even after the in-pass retries
-    // (planning#1505). The window is out of its buffer and reopening it would re-run the pass's
-    // side effects, so the loss is said here, on the record, with the ids.
+    // NOT "already existed": the store refused the write (planning#1505). The window is out of its buffer and
+    // reopening it would re-run the pass's side effects, so the refused rows are handed to the
+    // outbox's refused-row queue (same ids, retried for about a minute) and said here with the ids.
     host.logger.error('grouped window closed — the notification queue refused rows', {
       tags,
       meta: {

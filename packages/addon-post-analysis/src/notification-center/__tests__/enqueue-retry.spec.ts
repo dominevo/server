@@ -2,7 +2,7 @@
  * planning#1505 — what a producer's retry state belongs to: one rule, as it reads NOW. An edit, a
  * removal or a disable lets go of the rows held for it, so nothing old is sent late.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { EnqueueRetry, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
@@ -45,5 +45,20 @@ describe('EnqueueRetry belongs to the rule as it reads now (planning#1505)', () 
     fail(retry, RULE, 100)
     retry.forget('r1')
     expect(retry.held(enqueueRetryKey(RULE, 100))).toBeUndefined()
+  })
+
+  it('a window held for over an hour is abandoned on the record, never retried forever', () => {
+    let clock = 1_000
+    const retry = new EnqueueRetry(() => clock)
+    const error = vi.fn()
+    const logger = { ...makeSilentLogger(), error }
+    fail(retry, RULE, 100)
+    clock += 30 * 60_000
+    retry.retain(['r1'], logger)
+    expect(retry.held(enqueueRetryKey(RULE, 100))).toEqual([ROW])
+    clock += 31 * 60_000
+    retry.retain(['r1'], logger)
+    expect(retry.held(enqueueRetryKey(RULE, 100))).toBeUndefined()
+    expect(error).toHaveBeenCalledTimes(1)
   })
 })

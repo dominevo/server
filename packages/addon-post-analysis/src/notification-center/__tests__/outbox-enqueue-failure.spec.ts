@@ -31,7 +31,13 @@ function input(): NcOutboxEnqueueInput {
 
 function harness() {
   const world = makeNcRecords()
-  const mode = { current: 'ok' as PutMode, lookupFails: false, puts: 0 }
+  const mode = {
+    current: 'ok' as PutMode,
+    lookupFails: false,
+    puts: 0,
+    putDelayMs: 0,
+    clock: 100_000,
+  }
   const wrapHandle = <H extends object>(handle: H): H =>
     new Proxy(handle, {
       get(target, prop) {
@@ -45,6 +51,7 @@ function harness() {
         if (prop === 'put' && typeof value === 'function') {
           return async (...args: unknown[]) => {
             mode.puts += 1
+            if (mode.putDelayMs > 0) await new Promise((r) => setTimeout(r, mode.putDelayMs))
             if (mode.current === 'fail') throw new Error('disk full')
             const written = await value.apply(target, args)
             if (mode.current === 'lands-then-fails') throw new Error('timeout after commit')
@@ -67,7 +74,7 @@ function harness() {
     records,
     logger: makeSilentLogger(),
     deliver: async () => ({ ok: true }),
-    now: () => 100_000,
+    now: () => mode.clock,
   })
   return { world, outbox, mode }
 }
@@ -130,5 +137,41 @@ describe('NcOutbox.enqueue when the store refuses the write (planning#1505)', ()
     h.mode.lookupFails = false
     expect((await h.outbox.enqueue([input()])).rows).toEqual([{ id, status: 'queued' }])
     expect(h.mode.puts).toBe(putsBefore)
+  })
+
+  it('two enqueues of one id racing: one writes, the other reports duplicate, never failed', async () => {
+    const h = harness()
+    h.mode.putDelayMs = 5
+    const [a, b] = await Promise.all([h.outbox.enqueue([input()]), h.outbox.enqueue([input()])])
+    expect([a.rows[0]?.status, b.rows[0]?.status].sort()).toEqual(['duplicate', 'queued'])
+    expect(h.mode.puts).toBe(1)
+  })
+
+  it('a SENT row is not put back to pending by a racing second enqueue of its id', async () => {
+    const h = harness()
+    const id = outboxEntryId(input())
+    h.mode.current = 'lands-then-fails'
+    expect((await h.outbox.enqueue([input()])).rows[0]?.status).toBe('failed')
+    h.mode.current = 'ok'
+    h.mode.putDelayMs = 5
+    const both = await Promise.all([h.outbox.enqueue([input()]), h.outbox.enqueue([input()])])
+    expect(both.map((r) => r.rows[0]?.status).sort()).toEqual(['duplicate', 'queued'])
+    expect(h.mode.puts).toBe(1)
+    expect(ncTable(h.world, 'outbox').size).toBe(1)
+    expect(ncTable(h.world, 'outbox').has(id)).toBe(true)
+  })
+
+  it('a failed id nobody asked about for a day is forgotten', async () => {
+    const h = harness()
+    h.mode.current = 'lands-then-fails'
+    expect((await h.outbox.enqueue([input()])).rows[0]?.status).toBe('failed')
+    h.mode.current = 'ok'
+    h.mode.lookupFails = true
+    expect((await h.outbox.enqueue([input()])).rows[0]?.error).toContain('could not be confirmed')
+    h.mode.clock += 25 * 3_600_000
+    // Past a day the id is no longer a pending question: the unreadable store is not asked about it.
+    expect((await h.outbox.enqueue([input()])).rows[0]?.error ?? '').not.toContain(
+      'could not be confirmed',
+    )
   })
 })

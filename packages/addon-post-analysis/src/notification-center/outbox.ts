@@ -69,6 +69,7 @@ import type {
   NcCoverWinner,
 } from './replace-cover.js'
 import type { NcEnqueueResult, NcEnqueueRowResult } from './enqueue-result.js'
+import { NcRefusedRowQueue } from './refused-row-queue.js'
 import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
@@ -962,6 +963,8 @@ export interface NcOutboxDeps extends DurableKindDeps {
   readonly prepareDrain?: () => Promise<void>
   /** Delivery deadline, a warning only; default {@link DELIVERY_DEADLINE_MS}. */
   readonly deliveryDeadlineMs?: number
+  /** The gaps between the tries of a refused row; default {@link REFUSED_ROW_GAPS_MS}. */
+  readonly refusedRowGapsMs?: readonly number[]
   /** Hard ceiling after which a still-unsettled delivery is abandoned; default {@link DELIVERY_ABANDON_MS}. */
   readonly deliveryAbandonMs?: number
   /**
@@ -1039,6 +1042,9 @@ const DISCARD_WRITE_CHUNK = 500
 /** Upper bound on store pages one discard walks (DISCARD_WRITE_CHUNK rows each). */
 const DISCARD_STORE_MAX_PAGES = 2000
 
+/** A failed enqueue id is kept this long for the lookup before the next write. */
+const FAILED_ENQUEUE_ID_MAX_AGE_MS = 24 * 3_600_000
+
 /** What a store lookup answered: the row, nothing, or nothing known (the read itself failed). */
 type NcRowLookup =
   | { readonly kind: 'found'; readonly entry: NcOutboxEntry }
@@ -1050,7 +1056,11 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose last enqueue write failed: looked up in the store before the next attempt. */
-  private readonly failedEnqueueIds = new Set<string>()
+  private readonly failedEnqueueIds = new Map<string, number>()
+  /** The in-flight enqueue of a row id: the next caller of the same id waits for it. */
+  private readonly idLocks = new Map<string, Promise<void>>()
+  /** Rows the store refused whose owner has no tick to come back on (planning#1505). */
+  readonly refusedRows: NcRefusedRowQueue
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
   private readonly deleting = new Map<
     string,
@@ -1122,6 +1132,15 @@ export class NcOutbox {
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
     this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
+    this.refusedRows = new NcRefusedRowQueue({
+      enqueue: (rows) => this.enqueue(rows),
+      wanted: async (input) => !(await this.ruleGone(pendingFrom(input, this.now()))),
+      forget: (ids) => {
+        for (const id of ids) this.failedEnqueueIds.delete(id)
+      },
+      logger: this.logger,
+      ...(deps.refusedRowGapsMs !== undefined ? { gapsMs: deps.refusedRowGapsMs } : {}),
+    })
   }
 
   /**
@@ -1568,75 +1587,106 @@ export class NcOutbox {
    */
   async enqueue(inputs: readonly NcOutboxEnqueueInput[]): Promise<NcEnqueueResult> {
     const now = this.now()
+    this.pruneFailedIds(now)
     let inserted = 0
     const rows: NcEnqueueRowResult[] = []
     for (const input of inputs) {
       const id = outboxEntryId(input)
-      if (this.knownIds.has(id)) {
-        rows.push({ id, status: 'duplicate' })
-        continue
-      }
-      if (this.failedEnqueueIds.has(id)) {
-        const looked = await this.lookupRow(id)
-        if (looked.kind === 'unknown') {
-          // The store cannot say whether the earlier write landed. Writing again would put a row that
-          // may already have been SENT back to pending, so the answer stays `failed`.
-          this.logger.warn('outbox enqueue could not confirm an earlier write — stays failed', {
-            tags: { deviceId: input.deviceId },
-            meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: looked.error },
-          })
-          rows.push({
-            id,
-            status: 'failed',
-            error: `the earlier write could not be confirmed: ${looked.error}`,
-          })
-          continue
+      // One row id is looked up and written by ONE caller at a time: a retry and a later event
+      // that build the same id must not both pass the "absent" lookup and both write, which
+      // would put a row already SENT back to pending.
+      const row = await this.withIdLock(id, () => this.enqueueOne(input, id, now))
+      if (row.status === 'queued') inserted += 1
+      rows.push(row)
+    }
+    return { inserted, rows }
+  }
+
+  /** Run `work` after every earlier holder of the same row id has finished. */
+  private async withIdLock<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const before = this.idLocks.get(id) ?? Promise.resolve()
+    let release: () => void = () => undefined
+    const mine = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const tail = before.then(() => mine)
+    this.idLocks.set(id, tail)
+    await before
+    try {
+      return await work()
+    } finally {
+      release()
+      if (this.idLocks.get(id) === tail) this.idLocks.delete(id)
+    }
+  }
+
+  /** Failed ids older than a day are forgotten: no producer is still waiting on them. */
+  private pruneFailedIds(now: number): void {
+    for (const [id, failedAt] of this.failedEnqueueIds) {
+      if (now - failedAt > FAILED_ENQUEUE_ID_MAX_AGE_MS) this.failedEnqueueIds.delete(id)
+    }
+  }
+
+  private async enqueueOne(
+    input: NcOutboxEnqueueInput,
+    id: string,
+    now: number,
+  ): Promise<NcEnqueueRowResult> {
+    if (this.knownIds.has(id)) return { id, status: 'duplicate' }
+    if (this.failedEnqueueIds.has(id)) {
+      const looked = await this.lookupRow(id)
+      if (looked.kind === 'unknown') {
+        // The store cannot say whether the earlier write landed. Writing again would put a row that
+        // may already have been SENT back to pending, so the answer stays `failed`.
+        this.logger.warn('outbox enqueue could not confirm an earlier write — stays failed', {
+          tags: { deviceId: input.deviceId },
+          meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: looked.error },
+        })
+        return {
+          id,
+          status: 'failed',
+          error: `the earlier write could not be confirmed: ${looked.error}`,
         }
-        if (looked.kind === 'found') {
-          // The write the store reported as failed did land: adopt it as it is.
-          const landed = looked.entry
-          this.failedEnqueueIds.delete(id)
-          this.knownIds.add(id)
-          if (landed.status === 'pending') this.pending.set(id, landed)
-          this.logger.info('outbox enqueue adopted a row whose write had been reported failed', {
-            tags: { deviceId: input.deviceId },
-            meta: { id, ruleId: input.ruleId, targetId: input.targetId },
-          })
-          inserted += 1
-          rows.push({ id, status: 'queued' })
-          continue
-        }
       }
-      if (!this.horizonLoaded && (await this.alreadyStored(id, input))) {
-        // Not a loss: the row is already there, in whatever state it reached.
+      if (looked.kind === 'found') {
+        // The write the store reported as failed did land: adopt it as it is.
+        const landed = looked.entry
+        this.failedEnqueueIds.delete(id)
         this.knownIds.add(id)
-        this.logger.info('outbox enqueue deduped against the store — the horizon is still cold', {
+        if (landed.status === 'pending') this.pending.set(id, landed)
+        this.logger.info('outbox enqueue adopted a row whose write had been reported failed', {
           tags: { deviceId: input.deviceId },
           meta: { id, ruleId: input.ruleId, targetId: input.targetId },
         })
-        rows.push({ id, status: 'duplicate' })
-        continue
-      }
-      const entry = pendingFrom(input, now)
-      try {
-        await this.persist(entry)
-        this.failedEnqueueIds.delete(id)
-        this.knownIds.add(id)
-        this.pending.set(id, entry)
-        inserted += 1
-        rows.push({ id, status: 'queued' })
-      } catch (err) {
-        // The id stays UNKNOWN: remembering it made the producer's next attempt a "duplicate"
-        // of a row that was never stored (a lost calendar digest, logged as delivered).
-        this.failedEnqueueIds.add(id)
-        this.logger.warn('outbox enqueue persist failed', {
-          tags: { deviceId: input.deviceId },
-          meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
-        })
-        rows.push({ id, status: 'failed', error: String(err) })
+        return { id, status: 'queued' }
       }
     }
-    return { inserted, rows }
+    if (!this.horizonLoaded && (await this.alreadyStored(id, input))) {
+      // Not a loss: the row is already there, in whatever state it reached.
+      this.knownIds.add(id)
+      this.logger.info('outbox enqueue deduped against the store — the horizon is still cold', {
+        tags: { deviceId: input.deviceId },
+        meta: { id, ruleId: input.ruleId, targetId: input.targetId },
+      })
+      return { id, status: 'duplicate' }
+    }
+    const entry = pendingFrom(input, now)
+    try {
+      await this.persist(entry)
+      this.failedEnqueueIds.delete(id)
+      this.knownIds.add(id)
+      this.pending.set(id, entry)
+      return { id, status: 'queued' }
+    } catch (err) {
+      // The id stays UNKNOWN: remembering it made the producer's next attempt a "duplicate"
+      // of a row that was never stored (a lost calendar digest, logged as delivered).
+      this.failedEnqueueIds.set(id, now)
+      this.logger.warn('outbox enqueue persist failed', {
+        tags: { deviceId: input.deviceId },
+        meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+      })
+      return { id, status: 'failed', error: String(err) }
+    }
   }
 
   /** Resolves when every attempt started so far has finished (tests, shutdown). */
@@ -2187,6 +2237,7 @@ export class NcOutbox {
         }
         await this.rows.delete(row.id)
         this.knownIds.delete(row.id)
+        this.failedEnqueueIds.delete(row.id)
         this.deleting.delete(row.id)
         pruned += 1
       }

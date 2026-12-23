@@ -56,7 +56,7 @@ export class NcCalendarEventsProducer {
   private inFlight = false
   /** `rule:windowEnd` keys whose unreadable calendars were already logged: once per window, not per tick. */
   private readonly loggedBlocked = new Set<string>()
-  private readonly retry = new EnqueueRetry()
+  private readonly retry = new EnqueueRetry(() => this.deps.now?.() ?? Date.now())
   private readonly now: () => number
 
   constructor(private readonly deps: NcCalendarEventsProducerDeps) {
@@ -71,7 +71,10 @@ export class NcCalendarEventsProducer {
     const report = { examined: 0, sent: 0, empty: 0, skipped: 0, failed: 0 }
     try {
       const rules = this.deps.store.listEnabled()
-      this.retry.retain(rules.map((rule) => rule.id))
+      this.retry.retain(
+        rules.map((rule) => rule.id),
+        this.deps.logger,
+      )
       for (const rule of rules) {
         report.examined += 1
         try {

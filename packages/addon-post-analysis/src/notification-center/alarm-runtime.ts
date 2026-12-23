@@ -4,7 +4,6 @@
  */
 
 import type { NcEnqueueResult } from './enqueue-result.js'
-import { retryRefusedInBackground } from './enqueue-retry.js'
 import type { NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
 import { alarmCoveredDevices } from './alarm/alarm-arm-guard.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
@@ -406,7 +405,7 @@ export async function enqueueAlarmAnnouncement(
   }))
   const enqueued = await host.outbox.enqueue(entries)
   const inserted = enqueued.inserted
-  retryRefusedRows(host, panel.deviceId, 'alarm announcement', entries, enqueued, targets)
+  retryRefusedRows(host, 'alarm announcement', entries, enqueued, targets)
   host.logger.info('alarm announcement enqueued', {
     tags: { deviceId: panel.deviceId },
     meta: {
@@ -426,21 +425,12 @@ export async function enqueueAlarmAnnouncement(
  */
 function retryRefusedRows(
   host: AlarmRuntimeHost,
-  deviceId: number,
   what: string,
   inputs: readonly NcOutboxEnqueueInput[],
   enqueued: NcEnqueueResult,
   targetIds: readonly string[],
 ): void {
-  void retryRefusedInBackground({
-    enqueue: (rows) => host.outbox.enqueue(rows),
-    inputs,
-    first: enqueued,
-    logger: host.logger,
-    deviceId,
-    what,
-    meta: { targetIds },
-  })
+  host.outbox.refusedRows.offer(inputs, enqueued, { what, meta: { targetIds } })
 }
 /** The composed body of {@link alarmAnnouncement}, or null for a catalog body. */
 export function alarmAnnouncementText(
@@ -611,7 +601,7 @@ export async function enqueuePickerTargets(
   }))
   const enqueued = await host.outbox.enqueue(entries)
   const inserted = enqueued.inserted
-  retryRefusedRows(host, subject.deviceId, 'export picker notification', entries, enqueued, targets)
+  retryRefusedRows(host, 'export picker notification', entries, enqueued, targets)
   outcomes.push({
     ruleId: NC_EXPORT_NOTIFY_RULE_ID,
     ruleName: 'export',

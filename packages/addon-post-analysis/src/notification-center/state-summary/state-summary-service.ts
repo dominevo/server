@@ -178,7 +178,7 @@ export class NcStateSummaryService {
   private readonly stampStore: NcStateSummaryStampStore
   readonly ledger: NcSystemStateLedger
   private readonly scheduler: NcStateSummaryScheduler
-  private readonly retry = new EnqueueRetry()
+  private readonly retry = new EnqueueRetry(() => this.deps.now())
 
   /** Close every open system state of a forgotten node (#265). */
   closeNodeState(nodeId: string): number {
@@ -201,7 +201,7 @@ export class NcStateSummaryService {
       deliver: (rule, summary, window) => this.deliver(rule, summary, window),
       now: deps.now,
       logger: deps.logger,
-      retainRetries: (ruleIds) => this.retry.retain(ruleIds),
+      retainRetries: (ruleIds) => this.retry.retain(ruleIds, this.deps.logger),
       forgetRetries: (ruleId) => this.retry.forget(ruleId),
       ...(deps.scheduleSite !== undefined ? { scheduleSite: deps.scheduleSite } : {}),
     })

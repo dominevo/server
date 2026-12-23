@@ -208,7 +208,7 @@ export class TimelapseScheduler {
   private timer: ReturnType<typeof setInterval> | null = null
   /** True only while this tick is scanning eligibility — not while ffmpeg runs. */
   private scanning = false
-  private readonly retry = new EnqueueRetry()
+  private readonly retry = new EnqueueRetry(() => this.deps.now())
   private readonly inFlight = new Map<string, TimelapseRenderInFlight>()
   private readonly settleMs: number
   private readonly lookbackMs: number
@@ -286,7 +286,10 @@ export class TimelapseScheduler {
     try {
       const now = this.deps.now()
       const rules = this.deps.store.listEnabled()
-      this.retry.retain(rules.map((rule) => rule.id))
+      this.retry.retain(
+        rules.map((rule) => rule.id),
+        this.deps.logger,
+      )
       for (const rule of rules) {
         const window = findLastClosedWindow({
           schedule: rule.schedule,

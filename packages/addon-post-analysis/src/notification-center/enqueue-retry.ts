@@ -1,5 +1,5 @@
 import type { IScopedLogger } from '@dominevo/types'
-import { type NcEnqueueResult, type NcEnqueueRowResult, failedRows } from './enqueue-result.js'
+import { type NcEnqueueResult, failedRows } from './enqueue-result.js'
 import type { NcOutboxEnqueueInput } from './outbox.js'
 
 /** One try per producer tick: after this many failures the window is settled and said so. */
@@ -17,8 +17,13 @@ export type EnqueueSettle =
   /** A row failed ten times: mark the window generated, the error is already logged. */
   | { readonly done: true; readonly gaveUp: true }
 
+/** A held window nobody retried for this long is given up: its tick no longer reaches it. */
+export const ENQUEUE_HELD_MAX_AGE_MS = 60 * 60_000
+
 interface RetryEntry {
   tries: number
+  /** When the window first failed. */
+  firstAt: number
   held: readonly NcOutboxEnqueueInput[]
 }
 
@@ -57,6 +62,8 @@ interface RuleRetries {
 export class EnqueueRetry {
   private readonly rules = new Map<string, RuleRetries>()
 
+  constructor(private readonly now: () => number = (): number => Date.now()) {}
+
   /** The bucket of a rule at this version; a bucket of another version is dropped on the way. */
   private bucketOf(key: EnqueueRetryKey, create: boolean): RuleRetries | undefined {
     const found = this.rules.get(key.ruleId)
@@ -78,10 +85,27 @@ export class EnqueueRetry {
     this.rules.delete(ruleId)
   }
 
-  /** Keep only the rules still live (present and enabled); every other rule's rows are dropped. */
-  retain(liveRuleIds: Iterable<string>): void {
+  /**
+   * Keep only the rules still live (present and enabled); every other rule's rows are dropped.
+   * A window held longer than {@link ENQUEUE_HELD_MAX_AGE_MS} is given up with an error: its
+   * producer no longer reaches it (the lookback moved on), so it would never be retried.
+   */
+  retain(liveRuleIds: Iterable<string>, logger?: EnqueueRetryLogger): void {
     const live = new Set(liveRuleIds)
-    for (const ruleId of [...this.rules.keys()]) if (!live.has(ruleId)) this.rules.delete(ruleId)
+    const now = this.now()
+    for (const [ruleId, bucket] of [...this.rules.entries()]) {
+      if (!live.has(ruleId)) {
+        this.rules.delete(ruleId)
+        continue
+      }
+      for (const [window, entry] of [...bucket.windows.entries()]) {
+        if (now - entry.firstAt <= ENQUEUE_HELD_MAX_AGE_MS) continue
+        bucket.windows.delete(window)
+        logger?.error('window enqueue abandoned — its rows were held too long, never delivered', {
+          meta: { ruleId, window, tries: entry.tries, heldMs: now - entry.firstAt },
+        })
+      }
+    }
   }
 
   /** Judge one attempt. Logs the failure (and the give-up) itself; `deviceId` tags both. */
@@ -115,99 +139,12 @@ export class EnqueueRetry {
       logger.error('window enqueue failed every try — the window is settled UNDELIVERED', ctx)
       return { done: true, gaveUp: true }
     }
-    bucket?.windows.set(key.window, { tries, held: rows })
+    bucket?.windows.set(key.window, {
+      tries,
+      firstAt: bucket?.windows.get(key.window)?.firstAt ?? this.now(),
+      held: rows,
+    })
     logger.warn('window enqueue failed — the window stays owed, tried again next tick', ctx)
     return { done: false, gaveUp: false }
   }
-}
-
-/** The tries and spacing of {@link enqueueRetrying}: a moment's hiccup of the store, not an outage. */
-export const IN_PASS_ENQUEUE_TRIES = 3
-export const IN_PASS_ENQUEUE_DELAY_MS = 250
-
-/**
- * For a caller with no tick to come back on (a grouped window already out of its buffer, an
- * alarm announcement): the refused rows are offered again, a few times, a moment apart. Rows
- * already stored answer `duplicate`, so nothing goes out twice. Answers one entry per input,
- * the LAST answer for each.
- */
-export async function enqueueRetrying(
-  enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<NcEnqueueResult>,
-  inputs: readonly NcOutboxEnqueueInput[],
-  delayMs: number = IN_PASS_ENQUEUE_DELAY_MS,
-): Promise<NcEnqueueResult> {
-  const first = await enqueue(inputs)
-  const rows: NcEnqueueRowResult[] = [...first.rows]
-  let inserted = first.inserted
-  for (let attempt = 1; attempt < IN_PASS_ENQUEUE_TRIES; attempt += 1) {
-    const refused = rows.flatMap((row, index) => (row.status === 'failed' ? [index] : []))
-    if (refused.length === 0) break
-    await new Promise<void>((resolve) => setTimeout(resolve, delayMs))
-    const again = await enqueue(refused.flatMap((index) => (inputs[index] ? [inputs[index]] : [])))
-    inserted += again.inserted
-    refused.forEach((index, at) => {
-      const row = again.rows[at]
-      if (row !== undefined) rows[index] = row
-    })
-  }
-  return { inserted, rows }
-}
-
-/** What {@link retryRefusedInBackground} needs to say and do about the rows it takes over. */
-export interface BackgroundRetry {
-  readonly enqueue: (inputs: readonly NcOutboxEnqueueInput[]) => Promise<NcEnqueueResult>
-  readonly inputs: readonly NcOutboxEnqueueInput[]
-  /** The first attempt, already made by the caller. */
-  readonly first: NcEnqueueResult
-  readonly logger: EnqueueRetryLogger
-  readonly deviceId: number
-  /** The line's subject, e.g. `notification row`. */
-  readonly what: string
-  readonly meta: Record<string, unknown>
-  /** Rows the later attempts stored (not the first attempt's). */
-  readonly onLanded?: (inserted: number) => void
-  readonly delayMs?: number
-}
-
-/**
- * For a caller that sits on the serialized evaluation chain: the first attempt is the caller's own,
- * and the rows it was refused are offered again OFF the chain — a store hiccup must not hold up the
- * evaluation of every other rule and event behind it. Nothing is promised to a later event: a row
- * the store refused is written again only here. Resolves when the retries are over (a test awaits
- * it; production does not). Never throws.
- */
-export function retryRefusedInBackground(retry: BackgroundRetry): Promise<void> {
-  const refusedAt = retry.first.rows.flatMap((row, index) =>
-    row.status === 'failed' ? [index] : [],
-  )
-  if (refusedAt.length === 0) return Promise.resolve()
-  const refused = retry.first.rows.filter((row) => row.status === 'failed')
-  retry.logger.warn(`${retry.what} refused by the notification queue — retried in the background`, {
-    tags: { deviceId: retry.deviceId },
-    meta: { ...retry.meta, refused: refused.map((row) => row.id), error: refused[0]?.error },
-  })
-  const owed = refusedAt.flatMap((index) => {
-    const input = retry.inputs[index]
-    return input === undefined ? [] : [input]
-  })
-  const run = async (): Promise<void> => {
-    await new Promise<void>((resolve) =>
-      setTimeout(resolve, retry.delayMs ?? IN_PASS_ENQUEUE_DELAY_MS),
-    )
-    const final = await enqueueRetrying(retry.enqueue, owed, retry.delayMs)
-    if (final.inserted > 0) retry.onLanded?.(final.inserted)
-    const still = failedRows(final)
-    if (still.length > 0) {
-      retry.logger.error(`${retry.what} refused by the notification queue — not enqueued`, {
-        tags: { deviceId: retry.deviceId },
-        meta: { ...retry.meta, refused: still.map((row) => row.id), error: still[0]?.error },
-      })
-    }
-  }
-  return run().catch((err: unknown) => {
-    retry.logger.error(`${retry.what} could not be retried`, {
-      tags: { deviceId: retry.deviceId },
-      meta: { ...retry.meta, error: String(err) },
-    })
-  })
 }

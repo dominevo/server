@@ -3,7 +3,6 @@
  * The class method forwards private state through {@link EvaluateAndEnqueueHost}.
  */
 
-import { retryRefusedInBackground } from './enqueue-retry.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
 import { unresolvableButtons } from './action-buttons.js'
 import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-policy.js'
@@ -588,23 +587,22 @@ export async function evaluateAndEnqueue(
     // chain: the refused rows are offered again off it, so one store hiccup holds nobody up. The id
     // is not remembered as known, so only that retry writes it — a later event of the track is
     // judged by the rule's own dedup like any other and may not build the same row again.
-    void retryRefusedInBackground({
-      enqueue: (rows) => host.outbox.enqueue(rows),
-      inputs: entries,
-      first: enqueued,
-      logger: host.logger,
-      deviceId: subject.deviceId,
+    host.outbox.refusedRows.offer(entries, enqueued, {
       what: 'notification row',
       meta: { ruleId: rule.id, rule: rule.name },
-      onLanded: (landed) => {
-        if (landed > 0 && controls.bypassCooldown !== true) host.lastFiredAt.set(key, now)
+      onLanded: () => {
+        // The cooldown tick is the LATEST of the stamps, never an older event's later write.
+        if (controls.bypassCooldown !== true) {
+          host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
+        }
       },
     })
     // One fire = one cooldown tick, shared across the rule's targets;
     // a full dedup hit (maxPerTrack already satisfied) is NOT a fire.
     // A bypassed window is NOT consumed either: a test must not silence the
     // real notification that would have come a second later.
-    if (inserted > 0 && controls.bypassCooldown !== true) host.lastFiredAt.set(key, now)
+    if (inserted > 0 && controls.bypassCooldown !== true)
+      host.lastFiredAt.set(key, Math.max(host.lastFiredAt.get(key) ?? 0, now))
     outcomes.push({
       ruleId: rule.id,
       ruleName: rule.name,
@@ -612,7 +610,10 @@ export async function evaluateAndEnqueue(
       ...(evaluation.matchedOn !== undefined ? { matchedOn: [...evaluation.matchedOn] } : {}),
       cooldown: cooling ? 'bypassed' : 'clear',
       enqueued: inserted,
-      targetIds: entries.map((e) => e.targetId),
+      // A refused target is the queue's to retry — the picker must not read it as reached.
+      targetIds: entries
+        .filter((_, index) => enqueued.rows[index]?.status !== 'failed')
+        .map((e) => e.targetId),
     })
     anyMatched = true
   }

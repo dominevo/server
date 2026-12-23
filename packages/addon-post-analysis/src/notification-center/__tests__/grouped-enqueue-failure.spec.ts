@@ -1,10 +1,10 @@
 /**
- * planning#1505 — a grouped close whose outbox write is refused. The window is already out of
- * its buffer, so the pass offers the refused rows again a moment later (rows already stored
- * are dedup hits, nothing goes out twice); a store that stays down is an ERROR on the record,
- * never the "every row already existed" line, and the member is not stamped as notified.
+ * planning#1505 — a grouped close (or an instant row) whose outbox write is refused. The window
+ * is already out of its buffer, so the refused rows go to the outbox's ONE refused-row queue and
+ * are written again under the same id (about a minute, growing gaps); a store that stays down is
+ * an ERROR on the record naming device and target, never the "every row already existed" line.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   boot,
   DEVICE,
@@ -39,28 +39,44 @@ async function closeOneWindow(h: Harness): Promise<void> {
 
 describe('grouped close with a refused outbox write (planning#1505)', () => {
   let h: Harness
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  })
   afterEach(async () => {
     await h.center.stop()
+    vi.useRealTimers()
   })
 
-  it('a hiccup of the store: the refused row is written on the in-pass retry, once', async () => {
+  it('a hiccup of the store: the refused row is written by the queue a second later, once', async () => {
     h = faultyHarness({ left: 1 })
     await closeOneWindow(h)
+    expect(outboxIds(h.world)).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1_500)
     expect(outboxIds(h.world)).toHaveLength(1)
-    expect(h.linesOf('grouped window closed')).toHaveLength(1)
+    // The refusal is on the record (the window had already left its buffer), then the queue wrote it.
+    expect(h.linesOf('grouped window closed — the notification queue refused rows')).toHaveLength(1)
     expect(
       h.linesOf('grouped window closed — every row already existed, nothing new enqueued'),
     ).toHaveLength(0)
-    expect(h.linesOf('grouped window closed — the notification queue refused rows')).toHaveLength(0)
+    expect(
+      h.linesOf('grouped notification row refused by the notification queue — not enqueued'),
+    ).toHaveLength(0)
   })
 
   it('a store that stays down: an error naming the device, no row, never "already existed"', async () => {
     h = faultyHarness({ left: 100 })
     await closeOneWindow(h)
+    await vi.advanceTimersByTimeAsync(70_000)
     expect(outboxIds(h.world)).toHaveLength(0)
     const refused = h.linesOf('grouped window closed — the notification queue refused rows')
     expect(refused).toHaveLength(1)
     expect(refused[0]?.tags['deviceId']).toBe(DEVICE)
+    const gaveUp = h.linesOf(
+      'grouped notification row refused by the notification queue — not enqueued',
+    )
+    expect(gaveUp).toHaveLength(1)
+    expect(gaveUp[0]?.tags['deviceId']).toBe(DEVICE)
+    expect(gaveUp[0]?.meta['targetId']).toBe('tgt-1')
     expect(
       h.linesOf('grouped window closed — every row already existed, nothing new enqueued'),
     ).toHaveLength(0)
@@ -75,12 +91,11 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
     await h.settle()
     // The evaluation is over and nothing is stored yet: the retry is not holding the chain.
     expect(outboxIds(h.world)).toHaveLength(0)
-    const retried = h.linesOf(
-      'notification row refused by the notification queue — retried in the background',
-    )
+    const retried = h.linesOf('notification row refused by the notification queue — retried later')
     expect(retried).toHaveLength(1)
     expect(retried[0]?.tags['deviceId']).toBe(DEVICE)
-    await vi.waitFor(() => expect(outboxIds(h.world)).toHaveLength(1), { timeout: 4_000 })
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(outboxIds(h.world)).toHaveLength(1)
     expect(
       h.linesOf('notification row refused by the notification queue — not enqueued'),
     ).toHaveLength(0)
@@ -92,13 +107,7 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
     h.outlooks.set('trk-1', { final: true })
     h.center.onObjectEventPersisted(event({ trackId: 'trk-1' }))
     await h.settle()
-    await vi.waitFor(
-      () =>
-        expect(
-          h.linesOf('notification row refused by the notification queue — not enqueued'),
-        ).toHaveLength(1),
-      { timeout: 4_000 },
-    )
+    await vi.advanceTimersByTimeAsync(70_000)
     const error = h.linesOf('notification row refused by the notification queue — not enqueued')
     expect(error[0]?.tags['deviceId']).toBe(DEVICE)
     expect(outboxIds(h.world)).toHaveLength(0)
@@ -115,13 +124,7 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
       data: { exportId: 'exp-1', fileBytes: 1_000, deviceId: DEVICE, notifyTargetIds: ['tgt-1'] },
     })
     await h.settle()
-    await vi.waitFor(
-      () =>
-        expect(
-          h.linesOf('export picker notification refused by the notification queue — not enqueued'),
-        ).toHaveLength(1),
-      { timeout: 4_000 },
-    )
+    await vi.advanceTimersByTimeAsync(70_000)
     const refused = h.linesOf(
       'export picker notification refused by the notification queue — not enqueued',
     )
@@ -161,5 +164,11 @@ describe('grouped close with a refused outbox write (planning#1505)', () => {
     const closed = h.linesOf('grouped window closed')
     expect(closed[0]?.meta['targetIds']).toEqual(['tgt-1'])
     expect(closed[0]?.meta['refusedTargets']).toEqual(['tgt-2'])
+    // The refused row is the queue's: when the store is back it is written under its own id, so
+    // the stored target is not sent twice and the refused one is not lost.
+    armed = false
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(outboxIds(h.world)).toHaveLength(2)
+    expect(new Set(outboxIds(h.world)).size).toBe(2)
   })
 })

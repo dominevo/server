@@ -428,6 +428,7 @@ export async function stop(host: BootLifecycleHost): Promise<void> {
   host.stopInbox?.()
   host.timelapseScheduler?.stop()
   host.summaryProducer?.stop()
+  host.outbox.refusedRows.stop()
   await host.closeGroupedWindowsOnStop()
   await host.flushGroupWindows()
   // The photographs are RAM and only RAM. A respawn loses whatever had not

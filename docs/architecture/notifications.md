@@ -2240,15 +2240,26 @@ or a disabled one, or a state summary whose grace ran out, loses its held rows a
 nothing old goes out late or to old targets; the summary's Test button touches none of it. When the
 store cannot even say whether an earlier refused write landed (the lookup itself failed), the row
 stays `failed` and is never written over — it may already have been sent.
-A grouped close, an alarm or export push and an instant rule have no tick to come back on. The
-grouped close offers the refused rows again in the same pass (a window already out of its buffer
-is not reopened, which would re-run the pass's side effects); the others offer them again OFF the
-serialized evaluation chain, so a store hiccup holds no other rule up. A row still refused after
-those tries is an ERROR naming the device and the target ids, never "already existed", and a
-later event is not promised to write it. A grouped close that stored some targets and not others
-keeps the tracks stamped notified (that stamp is per rule and track, not per target — lifting it
-would send the stored target a second notification); the log and the close result name the
-refused and the reached targets.
+A grouped close, an alarm or export push and an instant rule have no tick to come back on. Their
+refused rows go to the outbox's ONE refused-row queue (`refused-row-queue.ts`, `outbox.refusedRows`):
+one timer, unref'd, off the serialized evaluation chain, trying again after 1, 2, 5, 10, 20 and
+20 s (about a minute, so a hub busy for a few seconds still lands the row), under the SAME row id,
+so a try that lands after a slow first one is a dedup hit. The queue holds 200 rows at most (the
+oldest is dropped with an error), asks the rule's own staleness (`ruleGone`) before every try so a
+deleted rule's row is never sent late, and stops at shutdown with ONE warning listing what it still
+held (never a "not enqueued" per row). A row still refused after the last try is an ERROR naming
+the device and the target, never "already existed". `enqueue` is serialized per row id, so a retry
+and a later event of the same track cannot both write the id (a SENT row would go back to
+pending); the loser answers `duplicate`. A late landing sets the cooldown stamp to the later of
+the existing stamp and the event time, and a rule outcome never lists a refused target as reached
+(the export picker would skip it). `failedEnqueueIds` is dropped with `knownIds` and after a day.
+A held timelapse, summary or device-report window older than an hour is abandoned with an error
+instead of being retried every tick forever. A grouped close that stored some targets and not
+others keeps the tracks stamped notified (that stamp is per rule and track, not per target); the
+refused rows are the queue's, written under their own ids when the store is back, and the log and
+the close result name the refused and the reached targets. A close where EVERY row was refused is
+still recorded `dropped` / `close-failed` with `enqueued: 0` (nothing is written yet), with the
+tracks stamped because the queue owes the rows.
 
 The line to read after a boot is `notification center started` (`ms`, and
 `backfill: armed`) followed by eleven `notification back-fill phase` lines and
