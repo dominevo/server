@@ -24,7 +24,7 @@ import { z } from 'zod'
  */
 export const SECRET_META = { secret: true } as const
 
-interface ZodInternalDef {
+export interface ZodInternalDef {
   readonly type?: string
   readonly innerType?: z.ZodType
   readonly in?: z.ZodType
@@ -35,9 +35,11 @@ interface ZodInternalDef {
   readonly options?: readonly z.ZodType[]
   readonly left?: z.ZodType
   readonly right?: z.ZodType
+  /** A `default` wrapper: a getter that yields the value, or calls the factory. */
+  readonly defaultValue?: unknown
 }
 
-function defOf(schema: z.ZodType): ZodInternalDef {
+export function zodDefOf(schema: z.ZodType): ZodInternalDef {
   const zodBag: unknown = Reflect.get(schema, '_zod')
   if (typeof zodBag !== 'object' || zodBag === null) return {}
   const def: unknown = Reflect.get(zodBag, 'def')
@@ -67,14 +69,14 @@ const WRAPPERS: ReadonlySet<string> = new Set([
  * both sides of a pipe (`z.preprocess` puts the real schema on `out`,
  * `.transform` on `in`).
  */
-function layersOf(schema: z.ZodType): readonly z.ZodType[] {
+export function zodLayersOf(schema: z.ZodType): readonly z.ZodType[] {
   const out: z.ZodType[] = []
   const queue: z.ZodType[] = [schema]
   while (queue.length > 0) {
     const s = queue.shift()
     if (!s || out.includes(s)) continue
     out.push(s)
-    const def = defOf(s)
+    const def = zodDefOf(s)
     if (def.type !== undefined && WRAPPERS.has(def.type) && def.innerType) queue.push(def.innerType)
     if (def.type === 'pipe') {
       if (def.in) queue.push(def.in)
@@ -86,7 +88,7 @@ function layersOf(schema: z.ZodType): readonly z.ZodType[] {
 
 /** True when any layer of this field declares `.meta({ secret: true })`. */
 export function isZodSecret(schema: z.ZodType): boolean {
-  return layersOf(schema).some(declaredHere)
+  return zodLayersOf(schema).some(declaredHere)
 }
 
 /**
@@ -99,8 +101,8 @@ export function isZodSecret(schema: z.ZodType): boolean {
 export function collectZodSecretPaths(schema: z.ZodType, prefix = ''): readonly string[] {
   if (isZodSecret(schema)) return prefix.length > 0 ? [prefix] : []
   const paths: string[] = []
-  for (const layer of layersOf(schema)) {
-    const def = defOf(layer)
+  for (const layer of zodLayersOf(schema)) {
+    const def = zodDefOf(layer)
     if (def.type === 'object' && def.shape) {
       for (const [key, child] of Object.entries(def.shape)) {
         paths.push(...collectZodSecretPaths(child, prefix ? `${prefix}.${key}` : key))

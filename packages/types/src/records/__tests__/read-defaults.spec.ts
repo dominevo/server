@@ -1,0 +1,165 @@
+/**
+ * A body stored before a field with a `.default()` existed is read WITH that
+ * field. The stored body is written through an OLD version of the kind and read
+ * through the NEW one: the case no spec saw while the in-memory records were
+ * always written with the new schema.
+ */
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { makeInMemoryRecords } from '../in-memory-records.js'
+import { defineRecordKinds } from '../record-kind.js'
+import { createRecordsAccess, type RecordsTransport } from '../records-access.js'
+import type { RecordView } from '../../capabilities/records.cap.js'
+
+const SPEC = {
+  class: 'config',
+  writeTrigger: 'an operator saves the item',
+  retention: { none: 'operator data' },
+} as const
+
+const OldItem = z.object({ name: z.string(), address: z.string() }).strict()
+const NewItem = z.object({
+  name: z.string(),
+  address: z.string(),
+  label: z.string().default(''),
+  enabled: z.boolean().default(true),
+  stamp: z.number().default(() => Date.now() + Math.random()),
+  opts: z.object({ retries: z.number().default(3) }).default({ retries: 3 }),
+  rows: z.array(z.object({ id: z.string(), weight: z.number().default(1) })).default([]),
+  token: z.string().meta({ secret: true }).default(''),
+})
+
+const old = defineRecordKinds({ item: { ...SPEC, schema: OldItem } }).item
+const next = defineRecordKinds({ item: { ...SPEC, schema: NewItem } }).item
+
+describe('a record read through a kind that gained defaulted fields', () => {
+  it('in-memory records: the old body comes back with the defaults', async () => {
+    const world = makeInMemoryRecords('spec')
+    await world.records.declare({ item: old })
+    await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
+    await world.records.declare({ item: next })
+    const row = await world.records.kind(next).get('a')
+    expect(row?.data.label).toBe('')
+    expect(row?.data.enabled).toBe(true)
+    expect(row?.data.opts).toEqual({ retries: 3 })
+    expect(row?.data.rows).toEqual([])
+    const page = await world.records.kind(next).query({})
+    expect(page.records[0]?.data.enabled).toBe(true)
+    const many = await world.records.kind(next).getMany(['a'])
+    expect(many[0]?.data.label).toBe('')
+  })
+
+  it('does not write anything back, nor mutate the stored view', async () => {
+    const world = makeInMemoryRecords('spec')
+    await world.records.declare({ item: old })
+    await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
+    const before = JSON.stringify([...(world.tables.get('item')?.values() ?? [])])
+    await world.records.kind(next).get('a')
+    expect(JSON.stringify([...(world.tables.get('item')?.values() ?? [])])).toBe(before)
+  })
+
+  it('a factory default (an id, a timestamp) is not invented for a stored record', async () => {
+    const world = makeInMemoryRecords('spec')
+    await world.records.declare({ item: old })
+    await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
+    const row = await world.records.kind(next).get('a')
+    expect(row?.data.stamp).toBeUndefined()
+  })
+
+  it('a body the schema no longer accepts is returned as stored, and a stored value is kept', () => {
+    const stored = {
+      name: 7,
+      extra: 'kept',
+      enabled: false,
+      opts: {},
+      rows: [{ id: 'r' }],
+    }
+    const view: RecordView = {
+      id: 'a',
+      deviceId: null,
+      at: null,
+      expiresAt: null,
+      rev: 1,
+      updatedAt: 1,
+      data: stored,
+    }
+    const transport = stubTransport(view)
+    const records = createRecordsAccess({
+      owner: 'spec',
+      transport,
+      secrets: null,
+    })
+    return records
+      .kind(next)
+      .get('a')
+      .then((row) => {
+        expect(row?.data).toMatchObject({
+          name: 7,
+          extra: 'kept',
+          enabled: false,
+          label: '',
+          opts: { retries: 3 },
+          rows: [{ id: 'r', weight: 1 }],
+        })
+        expect(stored).toEqual({
+          name: 7,
+          extra: 'kept',
+          enabled: false,
+          opts: {},
+          rows: [{ id: 'r' }],
+        })
+      })
+  })
+
+  it('logs once per kind at debug, naming the kind and the fields, never a value', async () => {
+    const view: RecordView = {
+      id: 'a',
+      deviceId: null,
+      at: null,
+      expiresAt: null,
+      rev: 1,
+      updatedAt: 1,
+      data: { name: 'secret-looking-name', address: 'x' },
+    }
+    const lines: { message: string; meta: unknown }[] = []
+    const records = createRecordsAccess({
+      owner: 'spec',
+      transport: stubTransport(view),
+      secrets: null,
+      logger: {
+        warn: () => undefined,
+        debug: (message, extras) => lines.push({ message, meta: extras?.meta }),
+      },
+    })
+    await records.kind(next).get('a')
+    await records.kind(next).get('a')
+    expect(lines).toHaveLength(1)
+    expect(JSON.stringify(lines)).toContain('item')
+    expect(JSON.stringify(lines)).not.toContain('secret-looking-name')
+  })
+})
+
+function stubTransport(view: RecordView): RecordsTransport {
+  const refuse = async (): Promise<never> => {
+    throw new Error('not used by this spec')
+  }
+  return {
+    declareKinds: refuse,
+    get: async () => view,
+    getMany: async () => [view],
+    query: async () => ({ records: [view], nextCursor: null }),
+    put: refuse,
+    putMany: refuse,
+    patch: refuse,
+    delete: refuse,
+    deleteMany: refuse,
+    count: refuse,
+    histogram: refuse,
+    aggregate: refuse,
+    deleteWhere: refuse,
+    allocateId: refuse,
+    secretRefs: refuse,
+    transact: refuse,
+    deleteDevice: refuse,
+  }
+}

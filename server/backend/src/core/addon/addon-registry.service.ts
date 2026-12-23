@@ -145,6 +145,7 @@ import {
   planRunnerConvergence,
   readProcessPid,
   readRestartReply,
+  runnerStartFailure,
   type ListedRunner,
 } from './runner-convergence'
 import { createRunnerSerializer, type RunnerSerializer } from './runner-serialization'
@@ -2649,6 +2650,7 @@ export class AddonRegistryService {
         // until every declared capability is back on the registry so the restart is
         // observable-consistent from the caller's perspective.
         const declared = entry.declaredCapabilities
+        let capabilitiesMissing = false
         if (declared.length > 0) {
           // Group-runner restarts pay a multi-step cost: child fork
           // (~1s) → addon init (Python pool warmup ~5-10s, or a CLI
@@ -2695,6 +2697,7 @@ export class AddonRegistryService {
           const missing = gated
             .map((cap, i) => (settled[i] == null ? cap.name : null))
             .filter((name): name is string => name !== null)
+          capabilitiesMissing = missing.length > 0
           if (missing.length > 0) {
             this.logger.warn(
               `Addon "${addonId}" restarted; ${missing.length} capability(ies) not yet re-registered ` +
@@ -2708,6 +2711,28 @@ export class AddonRegistryService {
         // every roster member (custom actions live in the hub-side
         // `CustomActionRegistry`, which the process spawn never touches — a
         // hot-update would otherwise silently drop them).
+
+        // `restarted` is a claim that the NEW runner is up. A pid that changed only says a child
+        // was forked: it can have crashed at init since, and the breaker tripped (2026-12-23: the
+        // line was logged two minutes after the child died). Read the runner's state now.
+        const runnerId = resolveRunnerId(entry.declaration, addonId)
+        const row = (await this.listRunnerProcesses()).find((r) => r.name === runnerId)
+        const failure = runnerStartFailure(row, capabilitiesMissing)
+        if (failure !== null) {
+          const error = `runner "${runnerId}" did not start after the restart (${failure.state}): ${failure.reason}`
+          this.logger.error('Addon restart failed: the new runner did not come up', {
+            tags: { addonId },
+            meta: {
+              runnerId,
+              state: failure.state,
+              restartCount: failure.restartCount,
+              reason: failure.reason,
+              version: entry.packageVersion,
+              pidAfter: outcome.pidAfter,
+            },
+          })
+          return { success: false, error }
+        }
 
         this.logAddonLifecycle('restarted', addonId, 'isolated', outcome)
         this.emitAddonLifecycleEvent('addon.restarted', addonId)

@@ -95,6 +95,18 @@ owner sweeps with `deleteWhere`) or `{ none }`. A kind in `settings` may not bou
 Every result is three-way: a row, `null`, or the call THROWS (a typed `records/<code>` error;
 `asRecordsError` rebuilds the class across a wire). All calls are scoped to the caller's own kinds.
 
+**A read fills the defaults of fields the stored body lacks.** The schema (and its `.default()`) runs
+on write only, so a body saved before a field was added to the kind has no such field while the type
+says it is there. Every read (`get`, `getMany`, `query`, `getResolved`) fills the missing fields from the
+schema, in memory, in the kind handle (`record-read-defaults.ts`): top-level fields, nested objects and
+the objects inside arrays, from a plan computed once per kind. Nothing is parsed, so a body the schema
+no longer accepts still comes back as stored (unknown keys included) and a redacted secret is never
+touched; nothing is written back and no stored row changes. A default that differs between two calls (an
+id, a timestamp) is NOT invented for a stored record: that field stays absent, so declare it optional or
+migrate the rows. The first fill of a kind is logged once at debug, naming the kind and the fields.
+A spec that proves a new defaulted field reads the OLD body: write through the old kind definition,
+read through the new one.
+
 | Op | Notes |
 | --- | --- |
 | `get`, `getMany` (<= 1000) | primary-key reads |

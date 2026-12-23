@@ -1191,12 +1191,13 @@ export class AddonPackageService {
    * `applyUpdate` would destroy the rollback exactly when it is needed.
    * FAILURE ⇒ the backup is retained so the operator can roll back.
    *
-   * Never throws. `clearBackup` swallows its own IO failures, and any
+   * Returns the failure to report in the update result (`null` when the new
+   * version came up). Never throws. `clearBackup` swallows its own IO failures, and any
    * surprise from the restart path is logged rather than propagated: an
    * undeleted backup is a disk-space problem, a throw after a successful
    * update is an outage.
    */
-  private async confirmOrRetainBackup(name: string, backupDir?: string): Promise<void> {
+  private async confirmOrRetainBackup(name: string, backupDir?: string): Promise<string | null> {
     try {
       const result = await this.addonRegistry.restartPackage(name)
       if (result.success) {
@@ -1204,21 +1205,23 @@ export class AddonPackageService {
           meta: { name, restarted: result.restarted },
         })
         if (backupDir != null) await this.installer!.clearBackup(name)
-        return
+        return null
       }
-      this.logger.warn(
+      this.logger.error(
         backupDir != null
           ? 'Restart after update did not confirm — backup retained for rollback'
           : 'Restart after update did not confirm — no backup was taken',
         { meta: { name, backupDir, errors: result.errors } },
       )
+      return `the updated addon did not start: ${result.errors.join('; ')}`
     } catch (err: unknown) {
-      this.logger.warn(
+      this.logger.error(
         backupDir != null
           ? 'Post-update confirmation failed — backup retained for rollback'
           : 'Post-update confirmation failed — no backup was taken',
         { meta: { name, backupDir, error: errMsg(err) } },
       )
+      return `the update could not be confirmed: ${errMsg(err)}`
     }
   }
 
@@ -1340,11 +1343,19 @@ export class AddonPackageService {
         this.logger.info('Addon package updated, triggering hot-reload', {
           meta: { name, updatedVersion },
         })
-        await this.confirmOrRetainBackup(name, result.backupDir)
+        const startFailure = await this.confirmOrRetainBackup(name, result.backupDir)
 
         // Clear update cache so next check reflects new state
         this.cachedUpdates = null
 
+        if (startFailure !== null) {
+          return {
+            success: false,
+            version: updatedVersion,
+            requiresRestart: false,
+            error: startFailure,
+          }
+        }
         this.sendUpdateNotification(name, updatedVersion)
         return { success: true, version: updatedVersion, requiresRestart: false }
       }
@@ -1436,11 +1447,19 @@ export class AddonPackageService {
       this.logger.info('Staged addon swap complete, triggering hot-reload', {
         meta: { name, updatedVersion },
       })
-      await this.confirmOrRetainBackup(name, r.backupDir)
+      const startFailure = await this.confirmOrRetainBackup(name, r.backupDir)
 
       // Clear update cache so next check reflects new state
       this.cachedUpdates = null
 
+      if (startFailure !== null) {
+        return {
+          success: false,
+          version: updatedVersion,
+          requiresRestart: false,
+          error: startFailure,
+        }
+      }
       this.sendUpdateNotification(name, updatedVersion)
       return { success: true, version: updatedVersion, requiresRestart: false }
     } catch (error: unknown) {

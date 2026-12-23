@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
 - Add EpisodeTracker, the helper that logs a repeating condition once per episode.
 
+### Fixed
+
+- A record saved before a field with a default was added to its kind now reads with that default instead of without the field
+
 ## [0.1.135] - 2026-12-23
 
 ### Changed

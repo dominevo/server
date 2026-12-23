@@ -33,6 +33,11 @@ export interface RunnerProcessSnapshot {
 /** `$process.list` row plus the pid the lifecycle log has to name. */
 export interface ListedRunner extends RunnerProcessSnapshot {
   readonly pid: number | null
+  /** The supervisor's state (`starting` | `running` | `crashed` | `failed` | ...); null when the row names none. */
+  readonly state: string | null
+  readonly restartCount: number | null
+  /** Why a `refused` runner said it will not start; null otherwise. */
+  readonly refusal: string | null
 }
 
 /** `$process.restart` reply, narrowed off the untyped broker boundary. */
@@ -53,7 +58,49 @@ export function parseListedRunner(value: unknown): ListedRunner | null {
     if (typeof id !== 'string') return null
     ids.push(id)
   }
-  return { name, addonIds: ids, pid: typeof pid === 'number' ? pid : null }
+  const state = Reflect.get(value, 'state')
+  const restartCount = Reflect.get(value, 'restartCount')
+  const refusal = Reflect.get(value, 'refusal')
+  const reason =
+    typeof refusal === 'object' && refusal !== null ? Reflect.get(refusal, 'reason') : null
+  return {
+    name,
+    addonIds: ids,
+    pid: typeof pid === 'number' ? pid : null,
+    state: typeof state === 'string' ? state : null,
+    restartCount: typeof restartCount === 'number' ? restartCount : null,
+    refusal: typeof reason === 'string' ? reason : null,
+  }
+}
+
+/**
+ * The runner states that mean the process this restart started is NOT serving: the crash breaker
+ * tripped (`failed`), the addon refused to start, or the runner was stopped. `crashed` / `starting`
+ * are transient and only count against a restart whose declared capabilities never came back.
+ */
+const TERMINAL_RUNNER_STATES: ReadonlySet<string> = new Set(['failed', 'refused', 'stopped'])
+
+export interface RunnerStartFailure {
+  readonly state: string
+  readonly restartCount: number | null
+  readonly reason: string
+}
+
+/**
+ * Whether a restarted runner is known NOT to have come up. A row that names no state, or no row at
+ * all, is unknown and never a failure (a failed `$process.list` reads as empty).
+ */
+export function runnerStartFailure(
+  row: ListedRunner | undefined,
+  capabilitiesMissing: boolean,
+): RunnerStartFailure | null {
+  if (row === undefined || row.state === null) return null
+  const transient = row.state === 'crashed' || row.state === 'starting'
+  if (!TERMINAL_RUNNER_STATES.has(row.state) && !(transient && capabilitiesMissing)) return null
+  const reason =
+    row.refusal ??
+    (row.state === 'failed' ? 'the crash circuit breaker tripped' : `the runner is ${row.state}`)
+  return { state: row.state, restartCount: row.restartCount, reason }
 }
 
 export function readProcessPid(value: unknown): number | null {

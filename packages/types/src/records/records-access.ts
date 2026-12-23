@@ -43,6 +43,12 @@ import {
   type RecordKindDeclaration,
 } from './record-kind.js'
 import { mapSecretLeaves, REMOVE_LEAF, recordSecretRef } from './secret-paths.js'
+import {
+  buildReadDefaultsPlan,
+  fillReadDefaults,
+  type FillReport,
+  type ReadDefaultsPlan,
+} from './record-read-defaults.js'
 
 /** The wire: the `records` provider's methods. The owner is never an argument. */
 export type RecordsTransport = IRecordsProvider
@@ -68,6 +74,7 @@ export interface RecordPut<T> {
 
 export interface RecordsLogger {
   warn(message: string, extras?: { readonly meta?: Record<string, unknown> }): void
+  debug?(message: string, extras?: { readonly meta?: Record<string, unknown> }): void
 }
 
 export interface RecordsAccessOptions {
@@ -254,6 +261,8 @@ function toRow<T>(view: RecordView, data: T): RecordRow<T> {
 class KindHandle<T> implements RecordKindHandle<T> {
   readonly name: string
   private readonly decl: RecordKindDeclaration
+  private readPlan: ReadDefaultsPlan | undefined
+  private reportedFill = false
 
   constructor(
     private readonly def: DefinedRecordKind,
@@ -276,11 +285,25 @@ class KindHandle<T> implements RecordKindHandle<T> {
     return this.o.secrets
   }
 
-  /** Read the body as the schema's type. The engine already redacted the secrets. */
+  /**
+   * Read the body as the schema's type. The engine already redacted the
+   * secrets; the fields a body saved before they existed lacks are filled with
+   * the schema's stable defaults (`record-read-defaults.ts`), in memory only.
+   */
   private typed(view: RecordView): RecordRow<T> {
+    this.readPlan ??= buildReadDefaultsPlan(this.def.schema)
+    const report: FillReport = { filled: new Set() }
+    const body = fillReadDefaults(this.readPlan, view.data, report)
+    if (report.filled.size > 0 && !this.reportedFill) {
+      this.reportedFill = true
+      this.o.logger?.debug?.(
+        `records: a stored ${this.name} record lacked fields its schema defaults; read with the defaults`,
+        { meta: { kind: this.name, fields: [...report.filled] } },
+      )
+    }
     // The engine stored what this handle's schema validated on write.
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- documented type boundary: rows are written through this schema
-    return toRow(view, view.data as T)
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- documented type boundary: rows are written through this schema, missing defaulted fields filled above
+    return toRow(view, body as T)
   }
 
   /**

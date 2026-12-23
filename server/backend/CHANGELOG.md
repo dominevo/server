@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the new copy is built beside the folder and swapped in by two renames, a swap killed half-way (a rollback included) is repaired at the next boot, and a failed manifest write after a swap puts the previous copy back
 - A disabled customization whose target device is gone is logged at debug instead of error.
 
+### Fixed
+
+- An addon update reports a failed start (with the reason) when the new runner crashed or the crash breaker tripped, instead of logging that the addon restarted
+
 ## [0.1.204] - 2026-12-23
 
 ### Changed

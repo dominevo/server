@@ -26,21 +26,30 @@ interface LoadedProcess {
   readonly name: string
   readonly addonIds: readonly string[]
   loaded: Readonly<Record<string, string>>
+  /** What `$process.list` reports; absent in the specs that predate runner states. */
+  state?: string
 }
 
 type InfoMock = ReturnType<typeof vi.fn<(message: string, extras?: LogExtras) => void>>
 
-function logger(): { readonly sink: IScopedLogger; readonly info: InfoMock } {
+type ErrorMock = ReturnType<typeof vi.fn<(message: string, extras?: LogExtras) => void>>
+
+function logger(): {
+  readonly sink: IScopedLogger
+  readonly info: InfoMock
+  readonly error: ErrorMock
+} {
+  const error: ErrorMock = vi.fn<(message: string, extras?: LogExtras) => void>()
   const info: InfoMock = vi.fn<(message: string, extras?: LogExtras) => void>()
   const sink: IScopedLogger = {
     info,
     warn: vi.fn(),
-    error: vi.fn(),
+    error,
     debug: vi.fn(),
     child: () => sink,
     withTags: () => sink,
   }
-  return { sink, info }
+  return { sink, info, error }
 }
 
 function declaration(id: string): AddonDeclaration {
@@ -55,6 +64,8 @@ function harness(): {
   holdNextRestart: boolean
   releaseRestart: (() => void) | null
   readonly restarts: number
+  stateAfterRestart: string | undefined
+  readonly error: ErrorMock
 } {
   const disk: Record<string, string> = {
     [HA]: '99.2.700',
@@ -65,6 +76,7 @@ function harness(): {
     holdNextRestart: boolean
     releaseRestart: (() => void) | null
     restarts: number
+    stateAfterRestart: string | undefined
   } = {
     process: {
       pid: 1948,
@@ -75,6 +87,7 @@ function harness(): {
     holdNextRestart: false,
     releaseRestart: null,
     restarts: 0,
+    stateAfterRestart: undefined,
   }
 
   const call = async (action: string): Promise<unknown> => {
@@ -84,6 +97,7 @@ function harness(): {
           name: state.process.name,
           addonIds: state.process.addonIds,
           pid: state.process.pid,
+          ...(state.process.state === undefined ? {} : { state: state.process.state }),
         },
       ]
     }
@@ -102,13 +116,14 @@ function harness(): {
         name: GROUP,
         addonIds: [HA, GOOGLE],
         loaded,
+        ...(state.stateAfterRestart === undefined ? {} : { state: state.stateAfterRestart }),
       }
       return { success: true, pid: state.process.pid }
     }
     throw new Error(`unexpected broker action ${action}`)
   }
 
-  const { sink, info } = logger()
+  const { sink, info, error } = logger()
   const loggingService = { createLogger: () => sink }
   const registry = new AddonRegistryService(
     loggingService as never,
@@ -168,6 +183,13 @@ function harness(): {
     get restarts() {
       return state.restarts
     },
+    get stateAfterRestart() {
+      return state.stateAfterRestart
+    },
+    set stateAfterRestart(value: string | undefined) {
+      state.stateAfterRestart = value
+    },
+    error,
   }
 }
 
@@ -234,5 +256,32 @@ describe('grouped runner updates in quick succession', () => {
     expect(h.restarts).toBeGreaterThanOrEqual(2)
     const line = restartedLine(h.info, '99.1.126')
     expect(line).toMatch(/runner pid \d+ -> \d+/)
+  })
+
+  it('does not say restarted when the new runner crashed and the breaker tripped', async () => {
+    const h = harness()
+    h.disk[HA] = '99.2.701'
+    const entries = Reflect.get(h.registry, 'addonEntries') as Map<
+      string,
+      { packageVersion: string }
+    >
+    entries.get(HA)!.packageVersion = '99.2.701'
+    h.stateAfterRestart = 'failed'
+
+    const result = await h.registry.restartAddon(HA)
+
+    expect(result.success).toBe(false)
+    expect(result.error).toMatch(/did not start.*failed/)
+    expect(restartedLine(h.info, '99.2.701')).toBeUndefined()
+    const lines = h.error.mock.calls.map((c) => c[0])
+    expect(lines.some((m) => /restart failed/i.test(m))).toBe(true)
+  })
+
+  it('says restarted when the new runner is running', async () => {
+    const h = harness()
+    h.stateAfterRestart = 'running'
+    const result = await h.registry.restartAddon(HA)
+    expect(result.success).toBe(true)
+    expect(restartedLine(h.info, '99.2.700')).toBeDefined()
   })
 })
