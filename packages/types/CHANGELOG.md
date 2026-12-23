@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - calendars: a listed calendar can carry readBlocked (sign-in-required or unreachable) when its events cannot be read
+- Add EpisodeTracker, the helper that logs a repeating condition once per episode.
 
 ## [0.1.134] - 2026-12-23
 

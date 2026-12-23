@@ -1,4 +1,4 @@
-import { errMsg, type IScopedLogger } from '@dominevo/types'
+import { EpisodeTracker, errMsg, type IScopedLogger } from '@dominevo/types'
 import type { UnraidConnectionConfig } from './config.js'
 import { unraidInstances } from './unraid-node-resolver.js'
 import type {
@@ -133,6 +133,7 @@ export class UnraidIntegrationManager {
     this.#status = 'connecting'
     this.#error = null
     this.#loggedSchemaMisses.clear()
+    this.#sectionEpisodes = new EpisodeTracker<UnraidSnapshotSection>()
     this.#reportedGaps = ''
 
     const client = this.#makeClient({
@@ -146,7 +147,7 @@ export class UnraidIntegrationManager {
 
     await client.connect()
     this.#pollAttemptedAt = Date.now()
-    this.#snapshot = await fetchSnapshot(client, this.#sectionFailed)
+    this.#snapshot = await fetchSnapshot(client, this.#sections)
     this.#polledAt = Date.now()
     this.#reportSchemaGaps(client)
 
@@ -221,7 +222,7 @@ export class UnraidIntegrationManager {
     if (client === null || this.#status === 'connecting') return
     this.#pollAttemptedAt = Date.now()
     try {
-      const snapshot = await fetchSnapshot(client, this.#sectionFailed)
+      const snapshot = await fetchSnapshot(client, this.#sections)
       // Stopped or reconnected while the read was out: its answer belongs to no one.
       if (this.#client !== client) return
       this.#snapshot = snapshot
@@ -242,6 +243,7 @@ export class UnraidIntegrationManager {
   }
 
   readonly #loggedSchemaMisses = new Set<string>()
+  #sectionEpisodes = new EpisodeTracker<UnraidSnapshotSection>()
   #reportedGaps = ''
 
   /**
@@ -266,26 +268,45 @@ export class UnraidIntegrationManager {
     }
   }
 
-  /** A list section that failed is unknown this poll; say so, it changes what is shown. */
-  readonly #sectionFailed =
-    (section: UnraidSnapshotSection) =>
-    (error: string): void => {
+  /**
+   * A section that failed is unknown this poll; say so, it changes what is shown. A failure
+   * that repeats every poll is one episode: the warning is the start (and any change of
+   * reason), the repeats are debug, the recovery is one info line.
+   */
+  readonly #sections: SectionObserver = {
+    failed: (section, error) => {
+      const reason = sectionFailureReason(error)
       // A schema miss is a fact of the connection, not of the poll: said once per connect.
-      if (sectionFailureReason(error) === 'schema-field-missing') {
+      if (reason === 'schema-field-missing') {
         const key = `${section}\u0000${error}`
         if (this.#loggedSchemaMisses.has(key)) return
         this.#loggedSchemaMisses.add(key)
       }
-      this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', {
+      const step = this.#sectionEpisodes.observe(section, error)
+      const extras = {
+        tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
+        meta: { section, error, reason, ...deviceIdKnownMeta(this.#id) },
+      }
+      if (step.kind === 'repeat') {
+        this.#logger.debug('UnraidIntegrationManager: section read still failing', extras)
+        return
+      }
+      this.#logger.warn('UnraidIntegrationManager: section read failed — kept as unknown', extras)
+    },
+    read: (section) => {
+      const ended = this.#sectionEpisodes.end(section)
+      if (ended === null) return
+      this.#logger.info('UnraidIntegrationManager: section read recovered', {
         tags: { instanceId: this.#id, ...deviceTagsOf(this.#id) },
         meta: {
           section,
-          error,
-          reason: sectionFailureReason(error),
+          failedForMs: ended.sinceMs,
+          polls: ended.repeats + 1,
           ...deviceIdKnownMeta(this.#id),
         },
       })
-    }
+    },
+  }
 }
 
 /** Why a section read failed: the API schema lacks a field, or anything else. */
@@ -314,22 +335,30 @@ export function deviceIdKnownMeta(integrationId: string): { readonly deviceIdKno
   return { deviceIdKnown: unraidInstances.getHostDevice(integrationId) !== null }
 }
 
+/** What a poll reports about each optional section it read. */
+interface SectionObserver {
+  /** The section read failed; `error` is the failure text. */
+  failed(section: UnraidSnapshotSection, error: string): void
+  /** The section answered (possibly with nothing). */
+  read(section: UnraidSnapshotSection): void
+}
+
 /** Aggregate one snapshot from the client's domain namespaces. */
 async function fetchSnapshot(
   client: UnraidClientLike,
-  onSectionFailed: (section: UnraidSnapshotSection) => (error: string) => void,
+  sections: SectionObserver,
 ): Promise<UnraidSnapshot> {
   const upsDomain = client.ups
   const [array, cpu, dockers, vms, ups, notifications, identity] = await Promise.all([
     client.array.get(),
     client.system.cpu(),
-    readSection(() => client.docker.list(), onSectionFailed('dockers')),
-    readSection(() => client.vms.list(), onSectionFailed('vms')),
+    readSection(() => client.docker.list(), sections, 'dockers'),
+    readSection(() => client.vms.list(), sections, 'vms'),
     // A client without the UPS domain cannot say: unknown, not "no UPS".
     upsDomain === undefined
       ? Promise.resolve(null)
-      : readSection(() => upsDomain.list(), onSectionFailed('ups')),
-    readOne(() => client.notifications.active(), onSectionFailed('notifications')),
+      : readSection(() => upsDomain.list(), sections, 'ups'),
+    readOne(() => client.notifications.active(), sections, 'notifications'),
     readIdentity(client),
   ])
   return {
@@ -352,12 +381,15 @@ async function fetchSnapshot(
  */
 async function readSection<T>(
   read: () => Promise<readonly T[]>,
-  onFailed: (error: string) => void,
+  sections: SectionObserver,
+  section: UnraidSnapshotSection,
 ): Promise<readonly T[] | null> {
   try {
-    return await read()
+    const answer = await read()
+    sections.read(section)
+    return answer
   } catch (err) {
-    onFailed(errMsg(err))
+    sections.failed(section, errMsg(err))
     return null
   }
 }
@@ -365,12 +397,15 @@ async function readSection<T>(
 /** Read one optional single-value section: a failure is `null` (unknown) and never fails the poll. */
 async function readOne<T>(
   read: () => Promise<T>,
-  onFailed: (error: string) => void,
+  sections: SectionObserver,
+  section: UnraidSnapshotSection,
 ): Promise<T | null> {
   try {
-    return await read()
+    const answer = await read()
+    sections.read(section)
+    return answer
   } catch (err) {
-    onFailed(errMsg(err))
+    sections.failed(section, errMsg(err))
     return null
   }
 }

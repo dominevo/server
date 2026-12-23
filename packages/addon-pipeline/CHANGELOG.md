@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Per-face diagnostics (below the embedding score floor, accepted face) are debug, and a stream whose SDP parameter sets do not parse is warned once per episode instead of once per dial.
+
 ## [0.1.31] - 2026-12-21
 
 ### Changed

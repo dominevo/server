@@ -692,7 +692,7 @@ export class Composer {
     for (const p of planned) {
       const previous = this.live.get(p.block.id)
       const lost = lostTarget(p, previous?.planned)
-      if (lost !== null) this.ungraftGone(p.block.id, lost.target, lost.deviceId)
+      if (lost !== null) this.ungraftGone(p.block.id, p.block.enabled, lost.target, lost.deviceId)
       const rebuildError = rebuildErrors.get(p.block.id) ?? null
       if (previous !== undefined && rebuildError !== null) {
         // The old device is still live: keep its plan too, so the next apply retries.
@@ -884,12 +884,18 @@ export class Composer {
     return { reset, stopped }
   }
 
-  private ungraftGone(blockId: string, target: PlannedExistingTarget, deviceId: number): void {
+  private ungraftGone(
+    blockId: string,
+    enabled: boolean,
+    target: PlannedExistingTarget,
+    deviceId: number,
+  ): void {
     this.grafts.gone(deviceId)
     ungraftGoneTarget({
       grafts: this.deps.grafts,
       logger: this.deps.logger,
       blockId,
+      enabled,
       deviceId,
       ref: target.ref,
       features: target.features,
@@ -1106,7 +1112,7 @@ export class Composer {
       if (resolution.kind !== 'missing') continue
       entry.runtime?.stop()
       this.unsynced = new Set([...this.unsynced].filter((r) => r !== entry.runtime))
-      this.ungraftGone(blockId, target, deviceId)
+      this.ungraftGone(blockId, entry.planned.block.enabled, target, deviceId)
       next.set(blockId, {
         ...entry,
         runtime: null,

@@ -875,6 +875,21 @@ describe('rule 5 — the target device gone on two agreeing reads', () => {
     expect(ungrafts).toEqual([])
   })
 
+  it('a DISABLED block whose target is gone says so at debug, an enabled one still at error', async () => {
+    hub.remove(FEEDER)
+    await composer.apply(input([block({ composition: ADD_BATTERY, enabled: false })]))
+    await flush()
+    const gone = (level: string) =>
+      log.lines.filter((l) => l.level === level && l.message.includes('target device is gone'))
+    expect(gone('error')).toEqual([])
+    expect(gone('warn')).toEqual([])
+    expect(gone('debug').length).toBeGreaterThanOrEqual(1)
+    log.lines.length = 0
+    await composer.apply(input([block({ id: 'b-enabled', composition: ADD_BATTERY })]))
+    await flush()
+    expect(gone('error').length).toBeGreaterThanOrEqual(1)
+  })
+
   it('a target already gone at boot fails the block by name and claims nothing', async () => {
     hub.remove(FEEDER)
     const result = await composer.apply(input([block({ composition: ADD_BATTERY })]))

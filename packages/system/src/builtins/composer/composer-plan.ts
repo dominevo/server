@@ -496,7 +496,10 @@ export function logPlanTransition(
     },
   }
   if (target.kind === 'existing' && target.gone !== null) {
-    logger.error(
+    // A disabled block runs nothing: its lost target is a fact, not a failure to act on.
+    const log = p.block.enabled ? logger.error : logger.debug
+    log.call(
+      logger,
       'customization target device is gone — the block failed; only the operator ends this (edit or restart the block)',
       {
         ...extras,

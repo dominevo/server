@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { errMsg, type UnifiedBrokerStatus, type IScopedLogger } from '@dominevo/types'
+import { EpisodeTracker, errMsg, type UnifiedBrokerStatus, type IScopedLogger } from '@dominevo/types'
 
 type BrokerStatus = UnifiedBrokerStatus
 import { sameConnection, type EspBrokerEntry, type EspConnection } from './config.js'
@@ -124,6 +124,8 @@ class BoardSession {
   private cancelRetry: (() => void) | null = null
   private abort: AbortController | null = null
   private attempt = 0
+  /** One unreachable board is one episode in the log, not one line per retry. */
+  private episode = new EpisodeTracker<string>()
   private stopped = true
   /** Bumped on every start/stop so a late result of an older attempt is ignored. */
   private generation = 0
@@ -166,6 +168,7 @@ class BoardSession {
     this.generation += 1
     this.cancelRetry?.()
     this.cancelRetry = null
+    this.episode = new EpisodeTracker<string>()
     this.abort?.abort()
     this.abort = null
     await this.dropLink()
@@ -195,10 +198,13 @@ class BoardSession {
       if (this.stopped || generation !== this.generation) return
       const failure = err instanceof EspLinkError ? err : new EspLinkError('error', errMsg(err))
       this.fail(failure)
-      logger.warn('esphome: board connection failed', {
+      const step = this.episode.observe(this.id, failure.reason)
+      const extras = {
         ...this.tags(),
         meta: { brokerId: this.id, reason: failure.reason, error: this.error },
-      })
+      }
+      if (step.kind === 'repeat') logger.debug('esphome: board connection still failing', extras)
+      else logger.warn('esphome: board connection failed', extras)
     }
   }
 
@@ -316,9 +322,14 @@ class BoardSession {
     }
     this.unsubClose = link.onClose((cause) => this.onClosed(link, cause))
     this.deps.hub.attach(this.id, link)
+    const ended = this.episode.end(this.id)
     this.deps.logger.info('esphome: board connected', {
       ...this.tags(),
-      meta: { brokerId: this.id, entityCount: link.entities().length },
+      meta: {
+        brokerId: this.id,
+        entityCount: link.entities().length,
+        ...(ended === null ? {} : { unreachableForMs: ended.sinceMs, failedAttempts: ended.repeats + 1 }),
+      },
     })
     this.learnAddress(address, board.name)
     this.deps.onConnected?.(this.id)
@@ -332,6 +343,7 @@ class BoardSession {
     this.deps.onDisconnected?.(this.id)
     if (this.stopped) return
     this.fail(cause ?? new EspLinkError('unreachable', 'connection closed'))
+    this.episode.observe(this.id, cause?.reason ?? 'closed')
     this.deps.logger.warn('esphome: board connection lost', {
       ...this.tags(),
       meta: {

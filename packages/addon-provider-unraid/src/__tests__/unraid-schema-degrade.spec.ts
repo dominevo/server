@@ -197,7 +197,11 @@ describe('the integration manager says a schema miss once per connect', () => {
     unraidInstances.setHostDevice('int_0072', 7201)
   })
 
-  function managerOn(lines: LogLine[], missing: readonly string[]): UnraidIntegrationManager {
+  function managerOn(
+    lines: LogLine[],
+    missing: readonly string[],
+    vmsList: () => Promise<[]> = async () => [],
+  ): UnraidIntegrationManager {
     return new UnraidIntegrationManager({
       id: 'int_0072',
       name: 'Tower',
@@ -224,7 +228,7 @@ describe('the integration manager says a schema miss once per connect', () => {
             }),
           },
           system: { cpu: async () => ({ percent: 1, tempC: null, powerW: null }) },
-          vms: { ...live.vms, list: async () => [] },
+          vms: { ...live.vms, list: vmsList },
         }
       },
     })
@@ -263,6 +267,66 @@ describe('the integration manager says a schema miss once per connect', () => {
     await manager.start()
     await manager.poll()
     expect(gapLines(lines)).toHaveLength(2)
+    await manager.stop()
+  })
+})
+
+describe('a section that keeps failing is one episode in the log', () => {
+  beforeEach(() => {
+    unraidInstances.setHostDevice('int_0072', 7201)
+  })
+
+  it('warns at the start, debugs the repeats, says info once when it recovers', async () => {
+    const lines: LogLine[] = []
+    let failure: string | null = 'connection reset'
+    const manager = new UnraidIntegrationManager({
+      id: 'int_0072',
+      name: 'Tower',
+      connection: settingsToConnection({ host: 'tower.example.com', apiKey: 'k' }),
+      logger: recordingLogger(lines),
+      onConnected: () => undefined,
+      onDisconnected: () => undefined,
+      onPolled: () => undefined,
+      makeClient: () => {
+        const live = liveOn(serverLacking([]))
+        return {
+          ...live,
+          connect: async () => undefined,
+          array: {
+            ...live.array,
+            get: async () => ({
+              state: 'STARTED',
+              capacityKb: { total: 1, used: 0, free: 1 },
+              parityCheck: null,
+              disks: [],
+            }),
+          },
+          system: { cpu: async () => ({ percent: 1, tempC: null, powerW: null }) },
+          vms: {
+            ...live.vms,
+            list: async () => {
+              if (failure !== null) throw new Error(failure)
+              return []
+            },
+          },
+        }
+      },
+    })
+    const vmLines = (level: string): LogLine[] =>
+      lines.filter((l) => l.level === level && l.extras?.meta?.['section'] === 'vms')
+    await manager.start()
+    for (let i = 0; i < 4; i += 1) await manager.poll()
+    expect(vmLines('warn')).toHaveLength(1)
+    expect(vmLines('warn')[0]?.extras?.tags).toMatchObject({ deviceId: 7201 })
+    expect(vmLines('debug').length).toBeGreaterThanOrEqual(3)
+    failure = 'timeout'
+    await manager.poll()
+    expect(vmLines('warn')).toHaveLength(2)
+    failure = null
+    await manager.poll()
+    await manager.poll()
+    expect(vmLines('info')).toHaveLength(1)
+    expect(vmLines('warn')).toHaveLength(2)
     await manager.stop()
   })
 })

@@ -120,6 +120,8 @@ export interface GoneTargetUngraft {
   readonly grafts: ComposerGraftPorts | undefined
   readonly logger: IScopedLogger
   readonly blockId: string
+  /** A disabled block runs nothing, so its lost target is not an operator-facing failure: debug. */
+  readonly enabled: boolean
   readonly deviceId: number
   readonly ref: CompositionSourceRef
   readonly features: readonly CompositionFeaturePlan[]
@@ -134,7 +136,9 @@ export function ungraftGoneTarget(input: GoneTargetUngraft): void {
   const { grafts, deviceId } = input
   const added = addedCapsOf(input.features)
   for (const cap of added) grafts?.ungraft(deviceId, cap, TARGET_GONE_UNGRAFT_REASON)
-  input.logger.error(
+  const log = input.enabled ? input.logger.error : input.logger.debug
+  log.call(
+    input.logger,
     'customization target device is gone — the block failed and its grafts are removed; only the operator ends this (edit or restart the block)',
     {
       tags: { deviceId },

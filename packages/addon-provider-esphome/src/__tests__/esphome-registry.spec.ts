@@ -428,3 +428,36 @@ describe('broker log lines carry the container device id', () => {
     }
   })
 })
+
+describe('an unreachable board is one episode in the log', () => {
+  it('warns at the start, debugs the retries, says info once when it connects', async () => {
+    const link = new FakeLink([])
+    const unreachable = (): EspLinkError => new EspLinkError('unreachable', 'no route')
+    const factory = new FakeFactory(unreachable(), unreachable(), unreachable(), link)
+    const { registry, lines, queue } = setup(factory, undefined, { deviceIdFor: () => 6565 })
+    await registry.createEntry('Board A', { ...connection, host: '192.0.2.9' })
+    await flush()
+    for (let i = 0; i < 2; i += 1) {
+      queue
+        .filter((q) => !q.cancelled)
+        .at(-1)
+        ?.run()
+      await flush()
+    }
+    const failed = lines.filter((l) => l.message === 'esphome: board connection failed')
+    expect(failed.map((l) => l.level)).toEqual(['warn'])
+    expect(JSON.stringify(failed[0]?.extras)).toContain('"reason":"unreachable"')
+    expect(JSON.stringify(failed[0]?.extras)).toContain('"tags":{"deviceId":6565}')
+    expect(lines.filter((l) => l.level === 'debug')).toHaveLength(2)
+    queue
+      .filter((q) => !q.cancelled)
+      .at(-1)
+      ?.run()
+    await flush()
+    const connected = lines.filter((l) => l.message === 'esphome: board connected')
+    expect(connected).toHaveLength(1)
+    expect(connected[0]?.level).toBe('info')
+    expect(JSON.stringify(connected[0]?.extras)).toContain('"failedAttempts":3')
+  })
+})
+

@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- A disabled customization whose target device is gone is logged at debug instead of error.
 
 ## [0.1.203] - 2026-12-23
 

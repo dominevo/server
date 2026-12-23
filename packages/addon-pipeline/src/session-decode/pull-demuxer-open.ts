@@ -141,7 +141,21 @@ export interface PullDemuxerOpenResult<TDemuxer extends PullDemuxerLike> {
   readonly demuxerOpenMs: number
   /** Whether `avformat_find_stream_info` actually ran. */
   readonly streamInfoProbed: boolean
+  /**
+   * What parsing the SDP-derived parameter sets did, so the caller can log a stream
+   * that keeps failing as one episode instead of once per dial. `not-attempted`: the
+   * probe ran, or no extradata came with the open.
+   */
+  readonly spsParse: SpsParseOutcome
 }
+
+/** The result of `parseExtradata` on the opened input; `code` is the negative status. */
+export type SpsParseOutcome =
+  | { readonly status: 'parsed' }
+  | { readonly status: 'failed'; readonly code: number }
+  | { readonly status: 'not-attempted' }
+
+const NOT_ATTEMPTED: SpsParseOutcome = { status: 'not-attempted' }
 
 /**
  * Open the pull input, skipping `avformat_find_stream_info` when the opened
@@ -162,7 +176,7 @@ export async function openPullDemuxer<TDemuxer extends PullDemuxerLike>(
       signal: params.signal,
       skipStreamInfo: false,
     })
-    return { demuxer, demuxerOpenMs: Date.now() - startedAt, streamInfoProbed: true }
+    return { demuxer, demuxerOpenMs: Date.now() - startedAt, streamInfoProbed: true, spsParse: NOT_ATTEMPTED }
   }
 
   const demuxer = await params.open(params.url, {
@@ -175,17 +189,14 @@ export async function openPullDemuxer<TDemuxer extends PullDemuxerLike>(
     // The SDP already carried the parameter sets. Derive geometry from them
     // instead of reading packets for it.
     const parsed = videoStream.codecpar.parseExtradata()
-    if (parsed < 0) {
-      // Not fatal — the decoder parses the SPS itself on its first packet, and
-      // every filtergraph in this worker is built from the DECODED frame's
-      // dimensions, never the stream's. Still said out loud: a silent parse
-      // failure here is how "the fast path is fine" stops being checkable.
-      params.note(
-        `decode-worker-child: SPS parse from SDP extradata failed (${parsed}) — ` +
-          'decoding anyway, geometry comes from the first decoded frame\n',
-      )
-    }
-    return { demuxer, demuxerOpenMs: Date.now() - startedAt, streamInfoProbed: false }
+    // Not fatal when it fails — the decoder parses the SPS itself on its first packet, and
+    // every filtergraph in this worker is built from the DECODED frame's dimensions, never
+    // the stream's. The outcome is returned, never swallowed: the caller says it out loud,
+    // once per episode (a silent parse failure here is how "the fast path is fine" stops
+    // being checkable, and a line per dial is how the log stops being readable).
+    const spsParse: SpsParseOutcome =
+      parsed < 0 ? { status: 'failed', code: parsed } : { status: 'parsed' }
+    return { demuxer, demuxerOpenMs: Date.now() - startedAt, streamInfoProbed: false, spsParse }
   }
 
   // Nothing usable came out of the open. Pay the probe rather than hand
@@ -202,5 +213,10 @@ export async function openPullDemuxer<TDemuxer extends PullDemuxerLike>(
     signal: params.signal,
     skipStreamInfo: false,
   })
-  return { demuxer: probed, demuxerOpenMs: Date.now() - startedAt, streamInfoProbed: true }
+  return {
+    demuxer: probed,
+    demuxerOpenMs: Date.now() - startedAt,
+    streamInfoProbed: true,
+    spsParse: NOT_ATTEMPTED,
+  }
 }

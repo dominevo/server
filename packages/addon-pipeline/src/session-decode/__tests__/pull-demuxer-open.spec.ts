@@ -38,8 +38,8 @@ interface OpenRecorder {
   readonly open: (url: string, options: PullDemuxerOpenOptions) => Promise<FakeDemuxer>
 }
 
-function makeCodecpar(extradataSize: number): PullCodecParametersLike {
-  return { extradataSize, parseExtradata: vi.fn(() => 0) }
+function makeCodecpar(extradataSize: number, parseStatus = 0): PullCodecParametersLike {
+  return { extradataSize, parseExtradata: vi.fn(() => parseStatus) }
 }
 
 function makeDemuxer(label: string, extradataSize: number | null): FakeDemuxer {
@@ -215,3 +215,36 @@ describe('openPullDemuxer — the stream-info probe', () => {
     }
   })
 })
+
+describe('openPullDemuxer — the SDP parameter-set parse outcome', () => {
+  async function openWith(parseStatus: number) {
+    const note = vi.fn()
+    const demuxer: FakeDemuxer = {
+      label: 'sps',
+      disposed: () => false,
+      video: () => ({ codecpar: makeCodecpar(48, parseStatus) }),
+      [Symbol.dispose]: () => undefined,
+    }
+    const result = await openPullDemuxer({
+      url: URL,
+      demuxerOptions: OPTIONS,
+      signal: new AbortController().signal,
+      open: () => Promise.resolve(demuxer),
+      forceStreamInfoProbe: false,
+      note,
+    })
+    return { result, note }
+  }
+
+  it('returns a failed parse to the caller and writes no per-dial note', async () => {
+    const { result, note } = await openWith(-22)
+    expect(result.spsParse).toEqual({ status: 'failed', code: -22 })
+    expect(note).not.toHaveBeenCalled()
+  })
+
+  it('reports a clean parse', async () => {
+    const { result } = await openWith(0)
+    expect(result.spsParse).toEqual({ status: 'parsed' })
+  })
+})
+

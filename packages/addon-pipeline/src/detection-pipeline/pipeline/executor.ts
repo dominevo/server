@@ -300,6 +300,28 @@ export class PipelineExecutor {
     meta: Readonly<Record<string, unknown>>,
     deviceId?: number,
   ): void {
+    this.throttledLog('warn', key, everyMs, message, meta, deviceId)
+  }
+
+  /** Same throttle for a per-item diagnostic that is not a fault: debug, never warn. */
+  private throttledDebug(
+    key: string,
+    everyMs: number,
+    message: string,
+    meta: Readonly<Record<string, unknown>>,
+    deviceId?: number,
+  ): void {
+    this.throttledLog('debug', key, everyMs, message, meta, deviceId)
+  }
+
+  private throttledLog(
+    level: 'warn' | 'debug',
+    key: string,
+    everyMs: number,
+    message: string,
+    meta: Readonly<Record<string, unknown>>,
+    deviceId?: number,
+  ): void {
     const logger = this.opts.logger
     if (!logger) return
     const now = Date.now()
@@ -309,14 +331,12 @@ export class PipelineExecutor {
     // Device-related diagnostics MUST carry the deviceId tag so they land in
     // the camera's own log stream (operator rule) — an engine failure that only
     // shows in the pool's worker-scoped log is invisible when debugging a camera.
-    if (deviceId !== undefined) {
-      logger.warn(message, { tags: { deviceId }, meta })
-      return
-    }
     // IScopedLogger renders structured fields under `meta` — a flat second arg
     // is dropped, which is why the earlier diagnostic logged the message but not
     // the sizes. Wrap so `faceShortSidePx`/`minFaceSizePx`/`error` show up.
-    logger.warn(message, { meta })
+    const extras = deviceId !== undefined ? { tags: { deviceId }, meta } : { meta }
+    if (level === 'warn') logger.warn(message, extras)
+    else logger.debug(message, extras)
   }
 
   /**
@@ -1224,9 +1244,9 @@ export class PipelineExecutor {
         // A face the detector kept but is not sure enough of to embed (D741:
         // detection floor 0.70, embedding gate 0.85) is work dropped on
         // purpose — said, throttled, per camera. Other children skip silently
-        // as before: a low-score parent there is the common case.
+        // as before: a low-score parent there is the common case. Policy, not a fault: debug.
         if (child.definition.models.find((m) => m.id === child.modelId)?.faceAlignment === true) {
-          this.throttledWarn(
+          this.throttledDebug(
             `face-embed-score-floor:${child.stepId}:${deviceId}`,
             30_000,
             'face detected but below the embedding score floor — no embedding',
@@ -1369,7 +1389,7 @@ export class PipelineExecutor {
               )
               continue // face too small even at native resolution
             }
-            this.throttledWarn(
+            this.throttledDebug(
               `face-embed-diag:${deviceId}`,
               30_000,
               'face embed accepted (scale diagnostic)',

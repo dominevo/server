@@ -901,6 +901,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
    * Reset to 0 the moment a simpleEvent arrives.
    */
   private consecutiveStaleHealthChecks = 0
+  /** Watchdog re-subscribes since the last event: one idle episode, logged once. */
+  private consecutiveWatchdogResubscribes = 0
   /** Wall-clock ms when the next health check is allowed to fire.
    *  Used by `runEventHealthCheckTick` to short-circuit between
    *  backoff windows without changing the underlying interval. */
@@ -9680,9 +9682,18 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     const idleMs = now - reference
     if (idleMs < ReolinkCamera.EVENT_STALE_THRESHOLD_MS) return
 
-    this.ctx.logger.warn('Reolink event watchdog: re-subscribing after idle window', {
+    // One idle episode (no event since) is one warning; the re-subscribes inside it are
+    // debug, and the first event after it says so at info (`handleSimpleEvent`).
+    const idleExtras = {
+      tags: { deviceId: this.id },
       meta: { idleMs, lastEventAt: this.lastEventAt },
-    })
+    }
+    if (this.consecutiveWatchdogResubscribes === 0) {
+      this.ctx.logger.warn('Reolink event watchdog: re-subscribing after idle window', idleExtras)
+    } else {
+      this.ctx.logger.debug('Reolink event watchdog: re-subscribing after idle window', idleExtras)
+    }
+    this.consecutiveWatchdogResubscribes += 1
     try {
       await this.resubscribeSimpleEvents(api, 'watchdog')
       // Reset the baseline so a fresh idle window starts now — no
@@ -12731,6 +12742,14 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // logs `info` again instead of staying on `debug` forever.
     this.consecutiveStaleHealthChecks = 0
     this.nextEventHealthCheckAt = 0
+    if (this.consecutiveWatchdogResubscribes > 0) {
+      // An event ends the idle episode the watchdog opened.
+      this.ctx.logger.info('Reolink event watchdog: events are flowing again', {
+        tags: { deviceId: this.id },
+        meta: { resubscribes: this.consecutiveWatchdogResubscribes },
+      })
+      this.consecutiveWatchdogResubscribes = 0
+    }
     // An inbound push is proof of reachability that cost us nothing — the one
     // kind of proof a battery camera is allowed to give (D173). Every event
     // type counts: motion, AI, battery, awake/sleeping. This is what makes a
