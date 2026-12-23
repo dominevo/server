@@ -85,9 +85,10 @@ export function LightCard({
                     min: 1,
                     max: 100,
                     ariaLabel: brightnessLabel,
-                    disabled: !on,
+                    // Never disabled by the light's state, as in the list row: an off light
+                    // takes a level (what it does with it is the device's), in the muted tone.
                     muted: model.on === false,
-                    valueLabel: (v) => (on ? `${v}%` : null),
+                    valueLabel: (v) => `${v}%`,
                     onCommit: actions.onBrightness,
                     testId: 'dc-light-brightness',
                   }),

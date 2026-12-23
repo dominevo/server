@@ -35,6 +35,19 @@ describe('form control primitives', () => {
     expect(idle.getAttribute('muted')).toBeNull()
   })
 
+  it('a muted Slider takes a lighter fill on the light theme, where the dark one reads as an empty track', () => {
+    render(
+      <>
+        <Slider aria-label="live" min={0} max={10} defaultValue={3} />
+        <Slider aria-label="idle" min={0} max={10} defaultValue={3} muted />
+      </>,
+    )
+    expect(screen.getByLabelText('idle').className).toContain(
+      '[.light_&]:accent-foreground-disabled',
+    )
+    expect(screen.getByLabelText('live').className).not.toContain('[.light_&]')
+  })
+
   it('Radio is a radio input', () => {
     render(<Radio aria-label="r" name="g" />)
     expect(screen.getByLabelText('r')).toHaveProperty('type', 'radio')

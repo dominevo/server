@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - net-hosts: updateHost takes the favourite mark as optional with no default, so an edit that does not state it keeps the stored one
 - New ai-assist capability and ai.assist feature: the surface an app a person runs uses to ask the hub's model
 - The device page marks the brightness level of a light that is off as inactive, so it is no longer drawn as lit.
+- A light's brightness is drawn as off only when the light's own switch reads off, not when another reading of the device does
 
 ### Fixed
 

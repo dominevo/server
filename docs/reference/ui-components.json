@@ -26162,7 +26162,7 @@
           "name": "muted",
           "type": "boolean",
           "optional": true,
-          "doc": "The level of something that is off: the track keeps it, in the muted tone."
+          "doc": "The level of something that is off: the track and the value keep it, in the muted tone."
         },
         {
           "name": "onChange",

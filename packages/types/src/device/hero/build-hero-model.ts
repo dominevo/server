@@ -301,15 +301,23 @@ function adoptTileLook(
   return tile === null ? look : { ...look, tone: tile.tone, animation: tile.animation }
 }
 
-/** Levels that mean nothing while the device is off: a light's brightness. */
+/** Levels that mean nothing while their light is off: a light's brightness. */
 const POWER_FOLLOWING_SLIDER_IDS: ReadonlySet<string> = new Set(['brightness.level'])
 
 /**
- * An off device keeps the level it last had, marked `inactive` so it is not drawn as lit.
- * Only a state that reads `off`: unknown and offline are never drawn as off (D315).
+ * Whether the light itself reads off: its own `switch`, the reading the list row mutes on too.
+ * Never the device's overall state, which another cap may carry (a closed contact, a quiet
+ * running-state) while the light is on. A switch that has not reported, a light with no switch
+ * and an offline device are not "off" (D315).
  */
-function withInactiveLevels(rows: readonly Draft<HeroRow>[], state: HeroState): Draft<HeroRow>[] {
-  if (state !== 'off') return [...rows]
+function lightReadsOff(readings: readonly StateReading[], state: HeroState): boolean {
+  if (state === 'offline') return false
+  return readings.some((r) => r.source === 'switch' && r.state === 'off')
+}
+
+/** A light that is off keeps the level it last had, marked `inactive` so it is not drawn as lit. */
+function withInactiveLevels(rows: readonly Draft<HeroRow>[], lightOff: boolean): Draft<HeroRow>[] {
+  if (!lightOff) return [...rows]
   return rows.map((r) => ({
     ...r,
     controls: r.controls.map((c) =>
@@ -380,7 +388,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     },
   )
 
-  const rows = withInactiveLevels(laidOut, state)
+  const rows = withInactiveLevels(laidOut, lightReadsOff(readings, state))
 
   const ownPower = resolveOwnPower(
     fragments.flatMap((f) => (f.ownPower === undefined ? [] : [f.ownPower])),

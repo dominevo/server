@@ -251,6 +251,37 @@ describe('light card', () => {
     expect(tone()).not.toContain('accent-foreground-subtle')
   })
 
+  it('an off light still takes a level: the slider is enabled and sends it, as the list row does', () => {
+    const off = pick('light-off')
+    const actions = lightActions()
+    render(<LightCard model={off.model} actions={actions} />)
+    const slider = screen.getByTestId('dc-light-brightness')
+    expect(slider).toHaveProperty('disabled', false)
+    fireEvent.change(slider, { target: { value: '35' } })
+    fireEvent.pointerUp(slider)
+    expect(actions.onBrightness).toHaveBeenCalledWith(35)
+    // Setting a level is not a power command: what an off light does with it is the device's.
+    expect(actions.onPower).not.toHaveBeenCalled()
+  })
+
+  it('writes the level of an off light in the muted tone, never as the lit pill', () => {
+    const off = pick('light-off')
+    const { unmount } = render(<LightCard model={off.model} actions={lightActions()} />)
+    const idle = screen.getByText(`${off.model.brightness}%`, { selector: 'output' })
+    expect(idle.className).toContain('text-foreground-muted')
+    expect(idle.className).not.toContain('text-primary-text')
+    unmount()
+    render(<LightCard model={colour.model} actions={lightActions()} />)
+    const lit = screen.getByText(`${colour.model.brightness}%`, { selector: 'output' })
+    expect(lit.className).toContain('text-primary-text')
+  })
+
+  it('a light whose switch has not reported keeps a usable slider', () => {
+    const off = pick('light-off')
+    render(<LightCard model={{ ...off.model, on: null }} actions={lightActions()} />)
+    expect(screen.getByTestId('dc-light-brightness')).toHaveProperty('disabled', false)
+  })
+
   it('reads a reported colour in every mode the color cap has', () => {
     expect(lightColorOf({ mode: 'rgb', rgb: { r: 1, g: 2, b: 3 }, lastChangedAt: 0 })).toEqual({
       r: 1,

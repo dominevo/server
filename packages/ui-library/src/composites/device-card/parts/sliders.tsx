@@ -11,7 +11,7 @@ export interface CardSliderProps {
   readonly step?: number
   readonly ariaLabel: string
   readonly disabled?: boolean
-  /** The level of something that is off: the track keeps it, in the muted tone. */
+  /** The level of something that is off: the track and the value keep it, in the muted tone. */
   readonly muted?: boolean
   /** Every move, while the thumb travels. */
   readonly onChange?: (value: number) => void
@@ -105,7 +105,12 @@ export function HorizontalSlider(props: CardSliderProps & HorizontalSliderExtras
       {props.label === undefined ? null : <span className="shrink-0">{props.label}</span>}
       <GatedSlider vertical={false} props={props} draft={draft} />
       {shownLabel === null ? null : (
-        <output className="w-10 shrink-0 text-right font-semibold tabular-nums text-primary-text">
+        <output
+          className={cn(
+            'w-10 shrink-0 text-right font-semibold tabular-nums',
+            props.muted === true ? 'text-foreground-muted' : 'text-primary-text',
+          )}
+        >
           {shownLabel}
         </output>
       )}
@@ -129,7 +134,14 @@ export function VerticalSlider(props: CardSliderProps): ReactElement {
         <GatedSlider vertical props={props} draft={draft} />
       </div>
       {shownLabel === null ? null : (
-        <output className="max-w-full truncate whitespace-nowrap rounded-md bg-primary/10 px-1.5 text-xs font-semibold tabular-nums text-primary-text">
+        <output
+          className={cn(
+            'max-w-full truncate whitespace-nowrap rounded-md px-1.5 text-xs font-semibold tabular-nums',
+            props.muted === true
+              ? 'bg-surface-hover text-foreground-muted'
+              : 'bg-primary/10 text-primary-text',
+          )}
+        >
           {shownLabel}
         </output>
       )}

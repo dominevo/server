@@ -375,6 +375,33 @@ describe('light', () => {
     expect(unknown).toMatchObject({ kind: 'slider', value: 60 })
     expect(unknown).not.toHaveProperty('inactive')
   })
+  it("only the light's own switch mutes its level: another reading that says off does not", () => {
+    const brightness = { level: 60, lastChangedAt: 0 }
+    const slider = (m: ReturnType<typeof build>) => rowOf(m, 'brightness').controls[0]
+    // A running-state outranks the switch as the device's state; the light itself is on.
+    const idle = build(DeviceType.Light, ['running-state', 'switch', 'brightness'], {
+      'running-state': { running: false, lastChangedAt: 0 },
+      switch: { on: true, lastChangedAt: 0 },
+      brightness,
+    })
+    expect(slider(idle)).not.toHaveProperty('inactive')
+    // No switch at all: a level of 60 is a light that is on, whatever else the device reports.
+    const noSwitch = build(DeviceType.Light, ['contact', 'brightness'], {
+      contact: { entryOpen: false, lastChangedAt: 0 },
+      brightness,
+    })
+    expect(noSwitch.state).toBe('off')
+    expect(slider(noSwitch)).not.toHaveProperty('inactive')
+    // Offline is never drawn as off, whatever the switch last said (D315).
+    const offline = build(
+      DeviceType.Light,
+      ['switch', 'brightness'],
+      { switch: { on: false, lastChangedAt: 0 }, brightness },
+      [],
+      false,
+    )
+    expect(slider(offline)).not.toHaveProperty('inactive')
+  })
   it('brightness alone: level 0 is off, unread is unknown', () => {
     expect(
       build(DeviceType.Light, ['brightness'], {
