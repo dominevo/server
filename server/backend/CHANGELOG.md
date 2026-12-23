@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A personal notification group stops posting (token and magic code) once its owner is deleted or disabled, a group owned by a non-administrator is always personal with members checked against the new owner, the 50-group limit holds under concurrent creates and hand-overs, a person's history reads through an index, and image URL imports are throttled per person
 - POST /api/notify with a token narrower than the whole scope (an administrator's narrow token included) now posts as its own user and reaches only the groups that user owns; a group with no owner, or another person's group, is refused. To post to such a group, use that group's magic code or a full-scope token
+- An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the new copy is built beside the folder and swapped in by two renames, a swap killed half-way (a rollback included) is repaired at the next boot, and a failed manifest write after a swap puts the previous copy back
 - A disabled customization whose target device is gone is logged at debug instead of error.
 
 ## [0.1.204] - 2026-12-23
@@ -18,8 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
-- An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the folder is swapped by two renames under a gate the runner start waits on, a swap killed half-way is repaired at the next boot, and the boot check reports a runner whose package is being replaced as updating instead of failed
-- An addon update, a deploy or a server-update convergence no longer makes a starting runner die once on a missing package.json: the new copy is built beside the folder and swapped in by two renames, a swap killed half-way (a rollback included) is repaired at the next boot, and a failed manifest write after a swap puts the previous copy back
 
 ## [0.1.203] - 2026-12-23
 
