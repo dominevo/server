@@ -11,6 +11,7 @@ import asyncio
 from pathlib import Path
 from typing import Protocol
 
+from alexa_post import UTTER_DEADLINE_AT, CONNECT_NEVER_COMPLETED, SpeakRefused
 from alexa_sequences import EchoTarget, build_group_announcement, build_group_speak_sequence
 
 REGION_LOCALE = {"NA": "en-US", "EU": "en-GB", "FE": "ja-JP"}
@@ -23,30 +24,44 @@ REGION_LOCALE = {"NA": "en-US", "EU": "en-GB", "FE": "ja-JP"}
 SPEAK_CALL_DEADLINE_S = 30.0
 
 
-# Names (matched along the MRO, so alexapy and aiohttp need no import here) of failures whose
-# meaning is KNOWN. Everything else is unknown: a speech that may have been said is never said twice.
-# Never left: the connection was not made, or the worker was not signed in.
-_NEVER_LEFT = frozenset(
-    {
-        "NotSignedInError",
-        "ConnectionTimeoutError",  # aiohttp: the connect phase timed out
-        "ClientConnectorError",  # aiohttp: the connect failed (DNS, refused, TLS)
-        "ConnectionRefusedError",
-        "gaierror",
-    }
-)
+# alexapy wraps what it meets (`raise AlexapyConnectionError from ex`), so a failure is read along its
+# whole `__cause__` chain, by class name (no import of alexapy or aiohttp here). Anything not named
+# below is UNKNOWN: a speech that may have been said is never said twice.
+_NEVER_LEFT = frozenset({"NotSignedInError", "AlexapyLoginCloseRequested"}) | CONNECT_NEVER_COMPLETED
+# Raised by the library BEFORE a request is made.
+_LOGIN_NEVER_LEFT = ("not contacting api", "session is closed")
 # Amazon answered with an error: a definite rejection, so a retry may speak.
-_ANSWERED_NO = frozenset({"AlexapyTooManyRequestsError", "AlexapyLoginError", "ClientResponseError"})
+_ANSWERED_NO = frozenset({"AlexapyTooManyRequestsError", "SpeakRefused"})
+
+
+def _chain(err: BaseException) -> list[BaseException]:
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: BaseException | None = err
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__
+    return chain
 
 
 def classify_utter_error(err: BaseException) -> dict:
     """How one failed group call is reported. A connection lost after the request may have left is unknown."""
-    names = {kind.__name__ for kind in type(err).__mro__}
+    chain = _chain(err)
+    names = {kind.__name__ for link in chain for kind in type(link).__mro__}
     detail = str(err) or type(err).__name__
-    if names & _NEVER_LEFT:
-        return {"notSent": True, "error": f"not sent: {detail}"}
     if names & _ANSWERED_NO:
         return {"error": detail}
+    if "AlexapyLoginError" in names:
+        # Without a cause it is a 401 (answered) or a refusal made before any request; with one
+        # (a JSON or content-type failure) the answer was unreadable, so the outcome is unknown.
+        if len(chain) == 1:
+            if any(text in detail.lower() for text in _LOGIN_NEVER_LEFT):
+                return {"notSent": True, "error": f"not sent: {detail}"}
+            return {"error": detail}
+        return {"unknown": True, "error": f"outcome unknown: {detail}"}
+    if names & _NEVER_LEFT and "ServerDisconnectedError" not in names:
+        return {"notSent": True, "error": f"not sent: {detail}"}
     if isinstance(err, asyncio.TimeoutError):
         return {"unknown": True, "error": "outcome unknown: the Amazon client timed out after the request may have left"}
     return {"unknown": True, "error": f"outcome unknown: {detail}"}
@@ -213,6 +228,7 @@ class Session:
         # ONE deadline over the whole request: a second customer gets what is left, not a fresh bound.
         loop = asyncio.get_running_loop()
         started = loop.time()
+        UTTER_DEADLINE_AT.set(started + deadline_s)
         for customer_id, group in by_customer.items():
             members = [target for _index, _serial, target in group]
             remaining = deadline_s - (loop.time() - started)

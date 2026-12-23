@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+from alexa_post import SingleShotPost
 from alexa_push import Emit, PushChannel
 from alexa_sequences import EchoTarget, build_volume_node
 
@@ -44,6 +45,11 @@ async def run_command(call, what: str):
         raise RuntimeError(
             f"amazon did not accept {what} within {COMMAND_TIMEOUT_S:.0f} s (rate limit or connection retries)"
         ) from err
+
+
+def _utter_api(alexa_api):
+    """The API class of the speak/announce path: one POST, under our control (alexa_post)."""
+    return type("UtterAPI", (SingleShotPost, alexa_api), {})
 
 
 class NotSignedInError(RuntimeError):
@@ -269,7 +275,7 @@ class AlexaPyGateway:
         # device behind the API object (type, serial, locale). Our payloads already carry the
         # target, so run the prebuilt node through run_behavior, which needs only the login.
         # queue_delay=0 posts at once instead of batching with other queued nodes.
-        await AlexaAPI(None, login).run_behavior(sequence["startNode"], queue_delay=0)
+        await _utter_api(AlexaAPI)(None, login).run_behavior(sequence["startNode"], queue_delay=0)
         self._touch_success()
 
     async def announce(self, announcement: dict, customer_id: str) -> None:
@@ -286,7 +292,7 @@ class AlexaPyGateway:
                 "skillId": ANNOUNCEMENT_SKILL_ID,
             },
         }
-        await AlexaAPI(None, login).run_behavior(node, queue_delay=0)
+        await _utter_api(AlexaAPI)(None, login).run_behavior(node, queue_delay=0)
         self._touch_success()
 
     async def player_state(self, serial: str, device_type: str) -> dict:
