@@ -439,6 +439,7 @@ import {
   reportSystemFilterExclusion as runReportSystemFilterExclusion,
 } from './boot-hydration.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
+import { answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
 import { NcReviewSetStore } from './review-set-store.js'
 
 /** How often expired review sets are swept. */
@@ -890,6 +891,25 @@ export class NotificationCenter implements NcEventConsumer {
   private snoozeButtonLabel(minutes: number, subject?: string): string {
     return runSnoozeButtonLabel(this.mintButtonsHost(), minutes, subject)
   }
+  /** What the review answers need, or `null` on a node that has no review sets or no retrain flow. */
+  private reviewAnswerDeps(): NcReviewAnswerDeps | null {
+    const mark = this.deps.markTrackForRetrain
+    const land = this.deps.addVerdictFrameFromBytes
+    if (this.reviewSets === null || mark === undefined || land === undefined) return null
+    return {
+      sets: this.reviewSets,
+      markTrackForRetrain: mark,
+      addVerdictFrameFromBytes: land,
+      verdicts: this.verdicts,
+      ...(this.deps.resolveTrackAlias !== undefined
+        ? { resolveTrackAlias: this.deps.resolveTrackAlias }
+        : {}),
+      texts: this.texts,
+      logger: this.logger.child('review-answers'),
+      now: this.now,
+    }
+  }
+
   private grantedActionsHost(): GrantedActionsHost {
     const self = this
     return {
@@ -916,6 +936,10 @@ export class NotificationCenter implements NcEventConsumer {
       applyGrantedDeviceCommand: (grant) =>
         runApplyGrantedDeviceCommand(self.grantedActionsHost(), grant),
       applyGrantedDetectionVerdict: (grant) => self.applyGrantedDetectionVerdict(grant),
+      reviewAnswers: (grant) => {
+        const answerDeps = self.reviewAnswerDeps()
+        return answerDeps === null ? Promise.resolve(null) : answerForGrant(answerDeps, grant)
+      },
       now: self.now,
       get verdicts() {
         return self.verdicts

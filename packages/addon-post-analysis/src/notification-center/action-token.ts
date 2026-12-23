@@ -294,6 +294,12 @@ export interface NcDetectionVerdictGrant extends NcActionGrantBase {
    */
   readonly subject?: NcVerdictSubject
   readonly viaLink?: boolean
+  /**
+   * The record the notification was about, frozen at mint: with the device and the track it names
+   * the review set (planning#1499), so a tap is judged against what the review bar already
+   * answered. Absent on a token minted before the set existed.
+   */
+  readonly recordId?: string
 }
 
 /** The stored media row a notification's picture came from: its id and kind. */

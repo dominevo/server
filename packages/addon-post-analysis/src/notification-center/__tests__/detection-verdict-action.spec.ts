@@ -30,6 +30,8 @@ import {
 } from '../action-token.js'
 import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
 import { NotificationCenter } from '../index.js'
+import { buildReviewSet } from '../review-set.js'
+import { NcReviewSetStore } from '../review-set-store.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
 
@@ -63,6 +65,8 @@ interface HarnessOptions {
   readonly packageRule?: boolean
   /** Author a track-end rule: its subject box is the track's ENVELOPE. */
   readonly trackEndRule?: boolean
+  /** Hold review sets (planning#1499): the frozen frame lands from bytes, never from the recording. */
+  readonly reviewSets?: boolean
 }
 
 const centers: NotificationCenter[] = []
@@ -122,6 +126,8 @@ async function makeHarness(options: HarnessOptions = {}) {
     epochMs: number
     subject?: RetrainVerdictSubject
   }[] = []
+  const framedBytes: { deviceId: number; subject: RetrainVerdictSubject }[] = []
+  const reviewBlobs = new Map<string, Buffer>()
   let now = T0
   let built: NotificationCenter | null = null
   const events = [] as ReturnType<typeof makeTestObjectEvent>[]
@@ -158,6 +164,26 @@ async function makeHarness(options: HarnessOptions = {}) {
       return outcome
     },
     resolveTrackAlias: async (id) => options.aliases?.[id] ?? null,
+    ...(options.reviewSets === true
+      ? {
+          reviewBlobs: {
+            write: async (d: number, id: string, b: Buffer) => {
+              reviewBlobs.set(`${d}/${id}`, b)
+            },
+            read: async (d: number, id: string) => reviewBlobs.get(`${d}/${id}`) ?? Buffer.alloc(0),
+            delete: async (d: number, id: string) => {
+              reviewBlobs.delete(`${d}/${id}`)
+            },
+          },
+          addVerdictFrameFromBytes: async (input: {
+            deviceId: number
+            subject: RetrainVerdictSubject
+          }) => {
+            framedBytes.push({ deviceId: input.deviceId, subject: input.subject })
+            return { ok: true as const }
+          },
+        }
+      : {}),
     ...(options.noCopyPort === true
       ? {}
       : {
@@ -221,6 +247,8 @@ async function makeHarness(options: HarnessOptions = {}) {
     marked,
     copied,
     framed,
+    framedBytes,
+    reviewBlobs,
     plane,
     fire: async (trackId: string, overrides: Partial<ObjectEvent> = {}) => {
       const event = makeTestObjectEvent({
@@ -782,5 +810,63 @@ describe('a tap on a ring-frame picture of a delivered parcel (planning#1480)', 
     expect(said).toHaveLength(1)
     expect(said[0]?.extras?.tags).toEqual({ deviceId: 101 })
     expect(said[0]?.extras?.meta).toMatchObject({ trackId: 'trk-parcel', epochMs: T0 })
+  })
+})
+
+describe('a notification with a review set (planning#1499)', () => {
+  /** The set of the fired track, built the way the freeze builds it, on the center's own records. */
+  async function seedSet(h: Harness, trackId: string, answered?: string) {
+    const outbox = JSON.stringify([...ncTable(h.world, 'outbox').values()][0])
+    const recordId = /"recordId":"([^"]+)"/.exec(outbox)?.[1]
+    expect(recordId).toBeDefined()
+    const sets = new NcReviewSetStore({
+      records: h.world.records,
+      logger: makeSilentLogger(),
+      blobs: {
+        write: async (d, id, b) => {
+          h.reviewBlobs.set(`${d}/${id}`, b)
+        },
+        read: async (d, id) => h.reviewBlobs.get(`${d}/${id}`) ?? Buffer.alloc(0),
+        delete: async () => undefined,
+      },
+      now: () => T0,
+    })
+    const row = buildReviewSet({
+      recordId: recordId ?? '',
+      deviceId: 101,
+      subjectTrackId: trackId,
+      at: T0,
+      width: 640,
+      height: 360,
+      tracks: [{ trackId, className: 'person', bbox: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }],
+      zones: [],
+      now: T0,
+    }).row
+    await sets.ensure(row, Buffer.from('frame'))
+    if (answered !== undefined) await sets.setAnswered(row.id, 'b1', { answerId: answered, at: T0 })
+    return { sets, setId: row.id }
+  }
+
+  it('a button after the bar is refused by name: nothing is marked, landed or recorded', async () => {
+    const h = await makeHarness({ reviewSets: true })
+    await h.fire('trk-1')
+    await seedSet(h, 'trk-1', 'wrong')
+    const body = await tap(h, button(h, 'detection-verdict-correct')!.url!)
+    expect(body).toContain('Already answered')
+    expect(h.marked).toEqual([])
+    expect(h.framedBytes).toEqual([])
+    expect(verdictRows(h)).toHaveLength(0)
+  })
+
+  it('a first tap lands the FROZEN frame from bytes, copies no training frame, and answers the box', async () => {
+    const h = await makeHarness({ reviewSets: true })
+    await h.fire('trk-1')
+    const { sets, setId } = await seedSet(h, 'trk-1')
+    expect(await tap(h, button(h, 'detection-verdict-correct')!.url!)).toContain('Done')
+    expect(h.framedBytes).toHaveLength(1)
+    expect(h.framedBytes[0]?.subject).toMatchObject({ trackId: 'trk-1', verdict: 'correct' })
+    expect(h.copied).toEqual([])
+    expect(h.framed).toEqual([])
+    expect((await sets.get(setId))?.boxes[0]?.answered?.answerId).toBe('correct')
   })
 })

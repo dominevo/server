@@ -991,6 +991,8 @@ export interface NcMintButtonsInput {
   readonly bbox?: BboxRect
   /** The instant the notification reports (`subject.timestamp`). */
   readonly eventAtMs?: number
+  /** The record the notification is about (a verdict button freezes it: it names the review set). */
+  readonly recordId?: string
   /** The stored frame this notification's picture was built from (verdict buttons freeze it). */
   readonly sourceMedia?: NcVerdictSourceMedia
   /**
@@ -2778,6 +2780,7 @@ export class NcDispatcher {
           ? { bbox: entry.payload.subject.bbox }
           : {}),
         eventAtMs: entry.payload.subject.timestamp,
+        recordId: entry.recordId,
         ...(sourceMedia !== undefined ? { sourceMedia } : {}),
         ...(target.maxActions !== undefined ? { maxActions: target.maxActions } : {}),
         ...(entry.payload.subject.systemEvent !== undefined

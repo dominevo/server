@@ -27,6 +27,7 @@ import type {
 } from './alarm/alarm-panel-device.js'
 import type { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcDispatcher } from './dispatcher.js'
+import type { NcReviewAnswerResult } from './review-answers.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
@@ -87,6 +88,8 @@ export interface GrantedActionsHost {
   applyGrantedDeviceFaultAck(grant: NcDeviceFaultAckGrant): Promise<void>
   applyGrantedDeviceCommand(grant: NcDeviceCommandGrant): Promise<void>
   applyGrantedDetectionVerdict(grant: NcDetectionVerdictGrant): Promise<void>
+  /** The review sets (planning#1499): absent on a node without them, and a tap keeps its old path. */
+  readonly reviewAnswers?: (grant: NcDetectionVerdictGrant) => Promise<NcReviewAnswerResult | null>
   applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
   readonly deps: NotificationCenterDeps
   readonly dispatcher: NcDispatcher
@@ -500,6 +503,17 @@ export async function applyGrantedDetectionVerdict(
   host: GrantedActionsHost,
   grant: NcDetectionVerdictGrant,
 ): Promise<void> {
+  // A notification with a review set answers through the one path the review bar uses, so a box
+  // has one answer whichever door it came by (planning#1499).
+  const reviewed = host.reviewAnswers === undefined ? null : await host.reviewAnswers(grant)
+  if (reviewed !== null) {
+    if (reviewed.status === 'saved') return
+    host.logger.info('detection verdict changed nothing — the review box answered it', {
+      tags: { deviceId: grant.deviceId },
+      meta: { trackId: grant.trackId, verdict: grant.verdict, status: reviewed.status },
+    })
+    throw new NcActionRefusedError(reviewed.text)
+  }
   const mark = host.deps.markTrackForRetrain
   if (mark === undefined) throw new Error('no retrain mark is wired on this node')
   // L2 fusion (D683) may have absorbed the notified id into a survivor: the
