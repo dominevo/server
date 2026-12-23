@@ -9,6 +9,7 @@
 import {
   NotificationGroupPostInputSchema,
   type CapCaller,
+  type Notification,
   type IScopedLogger,
   type NotificationTargetRef,
   type SendResult,
@@ -76,6 +77,7 @@ function ref(id: string, kind: string): NotificationTargetRef {
 
 async function setup(options: { burst?: number; senderBurst?: number; groups?: Target[] } = {}) {
   const sent: string[] = []
+  const notified = new Map<string, Notification>()
   const known = options.groups ?? [GROUP]
   const store = {
     list: async () => known,
@@ -84,7 +86,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
   const group = createGroupNotificationOutputProvider({
     store,
     listTargets: async () => ({
-      targets: [ref('phone-a', 'dominevo-app'), ref('chat', 'zentik')],
+      targets: [{ ...ref('phone-a', 'dominevo-app'), ownerUserId: 'ann' }, ref('chat', 'zentik')],
       unreadable: [],
     }),
     listMemberKinds: async () => [
@@ -93,6 +95,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     ],
     sendToMember: async (input): Promise<SendResult> => {
       sent.push(input.targetId)
+      notified.set(input.targetId, input.notification)
       return { success: true }
     },
     readAlarmState: async () => null,
@@ -118,7 +121,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     newId: () => `post-${++n}`,
     logger,
   })
-  return { provider, sent }
+  return { provider, sent, notified }
 }
 
 describe('notification-groups.post', () => {
@@ -193,6 +196,20 @@ describe('notification-groups.post', () => {
   })
 })
 
+describe('a post opens in the Notifications app', () => {
+  it('the post record keeps the reference its push carried, for the app member that took it only', async () => {
+    const { provider, notified } = await setup()
+    await provider.post({ groupId: 'grp-1', message: { body: 'deploy done' }, caller: ADMIN })
+    const [post] = (await provider.history({ limit: 10, caller: ADMIN })).posts
+    const phone = post?.members.find((member) => member.targetId === 'phone-a')
+    const chat = post?.members.find((member) => member.targetId === 'chat')
+    expect(phone?.ref).toMatch(/^dlv_[\w-]{22}$/)
+    expect(notified.get('phone-a')?.open).toMatchObject({ target: `delivery:${phone?.ref}` })
+    expect(chat?.ref).toBeUndefined()
+    expect(notified.get('chat')?.open).toBeUndefined()
+  })
+})
+
 describe('notification-groups.history and presets', () => {
   it('returns the post with every member outcome, newest first, filtered by group', async () => {
     const { provider } = await setup()
@@ -213,7 +230,7 @@ describe('notification-groups.history and presets', () => {
         priority: 4,
         createdAt: 5_000,
         members: [
-          { targetId: 'phone-a', status: 'sent' },
+          { targetId: 'phone-a', status: 'sent', ref: expect.stringMatching(/^dlv_/) },
           { targetId: 'chat', status: 'sent' },
         ],
         via: 'session',

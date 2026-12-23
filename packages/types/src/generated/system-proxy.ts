@@ -171,7 +171,7 @@ export interface SystemProxy {
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
-  readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry'>
+  readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
@@ -1018,6 +1018,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     markOwnRead: (input?: unknown) => dispatch('notificationOwnHistory', 'markOwnRead', 'mutation', input),
     deleteOwn: (input?: unknown) => dispatch('notificationOwnHistory', 'deleteOwn', 'mutation', input),
     getOwnEntry: (input?: unknown) => dispatch('notificationOwnHistory', 'getOwnEntry', 'query', input),
+    getOwnTrackTexts: (input?: unknown) => dispatch('notificationOwnHistory', 'getOwnTrackTexts', 'query', input),
   }
 
   const notificationRulesInterface = {

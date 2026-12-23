@@ -904,3 +904,71 @@ describe('a group send never outlives its caller (planning#1177)', () => {
     ])
   })
 })
+
+describe('a group post opens in the Notifications app (a reference per receiving person)', () => {
+  const POST: Notification = { title: 'Hello', body: 'Group post', format: 'text', priority: 3 }
+  const appMember = (id: string, owner: string): NotificationTargetRef =>
+    ref(id, 'dominevo-app', { ownerUserId: owner })
+
+  it('each app member is handed its OWN reference and the open target that names it', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a1' }, { targetId: 'b1' }, { targetId: 'mail' }])
+    const { deliver } = r.build(
+      [
+        appMember('a1', 'alice'),
+        appMember('b1', 'bob'),
+        ref('mail', 'smtp', { ownerUserId: 'alice' }),
+      ],
+      [g],
+    )
+    const report = await deliver(g, POST, false, undefined, { openInApp: true })
+    const open = (targetId: string) =>
+      r.sent.find((s) => s.targetId === targetId)?.notification.open
+    const refs = new Map(report.refs.map((entry) => [entry.targetId, entry.ref]))
+    expect(refs.size).toBe(2)
+    expect(refs.get('a1')).not.toBe(refs.get('b1'))
+    expect(open('a1')).toMatchObject({ app: 'notifications', target: `delivery:${refs.get('a1')}` })
+    expect(open('b1')).toMatchObject({ app: 'notifications', target: `delivery:${refs.get('b1')}` })
+    expect(open('mail')).toBeUndefined()
+    expect(report.refs.find((entry) => entry.targetId === 'a1')?.ref).toMatch(/^dlv_[\w-]{22}$/)
+  })
+
+  it('a member that failed or was skipped reports no reference', async () => {
+    const r = rig()
+    r.failing.add('b1')
+    const g = group([{ targetId: 'a1' }, { targetId: 'b1' }, { targetId: 'off' }])
+    const { deliver } = r.build(
+      [
+        appMember('a1', 'alice'),
+        appMember('b1', 'bob'),
+        ref('off', 'dominevo-app', { ownerUserId: 'carol', enabled: false }),
+      ],
+      [g],
+    )
+    const report = await deliver(g, POST, false, undefined, { openInApp: true })
+    expect(report.refs.map((entry) => entry.targetId)).toEqual(['a1'])
+  })
+
+  it('an authored link wins: no reference, the open stays the link', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a1' }])
+    const { deliver } = r.build([appMember('a1', 'alice')], [g])
+    const linked: Notification = {
+      ...POST,
+      clickUrl: 'https://example.com/x',
+      open: { url: 'https://example.com/x', icon: 'external-link' },
+    }
+    const report = await deliver(g, linked, false, undefined, { openInApp: true })
+    expect(report.refs).toEqual([])
+    expect(r.sent[0]?.notification.open).toEqual(linked.open)
+  })
+
+  it('without the option (a rule delivery) no reference is minted and open is untouched', async () => {
+    const r = rig()
+    const g = group([{ targetId: 'a1' }])
+    const { deliver } = r.build([appMember('a1', 'alice')], [g])
+    const report = await deliver(g, POST)
+    expect(report.refs).toEqual([])
+    expect(r.sent[0]?.notification.open).toBeUndefined()
+  })
+})

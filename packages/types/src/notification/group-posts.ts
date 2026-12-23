@@ -40,6 +40,11 @@ export const GroupPostMemberOutcomeSchema = z.object({
   targetId: z.string().min(1),
   status: z.enum(GROUP_POST_MEMBER_STATUSES),
   detail: z.string().optional(),
+  /**
+   * The `dlv_` reference the member's push carried (an app member that took the post): it names
+   * the post's row in the member owner's notification inbox, for the row's whole life.
+   */
+  ref: z.string().min(1).optional(),
 })
 export type GroupPostMemberOutcome = z.infer<typeof GroupPostMemberOutcomeSchema>
 

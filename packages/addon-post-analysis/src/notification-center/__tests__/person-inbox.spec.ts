@@ -353,3 +353,78 @@ describe('NcPersonInbox mark and prune', () => {
     expect(await ids(inbox, 'gone')).toEqual([])
   })
 })
+
+describe('NcPersonInbox track texts', () => {
+  const tracked = (over: Partial<InboxDelivery> & { dedup: string }) =>
+    delivery({ deviceId: 104, trackId: 't1', ...over })
+
+  it('several rows of one track answer the newest; a track without a row is absent', async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(tracked({ dedup: 'a', createdAt: 100, title: 'old' }))
+    await inbox.record(tracked({ dedup: 'b', createdAt: 300, title: 'new' }))
+    await inbox.record(tracked({ dedup: 'c', createdAt: 200, title: 'mid' }))
+    await inbox.record(tracked({ dedup: 'd', trackId: 't2', createdAt: 50, title: 'other' }))
+    const found = await inbox.trackTexts('u1', 104, ['t1', 't2', 't-none'])
+    expect(found.map((row) => [row.trackId, row.title]).sort()).toEqual([
+      ['t1', 'new'],
+      ['t2', 'other'],
+    ])
+  })
+
+  it("another person's track and another camera's track are absent", async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(tracked({ dedup: 'a', userId: 'u2' }))
+    await inbox.record(tracked({ dedup: 'b', trackId: 't9', deviceId: 105 }))
+    expect(await inbox.trackTexts('u1', 104, ['t1', 't9'])).toEqual([])
+    expect(await inbox.trackTexts('u2', 104, ['t1'])).toHaveLength(1)
+  })
+
+  it('a deleted row gives no text, and deleting an older row keeps the newest', async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(tracked({ dedup: 'a', createdAt: 100 }))
+    await inbox.record(tracked({ dedup: 'b', createdAt: 300 }))
+    const older = await inbox.getByDedup('u1', 'a')
+    const newer = await inbox.getByDedup('u1', 'b')
+    if (older === null || newer === null) throw new Error('rows')
+    await inbox.remove('u1', [older.id])
+    expect((await inbox.trackTexts('u1', 104, ['t1'])).map((row) => row.id)).toEqual([newer.id])
+    await inbox.remove('u1', [newer.id])
+    expect(await inbox.trackTexts('u1', 104, ['t1'])).toEqual([])
+  })
+
+  it('the pointer of a row written before it existed is healed by the next record', async () => {
+    const { inbox, world } = makeInbox()
+    await inbox.record(tracked({ dedup: 'a' }))
+    await world.records
+      .kind(ncDurableRecordKinds['inbox-refs'])
+      .deleteWhere({ where: { userId: 'u1' } })
+    expect(await inbox.trackTexts('u1', 104, ['t1'])).toEqual([])
+    await inbox.record(tracked({ dedup: 'a', source: 'a:t2' }))
+    expect(await inbox.trackTexts('u1', 104, ['t1'])).toHaveLength(1)
+  })
+
+  it('the retention horizon removes the pointer with its row', async () => {
+    const day = 86_400_000
+    const now = 100 * day
+    const { inbox } = makeInbox(() => now)
+    await inbox.record(tracked({ dedup: 'old', createdAt: now - 40 * day }))
+    await inbox.prune()
+    expect(await inbox.trackTexts('u1', 104, ['t1'])).toEqual([])
+  })
+
+  it('a failed read THROWS, never an empty answer', async () => {
+    const { world } = makeInbox()
+    const failing = new NcPersonInbox({
+      records: {
+        ...world.records,
+        kind: () => {
+          throw new Error('store down')
+        },
+      },
+      logger,
+      now: () => 1,
+      idKey: async () => 'k',
+    })
+    await expect(failing.trackTexts('u1', 104, ['t1'])).rejects.toThrow('store down')
+  })
+})

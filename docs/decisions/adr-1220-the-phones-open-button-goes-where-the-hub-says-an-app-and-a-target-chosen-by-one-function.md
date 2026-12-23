@@ -27,7 +27,7 @@ parse, `icon` is a catalog icon key the hub picks per destination. `decideOpenTa
 authored or a sender supplied wins and becomes `{url}`; a detection is `viewer` `camera:<deviceId>@<epochMs>`;
 a media item is `media` `item:<itemId>`; a calendar reminder is `calendar` `day:`/`event:`; a system event
 stays `{url}` to the admin page (the operator: admin for now, a device detail page in the future dashboard
-app replaces it). A group message or any notification named by its delivery is `notifications` `delivery:<dlv_ reference>` with the `bell` icon, and only the opaque reference the phone's push already carries is accepted (an internal outbox or post id yields no `open`). An external group post carries no such reference where the push is built (the push mints a fresh one with nothing behind it), so it opens only its supplied link, else it keeps `tap`. `tap` stays
+app replaces it). A group message or any notification named by its delivery is `notifications` `delivery:<dlv_ reference>` with the `bell` icon, and only the opaque reference the phone's push already carries is accepted (an internal outbox or post id yields no `open`). An external group post is handed one reference per receiving app member (ADR 1222) and opens that person's row; with a supplied link, the link wins and no reference is minted. `tap` stays
 until an app that reads `open` has shipped. The field is `.optional()`, never a default.
 
 ## Consequences

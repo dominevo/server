@@ -193,9 +193,14 @@ export class NcInboxWriter {
   ): Promise<number> {
     const took = new Set(post.members.filter((m) => m.status === 'sent').map((m) => m.targetId))
     const owners = new Set<string>()
-    for (const targetId of took) {
-      const owner = catalog.targets.find((t) => t.id === targetId)?.ownerUserId
-      if (owner !== undefined) owners.add(owner)
+    // The references the owner's pushes carried: each resolves to the owner's own row, for its whole life.
+    const refsOf = new Map<string, string[]>()
+    for (const member of post.members) {
+      if (member.status !== 'sent') continue
+      const owner = catalog.targets.find((t) => t.id === member.targetId)?.ownerUserId
+      if (owner === undefined) continue
+      owners.add(owner)
+      if (member.ref !== undefined) refsOf.set(owner, [...(refsOf.get(owner) ?? []), member.ref])
     }
     if (owners.size === 0 && took.size > 0) {
       this.deps.logger.debug('inbox: a group post reached no person', {
@@ -203,6 +208,7 @@ export class NcInboxWriter {
       })
     }
     for (const userId of owners) {
+      const refs = refsOf.get(userId)
       await this.deps.inbox.record({
         userId,
         dedup: `${GROUP_POST_RULE_ID}:${post.id}`,
@@ -216,6 +222,7 @@ export class NcInboxWriter {
         groupName: post.groupName,
         priority: post.priority,
         ruleName: post.groupName,
+        ...(refs !== undefined ? { refs } : {}),
         ...(isBefore(post.createdAt, readBefore) ? { asRead: true } : {}),
       })
     }

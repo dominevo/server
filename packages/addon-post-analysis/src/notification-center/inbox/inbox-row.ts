@@ -72,3 +72,12 @@ export function opaqueInboxId(key: string, dedup: string): string {
 export function foldForSearch(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
+
+/**
+ * The key of the pointer to a person's NEWEST row for one track of one camera. It lives in the
+ * `inbox-refs` kind (same lifetime, same removal as a delivery reference) under a prefix no `dlv_`
+ * reference can have, so a reference lookup never reaches it.
+ */
+export function inboxTrackPointerId(userId: string, deviceId: number, trackId: string): string {
+  return inboxRefRecordId(userId, `track:${String(deviceId)}:${trackId}`)
+}

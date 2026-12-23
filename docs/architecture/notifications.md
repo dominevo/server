@@ -1741,7 +1741,8 @@ send to it answers `success: false` with `push-lost: <reason>`.
   Methods: `getOwnHistory` (filters `groupId`, `unread`, `withMedia`, `critical`, `search` over title and body, `since`/`until`,
   `order`; all applied before the page is cut; `nextCursor` is a position in (fire time, id) valid only for the filters
   and order it was issued for), `getOwnUnread` (total and per group the person is in), `markOwnRead` (ids, one group,
-  or all), `deleteOwn`, `getOwnEntry` (by id or `dlv_` ref). A read that fails throws: an unread count is never a guessed 0.
+  or all), `deleteOwn`, `getOwnEntry` (by id or `dlv_` ref), `getOwnTrackTexts` (`deviceId` + 1..200 `trackIds`: the caller's own newest
+  title and body per track, for the viewer timeline; two keyed reads through a pointer in `inbox-refs`, an absent track is simply missing). A read that fails throws: an unread count is never a guessed 0.
   There is no subtitle. Retention: 35 days and the newest 5000 per person, a removed person's rows go, a removed camera's rows
   follow the device-removal hook. Reads go through eight declared indexes (`userId` ... `createdAt`), proved by `EXPLAIN` in
   `person-inbox.sqlite.spec.ts`. `live/`, `controls/` and `action/` take `ref`.
@@ -1849,7 +1850,7 @@ and the external group post call it.
 | A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
 | A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
-| A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (no producer wired yet: an external group post has no reference where the push is built) |
+| A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, kept on the post's member record and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
 
 `app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`; `media` and `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.

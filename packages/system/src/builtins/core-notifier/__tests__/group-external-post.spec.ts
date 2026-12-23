@@ -270,7 +270,7 @@ describe('a post image', () => {
       },
       deliver: async (_group, notification) => {
         sent.push(notification.attachments?.length ?? 0)
-        return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
+        return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }], refs: [] }
       },
       posts: GroupPostStore.of(memory.records),
       limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
@@ -326,7 +326,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
     },
     deliver: async () => {
       if (options.deliverFails === true) throw new Error('fan-out failed')
-      return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
+      return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }], refs: [] }
     },
     posts: GroupPostStore.of(memory.records),
     limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),

@@ -106,6 +106,35 @@ export const NotificationGetOwnEntryResultSchema = z.object({
 })
 export type NotificationGetOwnEntryResult = z.infer<typeof NotificationGetOwnEntryResultSchema>
 
+/** The most tracks one text read names (one page of a timeline). */
+export const NC_OWN_TRACK_TEXTS_MAX = 200
+
+/** The caller's own notification texts for some tracks of one camera. */
+export const NotificationGetOwnTrackTextsInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  trackIds: z.array(z.string().min(1).max(128)).min(1).max(NC_OWN_TRACK_TEXTS_MAX),
+})
+export type NotificationGetOwnTrackTextsInput = z.infer<
+  typeof NotificationGetOwnTrackTextsInputSchema
+>
+export const NotificationOwnTrackTextSchema = z.object({
+  trackId: z.string().min(1),
+  /** The words as they were SENT to the caller (the newest notification of the track). */
+  title: z.string(),
+  body: z.string(),
+  /** Fire time of that notification, epoch ms. */
+  createdAt: z.number(),
+  /** The caller's inbox row id: what `getOwnEntry` opens. */
+  id: z.string().min(1),
+})
+export const NotificationGetOwnTrackTextsResultSchema = z.object({
+  /** One item per track the caller has a notification for; a track without one is absent. */
+  items: z.array(NotificationOwnTrackTextSchema),
+})
+export type NotificationGetOwnTrackTextsResult = z.infer<
+  typeof NotificationGetOwnTrackTextsResultSchema
+>
+
 /**
  * `notification-own-history` (planning#1344, #1426) — a PERSON's notification inbox: what they were
  * sent, whether they read it, and what they removed.
@@ -171,6 +200,16 @@ export const notificationOwnHistoryCapability = {
       caller: 'required',
       role: 'baseline',
     }),
+    /**
+     * What the caller was told about some tracks of one camera, for the viewer timeline: ONLY the
+     * caller's own inbox is read (never another person's text), in one bounded read however many
+     * tracks are named. A read that fails throws, it never answers an empty list.
+     */
+    getOwnTrackTexts: method(
+      NotificationGetOwnTrackTextsInputSchema,
+      NotificationGetOwnTrackTextsResultSchema,
+      { auth: 'protected', kind: 'query', caller: 'required', role: 'baseline' },
+    ),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },
 } as const satisfies CapabilityDefinition

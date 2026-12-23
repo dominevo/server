@@ -2849,6 +2849,9 @@ export const useNotificationOwnHistoryDeleteOwn: typeof trpc.notificationOwnHist
 /** Generated alias around `trpc.notificationOwnHistory.getOwnEntry.useQuery`. */
 export const useNotificationOwnHistoryGetOwnEntry: typeof trpc.notificationOwnHistory.getOwnEntry.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnEntry.useQuery)
 
+/** Generated alias around `trpc.notificationOwnHistory.getOwnTrackTexts.useQuery`. */
+export const useNotificationOwnHistoryGetOwnTrackTexts: typeof trpc.notificationOwnHistory.getOwnTrackTexts.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnTrackTexts.useQuery)
+
 /** Generated alias around `trpc.notificationRules.listRules.useQuery`. */
 export const useNotificationRulesListRules: typeof trpc.notificationRules.listRules.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listRules.useQuery)
 

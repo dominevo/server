@@ -174,6 +174,34 @@ export function buildInboxProvider(deps: InboxProviderDeps): INotificationOwnHis
       return deps.inbox.remove(caller.userId, input.ids)
     },
 
+    getOwnTrackTexts: async (input) => {
+      const caller = requireCaller(input.caller, 'getOwnTrackTexts')
+      try {
+        const rows = await deps.inbox.trackTexts(caller.userId, input.deviceId, input.trackIds)
+        return {
+          items: rows.flatMap((row) =>
+            row.trackId === undefined
+              ? []
+              : [
+                  {
+                    trackId: row.trackId,
+                    title: row.title,
+                    body: row.body,
+                    createdAt: row.createdAt,
+                    id: row.id,
+                  },
+                ],
+          ),
+        }
+      } catch (err: unknown) {
+        deps.logger.warn('own track texts read failed', {
+          tags: { deviceId: input.deviceId },
+          meta: { userId: caller.userId, error: err instanceof Error ? err.message : String(err) },
+        })
+        throw err
+      }
+    },
+
     getOwnEntry: async (input) => {
       const caller = requireCaller(input.caller, 'getOwnEntry')
       const id = input.id ?? (await idOfRef(deps, caller.userId, input.ref))

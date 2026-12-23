@@ -13,6 +13,9 @@
  * `SendResult.members` carries every member's outcome.
  */
 import {
+  decideOpenTarget,
+  mintDeliveryRef,
+  type NotificationOpen,
   type AlarmState,
   clampToCaps,
   decideMember,
@@ -71,6 +74,23 @@ export type MemberOutcome = GroupMemberOutcome
 export interface GroupDeliveryReport {
   readonly groupId: string
   readonly outcomes: readonly MemberOutcome[]
+  /** The reference each app member's push carried (only a member that took the send or is still running). */
+  readonly refs: readonly MemberRef[]
+}
+
+/** The `dlv_` reference ONE app member's push named its notification by. */
+export interface MemberRef {
+  readonly targetId: string
+  readonly ref: string
+}
+
+/** What a caller asks of one delivery beyond the notification itself. */
+export interface GroupDeliverOptions {
+  /**
+   * An external post: each app member is handed a reference of its own and an `open` that names it,
+   * so the push opens that person's row in the Notifications app. A rule delivery mints its own.
+   */
+  readonly openInApp?: boolean
 }
 
 export interface GroupNotificationOutputDeps {
@@ -169,6 +189,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     notification: Notification,
     isTest?: boolean,
     deadlineAt?: number,
+    options?: GroupDeliverOptions,
   ) => Promise<GroupDeliveryReport>
 } {
   const { logger } = deps
@@ -222,6 +243,27 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     return asked
   }
 
+  /**
+   * An external post opens in the Notifications app: this app member is given a reference of its own
+   * (kept for the report) and the `open` that names it. An authored link wins, and a member that is
+   * not an app, or has no owner whose inbox the row would land in, is left alone.
+   */
+  function openInAppFor(
+    notification: Notification,
+    target: NotificationTargetRef,
+    minted: Map<string, string> | undefined,
+  ): NotificationOpen | undefined {
+    if (minted === undefined || notification.clickUrl !== undefined) return undefined
+    if (target.kind !== DOMINEVO_APP_TARGET_KIND || target.ownerUserId === undefined) {
+      return undefined
+    }
+    const deliveryRef = mintDeliveryRef()
+    const open = decideOpenTarget({ subject: { kind: 'delivery', deliveryRef } })
+    if (open === undefined) return undefined
+    minted.set(target.id, deliveryRef)
+    return open
+  }
+
   async function deliverMember(
     group: Target,
     member: GroupMember,
@@ -232,6 +274,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     byKind: ReadonlyMap<string, TargetKindCaps>,
     isTest: boolean,
     earlier: readonly MemberOutcome[],
+    minted: Map<string, string> | undefined,
   ): Promise<MemberOutcome> {
     const tags = {
       groupId: group.id,
@@ -306,7 +349,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         meta: { groupId: group.id, targetId: member.targetId, kind: target.kind, reason: miss },
       })
     }
-    const shaped = shapeForMember(member, notificationForMember(group, member, notification, face))
+    const own = notificationForMember(group, member, notification, face)
+    const opens = openInAppFor(own, target, minted)
+    const shaped = shapeForMember(member, opens === undefined ? own : { ...own, open: opens })
     try {
       const result = await deps.sendToMember({
         addonId: target.addonId,
@@ -397,7 +442,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     notification: Notification,
     isTest: boolean,
     deadlineAt: number,
+    options?: GroupDeliverOptions,
   ): Promise<GroupDeliveryReport> {
+    const minted = options?.openInApp === true ? new Map<string, string>() : undefined
     const { members, invalid } = groupMembersOf(group.config)
     if (invalid > 0) {
       logger.warn('group has member rows that could not be read; they are not delivered to', {
@@ -434,6 +481,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
           byKind,
           isTest,
           earlier,
+          minted,
         ),
         deadlineAt,
       )
@@ -477,7 +525,14 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       const outcome = byMember.get(member)
       return outcome === undefined ? [] : [outcome]
     })
-    return { groupId: group.id, outcomes }
+    // A reference rides only with a push that went out (or may still): a failed or skipped member has none.
+    const refs = outcomes.flatMap((outcome) => {
+      const ref = minted?.get(outcome.targetId)
+      return ref !== undefined && (outcome.status === 'sent' || outcome.status === 'pending')
+        ? [{ targetId: outcome.targetId, ref }]
+        : []
+    })
+    return { groupId: group.id, outcomes, refs }
   }
 
   /** The passes running now, by group and notification key: a retry joins one instead of starting another. */
@@ -488,8 +543,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     notification: Notification,
     isTest = false,
     deadlineAt: number = passDeadline(),
+    options?: GroupDeliverOptions,
   ): Promise<GroupDeliveryReport> {
-    if (isTest) return deliverPass(group, notification, true, deadlineAt)
+    if (isTest) return deliverPass(group, notification, true, deadlineAt, options)
     const flightKey = [group.id, MemberLedger.notificationKey(notification)].join('\u0000')
     const running = inFlight.get(flightKey)
     if (running !== undefined) {
@@ -502,7 +558,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       })
       return running
     }
-    const pass = deliverPass(group, notification, false, deadlineAt).finally(() => {
+    const pass = deliverPass(group, notification, false, deadlineAt, options).finally(() => {
       if (inFlight.get(flightKey) === pass) inFlight.delete(flightKey)
     })
     inFlight.set(flightKey, pass)

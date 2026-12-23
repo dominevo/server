@@ -1000,6 +1000,7 @@
   "notificationOwnHistory.deleteOwn": "protected",
   "notificationOwnHistory.getOwnEntry": "protected",
   "notificationOwnHistory.getOwnHistory": "protected",
+  "notificationOwnHistory.getOwnTrackTexts": "protected",
   "notificationOwnHistory.getOwnUnread": "protected",
   "notificationOwnHistory.markOwnRead": "protected",
   "notificationRules.activateAlarmProfile": "admin",

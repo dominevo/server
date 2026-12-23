@@ -135,3 +135,37 @@ describe('the inbox walks its indexes (EXPLAIN on the prepared statement)', () =
     expect(counted.total).toBe(whole.length)
   })
 })
+
+describe('the track texts are two keyed reads, whatever the number of tracks (EXPLAIN)', () => {
+  it('walks the primary key, never a scan, and prepares the same two statements for 1 or 150 tracks', async () => {
+    const r = await rig()
+    await r.inbox.record({
+      userId: 'u1',
+      dedup: 'tracked',
+      createdAt: 5_000,
+      title: 'T',
+      body: 'B',
+      kind: 'object-event',
+      media: [],
+      source: 'tracked:t',
+      deviceId: 104,
+      trackId: 't0',
+    })
+    const planFor = async (count: number): Promise<string> =>
+      planOf(r, () =>
+        r.inbox.trackTexts(
+          'u1',
+          104,
+          Array.from({ length: count }, (_, i) => `t${i}`),
+        ),
+      )
+    const few = await planFor(1)
+    const many = await planFor(150)
+    for (const plan of [few, many]) {
+      expect(plan).not.toContain('SCAN records')
+      expect(plan).not.toContain('TEMP B-TREE')
+    }
+    expect(few.split(' || ')).toHaveLength(2)
+    expect(many.split(' || ')).toHaveLength(2)
+  })
+})

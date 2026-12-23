@@ -542,6 +542,35 @@ describe('inbox group posts', () => {
     expect((await w.list(BOB)).entries).toHaveLength(0)
   })
 
+  it("a post's reference opens the person's own row, for the row's whole life, and nobody else's", async () => {
+    const REF_ALICE = 'dlv_aaaaaaaaaaaaaaaaaaaaaa'
+    const REF_BOB = 'dlv_bbbbbbbbbbbbbbbbbbbbbb'
+    const reffed: GroupPost = {
+      ...post,
+      members: [
+        { targetId: appTargetId(ALICE_PHONE), status: 'sent', ref: REF_ALICE },
+        { targetId: appTargetId(BOB_PHONE), status: 'sent', ref: REF_BOB },
+      ],
+    }
+    const w = await world({ posts: async () => [reffed] })
+    const row = (await w.list(ALICE)).entries[0]
+    if (row === undefined) throw new Error('row')
+    // Well past the delivery index's day: only the row's own reference answers.
+    w.clock.now += 3 * 86_400_000
+    expect(await w.provider.getOwnEntry({ ref: REF_ALICE, caller: person(ALICE) })).toMatchObject({
+      entry: { id: row.id, title: 'Dinner' },
+    })
+    expect(await w.provider.getOwnEntry({ ref: REF_BOB, caller: person(ALICE) })).toEqual({
+      entry: null,
+    })
+    expect(await w.provider.getOwnEntry({ ref: REF_ALICE, caller: person(BOB) })).toEqual({
+      entry: null,
+    })
+    expect(await w.provider.getOwnEntry({ ref: REF_BOB, caller: person(BOB) })).toMatchObject({
+      entry: { title: 'Dinner' },
+    })
+  })
+
   it('a failed pull serves the inbox without the posts and does not throw', async () => {
     const w = await world({
       posts: async () => {
@@ -897,5 +926,49 @@ describe('inbox: words, search and references', () => {
         .kind(ncDurableRecordKinds['inbox-refs'])
         .count({ where: { userId: ALICE } }),
     ).toBe(0)
+  })
+})
+
+describe('getOwnTrackTexts', () => {
+  it("answers the caller's own newest text per track, with the row id the app opens", async () => {
+    const w = await world()
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    await w.deliver('ev2', appTargetId(ALICE_PHONE), T0 + 5)
+    const mine = await w.list(ALICE)
+    const ev2 = mine.entries.find((e) => e.title === 'Title ev2')
+    const got = await w.provider.getOwnTrackTexts({
+      deviceId: 104,
+      trackIds: ['ev1', 'ev2', 'ev-none'],
+      caller: person(ALICE),
+    })
+    expect(got.items.map((i) => i.trackId).sort()).toEqual(['ev1', 'ev2'])
+    expect(got.items.find((i) => i.trackId === 'ev2')).toEqual({
+      trackId: 'ev2',
+      title: 'Title ev2',
+      body: 'Body ev2',
+      createdAt: ev2?.at,
+      id: ev2?.id,
+    })
+  })
+
+  it("another person's track id is absent, and a delete removes the text", async () => {
+    const w = await world()
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    expect(
+      (await w.provider.getOwnTrackTexts({ deviceId: 104, trackIds: ['ev1'], caller: person(BOB) }))
+        .items,
+    ).toEqual([])
+    const row = (await w.list(ALICE)).entries[0]
+    if (row === undefined) throw new Error('row')
+    await w.provider.deleteOwn({ ids: [row.id], caller: person(ALICE) })
+    expect(
+      (
+        await w.provider.getOwnTrackTexts({
+          deviceId: 104,
+          trackIds: ['ev1'],
+          caller: person(ALICE),
+        })
+      ).items,
+    ).toEqual([])
   })
 })

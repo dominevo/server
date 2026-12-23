@@ -254,6 +254,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
 - calendars: a calendar that cannot be read keeps its row, and a write to it is refused with the reason
 - The Where row of a personal device's hero is read as the person who opens it, so the owner and an administrator see it and nobody else does
+- A post to a notifier group hands each app member a notification reference of its own, so the push opens the post in the Notifications app
 
 ### Removed
 

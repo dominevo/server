@@ -12474,6 +12474,15 @@ export function createCapRouter_notificationOwnHistory(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getOwnEntry(methodInput as any)
       }),
+    getOwnTrackTexts: protectedProcedure
+      .input(notificationOwnHistoryCapability.methods.getOwnTrackTexts.input.loose())
+      .output(notificationOwnHistoryCapability.methods.getOwnTrackTexts.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-own-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnTrackTexts(methodInput as any)
+      }),
   })
 }
 

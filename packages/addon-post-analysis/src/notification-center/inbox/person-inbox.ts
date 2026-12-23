@@ -11,6 +11,7 @@ import type {
   IScopedLogger,
   NcHistoryRecordKind,
   NcOwnHistoryMedia,
+  PreparedTransactOp,
   RecordsAccess,
 } from '@dominevo/types'
 import { RANGE_FLOOR } from '../../durable/query-pages.js'
@@ -28,6 +29,7 @@ import {
   INBOX_RETENTION_MS,
   inboxRecordId,
   inboxRefRecordId,
+  inboxTrackPointerId,
   InboxRefSchema,
   InboxRowSchema,
   opaqueInboxId,
@@ -177,6 +179,7 @@ export class NcPersonInbox {
           data: fresh,
         })
         await this.putRefs(fresh, refs)
+        await this.putTrackPointer(fresh)
         return 'written'
       }
       const media = unionBy(existing.media, delivery.media, (m) => m.ref)
@@ -200,6 +203,7 @@ export class NcPersonInbox {
       }
       // A reference is written only when its record is missing (a lost one is healed here).
       await this.putRefs(merged, allRefs)
+      await this.putTrackPointer(merged)
       if (JSON.stringify(merged) === JSON.stringify(existing)) return 'merged'
       await this.rows.put({
         id: key,
@@ -222,6 +226,24 @@ export class NcPersonInbox {
     }
   }
 
+  /** The row is its track's newest unless the pointer already names a newer one (ties: the greater id). */
+  private async putTrackPointer(row: InboxRow): Promise<void> {
+    if (row.trackId === undefined || row.deviceId === undefined) return
+    const id = inboxTrackPointerId(row.userId, row.deviceId, row.trackId)
+    const held = await this.refs.get(id)
+    const current = held === null ? undefined : InboxRefSchema.safeParse(held.data)
+    if (current?.success === true) {
+      const { createdAt, id: heldRow } = current.data
+      if (heldRow === row.id && createdAt === row.createdAt) return
+      if (createdAt > row.createdAt || (createdAt === row.createdAt && heldRow > row.id)) return
+    }
+    await this.refs.put({
+      id,
+      deviceId: row.deviceId,
+      data: { userId: row.userId, id: row.id, createdAt: row.createdAt },
+    })
+  }
+
   // ── Read ───────────────────────────────────────────────────────────
 
   /** The row id a delivery reference stands for under THIS person; another person's reference is nothing. */
@@ -242,6 +264,40 @@ export class NcPersonInbox {
   /** The rows of a person by dedup reference (the reconcile asks which already exist). */
   async getByDedup(userId: string, dedup: string): Promise<InboxRow | null> {
     return this.get(userId, opaqueInboxId(await this.deps.idKey(), dedup))
+  }
+
+  /**
+   * The caller's newest row for each named track of one camera: two keyed reads (the pointers, then
+   * the rows they name), however many tracks. A track without a row, and a row that is gone, are
+   * absent; a read that fails throws.
+   */
+  async trackTexts(
+    userId: string,
+    deviceId: number,
+    trackIds: readonly string[],
+  ): Promise<readonly InboxRow[]> {
+    const wanted = [...new Set(trackIds)]
+    const pointers = await this.refs.getMany(
+      wanted.map((trackId) => inboxTrackPointerId(userId, deviceId, trackId)),
+    )
+    const rowKeys = pointers.flatMap((held) => {
+      const parsed = InboxRefSchema.safeParse(held.data)
+      return parsed.success && parsed.data.userId === userId
+        ? [inboxRecordId(userId, parsed.data.id)]
+        : []
+    })
+    if (rowKeys.length === 0) return []
+    const held = await this.rows.getMany(rowKeys)
+    return held.flatMap((record) => {
+      const row = this.parse(record.data, record.id)
+      return row !== undefined &&
+        row.userId === userId &&
+        row.deviceId === deviceId &&
+        row.trackId !== undefined &&
+        wanted.includes(row.trackId)
+        ? [row]
+        : []
+    })
   }
 
   async page(userId: string, input: InboxPageInput): Promise<InboxPage> {
@@ -436,11 +492,21 @@ export class NcPersonInbox {
           }),
           this.rows.txDelete(key),
           ...(row.refs ?? []).map((ref) => this.refs.txDelete(inboxRefRecordId(userId, ref))),
+          ...(await this.trackPointerDrop(row)),
         ])
         deleted += 1
       }
       return { deleted, notFound }
     })
+  }
+
+  /** The delete of the track pointer, when it names THIS row (an older row's delete leaves the newest's). */
+  private async trackPointerDrop(row: InboxRow): Promise<PreparedTransactOp[]> {
+    if (row.trackId === undefined || row.deviceId === undefined) return []
+    const id = inboxTrackPointerId(row.userId, row.deviceId, row.trackId)
+    const held = await this.refs.get(id)
+    const parsed = held === null ? undefined : InboxRefSchema.safeParse(held.data)
+    return parsed?.success === true && parsed.data.id === row.id ? [this.refs.txDelete(id)] : []
   }
 
   // ── Retention ──────────────────────────────────────────────────────

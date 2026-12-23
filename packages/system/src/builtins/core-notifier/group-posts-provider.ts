@@ -24,7 +24,11 @@ import type { GroupImageArtifactPorts, GroupImageService } from './group-image.j
 import { GROUP_LOOK_PRESETS } from './group-presets.js'
 import type { GroupPostStore } from './group-post-store.js'
 import type { GroupSendLimiter } from './group-send-limiter.js'
-import type { GroupDeliveryReport, MemberOutcome } from './group-notification-output.js'
+import type {
+  GroupDeliverOptions,
+  GroupDeliveryReport,
+  MemberOutcome,
+} from './group-notification-output.js'
 
 export interface GroupPostsDeps {
   readonly groups: {
@@ -34,6 +38,9 @@ export interface GroupPostsDeps {
   readonly deliver: (
     group: Target,
     notification: ReturnType<typeof groupPostNotification>,
+    isTest: boolean,
+    deadlineAt: number | undefined,
+    options: GroupDeliverOptions,
   ) => Promise<GroupDeliveryReport>
   readonly posts: GroupPostStore
   /** One burst per group. */
@@ -63,11 +70,20 @@ const POST_IMAGE_READ: ArtifactReadPolicy = { kind: 'signed-in' }
 
 export type GroupPostImagePorts = Pick<GroupImageArtifactPorts, 'importUrl' | 'setOwned'>
 
-function memberOutcomeOf(outcome: MemberOutcome): GroupPostMemberOutcome {
+function memberOutcomeOf(
+  outcome: MemberOutcome,
+  refs: ReadonlyMap<string, string>,
+): GroupPostMemberOutcome {
   switch (outcome.status) {
     case 'sent':
-    case 'pending':
-      return { targetId: outcome.targetId, status: outcome.status }
+    case 'pending': {
+      const ref = refs.get(outcome.targetId)
+      return {
+        targetId: outcome.targetId,
+        status: outcome.status,
+        ...(ref === undefined ? {} : { ref }),
+      }
+    }
     case 'skipped':
       return { targetId: outcome.targetId, status: 'skipped', detail: outcome.reason }
     case 'failed':
@@ -233,13 +249,20 @@ export function createNotificationGroupsProvider(
       const image = await importPostImage(groupId, id, message, sender)
       let report: Awaited<ReturnType<GroupPostsDeps['deliver']>>
       try {
-        report = await deps.deliver(group, groupPostNotification(message, id, image?.attachment))
+        report = await deps.deliver(
+          group,
+          groupPostNotification(message, id, image?.attachment),
+          false,
+          undefined,
+          { openInApp: true },
+        )
       } catch (err: unknown) {
         // Nothing went out and no row is written: the image kept for this post would be an orphan.
         if (image !== null) await releasePostImage(groupId, id, image.artifactId)
         throw err
       }
-      const members = report.outcomes.map(memberOutcomeOf)
+      const refs = new Map(report.refs.map((entry) => [entry.targetId, entry.ref]))
+      const members = report.outcomes.map((outcome) => memberOutcomeOf(outcome, refs))
       const post: GroupPost = {
         id,
         groupId: group.id,

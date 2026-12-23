@@ -4732,6 +4732,12 @@ export {
 export {
   type INotificationOwnHistoryProvider,
   NC_OWN_INBOX_IDS_MAX,
+  NC_OWN_TRACK_TEXTS_MAX,
+  NotificationGetOwnTrackTextsInputSchema,
+  NotificationGetOwnTrackTextsResultSchema,
+  NotificationOwnTrackTextSchema,
+  type NotificationGetOwnTrackTextsInput,
+  type NotificationGetOwnTrackTextsResult,
   type NotificationDeleteOwnInput,
   type NotificationDeleteOwnResult,
   type NotificationGetOwnEntryInput,

@@ -47,6 +47,20 @@ The outbox stays the only truth for delivery. What a person SAW lives in its own
   resolving to the one merged row) and removed with the row: a delete, the horizon, the cap, a removed
   person or device. `getOwnEntry({ ref })` answers from it for the row's whole life and falls back to the
   delivery index; the key carries the person, so another person's reference is nothing.
+- **A group post's push carries a reference per receiving person.** The group's delivery
+  (`core-notifier`, `deliver(..., { openInApp: true })`, asked only by an external post) mints one `dlv_`
+  reference per app member that has an owner, hands it that member with the `open` that names it
+  (`notifications`, `delivery:<ref>`), and reports it for a member that took the post (or is still running). The
+  post's record keeps it on the member (`members[].ref`), so the inbox pull, which writes the row later, credits
+  each owner of a member that took the post with that member's reference in the same write: it resolves through
+  `inbox-refs` for the row's whole life. An authored link wins and mints nothing; a member that is not an app
+  has no reference. No second registry: `inbox-refs` is the only place a reference resolves.
+- **The timeline's notification text is a pointer, not a scan.** `getOwnTrackTexts({ deviceId, trackIds })`
+  (1..200) answers the caller's newest row per track of one camera: `inbox-refs` also holds
+  `<userId>|track:<deviceId>:<trackId>` -> the newest row's id (the inbox kind is at its eight indexes, and a
+  keyed read needs none), written with the row, healed by a later write, removed with the row only when it names
+  that row. Two keyed reads however many tracks (proved by `EXPLAIN`); another person's track, a deleted row and a
+  track without a row are absent; a failed read throws.
 - **A delete is a tombstone** (`inbox-tombstones`, same transaction family): the reconcile and the
   first-start backfill never bring a deleted row back. The first start's time is persisted once
   (`inbox-first-start`, before the first pass); rows and posts created at or before it arrive READ,
@@ -100,7 +114,7 @@ A reference is written only when its record is missing, so a pass over unchanged
 Specs: `person-inbox.spec.ts` (paging over every filter and both orders with equal milliseconds, tombstone,
 read survives a re-delivery, prune), `inbox-center.spec.ts` (two devices one row, group plus direct,
 dead/folded/replaced not listed, reconcile and backfill, group posts, another person's id), and
-`person-inbox.sqlite.spec.ts` (`EXPLAIN` of the prepared statements on real SQLite). Also covered: a
+`person-inbox.sqlite.spec.ts` (`EXPLAIN` of the prepared statements on real SQLite, the track texts included). Also covered: a
 partial catalog, the periodic reconcile, the two-read user sweep, group-post paging and coalescing, search
 by case and accent, references by id and ref across people, and an old cursor. The records guards
 (`check-records-no-unindexed-where`, `check-records-index-served`) read the kind's literal `indexes`.
