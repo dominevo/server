@@ -72,6 +72,8 @@ function sampleDefault(layer: z.ZodType): DefaultEntry | null {
   try {
     const value = def.defaultValue
     if (value === undefined) return null
+    // A random factory (an id) already differs between two immediate reads.
+    if (!sameValue(value, def.defaultValue)) return null
     return { value, resample: () => zodDefOf(layer).defaultValue, state: 'pending' }
   } catch {
     return null

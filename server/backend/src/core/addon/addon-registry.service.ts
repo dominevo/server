@@ -485,6 +485,12 @@ function isShareViewKind(value: unknown): value is import('@dominevo/types').Sha
 export type PackageRestartResult =
   | { readonly kind: 'restarted'; readonly restarted: readonly string[] }
   | { readonly kind: 'nothing-to-restart' }
+  /** Nothing failed for good, but a new runner is still crashing: the backup may be needed. */
+  | {
+      readonly kind: 'unsettled'
+      readonly restarted: readonly string[]
+      readonly crashing: readonly string[]
+    }
   | {
       readonly kind: 'failed'
       /** Addon ids whose runner did come back. */
@@ -492,6 +498,13 @@ export type PackageRestartResult =
       /** One message per runner that did not come back. */
       readonly errors: readonly string[]
     }
+
+/** Outcome of one addon restart. `crashing`: forked, but in crash backoff with its capabilities missing. */
+export interface AddonRestartResult {
+  readonly success: boolean
+  readonly error?: string
+  readonly crashing?: boolean
+}
 
 interface AddonEntry {
   readonly addon: IDominevoAddon
@@ -654,9 +667,15 @@ export class AddonRegistryService {
     const links = [
       deviceCapResolverLink(
         (capName: string, method: string, input: unknown) =>
-          this.moleculer.callCapabilityOnNode(this.moleculer.broker.nodeID, capName, method, input, {
-            addonCall: true,
-          }),
+          this.moleculer.callCapabilityOnNode(
+            this.moleculer.broker.nodeID,
+            capName,
+            method,
+            input,
+            {
+              addonCall: true,
+            },
+          ),
         isDeviceScopedCapName,
       ),
       brokerTransportLink(this.moleculer.broker),
@@ -2534,6 +2553,7 @@ export class AddonRegistryService {
     }
 
     const restarted: string[] = []
+    const crashing: string[] = []
     const errors: string[] = []
     const doneRunners = new Set<string>()
     for (const addonId of ids) {
@@ -2545,20 +2565,23 @@ export class AddonRegistryService {
       doneRunners.add(runnerId)
       try {
         const res = await this.restartAddon(addonId)
-        if (res.success) restarted.push(addonId)
+        if (res.crashing === true) crashing.push(addonId)
+        else if (res.success) restarted.push(addonId)
         else errors.push(res.error ?? `restart of "${addonId}" reported failure`)
       } catch (err: unknown) {
         errors.push(`restart of "${addonId}" threw: ${errMsg(err)}`)
       }
     }
-    return errors.length === 0 ? { kind: 'restarted', restarted } : { kind: 'failed', restarted, errors }
+    if (errors.length > 0) return { kind: 'failed', restarted, errors }
+    if (crashing.length > 0) return { kind: 'unsettled', restarted, crashing }
+    return { kind: 'restarted', restarted }
   }
 
   /**
    * Restart an addon by ID.
    * Shuts down, unregisters capabilities, re-initializes, and re-wires.
    */
-  async restartAddon(addonId: string): Promise<{ success: boolean; error?: string }> {
+  async restartAddon(addonId: string): Promise<AddonRestartResult> {
     const entry = this.addonEntries.get(addonId)
     if (!entry) {
       return { success: false, error: `Addon "${addonId}" not found` }
@@ -2747,7 +2770,7 @@ export class AddonRegistryService {
               pidAfter: outcome.pidAfter,
             },
           })
-          return { success: true }
+          return { success: true, crashing: true }
         }
 
         this.logAddonLifecycle('restarted', addonId, 'isolated', outcome)

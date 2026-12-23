@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { makeInMemoryRecords } from '../in-memory-records.js'
 import { defineRecordKinds } from '../record-kind.js'
+import { ReadDefaults } from '../record-read-defaults.js'
 import { createRecordsAccess, type RecordsTransport } from '../records-access.js'
 import type { RecordView } from '../../capabilities/records.cap.js'
 
@@ -66,6 +67,16 @@ describe('a record read through a kind that gained defaulted fields', () => {
     await world.records.kind(old).put({ id: 'a', data: { name: 'n', address: 'x' } })
     const row = await world.records.kind(next).get('a')
     expect(row?.data.stamp).toBeUndefined()
+  })
+
+  it('a random factory is never invented, not even on the first read', async () => {
+    let calls = 0
+    const plain = z.object({ name: z.string() })
+    const grown = plain.extend({ token: z.string().default(() => `id-${++calls}`) })
+    const defaults = new ReadDefaults(grown)
+    const report = { filled: new Set<string>() }
+    expect(defaults.fill({ name: 'n' }, report)).toEqual({ name: 'n' })
+    expect(report.filled.size).toBe(0)
   })
 
   it('a clock factory is never invented, on the first read nor after the clock moved', async () => {

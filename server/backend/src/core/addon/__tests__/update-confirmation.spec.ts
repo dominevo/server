@@ -51,6 +51,13 @@ describe('confirmOrRetainBackup', () => {
     expect(h.clearBackup).toHaveBeenCalledTimes(1)
   })
 
+  it('a runner still crashing is not a failure yet, and keeps the backup', async () => {
+    const h = harness({ kind: 'unsettled', restarted: [], crashing: ['x'] })
+    expect(await h.confirm()).toBeNull()
+    expect(h.clearBackup).not.toHaveBeenCalled()
+    expect(h.error).not.toHaveBeenCalled()
+  })
+
   it('a runner that did not come up is reported, logged at error, and keeps the backup', async () => {
     const h = harness({
       kind: 'failed',

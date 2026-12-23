@@ -539,6 +539,10 @@ export class AddonPackageService {
         this.logger.warn('Restart after rollback did not confirm', {
           meta: { name, errors: restart.errors },
         })
+      } else if (restart.kind === 'unsettled') {
+        this.logger.warn('Restart after rollback: a runner is still crashing', {
+          meta: { name, rolledBackTo, crashing: restart.crashing },
+        })
       }
     } catch (reloadError: unknown) {
       this.logger.warn('Restart failed after rollback', {
@@ -1205,6 +1209,13 @@ export class AddonPackageService {
           meta: { name, restarted: result.restarted },
         })
         if (backupDir != null) await this.installer!.clearBackup(name)
+        return null
+      }
+      if (result.kind === 'unsettled') {
+        // Not failed for good, not up either: clearing now would destroy the rollback it may need.
+        this.logger.warn('Update installed, but a new runner is still crashing — backup retained', {
+          meta: { name, backupDir, crashing: result.crashing },
+        })
         return null
       }
       if (result.kind === 'nothing-to-restart') {
