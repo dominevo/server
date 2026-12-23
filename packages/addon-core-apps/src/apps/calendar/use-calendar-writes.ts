@@ -1,8 +1,9 @@
 /**
  * use-calendar-writes — save and delete of an event, each answered to the sheet it started from (`instance` /
  * `isCurrent`), never to whatever is open when the answer arrives. A typed refusal is printed under the open sheet;
- * a transport failure says the hub did not answer. Nothing is closed unless the hub accepted. A save that changes the
- * calendar of an existing event is a move (`use-calendar-move`).
+ * a transport failure says the hub did not answer. A save or delete closes the sheet only when the hub accepted. A save
+ * that changes the calendar of an existing event is a move (`use-calendar-move`), which also closes the form when the
+ * outcome is unknown, so a second Save cannot copy the event again.
  */
 import { useConfirm } from '@dominevo/viewer-kit'
 import { isMoving } from './calendar-move-model.js'

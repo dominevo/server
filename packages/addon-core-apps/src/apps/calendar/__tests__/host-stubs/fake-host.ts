@@ -91,10 +91,17 @@ function Pressable({ children, onPress, disabled, testID, accessibilityLabel }: 
   )
 }
 
+/** The background colour a style (object or array of them) paints, so a spec can read which colour a view wears. */
+function backgroundOf(style: Style): string | undefined {
+  if (Array.isArray(style)) return style.map(backgroundOf).findLast((colour) => colour !== undefined)
+  if (typeof style !== 'object' || style === null || !('backgroundColor' in style)) return undefined
+  return typeof style.backgroundColor === 'string' ? style.backgroundColor : undefined
+}
+
 const plain =
   (tag: string) =>
-  ({ children, testID, accessibilityLabel }: Children & { readonly testID?: string; readonly accessibilityLabel?: string; readonly style?: Style }): ReactNode =>
-    createElement(tag, { 'data-testid': testID, 'aria-label': accessibilityLabel }, children)
+  ({ children, testID, accessibilityLabel, style }: Children & { readonly testID?: string; readonly accessibilityLabel?: string; readonly style?: Style }): ReactNode =>
+    createElement(tag, { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
 
 export const reactNative = {
   View: plain('div'),
@@ -111,8 +118,11 @@ export const navigation = { useNavigation: () => ({ navigate: (route: string) =>
 
 // the kit ------------------------------------------------------------------------------------------------------------
 
-const colorProxy: Record<string, string> = new Proxy({}, { get: () => '#202020' })
+const colorProxy: Record<string, string> = new Proxy({}, { get: (_target, token) => `token:${String(token)}` })
 const THEME = { colors: colorProxy }
+/** The dark theme with a real hex per colour slot: the calendar's automatic colour picks the slot nearest to the hub stamp. */
+const SLOT_HEX: Record<string, string> = { primary: '#3366cc', info: '#33aacc', success: '#33cc66', warning: '#ccaa33', favourite: '#cc33aa', danger: '#cc3333', live: '#ff6600', stationary: '#888888' }
+const darkTheme: Record<string, string> = new Proxy(SLOT_HEX, { get: (slots, token) => slots[String(token)] ?? '#202020' })
 
 interface CatalogEntries {
   readonly [key: string]: string
@@ -231,7 +241,7 @@ const DISMISS_MS = 450
 export const kit = {
   logger,
   useKitTheme: () => THEME,
-  KIT_THEME: { dark: colorProxy, light: colorProxy },
+  KIT_THEME: { dark: darkTheme, light: colorProxy },
   useKitCatalog,
   useCapQuery,
   useCapMutation,
@@ -293,8 +303,8 @@ export const kit = {
   SheetIconButton: ({ label, onPress, testID }: { readonly label: string; readonly onPress: () => void; readonly testID?: string }): ReactNode =>
     createElement(Pressable, { onPress, testID, accessibilityLabel: label }),
   Button: button,
-  Row: ({ label, value, onPress, testID }: { readonly label: string; readonly value?: string; readonly onPress?: () => void; readonly testID?: string }): ReactNode =>
-    createElement(Pressable, { onPress, testID, disabled: onPress === undefined }, createElement('span', null, label), createElement('span', null, value)),
+  Row: ({ label, value, onPress, testID, leading }: { readonly label: string; readonly value?: string; readonly onPress?: () => void; readonly testID?: string; readonly leading?: ReactNode }): ReactNode =>
+    createElement(Pressable, { onPress, testID, disabled: onPress === undefined }, leading, createElement('span', null, label), createElement('span', null, value)),
   ToggleRow: ({ label, description, value, onValueChange, accessory, detail }: { readonly label: string; readonly description?: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly accessory?: ReactNode; readonly detail?: ReactNode }): ReactNode =>
     createElement('div', null, createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label), createElement('span', { 'data-testid': 'row-description' }, description)), accessory, detail),
   TextField: ({ value, onChangeText, testID, placeholder }: { readonly value: string; readonly onChangeText: (text: string) => void; readonly testID?: string; readonly placeholder?: string }): ReactNode =>

@@ -6,7 +6,7 @@
  * event again, and a notice says to check both calendars. A move that landed with a leftover step closes the form and
  * says so in a notice. One move at a time: a second tap while one is in flight does nothing.
  */
-import { useConfirm, useNotice } from '@dominevo/viewer-kit'
+import { logger, useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { useRef } from 'react'
 import { isSeries, moveInput, negotiateMove, seriesMoveWithEdits, type MoveEnd } from './calendar-move-model.js'
 import type { EventFormState } from './calendar-form-model.js'
@@ -56,7 +56,9 @@ export function useCalendarMove(sheets: SheetRequests, writers: EventWriters, t:
         const { leftInSource, changesNotSaved } = end.result
         if (isCurrent(started)) show(SHEET_CLOSED)
         if (leftInSource === undefined && changesNotSaved === undefined) return
-        return closeWithNotice(leftInSource !== undefined ? 'v2.calendarApp.move.leftInSource' : 'v2.calendarApp.move.changesNotSaved', started)
+        if (leftInSource !== undefined) return closeWithNotice('v2.calendarApp.move.leftInSource', started)
+        const unknown = changesNotSaved?.outcomeUnknown === true
+        return closeWithNotice(unknown ? 'v2.calendarApp.move.changesMayNotBeSaved' : 'v2.calendarApp.move.changesNotSaved', started)
       }
     }
   }
@@ -83,7 +85,8 @@ export function useCalendarMove(sheets: SheetRequests, writers: EventWriters, t:
         }),
       )
       await finish(end, started)
-    } catch {
+    } catch (error) {
+      logger.warn('calendar', 'move call failed without a typed answer', { error: String(error) })
       // The host puts a plain Error on a rejected call: a refused call, bad input, being offline and a lost answer look the
       // same, so nothing says whether the hub ran it. Read the events again and have the person check both calendars.
       writers.reload()

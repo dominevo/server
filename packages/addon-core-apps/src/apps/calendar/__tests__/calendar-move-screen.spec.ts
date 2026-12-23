@@ -256,7 +256,7 @@ describe('Save with another calendar', () => {
     await waitFor(() => expect(noForm(view)).toBe(true))
     await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
     expect(host.notices[0]?.message).toBe(
-      'The event may have moved. Check both calendars before trying again.',
+      'The event may have moved, and your other changes may not have been saved. Check both calendars before trying again.',
     )
     await later(40)
     expect(moveCalls.length).toBe(1)
@@ -282,7 +282,7 @@ describe('Save with another calendar', () => {
     await waitFor(() => expect(reads).toBeGreaterThan(before))
     await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
     expect(host.notices[0]?.message).toBe(
-      'The move could not be confirmed. Check both calendars before trying again.',
+      'The move could not be confirmed, and your other changes may not have been saved. Check both calendars before trying again.',
     )
     await later(40)
     expect(moveCalls.length).toBe(1)
@@ -403,6 +403,17 @@ describe('Save with another calendar', () => {
     expect(moveCalls[0]).toMatchObject({ event: { title: 'Dentist 2' } })
   })
 
+  it('changes that may not have been saved say so', async () => {
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording({ ok: true, changesNotSaved: { reason: 'source-failed', outcomeUnknown: true } }) } })
+    const view = mount()
+    await openEdit(view)
+    fireEvent.change(view.getByTestId('calendar-form-title'), { target: { value: 'Dentist 2' } })
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+    expect(host.notices[0]?.message).toContain('may not have been saved')
+  })
+
   it.each([
     ['not-organizer', 'Only the organiser of this event can move it.'],
     [
@@ -420,6 +431,69 @@ describe('Save with another calendar', () => {
     save(view)
     expect(await errorText(view)).toBe(text)
     expect(noForm(view)).toBe(false)
+  })
+})
+
+describe('the answers that land after the form changed', () => {
+  it('a call that rejects on the second round, after losses were accepted, closes the form with the neutral notice', async () => {
+    let calls = 0
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': (input: unknown) => {
+          moveCalls.push(input)
+          calls += 1
+          if (calls === 1) return { ok: false, reason: 'would-lose', losses: ['guests'] }
+          throw new Error('not connected')
+        },
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+    expect(host.asked.length).toBe(1)
+    expect(moveCalls).toHaveLength(2)
+    expect(moveCalls[1]).toMatchObject({ accept: ['guests'] })
+    expect(host.notices[0]?.message).toContain('could not be confirmed')
+  })
+
+  it.each([
+    ['a rejection', true, 'could not be confirmed'],
+    ['an unknown outcome', false, 'may have moved'],
+  ])('%s after the form was cancelled still says so, and does not close a newer sheet', async (_name, rejects, text) => {
+    let settle: () => void = () => undefined
+    const answer = new Promise<unknown>((resolve, reject) => {
+      settle = () => (rejects ? reject(new Error('not connected')) : resolve({ ok: false, reason: 'source-failed', outcomeUnknown: true }))
+    })
+    useHub({ extra: { 'calendarsEdit.moveEvent': (input: unknown) => (moveCalls.push(input), answer) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    fireEvent.click(view.getByText('Cancel'))
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await openEdit(view)
+    settle()
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+    expect(host.notices[0]?.message).toContain(text)
+    expect(noForm(view)).toBe(false)
+  })
+})
+
+describe('the colour dot', () => {
+  it('wears the app colour of the calendar shown, not the hub stamp', async () => {
+    useHub({ calendars: [FAMILY, calendar('hub:work', 'Work', { color: '#cc3333', defaultColor: '#cc3333' })] })
+    const view = mount()
+    await openEdit(view)
+    const dot = (): string | null => view.getByTestId('calendar-form-calendar').querySelector('[data-bg]')?.getAttribute('data-bg') ?? null
+    const family = dot()
+    expect(family).toMatch(/^token:/)
+    await pickWork(view)
+    const work = dot()
+    expect(work).toMatch(/^token:/)
+    expect(work).not.toBe(family)
   })
 })
 
