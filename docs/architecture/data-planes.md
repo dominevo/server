@@ -177,6 +177,24 @@ plane, skipping any frame the link has not drained.
 
 A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential. The same owner reach decides the tRPC calls that name devices (`deviceTiles.getTiles` of a paired watch, planning#1334): when the credential's own scopes refuse a call, the owner is asked it as their own session would be (an admin owner covers every device, a regular owner their shares), and a yes proves the devices only; the credential's capability grants still decide the method, so a watch stays refused outside `WATCH_EXTENSION_GRANTS`.
 
+## Live video as LL-HLS: `live-hls` and `live-hls-media` (planning#1359, D1225)
+
+A parallel to WebRTC for a notification's live view. ONE remux per camera and stream is shared by
+every viewer: ffmpeg copies the video (G.711 and Opus audio becomes AAC in-band) and cuts fMP4 parts
+of about 250 ms through the egress manager (`cut: 'part'`, the `live-hls` restream intent, which asks
+for the current GOP so the first segment starts at the newest buffered keyframe). It starts on the
+first session, fills a RAM ring (three segments, 24 MB) and stops ten seconds after the last session
+ends; a source that would need an encode is refused by name, and every remux counts toward the node's
+live ffmpeg budget. The playlist is `EXT-X-VERSION:9` with `CAN-BLOCK-RELOAD` and `PRELOAD-HINT`.
+
+`live-hls` is gated (`viewer`, `deviceExtension`, `deviceGate: 'live-media'`, and `share: ['grid-view']`,
+which is what admits a notification's live-view token; one constant, `LIVE_HLS_SESSION_PLANE`):
+`POST /<id>/session {profile?, intent, client}` answers `{sid, url, profile, keepaliveMs: 15000,
+partTargetMs}`, `PATCH ?sid=` keeps it alive, `DELETE` closes it. `live-hls-media` is public: the
+credential is a 192-bit token inside `url` (`/<id>/<token>/index.m3u8`, `init.mp4`, `part-<msn>.<n>.m4s`,
+`seg-<msn>.m4s`), dead with the session, and a media fetch never extends it. Refusals are the watch
+plane's vocabulary (`X-Live-Refusal`). The hub listener is HTTP/1.1.
+
 ## A camera on another node, over LL-HLS: `offerHlsRelay` (planning#1359)
 
 The LL-HLS planes (`live-hls`, `live-hls-media`) live on the hub; a camera whose source is on an

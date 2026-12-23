@@ -4,7 +4,7 @@
 
 # Decisions
 
-1184 architecture decision records. One file per decision, never
+1185 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1199,6 +1199,7 @@ that rots.
 | D1219 | [An addon folder is replaced only through the swap - built beside, two renames, a journal](adr-1219-an-addon-folder-is-replaced-only-through-the-swap.md) | ✅ accepted | 2026-12-23 |
 | D1220 | [The phone's open button goes where the hub says - an app and a target chosen by one function](adr-1220-the-phones-open-button-goes-where-the-hub-says-an-app-and-a-target-chosen-by-one-function.md) | ✅ accepted | 2026-12-22 |
 | D1221 | [A node's placement exclusion is a persisted episode, and one read names every open placement issue](adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md) | ✅ accepted | 2026-12-23 |
+| D1225 | [A notification live view may play as low-latency HLS from one shared remux, with the WebRTC embed as the fallback](adr-1225-a-notification-live-view-may-play-as-low-latency-hls-from-one-shared-remux-with-webrtc-as-the-fallback.md) | ✅ accepted | 2026-12-23 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

@@ -21,6 +21,7 @@ import {
   LIVE_HLS_MEDIA_PLANE_PREFIX,
   LIVE_HLS_PART_TARGET_MS,
   LIVE_HLS_PLANE_PREFIX,
+  LIVE_HLS_SESSION_PLANE,
 } from '@dominevo/types'
 import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
 import { createEgressLiveHlsSource, type LiveHlsEgressPort } from './egress-live-hls-source.js'
@@ -106,10 +107,7 @@ export async function serveLiveHls(input: ServeLiveHlsInput): Promise<LiveHlsSer
   }
   try {
     await dataPlane.serve({
-      prefix: LIVE_HLS_PLANE_PREFIX,
-      access: 'viewer',
-      deviceExtension: true,
-      deviceGate: 'live-media',
+      ...LIVE_HLS_SESSION_PLANE,
       handler: planes.session,
     })
     // AVPlayer cannot send the Bearer header: the token in the path is the credential, minted

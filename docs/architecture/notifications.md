@@ -5597,6 +5597,14 @@ and gets `{deviceId, talk, token, expiresAt, embedUrl, hubBase}`: `token` is a S
 token (no credential row, 600 s, one camera) minted by the internal `live-view-link` cap. When nothing is attached the history
 entry says why (`liveOmitted`).
 
+The rule's `media.liveTransport` (`webrtc` | `hls`, absent is `webrtc`) and `liveProfile` (absent is `low`)
+ride the delivery index; for `hls` the exchange also answers `liveTransport: 'hls'` and
+`hls: {sessionPath, profile}`, and `embedUrl` stays as the fallback ([D1225](../decisions/adr-1225-a-notification-live-view-may-play-as-low-latency-hls-from-one-shared-remux-with-webrtc-as-the-fallback.md)).
+The `token` is accepted as a Bearer on the stream-broker `live-hls` session plane
+(a `grid-view` share grant is admitted there by `LIVE_HLS_SESSION_PLANE`, `share: ['grid-view']`; the plane
+and its media URL are in `data-planes.md`); a session is kept alive with `PATCH`, and a refused one falls back to
+`embedUrl`. The token is stateless and carries no rule: a session ends with the token's ten minutes, not with a rule edit.
+
 ## Season and holiday on a schedule ([D1163](../decisions/adr-1163-season-and-holiday-are-site-modes-judged-by-date-and-opted-into-per-consumer.md))
 
 An `NcSchedule` (and a group member's `when.schedule`) may carry

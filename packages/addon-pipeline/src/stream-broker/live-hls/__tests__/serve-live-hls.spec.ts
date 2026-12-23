@@ -22,13 +22,15 @@ interface Rig {
   readonly requests: Parameters<LiveHlsEgressPort['acquireFragments']>[0][]
   readonly released: string[]
   readonly admissions: { deviceId: number; intent: string }[]
+  readonly relayAsks: { nodeId: string; input: unknown }[]
 }
 
-function rig(over: { failServe?: boolean } = {}): Rig {
+function rig(over: { failServe?: boolean; remoteOwner?: string } = {}): Rig {
   const served: AddonDataPlaneServeOptions[] = []
   const requests: Rig['requests'] = []
   const released: string[] = []
   const admissions: Rig['admissions'] = []
+  const relayAsks: Rig['relayAsks'] = []
   const handle = (prefix: string): AddonDataPlaneHandle => ({
     baseUrl: 'http://127.0.0.1:0',
     prefix,
@@ -39,6 +41,7 @@ function rig(over: { failServe?: boolean } = {}): Rig {
     requests,
     released,
     admissions,
+    relayAsks,
     dataPlane: {
       serve: async (options) => {
         if (over.failServe === true) throw new Error('no listener')
@@ -66,13 +69,22 @@ function rig(over: { failServe?: boolean } = {}): Rig {
         admissions.push({ deviceId, intent })
         return { admit: true }
       },
-      remoteLiveHlsOwner: async () => null,
-      offerHlsRelayAt: async () => ({
-        status: 'refused',
-        reason: 'source-unavailable',
-        detail: 'no relay in this rig',
-      }),
-      liveHlsNodeStreams: () => undefined,
+      remoteLiveHlsOwner: async () => over.remoteOwner ?? null,
+      offerHlsRelayAt: async (nodeId, input) => {
+        relayAsks.push({ nodeId, input })
+        return {
+          status: 'refused',
+          reason: 'source-unavailable',
+          detail: 'no relay in this rig',
+        }
+      },
+      liveHlsNodeStreams: () =>
+        over.remoteOwner === undefined
+          ? undefined
+          : {
+              offer: () => ({ kind: 'refused', code: 'offer-exhausted', detail: '' }),
+              open: async () => ({ kind: 'refused', code: 'offer-exhausted', detail: '' }),
+            },
     },
   }
 }
@@ -101,6 +113,8 @@ describe('serveLiveHls', () => {
       access: 'viewer',
       deviceExtension: true,
       deviceGate: 'live-media',
+      // The notification live-view token is a grid-view share grant: refused 403 without this.
+      share: ['grid-view'],
     })
     expect(byPrefix.get('live-hls-media')).toMatchObject({ access: 'public' })
     expect(byPrefix.get('live-hls-media')?.deviceGate).toBeUndefined()
@@ -180,5 +194,39 @@ describe('serveLiveHls', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('a camera held by another node is NOT remuxed here: the session asks that node for its relay, named, and its refusal comes back', async () => {
+    const r = rig({ remoteOwner: 'agent-1' })
+    const served = await serveLiveHls({
+      logger: new FakeLogger(),
+      dataPlane: r.dataPlane,
+      addonId: 'stream-broker',
+      manager: r.manager,
+    })
+    const gated = r.served.find((o) => o.prefix === 'live-hls')
+    if (gated === undefined) throw new Error('gated plane was not served')
+    server = createServer((req: IncomingMessage, res: ServerResponse) => {
+      req.url = (req.url ?? '').replace(/^\/s/, '')
+      void gated.handler(req, res)
+    })
+    await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no port')
+    const response = await fetch(`http://127.0.0.1:${String(address.port)}/s/7/session`, {
+      method: 'POST',
+      headers: {
+        [CALLER_USER_ID_HEADER]: 'u1',
+        [CALLER_DEVICE_BINDING_HEADER]: '',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ client: 'nce', intent: 'play' }),
+    })
+    expect(r.relayAsks).toEqual([
+      { nodeId: 'agent-1', input: { deviceId: 7, profile: 'low', liveIntent: true } },
+    ])
+    expect(r.requests).toEqual([])
+    expect(response.status).not.toBe(200)
+    await served?.dispose()
   })
 })

@@ -26,6 +26,7 @@
  */
 import { z } from 'zod'
 
+import type { AddonDataPlaneServeOptions } from '../interfaces/addon-data-plane.js'
 import { CamProfileSchema } from '../capabilities/schemas/streaming-shared.js'
 import {
   WatchLiveIntentSchema,
@@ -40,6 +41,26 @@ export const LIVE_HLS_BROKER_ADDON_ID = 'stream-broker'
 export const LIVE_HLS_PLANE_PREFIX = 'live-hls'
 /** The public media plane (the token is the credential). */
 export const LIVE_HLS_MEDIA_PLANE_PREFIX = 'live-hls-media'
+
+/**
+ * How the stream-broker serves the gated session plane. One constant, read by the broker AND by
+ * the hub-side gate spec, so the two cannot drift: the plane is `viewer` access with device
+ * credentials admitted and the per-request live-media device gate. `share: ['grid-view']` is what
+ * admits the notification's live-view token (a `grid-view` share grant over ONE camera, minted by
+ * `live-view-link.mint`): without it the hub refuses that token here (403 `Share token not
+ * accepted here`). The device gate still asks `webrtcSession.createSession` of the grant, so a
+ * camera outside it is refused.
+ */
+export const LIVE_HLS_SESSION_PLANE: Pick<
+  AddonDataPlaneServeOptions,
+  'prefix' | 'access' | 'deviceExtension' | 'deviceGate' | 'share'
+> = {
+  prefix: LIVE_HLS_PLANE_PREFIX,
+  access: 'viewer',
+  deviceExtension: true,
+  deviceGate: 'live-media',
+  share: ['grid-view'],
+}
 
 /** The server closes a session this long after its last `PATCH`. */
 export const LIVE_HLS_KEEPALIVE_MS = 15_000
