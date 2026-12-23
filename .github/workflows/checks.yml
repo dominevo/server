@@ -208,6 +208,7 @@ jobs:
             scripts/check-no-raw-secrets-in-collections.ts \
             scripts/check-dbfs-era.ts \
             scripts/check-sqlite-files-not-opened-by-fs.ts \
+            scripts/check-no-addon-dir-swap-outside.ts \
             scripts/check-session-jwt-single-mint.ts \
             scripts/check-recorded-still-off-delivery-path.ts \
             scripts/check-no-internal-id-paths.ts \
