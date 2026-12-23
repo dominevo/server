@@ -2,13 +2,19 @@
  * media-prefs-store — the media surface's own preferences, kept on this device.
  *
  * Only a preference the player really reads lives here: "play the next episode
- * automatically", "still watching?", the subtitle size and the preferred audio /
- * subtitle language. The playback speed is per session and is never stored. In memory first, so a screen opens on the value with no
+ * automatically", "still watching?", the subtitle size, what happens in an intro and the
+ * preferred audio / subtitle language. The playback speed is per session and is never stored. In memory first, so a screen opens on the value with no
  * storage round trip; storage carries it across a restart. Unreadable storage
  * is "the default", never a throw.
  */
 import { create } from 'zustand'
-import { DEFAULT_STILL_WATCHING_AFTER, STILL_WATCHING_OPTIONS } from './media-next-episode.js'
+import {
+  DEFAULT_INTRO_SKIP,
+  DEFAULT_STILL_WATCHING_AFTER,
+  INTRO_SKIP_MODES,
+  STILL_WATCHING_OPTIONS,
+  type IntroSkipMode,
+} from './media-next-episode.js'
 
 interface PrefsStorage {
   readonly getItem: (key: string) => Promise<string | null>
@@ -42,6 +48,8 @@ export interface MediaPrefs {
   readonly stillWatching: boolean
   readonly stillWatchingAfter: number
   readonly subtitleSize: SubtitleSize
+  /** Inside an intro marker: nothing, a "Skip intro" button, or the jump by itself. */
+  readonly introSkip: IntroSkipMode
 }
 
 export type SubtitleSize = 'small' | 'medium' | 'large'
@@ -54,6 +62,7 @@ export const DEFAULT_MEDIA_PREFS: MediaPrefs = {
   stillWatching: false,
   stillWatchingAfter: DEFAULT_STILL_WATCHING_AFTER,
   subtitleSize: 'medium',
+  introSkip: DEFAULT_INTRO_SKIP,
 }
 
 function isSubtitleSize(v: unknown): v is SubtitleSize {
@@ -81,6 +90,7 @@ export function parseMediaPrefs(raw: string | null | undefined): MediaPrefs {
         subtitleSize: isSubtitleSize(o.subtitleSize)
           ? o.subtitleSize
           : DEFAULT_MEDIA_PREFS.subtitleSize,
+        introSkip: INTRO_SKIP_MODES.find((mode) => mode === o.introSkip) ?? DEFAULT_INTRO_SKIP,
       }
     }
   } catch {
@@ -98,6 +108,7 @@ interface MediaPrefsState extends MediaPrefs {
   setStillWatching: (value: boolean) => void
   setStillWatchingAfter: (value: number) => void
   setSubtitleSize: (value: SubtitleSize) => void
+  setIntroSkip: (value: IntroSkipMode) => void
 }
 
 function persist(prefs: MediaPrefs): void {
@@ -108,6 +119,7 @@ function persist(prefs: MediaPrefs): void {
     stillWatching,
     stillWatchingAfter,
     subtitleSize,
+    introSkip,
   } = prefs
   const value = JSON.stringify({
     autoplayNext,
@@ -116,6 +128,7 @@ function persist(prefs: MediaPrefs): void {
     stillWatching,
     stillWatchingAfter,
     subtitleSize,
+    introSkip,
   })
   void loadStorage()
     .then((storage) => storage?.setItem(MEDIA_PREFS_STORAGE_KEY, value))
@@ -154,6 +167,10 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
   },
   setSubtitleSize: (value) => {
     set({ subtitleSize: value })
+    persist(get())
+  },
+  setIntroSkip: (value) => {
+    set({ introSkip: value })
     persist(get())
   },
 }))

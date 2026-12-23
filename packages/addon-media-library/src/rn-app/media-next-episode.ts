@@ -41,6 +41,51 @@ export function introSkipVisible(positionMs: number, intro: IntroMarker | null):
   return positionMs >= intro.startSec * 1000 && positionMs < intro.endSec * 1000
 }
 
+export type IntroSkipMode = 'off' | 'button' | 'auto'
+export const INTRO_SKIP_MODES: readonly IntroSkipMode[] = ['off', 'button', 'auto']
+export const DEFAULT_INTRO_SKIP: IntroSkipMode = 'button'
+
+export interface IntroActionInput {
+  readonly mode: IntroSkipMode
+  readonly positionMs: number
+  readonly intro: IntroMarker | null
+  /** This playback already jumped over the intro by itself. */
+  readonly autoSkipped: boolean
+}
+
+/**
+ * What the player does inside the intro marker: nothing, the "Skip intro" button, or the jump.
+ * Automatic jumps once: going back into the intro afterwards shows the button.
+ */
+export function introAction({
+  mode,
+  positionMs,
+  intro,
+  autoSkipped,
+}: IntroActionInput): 'none' | 'button' | 'skip' {
+  if (mode === 'off' || !introSkipVisible(positionMs, intro)) return 'none'
+  return mode === 'auto' && !autoSkipped ? 'skip' : 'button'
+}
+
+export interface CreditsSkipInput {
+  readonly positionMs: number
+  readonly credits: CreditsMarker | null
+  /** A next episode shows its own card in the credits. */
+  readonly hasNext: boolean
+  readonly ended: boolean
+}
+
+/** "Skip credits": from the credits marker of an item no next episode follows (a film). */
+export function creditsSkipVisible({
+  positionMs,
+  credits,
+  hasNext,
+  ended,
+}: CreditsSkipInput): boolean {
+  if (credits === null || hasNext || ended) return false
+  return positionMs >= credits.startSec * 1000
+}
+
 export interface NextCardInput {
   readonly positionMs: number
   readonly durationMs: number

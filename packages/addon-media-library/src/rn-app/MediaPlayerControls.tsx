@@ -1,13 +1,12 @@
 /**
  * MediaPlayerControls — the pieces the player draws over the picture besides
- * its top bar and seek row: the bottom row of icon buttons (speed, lock, subtitles, chapters, next episode), the unlock button of the locked screen, and the brief
- * hints for a double-tap seek and a volume swipe.
+ * its top bar and seek row: the row of action buttons, the back / play / forward trio, the unlock
+ * button of the locked screen, and the brief hints for a double-tap seek and a volume swipe.
  */
 import React, { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import type { SeekDirection } from './media-player-gestures.js'
-import { speedLabel } from './media-tracks.js'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 
@@ -16,79 +15,132 @@ const HIT = 44
 const HINT_MS = 900
 const UNLOCK_VISIBLE_MS = 3_000
 
-export interface PlayerActionsProps {
-  readonly speed: number
-  readonly onSpeed: () => void
-  readonly onLock: () => void
-  /** Offered where the player can style subtitles; omitted elsewhere. */
-  readonly onSubtitleStyle?: (() => void) | undefined
-  /** Offered only for an episode with a next one. */
-  readonly onNext?: (() => void) | undefined
-  /** Offered only when the file has chapters. */
-  readonly onChapters?: (() => void) | undefined
+/** One button of the player's rows: a glyph or a short word, drawn in the accent while `active`. */
+export interface PlayerAction {
+  readonly id: string
+  /** The spoken name. */
+  readonly label: string
+  readonly icon?: string
+  /** A short word drawn in place of a glyph (`1.5×`, `Aa`). */
+  readonly text?: string
+  readonly active?: boolean
+  readonly onPress: () => void
 }
 
-export function PlayerActions({
-  speed,
-  onSpeed,
-  onLock,
-  onSubtitleStyle,
-  onNext,
-  onChapters,
-}: PlayerActionsProps): React.JSX.Element {
+export interface PlayerActionButtonProps {
+  readonly action: PlayerAction
+}
+
+export function PlayerActionButton({ action }: PlayerActionButtonProps): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const ink = action.active === true ? colors.primary : colors.onPicture
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={action.label}
+      accessibilityState={{ selected: action.active === true }}
+      onPress={action.onPress}
+      style={styles.hit}
+      testID={`media-player-${action.id}`}
+    >
+      {action.icon !== undefined ? <Icon name={action.icon} size={22} color={ink} /> : null}
+      {action.text !== undefined ? (
+        <Text style={[styles.label, TABULAR, { color: ink }]}>{action.text}</Text>
+      ) : null}
+    </Pressable>
+  )
+}
+
+export interface PlayerActionsProps {
+  readonly actions: readonly PlayerAction[]
+  /**
+   * A wide window (a computer): the transport and the volume sit at the left of this row and the
+   * actions at its right. Absent on a phone, where the row is centred.
+   */
+  readonly leading?: React.ReactNode
+}
+
+/** The bottom row of the player. */
+export function PlayerActions({ actions, leading }: PlayerActionsProps): React.JSX.Element {
+  return (
+    <View
+      style={leading === undefined ? styles.row : styles.wideRow}
+      testID="media-player-actions"
+    >
+      {leading === undefined ? null : <View style={styles.group}>{leading}</View>}
+      <View style={leading === undefined ? styles.row : styles.group}>
+        {actions.map((action) => (
+          <PlayerActionButton key={action.id} action={action} />
+        ))}
+      </View>
+    </View>
+  )
+}
+
+export interface PlayerTransportProps {
+  readonly playing: boolean
+  readonly onBack: () => void
+  readonly onToggle: () => void
+  readonly onForward: () => void
+  /** `row` is the compact form of a computer's bottom row; the default is the big centre trio. */
+  readonly form?: 'centre' | 'row'
+}
+
+/** Back 10 s, play / pause, forward 10 s. */
+export function PlayerTransport({
+  playing,
+  onBack,
+  onToggle,
+  onForward,
+  form = 'centre',
+}: PlayerTransportProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const label = (text: string): React.JSX.Element => (
-    <Text style={[styles.label, { color: colors.onPicture }]}>{text}</Text>
+  const row = form === 'row'
+  const skip = (label: string, icon: string, onPress: () => void): React.JSX.Element => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={row ? styles.hit : styles.skip}
+      onPress={onPress}
+    >
+      <Icon name={icon} size={row ? 24 : 28} color={colors.onPicture} />
+      <Text style={[row ? styles.skipTextRow : styles.skipText, { color: colors.onPicture }]}>
+        10
+      </Text>
+    </Pressable>
   )
+  const toggle = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={playing ? t('media.player.pause') : t('media.player.play')}
+      style={
+        row
+          ? styles.hit
+          : [styles.playPause, { backgroundColor: withAlpha(colors.onPicture, 0.18) }]
+      }
+      onPress={onToggle}
+      testID="media-player-toggle"
+    >
+      <Icon name={playing ? 'pause' : 'play'} size={row ? 24 : 30} color={colors.onPicture} />
+    </Pressable>
+  )
+  const back = skip(t('media.player.back10'), 'rotate-ccw', onBack)
+  const forward = skip(t('media.player.forward10'), 'rotate-cw', onForward)
+  if (row) {
+    return (
+      <>
+        {toggle}
+        {back}
+        {forward}
+      </>
+    )
+  }
   return (
-    <View style={styles.row} testID="media-player-actions">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('media.player.speed')}
-        onPress={onSpeed}
-        style={styles.hit}
-      >
-        {label(speedLabel(speed))}
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('media.player.lock')}
-        onPress={onLock}
-        style={styles.hit}
-      >
-        <Icon name="lock" size={22} color={colors.onPicture} />
-      </Pressable>
-      {onSubtitleStyle === undefined ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.player.subtitleStyle')}
-          onPress={onSubtitleStyle}
-          style={styles.hit}
-        >
-          {label('Aa')}
-        </Pressable>
-      )}
-      {onChapters === undefined ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.player.chapters')}
-          onPress={onChapters}
-          style={styles.hit}
-        >
-          <Icon name="list" size={22} color={colors.onPicture} />
-        </Pressable>
-      )}
-      {onNext === undefined ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.player.next')}
-          onPress={onNext}
-          style={styles.hit}
-        >
-          <Icon name="skip-forward" size={22} color={colors.onPicture} />
-        </Pressable>
-      )}
+    <View style={styles.centre} pointerEvents="box-none">
+      {back}
+      {toggle}
+      {forward}
     </View>
   )
 }
@@ -214,7 +266,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wideRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  group: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   label: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.bold },
+  centre: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING['3xl'],
+  },
+  skip: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  skipText: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
+  skipTextRow: { fontSize: 9, fontWeight: TYPOGRAPHY.weight.bold, position: 'absolute' },
+  playPause: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   unlock: {
     position: 'absolute',
     alignSelf: 'center',

@@ -19,6 +19,7 @@ import { SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { formatClock } from './media-progress.js'
 import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
+import type { SleepChoice } from './media-sleep-timer.js'
 import { useMediaT } from './use-media-t.js'
 
 interface SheetFrameProps {
@@ -38,6 +39,57 @@ function SheetFrame({ title, testID, onClose, children }: SheetFrameProps): Reac
     >
       {children}
     </PickerSheet>
+  )
+}
+
+export interface MediaSleepSheetProps {
+  readonly choices: readonly SleepChoice[]
+  /** The row to mark; a running clock timer marks none and shows `status`. */
+  readonly selected: SleepChoice | null
+  /** "Stops in 12 minutes" while a clock timer runs. */
+  readonly status: string | null
+  readonly onPick: (choice: SleepChoice) => void
+  readonly onClose: () => void
+}
+
+const SLEEP_LABEL_KEYS: Readonly<Record<SleepChoice, string>> = {
+  off: 'media.player.sleepOff',
+  end: 'media.player.sleepEnd',
+  '30': 'media.player.sleep30',
+  '60': 'media.player.sleep60',
+}
+
+/** The sleep timer: stop at the end of this episode, or in 30 / 60 minutes. For this playback only. */
+export function MediaSleepSheet({
+  choices,
+  selected,
+  status,
+  onPick,
+  onClose,
+}: MediaSleepSheetProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  return (
+    <SheetFrame title={t('media.player.sleep')} testID="media-sleep-sheet" onClose={onClose}>
+      {status === null ? null : (
+        <Text style={[styles.note, { color: colors.foregroundMuted }]}>{status}</Text>
+      )}
+      {choices.map((choice) => (
+        <MenuRow
+          key={choice}
+          label={t(SLEEP_LABEL_KEYS[choice])}
+          selected={selected === choice}
+          trailing={
+            selected === choice ? <Icon name="check" size={18} color={colors.primary} /> : null
+          }
+          testID={`media-sleep-${choice}`}
+          onPress={() => {
+            onPick(choice)
+            onClose()
+          }}
+        />
+      ))}
+    </SheetFrame>
   )
 }
 

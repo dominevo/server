@@ -1,6 +1,6 @@
 /**
  * MediaPlayerBars — the two bars of the player overlay: the top bar (back,
- * titles, DIRECT badge, tracks, picture in picture) and the seek bar with the
+ * titles, the resolution badge and its buttons) and the seek bar with the
  * elapsed and remaining clocks.
  */
 import React, { useMemo, useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './media-tokens.
 import { formatClock } from './media-progress.js'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
+import { PlayerActionButton, type PlayerAction } from './MediaPlayerControls.js'
 import { useLatest } from './use-latest.js'
 import { chapterIndexAt, chapterName, chapterTicks, type PlayerChapter } from './media-chapters.js'
 import { scrubPositionMs } from './media-trickplay.js'
@@ -26,12 +27,11 @@ export interface PlayerTopBarProps {
   readonly paddingHorizontal: number
   readonly title: string
   readonly subtitle: string
-  /** Height of the file's video stream, for the DIRECT badge; null when unknown. */
-  readonly height: number | null
-  readonly pip: boolean
+  /** The picture's resolution in plain form (`1080p`); null when unknown, and then no badge. */
+  readonly resolution: string | null
   readonly onClose: () => void
-  readonly onTracks: () => void
-  readonly onPip: () => void
+  /** The bar's buttons, left to right (play on a TV, tracks, picture in picture). */
+  readonly actions: readonly PlayerAction[]
 }
 
 export function PlayerTopBar({
@@ -39,11 +39,9 @@ export function PlayerTopBar({
   paddingHorizontal,
   title,
   subtitle,
-  height,
-  pip,
+  resolution,
   onClose,
-  onTracks,
-  onPip,
+  actions,
 }: PlayerTopBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
@@ -67,29 +65,14 @@ export function PlayerTopBar({
           </Text>
         ) : null}
       </View>
-      <View style={[styles.badge, { borderColor: colors.onPicture }]}>
-        <Text style={[styles.badgeText, { color: colors.onPicture }]}>
-          {height !== null ? t('media.player.directHeight', { height }) : t('media.player.direct')}
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('media.player.tracks')}
-        onPress={onTracks}
-        style={styles.hit}
-      >
-        <Icon name="captions" size={22} color={colors.onPicture} />
-      </Pressable>
-      {!pip ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.player.pip')}
-          onPress={onPip}
-          style={styles.hit}
-        >
-          <Icon name="picture-in-picture-2" size={22} color={colors.onPicture} />
-        </Pressable>
+      {resolution === null ? null : (
+        <View style={[styles.badge, { borderColor: colors.onPicture }]} testID="media-player-badge">
+          <Text style={[styles.badgeText, { color: colors.onPicture }]}>{resolution}</Text>
+        </View>
       )}
+      {actions.map((action) => (
+        <PlayerActionButton key={action.id} action={action} />
+      ))}
     </View>
   )
 }

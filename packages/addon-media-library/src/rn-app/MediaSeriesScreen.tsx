@@ -55,6 +55,7 @@ import {
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
+import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
@@ -208,6 +209,8 @@ export function MediaSeriesScreen({
   }
   const seasonActions =
     seasonRow === undefined ? [] : watchActions(seasonRow.watchedCount, seasonRow.episodeCount)
+  // "From the beginning" restarts the episode Resume would continue.
+  const fromStart = entry !== null && entry.resume
   const play = (target: MediaItemSummary): void => {
     haptics.tap()
     nav.open(playPath(target.id))
@@ -320,13 +323,31 @@ export function MediaSeriesScreen({
               </Text>
             </Pressable>
           ) : null}
-          {detail !== undefined && detail !== null ? (
+          {detail !== undefined && detail !== null && !fromStart ? (
             <MediaWatchlistButton
               on={detail.watchlisted === true}
               onToggle={(next) => void setWatchlisted(seriesId, next)}
             />
           ) : null}
         </View>
+        {entry !== null && fromStart ? (
+          <View style={styles.ctaRow}>
+            <MediaOutlineButton
+              icon="rotate-ccw"
+              label={t('media.movie.fromStart')}
+              grow
+              testID="media-from-start"
+              onPress={() => nav.open(playPath(entry.item.id, 0))}
+            />
+            {detail !== undefined && detail !== null ? (
+              <MediaWatchlistButton
+                grow
+                on={detail.watchlisted === true}
+                onToggle={(next) => void setWatchlisted(seriesId, next)}
+              />
+            ) : null}
+          </View>
+        ) : null}
         {detail !== undefined && detail !== null ? (
           <MediaBlockedFor itemId={seriesId} title={detail.title} />
         ) : null}

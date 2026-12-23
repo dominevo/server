@@ -8,14 +8,12 @@
  * a vertical swipe on the right half is the volume; the bottom row has speed, lock,
  * subtitle size and the next episode.
  */
-import { MediaErrorState } from './MediaErrorState.js'
+import { MediaCannotPlay } from './MediaCannotPlay.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppState,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native'
@@ -27,7 +25,7 @@ import Video, {
   type VideoRef,
 } from 'react-native-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { RADIUS, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
+import { SPACING, withAlpha } from './media-tokens.js'
 import {
   episodeCode,
   isFinished,
@@ -43,6 +41,7 @@ import {
   applyPreferences,
   audioSelection,
   DEFAULT_SPEED,
+  speedLabel,
   pipAvailable,
   pipOnLeave,
   type PlayerTrack,
@@ -54,8 +53,37 @@ import { MediaTrackSheet } from './MediaTrackSheet.js'
 import { PlayerSeekBar, PlayerTopBar } from './MediaPlayerBars.js'
 import { MediaNextCard } from './MediaNextCard.js'
 import { MediaSkipIntro } from './MediaSkipIntro.js'
-import { PlayerActions, SeekHint, UnlockLayer, VolumeHint } from './MediaPlayerControls.js'
-import { MediaChaptersSheet, MediaSpeedSheet, MediaSubtitleSheet } from './MediaPlayerSheets.js'
+import {
+  PlayerActions,
+  PlayerTransport,
+  SeekHint,
+  UnlockLayer,
+  VolumeHint,
+  type PlayerAction,
+} from './MediaPlayerControls.js'
+import {
+  MediaChaptersSheet,
+  MediaSleepSheet,
+  MediaSpeedSheet,
+  MediaSubtitleSheet,
+} from './MediaPlayerSheets.js'
+import {
+  deviceKind,
+  judgePlayability,
+  otherPlatformsThatPlay,
+  resolutionLabel,
+} from './media-playability.js'
+import { cannotPlayCopy } from './media-playability-text.js'
+import {
+  SLEEP_OFF,
+  sleepChoiceOf,
+  sleepChoices,
+  sleepDue,
+  sleepMinutesLeft,
+  sleepStopsAtEnd,
+  startSleep,
+  type SleepTimer,
+} from './media-sleep-timer.js'
 import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
 import { searchLanguage } from './media-online-subtitles.js'
 import { chapterIndexAt } from './media-chapters.js'
@@ -70,7 +98,8 @@ import { useTrickplay } from './use-trickplay.js'
 import {
   autoplayDue,
   countdownSeconds,
-  introSkipVisible,
+  creditsSkipVisible,
+  introAction,
   enterPlayer,
   nextCardVisible,
   noteAutoplayHandoff,
@@ -91,14 +120,7 @@ import {
   useProgress,
   useRefreshMedia,
 } from './use-media.js'
-import {
-  Icon,
-  haptics,
-  kitOrientation,
-  logger,
-  useConfirm,
-  useKitTheme,
-} from '@dominevo/viewer-kit'
+import { haptics, kitOrientation, logger, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 import type { MediaItemDetail } from './media-model.js'
 import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
@@ -108,13 +130,16 @@ import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
 const TABLET_MIN_SIDE = 768
 
 export const CONTROLS_HIDE_MS = 3_500
-const HIT = 44
-
 export interface MediaPlayerScreenProps {
   readonly itemId: string
+  /** Start here (0 = from the beginning) instead of at the saved position. */
+  readonly startAtMs?: number | null
 }
 
-export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX.Element {
+export function MediaPlayerScreen({
+  itemId,
+  startAtMs = null,
+}: MediaPlayerScreenProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
   const nav = useMediaNav()
@@ -135,6 +160,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const stillWatchingAfter = useMediaPrefsStore((s) => s.stillWatchingAfter)
   const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
   const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
+  const introSkip = useMediaPrefsStore((s) => s.introSkip)
   const confirm = useConfirm()
   const prefsHydrated = useMediaPrefsStore((s) => s.hydrated)
   const writer = useMediaProgressWriter()
@@ -162,6 +188,12 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   const [delayMs, setDelayMs] = useState(0)
   const [locked, setLocked] = useState(false)
   const [nextDismissed, setNextDismissed] = useState(false)
+  const [sleep, setSleep] = useState<SleepTimer>(SLEEP_OFF)
+  const [sleepOpen, setSleepOpen] = useState(false)
+  // Bumped by every touch and pointer move: the controls fade this long after the last one.
+  const [activity, setActivity] = useState(0)
+  // "Automatic" jumps over the intro once per playback.
+  const introAutoSkipped = useRef(false)
   // Episodes that started by themselves in a row, this one included; a touch zeroes it.
   const autoplayed = useRef<number | null>(null)
   if (autoplayed.current === null) autoplayed.current = enterPlayer()
@@ -226,12 +258,13 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     if (!controls || paused || ended) return
     const timer = setTimeout(() => setControls(false), CONTROLS_HIDE_MS)
     return () => clearTimeout(timer)
-  }, [controls, paused, ended, positionMs])
+  }, [controls, paused, ended, activity])
 
-  // Any touch ends the streak of autoplayed episodes.
+  // Any touch ends the streak of autoplayed episodes and keeps the controls up a while longer.
   const touched = useCallback((): void => {
     resetStreak()
     autoplayed.current = 0
+    setActivity((n) => n + 1)
   }, [])
 
   const detail = item.data ?? null
@@ -277,6 +310,8 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
   useEffect(() => {
     const due = ended || autoplayDue(positionMs, durationMs, credits)
     if (!due || nextEpisode === null || !autoplayNext || nextDismissed || endHandled.current) return
+    // "Stop at the end of this episode": the next one does not start by itself.
+    if (sleepStopsAtEnd(sleep)) return
     endHandled.current = true
     if (
       shouldAskStillWatching({
@@ -312,6 +347,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     goNext,
     t,
     touched,
+    sleep,
   ])
 
   const seekTo = useCallback((ms: number): void => {
@@ -330,13 +366,13 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       const load = resolveLoadSeek(
         reloadAt.current,
         loadedFor.current === itemId,
-        resumePositionMs(saved.data ?? null, duration),
+        startAtMs ?? resumePositionMs(saved.data ?? null, duration),
       )
       if (load.consumeReload) reloadAt.current = null
       if (load.markLoaded) loadedFor.current = itemId
       if (load.seekMs !== null) seekTo(load.seekMs)
     },
-    [itemId, saved.data, seekTo],
+    [itemId, saved.data, seekTo, startAtMs],
   )
 
   // Android reports the tracks after the load; the same preference rule applies to them.
@@ -381,6 +417,36 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     reporter.flush(latest.current.durationMs, latest.current.durationMs)
     void writer.markWatched(itemId, true)
   }, [itemId, reporter, writer])
+
+  // A clock sleep timer pauses the picture when it runs out (checked as the position moves).
+  useEffect(() => {
+    if (!sleepDue(sleep, Date.now())) return
+    reporter.flush(latest.current.positionMs, latest.current.durationMs)
+    setSleep(SLEEP_OFF)
+    setPaused(true)
+    setControls(true)
+  }, [sleep, positionMs, reporter])
+
+  // Inside the intro: nothing, the button, or one jump by itself (the device's setting).
+  const introNow = introAction({
+    mode: introSkip,
+    positionMs,
+    intro,
+    autoSkipped: introAutoSkipped.current,
+  })
+  useEffect(() => {
+    if (introNow !== 'skip' || intro === null) return
+    introAutoSkipped.current = true
+    seekTo(intro.endSec * 1000)
+  }, [introNow, intro, seekTo])
+
+  // "Skip credits" on a film: it is over, as if the file had ended.
+  const finish = (): void => {
+    haptics.tap()
+    reporter.flush(latest.current.durationMs, latest.current.durationMs)
+    void writer.markWatched(itemId, true)
+    nav.back()
+  }
 
   const togglePause = (): void => {
     haptics.tap()
@@ -482,28 +548,112 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
     if (linksNeedRemint(linkData.expiresAt, Date.now())) void links.refetch()
   }, [viaLinks, playUrl, linkData, links])
 
-  if (
-    item.isError ||
-    (item.isSuccess && (detail === null || detail.playPath === null)) ||
-    failed ||
-    !supported
-  ) {
+  const file = detail?.file ?? null
+  const verdict = judgePlayability(file, Platform.OS)
+  const loadFailed = item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
+  if (loadFailed || failed || !supported || verdict.verdict === 'cannot') {
+    const retry = (): void => {
+      setFailed(false)
+      void item.refetch()
+      if (viaLinks) void links.refetch()
+    }
+    const copy = !supported
+      ? { title: t('media.player.unsupported'), body: null, footnotes: [] }
+      : cannotPlayCopy(t, {
+          itemKind: detail?.kind ?? 'video',
+          device: deviceKind(Platform.OS, Platform.OS === 'web' ? windowWidth : screenMinSide),
+          verdict: loadFailed ? { verdict: 'plays' } : verdict,
+          also: otherPlatformsThatPlay(file, Platform.OS),
+        })
     return (
-      <View style={[styles.page, { backgroundColor: colors.mediaBlack }]}>
-        <MediaErrorState
-          title={t(supported ? 'media.player.failed' : 'media.player.unsupported')}
-          onRetry={() => {
-            setFailed(false)
-            void item.refetch()
-            if (viaLinks) void links.refetch()
-          }}
-        />
-        <CloseButton top={insets.top} onPress={close} />
-      </View>
+      <MediaCannotPlay
+        top={insets.top}
+        title={copy.title}
+        body={copy.body}
+        footnotes={copy.footnotes}
+        secondary={
+          verdict.verdict === 'cannot' && supported && !loadFailed
+            ? { label: t('media.common.close'), onPress: close }
+            : { label: t('media.common.retry'), onPress: retry }
+        }
+        onClose={close}
+      />
     )
   }
 
-  const height = detail?.file?.streams.find((s) => s.kind === 'video')?.height ?? null
+  const skipBy = (deltaMs: number): void => {
+    haptics.tap()
+    seekTo(seekTarget(latest.current.positionMs, deltaMs, latest.current.durationMs))
+  }
+  const sleepLeft = sleepMinutesLeft(sleep, Date.now())
+  const topActions: readonly PlayerAction[] = [
+    {
+      id: 'tracks',
+      icon: 'captions',
+      label: t('media.player.tracks'),
+      onPress: () => setSheetOpen(true),
+    },
+    ...(pipAvailable(Platform.OS)
+      ? [
+          {
+            id: 'pip',
+            icon: 'picture-in-picture-2',
+            label: t('media.player.pip'),
+            onPress: enterPip,
+          },
+        ]
+      : []),
+  ]
+  const bottomActions: readonly PlayerAction[] = [
+    {
+      id: 'speed',
+      text: speedLabel(speed),
+      label: t('media.player.speed'),
+      onPress: () => setSpeedOpen(true),
+    },
+    {
+      id: 'lock',
+      icon: 'lock',
+      label: t('media.player.lock'),
+      onPress: () => {
+        setControls(false)
+        setLocked(true)
+      },
+    },
+    {
+      id: 'subtitle-style',
+      text: 'Aa',
+      label: t('media.player.subtitleStyle'),
+      onPress: () => setSubtitleOpen(true),
+    },
+    {
+      id: 'sleep',
+      icon: 'moon',
+      label: t('media.player.sleep'),
+      active: sleep.kind !== 'off',
+      onPress: () => setSleepOpen(true),
+    },
+    ...(chapters.length > 0
+      ? [
+          {
+            id: 'chapters',
+            icon: 'list',
+            label: t('media.player.chapters'),
+            onPress: () => setChaptersOpen(true),
+          },
+        ]
+      : []),
+    ...(nextEpisode === null
+      ? []
+      : [
+          {
+            id: 'next',
+            icon: 'skip-forward',
+            label: t('media.player.next'),
+            onPress: () => goNext(false),
+          },
+        ]),
+  ]
   const subtitle =
     detail === null
       ? ''
@@ -579,53 +729,17 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
                 : (detail?.title ?? '')
             }
             subtitle={subtitle}
-            height={height}
-            pip={pipAvailable(Platform.OS)}
+            resolution={resolutionLabel(file)}
             onClose={close}
-            onTracks={() => setSheetOpen(true)}
-            onPip={enterPip}
+            actions={topActions}
           />
 
-          <View style={styles.centre} pointerEvents="box-none">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('media.player.back10')}
-              style={styles.skip}
-              onPress={() => {
-                haptics.tap()
-                seekTo(seekTarget(latest.current.positionMs, -SEEK_STEP_MS, durationMs))
-              }}
-            >
-              <Icon name="rotate-ccw" size={28} color={colors.onPicture} />
-              <Text style={[styles.skipText, { color: colors.onPicture }]}>10</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                paused || ended ? t('media.player.play') : t('media.player.pause')
-              }
-              style={[styles.playPause, { backgroundColor: withAlpha(colors.onPicture, 0.18) }]}
-              onPress={togglePause}
-            >
-              {paused || ended ? (
-                <Icon name="play" size={30} color={colors.onPicture} />
-              ) : (
-                <Icon name="pause" size={30} color={colors.onPicture} />
-              )}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('media.player.forward10')}
-              style={styles.skip}
-              onPress={() => {
-                haptics.tap()
-                seekTo(seekTarget(latest.current.positionMs, SEEK_STEP_MS, durationMs))
-              }}
-            >
-              <Icon name="rotate-cw" size={28} color={colors.onPicture} />
-              <Text style={[styles.skipText, { color: colors.onPicture }]}>10</Text>
-            </Pressable>
-          </View>
+          <PlayerTransport
+            playing={!paused && !ended}
+            onBack={() => skipBy(-SEEK_STEP_MS)}
+            onToggle={togglePause}
+            onForward={() => skipBy(SEEK_STEP_MS)}
+          />
 
           <View
             style={{
@@ -640,17 +754,7 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
               chapters={chapters}
               trickplay={trickplay}
             />
-            <PlayerActions
-              speed={speed}
-              onSpeed={() => setSpeedOpen(true)}
-              onLock={() => {
-                setControls(false)
-                setLocked(true)
-              }}
-              onSubtitleStyle={() => setSubtitleOpen(true)}
-              onChapters={chapters.length > 0 ? () => setChaptersOpen(true) : undefined}
-              onNext={nextEpisode === null ? undefined : () => goNext(false)}
-            />
+            <PlayerActions actions={bottomActions} />
           </View>
         </View>
       ) : null}
@@ -677,11 +781,22 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
         />
       ) : null}
 
-      {intro !== null && !locked && introSkipVisible(positionMs, intro) ? (
+      {intro !== null && !locked && introNow === 'button' ? (
         <MediaSkipIntro
           bottom={insets.bottom + (controls ? 128 : SPACING.xl)}
           right={Math.max(insets.right, SPACING.xl)}
           onSkip={() => seekTo(intro.endSec * 1000)}
+        />
+      ) : null}
+
+      {!locked &&
+      creditsSkipVisible({ positionMs, credits, hasNext: nextEpisode !== null, ended }) ? (
+        <MediaSkipIntro
+          label={t('media.player.skipCredits')}
+          testID="media-skip-credits"
+          bottom={insets.bottom + (controls ? 128 : SPACING.xl)}
+          right={Math.max(insets.right, SPACING.xl)}
+          onSkip={finish}
         />
       ) : null}
 
@@ -699,6 +814,17 @@ export function MediaPlayerScreen({ itemId }: MediaPlayerScreenProps): React.JSX
       ) : null}
       {speedOpen ? (
         <MediaSpeedSheet speed={speed} onPick={setSpeed} onClose={() => setSpeedOpen(false)} />
+      ) : null}
+      {sleepOpen ? (
+        <MediaSleepSheet
+          choices={sleepChoices(nextEpisode !== null)}
+          selected={sleepChoiceOf(sleep)}
+          status={
+            sleepLeft === null ? null : t('media.player.sleepLeft', { count: sleepLeft })
+          }
+          onPick={(choice) => setSleep(startSleep(choice, Date.now()))}
+          onClose={() => setSleepOpen(false)}
+        />
       ) : null}
       {subtitleOpen ? (
         <MediaSubtitleSheet
@@ -776,66 +902,6 @@ function toPlayerTrack(track: {
   }
 }
 
-function CloseButton({
-  top,
-  onPress,
-}: {
-  readonly top: number
-  readonly onPress: () => void
-}): React.JSX.Element {
-  const t = useMediaT()
-  const { colors } = useKitTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('media.player.close')}
-      onPress={onPress}
-      style={[styles.close, { top: top + SPACING.md }]}
-    >
-      <Icon name="chevron-left" size={22} color={colors.onPicture} />
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  hit: {
-    width: HIT,
-    height: HIT,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  close: {
-    position: 'absolute',
-    left: SPACING.lg,
-    width: HIT,
-    height: HIT,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centre: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING['3xl'],
-  },
-  skip: {
-    width: 56,
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  skipText: {
-    fontSize: 13,
-    fontWeight: TYPOGRAPHY.weight.bold,
-    position: 'absolute',
-  },
-  playPause: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 })

@@ -20,7 +20,7 @@ export interface TrackChoice {
 }
 
 /** The speeds the sheet offers, slowest first. */
-export const SPEED_OPTIONS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+export const SPEED_OPTIONS: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 export const DEFAULT_SPEED = 1
 
 /** Languages a preference can name; the empty value is "no preference". */

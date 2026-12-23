@@ -44,6 +44,10 @@ export interface SeriesParams {
 export interface ItemParams {
   readonly id: string
 }
+export interface PlayParams extends ItemParams {
+  /** Where to start, in ms: 0 is "from the beginning", a position is "continue here". Absent = the saved position. */
+  readonly at?: number
+}
 export type NoParams = Readonly<Record<string, never>>
 
 export type MediaRoute =
@@ -51,7 +55,7 @@ export type MediaRoute =
   | { readonly name: 'Series'; readonly params: SeriesParams }
   | { readonly name: 'Movie'; readonly params: ItemParams }
   | { readonly name: 'Album'; readonly params: ItemParams }
-  | { readonly name: 'Play'; readonly params: ItemParams }
+  | { readonly name: 'Play'; readonly params: PlayParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
 
@@ -87,8 +91,15 @@ export function albumPath(albumId: string): string {
   return `/album/${encodeURIComponent(albumId)}`
 }
 
-export function playPath(itemId: string): string {
-  return `/play/${encodeURIComponent(itemId)}`
+/** The player on an item; `atMs` starts it there instead of at the saved position. */
+export function playPath(itemId: string, atMs?: number): string {
+  const base = `/play/${encodeURIComponent(itemId)}`
+  return atMs === undefined ? base : `${base}?at=${Math.max(0, Math.round(atMs))}`
+}
+
+function parseStartAt(query: string): number | null {
+  const raw = /(?:^|&)at=(\d+)(?:&|$)/.exec(query)?.[1]
+  return raw === undefined ? null : Number(raw)
 }
 
 export type MediaItemRef = {
@@ -146,7 +157,10 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (id === null) return null
   if (m[1] === 'movie') return { name: 'Movie', params: { id } }
   if (m[1] === 'album') return { name: 'Album', params: { id } }
-  if (m[1] === 'play') return { name: 'Play', params: { id } }
+  if (m[1] === 'play') {
+    const at = parseStartAt(query)
+    return { name: 'Play', params: at === null ? { id } : { id, at } }
+  }
   const season = /(?:^|&)season=([^&]*)(?:&|$)/.exec(query)
   const episode = decodeId(/(?:^|&)episode=([^&]*)(?:&|$)/.exec(query)?.[1])
   return {

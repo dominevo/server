@@ -14,15 +14,25 @@ export interface MediaSkipIntroProps {
   readonly bottom: number
   readonly right: number
   readonly onSkip: () => void
+  /** The pill's word; "Skip intro" unless given ("Skip credits"). */
+  readonly label?: string
+  readonly testID?: string
 }
 
-export function MediaSkipIntro({ bottom, right, onSkip }: MediaSkipIntroProps): React.JSX.Element {
+export function MediaSkipIntro({
+  bottom,
+  right,
+  onSkip,
+  label,
+  testID = 'media-skip-intro',
+}: MediaSkipIntroProps): React.JSX.Element {
   const t = useMediaT()
+  const text = label ?? t('media.player.skipIntro')
   const { colors } = useKitTheme()
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('media.player.skipIntro')}
+      accessibilityLabel={text}
       onPress={onSkip}
       // ui-check-ok: React Native style array, theme colours at render like MediaNextCard
       style={[
@@ -34,10 +44,10 @@ export function MediaSkipIntro({ bottom, right, onSkip }: MediaSkipIntroProps): 
           borderColor: withAlpha(colors.onPicture, 0.2),
         },
       ]}
-      testID="media-skip-intro"
+      testID={testID}
     >
       {/* ui-check-ok: React Native style, theme colour at render */}
-      <Text style={[styles.label, { color: colors.onPicture }]}>{t('media.player.skipIntro')}</Text>
+      <Text style={[styles.label, { color: colors.onPicture }]}>{text}</Text>
     </Pressable>
   )
 }

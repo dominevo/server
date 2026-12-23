@@ -20,6 +20,7 @@ import {
   type BrowseParams,
   type ItemParams,
   type NoParams,
+  type PlayParams,
   type SeriesParams,
 } from './media-routes.js'
 
@@ -43,8 +44,14 @@ function MovieRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
 }
 
 /** Keyed by the item so each episode gets a fresh player (no state carried from the previous one). */
-function PlayRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
-  return <MediaPlayerScreen key={route.params.id} itemId={route.params.id} />
+function PlayRoute({ route }: RouteProps<PlayParams>): React.JSX.Element {
+  return (
+    <MediaPlayerScreen
+      key={route.params.id}
+      itemId={route.params.id}
+      startAtMs={route.params.at ?? null}
+    />
+  )
 }
 
 function SearchRoute(_props: RouteProps<NoParams>): React.JSX.Element {

@@ -17,6 +17,7 @@ import { singleOutcome, watchActions } from './media-watched.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
+import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { canWatchlist, detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
@@ -93,6 +94,10 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     )
   }
 
+  const watchlistable = detail !== undefined && detail !== null && canWatchlist(detail.kind)
+  // "From the beginning" sits beside Resume, on a row it shares with My list.
+  const resumable =
+    detail !== undefined && detail !== null && detail.playable && !saved.isPending && entry.resume
   const meta = [
     detail?.year ?? null,
     durationMs !== null ? formatDuration(durationMs) : null,
@@ -165,13 +170,31 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
             {detail === undefined || (detail !== null && saved.isPending) ? (
               <SkeletonBox style={styles.cta} />
             ) : null}
-            {detail !== undefined && detail !== null && canWatchlist(detail.kind) ? (
+            {!resumable && watchlistable ? (
               <MediaWatchlistButton
-                on={detail.watchlisted === true}
+                on={detail?.watchlisted === true}
                 onToggle={(next) => void setWatchlisted(movieId, next)}
               />
             ) : null}
           </View>
+          {resumable ? (
+            <View style={styles.ctaRow}>
+              <MediaOutlineButton
+                icon="rotate-ccw"
+                label={t('media.movie.fromStart')}
+                grow
+                testID="media-from-start"
+                onPress={() => nav.open(playPath(movieId, 0))}
+              />
+              {watchlistable ? (
+                <MediaWatchlistButton
+                  grow
+                  on={detail?.watchlisted === true}
+                  onToggle={(next) => void setWatchlisted(movieId, next)}
+                />
+              ) : null}
+            </View>
+          ) : null}
           {fraction > 0 && !watched ? (
             <View style={[styles.track, { backgroundColor: colors.border }]}>
               <View

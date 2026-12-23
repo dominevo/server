@@ -8,7 +8,11 @@ import React, { useEffect, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
-import { STILL_WATCHING_OPTIONS } from './media-next-episode.js'
+import {
+  INTRO_SKIP_MODES,
+  STILL_WATCHING_OPTIONS,
+  type IntroSkipMode,
+} from './media-next-episode.js'
 import { languageName, PREFERRED_LANGUAGES } from './media-tracks.js'
 import {
   Section,
@@ -23,11 +27,23 @@ import { MediaAdminSection } from './MediaAdminSection.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 
+const INTRO_SKIP_LABEL: Record<IntroSkipMode, string> = {
+  off: 'media.settings.introSkipOff',
+  button: 'media.settings.introSkipButton',
+  auto: 'media.settings.introSkipAuto',
+}
+
 export function MediaSettingsScreen(): React.JSX.Element {
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
   const autoplayNext = useMediaPrefsStore((s) => s.autoplayNext)
+  const introSkip = useMediaPrefsStore((s) => s.introSkip)
+  const setIntroSkip = useMediaPrefsStore((s) => s.setIntroSkip)
+  const introOptions = useMemo(
+    () => INTRO_SKIP_MODES.map((mode) => ({ value: mode, label: t(INTRO_SKIP_LABEL[mode]) })),
+    [t],
+  )
   const setAutoplayNext = useMediaPrefsStore((s) => s.setAutoplayNext)
   const audioLanguage = useMediaPrefsStore((s) => s.audioLanguage)
   const subtitleLanguage = useMediaPrefsStore((s) => s.subtitleLanguage)
@@ -76,6 +92,12 @@ export function MediaSettingsScreen(): React.JSX.Element {
             description={t('media.settings.stillWatchingHint')}
             value={stillWatching}
             onValueChange={setStillWatching}
+          />
+          <SelectRow
+            label={t('media.settings.introSkip')}
+            options={introOptions}
+            value={introSkip}
+            onChange={setIntroSkip}
           />
           {stillWatching ? (
             <SelectRow
