@@ -188,7 +188,8 @@ ends; a source that would need an encode is refused by name, and every remux cou
 live ffmpeg budget. The playlist is `EXT-X-VERSION:9` with `CAN-BLOCK-RELOAD` and `PRELOAD-HINT`.
 
 `live-hls` is gated (`viewer`, `deviceExtension`, `deviceGate: 'live-media'`, and `share: ['grid-view']`,
-which is what admits a notification's live-view token; one constant, `LIVE_HLS_SESSION_PLANE`):
+which is what admits a notification's live-view token, and any operator `grid-view` share link for the cameras
+it already watches over WebRTC; one constant, `LIVE_HLS_SESSION_PLANE`):
 `POST /<id>/session {profile?, intent, client}` answers `{sid, url, profile, keepaliveMs: 15000,
 partTargetMs}`, `PATCH ?sid=` keeps it alive, `DELETE` closes it. `live-hls-media` is public: the
 credential is a 192-bit token inside `url` (`/<id>/<token>/index.m3u8`, `init.mp4`, `part-<msn>.<n>.m4s`,
