@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1560 shared schemas.**
+**1561 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6354,6 +6354,19 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `deviceId?`: `number`
 - `kind`: `NcHistoryRecordKindSchema`
 - `thumbnail?`: `string`
+- `read?`: `boolean`
+- `critical?`: `boolean`
+- `priority?`: `number`
+- `group?`: `{ id: string; name: string }`
+- `ruleName?`: `string`
+- `trackId?`: `string`
+- `media?`: `NcOwnHistoryMediaSchema[]`
+
+### `NcOwnHistoryMediaSchema`
+
+- `kind`: `"still" \| "crop" \| "gif" \| "clip" \| "audio"`
+- `cropOf?`: `"person" \| "face"`
+- `ref`: `string`
 
 ### `NcOwnHistoryResultSchema`
 
@@ -7381,6 +7394,14 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `limit?`: `number = 20`
 - `locale?`: `"en" \| "it"`
 - `ifChangedSince?`: `string`
+- `groupId?`: `string`
+- `unread?`: `true`
+- `withMedia?`: `true`
+- `critical?`: `true`
+- `search?`: `string`
+- `since?`: `number`
+- `until?`: `number`
+- `order?`: `"newest" \| "oldest"`
 
 ### `NotificationSchema`
 
