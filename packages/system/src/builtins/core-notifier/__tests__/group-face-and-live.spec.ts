@@ -193,6 +193,18 @@ describe('group face and member live view', () => {
     expect(review('chat')).toBeUndefined()
   })
 
+  it('the content path reaches only a member the hub registered a delivery for (planning#1502)', async () => {
+    const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
+    const sent = await run(famiglia.config, {
+      notification: { ...NOTIFICATION, content: 'content/dlv_x', memberAttachments: onlyA },
+    })
+    const content = (id: string): string | undefined =>
+      sent.find((s) => s.targetId === id)?.notification.content
+    expect(content('phone-a')).toBe('content/dlv_x')
+    expect(content('phone-b')).toBeUndefined()
+    expect(content('chat')).toBeUndefined()
+  })
+
   it("an app member's own list REPLACES the group's attachments; a member without one keeps them", async () => {
     const sent = await run()
     const urls = (id: string): string[] =>

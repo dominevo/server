@@ -262,6 +262,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device load refusals (config, metadata, runtime state) name themselves retryable so a provider keeps trying them slowly
 - The restore log lines of a runner with a plain logger keep their deviceId tag
 - A restore that ends while held back (built, refused, removed) frees its slot, and an Ecowitt Gateway adoption says the Gateway is still being restored
+- A phone push names where the notification's own content is read, and a group member gets it only with its own delivery
 
 ### Removed
 

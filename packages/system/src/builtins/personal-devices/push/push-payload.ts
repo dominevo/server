@@ -153,6 +153,8 @@ interface PlainPayload {
   readonly more?: string
   /** The hub path of the review exchange (`review/<delivery>`); kept until the last shrink step. */
   readonly review?: string
+  /** The hub path of the content exchange (`content/<delivery>`); kept until the last shrink step. */
+  readonly content?: string
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
   readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
@@ -360,6 +362,8 @@ export function shrinkingSteps(
     mediaList?: boolean
     /** The review exchange path: kept by every step but the last, which has nothing left to give. */
     review?: boolean
+    /** The content exchange path: kept by every step but the last, like the review path. */
+    content?: boolean
   }): PlainPayload => ({
     ...(face === undefined ? {} : { bid: face.id }),
     ...(face === undefined || parts.faceLook === false
@@ -382,6 +386,9 @@ export function shrinkingSteps(
     ...(parts.review === false || notification.review === undefined
       ? {}
       : { review: notification.review }),
+    ...(parts.content === false || notification.content === undefined
+      ? {}
+      : { content: notification.content }),
     ...(parts.mediaList === false || mediaList.length === 0 ? {} : { media: mediaList }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
@@ -499,6 +506,7 @@ export function shrinkingSteps(
         'push meta',
         'media list',
         'review exchange',
+        'content exchange',
       ],
       make({
         body: body.slice(0, 200),
@@ -509,6 +517,7 @@ export function shrinkingSteps(
         meta: false,
         mediaList: false,
         review: false,
+        content: false,
       }),
     ),
   )

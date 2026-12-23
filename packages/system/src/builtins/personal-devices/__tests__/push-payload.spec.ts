@@ -483,6 +483,24 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey).review).toBe('review/dlv_abc')
   })
 
+  it('the content exchange is sealed in the push and kept until the very last shrink step (planning#1502)', async () => {
+    const small = await buildRelayPush({
+      notification: notification({ title: 'Reminder', body: 'Soon', content: 'content/dlv_abc' }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(JSON.stringify(small.payload)).not.toContain('content/dlv_abc')
+    expect(openEnvelope(small.payload.e, key.privateKey).content).toBe('content/dlv_abc')
+    const steps = shrinkingSteps(
+      notification({ title: 'Reminder', body: 'b'.repeat(20_000), content: 'content/dlv_abc' }),
+    )
+    const last = steps[steps.length - 1]
+    for (const entry of steps.slice(0, -1)) expect(entry.plain.content).toBe('content/dlv_abc')
+    expect(last?.plain.content).toBeUndefined()
+    expect(shrinkingSteps(notification({ body: 'x' }))[0]?.plain.content).toBeUndefined()
+  })
+
   it('cuts a long body rather than send plaintext or exceed the budget', async () => {
     const built = await buildRelayPush({
       notification: notification({ body: 'b'.repeat(20_000) }),
