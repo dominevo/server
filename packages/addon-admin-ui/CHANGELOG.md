@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor's Debug tools switch per notifier is offered only for rule kinds that ship a picture (not device events, system events or mixed rules).
 - A rule's picture-capable targets have a Debug tools switch; the rule editor does not show it for device events, system events or mixed rules, which ship no picture.
 - AI → Profiles → Defaults has a "Model for apps" picker: the model people's apps are served with, or None; an online service needs its own switch, off until you turn it on
+- Notifications → Targets shows administrators the hub's push relay ID, with a copy button
 
 ## [0.1.163] - 2026-12-23
 

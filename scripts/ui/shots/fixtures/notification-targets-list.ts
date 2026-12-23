@@ -28,6 +28,10 @@ export default defineFixtures({
       },
     ],
     'userManagement.listUsers': [],
+    'personalDeviceApp.getPushRelayInfo': {
+      relayBaseUrl: 'https://relay.example.com',
+      hubId: '7b0e2a54-1c3d-4f6a-9b8e-2d5c4a1f0e37',
+    },
     ...notificationInstanceHandlers([
       { id: 'lan-hook', addonId: 'notifiers', kind: 'webhook', name: 'LAN webhook receiver' },
       { id: 'family', addonId: 'core-notifier', kind: 'group', name: 'Family group' },

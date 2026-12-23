@@ -55,6 +55,9 @@ vi.mock('../../../components/instances/InstancesTable', () => ({
   ),
 }))
 
+// The relay hub id line has its own spec (PushRelayHubId.spec.tsx) and needs the auth context.
+vi.mock('../PushRelayHubId', () => ({ PushRelayHubId: () => null }))
+
 import { NotificationTargetsPanel } from '../NotificationTargetsPanel'
 
 function renderPanel() {

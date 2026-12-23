@@ -6,8 +6,8 @@
  * it, and the test panel that sends a sample the kind can honour.
  */
 import { notificationTargetKindOf, type Target } from '@dominevo/types'
-import { IconButton, Badge, Skeleton, useInstancesOfCap, useSystem } from '@dominevo/ui-library'
 import type { DataColumn, LinkableInstance } from '@dominevo/ui-library'
+import { IconButton, Badge, Skeleton, useInstancesOfCap, useSystem } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, Send } from 'lucide-react'
 import { useCallback, useState, type ReactElement } from 'react'
@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { InstancesTable } from '../../components/instances/InstancesTable'
 import type { InstanceRow, PanelRow } from '../../components/instances/instances-model'
 import { NotificationTestPanel } from './NotificationTestPanel'
+import { PushRelayHubId } from './PushRelayHubId'
 
 /** The key a target's owner is stored under, in its form values (the scoped integration-instances write stamps it). */
 const TARGET_OWNER_KEY = 'ownerUserId'
@@ -130,6 +131,7 @@ export function NotificationTargetsPanel(): ReactElement {
         rowActions={rowActions}
         rowOpensEdit
       />
+      <PushRelayHubId />
       {testTarget !== null && testKind !== undefined && (
         <NotificationTestPanel
           target={testTarget}

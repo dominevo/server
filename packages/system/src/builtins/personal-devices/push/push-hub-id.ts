@@ -22,7 +22,7 @@ export const personalDevicePushHubRecordKinds: PersonalDevicePushHubRecordKindsM
       schema: PushHubBodySchema,
       class: "config",
       writeTrigger:
-        "the first time a phone asks for the relay info; never rewritten afterwards",
+        "the first read of the relay info (a phone registering, or an administrator opening the notification targets); never rewritten afterwards",
       device: "none",
       at: "none",
       retention: {

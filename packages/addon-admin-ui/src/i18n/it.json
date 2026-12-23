@@ -885,7 +885,10 @@
       "testTarget": "Invia un test a {{name}}",
       "unknownUser": "utente sconosciuto",
       "sendTest": "Invia messaggio di prova",
-      "sendTestHint": "Invia messaggio di prova recapita una notifica vera alla destinazione indicata sopra, prima di salvare."
+      "sendTestHint": "Invia messaggio di prova recapita una notifica vera alla destinazione indicata sopra, prima di salvare.",
+      "relayHubId": "ID dell'hub sul relay push",
+      "relayHubIdCopy": "Copia l'ID dell'hub sul relay push",
+      "relayHubIdHint": "Il nome anonimo sotto cui il relay push elenca i telefoni di questo hub."
     },
     "notificationTestPanel": {
       "level": "Livello",
