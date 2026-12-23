@@ -44,7 +44,6 @@ import {
 } from './net-clipboard.js'
 import { useNetActions, type NetData } from './net-api.js'
 import {
-  errorText,
   fileCapabilities,
   formatSize,
   formatWhen,
@@ -75,6 +74,8 @@ import { CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY, controlHitSlop } from './ne
 import { browserDeliver, downloadShareFile, type DeliverFile } from './net-transfer.js'
 import { CAN_UPLOAD, useShareUploads } from './use-share-uploads.js'
 import { useRowContextMenu } from './use-row-context-menu.js'
+import { useProblem } from './NetProblem.js'
+import { problemOf, problemOfError } from './net-problem.js'
 import { useNetLanguage, useNetT } from './use-net-t.js'
 
 type Pushed =
@@ -133,6 +134,7 @@ export function FilesTab({
   const actions = useNetActions()
   const confirm = useConfirm()
   const notice = useNotice()
+  const problem = useProblem()
   const hubUrl = useHubUrl()
   const headers = useAuthHeaders()
   const choices = useMemo(
@@ -184,7 +186,7 @@ export function FilesTab({
         if (live) setListing(listingState(result))
       },
       (err: unknown) => {
-        if (live) setListing({ kind: 'failed', message: errorText(err) })
+        if (live) setListing({ kind: 'failed', message: t(problemOfError('open', err).bodyKey) })
       },
     )
     return () => {
@@ -299,7 +301,7 @@ export function FilesTab({
     try {
       await downloadShareFile({ hubUrl, headers, deliver }, target, row.name)
     } catch (err: unknown) {
-      notice({ title: t('net.file.downloadFailed'), message: errorText(err) })
+      problem({ ...problemOfError('download', err), onRetry: () => void download(row) })
     }
   }
 
@@ -323,7 +325,8 @@ export function FilesTab({
   useEffect(() => {
     onDir?.(dir)
   }, [dir, onDir])
-  const other = otherPane !== undefined && otherPane !== null && otherPane.hostId !== hostId ? otherPane : null
+  const other =
+    otherPane !== undefined && otherPane !== null && otherPane.hostId !== hostId ? otherPane : null
   const sendOther = (row: FileRow, operation: ClipOperation): void => {
     if (other === null || share === undefined) return
     const request = pasteRequest(
@@ -338,9 +341,9 @@ export function FilesTab({
     actions.startTransfer(request).then(
       (done) => {
         if (done.kind === 'started') return onTransferStarted?.()
-        notice({ title: t('net.paste.failed'), message: done.detail ?? done.reason })
+        problem(problemOf('paste', done.reason, done.detail ?? null))
       },
-      (err: unknown) => notice({ title: t('net.paste.failed'), message: errorText(err) }),
+      (err: unknown) => problem(problemOfError('paste', err)),
     )
   }
   const bar = clipboard === null ? { kind: 'hidden' as const } : pasteBar(clipboard.clip, hostId)
@@ -363,11 +366,11 @@ export function FilesTab({
           notice({ title: t('net.paste.started'), message: t('net.paste.startedHint') })
           return
         }
-        notice({ title: t('net.paste.failed'), message: done.detail ?? done.reason })
+        problem(problemOf('paste', done.reason, done.detail ?? null))
       },
       (err: unknown) => {
         setPasting(false)
-        notice({ title: t('net.paste.failed'), message: errorText(err) })
+        problem(problemOfError('paste', err))
       },
     )
   }
@@ -385,12 +388,12 @@ export function FilesTab({
     try {
       const done = await actions.removeEntry(share.hostId, share.shareId, target.path)
       if (done.kind === 'refused') {
-        notice({ title: t('net.removeFailed'), message: t(refusalKey(done.reason)) })
+        problem(problemOf('remove', done.reason, null))
         return
       }
       reload()
     } catch (err: unknown) {
-      notice({ title: t('net.removeFailed'), message: errorText(err) })
+      problem(problemOfError('remove', err))
     }
   }
 

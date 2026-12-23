@@ -5,10 +5,10 @@
  */
 import React, { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { useNotice } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
 import { useNetActions, useTransfers } from './net-api.js'
-import { errorText } from './net-model.js'
+import { useProblem } from './NetProblem.js'
+import { problemOf, problemOfError } from './net-problem.js'
 import type { NetHostRow, NetTransferJobRow } from './net-schemas.js'
 import { SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
@@ -28,7 +28,7 @@ export function TransfersList({
   readonly revision?: number
 }): React.JSX.Element {
   const t = useNetT()
-  const notice = useNotice()
+  const problem = useProblem()
   const actions = useNetActions()
   const transfers = useTransfers(true)
   const jobs = transfers.data ?? []
@@ -46,11 +46,10 @@ export function TransfersList({
   const run = (call: () => Promise<{ readonly kind: string; readonly detail?: string }>): void => {
     call().then(
       (done) => {
-        if (done.kind === 'refused')
-          notice({ title: t('net.paste.failed'), message: done.detail ?? '' })
+        if (done.kind === 'refused') problem(problemOf('paste', null, done.detail ?? null))
         reload()
       },
-      (err: unknown) => notice({ title: t('net.paste.failed'), message: errorText(err) }),
+      (err: unknown) => problem(problemOfError('paste', err)),
     )
   }
 

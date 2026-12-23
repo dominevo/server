@@ -17,6 +17,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { HostWorkspace } from './HostWorkspace.js'
+import { ConnectFlow } from './ConnectFlow.js'
 import { HostForm } from './HostForm.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
@@ -172,17 +173,14 @@ export function HostsTab({
   }
   if (route !== null && route.kind === 'form' && route.hostId === null) {
     return (
-      <HostForm
-        host={null}
-        initial={NEW_HOST_DRAFT}
-        draft={draft}
-        onDraft={setDraft}
+      <ConnectFlow
         identities={identityList}
         directory={directory.data}
-        pinned={false}
-        onNewIdentity={() => push({ kind: 'identity' })}
-        onClose={pop}
-        onSaved={afterCreate}
+        onClose={(saved) => {
+          if (saved) changed()
+          pop()
+        }}
+        onDone={afterCreate}
       />
     )
   }

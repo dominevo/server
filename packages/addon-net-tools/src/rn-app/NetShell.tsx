@@ -81,11 +81,16 @@ import { terminalRetryToken } from './net-setup.js'
 import type { NetHostRow } from './net-schemas.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import type { SessionLimits } from './terminal-wire.js'
+import { ProblemProvider } from './NetProblem.js'
 import { useNetT } from './use-net-t.js'
 
 type BarSection = Extract<HostSection, 'terminal' | 'files' | 'tools'>
+/** The phone's bottom bar: the machines first, then the three sections of the open one. Always the same four. */
+type PhoneSection = 'hosts' | BarSection
 const BAR_SECTIONS: readonly BarSection[] = ['terminal', 'files', 'tools']
-const SECTION_ICONS: Readonly<Record<BarSection, string>> = {
+const PHONE_SECTIONS: readonly PhoneSection[] = ['hosts', ...BAR_SECTIONS]
+const SECTION_ICONS: Readonly<Record<PhoneSection, string>> = {
+  hosts: 'server',
   terminal: 'terminal',
   files: 'archive',
   tools: 'hammer',
@@ -150,6 +155,8 @@ export function NetShell(): React.JSX.Element {
   const [filesScreen, setFilesScreen] = useState(false)
   /** Remounts the phone's section switch on the section the app chose (it keeps its own state otherwise). */
   const [nav, setNav] = useState(0)
+  /** Where the phone's bottom bar stands; `hosts` until a machine is open. */
+  const [phone, setPhone] = useState<PhoneSection>('hosts')
   const [barInset, setBarInset] = useState(0)
   /** Per machine, the shell kept beside the active one (wide windows); not kept between launches. */
   const [besideBy, setBesideBy] = useState<Readonly<Record<string, string>>>({})
@@ -172,7 +179,10 @@ export function NetShell(): React.JSX.Element {
         if (!live) return
         setSession(saved)
         const page = lastPage(saved)
-        if (page !== null) setSectionState(barSectionOf(page.section))
+        if (page !== null) {
+          setSectionState(barSectionOf(page.section))
+          setPhone(barSectionOf(page.section))
+        }
         setLoaded(true)
       },
       (error: unknown) => {
@@ -210,6 +220,8 @@ export function NetShell(): React.JSX.Element {
   const open = (host: NetHostRow): void => {
     setPicker(false)
     setSettings(null)
+    setPhone(section)
+    setNav((n) => n + 1)
     setSession((s) => {
       const next = openHost(s, host, nextId)
       return setSection(next, host.id, section)
@@ -218,6 +230,10 @@ export function NetShell(): React.JSX.Element {
   const select = (hostId: string): void => {
     setSettings(null)
     setSession((s) => setSection(selectHost(s, hostId), hostId, section))
+  }
+  const goMachines = (): void => {
+    setPhone('hosts')
+    setNav((n) => n + 1)
   }
   const closeTab = async (hostId: string): Promise<void> => {
     const tab = session.tabs.find((x) => x.hostId === hostId)
@@ -233,6 +249,7 @@ export function NetShell(): React.JSX.Element {
     }
     for (const shell of tab.shells) endRequests.current.add(shell.id)
     setSettings((s) => (s !== null && s.hostId === hostId ? null : s))
+    if (session.tabs.length === 1) goMachines()
     setSession((s) => closeHost(s, hostId))
   }
   const addShellTo = (hostId: string): void => {
@@ -265,7 +282,11 @@ export function NetShell(): React.JSX.Element {
     endRequests.current.add(shellId)
     setSession((s) => removeShell(s, hostId, shellId))
   }
-  const terminalOn = session.active !== null && section === 'terminal' && settings === null
+  const terminalOn =
+    session.active !== null &&
+    section === 'terminal' &&
+    settings === null &&
+    (layout === 'wide' || phone === 'terminal')
   const myShells = useMyShells(loaded && terminalOn)
   const reloadShells = myShells.reload
   useEffect(() => {
@@ -280,6 +301,7 @@ export function NetShell(): React.JSX.Element {
     if (target === undefined) return
     setSettings(null)
     setSectionState('terminal')
+    setPhone('terminal')
     setNav((n) => n + 1)
     setSession((s) =>
       adoptShell(
@@ -343,7 +365,14 @@ export function NetShell(): React.JSX.Element {
   /** A section the app chose itself (the wide window's switch): the phone's bar follows at its next mount. */
   const goSection = (id: string): void => {
     onSection(id)
+    setPhone(barSectionOf(isHostSection(id) ? id : undefined))
     setNav((n) => n + 1)
+  }
+  /** The phone's bottom bar moved: the machines page is a place of its own, the rest are the machine's sections. */
+  const onPhoneSection = (id: string): void => {
+    if (id === 'hosts') return setPhone('hosts')
+    setPhone(barSectionOf(isHostSection(id) ? id : undefined))
+    onSection(id)
   }
 
   const pickerData: HostPickerData = { hosts, known, identities, directory, browsable, reloadAll }
@@ -370,7 +399,7 @@ export function NetShell(): React.JSX.Element {
     host,
     onSelect: select,
     onClose: (id) => void closeTab(id),
-    onAdd: () => setPicker(true),
+    onAdd: goMachines,
     onSettings: () => {
       if (activeTab !== undefined) openSettings(activeTab.hostId)
     },
@@ -461,9 +490,20 @@ export function NetShell(): React.JSX.Element {
   )
 
   /** One section of the phone layout: the open machines and the toolbar above its content. */
-  const sectionBody = (id: BarSection): React.JSX.Element => {
+  const sectionBody = (id: PhoneSection): React.JSX.Element => {
+    if (id === 'hosts')
+      return <HostPicker data={pickerData} mode="page" onPick={open} onClose={() => undefined} />
     if (settings !== null) return settingsPage(settings) ?? <View style={styles.fill} />
-    if (host === undefined || activeTab === undefined) return frame(<BlockSkeleton />)
+    if (activeTab === undefined)
+      return (
+        <EmptyState
+          icon="server"
+          title={t('net.phone.noMachine.title')}
+          body={t('net.phone.noMachine.body')}
+          action={{ label: t('net.phone.noMachine.action'), onPress: goMachines }}
+        />
+      )
+    if (host === undefined) return frame(<BlockSkeleton />)
     if (id === 'terminal') return <View style={styles.fill} />
     if (id === 'tools') return frame(toolsPane(host))
     const shares = host.shares
@@ -518,7 +558,7 @@ export function NetShell(): React.JSX.Element {
     )
   }
 
-  const sections: readonly KitAppSection[] = BAR_SECTIONS.map((id) => ({
+  const sections: readonly KitAppSection[] = PHONE_SECTIONS.map((id) => ({
     id,
     label: t(`net.hostbar.${id}`),
     icon: SECTION_ICONS[id],
@@ -591,81 +631,85 @@ export function NetShell(): React.JSX.Element {
   }
 
   const wide = layout === 'wide'
-  const terminalShown = activeTab !== undefined && section === 'terminal' && settings === null
+  const terminalShown =
+    activeTab !== undefined &&
+    section === 'terminal' &&
+    settings === null &&
+    (wide || phone === 'terminal')
   return (
     <NetRefreshContext.Provider value={reloadAll}>
       <NetClipboardProvider>
-        <View style={styles.fill}>
-          {wide ? (
-            <View style={styles.wide}>
-              <MachineSide
-                rows={machineRows(
-                  hostList,
-                  session.tabs.map((tab) => tab.hostId),
-                  session.active,
-                )}
-                answered={hosts.data !== undefined}
-                onOpen={(hostId) => {
-                  const target = hostOf(hostId)
-                  if (target !== undefined) open(target)
-                }}
-                onClose={(hostId) => void closeTab(hostId)}
-                onAdd={() => setPicker(true)}
+        <ProblemProvider>
+          <View style={styles.fill}>
+            {wide ? (
+              <View style={styles.wide}>
+                <MachineSide
+                  rows={machineRows(
+                    hostList,
+                    session.tabs.map((tab) => tab.hostId),
+                    session.active,
+                  )}
+                  answered={hosts.data !== undefined}
+                  onOpen={(hostId) => {
+                    const target = hostOf(hostId)
+                    if (target !== undefined) open(target)
+                  }}
+                  onClose={(hostId) => void closeTab(hostId)}
+                  onAdd={() => setPicker(true)}
+                />
+                <View style={styles.fill}>{wideBody()}</View>
+              </View>
+            ) : (
+              <AppSections
+                key={nav}
+                sections={sections}
+                initial={phone}
+                stateKey={`net-tools-${nav}`}
+                onChange={onPhoneSection}
+                persistent={<InsetProbe onInset={setBarInset} />}
               />
-              <View style={styles.fill}>{wideBody()}</View>
-            </View>
-          ) : activeTab === undefined ? (
-            <HostPicker data={pickerData} mode="page" onPick={open} onClose={() => undefined} />
-          ) : (
-            <AppSections
-              key={nav}
-              sections={sections}
-              initial={section}
-              stateKey={`net-tools-${nav}`}
-              onChange={onSection}
-              persistent={<InsetProbe onInset={setBarInset} />}
+            )}
+            <TerminalLayer
+              shown={terminalShown}
+              rect={
+                wide
+                  ? { top: slotTop, left: MACHINE_SIDE_WIDTH, bottom: 0 }
+                  : { top: 0, left: 0, bottom: barInset }
+              }
+              session={session}
+              hosts={hostList}
+              known={knownList}
+              chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
+              limits={limits}
+              beside={wide && paneCount(width) === 2 ? beside : null}
+              {...(wide && paneCount(width) === 2 ? { onBeside: toggleBeside } : {})}
+              footer={<ElsewhereShells shells={elsewhere} onBring={bringHere} />}
+              endRequests={endRequests}
+              onAddShell={() => {
+                if (activeTab !== undefined) addShellTo(activeTab.hostId)
+              }}
+              onSelectShell={pickShell}
+              onCloseShell={(shellId) => {
+                if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
+              }}
+              onReport={report}
+              onLimits={setHubLimits}
+              onFix={fixes}
+              onSettings={() => {
+                if (activeTab !== undefined) openSettings(activeTab.hostId)
+              }}
+              total={totalShellCount(session)}
             />
-          )}
-          <TerminalLayer
-            shown={terminalShown}
-            rect={
-              wide
-                ? { top: slotTop, left: MACHINE_SIDE_WIDTH, bottom: 0 }
-                : { top: 0, left: 0, bottom: barInset }
-            }
-            session={session}
-            hosts={hostList}
-            known={knownList}
-            chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
-            limits={limits}
-            beside={wide && paneCount(width) === 2 ? beside : null}
-            {...(wide && paneCount(width) === 2 ? { onBeside: toggleBeside } : {})}
-            footer={<ElsewhereShells shells={elsewhere} onBring={bringHere} />}
-            endRequests={endRequests}
-            onAddShell={() => {
-              if (activeTab !== undefined) addShellTo(activeTab.hostId)
-            }}
-            onSelectShell={pickShell}
-            onCloseShell={(shellId) => {
-              if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
-            }}
-            onReport={report}
-            onLimits={setHubLimits}
-            onFix={fixes}
-            onSettings={() => {
-              if (activeTab !== undefined) openSettings(activeTab.hostId)
-            }}
-            total={totalShellCount(session)}
-          />
-        </View>
-        {picker ? (
-          <HostPicker
-            data={pickerData}
-            mode="sheet"
-            onPick={open}
-            onClose={() => setPicker(false)}
-          />
-        ) : null}
+          </View>
+          {picker ? (
+            <HostPicker
+              data={pickerData}
+              mode="sheet"
+              onPick={open}
+              onClose={() => setPicker(false)}
+            />
+          ) : null}
+        </ProblemProvider>
       </NetClipboardProvider>
     </NetRefreshContext.Provider>
   )

@@ -30,9 +30,9 @@ describe('the catalogs', () => {
   })
   it('a count picks the singular or plural form, and a slot is filled', () => {
     const t = createTranslate(EN, EN)
-    expect(t('net.hosts.subtitle', { count: 1 })).toBe('1 host')
-    expect(t('net.hosts.subtitle', { count: 3 })).toBe('3 hosts')
-    expect(t('net.host.removeTitle', { host: 'NAS' })).toBe('Remove NAS?')
+    expect(t('net.hosts.subtitle', { count: 1 })).toBe('1 machine')
+    expect(t('net.hosts.subtitle', { count: 3 })).toBe('3 machines')
+    expect(t('net.host.removeTitle', { host: 'NAS' })).toBe('Delete NAS?')
     expect(t('net.nope')).toBe('net.nope')
   })
 })

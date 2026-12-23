@@ -4,11 +4,10 @@
  * sign-ins every host can use).
  */
 import React, { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { HostsTab } from './HostsTab.js'
 import { KeysTab } from './KeysTab.js'
-import { ActionButton } from './NetUi.js'
 import type { NetData } from './net-api.js'
 import type {
   NetBrowsableHostRow,
@@ -17,7 +16,6 @@ import type {
   NetKnownHostRow,
   NetNodeDirectory,
 } from './net-schemas.js'
-import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 export interface HostPickerData {
@@ -36,20 +34,10 @@ function PickerBody({
   readonly data: HostPickerData
   readonly onPick: (host: NetHostRow) => void
 }): React.JSX.Element {
-  const t = useNetT()
   const [view, setView] = useState<'hosts' | 'keys'>('hosts')
   if (view === 'keys')
     return (
-      <View style={styles.fill}>
-        <View style={styles.back}>
-          <ActionButton
-            label={t('net.picker.back')}
-            icon="chevron-left"
-            onPress={() => setView('hosts')}
-          />
-        </View>
-        <KeysTab hosts={data.hosts} identities={data.identities} />
-      </View>
+      <KeysTab hosts={data.hosts} identities={data.identities} onBack={() => setView('hosts')} />
     )
   return (
     <HostsTab
@@ -93,7 +81,5 @@ export function HostPicker({
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  back: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.md, alignItems: 'flex-start' },
   sheet: { height: '85%' },
 })

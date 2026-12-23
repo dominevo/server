@@ -277,6 +277,8 @@ export interface SectionRootProps {
   readonly actions?: readonly KitHeaderAction[]
   /** `false`: the content is a list that scrolls itself (the kit's `DataList`), so no page scroll wraps it. */
   readonly scroll?: boolean
+  /** A page reached from another one (the sign-ins, from the machines' gear): the toolbar's Back. */
+  readonly onBack?: () => void
   readonly children: React.ReactNode
 }
 
@@ -286,6 +288,7 @@ export function SectionRoot({
   subtitle,
   actions = [],
   scroll = true,
+  onBack,
   children,
 }: SectionRootProps): React.JSX.Element {
   const t = useNetT()
@@ -308,6 +311,7 @@ export function SectionRoot({
       <ScreenToolbar
         title={title}
         {...(subtitle === undefined ? {} : { subtitle })}
+        {...(onBack === undefined ? {} : { onBack })}
         actions={all}
       />
       {scroll ? (
@@ -378,7 +382,13 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: SCREEN_GUTTER },
   stack: { gap: SPACING['2xl'] },
-  footer: { padding: SCREEN_GUTTER, borderTopWidth: 1, flexDirection: 'row', gap: SPACING.md },
+  footer: {
+    padding: SCREEN_GUTTER,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+  },
   button: {
     minHeight: 40,
     paddingHorizontal: SPACING.xl,

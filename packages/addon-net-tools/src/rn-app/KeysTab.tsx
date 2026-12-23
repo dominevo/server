@@ -27,9 +27,12 @@ import { useNetT } from './use-net-t.js'
 export function KeysTab({
   hosts,
   identities,
+  onBack,
 }: {
   readonly hosts: NetData<readonly NetHostRow[]>
   readonly identities: NetData<readonly NetIdentityRow[]>
+  /** The sign-ins are a settings page of the machines list: Back returns to it. */
+  readonly onBack?: () => void
 }): React.JSX.Element {
   const t = useNetT()
   /** `undefined` = the list; `null` = a new sign-in; a row = that sign-in's editor. */
@@ -55,6 +58,7 @@ export function KeysTab({
   return (
     <SectionRoot
       title={t('net.sections.keys')}
+      {...(onBack === undefined ? {} : { onBack })}
       actions={[
         { id: 'add', icon: 'plus', label: t('net.identity.new'), onPress: () => setEditing(null) },
       ]}
