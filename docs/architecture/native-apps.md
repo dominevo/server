@@ -380,6 +380,16 @@ targets and icons are those of the builtin `native` declarations.
   calendars and colour choices in `useKitHubStorage('calendar')` under `prefs`. The sheet hand-over
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
+- **Calendar changes the calendar of an event from the edit form** (D1228, `use-calendar-move.ts`,
+  `calendar-move-model.ts`). The Change row shows only when the session holds `calendars.edit`, the
+  event's calendar lists `delete` and a destination exists; a repeating event is offered only calendars
+  of its own account (`instanceId`), moves alone (`scope: 'series'`, no field changes: the form says so
+  and disables Save) and one occurrence never moves by itself. The hub's `would-lose` is asked once per
+  new loss and resent with everything accepted so far; an unknown loss is asked with a generic phrase,
+  never accepted silently. Each question and resend first checks the form it began from is still open.
+  A typed `outcomeUnknown`, or a call that failed with no typed answer (the host puts a plain `Error` on
+  it, nothing tells a refusal from a lost answer), is never retried: the events are read again, the form
+  closes so a second Save cannot copy the event again, and a notice says to check both calendars.
 - **Intercom draws a state, not an engine.** The bundle is one screen over `useKitWalkie` (host API
   24): rows, support, registration and the talk phase come from the host, and `press(key)` /
   `release()` are the whole hold-to-talk. The push-kit module, the microphone permission and the audio

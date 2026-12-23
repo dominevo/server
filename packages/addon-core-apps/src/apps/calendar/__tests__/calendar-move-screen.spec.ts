@@ -81,6 +81,18 @@ const save = (view: View): void => void fireEvent.click(view.getByTestId('calend
 const errorText = (view: View): Promise<string> =>
   waitFor(() => view.getByTestId('calendar-form-error')).then((el) => el.textContent ?? '')
 
+interface Deferred {
+  readonly promise: Promise<unknown>
+  readonly resolve: (value: unknown) => void
+}
+function deferred(): Deferred {
+  let resolve: (value: unknown) => void = () => undefined
+  const promise = new Promise<unknown>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
 const moveCalls: unknown[] = []
 /** A move handler that records each input and answers the given results in order, the last one for any further call. */
 function recording(...answers: unknown[]): (input: unknown) => unknown {
@@ -227,7 +239,7 @@ describe('Save with another calendar', () => {
     expect(noForm(view)).toBe(false)
   })
 
-  it('an unknown outcome says the event may have moved, asks to reload, and does not retry', async () => {
+  it('an unknown outcome closes the form, reloads, tells to check both calendars, and does not retry', async () => {
     useHub({
       extra: {
         'calendarsEdit.moveEvent': recording({
@@ -241,11 +253,116 @@ describe('Save with another calendar', () => {
     await openEdit(view)
     await pickWork(view)
     save(view)
-    expect(await errorText(view)).toBe(
-      'The event may have moved. Reload the calendar before trying again.',
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+    expect(host.notices[0]?.message).toBe(
+      'The event may have moved. Check both calendars before trying again.',
     )
     await later(40)
     expect(moveCalls.length).toBe(1)
+  })
+
+  it('a call that fails without an answer is neutral, reloads, closes the form and does not retry', async () => {
+    let reads = 0
+    useHub({
+      extra: {
+        'calendarsRead.listEvents': () => (reads += 1, [dentist]),
+        'calendarsEdit.moveEvent': (input: unknown) => {
+          moveCalls.push(input)
+          throw new Error('not connected')
+        },
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    const before = reads
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    await waitFor(() => expect(reads).toBeGreaterThan(before))
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+    expect(host.notices[0]?.message).toBe(
+      'The move could not be confirmed. Check both calendars before trying again.',
+    )
+    await later(40)
+    expect(moveCalls.length).toBe(1)
+  })
+
+  it('the notice waits for the form to finish dismissing', async () => {
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording({ ok: true, leftInSource: { reason: 'source-failed' } }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(host.notices.length).toBe(0)
+    await waitFor(() => expect(host.notices.length).toBe(1), { timeout: 3000 })
+  })
+
+  it('a second tap on Save while the move is in flight sends nothing', async () => {
+    const answer = deferred()
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording(answer.promise) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    save(view)
+    await later(30)
+    expect(moveCalls.length).toBe(1)
+    answer.resolve({ ok: true })
+    await waitFor(() => expect(noForm(view)).toBe(true))
+  })
+
+  it('a form closed while the move is in flight is not asked about losses and is not resent', async () => {
+    const answer = deferred()
+    useHub({ extra: { 'calendarsEdit.moveEvent': recording(answer.promise, { ok: true }) } })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    fireEvent.click(view.getByText('Cancel'))
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    answer.resolve({ ok: false, reason: 'would-lose', losses: ['guests'] })
+    await later(60)
+    expect(host.asked).toEqual([])
+    expect(moveCalls.length).toBe(1)
+  })
+
+  it('a hub that keeps naming new losses ends with the plain failed text, form open', async () => {
+    let n = 0
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': (input: unknown) => {
+          moveCalls.push(input)
+          return { ok: false, reason: 'would-lose', losses: [`loss-${(n += 1)}`] }
+        },
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    expect(await errorText(view)).toBe('The event could not be moved.')
+    expect(noForm(view)).toBe(false)
+    expect(host.asked.length).toBe(10)
+  })
+
+  it('several unknown losses are named by one generic phrase', async () => {
+    useHub({
+      extra: {
+        'calendarsEdit.moveEvent': recording(
+          { ok: false, reason: 'would-lose', losses: ['hologram', 'teleport'] },
+          { ok: true },
+        ),
+      },
+    })
+    const view = mount()
+    await openEdit(view)
+    await pickWork(view)
+    save(view)
+    await waitFor(() => expect(noForm(view)).toBe(true))
+    expect(host.askedMessages).toEqual(['The new calendar cannot keep: something else this event has.'])
+    expect(moveCalls[1]).toMatchObject({ accept: ['hologram', 'teleport'] })
   })
 
   it('a copy left in the source closes the form with a notice', async () => {

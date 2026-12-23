@@ -1,93 +1,95 @@
 /**
  * use-calendar-move — Save of an edit that changes the event's calendar (planning#1501). The hub refuses before it writes
  * when the target cannot keep something, so the person is asked once per new loss (`negotiateMove`) and the form stays
- * open on a refusal. A move whose outcome is unknown is never retried here: the person is told to reload. A move that
- * landed with a leftover step closes the form and says so in a notice.
+ * open on a refusal. A move that may or may not have happened (the hub's typed `outcomeUnknown`, or a call that failed
+ * without a typed answer) is never retried: the ranges are read again, the form closes so a second Save cannot copy the
+ * event again, and a notice says to check both calendars. A move that landed with a leftover step closes the form and
+ * says so in a notice. One move at a time: a second tap while one is in flight does nothing.
  */
 import { useConfirm, useNotice } from '@dominevo/viewer-kit'
-import {
-  moveInput,
-  negotiateMove,
-  seriesMoveWithEdits,
-  isSeries,
-  type MoveEnd,
-} from './calendar-move-model.js'
+import { useRef } from 'react'
+import { isSeries, moveInput, negotiateMove, seriesMoveWithEdits, type MoveEnd } from './calendar-move-model.js'
 import type { EventFormState } from './calendar-form-model.js'
 import { lossKey, moveRefusalKey } from './calendar-messages.js'
 import { SHEET_CLOSED } from './calendar-sheet-state.js'
-import type { CalendarEvent, CalendarMoveLoss, CalendarMoveResult } from './calendar-types.js'
+import type { CalendarEvent } from './calendar-types.js'
 import type { EventWriters } from './use-calendar-data.js'
 import type { SheetRequests } from './use-sheet-requests.js'
 import type { CalendarText } from './use-calendar-text.js'
 
-export type CalendarMove = (
-  editing: CalendarEvent,
-  initial: EventFormState,
-  state: EventFormState,
-) => Promise<void>
+export type CalendarMove = (editing: CalendarEvent, initial: EventFormState, state: EventFormState) => Promise<void>
 
-export function useCalendarMove(
-  sheets: SheetRequests,
-  writers: EventWriters,
-  t: CalendarText,
-): CalendarMove {
+export function useCalendarMove(sheets: SheetRequests, writers: EventWriters, t: CalendarText): CalendarMove {
   const confirm = useConfirm()
   const notify = useNotice()
+  const busy = useRef(false)
   const { instance, isCurrent, setSheetError, show, track, afterDismiss } = sheets
 
-  const askLosses = (losses: readonly CalendarMoveLoss[]): Promise<boolean> =>
+  const askLosses = (losses: readonly string[]): Promise<boolean> =>
     confirm({
       title: t('v2.calendarApp.move.confirmTitle'),
-      message: t('v2.calendarApp.move.confirmBody', {
-        losses: losses.map((loss) => t(lossKey(loss))).join(', '),
-      }),
+      // Unknown losses all read the same generic phrase: it is said once.
+      message: t('v2.calendarApp.move.confirmBody', { losses: [...new Set(losses.map((loss) => t(lossKey(loss))))].join(', ') }),
       confirmLabel: t('v2.calendarApp.move.confirmAction'),
     })
 
-  const finish = async (end: MoveEnd, started: number): Promise<void> => {
-    if (end.kind === 'declined') return
-    if (end.kind === 'refused') {
-      if (!isCurrent(started)) return
-      setSheetError(
-        t(
-          end.result.outcomeUnknown === true
-            ? 'v2.calendarApp.move.outcomeUnknown'
-            : moveRefusalKey(end.result.reason),
-        ),
-      )
-      return
-    }
+  /** Close the form (if it is still the one the move came from) and say `messageKey` once the dismissal is over. */
+  const closeWithNotice = async (messageKey: string, started: number): Promise<void> => {
     if (isCurrent(started)) show(SHEET_CLOSED)
-    const { leftInSource, changesNotSaved } = end.result
-    if (leftInSource === undefined && changesNotSaved === undefined) return
     await afterDismiss()
-    notify({
-      title: t('v2.calendarApp.move.noticeTitle'),
-      message: t(
-        leftInSource !== undefined
-          ? 'v2.calendarApp.move.leftInSource'
-          : 'v2.calendarApp.move.changesNotSaved',
-      ),
-    })
+    notify({ title: t('v2.calendarApp.move.noticeTitle'), message: t(messageKey) })
+  }
+
+  const finish = async (end: MoveEnd, started: number): Promise<void> => {
+    switch (end.kind) {
+      case 'declined':
+      case 'abandoned':
+        return
+      case 'gave-up':
+        if (isCurrent(started)) setSheetError(t(moveRefusalKey('unknown')))
+        return
+      case 'refused':
+        if (end.result.outcomeUnknown === true) return closeWithNotice('v2.calendarApp.move.outcomeUnknown', started)
+        if (isCurrent(started)) setSheetError(t(moveRefusalKey(end.result.reason)))
+        return
+      case 'done': {
+        const { leftInSource, changesNotSaved } = end.result
+        if (isCurrent(started)) show(SHEET_CLOSED)
+        if (leftInSource === undefined && changesNotSaved === undefined) return
+        return closeWithNotice(leftInSource !== undefined ? 'v2.calendarApp.move.leftInSource' : 'v2.calendarApp.move.changesNotSaved', started)
+      }
+    }
   }
 
   return async (editing, initial, state) => {
+    if (busy.current) return
     if (seriesMoveWithEdits(isSeries(editing), initial, state)) {
       setSheetError(t('v2.calendarApp.move.seriesEdits'))
       return
     }
+    busy.current = true
     const started = instance()
     setSheetError(null)
-    const send = (accept: readonly CalendarMoveLoss[]): Promise<CalendarMoveResult> => {
-      const input = moveInput(editing, initial, state, accept)
-      if (input === null) throw new Error('calendar: a move needs a target calendar')
-      return writers.move(input)
-    }
     try {
-      await finish(await track(negotiateMove(send, askLosses)), started)
+      const end = await track(
+        negotiateMove({
+          send: (accept) => {
+            const input = moveInput(editing, initial, state, accept)
+            if (input === null) throw new Error('calendar: a move needs a target calendar')
+            return writers.move(input)
+          },
+          ask: askLosses,
+          current: () => isCurrent(started),
+        }),
+      )
+      await finish(end, started)
     } catch {
-      // The call left the app and no answer came back: it may have been done.
-      if (isCurrent(started)) setSheetError(t('v2.calendarApp.move.outcomeUnknown'))
+      // The host puts a plain Error on a rejected call: a refused call, bad input, being offline and a lost answer look the
+      // same, so nothing says whether the hub ran it. Read the events again and have the person check both calendars.
+      writers.reload()
+      await closeWithNotice('v2.calendarApp.move.unconfirmed', started)
+    } finally {
+      busy.current = false
     }
   }
 }

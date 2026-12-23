@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { stateFromEvent } from '../calendar-form-model.js'
 import {
+  MAX_ROUNDS,
   fieldsChanged,
   isMoving,
   moveInput,
@@ -9,12 +10,7 @@ import {
   negotiateMove,
   seriesMoveWithEdits,
 } from '../calendar-move-model.js'
-import type {
-  CalendarEntry,
-  CalendarEvent,
-  CalendarMoveLoss,
-  CalendarMoveResult,
-} from '../calendar-types.js'
+import type { CalendarEntry, CalendarEvent, MoveAnswer } from '../calendar-types.js'
 
 const calendar = (id: string, over: Partial<CalendarEntry> = {}): CalendarEntry => ({
   id,
@@ -115,66 +111,66 @@ describe('what travels with a move', () => {
   })
 })
 
-const wouldLose = (losses: readonly CalendarMoveLoss[]): CalendarMoveResult => ({
-  ok: false,
-  reason: 'would-lose',
-  losses: [...losses],
-})
-const done: CalendarMoveResult = { ok: true }
+const wouldLose = (losses: readonly string[]): MoveAnswer => ({ ok: false, reason: 'would-lose', losses })
+const done: MoveAnswer = { ok: true }
+const yes = (): Promise<boolean> => Promise.resolve(true)
+const always = (): boolean => true
+
+function steps(answers: readonly MoveAnswer[], ask: (losses: readonly string[]) => Promise<boolean> = yes, current: () => boolean = always) {
+  const send = vi.fn((_accept: readonly string[]): Promise<MoveAnswer> => Promise.resolve(answers[Math.min(send.mock.calls.length - 1, answers.length - 1)] ?? done))
+  return { send, ask: vi.fn(ask), current }
+}
 
 describe('negotiateMove', () => {
   it('asks about the losses, then sends again with exactly those accepted', async () => {
-    const send = vi
-      .fn<(accept: readonly CalendarMoveLoss[]) => Promise<CalendarMoveResult>>()
-      .mockResolvedValueOnce(wouldLose(['guests', 'reminders']))
-      .mockResolvedValueOnce(done)
-    const ask = vi.fn(() => Promise.resolve(true))
-    expect((await negotiateMove(send, ask)).kind).toBe('done')
-    expect(ask).toHaveBeenCalledWith(['guests', 'reminders'])
-    expect(send.mock.calls.map(([accept]) => accept)).toEqual([[], ['guests', 'reminders']])
+    const s = steps([wouldLose(['guests', 'reminders']), done])
+    expect((await negotiateMove(s)).kind).toBe('done')
+    expect(s.ask).toHaveBeenCalledWith(['guests', 'reminders'])
+    expect(s.send.mock.calls.map(([accept]) => accept)).toEqual([[], ['guests', 'reminders']])
   })
   it('a loss that comes back new is asked again, and the first one stays accepted', async () => {
-    const send = vi
-      .fn<(accept: readonly CalendarMoveLoss[]) => Promise<CalendarMoveResult>>()
-      .mockResolvedValueOnce(wouldLose(['guests']))
-      .mockResolvedValueOnce(wouldLose(['colour']))
-      .mockResolvedValueOnce(done)
-    const ask = vi.fn(() => Promise.resolve(true))
-    expect((await negotiateMove(send, ask)).kind).toBe('done')
-    expect(ask.mock.calls).toEqual([[['guests']], [['colour']]])
-    expect(send.mock.calls.at(-1)?.[0]).toEqual(['guests', 'colour'])
+    const s = steps([wouldLose(['guests']), wouldLose(['colour']), done])
+    expect((await negotiateMove(s)).kind).toBe('done')
+    expect(s.ask.mock.calls).toEqual([[['guests']], [['colour']]])
+    expect(s.send.mock.calls.at(-1)?.[0]).toEqual(['guests', 'colour'])
   })
   it('a loss this app does not know is asked and then accepted, never skipped', async () => {
-    // A newer hub may name a loss this build has no word for; the wire value is passed on as it came.
-    const unknown: CalendarMoveLoss[] = JSON.parse('["hologram"]')
-    const send = vi
-      .fn<(accept: readonly CalendarMoveLoss[]) => Promise<CalendarMoveResult>>()
-      .mockResolvedValueOnce(wouldLose(unknown))
-      .mockResolvedValueOnce(done)
-    const ask = vi.fn(() => Promise.resolve(true))
-    await negotiateMove(send, ask)
-    expect(ask).toHaveBeenCalledTimes(1)
-    expect(send).toHaveBeenCalledTimes(2)
-    expect(send.mock.calls[1]?.[0]).toEqual(unknown)
+    const s = steps([wouldLose(['hologram']), done])
+    await negotiateMove(s)
+    expect(s.ask).toHaveBeenCalledTimes(1)
+    expect(s.send.mock.calls[1]?.[0]).toEqual(['hologram'])
   })
   it('declining writes nothing more: no second send', async () => {
-    const send = vi.fn(() => Promise.resolve(wouldLose(['guests'])))
-    expect((await negotiateMove(send, () => Promise.resolve(false))).kind).toBe('declined')
-    expect(send).toHaveBeenCalledTimes(1)
+    const s = steps([wouldLose(['guests'])], () => Promise.resolve(false))
+    expect((await negotiateMove(s)).kind).toBe('declined')
+    expect(s.send).toHaveBeenCalledTimes(1)
   })
   it('an unknown outcome is returned as it is and never retried', async () => {
-    const send = vi.fn(
-      (): Promise<CalendarMoveResult> =>
-        Promise.resolve({ ok: false, reason: 'source-unavailable', outcomeUnknown: true }),
-    )
-    const end = await negotiateMove(send, () => Promise.resolve(true))
-    expect(end.kind).toBe('refused')
-    expect(send).toHaveBeenCalledTimes(1)
+    const s = steps([{ ok: false, reason: 'source-unavailable', outcomeUnknown: true }])
+    expect((await negotiateMove(s)).kind).toBe('refused')
+    expect(s.send).toHaveBeenCalledTimes(1)
   })
   it('a would-lose that names nothing new ends instead of looping', async () => {
-    const send = vi.fn(() => Promise.resolve(wouldLose(['guests'])))
-    const end = await negotiateMove(send, () => Promise.resolve(true))
-    expect(end.kind).toBe('refused')
-    expect(send).toHaveBeenCalledTimes(2)
+    const s = steps([wouldLose(['guests'])])
+    expect((await negotiateMove(s)).kind).toBe('refused')
+    expect(s.send).toHaveBeenCalledTimes(2)
+  })
+  it('a form that is gone before the question gets no question and no resend', async () => {
+    const s = steps([wouldLose(['guests']), done], yes, () => false)
+    expect((await negotiateMove(s)).kind).toBe('abandoned')
+    expect(s.ask).not.toHaveBeenCalled()
+    expect(s.send).toHaveBeenCalledTimes(1)
+  })
+  it('a form that is gone while the question is open gets no resend', async () => {
+    let open = true
+    const s = steps([wouldLose(['guests']), done], () => ((open = false), Promise.resolve(true)), () => open)
+    expect((await negotiateMove(s)).kind).toBe('abandoned')
+    expect(s.send).toHaveBeenCalledTimes(1)
+  })
+  it('a hub that always names a new loss is cut at the round limit, not declined', async () => {
+    let n = 0
+    const send = vi.fn((): Promise<MoveAnswer> => Promise.resolve(wouldLose([`loss-${(n += 1)}`])))
+    expect((await negotiateMove({ send, ask: yes, current: always })).kind).toBe('gave-up')
+    expect(send).toHaveBeenCalledTimes(MAX_ROUNDS)
   })
 })

@@ -26,6 +26,8 @@ export interface EventFormSheetProps {
   readonly calendars: readonly CalendarEntry[]
   /** Editing only: the calendars the event can move to (`moveTargets`); empty hides the change, as does a session that may not delete. */
   readonly moveTargets?: readonly CalendarEntry[]
+  /** The theme colour of a calendar (`useCalendarColors`): the dot of the Calendar row. */
+  readonly colorOf?: (calendarId: string) => string
   /** The event repeats: it moves as a whole, and not together with other edits. */
   readonly series?: boolean
   readonly locale: string
@@ -50,7 +52,7 @@ export function EventFormSheet(props: EventFormSheetProps): React.JSX.Element {
   return props.visible ? <OpenEventForm {...props} /> : <></>
 }
 
-function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, series = false, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
+function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, colorOf, series = false, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -90,7 +92,7 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
           <Row
             label={canChange ? (chosen?.name ?? '') : t('v2.calendarApp.form.calendar')}
             value={canChange ? t('v2.calendarApp.form.change') : (chosen?.name ?? t('v2.calendarApp.form.chooseCalendar'))}
-            leading={canChange && chosen !== undefined ? <View style={[styles.dot, { backgroundColor: chosen.color }]} /> : undefined}
+            leading={canChange && chosen !== undefined && colorOf !== undefined ? <View style={[styles.dot, { backgroundColor: colorOf(chosen.id) }]} /> : undefined}
             onPress={editing && !canChange ? undefined : () => setPicking('calendar')}
             testID="calendar-form-calendar"
             last

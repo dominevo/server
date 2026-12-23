@@ -6,13 +6,7 @@
  * person accepts, the call is repeated with `accept`, and a loss that comes back new is asked again.
  */
 import { isFormDirty, toDraft, type EventFormState } from './calendar-form-model.js'
-import type {
-  CalendarEntry,
-  CalendarEvent,
-  CalendarMoveEventInput,
-  CalendarMoveLoss,
-  CalendarMoveResult,
-} from './calendar-types.js'
+import type { CalendarEntry, CalendarEvent, MoveAnswer, MoveInput } from './calendar-types.js'
 
 /** A series is moved as a whole, and only through the source's own move. */
 export function isSeries(event: CalendarEvent): boolean {
@@ -65,8 +59,8 @@ export function moveInput(
   editing: CalendarEvent,
   initial: EventFormState,
   state: EventFormState,
-  accept: readonly CalendarMoveLoss[],
-): CalendarMoveEventInput | null {
+  accept: readonly string[],
+): MoveInput | null {
   if (state.calendarId === null) return null
   const base = {
     calendarId: editing.calendarId,
@@ -82,36 +76,46 @@ export function moveInput(
   }
 }
 
-type MoveRefusal = Extract<CalendarMoveResult, { readonly ok: false }>
-type MoveDone = Extract<CalendarMoveResult, { readonly ok: true }>
+type MoveRefusal = Extract<MoveAnswer, { readonly ok: false }>
+type MoveDone = Extract<MoveAnswer, { readonly ok: true }>
 
 export type MoveEnd =
   | { readonly kind: 'done'; readonly result: MoveDone }
   | { readonly kind: 'refused'; readonly result: MoveRefusal }
   | { readonly kind: 'declined' }
+  /** The form the move started from is gone: nothing more was asked or sent. */
+  | { readonly kind: 'abandoned' }
+  /** The hub kept asking past the bound. */
+  | { readonly kind: 'gave-up' }
 
 /** Each round accepts at least one new loss, and there are few; this only stops a hub that never settles. */
-const MAX_ROUNDS = 10
+export const MAX_ROUNDS = 10
+
+export interface MoveSteps {
+  readonly send: (accept: readonly string[]) => Promise<MoveAnswer>
+  /** Gets only the losses not yet accepted; answers whether the person goes on. */
+  readonly ask: (losses: readonly string[]) => Promise<boolean>
+  /** False once the form the move started from is gone: it is checked before every question and every resend. */
+  readonly current: () => boolean
+}
 
 /**
  * Send the move, ask about what the hub says would be lost, and send again with everything accepted so far. A refusal of
  * any other kind, an unknown outcome, or a `would-lose` that names nothing new ends it: asking again could not change the
- * answer. `ask` gets only the losses not yet accepted and answers whether the person goes on.
+ * answer.
  */
-export async function negotiateMove(
-  send: (accept: readonly CalendarMoveLoss[]) => Promise<CalendarMoveResult>,
-  ask: (losses: readonly CalendarMoveLoss[]) => Promise<boolean>,
-): Promise<MoveEnd> {
-  let accepted: readonly CalendarMoveLoss[] = []
+export async function negotiateMove({ send, ask, current }: MoveSteps): Promise<MoveEnd> {
+  let accepted: readonly string[] = []
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const result = await send(accepted)
     if (result.ok) return { kind: 'done', result }
-    if (result.reason !== 'would-lose' || result.outcomeUnknown === true)
-      return { kind: 'refused', result }
+    if (result.reason !== 'would-lose' || result.outcomeUnknown === true) return { kind: 'refused', result }
     const fresh = (result.losses ?? []).filter((loss) => !accepted.includes(loss))
     if (fresh.length === 0) return { kind: 'refused', result }
+    if (!current()) return { kind: 'abandoned' }
     if (!(await ask(fresh))) return { kind: 'declined' }
+    if (!current()) return { kind: 'abandoned' }
     accepted = [...accepted, ...fresh]
   }
-  return { kind: 'declined' }
+  return { kind: 'gave-up' }
 }

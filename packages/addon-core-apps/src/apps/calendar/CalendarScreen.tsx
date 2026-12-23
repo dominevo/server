@@ -199,6 +199,7 @@ export function CalendarScreen(): React.JSX.Element {
         editing={sheet.kind === 'form' && sheet.editing !== null}
         calendars={calendars}
         moveTargets={moveTargets}
+        colorOf={colorOf}
         series={sheet.kind === 'form' && sheet.editing !== null && isSeries(sheet.editing)}
         locale={locale}
         saving={writers.saving}
