@@ -11461,7 +11461,10 @@
         "presetIncomplete": "preset applicato solo in parte: {{fields}}",
         "oscillateHorizontal": "Oscillazione orizzontale",
         "oscillateVertical": "Oscillazione verticale",
-        "direction": "Direzione"
+        "direction": "Direzione",
+        "spans": "Ampiezza",
+        "less": "{{name}}: diminuisci",
+        "more": "{{name}}: aumenta"
       },
       "heater": {
         "heating": "Riscalda",
@@ -12519,7 +12522,6 @@
       "mode": "Modalità di modifica",
       "symmetric": "Simmetrico",
       "asymmetric": "Asimmetrico",
-      "quick": "Configurazione rapida",
       "minSpan": "L'intervallo minimo impostabile è di {{span}}°."
     },
     "hotkeys": {

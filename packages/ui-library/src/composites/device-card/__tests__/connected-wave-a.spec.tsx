@@ -10,10 +10,13 @@ import {
   DeviceRole,
   DeviceType,
   type FanControlStatus,
+  FanControlStatusSchema,
   type FanPresetApplyResult,
+  type HeroOscillationAxis,
 } from '@dominevo/types'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { heroAxis } from '../__fixtures__/fan'
 import { plugFixtures } from '../__fixtures__/plug'
 import { ConnectedFanCard } from '../connected/ConnectedFanCard'
 import { ConnectedHeaterCard } from '../connected/ConnectedHeaterCard'
@@ -31,6 +34,8 @@ const hub = vi.hoisted(() => ({
   role: null as string | null,
   features: [] as string[],
   fan: null as FanControlStatus | null,
+  setOscillationAxis: vi.fn(),
+  heroModel: null as { oscillation?: readonly HeroOscillationAxis[]; gated: string[] } | null,
 }))
 
 const FAN: FanControlStatus = {
@@ -51,7 +56,11 @@ vi.mock('../../../hooks/use-device-proxy', () => ({
     timedRun: { runFor: hub.runFor, cancel: hub.cancel },
     brightness: { setBrightness: hub.setBrightness },
     color: undefined,
-    fanControl: { setPercentage: hub.setPercentage, setPreset: hub.setPreset },
+    fanControl: {
+      setPercentage: hub.setPercentage,
+      setPreset: hub.setPreset,
+      setOscillationAxis: hub.setOscillationAxis,
+    },
     state: {
       switch: { on: true, lastChangedAt: 0 },
       timedRun: { activeUntil: null, requestedBy: null, quickRun: null },
@@ -72,7 +81,7 @@ vi.mock('../../../generated/system-hooks', () => ({
   }),
   useFanPresetsApplyPreset: () => ({ mutateAsync: hub.applyPreset }),
   // The fan's readout row: this device measures nothing.
-  useHeroLayoutGetHeroModel: () => ({ data: null }),
+  useHeroLayoutGetHeroModel: () => ({ data: hub.heroModel, refetch: vi.fn() }),
   useDeviceManagerGetDevice: () => ({ data: null }),
 }))
 // The shell's data comes from a fixture; the notice is the REAL hook, so a
@@ -112,6 +121,7 @@ beforeEach(() => {
     hub.runFor,
     hub.cancel,
     hub.applyPreset,
+    hub.setOscillationAxis,
   ]) {
     fn.mockReset()
     fn.mockResolvedValue(undefined)
@@ -120,6 +130,7 @@ beforeEach(() => {
   hub.role = null
   hub.features = []
   hub.fan = FAN
+  hub.heroModel = null
 })
 afterEach(cleanup)
 
@@ -212,5 +223,58 @@ describe('fan presets', () => {
     hub.features = [DeviceFeature.FanSpeed]
     render(<ConnectedFanCard deviceId={1} />)
     expect(screen.getByTestId('dc-fan-speed')).toHaveProperty('disabled', true)
+  })
+})
+
+describe('fan oscillation from the hub model', () => {
+  const axesFan: FanControlStatus = FanControlStatusSchema.parse({
+    ...FAN,
+    oscillating: true,
+    oscillationAxes: {
+      horizontal: { oscillating: true, sweepFrom: -45, sweepTo: 45, min: -60, max: 60, step: 5 },
+      vertical: null,
+    },
+  })
+
+  it('draws the hub chips and sends the hub range unchanged through setOscillationAxis', async () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.setOscillationAxis.mockResolvedValue({ status: 'ok' })
+    hub.heroModel = { gated: [], oscillation: [heroAxis('horizontal')] }
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-span-60'))
+    await waitFor(() =>
+      expect(hub.setOscillationAxis).toHaveBeenCalledWith({
+        axis: 'horizontal',
+        sweepFrom: -30,
+        sweepTo: 30,
+      }),
+    )
+  })
+
+  it('names a refusal instead of reporting success', async () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.setOscillationAxis.mockResolvedValue({
+      status: 'refused',
+      reason: 'out-of-range',
+      detail: 'outside the limits',
+    })
+    hub.heroModel = { gated: [], oscillation: [heroAxis('horizontal')] }
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-span-60'))
+    await waitFor(() => expect(screen.getByText(/outside the limits/)).toBeTruthy())
+  })
+
+  it('draws no oscillation control while the hub model is unanswered, and none when it gates the fan', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    const { unmount } = render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
+    unmount()
+    hub.heroModel = { gated: ['fan'], oscillation: [heroAxis('horizontal')] }
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
   })
 })

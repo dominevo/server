@@ -11439,7 +11439,10 @@
         "presetIncomplete": "preset not fully applied: {{fields}}",
         "oscillateHorizontal": "Oscillate horizontally",
         "oscillateVertical": "Oscillate vertically",
-        "direction": "Direction"
+        "direction": "Direction",
+        "spans": "Sweep",
+        "less": "{{name}}: decrease",
+        "more": "{{name}}: increase"
       },
       "heater": {
         "heating": "Heating",
@@ -12497,7 +12500,6 @@
       "mode": "Editing mode",
       "symmetric": "Symmetric",
       "asymmetric": "Asymmetric",
-      "quick": "Quick setup",
       "minSpan": "The narrowest span you can set is {{span}}°."
     },
     "hotkeys": {

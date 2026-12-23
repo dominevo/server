@@ -14,9 +14,6 @@ export interface AngleRange {
 
 export type AngleHandle = 'from' | 'to'
 
-/** The quick-set spans, before the bounds filter them. */
-const PRESET_CANDIDATES: readonly number[] = [30, 60, 90, 120]
-
 /** The widest arc drawn, in degrees: a wider range is scaled down into it. */
 const MAX_DRAWN_SPAN = 180
 
@@ -29,9 +26,6 @@ const spanFloor = (bounds: AngleBounds): number => bounds.minSpan ?? 0
 /** How many whole steps fit between min and max. */
 const stepCount = (bounds: AngleBounds): number =>
   Math.max(0, Math.floor((bounds.max - bounds.min) / stepOf(bounds) + EPSILON))
-
-/** The last grid point inside the bounds: below max when the step does not divide the range. */
-const gridMax = (bounds: AngleBounds): number => bounds.min + stepCount(bounds) * stepOf(bounds)
 
 /** A value on the step grid anchored at `min`, inside the bounds. */
 export function snapAngle(value: number, bounds: AngleBounds): number {
@@ -101,25 +95,6 @@ export function moveHandle(
 /** True when both ends sit equally around zero. */
 export function isSymmetric(range: AngleRange): boolean {
   return range.from === -range.to
-}
-
-/** The quick-set spans the bounds and step allow. */
-export function presetSpans(bounds: AngleBounds): readonly number[] {
-  const width = gridMax(bounds) - bounds.min
-  const step = stepOf(bounds)
-  return PRESET_CANDIDATES.filter(
-    (s) => s >= spanFloor(bounds) && s <= width + EPSILON && s % step === 0,
-  )
-}
-
-/** A range of `span` degrees on the current centre, shifted to fit the bounds; the range itself when none fits. */
-export function applyPreset(range: AngleRange, span: number, bounds: AngleBounds): AngleRange {
-  const highest = gridMax(bounds) - span
-  if (highest < bounds.min - EPSILON) return range
-  const centre = (range.from + range.to) / 2
-  const from = clamp(snapAngle(centre - span / 2, bounds), bounds.min, highest)
-  const next = { from, to: from + span }
-  return isValidRange(next, bounds) ? next : range
 }
 
 /** The drawn scale: one degree of value is this many degrees of arc. */

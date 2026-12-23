@@ -10,18 +10,10 @@ afterEach(() => {
 const base = { min: -60, max: 60, step: 5, minSpan: 30, ariaLabel: 'Horizontal', testId: 'arc' }
 
 describe('AngleRangeArc', () => {
-  it('shows the span and offers the presets the bounds allow', () => {
+  it('shows the span and no quick spans: the card offers those from the hub', () => {
     render(<AngleRangeArc {...base} from={-25} to={30} onCommit={vi.fn()} />)
     expect(screen.getByTestId('arc-span').textContent).toBe('55°')
-    expect(screen.queryByTestId('arc-preset-30')).not.toBeNull()
-    expect(screen.queryByTestId('arc-preset-120')).not.toBeNull()
-  })
-
-  it('commits a preset at once, centred', () => {
-    const onCommit = vi.fn()
-    render(<AngleRangeArc {...base} from={-10} to={10} onCommit={onCommit} />)
-    fireEvent.click(screen.getByTestId('arc-preset-60'))
-    expect(onCommit).toHaveBeenCalledWith({ from: -30, to: 30 })
+    expect(screen.queryByTestId('arc-preset-60')).toBeNull()
   })
 
   it('debounces keyboard steps into one commit, snapped to the step', () => {
@@ -112,8 +104,12 @@ describe('AngleRangeArc', () => {
     vi.useFakeTimers()
     const onCommit = vi.fn()
     render(<AngleRangeArc {...base} from={-20} to={20} onCommit={onCommit} />)
-    fireEvent.click(screen.getByTestId('arc-preset-60'))
-    expect(screen.getByTestId('arc-span').textContent).toBe('60°')
+    fireEvent.keyDown(screen.getByTestId('arc-to'), { key: 'ArrowRight' })
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    expect(onCommit).toHaveBeenCalledWith({ from: -25, to: 25 })
+    expect(screen.getByTestId('arc-span').textContent).toBe('50°')
     act(() => {
       vi.advanceTimersByTime(5000)
     })
@@ -123,12 +119,15 @@ describe('AngleRangeArc', () => {
   it('keeps the committed value once the server confirms it', () => {
     vi.useFakeTimers()
     const { rerender } = render(<AngleRangeArc {...base} from={-20} to={20} onCommit={vi.fn()} />)
-    fireEvent.click(screen.getByTestId('arc-preset-60'))
-    rerender(<AngleRangeArc {...base} from={-30} to={30} onCommit={vi.fn()} />)
+    fireEvent.keyDown(screen.getByTestId('arc-to'), { key: 'ArrowRight' })
+    act(() => {
+      vi.advanceTimersByTime(500)
+    })
+    rerender(<AngleRangeArc {...base} from={-25} to={25} onCommit={vi.fn()} />)
     act(() => {
       vi.advanceTimersByTime(5000)
     })
-    expect(screen.getByTestId('arc-span').textContent).toBe('60°')
+    expect(screen.getByTestId('arc-span').textContent).toBe('50°')
   })
 
   it('starts symmetric when the range is centred, and moves both ends', () => {
@@ -145,7 +144,7 @@ describe('AngleRangeArc', () => {
   it('takes no input when disabled', () => {
     const onCommit = vi.fn()
     render(<AngleRangeArc {...base} from={-20} to={20} disabled onCommit={onCommit} />)
-    fireEvent.click(screen.getByTestId('arc-preset-60'))
+    fireEvent.keyDown(screen.getByTestId('arc-to'), { key: 'ArrowRight' })
     expect(onCommit).not.toHaveBeenCalled()
   })
 })

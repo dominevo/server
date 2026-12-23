@@ -1,4 +1,5 @@
 import { CONTROL_ENTRIES } from './entries-controls'
+import { DEVICE_CARD_ENTRIES } from './entries-device-cards'
 import { DATA_ENTRIES } from './entries-data'
 import { LOOK_ENTRIES } from './entries-look'
 import { SURFACE_ENTRIES } from './entries-surfaces'
@@ -24,6 +25,7 @@ export const GALLERY_ENTRIES: readonly GalleryEntry[] = [
   ...CONTROL_ENTRIES,
   ...SURFACE_ENTRIES,
   ...DATA_ENTRIES,
+  ...DEVICE_CARD_ENTRIES,
   ...LOOK_ENTRIES,
 ].map((entry) => (WIDE.has(entry.component) ? { ...entry, wide: true } : entry))
 

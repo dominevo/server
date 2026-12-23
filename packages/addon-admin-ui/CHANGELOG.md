@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The menu entry that opens the camera app is now called Cameras
 - Texts (English and Italian) for the Events band trigger message and warning
 - A rule's picture-capable targets have a Debug tools switch.
+- The fan card on the device page shows oscillation axes inline with span chips and angle steppers; the design gallery lists the fan card and angle arc.
 
 ## [0.1.163] - 2026-12-23
 

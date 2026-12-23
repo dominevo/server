@@ -1510,7 +1510,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/angle-range-arc/angle-range-arc.tsx",
-      "summary": "An angle range on an arc: two draggable handles, the span in the middle, symmetric / asymmetric editing and quick spans. Generic: the bounds, the step and the narrowest span come from the caller (a device's reported l…",
+      "summary": "An angle range on an arc: two draggable handles, the span in the middle, symmetric / asymmetric editing. Generic: the bounds, the step and the narrowest span come from the caller (a device's reported limits), never fr…",
       "propsExtends": ["AngleBounds"],
       "props": [
         {
@@ -1541,7 +1541,7 @@
           "name": "onCommit",
           "type": "(range: AngleRange) => void",
           "optional": false,
-          "doc": "The range to send, once per gesture: on release, after a keyboard pause, on a preset."
+          "doc": "The range to send, once per gesture: on release, after a keyboard pause."
         },
         {
           "name": "ariaLabel",
@@ -1712,13 +1712,6 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-picker/device-picker-model.ts",
       "summary": "Search, then Type, Area (only from an answered read), Location. No filter: the list itself."
-    },
-    {
-      "name": "applyPreset",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
-      "summary": "A range of `span` degrees on the current centre, shifted to fit the bounds; the range itself when none fits."
     },
     {
       "name": "applySuggestion",
@@ -2130,6 +2123,39 @@
         {
           "name": "deviceId",
           "type": "number",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "AxisControls",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/fan/AxisControls.tsx",
+      "summary": "One oscillation axis: its switch, the span chips, From and To (or the fixed angle) and the arc. Every number it sends comes from the hub's model unchanged. An axis whose limits the device does not report has the switc…",
+      "props": [
+        {
+          "name": "name",
+          "type": "FanAxisName",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "axis",
+          "type": "FanAxisModel",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": false,
+          "doc": "The fan is off: every control of the axis is drawn and takes no press."
+        },
+        {
+          "name": "onAxis",
+          "type": "(axis: FanAxisName, patch: FanAxisPatch) => void",
           "optional": false,
           "doc": ""
         }
@@ -10325,18 +10351,18 @@
       "summary": "Asked last, after the page: a global handler that yields to whatever the page registers."
     },
     {
-      "name": "fanAxisOf",
+      "name": "fanAxesOf",
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/fan-model.ts",
-      "summary": "An axis the fan reports; null when it reports nothing on it."
+      "summary": "The axes of the hub's hero model, by name; `null` when the hub lists none (offline, gated, or a fan without axes)."
     },
     {
       "name": "FanCard",
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/fan/FanCard.tsx",
-      "summary": "The fan: on / off, its speed beside it, the presets, the blade direction, and the oscillation — one switch, or one popover per axis for a fan that reports its axes — then the switch's timed run.",
+      "summary": "The fan: on / off, its speed beside it, the presets, the blade direction, and the oscillation — one switch, or its axes: inline controls on the large card, one popover per axis on the compact one — then the switch's t…",
       "props": [
         {
           "name": "model",
@@ -17481,13 +17507,6 @@
       "summary": "presented-playhead — reports the recorded epoch of the frame the browser is actually SHOWING, at most once per {@link PRESENTED_REPORT_MS}."
     },
     {
-      "name": "presetSpans",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/angle-range-arc/angle-range.ts",
-      "summary": "The quick-set spans the bounds and step allow."
-    },
-    {
       "name": "previousWindow",
       "kind": "function",
       "area": "composites",
@@ -19108,6 +19127,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/shell/bottom-rows.tsx",
       "summary": "The digit pad of a device that asks for a code before it acts."
+    },
+    {
+      "name": "rowControls",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/shell/bottom-rows.tsx",
+      "summary": "Control groups side by side, wrapping when the card is narrow."
     },
     {
       "name": "rowEntry",

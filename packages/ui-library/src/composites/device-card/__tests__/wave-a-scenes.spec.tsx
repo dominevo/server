@@ -10,10 +10,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { offline } from '../__fixtures__/common'
 import { coverFixtures } from '../__fixtures__/cover'
-import { fanFixtures } from '../__fixtures__/fan'
+import { fanFixtures, heroAxis } from '../__fixtures__/fan'
 import { heaterFixtures } from '../__fixtures__/heater'
 import { lightFixtures } from '../__fixtures__/light'
-import { fanAxisOf, fanPresetChoice, fanPresetFailure, fanSliceModel } from '../connected/fan-model'
+import { fanAxesOf, fanPresetChoice, fanPresetFailure, fanSliceModel } from '../connected/fan-model'
 import { lightColorOf } from '../connected/ConnectedLightCard'
 import { ambientLayers } from '../illustrations/AmbientFx'
 import { CoverCard } from '../scenes/cover/CoverCard'
@@ -258,33 +258,120 @@ describe('fan card', () => {
     return f.model
   }
 
-  it('draws one popover per oscillation axis instead of the toggle', () => {
+  it('draws one popover per oscillation axis on the compact card, with the controls inside', () => {
     render(<FanCard model={fan('fan-axes')} actions={fanActions()} />)
     expect(screen.queryByTestId('dc-fan-axis-horizontal')).not.toBeNull()
     expect(screen.queryByTestId('dc-fan-axis-vertical')).not.toBeNull()
     expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal'))
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).not.toBeNull()
   })
 
-  it('hands the cap minSpan to the arc and sends one command per gesture', () => {
-    const base = fan('fan-axes')
-    const horizontal = base.axes?.horizontal
-    if (horizontal === null || horizontal === undefined) throw new Error('fixture has no axis')
-    const model = {
-      ...base,
-      axes: {
-        horizontal: { ...horizontal, minSpan: 40 },
-        vertical: base.axes?.vertical ?? null,
-      },
-    }
+  it('draws every axis inline on the large card, with no popover', () => {
+    render(<FanCard model={fan('fan-axes')} actions={fanActions()} orientation="horizontal" />)
+    expect(screen.queryByTestId('dc-fan-axis-horizontal')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).not.toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-vertical-controls')).not.toBeNull()
+  })
+
+  it("sends the hub's numbers unchanged: a chip, a stepper, the arc", () => {
     const actions = fanActions()
-    render(<FanCard model={model} actions={actions} />)
-    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal'))
-    expect(screen.getByText('The narrowest span you can set is 40°.')).toBeTruthy()
-    // 30° is below the cap's minSpan, so the arc does not offer it.
-    expect(screen.queryByTestId('dc-fan-axis-horizontal-arc-preset-30')).toBeNull()
-    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-arc-preset-60'))
-    expect(actions.onAxis).toHaveBeenCalledTimes(1)
-    expect(actions.onAxis).toHaveBeenCalledWith('horizontal', { sweepFrom: -30, sweepTo: 30 })
+    render(<FanCard model={fan('fan-axes')} actions={actions} orientation="horizontal" />)
+    // -45..45 is the selected 90 chip; the 60 chip is the hub's -30..30.
+    expect(screen.getByTestId('dc-fan-axis-horizontal-span-90').getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(screen.getByTestId('dc-fan-axis-horizontal-span-60').getAttribute('aria-pressed')).toBe(
+      'false',
+    )
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-span-60'))
+    expect(actions.onAxis).toHaveBeenLastCalledWith('horizontal', { sweepFrom: -30, sweepTo: 30 })
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-from-minus'))
+    expect(actions.onAxis).toHaveBeenLastCalledWith('horizontal', { sweepFrom: -50 })
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-to-plus'))
+    expect(actions.onAxis).toHaveBeenLastCalledWith('horizontal', { sweepTo: 50 })
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-osc'))
+    expect(actions.onAxis).toHaveBeenLastCalledWith('horizontal', { oscillating: false })
+    expect(screen.getAllByText('The narrowest span you can set is 30°.').length).toBeGreaterThan(0)
+  })
+
+  it('disables a stepper whose target the hub did not offer', () => {
+    const base = fan('fan-axes')
+    const edge = heroAxis('horizontal', { sweepFrom: -60, sweepTo: 0 })
+    render(
+      <FanCard
+        model={{ ...base, axes: { horizontal: edge, vertical: null } }}
+        actions={fanActions()}
+        orientation="horizontal"
+      />,
+    )
+    expect(screen.getByTestId('dc-fan-axis-horizontal-from-minus')).toHaveProperty('disabled', true)
+    expect(screen.getByTestId('dc-fan-axis-horizontal-from-plus')).toHaveProperty('disabled', false)
+  })
+
+  it('draws one fixed-angle stepper, no chips, when the axis holds still', () => {
+    const base = fan('fan-axes')
+    const still = heroAxis('vertical', { oscillating: false, angle: 15, min: -30, max: 90 })
+    const actions = fanActions()
+    render(
+      <FanCard
+        model={{ ...base, axes: { horizontal: null, vertical: still } }}
+        actions={actions}
+        orientation="horizontal"
+      />,
+    )
+    expect(screen.queryByTestId('dc-fan-axis-vertical-spans')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-vertical-from')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-vertical-arc')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-fan-axis-vertical-angle-plus'))
+    expect(actions.onAxis).toHaveBeenCalledWith('vertical', { angle: 20 })
+  })
+
+  it('shows only the switch for an axis without reported limits', () => {
+    render(
+      <FanCard
+        model={fan('fan-axis-unknown-limits')}
+        actions={fanActions()}
+        orientation="horizontal"
+      />,
+    )
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-osc')).not.toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-spans')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-from')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-angle')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-arc')).toBeNull()
+  })
+
+  it('takes no press while the fan is off', () => {
+    const actions = fanActions()
+    render(
+      <FanCard
+        model={{ ...fan('fan-axes'), on: false }}
+        actions={actions}
+        orientation="horizontal"
+      />,
+    )
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-span-60'))
+    fireEvent.click(screen.getByTestId('dc-fan-axis-horizontal-osc'))
+    expect(actions.onAxis).not.toHaveBeenCalled()
+  })
+
+  it('says "—" in the compact button for an axis that does not say whether it sweeps', () => {
+    const base = fan('fan-axes')
+    const unknown = heroAxis('horizontal', {
+      oscillating: null,
+      sweepFrom: null,
+      sweepTo: null,
+      angle: null,
+    })
+    render(
+      <FanCard
+        model={{ ...base, axes: { horizontal: unknown, vertical: null } }}
+        actions={fanActions()}
+      />,
+    )
+    expect(screen.getByTestId('dc-fan-axis-horizontal').textContent).toContain('—')
   })
 
   it('toggles plain oscillation on a fan without axes', () => {
@@ -325,6 +412,7 @@ describe('fan model', () => {
     },
     lastChangedAt: 0,
   })
+  const hub = [heroAxis('horizontal')]
   const all = { speed: true, preset: true, direction: true, oscillating: true, axis: true }
 
   it('prefers the axes over the oscillation toggle, and lists device then saved presets', () => {
@@ -332,6 +420,7 @@ describe('fan model', () => {
       fan: status,
       saved: [{ id: 'p1', name: 'Sera', state: {} }],
       commands: all,
+      oscillation: hub,
     })
     expect(model.oscillating).toBeNull()
     expect(model.axes?.horizontal?.sweepFrom).toBe(-45)
@@ -346,6 +435,7 @@ describe('fan model', () => {
       fan: status,
       saved: [],
       commands: { speed: false, preset: false, direction: false, oscillating: true, axis: false },
+      oscillation: hub,
     })
     expect(model.speed).toBeNull()
     expect(model.presets).toEqual([])
@@ -353,9 +443,24 @@ describe('fan model', () => {
     expect(model.oscillating).toBe(true)
   })
 
-  it('treats an axis that reports nothing as absent, and 0° as a real angle', () => {
-    expect(fanAxisOf(FanOscillationAxisSchema.parse({}))).toBeNull()
-    expect(fanAxisOf(FanOscillationAxisSchema.parse({ angle: 0 }))?.angle).toBe(0)
+  it('takes the axes from the hub model by name, and none from an empty list', () => {
+    expect(fanAxesOf(undefined)).toBeNull()
+    expect(fanAxesOf([])).toBeNull()
+    const axes = fanAxesOf([heroAxis('vertical')])
+    expect(axes?.horizontal).toBeNull()
+    expect(axes?.vertical?.axis).toBe('vertical')
+  })
+
+  it('shows no oscillation control for an axis fan until the hub model answers', () => {
+    const waiting = fanSliceModel({ fan: status, saved: [], commands: all })
+    expect(waiting.axes).toBeNull()
+    expect(waiting.oscillating).toBeNull()
+    const single = fanSliceModel({
+      fan: FanControlStatusSchema.parse({ ...status, oscillationAxes: undefined }),
+      saved: [],
+      commands: all,
+    })
+    expect(single.oscillating).toBe(true)
   })
 
   it('names each field a preset could not apply', () => {

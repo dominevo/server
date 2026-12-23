@@ -1,6 +1,7 @@
 /** The fan page of the approved mockup: five fans, the mockup's data. */
+import { FanOscillationAxisSchema, oscillationControlsOf } from '@dominevo/types'
 import type { MenuOption } from '../parts/MenuButton'
-import type { FanAxisModel, FanCardModel } from '../scenes/fan/model'
+import type { FanAxisModel, FanAxisName, FanCardModel } from '../scenes/fan/model'
 import type { CardOrientation } from '../shell/model'
 import { mockupCommon } from './common'
 
@@ -14,16 +15,48 @@ export interface FanFixture {
 const MINUTE_MS = 60_000
 const presets = (names: readonly string[]): readonly MenuOption[] =>
   names.map((n) => ({ id: `device:${n}`, label: n, glyph: 'fanOnly' }))
-const axis = (from: number, to: number, angle: number, min: number, max: number): FanAxisModel => ({
+
+export interface AxisReadings {
+  readonly oscillating: boolean | null
+  readonly sweepFrom: number | null
+  readonly sweepTo: number | null
+  readonly angle: number | null
+  readonly min: number | null
+  readonly max: number | null
+  readonly step: number | null
+  readonly minSpan: number | null
+}
+
+const SWEEPING: AxisReadings = {
   oscillating: true,
-  sweepFrom: from,
-  sweepTo: to,
-  angle,
-  min,
-  max,
+  sweepFrom: -45,
+  sweepTo: 45,
+  angle: 0,
+  min: -60,
+  max: 60,
   step: 5,
   minSpan: 30,
-})
+}
+
+/** One axis as the hub's hero model lists it: the readings, and the chips and steps the hub computes from them. */
+export function heroAxis(name: FanAxisName, readings: Partial<AxisReadings> = {}): FanAxisModel {
+  const r = { ...SWEEPING, ...readings }
+  const controls = oscillationControlsOf(FanOscillationAxisSchema.parse(r))
+  return {
+    axis: name,
+    label:
+      name === 'horizontal'
+        ? { en: 'Horizontal', it: 'Orizzontale' }
+        : { en: 'Vertical', it: 'Verticale' },
+    icon: name === 'horizontal' ? 'move-horizontal' : 'move-vertical',
+    ...r,
+    spanOptions: [...controls.spanOptions],
+    spans: controls.spans.map((span) => ({ ...span })),
+    from: controls.from,
+    to: controls.to,
+    fixed: controls.fixed,
+  }
+}
 
 const common = (name: string, integration: string, watts: number): FanCardModel['common'] => ({
   ...mockupCommon({
@@ -102,7 +135,55 @@ export function fanFixtures(now: number = Date.now()): readonly FanFixture[] {
         speedStep: 10,
         presets: presets(['Normale', 'Naturale', 'Notte', 'Turbo']),
         preset: 'device:Normale',
-        axes: { horizontal: axis(-45, 45, 0, -60, 60), vertical: axis(0, 60, 15, -30, 90) },
+        axes: {
+          horizontal: heroAxis('horizontal'),
+          vertical: heroAxis('vertical', {
+            sweepFrom: 0,
+            sweepTo: 60,
+            angle: 15,
+            min: -30,
+            max: 90,
+          }),
+        },
+      },
+    },
+    {
+      id: 'fan-axis-fixed',
+      caption: 'Dreo · un asse fisso, uno che oscilla',
+      orientation: 'vertical',
+      model: {
+        ...BASE,
+        common: common('Ventilatore salotto', 'Home Assistant · Dreo', 15),
+        on: true,
+        speed: 40,
+        speedStep: 10,
+        axes: {
+          horizontal: heroAxis('horizontal', { oscillating: false, angle: -15 }),
+          vertical: heroAxis('vertical', { sweepFrom: -10, sweepTo: 50, min: -30, max: 90 }),
+        },
+      },
+    },
+    {
+      id: 'fan-axis-unknown-limits',
+      caption: "Un asse senza limiti dichiarati: solo l'interruttore",
+      orientation: 'vertical',
+      model: {
+        ...BASE,
+        common: common('Ventilatore camera ospiti', 'Home Assistant', 12),
+        on: true,
+        speed: 30,
+        speedStep: 10,
+        axes: {
+          horizontal: heroAxis('horizontal', {
+            sweepFrom: null,
+            sweepTo: null,
+            min: null,
+            max: null,
+            step: null,
+            minSpan: null,
+          }),
+          vertical: null,
+        },
       },
     },
     {

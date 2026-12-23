@@ -2,9 +2,14 @@ import type { FanPreset } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useTrpcClient } from '../../../contexts/system-context'
 import { useUiText } from '../../../contexts/ui-text'
-import { useFanPresetsApplyPreset, useFanPresetsGetPresets } from '../../../generated/system-hooks'
+import {
+  useFanPresetsApplyPreset,
+  useFanPresetsGetPresets,
+  useHeroLayoutGetHeroModel,
+} from '../../../generated/system-hooks'
 import { useCapabilityPresence } from '../../../hooks/use-capability-presence'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
+import { useHeroLiveRefresh } from '../../hero-model/use-hero-live-refresh'
 import { FanCard } from '../scenes/fan/FanCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { fanPresetChoice, fanPresetFailure, fanSliceModel } from './fan-model'
@@ -40,6 +45,12 @@ export function ConnectedFanCard({
     { enabled: presetsPresence === 'present' && dev?.fanControl !== undefined },
   )
   const apply = useFanPresetsApplyPreset()
+  // The oscillation controls are the hub's: it computes the chips and steps from the device's limits.
+  const hero = useHeroLayoutGetHeroModel(
+    { deviceId, canActuate },
+    { enabled: dev?.fanControl?.setOscillationAxis !== undefined },
+  )
+  useHeroLiveRefresh(deviceId, hero.refetch)
   const { readings, open: readingOpen } = useMeasurementReadings(deviceId)
   const gate = useCardStateGate({
     deviceId,
@@ -61,6 +72,9 @@ export function ConnectedFanCard({
       axis: cap?.setOscillationAxis !== undefined,
     },
     features: card.features,
+    ...(hero.data === undefined || hero.data === null || hero.data.gated.includes('fan')
+      ? {}
+      : { oscillation: hero.data.oscillation }),
   })
   return (
     <FanCard

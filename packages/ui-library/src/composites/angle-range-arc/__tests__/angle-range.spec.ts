@@ -3,11 +3,9 @@ import {
   type AngleBounds,
   type AngleRange,
   angleToValue,
-  applyPreset,
   isSymmetric,
   isValidRange,
   moveHandle,
-  presetSpans,
   snapAngle,
   valueToAngle,
 } from '../angle-range'
@@ -61,26 +59,6 @@ describe('isSymmetric', () => {
   it('is true when both ends sit equally around zero', () => {
     expect(isSymmetric({ from: -20, to: 20 })).toBe(true)
     expect(isSymmetric({ from: -20, to: 30 })).toBe(false)
-  })
-})
-
-describe('presetSpans', () => {
-  it('keeps the spans inside minSpan..range', () => {
-    expect(presetSpans(B)).toEqual([30, 60, 90, 120])
-    expect(presetSpans({ ...B, min: -30, max: 30 })).toEqual([30, 60])
-    expect(presetSpans({ ...B, minSpan: 60 })).toEqual([60, 90, 120])
-  })
-  it('drops spans off the step grid', () => {
-    expect(presetSpans({ ...B, step: 20 })).toEqual([60, 120])
-  })
-})
-
-describe('applyPreset', () => {
-  it('centres on the current centre', () => {
-    expect(applyPreset({ from: -10, to: 10 }, 60, B)).toEqual({ from: -30, to: 30 })
-  })
-  it('shifts to fit the bounds', () => {
-    expect(applyPreset({ from: 30, to: 60 }, 90, B)).toEqual({ from: -30, to: 60 })
   })
 })
 
@@ -170,13 +148,5 @@ describe('moveHandle never returns an invalid range', () => {
     const b = boundsTable[0] as AngleBounds
     const r = { from: -60, to: -50 }
     expect(moveHandle(r, 'from', 0, b, false)).toBe(r)
-  })
-
-  it('keeps presets on the grid when the step does not divide the range', () => {
-    const b = boundsTable[1] as AngleBounds
-    expect(presetSpans(b)).toEqual([30, 60, 90])
-    const next = applyPreset({ from: 0, to: 30 }, 90, b)
-    expect(next).toEqual({ from: -40, to: 50 })
-    expect(applyPreset({ from: 0, to: 30 }, 120, b)).toEqual({ from: 0, to: 30 })
   })
 })

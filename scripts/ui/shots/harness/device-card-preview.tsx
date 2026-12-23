@@ -401,17 +401,29 @@ function WaveAScene({ type }: { readonly type: string }): ReactElement | null {
       )
     case 'fan': {
       // `?only=<fixture id>` draws one fan, so a shot is not cut at the viewport.
-      const fanOnly = new URLSearchParams(window.location.search).get('only')
+      const fanQuery = new URLSearchParams(window.location.search)
+      const fanOnly = fanQuery.get('only')
+      // `?orientation=horizontal` draws every fan as the large card of the device page.
+      const fanOrientation = fanQuery.get('orientation') === 'horizontal' ? 'horizontal' : null
       return (
         <>
           {fanFixtures()
             .filter((f) => fanOnly === null || f.id === fanOnly)
             .map((f) => (
-              <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
+              <Cell
+                key={f.id}
+                id={f.id}
+                caption={f.caption}
+                wide={(fanOrientation ?? f.orientation) === 'horizontal'}
+              >
                 {f.id === 'fan-tower' ? (
-                  <FanWithReadings model={f.model} orientation={f.orientation} />
+                  <FanWithReadings model={f.model} orientation={fanOrientation ?? f.orientation} />
                 ) : (
-                  <FanCard model={f.model} actions={FAN_ACTIONS} orientation={f.orientation} />
+                  <FanCard
+                    model={f.model}
+                    actions={FAN_ACTIONS}
+                    orientation={fanOrientation ?? f.orientation}
+                  />
                 )}
               </Cell>
             ))}

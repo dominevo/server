@@ -6,12 +6,12 @@
 import {
   DeviceFeature,
   type FanControlStatus,
-  type FanOscillationAxis,
+  type HeroOscillationAxis,
   type FanPreset,
   type FanPresetApplyResult,
 } from '@dominevo/types'
 import type { MenuOption } from '../parts/MenuButton'
-import type { FanAxisModel, FanCardModel } from '../scenes/fan/model'
+import type { FanCardModel } from '../scenes/fan/model'
 
 /** A menu id says which list it came from: the device's own, or a saved one. */
 const DEVICE_PRESET = 'device:'
@@ -28,26 +28,21 @@ export function fanPresetChoice(id: string): FanPresetChoice | null {
   return null
 }
 
-const AXIS_DEFAULT_MIN = -90
-const AXIS_DEFAULT_MAX = 90
-const AXIS_DEFAULT_STEP = 5
+/** The axes of the hub's hero model, by name; `null` when the hub lists none (offline, gated, or a fan without axes). */
+export function fanAxesOf(
+  oscillation: readonly HeroOscillationAxis[] | undefined,
+): FanCardModel['axes'] {
+  const horizontal = oscillation?.find((a) => a.axis === 'horizontal') ?? null
+  const vertical = oscillation?.find((a) => a.axis === 'vertical') ?? null
+  return horizontal === null && vertical === null ? null : { horizontal, vertical }
+}
 
-/** An axis the fan reports; null when it reports nothing on it. */
-export function fanAxisOf(axis: FanOscillationAxis | null | undefined): FanAxisModel | null {
-  if (axis === null || axis === undefined) return null
-  if (axis.oscillating === null && axis.angle === null && axis.sweepFrom === null) return null
-  const min = axis.min ?? AXIS_DEFAULT_MIN
-  const max = axis.max ?? AXIS_DEFAULT_MAX
-  return {
-    oscillating: axis.oscillating === true,
-    sweepFrom: axis.sweepFrom ?? min,
-    sweepTo: axis.sweepTo ?? max,
-    angle: axis.angle ?? 0,
-    min,
-    max,
-    step: axis.step ?? AXIS_DEFAULT_STEP,
-    minSpan: axis.minSpan,
-  }
+/** True when the fan reports an axis: its oscillation then comes from the hub's model, not from the single switch. */
+function reportsAxes(fan: FanControlStatus): boolean {
+  const axes = fan.oscillationAxes
+  return [axes?.horizontal, axes?.vertical].some(
+    (a) => a != null && (a.oscillating !== null || a.angle !== null || a.sweepFrom !== null),
+  )
 }
 
 export interface FanSliceInput {
@@ -66,6 +61,11 @@ export interface FanSliceInput {
    * present, value unknown — rather than missing.
    */
   readonly features?: readonly string[]
+  /**
+   * The oscillation axes of the hub's hero model (`HeroModel.oscillation`): chips, steps and
+   * limits are the hub's, the card only draws them. Undefined = not answered, or none.
+   */
+  readonly oscillation?: readonly HeroOscillationAxis[]
 }
 
 export type FanSliceModel = Pick<
@@ -79,21 +79,22 @@ export function fanSliceModel({
   saved,
   commands,
   features = [],
+  oscillation,
 }: FanSliceInput): FanSliceModel {
   if (fan === null || fan === undefined) return pendingFanModel(saved, commands, features)
   const devicePresets: readonly MenuOption[] = commands.preset
     ? fan.availablePresets.map((p) => ({ id: `${DEVICE_PRESET}${p}`, label: p, glyph: 'fanOnly' }))
     : []
-  const horizontal = commands.axis ? fanAxisOf(fan.oscillationAxes?.horizontal) : null
-  const vertical = commands.axis ? fanAxisOf(fan.oscillationAxes?.vertical) : null
-  const axes = horizontal === null && vertical === null ? null : { horizontal, vertical }
+  const axes = commands.axis ? fanAxesOf(oscillation) : null
+  // A fan with axes waits for the hub's model instead of flashing its single switch first.
+  const waitsForAxes = commands.axis && axes === null && reportsAxes(fan)
   return {
     speed: commands.speed ? fan.speed : null,
     speedStep: fan.percentageStep ?? 1,
     presets: [...devicePresets, ...savedOptions(saved)],
     preset: fan.preset === '' ? null : `${DEVICE_PRESET}${fan.preset}`,
     direction: commands.direction ? fan.direction : null,
-    oscillating: commands.oscillating && axes === null ? fan.oscillating : null,
+    oscillating: commands.oscillating && axes === null && !waitsForAxes ? fan.oscillating : null,
     axes,
     pending: false,
   }

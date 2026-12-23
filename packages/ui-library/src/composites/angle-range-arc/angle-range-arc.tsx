@@ -14,10 +14,8 @@ import {
   type AngleHandle,
   type AngleRange,
   angleToValue,
-  applyPreset,
   isSymmetric,
   moveHandle,
-  presetSpans,
   snapAngle,
   valueToAngle,
 } from './angle-range'
@@ -30,7 +28,7 @@ export interface AngleRangeArcProps extends AngleBounds {
   /** `horizontal`: the arc opens downward from a pivot at the top. `vertical`: it opens to the right from a pivot at the left, positive angles up. */
   readonly orientation?: AngleArcOrientation
   readonly disabled?: boolean
-  /** The range to send, once per gesture: on release, after a keyboard pause, on a preset. */
+  /** The range to send, once per gesture: on release, after a keyboard pause. */
   readonly onCommit: (range: AngleRange) => void
   /** Name of the arc for assistive technology ("Horizontal oscillation"). */
   readonly ariaLabel: string
@@ -87,7 +85,7 @@ const fmt = (p: Point): string => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`
 
 /**
  * An angle range on an arc: two draggable handles, the span in the middle,
- * symmetric / asymmetric editing and quick spans. Generic: the bounds, the
+ * symmetric / asymmetric editing. Generic: the bounds, the
  * step and the narrowest span come from the caller (a device's reported
  * limits), never from here. Pointer and keyboard; one commit per gesture.
  */
@@ -227,7 +225,6 @@ export function AngleRangeArc({
   const lo = geo.at(valueToAngle(min, bounds), RADIUS)
   const hi = geo.at(valueToAngle(max, bounds), RADIUS)
   const arcTo = (b: Point): string => `A ${String(RADIUS)} ${String(RADIUS)} 0 0 0 ${fmt(b)}`
-  const spans = presetSpans(bounds)
   const word = (id: AngleHandle): string =>
     id === 'from' ? t('uiLibrary.angleArc.from', 'From') : t('uiLibrary.angleArc.to', 'To')
 
@@ -356,31 +353,6 @@ export function AngleRangeArc({
             span: minSpan,
           })}
         </p>
-      ) : null}
-      {spans.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-foreground-muted">
-            {t('uiLibrary.angleArc.quick', 'Quick setup')}
-          </span>
-          <div className="flex flex-wrap gap-1">
-            {spans.map((s) => (
-              <Button
-                key={s}
-                size="xs"
-                variant={span === s ? 'primary' : 'outline'}
-                disabled={disabled}
-                data-testid={testId === undefined ? undefined : `${testId}-preset-${String(s)}`}
-                onClick={() => {
-                  const next = applyPreset(draft, s, bounds)
-                  apply(next)
-                  commit(next)
-                }}
-              >
-                {s}°
-              </Button>
-            ))}
-          </div>
-        </div>
       ) : null}
     </div>
   )
