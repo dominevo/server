@@ -19,6 +19,8 @@ const NO_WRITES = {
   insertEvent: async () => ({ id: 'unused' }),
   patchEvent: async () => ({ id: 'unused' }),
   deleteEvent: async () => undefined,
+  getEvent: async () => ({ id: 'unused' }),
+  moveEvent: async () => ({ id: 'unused' }),
 }
 
 describe('mapGoogleEvent', () => {
@@ -294,6 +296,8 @@ describe('createGoogleCalendarSource: event writes (planning#1393)', () => {
       deleteEvent: async (input) => {
         calls.push({ op: 'delete', input })
       },
+      getEvent: async () => ({ id: 'unused' }),
+      moveEvent: async () => ({ id: 'unused' }),
       ...opts.api,
     }
     const provider = createGoogleCalendarSource({

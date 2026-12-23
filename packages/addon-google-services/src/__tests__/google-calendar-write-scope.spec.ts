@@ -64,6 +64,8 @@ describe('buildGoogleCalendarAccounts: stored scopes reach listCalendars', () =>
       insertEvent: async () => ({ id: 'x' }),
       patchEvent: async () => ({ id: 'x' }),
       deleteEvent: async () => undefined,
+      getEvent: async () => ({ id: 'unused' }),
+      moveEvent: async () => ({ id: 'unused' }),
     }
     const provider = createGoogleCalendarSource({
       logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,

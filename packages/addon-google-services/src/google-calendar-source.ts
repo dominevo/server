@@ -6,8 +6,14 @@ import type {
   CalendarDeleteEventInput,
   CalendarEvent,
   CalendarEventDraft,
+  CalendarGetEventInput,
+  CalendarGetEventResult,
   CalendarInfo,
   CalendarListEventsInput,
+  CalendarMoveLoss,
+  CalendarSourceMoveInput,
+  CalendarSourceMoveRefusalReason,
+  CalendarSourceMoveResult,
   CalendarUpdateEventInput,
   CalendarWriteOp,
   CalendarWriteResult,
@@ -41,6 +47,20 @@ export interface GoogleCalendarApi {
     readonly calendarId: string
     readonly eventId: string
   }) => Promise<void>
+  /** `events.get`. */
+  readonly getEvent: (input: {
+    readonly calendarId: string
+    readonly eventId: string
+  }) => Promise<GoogleEventEntry>
+  /**
+   * `events.move`: changes the event's calendar AND its organizer to the destination, guests are
+   * not told (`sendUpdates=none`). Only an event of type `default` moves.
+   */
+  readonly moveEvent: (input: {
+    readonly calendarId: string
+    readonly eventId: string
+    readonly destinationCalendarId: string
+  }) => Promise<GoogleEventEntry>
 }
 
 /** The Calendar API's own failure, with the HTTP status a caller maps to a typed refusal. */
@@ -88,6 +108,22 @@ const GoogleEventEntrySchema = z.object({
   location: z.string().optional(),
   start: GoogleEventInstantSchema.optional(),
   end: GoogleEventInstantSchema.optional(),
+  /** On an instance of a recurring event: the id of the recurring event it belongs to. */
+  recurringEventId: z.string().optional(),
+  /** On the recurring event itself (never on an instance). */
+  recurrence: z.array(z.string()).optional(),
+  /** `default` for a regular event; birthday, focusTime, fromGmail, outOfOffice, workingLocation otherwise. */
+  eventType: z.string().optional(),
+  attendees: z.array(z.object({ self: z.boolean().optional() })).optional(),
+  reminders: z
+    .object({
+      useDefault: z.boolean().optional(),
+      overrides: z.array(z.unknown()).optional(),
+    })
+    .optional(),
+  attachments: z.array(z.unknown()).optional(),
+  conferenceData: z.unknown().optional(),
+  hangoutLink: z.string().optional(),
 })
 export type GoogleEventEntry = z.infer<typeof GoogleEventEntrySchema>
 
@@ -210,7 +246,29 @@ export function mapGoogleEvent(calendarId: string, ev: GoogleEventEntry): Calend
     allDay,
     ...(ev.description !== undefined ? { description: ev.description } : {}),
     ...(ev.location !== undefined ? { location: ev.location } : {}),
+    ...seriesOf(ev),
   }
+}
+
+/** The series an event belongs to: an instance names it, the recurring event itself is it. */
+function seriesOf(ev: GoogleEventEntry): { readonly seriesId?: string } {
+  if (ev.recurringEventId !== undefined) return { seriesId: ev.recurringEventId }
+  return ev.recurrence !== undefined && ev.recurrence.length > 0 ? { seriesId: ev.id } : {}
+}
+
+/**
+ * The extras a plain copy into another calendar would lose, from what this event REALLY has:
+ * guests other than the calendar's own entry, reminders of its own, attachments, a video link.
+ */
+export function googleEventCarries(ev: GoogleEventEntry): readonly CalendarMoveLoss[] {
+  const out: CalendarMoveLoss[] = []
+  if ((ev.attendees ?? []).some((a) => a.self !== true)) out.push('guests')
+  if (ev.reminders?.useDefault === false && (ev.reminders.overrides ?? []).length > 0) {
+    out.push('reminders')
+  }
+  if ((ev.attachments ?? []).length > 0) out.push('attachments')
+  if (ev.conferenceData !== undefined || ev.hangoutLink !== undefined) out.push('video-link')
+  return out
 }
 
 export function createGoogleCalendarApi(
@@ -275,6 +333,19 @@ export function createGoogleCalendarApi(
     deleteEvent: async ({ calendarId, eventId }) => {
       await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, { method: 'DELETE' })
     },
+    getEvent: async ({ calendarId, eventId }) =>
+      GoogleEventEntrySchema.parse(
+        await authedGet(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`),
+      ),
+    moveEvent: async ({ calendarId, eventId, destinationCalendarId }) => {
+      const u = new URL(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}/move`)
+      u.searchParams.set('destination', destinationCalendarId)
+      // Moving changes the organizer: tell nobody, the person moved it for themselves.
+      u.searchParams.set('sendUpdates', 'none')
+      return GoogleEventEntrySchema.parse(
+        await (await authed(u.toString(), { method: 'POST' })).json(),
+      )
+    },
   }
 }
 
@@ -308,7 +379,7 @@ export function createGoogleCalendarSource(
     stamped: string,
   ):
     | { readonly account: GoogleCalendarAccountView; readonly googleCalendarId: string }
-    | CalendarWriteResult {
+    | Extract<CalendarWriteResult, { ok: false }> {
     const parsed = parseStampedCalendarId(stamped)
     const account =
       parsed === null ? undefined : deps.accounts().find((a) => a.brokerId === parsed.brokerId)
@@ -329,9 +400,41 @@ export function createGoogleCalendarSource(
   }
 
   /**
-   * Run one Calendar API write. Google's refusals answer typed: 401 / 403 `read-only` (the grant
-   * or the role does not allow it), 400 `invalid`, 404 / 410 `not-found`; any other failure
-   * propagates.
+   * Google's DEFINITE answers as a typed refusal: 401 / 403 `read-only` (the grant or the role
+   * does not allow it), a 403 that names the organizer `not-organizer`, 400 `invalid`, 404 / 410
+   * `not-found`, any other 4xx `source-failed`. A 5xx or a transport failure is NOT definite: it
+   * returns null and the caller lets it propagate.
+   */
+  function typedRefusal(
+    err: unknown,
+  ): { readonly reason: CalendarSourceMoveRefusalReason; readonly detail: string } | null {
+    if (!(err instanceof GoogleApiError)) return null
+    if (err.status === 404 || err.status === 410)
+      return { reason: 'not-found', detail: err.message }
+    if (err.status === 403 && /organizer/i.test(err.message)) {
+      return { reason: 'not-organizer', detail: err.message }
+    }
+    if (err.status === 401 || err.status === 403) {
+      return { reason: 'read-only', detail: `${err.message}. ${RECONNECT_HINT}` }
+    }
+    if (err.status === 400) return { reason: 'invalid', detail: err.message }
+    if (err.status >= 400 && err.status < 500)
+      return { reason: 'source-failed', detail: err.message }
+    return null
+  }
+
+  /** `not-organizer` is a move refusal only: a plain write answers it as `read-only`. */
+  function writeRefusal(err: unknown): CalendarWriteResult | null {
+    const refusal = typedRefusal(err)
+    if (refusal === null) return null
+    return refusal.reason === 'not-organizer'
+      ? { ok: false, reason: 'read-only', detail: refusal.detail }
+      : { ok: false, reason: refusal.reason, detail: refusal.detail }
+  }
+
+  /**
+   * Run one Calendar API write. Google's definite refusals answer typed ({@link typedRefusal});
+   * any other failure propagates.
    */
   async function write(
     calendarId: string,
@@ -350,15 +453,8 @@ export function createGoogleCalendarSource(
         stamped: calendarId,
       })
     } catch (err) {
-      if (err instanceof GoogleApiError) {
-        if (err.status === 404 || err.status === 410) {
-          return { ok: false, reason: 'not-found', detail: err.message }
-        }
-        if (err.status === 401 || err.status === 403) {
-          return { ok: false, reason: 'read-only', detail: `${err.message}. ${RECONNECT_HINT}` }
-        }
-        if (err.status === 400) return { ok: false, reason: 'invalid', detail: err.message }
-      }
+      const refusal = writeRefusal(err)
+      if (refusal !== null) return refusal
       throw err
     }
   }
@@ -395,6 +491,85 @@ export function createGoogleCalendarSource(
         await api.deleteEvent({ calendarId: googleCalendarId, eventId: input.eventId })
         return { ok: true }
       }),
+    getEvent: async (input: CalendarGetEventInput): Promise<CalendarGetEventResult> => {
+      const found = owner(input.calendarId)
+      if ('ok' in found) return found
+      try {
+        const entry = await found.account.api.getEvent({
+          calendarId: found.googleCalendarId,
+          eventId: input.eventId,
+        })
+        // Only a regular event is moved or copied: the others (birthday, focus time, out of
+        // office, working location, from Gmail) lose what makes them what they are in a copy and
+        // the API moves none of them.
+        if (entry.eventType !== undefined && entry.eventType !== 'default') {
+          return {
+            ok: false,
+            reason: 'invalid',
+            detail: `a '${entry.eventType}' event cannot be moved to another calendar`,
+          }
+        }
+        const event = mapGoogleEvent(input.calendarId, entry)
+        if (event === null) {
+          return { ok: false, reason: 'invalid', detail: 'the event has no readable times' }
+        }
+        return { ok: true, event, carries: [...googleEventCarries(entry)] }
+      } catch (err) {
+        const refusal = writeRefusal(err)
+        if (refusal !== null && !refusal.ok) {
+          return { ok: false, reason: refusal.reason, detail: refusal.detail }
+        }
+        throw err
+      }
+    },
+    moveEvent: async (input: CalendarSourceMoveInput): Promise<CalendarSourceMoveResult> => {
+      const found = owner(input.calendarId)
+      if ('ok' in found) return found
+      const target = parseStampedCalendarId(input.targetCalendarId)
+      if (
+        target === null ||
+        target.brokerId !== parseStampedCalendarId(input.calendarId)?.brokerId
+      ) {
+        return {
+          ok: false,
+          reason: 'unsupported',
+          detail: 'the two calendars belong to different Google accounts',
+        }
+      }
+      if (!deps.selectedCalendarIds(target.brokerId).has(input.targetCalendarId)) {
+        return { ok: false, reason: 'unsupported', detail: 'the target calendar is not imported' }
+      }
+      // Both calendars must accept the change: nothing is sent when a role forbids it.
+      let roles: ReadonlyMap<string, string | undefined>
+      try {
+        const listed = await found.account.api.listCalendars()
+        roles = new Map(listed.map((c) => [c.id, c.accessRole]))
+      } catch (err) {
+        return {
+          ok: false,
+          reason: 'source-failed',
+          detail: `the calendars could not be checked: ${err instanceof Error ? err.message : String(err)}`,
+        }
+      }
+      for (const id of [found.googleCalendarId, target.googleCalendarId]) {
+        if (!WRITE_ROLES.has(roles.get(id) ?? '')) {
+          return { ok: false, reason: 'unsupported', detail: 'a calendar of the move is read-only' }
+        }
+      }
+      try {
+        const entry = await found.account.api.moveEvent({
+          calendarId: found.googleCalendarId,
+          eventId: input.eventId,
+          destinationCalendarId: target.googleCalendarId,
+        })
+        const event = mapGoogleEvent(input.targetCalendarId, entry)
+        return event === null ? { ok: true } : { ok: true, event }
+      } catch (err) {
+        const refusal = typedRefusal(err)
+        if (refusal !== null) return { ok: false, ...refusal }
+        throw err
+      }
+    },
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       const out: CalendarInfo[] = []
       const safeName = (known: string | undefined): string =>

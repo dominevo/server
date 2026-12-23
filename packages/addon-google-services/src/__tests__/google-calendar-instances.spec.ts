@@ -118,6 +118,8 @@ describe('Google calendars as integration instances', () => {
             insertEvent: async () => ({ id: 'unused' }),
             patchEvent: async () => ({ id: 'unused' }),
             deleteEvent: async () => undefined,
+            getEvent: async () => ({ id: 'unused' }),
+            moveEvent: async () => ({ id: 'unused' }),
             listCalendars: async () => [{ id: 'work@g', summary: 'Work' }],
             listEvents: async ({ calendarId }) => {
               listed.push(calendarId)
