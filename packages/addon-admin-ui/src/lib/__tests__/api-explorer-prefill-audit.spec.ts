@@ -81,6 +81,10 @@ const REFINED: ReadonlySet<string> = new Set([
   // At least one device to link or to unlink (a refine); the seed names none.
   'device-manager.previewLinkDevices',
   'device-manager.linkDevices',
+  // Exactly one of ids / groupId / all is named (a refine); the seed names none.
+  'notification-own-history.markOwnRead',
+  // Exactly one of id / ref names the entry (a refine); the seed names neither.
+  'notification-own-history.getOwnEntry',
 ])
 
 interface AuditResult {
