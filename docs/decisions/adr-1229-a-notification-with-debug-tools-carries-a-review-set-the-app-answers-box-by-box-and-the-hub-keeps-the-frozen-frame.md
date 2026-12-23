@@ -28,8 +28,8 @@ button has no way to name a box.
 
 A target override may carry `debugTools: true`. A notification to an APP target of such a rule freezes
 a REVIEW SET: the clean frame (no boxes drawn), the boxes as 0..1 fractions with local ids (`b1` is
-the subject), and the zones. One set per `recordId | deviceId | subjectTrackId`, written blob first and
-then row, 24 h TTL, at most 500. The notification names it with `review: "review/<dlv>"`, the delivery
+the subject), and the zones. One set per `recordId | deviceId | subjectTrackId`, written row first (not ready), then the
+frame, then the row marked ready (a crash leaves a row, which the sweep deletes with its frame), 24 h TTL, at most 500. The notification names it with `review: "review/<dlv>"`, the delivery
 reference the hub already minted; the set id is never on the wire.
 
 The app reads `GET review/<dlv>` (and `/frame`) and answers with `POST review/<dlv>`, on the plane every

@@ -5796,8 +5796,8 @@ A target override with `debugTools: true` (admin-ui: the "Debug tools" switch on
 target) makes an app notification carry `review: "review/<dlv>"`. The dispatcher freezes a review set
 AFTER the confirm gate (a suppressed row writes nothing) and before the send: the clean frame, the
 boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised) and the zones.
-One set per `recordId | deviceId | subjectTrackId`; the blob is written first, then the row; 24 h TTL,
-cap 500, hourly sweep, removed with the device. A flagged row that is not one still gets the one-still
+One set per `recordId | deviceId | subjectTrackId`; the row is written first (not ready), then the frame, then the row is marked ready, so a crash leaves a row
+the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A flagged row that is not one still gets the one-still
 rule, and a group member's mosaic uses the primary subject's frame.
 
 The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GET review/<dlv>/frame`

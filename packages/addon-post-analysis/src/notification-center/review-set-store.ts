@@ -1,7 +1,8 @@
 /**
  * The durable half of the review sets (planning#1499): one row per set in the `review-sets` records
- * kind and one frame JPEG per set in the media storage, the blob written BEFORE its row so a row
- * never names bytes that are not there.
+ * kind and one frame JPEG per set in the media storage. The ROW is written first, not ready, then the
+ * frame, then the row again as ready: a crash at any moment leaves a row, so the sweep and the
+ * device-removal hook (both delete by row) also remove the frame; a reader sees only a ready set.
  *
  * @durable class=ledger owner=notification-center
  *   write="the first app notification with the correction tools for a (record, camera, subject); an answered box rewrites its row"
@@ -63,44 +64,46 @@ export class NcReviewSetStore {
   }
 
   /**
-   * Create the set unless it exists. The first caller writes the frame and the row; every later
+   * Create the set unless it exists. The first caller writes the row (not ready), the frame, then
+   * marks the row ready; a retry over a not-ready row finishes it; every later
    * one (another recipient, a group member, a retry) only extends the expiry and gets the same row.
    * Throws when the write failed: the caller sends without a review reference and says why.
    */
   ensure(built: ReviewSetRow, bytes: Buffer): Promise<EnsuredReviewSet> {
     return this.withSet(built.id, async () => {
       const existing = await this.read(built.id)
-      if (existing !== null) {
+      if (existing !== null && existing.ready) {
         const expiresAt = Math.max(existing.expiresAt, this.now() + REVIEW_SET_TTL_MS)
         if (expiresAt === existing.expiresAt) return { row: existing, created: false }
         const row = { ...existing, expiresAt }
         await this.write(row)
         return { row, created: false }
       }
-      await this.blobs.write(built.deviceId, built.id, bytes)
+      // Not there, or left not-ready by a crash or a failed attempt: (re)write the row first, so
+      // whatever happens next a row exists to delete the frame by.
+      if (existing === null) {
+        await this.write({ ...built, ready: false })
+        await this.trimToCap(built.id)
+      }
+      const ready: ReviewSetRow = { ...built, ready: true }
       try {
-        await this.write(built)
+        await this.blobs.write(built.deviceId, built.id, bytes)
+        await this.write(ready)
       } catch (err) {
-        await this.blobs.delete(built.deviceId, built.id).catch((cleanup: unknown) => {
-          this.logger.warn('review set frame not removed after a failed row write', {
-            tags: { deviceId: built.deviceId },
-            meta: { setId: built.id, error: String(cleanup) },
-          })
-        })
+        await this.dropLocked(built.id, built.deviceId)
         throw err
       }
-      await this.trimToCap(built.id)
-      return { row: built, created: true }
+      return { row: ready, created: true }
     })
   }
 
   /**
    * The set, or `null` when there is none or its life is over (the sweep is hourly, so a row can
-   * outlive `expiresAt`; a reader never sees it). A failed read THROWS: unreadable is not absent.
+   * outlive `expiresAt`; a reader never sees it) or it is not ready yet (its frame is still being written). A failed read THROWS: unreadable is not absent.
    */
   async get(setId: string): Promise<ReviewSetRow | null> {
     const row = await this.read(setId)
-    return row === null || row.expiresAt <= this.now() ? null : row
+    return row === null || !row.ready || row.expiresAt <= this.now() ? null : row
   }
 
   /** The frame of a set. */
@@ -164,26 +167,35 @@ export class NcReviewSetStore {
       { where: { expiresAt: { gte: RANGE_FLOOR } } },
       total,
     )
-    const oldest = rows.filter((r) => r.id !== keepId).slice(0, total - REVIEW_SET_MAX)
+    // A not-ready row is a set being written (or a crash's leftover the sweep takes): it counts
+    // above but is never the one dropped.
+    const oldest = rows
+      .filter(
+        (r) => r.id !== keepId && ReviewSetRowSchema.safeParse(r.data['row']).data?.ready !== false,
+      )
+      .slice(0, total - REVIEW_SET_MAX)
     for (const row of oldest) await this.drop(row.id, row.deviceId)
     this.logger.warn('review sets over the cap: the oldest were dropped', {
       meta: { dropped: oldest.length, cap: REVIEW_SET_MAX },
     })
   }
 
-  private async drop(setId: string, deviceId: number | null): Promise<boolean> {
-    return this.withSet(setId, async () => {
-      try {
-        if (deviceId !== null) await this.blobs.delete(deviceId, setId)
-        return await this.rows.delete(setId)
-      } catch (err) {
-        this.logger.warn('review set not removed', {
-          ...(deviceId !== null ? { tags: { deviceId } } : {}),
-          meta: { setId, error: String(err) },
-        })
-        return false
-      }
-    })
+  private drop(setId: string, deviceId: number | null): Promise<boolean> {
+    return this.withSet(setId, () => this.dropLocked(setId, deviceId))
+  }
+
+  /** The frame (a missing file is not an error) and then the row. Call under {@link withSet}. */
+  private async dropLocked(setId: string, deviceId: number | null): Promise<boolean> {
+    try {
+      if (deviceId !== null) await this.blobs.delete(deviceId, setId)
+      return await this.rows.delete(setId)
+    } catch (err) {
+      this.logger.warn('review set not removed', {
+        ...(deviceId !== null ? { tags: { deviceId } } : {}),
+        meta: { setId, error: String(err) },
+      })
+      return false
+    }
   }
 
   private async read(setId: string): Promise<ReviewSetRow | null> {

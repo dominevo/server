@@ -1,6 +1,8 @@
 /** planning#1499: the store keeps one frame per set, extends it on later registrations, and drops it with the camera. */
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { InMemoryRecords } from '@dominevo/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { InMemoryRecords, RecordKindHandle } from '@dominevo/types'
+import type { DurableLedgerBody } from '../../durable/durable-record-body.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { removeNcDeviceRows } from '../device-removal.js'
 import {
@@ -118,6 +120,157 @@ describe('NcReviewSetStore.ensure', () => {
     }
     expect(ncTable(world, 'review-sets').size).toBe(REVIEW_SET_MAX)
     expect(blobs.size).toBe(REVIEW_SET_MAX)
+  }, 60_000)
+})
+
+function reviewKind(): RecordKindHandle<DurableLedgerBody> {
+  return world.records.kind(ncDurableRecordKinds['review-sets'])
+}
+
+/** A store whose frame write is held open (or fails), to look at the row mid-write. */
+function storeWithBlobWrite(write: ReviewSetBlobs['write']): NcReviewSetStore {
+  return new NcReviewSetStore({
+    records: world.records,
+    logger: makeSilentLogger(),
+    blobs: { ...fakeBlobs, write },
+    now: () => clock,
+  })
+}
+
+describe('NcReviewSetStore.ensure writes the row first (planning#1499)', () => {
+  it('while the frame is being written the row exists but no reader sees the set', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const store = storeWithBlobWrite(async (deviceId, id, bytes) => {
+      await gate
+      await fakeBlobs.write(deviceId, id, bytes)
+    })
+    const built = buildReviewSet(input()).row
+    const pending = store.ensure(built, Buffer.from('jpeg'))
+    await vi.waitFor(() => expect(ncTable(world, 'review-sets').size).toBe(1))
+    expect(await store.get(built.id)).toBeNull()
+    release()
+    const done = await pending
+    expect(done.created).toBe(true)
+    expect((await store.get(built.id))?.id).toBe(built.id)
+  })
+
+  it('a crash after the row, before the frame: the sweep removes the row though no file exists', async () => {
+    const crashing = storeWithBlobWrite(async () => {
+      throw new Error('process died')
+    })
+    const built = buildReviewSet(input()).row
+    await expect(crashing.ensure(built, Buffer.from('jpeg'))).rejects.toThrow('process died')
+    // The failed write cleans up after itself; a CRASH leaves the row, so put it back as the
+    // process would have left it.
+    await reviewKind().put({
+      id: built.id,
+      deviceId: built.deviceId,
+      data: {
+        expiresAt: built.expiresAt,
+        createdAt: built.createdAt,
+        row: { ...built, ready: false },
+      },
+    })
+    expect(blobs.size).toBe(0)
+    clock += REVIEW_SET_TTL_MS + 1
+    expect(await makeStore().prune()).toBe(1)
+    expect(ncTable(world, 'review-sets').size).toBe(0)
+  })
+
+  it('a crash after the frame, before ready: the sweep and the device removal delete file and row', async () => {
+    const store = storeWithBlobWrite(async (deviceId, id, bytes) => {
+      await fakeBlobs.write(deviceId, id, bytes)
+      throw new Error('process died')
+    })
+    const built = buildReviewSet(input()).row
+    await expect(store.ensure(built, Buffer.from('jpeg'))).rejects.toThrow('process died')
+    const left = async (): Promise<void> => {
+      await reviewKind().put({
+        id: built.id,
+        deviceId: built.deviceId,
+        data: {
+          expiresAt: built.expiresAt,
+          createdAt: built.createdAt,
+          row: { ...built, ready: false },
+        },
+      })
+      blobs.set(`${built.deviceId}/${built.id}`, Buffer.from('jpeg'))
+    }
+    await left()
+    clock += REVIEW_SET_TTL_MS + 1
+    expect(await makeStore().prune()).toBe(1)
+    expect(blobs.size).toBe(0)
+    expect(ncTable(world, 'review-sets').size).toBe(0)
+    await left()
+    expect(await makeStore().removeForDevice(built.deviceId)).toBe(1)
+    expect(blobs.size).toBe(0)
+    expect(ncTable(world, 'review-sets').size).toBe(0)
+  })
+
+  it('a retry over a not-ready row completes it, and concurrent retries still make one set', async () => {
+    const built = buildReviewSet(input()).row
+    await reviewKind().put({
+      id: built.id,
+      deviceId: built.deviceId,
+      data: {
+        expiresAt: built.expiresAt,
+        createdAt: built.createdAt,
+        row: { ...built, ready: false },
+      },
+    })
+    const store = makeStore()
+    expect(await store.get(built.id)).toBeNull()
+    await Promise.all([
+      store.ensure(built, Buffer.from('jpeg')),
+      store.ensure(built, Buffer.from('jpeg')),
+    ])
+    expect(writes).toBe(1)
+    expect(ncTable(world, 'review-sets').size).toBe(1)
+    const row = await store.get(built.id)
+    expect(row?.ready).toBe(true)
+    expect((await store.readFrame(built)).toString()).toBe('jpeg')
+  })
+
+  it('a failed frame write deletes the row and the error reaches the caller', async () => {
+    const store = storeWithBlobWrite(async () => {
+      throw new Error('disk full')
+    })
+    const built = buildReviewSet(input()).row
+    await expect(store.ensure(built, Buffer.from('jpeg'))).rejects.toThrow('disk full')
+    expect(ncTable(world, 'review-sets').size).toBe(0)
+    expect(await store.get(built.id)).toBeNull()
+  })
+
+  it('the cap counts a not-ready row and never evicts one being written', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slow = storeWithBlobWrite(async (deviceId, id, bytes) => {
+      await gate
+      await fakeBlobs.write(deviceId, id, bytes)
+    })
+    clock += 1
+    const writing = buildReviewSet(input({ recordId: 'rec-writing', now: clock })).row
+    const pending = slow.ensure(writing, Buffer.from('j'))
+    await vi.waitFor(() => expect(ncTable(world, 'review-sets').has(writing.id)).toBe(true))
+    // The oldest row is the one being written; REVIEW_SET_MAX newer sets push the total over the cap.
+    const store = makeStore()
+    for (let i = 0; i < REVIEW_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensure(
+        buildReviewSet(input({ recordId: `rec-${i}`, now: clock })).row,
+        Buffer.from('j'),
+      )
+    }
+    expect(ncTable(world, 'review-sets').has(writing.id)).toBe(true)
+    expect(ncTable(world, 'review-sets').size).toBe(REVIEW_SET_MAX)
+    release()
+    await pending
+    expect((await slow.get(writing.id))?.ready).toBe(true)
   }, 60_000)
 })
 

@@ -68,6 +68,8 @@ export const ReviewSetRowSchema = z.object({
   subjectBoxId: z.string().nullable(),
   createdAt: z.number(),
   expiresAt: z.number(),
+  /** False from the first write until the frame is stored: a reader treats a not-ready set as absent. */
+  ready: z.boolean(),
 })
 export type ReviewSetRow = z.infer<typeof ReviewSetRowSchema>
 
@@ -162,6 +164,7 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
       subjectBoxId: subject === undefined ? null : 'b1',
       createdAt: input.now,
       expiresAt: input.now + REVIEW_SET_TTL_MS,
+      ready: false,
     },
   }
 }
