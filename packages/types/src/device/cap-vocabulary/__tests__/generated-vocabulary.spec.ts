@@ -120,6 +120,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-groups',
   // planning#1344: a person reads their own delivered notifications.
   'notification-own-history',
+  // planning#1504 (D1230): the door addons send notifications through.
+  'notification-send',
   // planning#1364: a phone's calendar widget reads the hub calendars.
   'calendars-read',
   // planning#1393: create, edit and delete calendar events (feature calendars.edit).

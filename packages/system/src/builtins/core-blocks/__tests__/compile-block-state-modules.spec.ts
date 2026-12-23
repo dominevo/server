@@ -115,6 +115,7 @@ describe('block shared state modules', () => {
     'time/clock-range.ts': 'host zone cache',
     'time/time-spec.ts': 'Intl formatter cache',
     'time/time-window-flip.ts': 'jump cache, pure',
+    'notification/open-target.ts': 'lookup table filled at load from constants',
   }
   const SINGLETON =
     /^(?:export )?let \w+|^(?:export )?const \w+(?:: [^=]+)? = new (?:Map|WeakMap|WeakSet|AsyncLocalStorage)(?:<[^()]*>)?\(|^(?:export )?const \w+(?:: [^=]+)? = new Set(?:<[^()]*>)?\(\)/m
