@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1921 methods.**
+**256 capabilities · 1924 methods.**
 
 ## Method index
 
@@ -180,6 +180,8 @@
 | `calendarSource.createEvent` | mutation | admin | calendar-source |
 | `calendarSource.updateEvent` | mutation | admin | calendar-source |
 | `calendarSource.deleteEvent` | mutation | admin | calendar-source |
+| `calendarSource.getEvent` | query | admin | calendar-source |
+| `calendarSource.moveEvent` | mutation | admin | calendar-source |
 | `calendars.listCalendars` | query | admin | calendars |
 | `calendars.listEvents` | query | admin | calendars |
 | `calendars.importCalendarEvents` | mutation | admin | calendars |
@@ -188,6 +190,7 @@
 | `calendarsEdit.createEvent` | mutation | protected | calendars-edit |
 | `calendarsEdit.updateEvent` | mutation | protected | calendars-edit |
 | `calendarsEdit.deleteEvent` | mutation | protected | calendars-edit |
+| `calendarsEdit.moveEvent` | mutation | protected | calendars-edit |
 | `calendarsRead.listCalendars` | query | protected | calendars-read |
 | `calendarsRead.listEvents` | query | protected | calendars-read |
 | `cameraControls.list` | query | protected | camera-controls |
@@ -2466,7 +2469,7 @@
 
 ### `calendar-source` → `calendarSource.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:206`
+- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:279`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `calendar`
 - **Archetypes:** internal
 - **Provider interface:** `ICalendarSourceProvider`
@@ -2478,6 +2481,8 @@
 | createEvent | `calendarSource.createEvent` | mutation | admin | `CalendarCreateEventInputSchema` | `CalendarWriteResultSchema` |
 | updateEvent | `calendarSource.updateEvent` | mutation | admin | `CalendarUpdateEventInputSchema` | `CalendarWriteResultSchema` |
 | deleteEvent | `calendarSource.deleteEvent` | mutation | admin | `CalendarDeleteEventInputSchema` | `CalendarWriteResultSchema` |
+| getEvent | `calendarSource.getEvent` | query | admin | `CalendarGetEventInputSchema` | `CalendarGetEventResultSchema` |
+| moveEvent | `calendarSource.moveEvent` | mutation | admin | `CalendarSourceMoveInputSchema` | `CalendarSourceMoveResultSchema` |
 
 ### `calendars` → `calendars.*`
 
@@ -2496,7 +2501,7 @@
 
 ### `calendars-edit` → `calendarsEdit.*`
 
-- **Source:** `packages/types/src/capabilities/calendars-edit.cap.ts:26`
+- **Source:** `packages/types/src/capabilities/calendars-edit.cap.ts:91`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICalendarsEditProvider`
@@ -2506,6 +2511,7 @@
 | createEvent | `calendarsEdit.createEvent` | mutation | protected | `CalendarCreateEventInputSchema` | `CalendarWriteResultSchema` |
 | updateEvent | `calendarsEdit.updateEvent` | mutation | protected | `CalendarUpdateEventInputSchema` | `CalendarWriteResultSchema` |
 | deleteEvent | `calendarsEdit.deleteEvent` | mutation | protected | `CalendarDeleteEventInputSchema` | `CalendarWriteResultSchema` |
+| moveEvent | `calendarsEdit.moveEvent` | mutation | protected | `CalendarMoveEventInputSchema` | `CalendarMoveResultSchema` |
 
 ### `calendars-read` → `calendarsRead.*`
 

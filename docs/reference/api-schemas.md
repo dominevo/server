@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1564 shared schemas.**
+**1574 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1023,6 +1023,17 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `allDay?`: `boolean`
 - `description?`: `string`
 - `location?`: `string`
+- `seriesId?`: `string`
+
+### `CalendarGetEventInputSchema`
+
+- `calendarId`: `string`
+- `eventId`: `string`
+
+### `CalendarGetEventResultSchema`
+
+- `{ ok: true; event: CalendarEventSchema; carries: CalendarMoveLossSchema[] }`
+- `{ ok: false; reason: CalendarWriteRefusalReasonSchema; detail?: string }`
 
 ### `CalendarImportEventsInputSchema`
 
@@ -1051,6 +1062,34 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `startMs`: `number`
 - `endMs`: `number`
 
+### `CalendarMoveEventInputSchema`
+
+- `calendarId`: `string`
+- `eventId`: `string`
+- `targetCalendarId`: `string`
+- `scope?`: `"series"`
+- `event?`: `CalendarEventDraftSchema`
+- `accept?`: `CalendarMoveLossSchema[]`
+
+### `CalendarMoveFollowUpSchema`
+
+- `reason`: `CalendarWriteRefusalReasonSchema`
+- `detail?`: `string`
+- `outcomeUnknown?`: `true`
+
+### `CalendarMoveLossSchema`
+
+Enum: `"guests" \| "reminders" \| "attachments" \| "video-link" \| "private" \| "free" \| "colour"`
+
+### `CalendarMoveRefusalReasonSchema`
+
+Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unavailable" \| "source-failed" \| "recurring" \| "series-not-movable" \| "not-organizer" \| "would-lose"`
+
+### `CalendarMoveResultSchema`
+
+- `{ ok: true; event?: CalendarEventSchema; leftInSource?: CalendarMoveFollowUpSchema; changesNotSaved?: CalendarMoveFollowUpSchema }`
+- `{ ok: false; reason: CalendarMoveRefusalReasonSchema; detail?: string; losses?: CalendarMoveLossSchema[]; outcomeUnknown?: true }`
+
 ### `CalendarPreferenceEntrySchema`
 
 - `visible?`: `boolean`
@@ -1069,6 +1108,21 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 ### `CalendarSourceKindSchema`
 
 Enum: `"ha" \| "addon" \| "imported"`
+
+### `CalendarSourceMoveInputSchema`
+
+- `calendarId`: `string`
+- `eventId`: `string`
+- `targetCalendarId`: `string`
+
+### `CalendarSourceMoveRefusalReasonSchema`
+
+Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unavailable" \| "source-failed" \| "not-organizer"`
+
+### `CalendarSourceMoveResultSchema`
+
+- `{ ok: true; event?: CalendarEventSchema }`
+- `{ ok: false; reason: CalendarSourceMoveRefusalReasonSchema; detail?: string }`
 
 ### `CalendarUpdateEventInputSchema`
 

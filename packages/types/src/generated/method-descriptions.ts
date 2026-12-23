@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1905 of 1921 methods.
+ * Coverage: 1908 of 1924 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -175,11 +175,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendars.setCalendarPreference": "Change the calling user's preference for one calendar.",
   "calendarsEdit.createEvent": "Add an event to a calendar whose writes lists create.",
   "calendarsEdit.deleteEvent": "Delete one event.",
+  "calendarsEdit.moveEvent": "Move one event to another calendar: the source's own move when both calendars are of one source that has it, else a copy into the target and then a delete in the source. It removes the event from the source, so it needs the delete access level (one value per method).",
   "calendarsEdit.updateEvent": "Replace the fields of one event.",
   "calendarSource.createEvent": "Add an event to a calendar that lists create in its writes. Optional: a source that never writes (waste collections) implements none of the three and lists writes: []. Answers a typed refusal, never throws for an expected one.",
   "calendarSource.deleteEvent": "Remove one event. unsupported where the source has no such operation.",
+  "calendarSource.getEvent": "Read ONE event back, with the extras it really carries. Optional: a source without it cannot be moved from (unsupported).",
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
+  "calendarSource.moveEvent": "Move one event (or a whole series, by the series id) to another calendar of THIS source with the source's own move, which keeps everything the event carries. Answers unsupported for a pair it has no move for (two accounts): the aggregator then copies.",
   "calendarSource.updateEvent": "Replace the fields of one event. unsupported where the source has no such operation.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",
   "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
