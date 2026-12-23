@@ -14,7 +14,6 @@
  */
 
 import type {
-  AddonApi,
   CamStreamDescriptor,
   EventFilter,
   IEventBus,
@@ -46,36 +45,39 @@ function makeLogger(): IScopedLogger {
  * Mirrors startup-catalog-reconcile.spec.ts.
  */
 function stubRtsp(manager: StreamBrokerManager): void {
-  ;(manager as unknown as { rtspProvider: unknown }).rtspProvider = {
-    getEntry: vi.fn((brokerId: string) => ({
-      brokerId,
-      url: `rtsp://host/${brokerId}`,
-      mutedUrl: '',
-      enabled: true,
-    })),
-    getInternalEntry: vi.fn((brokerId: string) => ({
-      brokerId,
-      url: `rtsp://host/${brokerId}`,
-      mutedUrl: '',
-      enabled: true,
-    })),
-    setEnabled: vi.fn(),
-    isEnabled: vi.fn(() => true),
-    setTokenPersister: vi.fn(),
-    setEnabledPersister: vi.fn(),
-    getAllEntries: vi.fn(() => []),
-    regenerateToken: vi.fn(),
-    getRtspPort: vi.fn(() => 8554),
-    persistTokens: vi.fn(),
-  }
-  ;(manager as unknown as { rtspServer: unknown }).rtspServer = {
-    registerRestreamer: vi.fn(),
-    unregisterRestreamer: vi.fn(),
-    start: vi.fn(async () => {}),
-    stop: vi.fn(async () => {}),
-    getPort: vi.fn(() => 8554),
-    loadEnabled: vi.fn(),
-  }
+  // `Object.assign` writes the private fields without a cast.
+  Object.assign(manager, {
+    rtspProvider: {
+      getEntry: vi.fn((brokerId: string) => ({
+        brokerId,
+        url: `rtsp://host/${brokerId}`,
+        mutedUrl: '',
+        enabled: true,
+      })),
+      getInternalEntry: vi.fn((brokerId: string) => ({
+        brokerId,
+        url: `rtsp://host/${brokerId}`,
+        mutedUrl: '',
+        enabled: true,
+      })),
+      setEnabled: vi.fn(),
+      isEnabled: vi.fn(() => true),
+      setTokenPersister: vi.fn(),
+      setEnabledPersister: vi.fn(),
+      getAllEntries: vi.fn(() => []),
+      regenerateToken: vi.fn(),
+      getRtspPort: vi.fn(() => 8554),
+      persistTokens: vi.fn(),
+    },
+    rtspServer: {
+      registerRestreamer: vi.fn(),
+      unregisterRestreamer: vi.fn(),
+      start: vi.fn(async () => {}),
+      stop: vi.fn(async () => {}),
+      getPort: vi.fn(() => 8554),
+      loadEnabled: vi.fn(),
+    },
+  })
 }
 
 function makeManager(): StreamBrokerManager {
@@ -103,20 +105,27 @@ function makeRecordingEventBus(): { bus: IEventBus; emitted: SystemEvent[] } {
 }
 
 /**
- * Build a fake AddonApi whose `streamCatalog.getCatalog` returns the supplied
- * descriptors for the device. Same shape as startup-catalog-reconcile.spec.ts.
+ * Wire a fake API whose `streamCatalog.getCatalog` returns the supplied
+ * descriptors for the device. Only the two calls the catalog reconcile makes
+ * exist, so the private `api` field is written directly instead of casting the
+ * partial fake to the full `AddonApi`.
  */
-function makeApi(descriptors: readonly CamStreamDescriptor[]): AddonApi {
-  return {
-    deviceManager: {
-      listAll: {
-        query: vi.fn(async () => [{ id: 7, type: 'camera', isCamera: true, disabled: false }]),
+function useCatalog(
+  manager: StreamBrokerManager,
+  descriptors: readonly CamStreamDescriptor[],
+): void {
+  Object.assign(manager, {
+    api: {
+      deviceManager: {
+        listAll: {
+          query: vi.fn(async () => [{ id: 7, type: 'camera', isCamera: true, disabled: false }]),
+        },
+      },
+      streamCatalog: {
+        getCatalog: { query: vi.fn(async () => descriptors) },
       },
     },
-    streamCatalog: {
-      getCatalog: { query: vi.fn(async () => descriptors) },
-    },
-  } as unknown as AddonApi
+  })
 }
 
 // ── Catalog fixtures ─────────────────────────────────────────────────
@@ -194,12 +203,12 @@ describe('catalog re-publish that omits known stream facts', () => {
   it('keeps main on high and emits nothing when main and sub come back without resolution', async () => {
     const { bus, emitted } = makeRecordingEventBus()
     manager.setEventBus(bus)
-    manager.setApiAccess(makeApi([MAIN, SUB, THIRD]))
+    useCatalog(manager, [MAIN, SUB, THIRD])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
     expect(highSource(manager)).toBe('native:main')
     const emitsAfterColdPublish = slotEmits(emitted).length
 
-    manager.setApiAccess(makeApi([MAIN_UNMEASURED, SUB_UNMEASURED, THIRD]))
+    useCatalog(manager, [MAIN_UNMEASURED, SUB_UNMEASURED, THIRD])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
 
     expect(highSource(manager)).toBe('native:main')
@@ -209,7 +218,7 @@ describe('catalog re-publish that omits known stream facts', () => {
   it('still re-ranks when a stream REALLY changes: main reconfigured below the third stream', async () => {
     const { bus, emitted } = makeRecordingEventBus()
     manager.setEventBus(bus)
-    manager.setApiAccess(makeApi([MAIN, SUB, THIRD]))
+    useCatalog(manager, [MAIN, SUB, THIRD])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
     const emitsAfterColdPublish = slotEmits(emitted).length
 
@@ -217,7 +226,7 @@ describe('catalog re-publish that omits known stream facts', () => {
       ...MAIN,
       resolution: { width: 1280, height: 720 },
     }
-    manager.setApiAccess(makeApi([mainReconfigured, SUB, THIRD]))
+    useCatalog(manager, [mainReconfigured, SUB, THIRD])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
 
     expect(highSource(manager)).toBe('native:slot-3')
@@ -225,14 +234,42 @@ describe('catalog re-publish that omits known stream facts', () => {
   })
 
   it('takes a new codec when the provider states one', async () => {
-    manager.setApiAccess(makeApi([MAIN, SUB]))
+    useCatalog(manager, [MAIN, SUB])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
-    manager.setApiAccess(makeApi([{ ...MAIN, codec: 'h264' }, SUB]))
+    useCatalog(manager, [{ ...MAIN, codec: 'h264' }, SUB])
     await manager.reconcileDeviceCatalog(DEVICE_ID)
 
     const published = manager
       .getCameraStreamsForDevice(DEVICE_ID)
       .find((s) => s.camStreamId === 'native:main')
     expect(published?.codec).toBe('h264')
+  })
+
+  it('a new codec stated WITHOUT a resolution does not keep the old resolution', async () => {
+    useCatalog(manager, [MAIN, SUB])
+    await manager.reconcileDeviceCatalog(DEVICE_ID)
+    useCatalog(manager, [{ ...MAIN_UNMEASURED, codec: 'h264' }, SUB])
+    await manager.reconcileDeviceCatalog(DEVICE_ID)
+
+    const published = manager
+      .getCameraStreamsForDevice(DEVICE_ID)
+      .find((s) => s.camStreamId === 'native:main')
+    expect(published?.codec).toBe('h264')
+    expect(published?.resolution).toBeUndefined()
+    expect(published?.fps).toBeUndefined()
+  })
+
+  it('a changed url keeps nothing of the old source', async () => {
+    useCatalog(manager, [MAIN, SUB])
+    await manager.reconcileDeviceCatalog(DEVICE_ID)
+    useCatalog(manager, [{ ...MAIN_UNMEASURED, url: 'rtsp://other/main' }, SUB])
+    await manager.reconcileDeviceCatalog(DEVICE_ID)
+
+    const published = manager
+      .getCameraStreamsForDevice(DEVICE_ID)
+      .find((s) => s.camStreamId === 'native:main')
+    expect(published?.codec).toBeUndefined()
+    expect(published?.resolution).toBeUndefined()
+    expect(published?.fps).toBeUndefined()
   })
 })

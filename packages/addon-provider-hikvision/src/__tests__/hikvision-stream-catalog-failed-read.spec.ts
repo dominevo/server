@@ -36,6 +36,7 @@ const REAL = [
 interface CatalogSubject {
   channelReader: ChannelListReader
   buildStreamCatalog: () => Promise<readonly { camStreamId: string }[]>
+  disconnectAll: () => Promise<void>
 }
 
 /**
@@ -46,6 +47,7 @@ interface CatalogSubject {
 function makeSubject() {
   const listChannels = vi.fn<() => Promise<readonly HikvisionStreamingChannel[]>>()
   const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() }
+  const credentials = { missing: false }
   const subject: CatalogSubject = Object.create(HikvisionCamera.prototype)
   Object.assign(subject, {
     id: 587,
@@ -53,9 +55,16 @@ function makeSubject() {
     published: new Map(),
     config: { get: () => undefined },
     ensureClient: () => ({ listChannels }),
+    alarmReconnectTimer: null,
+    alarmController: null,
+    motionInactiveTimers: new Map(),
+    lastMotionAt: new Map(),
+    isapi: null,
+    markOnline: () => undefined,
   })
+  Object.defineProperty(subject, 'needsCredentials', { get: () => credentials.missing })
   subject.channelReader = HikvisionCamera.prototype['createChannelReader'].call(subject)
-  return { subject, listChannels, logger }
+  return { subject, listChannels, logger, credentials }
 }
 
 describe('HikvisionCamera stream catalog on a failed channel read', () => {
@@ -84,14 +93,56 @@ describe('HikvisionCamera stream catalog on a failed channel read', () => {
     )
   })
 
-  it('with nothing known yet the catalog read FAILS instead of publishing a made-up pair', async () => {
+  it('offline at boot the catalog is the synthetic pair at once, and the real channels replace it within a minute', async () => {
     const { subject, listChannels } = makeSubject()
-    listChannels.mockRejectedValueOnce(new Error('fetch failed'))
-    await expect(subject.buildStreamCatalog()).rejects.toThrow(/unavailable/)
+    listChannels.mockRejectedValue(new Error('fetch failed'))
+    const boot = await subject.buildStreamCatalog()
+    expect(boot.map((d) => d.camStreamId)).toEqual(['native:main', 'native:sub'])
 
     listChannels.mockResolvedValue(REAL)
-    vi.setSystemTime(5_020_000)
+    vi.setSystemTime(5_000_000 + 61_000)
     const recovered = await subject.buildStreamCatalog()
-    expect(recovered).toHaveLength(3)
+    expect(recovered.map((d) => d.camStreamId)).toEqual([
+      'native:main',
+      'native:sub',
+      'native:slot-3',
+    ])
+  })
+
+  it('a password fixed inside the back-off window reads at once', async () => {
+    const { subject, listChannels, credentials } = makeSubject()
+    listChannels.mockRejectedValueOnce(new Error('hikvision-isapi GET /x → HTTP 401'))
+    await subject.buildStreamCatalog()
+
+    listChannels.mockResolvedValue(REAL)
+    vi.setSystemTime(5_000_000 + 2_000)
+    await subject.disconnectAll() // what applySettingsPatch does on a credentials change
+    const fixed = await subject.buildStreamCatalog()
+    expect(fixed).toHaveLength(3)
+    expect(credentials.missing).toBe(false)
+  })
+
+  it('a host change never serves the old camera channels', async () => {
+    const { subject, listChannels } = makeSubject()
+    listChannels.mockResolvedValueOnce(REAL)
+    await subject.buildStreamCatalog()
+
+    await subject.disconnectAll()
+    listChannels.mockRejectedValue(new Error('fetch failed')) // the NEW host is unreachable
+    vi.setSystemTime(5_000_000 + 1_000)
+    const after = await subject.buildStreamCatalog()
+    expect(after.map((d) => d.camStreamId)).toEqual(['native:main', 'native:sub'])
+  })
+
+  it('a camera that needs credentials serves no old channels', async () => {
+    const { subject, listChannels, credentials } = makeSubject()
+    listChannels.mockResolvedValueOnce(REAL)
+    await subject.buildStreamCatalog()
+
+    credentials.missing = true
+    listChannels.mockRejectedValue(new Error('credentials missing'))
+    vi.setSystemTime(5_000_000 + 60_000)
+    const after = await subject.buildStreamCatalog()
+    expect(after.map((d) => d.camStreamId)).toEqual(['native:main', 'native:sub'])
   })
 })

@@ -3225,15 +3225,21 @@ export class StreamBrokerManager {
     // that a later upsert silently demoted to provider-owned would be swept by
     // the very next reconcile tick.
     const brokerOwned = input.brokerOwned ?? existing?.brokerOwned ?? false
-    // A re-publish that OMITS a measured fact keeps the one already stored (D49,
-    // D393: unmeasured is unknown, not zero). The auto ranking orders by pixels,
-    // so a provider whose enrichment read failed for one pull used to re-rank the
-    // profile slots and restart detection, then swap them back on the next pull.
-    // A fact the provider STATES again overwrites; a stream that was never
-    // measured stays unmeasured.
-    const knownCodec = codec ?? existing?.codec
-    const knownResolution = resolution ?? existing?.resolution
-    const knownFps = fps ?? existing?.fps
+    // A re-publish of the SAME source (same url and kind) that omits ALL of
+    // codec, resolution and fps is a provider whose enrichment read failed for
+    // one pull: the stored facts stay (D49, D393: unmeasured is unknown, not
+    // zero). The auto ranking orders by pixels, so overwriting them with nothing
+    // used to re-rank the profile slots and restart detection, then swap them
+    // back on the next pull. Anything else is taken as stated, omitted meaning
+    // unknown: a publish that states ANY of the three describes the stream
+    // itself (a new codec says nothing about the old resolution), and a changed
+    // source is another stream.
+    const omitsEveryFact = codec === undefined && resolution === undefined && fps === undefined
+    const sameSource = existing !== undefined && existing.url === url && existing.kind === kind
+    const keepStored = omitsEveryFact && sameSource
+    const knownCodec = keepStored ? existing?.codec : codec
+    const knownResolution = keepStored ? existing?.resolution : resolution
+    const knownFps = keepStored ? existing?.fps : fps
     const cam: CameraStreamInternal = {
       camStreamId,
       deviceId,

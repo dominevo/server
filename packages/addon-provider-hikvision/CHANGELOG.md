@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A camera whose channel list cannot be read keeps its last known streams and is asked again on a backoff, instead of being re-published as a bare main and sub pair
+- A camera whose channel list cannot be read keeps its last known streams and is asked again on a backoff; an unreachable camera at boot gets the main and sub pair without it being remembered and real channels replace it within about a minute of the camera appearing; changing the address or credentials forgets the old channels
 
 ## [0.1.7] - 2026-12-14
 

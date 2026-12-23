@@ -47,6 +47,20 @@ export const F32_BYTES_PER_SAMPLE = 4
 /** Debounce window for `scheduleReconcile` — coalesces bursts of topology/slot-change signals. */
 export const RECONCILE_DEBOUNCE_MS = 200
 /**
+ * How often the dispatch reconcile re-checks a camera whose detection is already
+ * armed here. Slot events are telemetry and may be dropped (D8), so an armed
+ * camera whose detection config drifted after a lost event is repaired by this
+ * re-check; it is NOT done on every pass, because every slot change of any
+ * camera schedules a pass and 30 armed cameras made 26 900 registrations an hour.
+ */
+export const ARMED_RECHECK_INTERVAL_MS = 10 * 60_000
+/**
+ * Per-camera extra wait added to {@link ARMED_RECHECK_INTERVAL_MS} (deterministic
+ * from the device id), so the armed cameras do not all fall due in one pass.
+ * A camera is re-checked once every 10 to 12 minutes.
+ */
+export const ARMED_RECHECK_SPREAD_MS = 2 * 60_000
+/**
  * Periodic sweep interval for `retryPendingDispatches` — re-dispatches cameras
  * that are KNOWN but UNASSIGNED (pending/over-cap/no-frame-source/load-shed).
  * `reconcileDispatch` is additive-only and never revisits these, so a slow

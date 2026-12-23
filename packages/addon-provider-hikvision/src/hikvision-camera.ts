@@ -1553,12 +1553,13 @@ export class HikvisionCamera
    * source for the `stream-catalog` pull.
    *
    * A FAILED read changes nothing (D49, D393): the last channels the camera
-   * itself reported are served, and with none known yet the read throws so the
-   * broker omits the device from that reconcile. The synthetic main+sub pair is
-   * only for a camera that ANSWERED that it has no channel list (NVRs, old
-   * firmware) — see `hikvision-channel-reader.ts`.
+   * itself reported are served; with none known yet the synthetic main+sub pair
+   * is served without being remembered and the camera is asked again within a
+   * minute — see `hikvision-channel-reader.ts`. A camera without credentials is
+   * not a read failure: nothing of an earlier read is served for it.
    */
   private async enumerateChannels(): Promise<readonly HikvisionStreamingChannel[]> {
+    if (this.needsCredentials) this.channelReader.reset()
     const channels = await this.channelReader.read()
     return channels.filter((ch) => ch.enabled)
   }
@@ -5360,6 +5361,9 @@ export class HikvisionCamera
   }
 
   private async disconnectAll(): Promise<void> {
+    // Covers removeDevice and every host/port/https/credentials change: the
+    // channels and the back-off of the previous connection are not the new one's.
+    this.channelReader.reset()
     if (this.alarmReconnectTimer) {
       clearTimeout(this.alarmReconnectTimer)
       this.alarmReconnectTimer = null

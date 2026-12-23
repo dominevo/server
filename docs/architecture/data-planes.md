@@ -281,19 +281,31 @@ only battery outages. An outage is ONE event per device, not per profile
 (`device-stream-outages.ts`). The `sourceProvider` closure re-derives URLs per
 dial, which is what makes Reolink rfc4571 republishes work. An owning provider can
 force a re-publish via `EventCategory.StreamBrokerOnRequestStreamSourceRefresh`.
-**A failed measurement is not a new fact (D49, D393).** A catalog pull that
-omits a stream's codec, resolution or fps keeps the value the broker already
-holds (`upsertSourceCameraStream`); a value the provider states again replaces
-it. The automatic ranking orders by pixels, so a provider that answered a failed
-enrichment read with bare descriptors used to swap the profile slots and restart
-detection, then swap them back on the next pull (1 947 restarts in one day). The
-provider's half is the same rule: Hikvision serves the last channels the camera
-itself reported, throws when it knows none (the pull is then omitted and
-re-asked), and backs its reads off (`hikvision-channel-reader.ts`); the
-synthetic main+sub pair is only for a camera that answers 404 or an empty list.
-Amcrest still builds bare descriptors when its encode read fails; the broker
-rule above covers it. The orchestrator's dispatch reconcile counts a camera with
-armed detection as known, so a pass is not a fleet-wide `handleDeviceRegistered`.
+**A failed measurement is not a new fact (D49, D393).** A re-publish of the
+SAME source (same url and kind) that omits ALL of codec, resolution and fps keeps
+the values the broker already holds (`upsertSourceCameraStream`). Anything else
+is taken as stated, omitted meaning unknown: a publish that states any of the
+three describes the stream itself (a new codec says nothing about the old
+resolution), and a changed url is another stream. The automatic ranking orders by
+pixels, so a provider that answered a failed enrichment read with bare
+descriptors used to swap the profile slots and restart detection, then swap them
+back on the next pull (1 947 restarts in one day). The provider's half is the same
+rule (`hikvision-channel-reader.ts`): a failed read serves the last channels the
+camera itself reported and backs its reads off (15 s, 60 s, then at most 5
+minutes). With nothing known (first boot, camera offline) it serves the synthetic
+main+sub pair WITHOUT remembering it, never throws into the broker's failed-pull
+ladder, and asks again within 60 s; the next catalog poll (about 30 s) then
+publishes the real channels, so they replace the pair about a minute, at most
+about 90 s, after the camera appears. HTTP 404, 405, 501 and an empty list are the
+camera answering that it has no list: the pair stays for those. The reader is
+reset (cache and back-off) on `disconnectAll`, which covers device removal and
+any host, port or credentials change, and a read in flight across a reset is
+discarded; a camera that needs credentials serves nothing old. Amcrest still
+builds bare descriptors when its encode read fails; the broker rule covers it.
+The orchestrator's dispatch reconcile counts a camera with armed detection as
+known, so a pass is not a fleet-wide `handleDeviceRegistered`; each armed camera
+is re-checked once every 10 to 12 minutes (`ARMED_RECHECK_INTERVAL_MS`, spread per
+camera) so a lost slot event (events may be dropped, D8) is still repaired.
 **The catalog sweep retracts on two agreeing pulls, never one**
 ([D689](../decisions/adr-0689-a-stream-leaves-the-broker-when-two-catalog-pulls-agree-and-a-provider-restart-retracts-nothing.md)).
 A pull that omits a provider stream only MARKS it; the retract needs a later

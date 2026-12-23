@@ -51,6 +51,8 @@ import type { NodeTopologyService } from './node-topology.js'
 import {
   type DispatchResult,
   PENDING_RETRY_DEBOUNCE_MS,
+  ARMED_RECHECK_INTERVAL_MS,
+  ARMED_RECHECK_SPREAD_MS,
   RECONCILE_DEBOUNCE_MS,
   REMOTE_HEALTH_MAX_ATTEMPTS,
   REMOTE_HEALTH_WINDOW_MS,
@@ -103,6 +105,12 @@ export interface ReconcileControllerDeps {
   readonly deregisterSession: (deviceId: number) => void
 }
 
+/** One interval plus this camera's own deterministic share of the spread. */
+function armedRecheckDelayMs(deviceId: number): number {
+  const slots = ARMED_RECHECK_SPREAD_MS / 1_000
+  return ARMED_RECHECK_INTERVAL_MS + ((deviceId * 7919) % slots) * 1_000
+}
+
 export class ReconcileController {
   private static readonly SLOT_READ_MAX_RETRIES = 6
   private static readonly SLOT_READ_RETRY_BASE_MS = 500
@@ -124,6 +132,13 @@ export class ReconcileController {
    * so a failed read can never advance a device toward teardown.
    */
   private vanishedDevices: ReadonlyMap<number, VanishedDeviceState> = new Map()
+
+  /**
+   * When each ARMED camera is next re-checked by the dispatch pass (epoch ms).
+   * In-memory only: a restart re-arms every camera, and the first sighting
+   * schedules the first re-check one interval (plus its spread) away.
+   */
+  private readonly armedRecheckDueAt = new Map<number, number>()
 
   /**
    * Per-device backoff for retrying `handleDeviceRegistered` after a
@@ -227,12 +242,24 @@ export class ReconcileController {
       // "Known" is the placement ledger PLUS every camera whose detection is
       // already armed here. An on-motion camera has no ledger entry while it
       // idles, so the ledger alone put every armed camera in the gap on every
-      // pass — and every slot change of any camera schedules a pass.
-      const known = new Set([...this.deps.ledger.listConfigIds(), ...this.deps.activeDeviceIds()])
-      const gap = computeDispatchGap(existing, known)
+      // pass — and every slot change of any camera schedules a pass. An armed
+      // camera is instead re-checked once per ARMED_RECHECK_INTERVAL_MS: events
+      // may be dropped (D8), and `handleDeviceRegistered` returns early on an
+      // equal config, so the re-check repairs a drift and costs nothing otherwise.
+      const armed = this.deps.activeDeviceIds()
+      const known = new Set([...this.deps.ledger.listConfigIds(), ...armed])
+      const gap = new Set(computeDispatchGap(existing, known))
+      const recheck = this.dueArmedRechecks(existing, armed, Date.now())
+      for (const deviceId of recheck) gap.add(deviceId)
 
       this.deps.logger.info('dispatch reconcile', {
-        meta: { desired: desired.size, known: known.size, gap, vanished: vanished.size },
+        meta: {
+          desired: desired.size,
+          known: known.size,
+          gap: gap.size,
+          armedRecheck: recheck.length,
+          vanished: vanished.size,
+        },
       })
 
       await this.tearDownVanishedDevices(vanished)
@@ -259,6 +286,33 @@ export class ReconcileController {
         this.scheduleReconcile()
       }
     }
+  }
+
+  /**
+   * The armed cameras whose re-check is due at `now`; their next one is
+   * scheduled here. A camera seen for the first time is scheduled, not checked
+   * (it was just armed). Entries of cameras no longer armed are dropped.
+   */
+  private dueArmedRechecks(
+    existing: ReadonlySet<number>,
+    armed: ReadonlySet<number>,
+    now: number,
+  ): readonly number[] {
+    const due: number[] = []
+    for (const deviceId of armed) {
+      if (!existing.has(deviceId)) continue
+      const dueAt = this.armedRecheckDueAt.get(deviceId)
+      if (dueAt === undefined) {
+        this.armedRecheckDueAt.set(deviceId, now + armedRecheckDelayMs(deviceId))
+      } else if (now >= dueAt) {
+        due.push(deviceId)
+        this.armedRecheckDueAt.set(deviceId, now + armedRecheckDelayMs(deviceId))
+      }
+    }
+    for (const deviceId of [...this.armedRecheckDueAt.keys()]) {
+      if (!armed.has(deviceId)) this.armedRecheckDueAt.delete(deviceId)
+    }
+    return due
   }
 
   /**
