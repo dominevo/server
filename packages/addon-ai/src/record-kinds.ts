@@ -6,6 +6,7 @@
  */
 import { z } from 'zod'
 import {
+  AiAssistPolicySchema,
   defineRecordKinds,
   LlmDefaultSchema,
   LlmErrorCodeSchema,
@@ -81,6 +82,10 @@ export const UsageBodySchema = z.object({
   ok: z.boolean(),
   errorCode: LlmErrorCodeSchema.optional(),
   imageCount: z.number(),
+  /** A run a PERSON asked for (`ai-assist`): who, through which app, and which verb. Never text. */
+  userId: z.string().optional(),
+  appId: z.string().optional(),
+  verb: z.enum(['generate', 'translate']).optional(),
 })
 export type UsageBody = z.infer<typeof UsageBodySchema>
 
@@ -146,11 +151,22 @@ export const aiRecordKinds = defineRecordKinds({
     },
     entry: { title: 'LLM profiles' },
   },
+  'assist-policy': {
+    schema: AiAssistPolicySchema,
+    class: 'config',
+    writeTrigger:
+      'an administrator saves what people are served with: the profile, the online-service switch and the bounds per person; one row, replaced on every save',
+    device: 'none',
+    at: 'none',
+    retention: {
+      none: 'one row for the hub; absent means the defaults (no profile chosen, online services off)',
+    },
+  },
   usage: {
     schema: UsageBodySchema,
     class: 'audit',
     writeTrigger:
-      'one row per completed LLM call — consumer, profile, kind, token counts, latency and error code',
+      'one row per completed LLM call — consumer, profile, kind, token counts, latency and error code; a run a person asked for also names the person, the app and the verb, never any text',
     device: 'none',
     at: 'required',
     retention: { ttlMs: USAGE_RETENTION_MS, from: 'at' },

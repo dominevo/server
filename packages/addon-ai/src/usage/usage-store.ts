@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import type {
+  AiAssistPeopleUsageRow,
   IScopedLogger,
   LlmUsageRollup,
   RecordKindHandle,
@@ -13,7 +14,13 @@ import type {
 } from '@dominevo/types'
 import { aiRecordKinds, UsageBodySchema, type UsageBody } from '../record-kinds.js'
 import { readAllRows } from '../record-pages.js'
-import type { UsageFilter, UsageRecorder, UsageRowInput } from './usage-port.js'
+import type {
+  PeopleUsageReader,
+  PeopleUsageWindow,
+  UsageFilter,
+  UsageRecorder,
+  UsageRowInput,
+} from './usage-port.js'
 
 function dayKey(ts: number): string {
   return new Date(ts).toISOString().slice(0, 10)
@@ -36,7 +43,7 @@ interface UsageRow extends UsageBody {
   readonly ts: number
 }
 
-export class UsageStore implements UsageRecorder {
+export class UsageStore implements UsageRecorder, PeopleUsageReader {
   constructor(
     private readonly kind: RecordKindHandle<UsageBody>,
     private readonly logger?: IScopedLogger,
@@ -128,5 +135,41 @@ export class UsageStore implements UsageRecorder {
         }),
       )
       .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+  }
+
+  async rollupPeople(window: PeopleUsageWindow): Promise<AiAssistPeopleUsageRow[]> {
+    const groups = new Map<string, AiAssistPeopleUsageRow>()
+    for (const r of await this.validRows(window)) {
+      if (r.userId === undefined) continue
+      const day = dayKey(r.ts)
+      const appId = r.appId ?? null
+      const key = `${day}|${r.userId}|${appId ?? ''}`
+      const acc = groups.get(key) ?? {
+        day,
+        userId: r.userId,
+        appId,
+        calls: 0,
+        okCalls: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      }
+      groups.set(key, {
+        ...acc,
+        calls: acc.calls + 1,
+        okCalls: acc.okCalls + (r.ok ? 1 : 0),
+        inputTokens: acc.inputTokens + r.inputTokens,
+        outputTokens: acc.outputTokens + r.outputTokens,
+      })
+    }
+    return [...groups.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+  }
+
+  async tokensByPerson(since: number): Promise<ReadonlyMap<string, number>> {
+    const totals = new Map<string, number>()
+    for (const r of await this.validRows({ since })) {
+      if (r.userId === undefined) continue
+      totals.set(r.userId, (totals.get(r.userId) ?? 0) + r.inputTokens + r.outputTokens)
+    }
+    return totals
   }
 }

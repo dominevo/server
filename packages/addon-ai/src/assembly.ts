@@ -6,6 +6,7 @@
  * without a full AddonContext.
  */
 import {
+  aiAssistCapability,
   type ILlmProvider,
   type ILlmRuntimeProvider,
   type IScopedLogger,
@@ -18,6 +19,10 @@ import {
   type RecordsAccess,
 } from '@dominevo/types'
 import { AppleNodeMirror } from './apple-node-mirror.js'
+import { createAiAssistProvider } from './assist/assist-provider.js'
+import { AssistBounds } from './assist/bounds.js'
+import { AssistPolicyStore } from './assist/policy-store.js'
+import { AssistRunner } from './assist/run.js'
 import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { DefaultsStore } from './defaults-store.js'
 import { createLlmInstances } from './instances.js'
@@ -106,7 +111,11 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
           logger: deps.logger.child('apple-nodes'),
         })
       : undefined
-  const { provider: llmProvider, profiles: profileOps } = buildLlmProvider({
+  const {
+    provider: llmProvider,
+    profiles: profileOps,
+    people,
+  } = buildLlmProvider({
     store,
     defaults,
     usage,
@@ -118,6 +127,30 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     logger: deps.logger.child('llm'),
   })
   registrations.push({ capability: llmCapability, provider: llmProvider })
+  // What PEOPLE may ask of the model (planning#1520). Hub only: the policy, the bounds and the
+  // usage rows are the hub's, and a person's text never chooses the node it runs on.
+  const assistPolicy = AssistPolicyStore.of(records)
+  const assistLogger = deps.logger.child('ai-assist')
+  const served = {
+    policy: assistPolicy,
+    profiles: store,
+    ...(appleNodes !== undefined ? { appleNodes } : {}),
+  }
+  registrations.push({
+    capability: aiAssistCapability,
+    provider: createAiAssistProvider({
+      ...served,
+      usage,
+      logger: assistLogger,
+      runner: new AssistRunner({
+        ...served,
+        people,
+        usage,
+        bounds: new AssistBounds({ usage }),
+        logger: assistLogger,
+      }),
+    }),
+  })
   registrations.push({
     capability: integrationInstancesCapability,
     provider: createLlmInstances({

@@ -40,10 +40,11 @@ describe('assembleAi', () => {
     expect(assembly.llmProvider).toBeUndefined()
   })
 
-  it('the hub registers both llm-runtime and llm, and seeds the template', async () => {
+  it('the hub registers llm-runtime, llm and the people surface, and seeds the template', async () => {
     const world = await makeAiRecords()
     const assembly = await assembleAi({ ...baseDeps(true), records: world.records })
     expect(assembly.registrations.map((r) => r.capability.name).sort()).toEqual([
+      'ai-assist',
       'integration-instances',
       'llm',
       'llm-runtime',

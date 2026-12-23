@@ -204,9 +204,36 @@ export interface ProfileOps {
   readonly test: (profileId: string) => Promise<LlmGenerateResult>
 }
 
+/** One model call made for a PERSON (the `ai-assist` capability): everything it may carry. */
+export interface PeopleRunRequest {
+  /** The profile the administrator chose for people. Never resolved here, never replaced. */
+  readonly profile: LlmProfile
+  /** The hub's own frame. It replaces the profile's system prompt. */
+  readonly system: string
+  readonly prompt: string
+  readonly jsonSchema?: Record<string, unknown>
+  readonly maxTokens?: number
+  /** Minted by the hub for this call; a person's own id never names an engine call. */
+  readonly requestId: string
+}
+
+/**
+ * The path a person's text takes to a model. Apart from `generate` on purpose: one profile and
+ * one attempt (no default chain, no guardrail fallback to another profile, no retry), tools off
+ * whatever the profile says, and no usage row or log line of its own: the caller accounts for
+ * the run, and nothing here sees more than ids.
+ */
+export interface PeopleOps {
+  readonly run: (request: PeopleRunRequest) => Promise<LlmGenerateResult>
+  readonly cancel: (requestId: string) => Promise<void>
+}
+
+export const AI_ASSIST_CONSUMER = 'ai-assist'
+
 export interface LlmProviderParts {
   readonly provider: ILlmProvider
   readonly profiles: ProfileOps
+  readonly people: PeopleOps
 }
 
 /** The capability provider alone, for a caller that never saves or probes a profile. */
@@ -847,5 +874,23 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     },
   }
 
-  return { provider, profiles: profileOps }
+  const people: PeopleOps = {
+    run: (request) =>
+      runOn(
+        { ...request.profile, toolsEnabled: false },
+        {
+          consumer: AI_ASSIST_CONSUMER,
+          system: request.system,
+          prompt: request.prompt,
+          ...(request.jsonSchema !== undefined ? { jsonSchema: request.jsonSchema } : {}),
+          ...(request.maxTokens !== undefined ? { maxTokens: request.maxTokens } : {}),
+          retry: { enabled: false, maxAttempts: 1 },
+          requestId: request.requestId,
+        },
+        undefined,
+      ),
+    cancel: (requestId) => provider.cancel({ requestId }),
+  }
+
+  return { provider, profiles: profileOps, people }
 }

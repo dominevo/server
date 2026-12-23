@@ -1,0 +1,212 @@
+/**
+ * The hub side of `ai-assist` for specs: the REAL profile store, policy store, usage store, llm
+ * provider (`people` path) and runner over the in-memory records, with only the transport
+ * scripted. What a spec asserts about "the model was not called" is therefore the request the
+ * real provider would have sent.
+ */
+import {
+  AI_ASSIST_FEATURE,
+  AI_ASSIST_POLICY_DEFAULTS,
+  type AiAssistPolicy,
+  type CapCaller,
+  type IAiAssistProvider,
+  type ILlmProvider,
+  type LlmGenerateResult,
+  type LlmProfile,
+} from '@dominevo/types'
+import type { AppleNodeView } from '../../apple-profile.js'
+import { createAiAssistProvider } from '../../assist/assist-provider.js'
+import { AssistBounds } from '../../assist/bounds.js'
+import { AssistPolicyStore } from '../../assist/policy-store.js'
+import { AssistRunner } from '../../assist/run.js'
+import type { LlmCallRequest, LlmClient } from '../../client/llm-client.js'
+import { DefaultsStore } from '../../defaults-store.js'
+import { ProfileStore } from '../../profile-store.js'
+import { buildLlmProvider } from '../../provider.js'
+import type { PeopleUsageReader, UsageRecorder } from '../../usage/usage-port.js'
+import { UsageStore } from '../../usage/usage-store.js'
+import { type FakeRecords, makeAiRecords } from './fake-records.js'
+import { createTestLogger, type RecordedLogEntry } from './logger.js'
+import { makeProfile } from './profile.js'
+import { putProfile } from './put-profile.js'
+
+export const ALICE: CapCaller = { userId: 'alice', isAdmin: false, features: [AI_ASSIST_FEATURE] }
+export const BOB: CapCaller = { userId: 'bob', isAdmin: false, features: [AI_ASSIST_FEATURE] }
+export const CAROL: CapCaller = { userId: 'carol', isAdmin: false, features: [AI_ASSIST_FEATURE] }
+
+/** 2026-01-15 10:00:00 UTC: fourteen hours before the day turns. */
+export const T0 = Date.UTC(2026, 0, 15, 10, 0, 0)
+
+export const LOCAL_PROFILE = { id: 'p', baseUrl: 'http://ollama.lan:11434/v1' } as const
+export const CLOUD_PROFILE = { id: 'p', baseUrl: 'https://llm.example.com/v1' } as const
+
+export function okAnswer(
+  text: string,
+  usage: { inputTokens: number; outputTokens: number } = { inputTokens: 11, outputTokens: 4 },
+  truncated = false,
+): LlmGenerateResult {
+  return { ok: true, text, model: 'm', usage, truncated, latencyMs: 5 }
+}
+
+export type ClientScript = (
+  request: LlmCallRequest,
+  index: number,
+) => LlmGenerateResult | Promise<LlmGenerateResult>
+
+/** Answers when its request is aborted, the way the transport does. */
+export function untilAborted(request: LlmCallRequest): Promise<LlmGenerateResult> {
+  return new Promise((resolve) => {
+    const aborted = (): void => resolve({ ok: false, code: 'timeout', message: 'aborted' })
+    if (request.signal.aborted) aborted()
+    else request.signal.addEventListener('abort', aborted, { once: true })
+  })
+}
+
+let uuidCounter = 0
+/** A fresh request id, as an app mints one. */
+export function requestId(): string {
+  uuidCounter += 1
+  return `00000000-0000-4000-8000-${uuidCounter.toString(16).padStart(12, '0')}`
+}
+
+export interface AssistWorldOptions {
+  /** `null` = no profile stored. */
+  readonly profile?: Record<string, unknown> | null
+  readonly policy?: Partial<AiAssistPolicy>
+  readonly script?: ClientScript
+  readonly appleNodes?: Pick<AppleNodeView, 'get'>
+  /** Wraps the usage reader, to make a read fail. */
+  readonly usageReader?: (real: PeopleUsageReader) => PeopleUsageReader
+  /** Wraps the policy store's read, to make it fail. */
+  readonly failPolicyRead?: () => boolean
+}
+
+export interface AssistWorld {
+  readonly provider: IAiAssistProvider
+  /** The administrator's `llm` surface over the same engine. */
+  readonly llm: ILlmProvider
+  readonly runner: AssistRunner
+  readonly calls: LlmCallRequest[]
+  readonly logs: readonly RecordedLogEntry[]
+  readonly world: FakeRecords
+  readonly store: ProfileStore
+  readonly policy: AssistPolicyStore
+  readonly usage: UsageStore
+  /** Replace the stored profile (the administrator edits it). */
+  putProfile(overrides: Record<string, unknown>): Promise<LlmProfile>
+  advance(ms: number): void
+  now(): number
+  /** A new runner and bounds over the same stores: the hub restarted. */
+  restart(): AssistWorld
+}
+
+export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise<AssistWorld> {
+  const world = await makeAiRecords()
+  const { logger, entries } = createTestLogger()
+  const store = ProfileStore.of(world.records, logger)
+  const defaults = DefaultsStore.of(world.records)
+  const usage = UsageStore.of(world.records, logger)
+  const policy = AssistPolicyStore.of(world.records)
+  const calls: LlmCallRequest[] = []
+  const script: ClientScript = options.script ?? (() => okAnswer('answer'))
+  const client: LlmClient = {
+    supports: (kind) => kind === 'openai' || kind === 'openai-compatible',
+    generate: async (request) => {
+      calls.push(request)
+      return script(request, calls.length - 1)
+    },
+    openStream: async () => ({ kind: 'unsupported' }),
+  }
+  let nowMs = T0
+  const now = (): number => nowMs
+
+  const store_put = async (overrides: Record<string, unknown>): Promise<LlmProfile> => {
+    const profile = makeProfile(overrides)
+    await putProfile(store, profile)
+    return profile
+  }
+  if (options.profile !== null) await store_put(options.profile ?? LOCAL_PROFILE)
+  await policy.write({
+    ...AI_ASSIST_POLICY_DEFAULTS,
+    profileId: options.profile === null ? null : 'p',
+    ...options.policy,
+  })
+
+  // The hub's own callers account through this; a person's run must not.
+  const llmUsage: UsageRecorder = {
+    record: async () => {
+      throw new Error('a person run wrote a usage row through the llm path')
+    },
+    rollup: async () => [],
+  }
+  const { people, provider: llm } = buildLlmProvider({
+    store,
+    defaults,
+    client,
+    usage: llmUsage,
+    logger,
+  })
+  const policyReader = {
+    read: async (): Promise<AiAssistPolicy> => {
+      if (options.failPolicyRead?.() === true) throw new Error('settings store is closed')
+      return policy.read()
+    },
+  }
+  const reader = options.usageReader?.(usage) ?? usage
+
+  const build = (): AssistWorld => {
+    const served = {
+      policy: policyReader,
+      profiles: store,
+      ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
+    }
+    let minted = 0
+    const runner = new AssistRunner({
+      ...served,
+      people,
+      bounds: new AssistBounds({ usage: reader, now }),
+      usage,
+      logger,
+      now,
+      mintId: () => {
+        minted += 1
+        return `hub-minted-${minted}`
+      },
+    })
+    const provider = createAiAssistProvider({
+      profiles: store,
+      ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
+      policy: { read: policyReader.read, write: (next) => policy.write(next) },
+      runner,
+      usage: reader,
+      logger,
+    })
+    return {
+      provider,
+      llm,
+      runner,
+      calls,
+      logs: entries,
+      world,
+      store,
+      policy,
+      usage,
+      putProfile: store_put,
+      advance: (ms) => {
+        nowMs += ms
+      },
+      now,
+      restart: build,
+    }
+  }
+  return build()
+}
+
+/** Every row of every kind, as stored. */
+export function storedText(world: FakeRecords): string {
+  const rows: unknown[] = []
+  for (const [kind, table] of world.tables) {
+    for (const [id, row] of table) rows.push({ kind, id, data: row.data })
+  }
+  return JSON.stringify(rows)
+}

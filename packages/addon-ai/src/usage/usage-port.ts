@@ -3,7 +3,13 @@
  * faked in the provider suite. Every generate/generateVision call — success OR
  * failure — writes exactly one row. Token counts only (no costUsd in v1).
  */
-import type { LlmErrorCode, LlmGenerateErr, LlmProfileKind, LlmUsageRollup } from '@dominevo/types'
+import type {
+  AiAssistPeopleUsageRow,
+  LlmErrorCode,
+  LlmGenerateErr,
+  LlmProfileKind,
+  LlmUsageRollup,
+} from '@dominevo/types'
 
 export interface UsageRowInput {
   readonly ts: number
@@ -17,6 +23,23 @@ export interface UsageRowInput {
   readonly ok: boolean
   readonly errorCode?: LlmErrorCode
   readonly imageCount: number
+  /** Set only on a run a person asked for (`ai-assist`). */
+  readonly userId?: string
+  readonly appId?: string
+  readonly verb?: 'generate' | 'translate'
+}
+
+export interface PeopleUsageWindow {
+  readonly since?: number
+  readonly until?: number
+}
+
+/** What is read back about people's runs. Apart from `UsageRecorder`: only `ai-assist` reads it. */
+export interface PeopleUsageReader {
+  /** Per day, person and app. Rows that name no person are not people's runs. */
+  rollupPeople(window: PeopleUsageWindow): Promise<AiAssistPeopleUsageRow[]>
+  /** Tokens (in + out) each person used on rows at or after `since`. Throws when the read fails. */
+  tokensByPerson(since: number): Promise<ReadonlyMap<string, number>>
 }
 
 export interface UsageFilter {
