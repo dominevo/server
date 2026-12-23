@@ -198,7 +198,7 @@ export function NotificationSection({
         targets={(targetsQuery.data ?? [])
           .filter((tgt) => form.targetIds.includes(tgt.id))
           .map((tgt) => {
-            const debugTools = debugToolsOffer(tgt, targetKindsQuery.data)
+            const debugTools = debugToolsOffer(tgt, targetKindsQuery.data, kindSpec.carriesMedia)
             return {
               id: tgt.id,
               name: tgt.name,

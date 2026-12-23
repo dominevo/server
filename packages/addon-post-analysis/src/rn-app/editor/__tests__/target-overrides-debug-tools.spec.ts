@@ -82,6 +82,15 @@ describe('the Debug tools switch in a notifier block', () => {
     expect(on).toContain('with no answers in the notification. It takes precedence over the picture chosen above.')
   })
 
+  it('words a group by the picture plus the answers its app members can give', () => {
+    const off = render([{ id: 'g', name: 'Family', debugTools: 'group' }], {})
+    expect(off).toContain(
+      'data-desc="A picture with boxes and zones. People who receive it in the app can also give the answers."',
+    )
+    const on = render([{ id: 'g', name: 'Family', debugTools: 'group' }], { g: { debugTools: true } })
+    expect(on).toContain('can also give the answers. It takes precedence over the picture chosen above.')
+  })
+
   it('is absent where the hub would not honour it', () => {
     const html = render([{ id: 'a', name: 'Speaker' }], {})
     expect(rows(html)).toEqual(['picture', 'hours'])
@@ -117,6 +126,9 @@ describe('the Debug tools switch in a notifier block', () => {
     )
     expect(APP_IT['app.rules.overrideDebugToolsOther']).toBe(
       "Un'immagine con riquadri e zone, senza risposte nella notifica.",
+    )
+    expect(APP_IT['app.rules.overrideDebugToolsGroup']).toBe(
+      "Un'immagine con riquadri e zone. Chi la riceve nell'app può anche dare le risposte.",
     )
     expect(APP_IT['app.rules.overrideDebugToolsPrecedence']).toBe(
       "Ha la precedenza sull'immagine scelta sopra.",

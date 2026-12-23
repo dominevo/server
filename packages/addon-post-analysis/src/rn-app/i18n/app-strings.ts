@@ -158,6 +158,8 @@ export const APP_EN: Readonly<Record<string, string>> = {
     'Boxes and zones on the picture, with the answers to give in the notification.',
   'app.rules.overrideDebugToolsOther':
     'A picture with boxes and zones, with no answers in the notification.',
+  'app.rules.overrideDebugToolsGroup':
+    'A picture with boxes and zones. People who receive it in the app can also give the answers.',
   'app.rules.overrideDebugToolsPrecedence': 'It takes precedence over the picture chosen above.',
   'app.rules.attachment.none': 'None',
   'app.rules.attachment.image': 'Image',
@@ -393,6 +395,8 @@ export const APP_IT: Readonly<Record<string, string>> = {
     "Riquadri e zone sull'immagine, con le risposte da dare nella notifica.",
   'app.rules.overrideDebugToolsOther':
     "Un'immagine con riquadri e zone, senza risposte nella notifica.",
+  'app.rules.overrideDebugToolsGroup':
+    "Un'immagine con riquadri e zone. Chi la riceve nell'app può anche dare le risposte.",
   'app.rules.overrideDebugToolsPrecedence': "Ha la precedenza sull'immagine scelta sopra.",
   'app.rules.attachment.none': 'Nessuna',
   'app.rules.attachment.image': 'Immagine',

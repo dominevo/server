@@ -35,13 +35,19 @@ export interface TargetOverridesFieldsProps {
   readonly onChange: (next: NcTargetOverrides) => void
 }
 
+const DEBUG_TOOLS_TEXT: Readonly<Record<DebugToolsOffer, string>> = {
+  app: 'app.rules.overrideDebugToolsApp',
+  group: 'app.rules.overrideDebugToolsGroup',
+  other: 'app.rules.overrideDebugToolsOther',
+}
+
 /** What the switch does for this notifier; the precedence sentence only once it is on. */
 function debugToolsDescription(
   t: (key: string) => string,
   offer: DebugToolsOffer,
   on: boolean,
 ): string {
-  const what = t(offer === 'app' ? 'app.rules.overrideDebugToolsApp' : 'app.rules.overrideDebugToolsOther')
+  const what = t(DEBUG_TOOLS_TEXT[offer])
   return on ? `${what} ${t('app.rules.overrideDebugToolsPrecedence')}` : what
 }
 

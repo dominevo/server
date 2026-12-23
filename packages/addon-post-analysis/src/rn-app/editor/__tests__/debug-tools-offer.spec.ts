@@ -33,19 +33,23 @@ const KINDS: readonly TargetKind[] = [
 
 describe('debugToolsOffer', () => {
   it('offers the app wording to a kind that declares live-grant', () => {
-    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS)).toBe('app')
+    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, true)).toBe('app')
   })
   it('offers the other wording to a kind with pictures but no live-grant', () => {
-    expect(debugToolsOffer({ kind: 'mailish', addonId: 'x' }, KINDS)).toBe('other')
+    expect(debugToolsOffer({ kind: 'mailish', addonId: 'x' }, KINDS, true)).toBe('other')
   })
-  it('reads a group as other: it is served one drawn picture', () => {
-    expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS)).toBe('other')
+  it('reads a group as its own offer: one drawn picture, the review set for its app members', () => {
+    expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, true)).toBe('group')
+  })
+  it('offers nothing for a rule kind whose subject owns no frame', () => {
+    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, false)).toBeUndefined()
+    expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, false)).toBeUndefined()
   })
   it('offers nothing to a kind that delivers no attachments', () => {
-    expect(debugToolsOffer({ kind: 'speaker', addonId: 'x' }, KINDS)).toBeUndefined()
+    expect(debugToolsOffer({ kind: 'speaker', addonId: 'x' }, KINDS, true)).toBeUndefined()
   })
   it('offers nothing while the kinds are unanswered or the kind is unknown', () => {
-    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, undefined)).toBeUndefined()
-    expect(debugToolsOffer({ kind: 'ghost', addonId: 'x' }, KINDS)).toBeUndefined()
+    expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, undefined, true)).toBeUndefined()
+    expect(debugToolsOffer({ kind: 'ghost', addonId: 'x' }, KINDS, true)).toBeUndefined()
   })
 })
