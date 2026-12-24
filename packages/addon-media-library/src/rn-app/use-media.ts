@@ -41,6 +41,7 @@ import {
   type StreamingTitle,
 } from './media-model.js'
 import { selectNextEpisode, stampedWrite } from './media-progress.js'
+import { createWrittenProgress, keepProgress, readPastWrites } from './media-progress-cache.js'
 import { usePlaybackDevice } from './use-playback-device.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
@@ -301,6 +302,9 @@ export function useAlbumVideos(albumId: string): UseQueryResult<readonly MediaIt
   })
 }
 
+/** Where the caller's saved position in one item is cached. */
+const progressKey = (itemId: string | null) => [...MEDIA_KEY, 'progress', itemId] as const
+
 /**
  * The caller's saved position in one item. The player resumes from it and reads it once. A title
  * page passes `watching` (it is focused, the app is in front): the position is then re-read on an
@@ -311,8 +315,9 @@ export function useProgress(
   watching = false,
 ): UseQueryResult<MediaProgress | null> {
   const { client, connected } = useClientRef()
+  const queryClient = useQueryClient()
   const query = useQuery({
-    queryKey: [...MEDIA_KEY, 'progress', itemId],
+    queryKey: progressKey(itemId),
     enabled: connected && itemId !== null,
     // The player owns the live position; the saved one is read once on open.
     staleTime: Number.POSITIVE_INFINITY,
@@ -320,13 +325,15 @@ export function useProgress(
     // whether anybody is looking is `watching`, decided by the page
     refetchIntervalInBackground: true,
     // `null` is an answer here: nobody began this title. Only a call that throws is a failure.
-    queryFn: async () =>
-      parseProgress(
-        await client().query(
-          MEDIA_CAP,
-          'getProgress',
-          { itemId },
-          { deadlineMs: BULK_QUERY_DEADLINE_MS },
+    queryFn: () =>
+      readPastWrites(queryClient, progressKey(itemId), async () =>
+        parseProgress(
+          await client().query(
+            MEDIA_CAP,
+            'getProgress',
+            { itemId },
+            { deadlineMs: BULK_QUERY_DEADLINE_MS },
+          ),
         ),
       ),
   })
@@ -426,7 +433,8 @@ export interface MediaProgressWriter {
  * (`updatedAt`): the hub keeps the later write, so a retry that arrives late
  * cannot rewind a position. A failed write resolves `null` and is retried by
  * the next tick; the shelves are re-asked once playback ends. A position is signed with this
- * device, so another device can say where it was left.
+ * device, so another device can say where it was left. When playback stops, and at the first position
+ * of a title that had none, the hub's answer becomes the cached saved position (`useProgress`).
  */
 export function useMediaProgressWriter(): MediaProgressWriter {
   const { client } = useClientRef()
@@ -459,6 +467,10 @@ export function useMediaProgressWriter(): MediaProgressWriter {
         void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
         return
       }
+      // A mark on a series answers for one of its episodes; what is cached of the others is not known any more.
+      if (progress.itemId !== input.itemId)
+        queryClient.removeQueries({ queryKey: [...MEDIA_KEY, 'progress'], type: 'inactive' })
+      keepProgress(queryClient, progressKey(progress.itemId), progress)
       // A paged list is not read again page after page for one mark: its tile takes the new
       // progress where it stands, and the list is only noted as old, to be read when next opened.
       queryClient.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: BROWSE_KEY }, (data) =>
@@ -473,12 +485,20 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       })
     },
   })
+  const written = useMemo(createWrittenProgress, [])
   return useMemo(
     () => ({
-      write: (input) => setProgress.mutateAsync(input).catch(() => null),
+      write: async (input) => {
+        written.asked(input.itemId, input.playing)
+        const answer = await setProgress.mutateAsync(input).catch(() => null)
+        const key = progressKey(input.itemId)
+        const keep = written.settled(input.itemId, answer, queryClient.getQueryData(key))
+        if (keep !== null) keepProgress(queryClient, key, keep)
+        return answer
+      },
       markWatched: (itemId, watched) => mark.mutateAsync({ itemId, watched }).catch(() => null),
     }),
-    [setProgress.mutateAsync, mark.mutateAsync],
+    [setProgress.mutateAsync, mark.mutateAsync, queryClient, written],
   )
 }
 

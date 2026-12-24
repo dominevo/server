@@ -198,7 +198,10 @@ capability and holds no state of its own:
   (`startPositionMs`); after a failure it offers Retry or "Start over", the one way to begin at
   zero without an answer. The film page shows Retry in the place of Play, "Next episode" on the
   remote asks again and sends nothing if that fails too. A re-read that fails keeps the last
-  answer.
+  answer, so that answer is kept as new as this app's own writes (`media-progress-cache.ts`): the
+  hub's answer to `setProgress` is cached when playback stops and at the first position of a title
+  that had none, a mark at once, and the later `updatedAt` wins. Positions the hub writes for a
+  TV are not covered: the app learns them only from its next read.
 - **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none

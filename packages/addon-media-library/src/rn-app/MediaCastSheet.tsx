@@ -20,6 +20,7 @@ import {
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
 import {
+  CAST_UNANSWERED,
   castRefusalKey,
   castTargetsView,
   isFileRefusal,
@@ -196,7 +197,7 @@ export function MediaCastSheet({
         positionMs: startAt,
         ...(takeOver ? { takeOver: true } : {}),
       })
-      .catch((): CastStart => ({ ok: false, reason: 'unanswered' }))
+      .catch((): CastStart => CAST_UNANSWERED)
     if (answer.ok) {
       onStarted(answer.session)
       return
