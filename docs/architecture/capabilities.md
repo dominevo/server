@@ -575,8 +575,8 @@ carries the read cap must never reach a write.
   provider error) is present when the calendar is configured and enabled but its events cannot be
   read now; absent means they can. The row keeps its id, name, colour and `instanceId`, `enabled`
   stays the operator's switch, `writes` is empty. A reason a reader does not know parses as
-  `unreachable`. An empty `listEvents` for such a calendar is not "no events": the notification
-  calendar-events producer leaves it out of the digest and logs it. Nothing caches the last
+  `unreachable`. An empty `listEvents` for such a calendar is not "no events": a calendar digest
+  waits for it, then goes out without it and logs that. Nothing caches the last
   events of a calendar; a blocked one returns none. Google lists a calendar of an account that
   needs a sign-in, or whose account call failed this time, and keeps its Google-given name on its
   `calendars` record so a restart does not lose it; a calendar deleted from an answering account is

@@ -10,6 +10,7 @@ import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
 import { findLastClosedWindow } from '../timelapse/window-bounds.js'
 import { buildCalendarEventsOutboxInputs } from './calendar-events-delivery.js'
+import type { CalendarEventsHandover } from './calendar-events-handover.js'
 import type { NcCalendarEventsRule } from './calendar-events-rule.js'
 import { expandCalendarScope } from './calendar-events-selection.js'
 import type { NcCalendarEventsStore } from './calendar-events-store.js'
@@ -40,6 +41,8 @@ export interface NcCalendarEventsProducerDeps {
   readonly texts: NcTextCatalog
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /** Absent = no rule is handed over (planning#1452). */
+  readonly handover?: Pick<CalendarEventsHandover, 'run'>
   /** The site whose season / holiday a schedule's `modes` clause reads (planning#1137). */
   readonly scheduleSite?: () => TimeSite | undefined
 }
@@ -70,7 +73,7 @@ export class NcCalendarEventsProducer {
     this.inFlight = true
     const report = { examined: 0, sent: 0, empty: 0, skipped: 0, failed: 0 }
     try {
-      const rules = this.deps.store.listEnabled()
+      const rules = await this.oursToSend()
       this.retry.retain(
         rules.map((rule) => rule.id),
         this.deps.logger,
@@ -99,16 +102,35 @@ export class NcCalendarEventsProducer {
     }
   }
 
+  private closedWindow(rule: NcCalendarEventsRule): ClosedWindow | null {
+    return findLastClosedWindow({
+      schedule: rule.schedule,
+      nowMs: this.now(),
+      lookbackMs: CALENDAR_EVENTS_LOOKBACK_MS,
+      site: this.deps.scheduleSite?.(),
+    })
+  }
+
+  /**
+   * The rules this side sends now. Handing over runs INSIDE the tick, before anything is sent, so
+   * a rule is never frozen while its digest is being queued. A rule released again is read anew.
+   */
+  private async oursToSend(): Promise<readonly NcCalendarEventsRule[]> {
+    const { store, handover } = this.deps
+    if (handover === undefined) return store.listEnabled()
+    const ours = new Set<string>()
+    for (const rule of store.list()) {
+      const outcome = await handover.run(rule, this.closedWindow(rule))
+      if (outcome === 'ours') ours.add(rule.id)
+    }
+    return store.listEnabled().filter((rule) => ours.has(rule.id) && rule.handover === undefined)
+  }
+
   private async runRule(
     rule: NcCalendarEventsRule,
   ): Promise<'sent' | 'empty' | 'skipped' | 'failed'> {
     const nowMs = this.now()
-    const scheduleWindow = findLastClosedWindow({
-      schedule: rule.schedule,
-      nowMs,
-      lookbackMs: CALENDAR_EVENTS_LOOKBACK_MS,
-      site: this.deps.scheduleSite?.(),
-    })
+    const scheduleWindow = this.closedWindow(rule)
     if (scheduleWindow === null) return 'skipped'
     if ((rule.generatedAt ?? 0) >= scheduleWindow.endMs) return 'skipped'
 

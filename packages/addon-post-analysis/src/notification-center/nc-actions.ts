@@ -140,8 +140,6 @@ import {
 import type { NcSummaryStore } from './summary/summary-store.js'
 import {
   type NcCalendarEventsRule,
-  NcCalendarEventsRuleInputSchema,
-  NcCalendarEventsRulePatchSchema,
   NcCalendarEventsRuleSchema,
 } from './calendar-events/calendar-events-rule.js'
 import type { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
@@ -812,23 +810,20 @@ export const ncActions = defineCustomActions({
     { kind: 'mutation', caller: 'required' },
   ),
 
-  // ── Calendar events (scheduled upcoming-events digest) ─────────────
+  // ── Calendar digests that did not move to the calendars (planning#1452) ──
+  // They are created and edited there now; here one is only seen and deleted.
   'nc.listCalendarEventsRules': customAction(
     z.object({}),
     z.object({
-      rules: z.array(NcCalendarEventsRuleSchema.extend({ readOnly: z.boolean() })),
-      canAuthor: z.boolean(),
+      rules: z.array(
+        NcCalendarEventsRuleSchema.extend({
+          readOnly: z.boolean(),
+          /** Why it is still here; `null` = it is moving. */
+          notMoved: z.string().nullable(),
+        }),
+      ),
     }),
     { caller: 'required' },
-  ),
-  'nc.upsertCalendarEventsRule': customAction(
-    z.object({
-      ruleId: z.string().optional(),
-      rule: NcCalendarEventsRuleInputSchema.optional(),
-      patch: NcCalendarEventsRulePatchSchema.optional(),
-    }),
-    z.object({ rule: NcCalendarEventsRuleSchema }),
-    { kind: 'mutation', caller: 'required' },
   ),
   'nc.deleteCalendarEventsRule': customAction(
     z.object({ ruleId: z.string() }),
@@ -1200,6 +1195,8 @@ export interface NcSummaryActionDeps {
 
 export interface NcCalendarEventsActionDeps {
   readonly store: NcCalendarEventsStore
+  /** Why a rule did not move to the calendars; `null` = it is moving. */
+  readonly notMoved: (rule: NcCalendarEventsRule) => string | null
 }
 
 export interface NcDeviceReportActionDeps {
@@ -2431,45 +2428,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       const ce = requireCalendarEvents()
       const rules = c.isAdmin ? ce.store.list() : ce.store.listForOwner(c.userId)
       return {
-        rules: rules.map((r) => ({ ...r, readOnly: !c.isAdmin && r.ownerUserId !== c.userId })),
-        canAuthor: true,
+        rules: rules.map((r) => ({
+          ...r,
+          readOnly: !c.isAdmin && r.ownerUserId !== c.userId,
+          notMoved: ce.notMoved(r),
+        })),
       }
-    },
-
-    'nc.upsertCalendarEventsRule': async (input, caller) => {
-      const c = requireCaller(caller)
-      const ce = requireCalendarEvents()
-      if (input.ruleId === undefined) {
-        if (input.rule === undefined) {
-          throw new Error('upsertCalendarEventsRule: rule or ruleId required')
-        }
-        const parsed = NcCalendarEventsRuleInputSchema.parse(input.rule)
-        assertAdminOnlyFields({ tags: parsed.tags }, [], c)
-        await assertTargetsOwned(
-          parsed.targets.map((t) => t.targetId),
-          c,
-        )
-        const rule = await ce.store.create(parsed, c.userId, c.isAdmin ? undefined : c.userId)
-        deps.logger.info('calendar-events rule created', {
-          meta: { ruleId: rule.id, owner: c.userId },
-        })
-        return { rule }
-      }
-      const existing = assertCalendarEventsEditable(input.ruleId, c, ce)
-      if (input.patch === undefined) throw new Error('upsertCalendarEventsRule: patch required')
-      const patch = NcCalendarEventsRulePatchSchema.parse(input.patch)
-      assertAdminOnlyFields({ tags: patch.tags }, [], c, { tags: existing.tags })
-      if (patch.targets !== undefined) {
-        await assertTargetsOwned(
-          patch.targets.map((t) => t.targetId),
-          c,
-        )
-      }
-      const rule = await ce.store.update(input.ruleId, patch)
-      deps.logger.info('calendar-events rule updated', {
-        meta: { ruleId: rule.id, owner: c.userId },
-      })
-      return { rule }
     },
 
     'nc.deleteCalendarEventsRule': async (input, caller) => {

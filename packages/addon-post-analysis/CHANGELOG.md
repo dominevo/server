@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alarm messages list open, skipped, active and triggering devices in the expanded notification
 - The arming message says no device is active when the rules exclude every device they name; it said there was no device restriction
 - Slow storage no longer delays a notification that carries its own content: after 3 seconds it goes out with its title and text
+- Calendar digests move to the calendars: the notification centre hands each one over once, and keeps sending any it cannot move, with the reason in the rules list.
 
 ## [0.1.91] - 2026-12-24
 

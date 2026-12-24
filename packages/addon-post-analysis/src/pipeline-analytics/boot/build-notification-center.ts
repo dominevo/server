@@ -8,6 +8,7 @@ import { reviewSetBlobsOn } from '../../notification-center/review-set-blobs.js'
 import { contentSetBlobsOn } from '../../notification-center/content-set-blobs.js'
 import type { CameraOccupancySnapshot, IScopedLogger } from '@dominevo/types'
 import {
+  calendarDigestAdoptionCapability,
   commandOrigin,
   EventCategory,
   errMsg,
@@ -937,6 +938,16 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       ...(this.isPostProcessingNode
         ? {
             calendars: {
+              digests: {
+                // A call to a singleton nobody provides waits for one: ask the registry first.
+                available: async () => {
+                  const info = await api.capabilities.getCapability.query({
+                    name: calendarDigestAdoptionCapability.name,
+                  })
+                  return info !== null && info.providers.length > 0
+                },
+                adopt: (rule) => api.calendarDigestAdoption.adopt.mutate(rule),
+              },
               listCalendars: async () => {
                 const list = await api.calendars.listCalendars.query()
                 return list.map((c) => ({

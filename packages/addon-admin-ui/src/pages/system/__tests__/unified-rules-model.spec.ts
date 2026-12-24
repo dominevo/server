@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { NcRule } from '@dominevo/types'
-import { parseCalendarEventsRules } from '../notification-calendar-events.helpers'
+import type { SourceRuleView } from '../source-rules.helpers'
 import {
   buildDeviceReportCreateInput,
   buildDeviceReportPatch,
@@ -16,6 +16,7 @@ import {
   countForArea,
   rowsForArea,
   unifyRuleBags,
+  unifiedTypeLabel,
   type UnifiedRuleBags,
 } from '../unified-rules-model'
 
@@ -85,23 +86,18 @@ const timelapses = parseTimelapseRules({
   ],
 })
 
-const calendarEvents = parseCalendarEventsRules({
-  rules: [
-    {
-      id: 'c1',
-      name: 'Week ahead',
-      enabled: true,
-      schedule: {
-        timezone: 'Europe/Rome',
-        windows: [{ days: [1, 2, 3, 4, 5], startMinute: 420, endMinute: 421 }],
-      },
-      horizonDays: 7,
-      deliverEmpty: false,
-      targets: [{ targetId: 't1' }],
-      priority: 3,
-    },
-  ],
-})
+const sourceRules: readonly SourceRuleView[] = [
+  {
+    id: 'c1',
+    addonId: 'calendars',
+    name: 'Week ahead',
+    enabled: true,
+    kindLabel: 'Calendar digest',
+    targetIds: ['t1'],
+    deletable: true,
+    rule: null,
+  },
+]
 
 const deviceReports = parseDeviceReportRules({
   rules: [
@@ -130,7 +126,7 @@ const BAGS: UnifiedRuleBags = {
   ],
   summaries: summaries ?? [],
   timelapses: timelapses ?? [],
-  calendarEvents: calendarEvents ?? [],
+  sourceRules,
   deviceReports: deviceReports ?? [],
 }
 
@@ -138,7 +134,6 @@ describe('unifyRuleBags / rowsForArea', () => {
   it('parses producer fixtures used by the bags', () => {
     expect(summaries).not.toBeNull()
     expect(timelapses).not.toBeNull()
-    expect(calendarEvents).not.toBeNull()
     expect(deviceReports).not.toBeNull()
   })
 
@@ -158,8 +153,18 @@ describe('unifyRuleBags / rowsForArea', () => {
   it('producer tabs keep only their family', () => {
     expect(rowsForArea('summaries', BAGS).map((r) => r.kind)).toEqual(['summary'])
     expect(rowsForArea('timelapses', BAGS).map((r) => r.kind)).toEqual(['timelapse'])
-    expect(rowsForArea('calendar-events', BAGS).map((r) => r.kind)).toEqual(['calendar-events'])
+    expect(rowsForArea('apps', BAGS).map((r) => r.kind)).toEqual(['source'])
     expect(rowsForArea('device-reports', BAGS).map((r) => r.kind)).toEqual(['device-report'])
+  })
+
+  it('two apps with the same rule id are two rows', () => {
+    const twin = sourceRules.map((rule) => ({ ...rule, addonId: 'another-app' }))
+    const rows = rowsForArea('apps', { ...BAGS, sourceRules: [...sourceRules, ...twin] })
+    expect(new Set(rows.map((row) => row.id)).size).toBe(2)
+  })
+
+  it('the Type column shows the name the app gave the kind', () => {
+    expect(rowsForArea('apps', BAGS).map(unifiedTypeLabel)).toEqual(['Calendar digest'])
   })
 
   it('unifyRuleBags is unsorted — rowsForArea owns R1 sort', () => {

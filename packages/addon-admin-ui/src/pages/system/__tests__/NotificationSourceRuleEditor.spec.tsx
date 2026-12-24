@@ -1,0 +1,215 @@
+/** @vitest-environment jsdom */
+/** The editor of a rule an app offers (planning#1504). */
+import type { AppRule, AppRuleSources, RuleChangeResult } from '@dominevo/types'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const RULE: AppRule = {
+  id: 'r1',
+  addonId: 'calendars',
+  kindId: 'digest',
+  name: 'Morning',
+  enabled: true,
+  ownerUserId: 'u2',
+  config: { greeting: 'Hello', days: 2, secret: 'kept' },
+  rev: 4,
+  targetIds: [],
+  createdAt: 1,
+  updatedAt: 1,
+}
+
+function sourcesAnswer(cardinality: 'many' | 'one-per-person' = 'many'): AppRuleSources {
+  return {
+    sources: [
+      {
+        addonId: 'calendars',
+        status: 'ok',
+        kinds: [
+          {
+            kindId: 'digest',
+            label: 'Calendar digest',
+            icon: 'calendar',
+            level: 'personal',
+            cardinality,
+            form: {
+              sections: [
+                {
+                  id: 'main',
+                  title: 'Main',
+                  fields: [{ type: 'text', key: 'greeting', label: 'Greeting' }],
+                },
+              ],
+            },
+            defaults: { greeting: 'Hi' },
+            canTest: true,
+            canCreate: true,
+          },
+        ],
+      },
+    ],
+    targetOptions: [],
+  }
+}
+
+const st = vi.hoisted(() => ({
+  listSources: vi.fn(),
+  save: vi.fn(),
+  test: vi.fn(),
+}))
+
+vi.mock('@dominevo/ui-library', async () => {
+  const real = await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
+  return {
+    ...real,
+    useSystem: () => ({
+      trpcClient: {
+        appRules: {
+          listSources: { query: st.listSources },
+          save: { mutate: st.save },
+          test: { mutate: st.test },
+        },
+      },
+    }),
+  }
+})
+
+import { NotificationSourceRuleEditor } from '../NotificationSourceRuleEditor'
+
+const onSaved = vi.fn()
+
+function renderEditor(rule: AppRule | null): void {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <NotificationSourceRuleEditor rule={rule} onSaved={onSaved} onCancel={() => undefined} />
+    </QueryClientProvider>,
+  )
+}
+
+async function greeting(): Promise<HTMLElement> {
+  return screen.findByDisplayValue(/Hello|Hi/)
+}
+
+function answerSave(result: RuleChangeResult): void {
+  st.save.mockResolvedValueOnce(result)
+}
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.open = false
+  }
+  vi.clearAllMocks()
+  st.listSources.mockResolvedValue(sourcesAnswer())
+})
+afterEach(cleanup)
+
+describe('NotificationSourceRuleEditor', () => {
+  it("reads the choices of the rule's owner, not the administrator's", async () => {
+    renderEditor(RULE)
+    await greeting()
+    expect(st.listSources).toHaveBeenCalledWith(expect.objectContaining({ ownerUserId: 'u2' }))
+  })
+
+  it('saves only what changed, over the version it read', async () => {
+    answerSave({ status: 'saved', rule: RULE })
+    renderEditor(RULE)
+    fireEvent.change(await greeting(), { target: { value: 'Good day' } })
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(st.save).toHaveBeenCalledWith({
+      addonId: 'calendars',
+      kindId: 'digest',
+      id: 'r1',
+      ifRev: 4,
+      name: 'Morning',
+      enabled: true,
+      config: { greeting: 'Good day' },
+    })
+  })
+
+  it('a conflict keeps the changes over the newer version and saves with its rev', async () => {
+    answerSave({
+      status: 'conflict',
+      rule: { ...RULE, rev: 5, config: { greeting: 'Theirs', days: 9 } },
+    })
+    answerSave({ status: 'saved', rule: RULE })
+    renderEditor(RULE)
+    fireEvent.change(await greeting(), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(screen.getByText(/changed by someone else/)).toBeTruthy())
+    expect(onSaved).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    // `days` is the other person's change: not sent back as the old value.
+    expect(st.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ifRev: 5, config: { greeting: 'Mine' } }),
+    )
+  })
+
+  it('an invalid value is said at its field, a refusal at the top; both keep the dialog', async () => {
+    answerSave({ status: 'invalid', issues: [{ path: 'greeting', message: 'Too long' }] })
+    answerSave({ status: 'refused', code: 'x', message: 'Not allowed' })
+    renderEditor(RULE)
+    await greeting()
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(screen.getByText('Too long')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(screen.getByText('Not allowed')).toBeTruthy())
+    expect(screen.queryByText('Too long')).toBeNull()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('a new rule starts from the defaults and names no id', async () => {
+    answerSave({ status: 'saved', rule: RULE })
+    renderEditor(null)
+    expect(await screen.findByDisplayValue('Hi')).toBeTruthy()
+    fireEvent.change(screen.getByTestId('source-rule-name'), { target: { value: 'Mine' } })
+    fireEvent.click(screen.getByTestId('source-rule-save'))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(st.save).toHaveBeenCalledWith({
+      addonId: 'calendars',
+      kindId: 'digest',
+      name: 'Mine',
+      enabled: true,
+      config: {},
+    })
+  })
+
+  it('a rule each person has once has no name to change', async () => {
+    st.listSources.mockResolvedValue(sourcesAnswer('one-per-person'))
+    renderEditor(RULE)
+    await greeting()
+    expect(screen.queryByTestId('source-rule-name')).toBeNull()
+  })
+
+  it('a test sends what is on screen for the owner and stores nothing', async () => {
+    st.test.mockResolvedValue({ status: 'done' })
+    renderEditor(RULE)
+    fireEvent.change(await greeting(), { target: { value: 'Try' } })
+    fireEvent.click(screen.getByTestId('source-rule-test'))
+    await waitFor(() => expect(screen.getByText('Test sent.')).toBeTruthy())
+    expect(st.test).toHaveBeenCalledWith({
+      addonId: 'calendars',
+      kindId: 'digest',
+      ownerUserId: 'u2',
+      config: { greeting: 'Try', days: 2, secret: 'kept' },
+    })
+    expect(st.save).not.toHaveBeenCalled()
+  })
+
+  it('an app that does not answer is named, and nothing can be saved', async () => {
+    st.listSources.mockResolvedValue({
+      sources: [{ addonId: 'calendars', status: 'unavailable', kinds: [] }],
+      targetOptions: null,
+    })
+    renderEditor(RULE)
+    await waitFor(() => expect(screen.getByText(/did not answer: calendars/)).toBeTruthy())
+    expect(screen.getByTestId('source-rule-save').hasAttribute('disabled')).toBe(true)
+  })
+})

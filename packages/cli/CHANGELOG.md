@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue no longer lists the retired "Ask me to confirm detections" rule option
 - The API catalogue knows the call that lists what a person may choose for their own device tile
 - The CLI knows the dashboards methods
+- The rule list tool also shows the rules the add-ons offer.
 
 ## [0.1.79] - 2026-12-24
 

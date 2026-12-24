@@ -817,8 +817,17 @@ export async function saveRule(
 
 export const LIST_RULES_TOOL = 'configure_notification_rules_list'
 
-/** The stores a notification rule lives in: detection/system rules, and the four scheduled producers. */
-export type RuleKind = 'event' | 'summary' | 'timelapse' | 'calendar-events' | 'device-report'
+/**
+ * Where a notification rule lives: detection/system rules, the scheduled producers, and `app`, a rule
+ * an add-on offers (the calendar digests). `calendar-events` is a digest that did not move there.
+ */
+export type RuleKind =
+  | 'event'
+  | 'summary'
+  | 'timelapse'
+  | 'calendar-events'
+  | 'device-report'
+  | 'app'
 
 export interface RuleSummary {
   readonly id: string | null
@@ -842,9 +851,11 @@ export type RuleListResult =
 
 const NC_ADDON_ID = 'pipeline-analytics'
 
+type ProducerKind = Exclude<RuleKind, 'event' | 'app'>
+
 /** The notification-center action that lists each scheduled producer's rules (their own stores). */
 const PRODUCER_LIST_ACTIONS: readonly {
-  readonly kind: Exclude<RuleKind, 'event'>
+  readonly kind: ProducerKind
   readonly action: string
 }[] = [
   { kind: 'calendar-events', action: 'nc.listCalendarEventsRules' },
@@ -867,7 +878,7 @@ const ProducerRuleListSchema = z.looseObject({
 /** One producer's rules, or `null` when the hub did not answer (never an empty list in its place). */
 async function readProducerRules(
   client: HubClient,
-  kind: Exclude<RuleKind, 'event'>,
+  kind: ProducerKind,
   action: string,
 ): Promise<readonly RuleSummary[] | null> {
   try {
@@ -893,6 +904,45 @@ async function readProducerRules(
   }
 }
 
+const AppRuleViewListSchema = z.looseObject({
+  rules: z.array(
+    z.looseObject({
+      id: z.string(),
+      addonId: z.string(),
+      kindId: z.string(),
+      name: z.string(),
+      enabled: z.boolean(),
+      targetIds: z.array(z.string()),
+      summary: z.string().optional(),
+    }),
+  ),
+  sources: z.array(z.looseObject({ addonId: z.string(), status: z.string() })),
+})
+
+interface AppRulesRead {
+  readonly rules: readonly RuleSummary[]
+  /** An add-on (or the whole list) did not answer. */
+  readonly complete: boolean
+}
+
+async function readAppRules(client: HubClient): Promise<AppRulesRead> {
+  const read = await readQuery(client, 'appRules.list', {}, AppRuleViewListSchema)
+  if (!read.ok) return { rules: [], complete: false }
+  return {
+    rules: read.value.rules.map((r) => ({
+      id: r.id,
+      name: r.name,
+      kind: 'app',
+      enabled: r.enabled,
+      delivery: `${r.addonId}/${r.kindId}`,
+      conditions: {},
+      schedule: r.summary ?? '',
+      targets: r.targetIds.length,
+    })),
+    complete: read.value.sources.every((source) => source.status === 'ok'),
+  }
+}
+
 /** Read-only: the rules that exist, of every kind, in operator words. */
 export async function listRules(client: HubClient): Promise<RuleListResult> {
   const read = await readQuery(client, 'notificationRules.listRules', {}, RuleListSchema)
@@ -911,10 +961,16 @@ export async function listRules(client: HubClient): Promise<RuleListResult> {
     }
   })
   const unreadKinds: RuleKind[] = []
+  const apps = await readAppRules(client)
+  if (!apps.complete) unreadKinds.push('app')
+  rules.push(...apps.rules)
+  const moved = new Set(apps.rules.map((rule) => rule.id))
   for (const { kind, action } of PRODUCER_LIST_ACTIONS) {
     const producer = await readProducerRules(client, kind, action)
     if (producer === null) unreadKinds.push(kind)
-    else rules.push(...producer)
+    else {
+      rules.push(...producer.filter((rule) => kind !== 'calendar-events' || !moved.has(rule.id)))
+    }
   }
   return { status: 'ok', rules, unreadKinds }
 }
@@ -932,7 +988,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist, of every kind (event, summary, timelapse, calendar-events, device-report): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not answer for. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest, calendar-events = a digest not moved to the calendars yet): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),

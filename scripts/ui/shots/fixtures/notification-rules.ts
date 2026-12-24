@@ -4,7 +4,7 @@
  * section (`&rule=<id>&editTab=notification`) renders for both kinds — the
  * picture selector, the trigger-zone flag, GIF / clip, and a sensor's linked
  * cameras. Rules of every kind carry tags (D1054) — a summary, a timelapse and
- * a calendar-events rule beside the event rules — and one does not, so the All
+ * an energy summary beside the event rules — and one does not, so the All
  * view's Type column, the tag filter and the by-tag grouping render.
  */
 import { defineFixtures } from './_define'
@@ -92,14 +92,129 @@ const TIMELAPSE = {
   tags: ['Garden'],
 }
 
-const CALENDAR = {
-  ...PRODUCER_BASE,
-  id: 'cal-week',
-  name: 'Week ahead',
-  schedule: SCHEDULE,
+// The rules of the apps (planning#1504): the calendar digest and the reminders each person has.
+const DIGEST_CONFIG = {
+  calendars: ['family'],
   horizonDays: 7,
   deliverEmpty: false,
-  tags: ['Garden'],
+  priority: 3,
+  schedule: { ...SCHEDULE, windows: [{ days: [1, 2, 3, 4, 5], startMinute: 419, endMinute: 420 }] },
+  targetIds: [TARGET],
+}
+const APP_RULE_BASE = {
+  addonId: 'calendars',
+  enabled: true,
+  ownerUserId: 'anna',
+  ownerName: 'Anna',
+  rev: 1,
+  targetIds: [TARGET],
+  createdAt: NOW - 86_400_000,
+  updatedAt: NOW - 3_600_000,
+}
+const APP_RULES = [
+  {
+    ...APP_RULE_BASE,
+    id: 'cal-week',
+    kindId: 'digest',
+    name: 'Week ahead',
+    config: DIGEST_CONFIG,
+    summary: '07:00 · next 7 days · 1 calendar',
+  },
+  {
+    ...APP_RULE_BASE,
+    id: 'reminders:anna',
+    kindId: 'reminders',
+    name: 'Event reminders',
+    config: { destinationIds: [TARGET] },
+    summary: '2 calendars followed',
+  },
+]
+const APP_RULE_SOURCES = {
+  sources: [
+    {
+      addonId: 'calendars',
+      status: 'ok',
+      kinds: [
+        {
+          kindId: 'digest',
+          label: 'Calendar digest',
+          description: 'The upcoming events of the chosen calendars, sent at fixed times.',
+          icon: 'calendar-days',
+          level: 'personal',
+          cardinality: 'many',
+          canCreate: true,
+          canTest: false,
+          defaults: { ...DIGEST_CONFIG, calendars: [], targetIds: [] },
+          form: {
+            sections: [
+              {
+                id: 'what',
+                title: 'What to send',
+                fields: [
+                  {
+                    type: 'multiselect',
+                    key: 'calendars',
+                    label: 'Calendars',
+                    description: 'None chosen: every calendar you can see.',
+                    options: [
+                      { value: 'family', label: 'Family' },
+                      { value: 'waste', label: 'Waste collection' },
+                    ],
+                  },
+                  { type: 'number', key: 'horizonDays', label: 'Days ahead', min: 1, max: 14 },
+                  { type: 'boolean', key: 'deliverEmpty', label: 'Send also when nothing is on' },
+                ],
+              },
+              {
+                id: 'when',
+                title: 'When and where',
+                fields: [
+                  { type: 'schedule', key: 'schedule', label: 'Send at', mode: 'times' },
+                  { type: 'notification-target-multiselect', key: 'targetIds', label: 'Send to' },
+                  { type: 'number', key: 'priority', label: 'Priority', min: 1, max: 5 },
+                ],
+              },
+            ],
+          },
+        },
+        {
+          kindId: 'reminders',
+          label: 'Event reminders',
+          icon: 'bell',
+          level: 'personal',
+          cardinality: 'one-per-person',
+          canCreate: false,
+          canTest: false,
+          defaults: {},
+          form: {
+            sections: [
+              {
+                id: 'reminders',
+                title: 'Event reminders',
+                fields: [
+                  {
+                    type: 'notification-target-multiselect',
+                    key: 'destinationIds',
+                    label: 'Send to',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+  targetOptions: [{ id: TARGET, label: 'Family phones', kindId: 'ntfy' }],
+}
+// A digest the calendars cannot take: read-only, with its reason.
+const DIGEST_LEFT = {
+  ...PRODUCER_BASE,
+  id: 'cal-old',
+  name: 'Old digest',
+  schedule: SCHEDULE,
+  readOnly: true,
+  notMoved: 'its owner no longer exists',
 }
 
 const DEVICE_REPORT = {
@@ -380,6 +495,8 @@ export default defineFixtures({
         status: { isRunning: false, lastRunAt: null, lastError: null },
       },
     ],
+    'appRules.list': { rules: APP_RULES, sources: [{ addonId: 'calendars', status: 'ok' }] },
+    'appRules.listSources': APP_RULE_SOURCES,
     'notificationRules.listSnoozes': { snoozes: [] },
     'auth.listLoginMethods': [],
     'mut:addons.custom': (input: unknown) => {
@@ -395,7 +512,7 @@ export default defineFixtures({
       }
       if (action === 'nc.listSummaryRules') return { rules: [SUMMARY], canAuthor: true }
       if (action === 'nc.listTimelapseRules') return { rules: [TIMELAPSE] }
-      if (action === 'nc.listCalendarEventsRules') return { rules: [CALENDAR], canAuthor: true }
+      if (action === 'nc.listCalendarEventsRules') return { rules: [DIGEST_LEFT] }
       if (action === 'nc.listDeviceReportRules') return { rules: [DEVICE_REPORT], canAuthor: true }
       return { ok: true }
     },

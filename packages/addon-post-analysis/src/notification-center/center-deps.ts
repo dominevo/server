@@ -9,6 +9,7 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
+import type { CalendarDigestAdoptPort } from './calendar-events/calendar-events-handover.js'
 import type { CalendarEventsListed } from './calendar-events/calendar-events-producer.js'
 import type { GroupPostReader } from './group-post-history.js'
 import type { NcArtifactPublishMeta } from './artifact-index.js'
@@ -556,9 +557,11 @@ export interface NotificationCenterDeps {
   ) => Promise<NcArtifactPublication>
   /**
    * The calendars singleton — listCalendars / listEvents for the
-   * calendar-events producer. Absent ⇒ CRUD still works, no producer ticks.
+   * calendar-events producer. Absent ⇒ no producer ticks.
    */
   readonly calendars?: {
+    /** Who takes the digests over (planning#1452). */
+    readonly digests: CalendarDigestAdoptPort
     readonly listCalendars: () => Promise<readonly CalendarEventsListed[]>
     readonly listEvents: (input: {
       readonly calendarIds: readonly string[]
