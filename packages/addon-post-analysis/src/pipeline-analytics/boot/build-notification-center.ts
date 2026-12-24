@@ -8,11 +8,13 @@ import { reviewSetBlobsOn } from '../../notification-center/review-set-blobs.js'
 import { contentSetBlobsOn } from '../../notification-center/content-set-blobs.js'
 import type { CameraOccupancySnapshot, IScopedLogger } from '@dominevo/types'
 import {
+  calendarDigestAdoptionCapability,
   commandOrigin,
   EventCategory,
   errMsg,
   instanceSourceOverApi,
   kebabToCamel,
+  readCalendarPeople,
   readDeviceStateFrom,
   sensorLevelCapOf,
   viewerLinkBaseOf,
@@ -977,6 +979,34 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       ...(this.isPostProcessingNode
         ? {
             calendars: {
+              digests: {
+                // A call to a singleton nobody provides waits for one: ask the registry first.
+                available: async () => {
+                  const info = await api.capabilities.getCapability.query({
+                    name: calendarDigestAdoptionCapability.name,
+                  })
+                  return info !== null && info.providers.length > 0
+                },
+                adopt: (rule) => api.calendarDigestAdoption.adopt.mutate(rule),
+              },
+              people: () =>
+                readCalendarPeople(
+                  {
+                    accounts: () => api.userManagement.listUsers.query(),
+                    features: async () => {
+                      const [catalog, overrides] = await Promise.all([
+                        api.permissions.getCatalog.query(),
+                        api.permissions.getRoleOverrides.query(),
+                      ])
+                      return { catalog: catalog.entries, roleOverrides: overrides.viewer }
+                    },
+                  },
+                  (error) => {
+                    this.ctx.logger.warn('who may see the calendars cannot be read', {
+                      meta: { error: error instanceof Error ? error.message : String(error) },
+                    })
+                  },
+                ),
               listCalendars: async () => {
                 const list = await api.calendars.listCalendars.query()
                 return list.map((c) => ({

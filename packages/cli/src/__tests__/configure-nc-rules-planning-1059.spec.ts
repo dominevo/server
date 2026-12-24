@@ -199,13 +199,32 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     if (answer instanceof Error) throw answer
     return answer
   }
+  const appRules = {
+    rules: [
+      {
+        id: 'a1',
+        addonId: 'calendars',
+        kindId: 'digest',
+        name: 'Week ahead',
+        enabled: true,
+        targets: { kind: 'ids', ids: ['t', 'u'] },
+        summary: '07:00 · 7 days',
+      },
+    ],
+    sources: [{ addonId: 'calendars', status: 'ok' }],
+  }
   const answers = {
     'notificationRules.listRules': {
       rules: [{ id: 'e1', name: 'Door', enabled: true, delivery: 'immediate', targets: [] }],
     },
+    'appRules.list': appRules,
     'addons.custom': custom({
       'nc.listCalendarEventsRules': {
-        rules: [{ id: 'c1', name: 'Waste', enabled: true, targets: [{ targetId: 't' }] }],
+        rules: [
+          { id: 'c1', name: 'Waste', enabled: true, targets: [{ targetId: 't' }] },
+          // Moved a moment ago: the calendars list it.
+          { id: 'a1', name: 'Week ahead', enabled: true, targets: [{ targetId: 't' }] },
+        ],
         canAuthor: true,
       },
       'nc.listDeviceReportRules': {
@@ -222,11 +241,17 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
     expect(out.rules.map((r) => [r.id, r.kind])).toEqual([
       ['e1', 'event'],
+      ['a1', 'app'],
       ['c1', 'calendar-events'],
       ['d1', 'device-report'],
       ['s1', 'summary'],
       ['t1', 'timelapse'],
     ])
+    expect(out.rules.find((r) => r.id === 'a1')).toMatchObject({
+      delivery: 'calendars/digest',
+      schedule: '07:00 · 7 days',
+      targets: 2,
+    })
     expect(out.rules.find((r) => r.id === 'c1')?.targets).toBe(1)
     expect(out.rules.find((r) => r.id === 's1')?.enabled).toBe(false)
     expect(out.unreadKinds).toEqual([])
@@ -244,8 +269,40 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     })
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
-    expect(out.rules.map((r) => r.id)).toEqual(['e1'])
+    expect(out.rules.map((r) => r.id)).toEqual(['e1', 'a1'])
     expect(out.unreadKinds).toEqual(['calendar-events'])
+  })
+
+  it('an add-on that did not answer is named, and its silence is not "no rules"', async () => {
+    const { ctx } = fakeHub({
+      ...answers,
+      'appRules.list': { rules: [], sources: [{ addonId: 'calendars', status: 'unavailable' }] },
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.unreadKinds).toEqual(['app'])
+  })
+
+  it('a rule it cannot read is said, and takes no other rule with it', async () => {
+    const [rule] = appRules.rules
+    const { ctx } = fakeHub({
+      ...answers,
+      'appRules.list': {
+        rules: [
+          { ...rule, id: 'a2', targets: { kind: 'a-later-kind' } },
+          { ...rule, targets: { kind: 'own-devices' } },
+          { ...rule, id: 'a3', targets: { kind: 'not-shown' } },
+        ],
+        sources: appRules.sources,
+      },
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules.filter((r) => r.kind === 'app')).toMatchObject([
+      { id: 'a1', targets: 'own-devices' },
+      { id: 'a3', targets: 'not-shown' },
+    ])
+    expect(out.unreadKinds).toEqual(['app'])
   })
 })
 

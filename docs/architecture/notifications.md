@@ -35,6 +35,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-selection.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-window.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-producer.ts
+  - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-handover.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-producer.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-read.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/pacing-check.ts
@@ -953,7 +954,7 @@ mirror the two keys strips them on save. Until the viewer carries them keep-only
 
 What both editors must keep true (operator review, 2026-10-01):
 
-- **Tags on every kind.** Event, summary, timelapse, calendar-events and device-report rules
+- **Tags on every kind the centre owns.** Event, summary, timelapse and device-report rules
   carry optional, admin-only `tags` ([D1054](../decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md));
   every Rules area, All included, filters and groups them through
   `TaggedDataTable`, and a kind whose list failed shows an error, never "no rules".
@@ -1848,7 +1849,7 @@ and the external group post call it.
 | A rule-authored or sender-supplied click URL | `{url, icon: 'external-link'}` (wins over everything) |
 | A detection (a device with a camera id) | `{app: 'viewer', target: 'camera:<deviceId>@<epochMs>', icon: 'camera'}` |
 | A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
-| A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
+| A calendar reminder or digest | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}`, given by the calendars builtin in its raise |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
 | A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, saved on the post before the push and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
@@ -5309,10 +5310,8 @@ state-word transition.
   device or by action, the trigger device as a target of its own). The runner
   resolves `actionId` through the action index (`vocabCall`); a save that names
   a device not offering the action is refused (`assertStepsOffered`).
-- **Calendar-events rules.** HA `calendar-source` plus a hub aggregator feed
-  scheduled windows into NC (`calendar-events/*`); a rule can fire on calendar
-  membership the same way a digest fires on a closed window — separate from
-  detection triggers.
+- **Calendar digests** were a rule kind of the centre; they belong to the calendars now, see
+  "The rules of the apps" below.
 - **Alarm named profiles + secure-on-arm.** Profiles snapshot a mode's
   membership / delays for seasonal swaps (`createAlarmProfile` family).
   Controllable openings default to **secure on arm** (close/lock when that
@@ -5637,7 +5636,7 @@ a device binding `energy-system`: produced, exported, imported, house, heat
 pump, battery charged/discharged and the current state of charge.
 
 - Producer, store, read, body and delivery sit in `notification-center/device-report/`,
-  cloned from calendar-events. Hub-only: the `deviceReports` port is
+  in the shape of the other window producers. Hub-only: the `deviceReports` port is
   `device-history` through `ctx.api`.
 - Totals and the house balance are `@dominevo/types` `energy-balance.ts`, the
   card's own derivation. Tier: 5 m up to 48 h, else 1 h. The store reads from
@@ -6058,3 +6057,43 @@ Snooze and the target's own off switch apply to a raised row like any other. The
 behind a raised row, so nobody can opt one target out of one addon's notifications today. A
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
+
+## The rules of the apps: `notification-source` and `app-rules` ([D1244](../decisions/adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md), planning#1504)
+
+Which addon does what, and who may see a rule: [addon-rules.md](addon-rules.md). The centre only
+delivers what such a rule raises.
+
+- **Admin UI.** The Rules page has ONE family `source`, the area "Apps" (`use-source-rules.tsx`):
+  list, switch, delete and editor for every kind of every addon, with no code per addon. The
+  editor (`NotificationSourceRuleEditor.tsx`) draws the kind's form with the schema form. Target
+  choices come from `app-rules.listSources`; `null` there means "could not be read" and keeps what
+  is chosen. A field type the form does not know is named as not supported and left out of the
+  save, so the stored value stays. An app that did not answer is named above the list, never "no
+  rules", and so is one that answered in part, with the ids it could not read.
+  "Last sent" is the rule's `lastSentAt`. A save answered `conflict` keeps the person's changes over the new version.
+- **Not offered on these rules:** tags, a text template and per-target settings.
+- **An app may draw its own page** over the same methods.
+- **MCP.** The rule list tool answers them as kind `app`.
+
+### The calendar digests moved to the calendars (planning#1452)
+
+For ONE release the centre still holds the old rows, only to hand them over
+(`calendar-events-handover.ts`): freeze the rule with what was already sent, ask
+`calendar-digest-adoption.adopt`, mark it moved. A frozen rule is sent by nobody here until an
+ANSWER comes; no answer is asked again, and a rule already taken answers `already`. So neither a
+crash nor either order of update repeats a window, and a window that closes meanwhile is sent by
+whoever holds the rule, within 36 hours.
+
+- A rule the calendars cannot carry whole (own text, tags, settings of a single target, a schedule
+  by season or holiday, hub-wide wording for digests, too many targets, an owner who is gone) stays
+  here, is still sent from here, and is listed in the admin UI with the reason. It can be deleted,
+  not edited.
+- What is sent from here follows the calendars' owner rule (`calendarAccessOf`): nothing goes out
+  for an owner who is deleted, disabled or may no longer see the calendars. The rule is kept and the
+  window is closed, with one line in the log. While the users cannot be read, the window stays owed.
+- `nc.listCalendarEventsRules` and `nc.deleteCalendarEventsRule` remain for those rows; there is
+  no way to create one here. The old rows, the producer, these actions and
+  `calendar-digest-adoption` are deleted together one release later.
+- A digest is never sent empty because a calendar could not be read: the calendars builtin tries
+  again for ten minutes, then sends what it could read and logs what is missing; with nothing read
+  it goes on trying.

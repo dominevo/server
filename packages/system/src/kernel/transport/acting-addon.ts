@@ -13,6 +13,7 @@
  * grouped addon stamped with its group was refused its own rows and its migration blocked it.
  * `notification-send`: an occurrence key and a rate limit belong to one addon, never to the group.
  * `notification-answers`: the owner checks that the notification centre hands over, by its addon id.
+ * `calendar-digest-adoption`: the same check, for the one hand-over of the digest rules.
  */
 export const ADDON_KEYED_CAPS: readonly string[] = [
   'records',
@@ -20,6 +21,7 @@ export const ADDON_KEYED_CAPS: readonly string[] = [
   'integrations',
   'notification-send',
   'notification-answers',
+  'calendar-digest-adoption',
 ]
 
 /** A child claimed an addon its runner does not host. Typed so a caller can tell it from a crash. */

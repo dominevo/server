@@ -4081,6 +4081,7 @@ export default class PipelineAnalyticsAddon
       },
       calendarEvents: {
         store: center.calendarEventsStore,
+        notMoved: (rule) => center.calendarEventsNotMoved(rule),
       },
       deviceReports: {
         store: center.deviceReportStore,

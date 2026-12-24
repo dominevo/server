@@ -97,12 +97,14 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   const { settings, destinationOptions } = answer
   const nowMs = Date.now()
   const destinations = destinationsShown(settings.destinationIds, destinationOptions)
-  const hasDestinations = destinationOptions.length > 0
+  const hasDestinations = destinationOptions !== null && destinationOptions.length > 0
   // A saved device the hub no longer offers can still be removed, so the row opens for it too.
-  const canPickDestinations = hasDestinations || !destinations.all
+  const canPickDestinations = destinationOptions !== null && (hasDestinations || !destinations.all)
+  const answeredHint = hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
+  const destinationsHint = destinationOptions === null ? 'v2.calendarApp.notify.destinations.unread' : answeredHint
   const everyDestination = stagedDestinations.length === 0
   const destinationRows = [
-    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, detail: everyDestination ? t('v2.calendarApp.notify.destinations.included') : undefined })),
+    ...(destinationOptions ?? []).map((option) => ({ value: option.id, label: option.label, detail: everyDestination ? t('v2.calendarApp.notify.destinations.included') : undefined })),
     ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
   ]
   const closeDestinations = (): void => {
@@ -131,8 +133,8 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         />
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
-          description={t(hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none')}
-          value={canPickDestinations ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
+          description={t(destinationsHint)}
+          value={canPickDestinations || destinationOptions === null ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
           onPress={
             canPickDestinations
               ? () => {

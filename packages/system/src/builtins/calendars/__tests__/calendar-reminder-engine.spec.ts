@@ -6,6 +6,7 @@ import {
   createRecordsAccess,
   type CalendarEvent,
   type CalendarListEventsCheckedResult,
+  type CalendarPerson,
   type ICalendarSourceProvider,
   type IScopedLogger,
   type MyCalendarNotifications,
@@ -84,7 +85,8 @@ interface World {
   targets: readonly NotificationTargetRef[]
   targetsUnreadable: boolean
   failTargets: boolean
-  admins: readonly string[]
+  people: readonly CalendarPerson[]
+  failPeople: boolean
   /** Awaited inside every read of the source's events, and inside every hand-over. */
   duringRead: () => Promise<void>
   duringRaise: () => Promise<void>
@@ -183,7 +185,11 @@ async function world(): Promise<World> {
     ],
     targetsUnreadable: false,
     failTargets: false,
-    admins: [],
+    people: [
+      { id: 'ann', isAdmin: false, access: 'allowed' },
+      { id: 'bob', isAdmin: false, access: 'allowed' },
+    ],
+    failPeople: false,
     duringRead: async () => {},
     duringRaise: async () => {},
     afterChoicesRead: async () => {},
@@ -228,7 +234,10 @@ async function world(): Promise<World> {
           unreadable: w.targetsUnreadable ? [{ addonId: 'y', error: 'down' }] : [],
         }
       },
-      isAdmin: async (userId) => w.admins.includes(userId),
+      people: async () => {
+        if (w.failPeople) throw new Error('users are down')
+        return w.people
+      },
       read: { sources: () => [{ id: 'src', provider }], timeoutMs: 1_000, logger },
       send: {
         raise: async (input) => {
@@ -926,6 +935,51 @@ describe('the quiet time is judged for the moment the reminder is for', () => {
   })
 })
 
+describe('a person who may not see the calendars any more', () => {
+  async function due(): Promise<World> {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    return w
+  }
+  const row = (w: World) => w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)
+
+  it.each<[string, readonly CalendarPerson[], string]>([
+    ['deleted', [], 'owner-gone'],
+    ['disabled', [{ id: 'ann', isAdmin: false, access: 'disabled' }], 'owner-disabled'],
+    [
+      'without the feature',
+      [{ id: 'ann', isAdmin: false, access: 'not-allowed' }],
+      'calendars-not-allowed',
+    ],
+  ])('%s: nothing is sent, said once, and the rule stays', async (_what, people, reason) => {
+    const w = await due()
+    w.people = people
+    await w.engine.fire()
+    await w.engine.fire()
+    expect(w.raised).toEqual([])
+    expect(await row(w)).toMatchObject({ state: 'skipped', reason })
+    expect(w.logger.lines.filter((l) => l.includes('calendar reminder not sent'))).toHaveLength(1)
+    expect((await w.rules.listAll()).rules).toHaveLength(1)
+  })
+
+  it('an access that cannot be read keeps the reminder owed, and it goes when it can', async () => {
+    const w = await due()
+    w.failPeople = true
+    await w.engine.fire()
+    w.failPeople = false
+    const readable = w.people
+    w.people = [{ id: 'ann', isAdmin: false, access: 'unknown' }]
+    await w.engine.fire()
+    expect(w.raised).toEqual([])
+    expect(await row(w)).toMatchObject({ state: 'planned' })
+    w.people = readable
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(1)
+  })
+})
+
 describe('the chosen destinations are checked again when the reminder leaves', () => {
   const TARGETS: readonly NotificationTargetRef[] = [
     { id: 'shared', name: 'Shared', kind: 'app', addonId: 'x', enabled: true },
@@ -970,7 +1024,7 @@ describe('the chosen destinations are checked again when the reminder leaves', (
 
   it("an administrator keeps another person's target", async () => {
     const w = await fired((world) => {
-      world.admins = ['ann']
+      world.people = [{ id: 'ann', isAdmin: true, access: 'allowed' }]
     })
     expect(targetIds(w)).toEqual([['shared', 'mine', 'bobs']])
   })

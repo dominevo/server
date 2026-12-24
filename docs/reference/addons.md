@@ -4,7 +4,7 @@
 
 # Addons
 
-109 addon manifests across 57 packages.
+110 addon manifests across 57 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -24,6 +24,7 @@ this column exists to stop.
 | `agent-ui` | `@dominevo/addon-agent-ui` | system | own runner | `agent-only` | — | — | `admin-ui` |
 | `ai` | `@dominevo/addon-ai` | analytics | own runner | `any-node` | `ml` | — | `ai-assist` `integration-instances` `llm` `llm-runtime` `node-removal-hook` |
 | `alert-center` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `alerts` `jobs` `retention-source` |
+| `app-rules` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `app-rules` |
 | `apps-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `apps` |
 | `artifacts` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `artifacts` `device-removal-hook` |
 | `audio-analyzer` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `audio-analysis` `audio-analyzer` |
@@ -35,7 +36,7 @@ this column exists to stop.
 | `bosch-home-connect` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `dishwasher` `integration-instances` `running-state` |
 | `bosch-homecom` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `climate-control` `device-adoption` `device-provider` `heat-pump-control` `heat-pump-status` `integration-instances` `water-heater` |
 | `bosch-shc` | `@dominevo/addon-provider-bosch` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
-| `calendars` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `app-source` `calendar-notifications` `calendar-source` `calendars` `calendars-read` `integration-instances` |
+| `calendars` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `app-source` `calendar-digest-adoption` `calendar-source` `calendars` `calendars-read` `integration-instances` `notification-source` |
 | `camera-grid` | `@dominevo/server-framework` | system | own runner | `any-node` | — | unique | `camera-grid-layout` `motion` |
 | `climate-window-watch` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` |
 | `cloudflare-tunnel` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `network-access` |
@@ -136,4 +137,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 30
-- `system` — 52
+- `system` — 53

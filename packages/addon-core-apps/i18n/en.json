@@ -132,6 +132,7 @@
   "v2.calendarApp.notify.destinations.label": "Where to receive",
   "v2.calendarApp.notify.destinations.hint": "My devices",
   "v2.calendarApp.notify.destinations.none": "None of your devices can receive notifications yet.",
+  "v2.calendarApp.notify.destinations.unread": "Your devices cannot be read right now.",
   "v2.calendarApp.notify.destinations.all": "All",
   "v2.calendarApp.notify.destinations.included": "Included with All",
   "v2.calendarApp.notify.destinations.unavailable": "Unavailable device",

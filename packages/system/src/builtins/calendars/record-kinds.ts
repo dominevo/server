@@ -2,9 +2,11 @@
  * Record kinds owned by calendars (phase 4).
  */
 import {
+  CalendarAllDayTimeSchema,
   CalendarPreferencesSchema,
   CalendarReminderSchema,
   CALENDAR_REMINDERS_MAX,
+  FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
   defineRecordKinds,
   type DefinedRecordKind,
@@ -12,6 +14,7 @@ import {
 } from '@dominevo/types'
 import { z } from 'zod'
 import type { IsolatedRecordKinds } from '../records-isolated.js'
+import { DigestRuleBodySchema, type DigestRuleBody } from './digest/digest-rule.js'
 
 /** The legacy collection the kind replaced; read only without records. */
 export const CALENDARS_USER_PREFS_COLLECTION = 'calendars:user-prefs'
@@ -26,13 +29,30 @@ const _calendarUserPrefsBody: z.ZodType<CalendarUserPrefsBody> = z.object({
 })
 export const CalendarUserPrefsBodySchema: z.ZodType<CalendarUserPrefsBody> = _calendarUserPrefsBody
 
+/**
+ * A person's reminder settings as they are stored and saved: a key this version does not know is
+ * kept, so an older hub does not erase what a newer one or an app stored.
+ */
+const _keptCalendarNotifications = MyCalendarNotificationsSchema.loose().extend({
+  followed: z.record(
+    z.string().min(1),
+    FollowedCalendarSchema.loose().extend({
+      reminders: z.array(CalendarReminderSchema.loose()).max(CALENDAR_REMINDERS_MAX),
+    }),
+  ),
+  allDayTime: CalendarAllDayTimeSchema.loose(),
+  mute: z.looseObject({ untilMs: z.number().int().nullable() }).nullable(),
+})
+export const KeptCalendarNotificationsSchema: z.ZodType<MyCalendarNotifications> =
+  _keptCalendarNotifications
+
 /** One person's reminder rule (planning#1452): the settings, stamped with their owner. */
 export type CalendarNotifyUserBody = MyCalendarNotifications & {
   readonly ownerUserId: string
   readonly updatedAt: number
 }
 export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
-  MyCalendarNotificationsSchema.extend({
+  _keptCalendarNotifications.extend({
     ownerUserId: z.string().min(1),
     updatedAt: z.number(),
   })
@@ -126,11 +146,22 @@ export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerB
 export const CALENDAR_REMINDER_LEDGER_TTL_MS: number = 45 * 24 * 60 * 60 * 1000
 
 const _calendarsRecordKinds = defineRecordKinds({
+  'digest-rules': {
+    schema: DigestRuleBodySchema,
+    class: 'config',
+    writeTrigger:
+      'a person or an administrator saves, switches or deletes a digest through `app-rules`; the digest producer notes a window it handed over; `calendar-digest-adoption` takes over a rule of the notification centre',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'owner', fields: ['ownerUserId'] }],
+    retention: {
+      none: 'a row goes when its owner deletes the rule or is deleted; the deleted rows of rules taken over from the notification centre stay, a few, until that hand-over is removed',
+    },
+  },
   'notify-user': {
     schema: CalendarNotifyUserBodySchema,
     class: 'config',
-    writeTrigger:
-      '`calendar-notifications.setMine` upserts the caller row; `setFor` the row an admin names',
+    writeTrigger: 'a save of the `reminders` rule through `app-rules` upserts the row of its owner',
     device: 'none',
     at: 'none',
     indexes: [{ name: 'owner', fields: ['ownerUserId'] }],
@@ -174,6 +205,7 @@ const _calendarsRecordKinds = defineRecordKinds({
 }) satisfies IsolatedRecordKinds
 
 export type CalendarsRecordKindsMap = {
+  readonly 'digest-rules': DefinedRecordKind<z.ZodType<DigestRuleBody>>
   readonly 'notify-user': DefinedRecordKind<z.ZodType<CalendarNotifyUserBody>>
   readonly 'reminder-exceptions': DefinedRecordKind<z.ZodType<CalendarReminderExceptionBody>>
   readonly 'reminder-ledger': DefinedRecordKind<z.ZodType<CalendarReminderLedgerBody>>

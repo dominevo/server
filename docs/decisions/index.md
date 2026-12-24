@@ -4,7 +4,7 @@
 
 # Decisions
 
-1203 architecture decision records. One file per decision, never
+1204 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1217,6 +1217,7 @@ that rots.
 | D1238 | [A stored device feature is added on presence and removed only on a retraction](adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md) | ✅ accepted | 2026-12-24 |
 | D1239 | [A button on a raised notification is a choice id judged against the row, never a grant; the first choice of a person stands and is handed over like an answer](adr-1239-a-button-on-a-raised-notification-is-a-choice-id-judged-against-the-row-never-a-grant.md) | ✅ accepted | 2026-12-24 |
 | D1240 | [A person's token may carry a cap whose admin methods are all mounted behind the admin gate, and stored device credentials follow the rule at boot](adr-1240-a-persons-token-may-carry-a-cap-whose-admin-methods-are-mounted-behind-the-admin-gate.md) | ✅ accepted | 2026-12-24 |
+| D1244 | [An addon offers its notification rules through one capability, and people reach them through one door that decides access](adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md) | ✅ accepted | 2026-12-24 |
 | D1247 | [One read of auth is bridged to the hub's own runners by path, and the namespace stays closed](adr-1247-one-read-of-auth-is-bridged-to-the-hubs-own-runners-by-path-and-the-namespace-stays-closed.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:

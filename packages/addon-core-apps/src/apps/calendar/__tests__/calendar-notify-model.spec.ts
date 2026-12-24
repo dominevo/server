@@ -161,6 +161,8 @@ describe('where reminders go', () => {
     expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ all: false, chosen: ['phone', 'tablet'], unavailable: [] })
     expect(destinationsShown(['phone', 'gone'], options)).toEqual({ all: false, chosen: ['phone', 'gone'], unavailable: ['gone'] })
     expect(destinationsShown(['gone'], options)).toEqual({ all: false, chosen: ['gone'], unavailable: ['gone'] })
+    // Devices that could not be read say nothing about a saved one.
+    expect(destinationsShown(['phone'], null)).toEqual({ all: false, chosen: ['phone'], unavailable: [] })
   })
   it('sends what was ticked and unticked, applied to the choice the hub holds now', () => {
     const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })

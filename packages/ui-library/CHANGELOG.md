@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the rules of the apps (app-rules)
+
 ## [0.1.102] - 2026-12-24
 
 ### Changed

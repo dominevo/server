@@ -711,6 +711,14 @@ export {
   resolveEffectiveFeatures,
 } from './auth/features.js'
 export {
+  type CalendarAccess,
+  type CalendarAccount,
+  calendarAccessOf,
+  type CalendarPeopleReads,
+  type CalendarPerson,
+  readCalendarPeople,
+} from './auth/calendar-people.js'
+export {
   type PreferenceNamespace,
   PreferenceNamespaceSchema,
   type PreferenceRow,
@@ -2692,6 +2700,13 @@ export {
   subjectHasPath,
 } from './notification/media-image.js'
 export { isScheduleActive, scheduleNamesUnreadModes } from './notification/schedule.js'
+export {
+  findLastClosedWindow,
+  findNextWindowOpen,
+  type ClosedWindow,
+  type FindClosedWindowInput,
+  type FindNextWindowInput,
+} from './notification/closed-window.js'
 // ── Subject path: the one geometry of a track's path over a frame ────
 export {
   buildSubjectPath,

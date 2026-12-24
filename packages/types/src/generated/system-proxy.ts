@@ -14,6 +14,7 @@ import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.j
 import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import type { aiAssistCapability } from '../capabilities/ai-assist.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
+import type { appRulesCapability } from '../capabilities/app-rules.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
 import type { artifactsCapability } from '../capabilities/artifacts.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
@@ -22,7 +23,7 @@ import type { auditCapability } from '../capabilities/audit.cap.js'
 import type { backupCapability } from '../capabilities/backup.cap.js'
 import type { boardKeySourceCapability } from '../capabilities/board-key-source.cap.js'
 import type { brokerCapability } from '../capabilities/broker.cap.js'
-import type { calendarNotificationsCapability } from '../capabilities/calendar-notifications.cap.js'
+import type { calendarDigestAdoptionCapability } from '../capabilities/calendar-digest-adoption.cap.js'
 import type { calendarsCapability } from '../capabilities/calendars.cap.js'
 import type { calendarsEditCapability } from '../capabilities/calendars-edit.cap.js'
 import type { calendarsReadCapability } from '../capabilities/calendars-read.cap.js'
@@ -123,6 +124,7 @@ export interface SystemProxy {
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
+  readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
   readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
@@ -131,7 +133,7 @@ export interface SystemProxy {
   readonly backup: Pick<InferProvider<typeof backupCapability>, 'listDestinations' | 'trigger' | 'listRuns' | 'cancel' | 'list' | 'listLocations' | 'getEntries' | 'restore' | 'getEncryption' | 'setupEncryption' | 'disableEncryption' | 'checkBackupKey' | 'delete' | 'listArchives' | 'upsertDestinationPolicy' | 'previewSchedule' | 'listSchedules' | 'listAvailableDatabases' | 'upsertSchedule' | 'deleteSchedule'>
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
-  readonly calendarNotifications: Pick<InferProvider<typeof calendarNotificationsCapability>, 'getMine' | 'setMine' | 'listAll' | 'setFor'>
+  readonly calendarDigestAdoption: Pick<InferProvider<typeof calendarDigestAdoptionCapability>, 'adopt'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
   readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent' | 'moveEvent'>
   readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
@@ -325,6 +327,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     dismiss: (input?: unknown) => dispatch('alerts', 'dismiss', 'mutation', input),
   }
 
+  const appRulesInterface = {
+    listSources: (input?: unknown) => dispatch('appRules', 'listSources', 'query', input),
+    list: (input?: unknown) => dispatch('appRules', 'list', 'query', input),
+    save: (input?: unknown) => dispatch('appRules', 'save', 'mutation', input),
+    setEnabled: (input?: unknown) => dispatch('appRules', 'setEnabled', 'mutation', input),
+    delete: (input?: unknown) => dispatch('appRules', 'delete', 'mutation', input),
+    test: (input?: unknown) => dispatch('appRules', 'test', 'mutation', input),
+    removeUser: (input?: unknown) => dispatch('appRules', 'removeUser', 'mutation', input),
+  }
+
   const appsInterface = {
     listApps: (input?: unknown) => dispatch('apps', 'listApps', 'query', input),
     getNavBadges: (input?: unknown) => dispatch('apps', 'getNavBadges', 'query', input),
@@ -406,11 +418,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getStatus: (input?: unknown) => dispatch('broker', 'getStatus', 'query', input),
   }
 
-  const calendarNotificationsInterface = {
-    getMine: (input?: unknown) => dispatch('calendarNotifications', 'getMine', 'query', input),
-    setMine: (input?: unknown) => dispatch('calendarNotifications', 'setMine', 'mutation', input),
-    listAll: (input?: unknown) => dispatch('calendarNotifications', 'listAll', 'query', input),
-    setFor: (input?: unknown) => dispatch('calendarNotifications', 'setFor', 'mutation', input),
+  const calendarDigestAdoptionInterface = {
+    adopt: (input?: unknown) => dispatch('calendarDigestAdoption', 'adopt', 'mutation', input),
   }
 
   const calendarsInterface = {
@@ -1578,6 +1587,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     aiActions: aiActionsInterface,
     aiAssist: aiAssistInterface,
     alerts: alertsInterface,
+    appRules: appRulesInterface,
     apps: appsInterface,
     artifacts: artifactsInterface,
     audioAnalyzer: audioAnalyzerInterface,
@@ -1586,7 +1596,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     backup: backupInterface,
     boardKeySource: boardKeySourceInterface,
     broker: brokerInterface,
-    calendarNotifications: calendarNotificationsInterface,
+    calendarDigestAdoption: calendarDigestAdoptionInterface,
     calendars: calendarsInterface,
     calendarsEdit: calendarsEditInterface,
     calendarsRead: calendarsReadInterface,

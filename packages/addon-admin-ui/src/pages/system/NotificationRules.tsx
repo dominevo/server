@@ -485,7 +485,7 @@ export function NotificationRulesPage({
 
   const rules = rulesQuery.data ?? []
 
-  // The scheduled producers (Summaries / Timelapses / Calendar events / Energy summary): their
+  // The scheduled producers (Summaries / Timelapses / Energy summary) and the apps' rules: their
   // lists, mutations, editors and confirm dialogs. The table below is ONE
   // table over event rules AND these rows — see `rowsForArea`.
   const producers = useProducerRulesHost({
@@ -498,7 +498,7 @@ export function NotificationRulesPage({
     events: rules,
     summaries: producers.summaries,
     timelapses: producers.timelapses,
-    calendarEvents: producers.calendarEvents,
+    sourceRules: producers.sourceRules,
     deviceReports: producers.deviceReports,
   }
 
@@ -510,7 +510,7 @@ export function NotificationRulesPage({
   // "To recreate" (D637) is shown only while it holds a rule. Once its last
   // rule is deleted the tab goes, and the page falls back to All rather than
   // showing a section the strip no longer offers. Summaries / Timelapses /
-  // Calendar events / Energy summary are always on the strip.
+  // Apps / Energy summary are always on the strip.
   const shownAreas = visibleRulesAreas(countBySection)
   const activeArea = shownAreas.find((s) => s.key === area) ?? shownAreas[0] ?? NC_RULE_SECTIONS[0]
   const producerArea = isProducerAreaKey(activeArea.key)
@@ -600,7 +600,7 @@ export function NotificationRulesPage({
     event: eventColumnDeps,
     summary: producers.columnDeps.summary,
     timelapse: producers.columnDeps.timelapse,
-    calendar: producers.columnDeps.calendar,
+    source: producers.columnDeps.source,
     deviceReport: producers.columnDeps.deviceReport,
   })
 
@@ -629,8 +629,8 @@ export function NotificationRulesPage({
               ? 'summary'
               : producerArea.key === 'timelapses'
                 ? 'timelapse'
-                : producerArea.key === 'calendar-events'
-                  ? 'calendar-events'
+                : producerArea.key === 'apps'
+                  ? 'source'
                   : 'device-report',
           )
         }
@@ -639,8 +639,8 @@ export function NotificationRulesPage({
             ? 'summary-new'
             : producerArea.key === 'timelapses'
               ? 'timelapse-new'
-              : producerArea.key === 'calendar-events'
-                ? 'calendar-events-new'
+              : producerArea.key === 'apps'
+                ? 'source-rule-new'
                 : 'device-report-new'
         }
       >

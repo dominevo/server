@@ -1,9 +1,9 @@
 /**
  * calendar-notify-model — what the Notifications page prints, and the one change each of its controls sends to the hub
- * (`calendarNotifications.setMine`). Pure: the clock, the language and the texts are parameters.
+ * (`calendar-notify-hub`). Pure: the clock, the language and the texts are parameters.
  *
  * Nothing here is a default of the app: a calendar followed for the first time starts from the reminders the hub
- * suggests, and a change names only the field it touches (`followed` is merged by calendar id on the hub).
+ * suggests, and a change names only the field it touches (`followed` names the calendars it changes).
  */
 import { addDays, startOfDay } from './calendar-dates.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
@@ -206,11 +206,12 @@ export interface DestinationsShown {
   readonly unavailable: readonly string[]
 }
 
-export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[]): DestinationsShown {
+export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[] | null): DestinationsShown {
   return {
     all: destinationIds.length === 0,
     chosen: destinationIds,
-    unavailable: destinationIds.filter((id) => !options.some((option) => option.id === id)),
+    // What the hub could not read says nothing about a saved device.
+    unavailable: options === null ? [] : destinationIds.filter((id) => !options.some((option) => option.id === id)),
   }
 }
 
