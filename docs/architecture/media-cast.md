@@ -6,6 +6,8 @@ covers:
   - packages/addon-media-library/src/rn-app/media-cast.ts
   - packages/addon-media-library/src/rn-app/use-media-cast.ts
   - packages/addon-media-library/src/playback-prefs.ts
+  - packages/addon-media-library/src/progress-cadence.ts
+  - packages/addon-media-library/src/rn-app/media-card-menu.ts
   - packages/addon-media-library/src/rn-app/media-continuity.ts
   - packages/addon-media-library/src/rn-app/media-playback-prefs.ts
   - packages/addon-media-library/src/rn-app/use-playback-prefs.ts
@@ -13,7 +15,7 @@ covers:
   - packages/addon-media-library/src/rn-app/use-series-language.ts
   - packages/addon-media-library/src/rn-app/use-continue-dismiss.ts
   - packages/types/src/capabilities/media-cast.cap.ts
-last-verified: 2026-12-17
+last-verified: 2026-12-24
 ---
 
 # Casting library media to a TV
@@ -190,11 +192,22 @@ administrator reads and writes their own rows like anyone else.
 - **The one-time hand-over.** These values used to live on the device. The first time a device
   reads the hub's preferences it sends the values that differ from the defaults with
   `onlyUnset: true`, which writes only the fields the hub does not hold, and then marks itself
-  done in the app's per-hub, per-person storage. A refused hand-over fails the read: the device
-  keeps its values and tries again.
+  done in the app's per-hub, per-person storage. It is its own step, apart from the read: a
+  refused hand-over hides nothing and shows no error, the mark stays unset, and the next open
+  tries again. Only fields the hub holds nothing for are handed over.
+- **The settings are always usable.** The device keeps a copy of the playback values. While the
+  hub's values are not known (not answered yet, or the read failed) the settings screen and the
+  player use that copy, one line on the screen says so, and a failed read offers a retry. A
+  change made meanwhile is kept on the device and sent when the hub next answers a read (it
+  waits in memory: closing the app before then leaves it on the device only). Every value read
+  from the hub refreshes the copy, so the player has the latest when the hub is unreachable. A
+  refused write puts back only the fields that write named. The title says "on all your
+  devices" only when the hub keeps the values.
 - **The language of a series** (`getSeriesLanguage`, `setSeriesLanguage`): an audio or subtitle
   pick made in the player of an episode is stored for that person and series, and applied when
   any episode of it opens. Each half falls back to the person's preferred language on its own.
+  An external subtitle file is remembered by its language like a track of the file; one that
+  names no language changes nothing remembered. A series the person may not see answers nothing.
 - **The device of a position.** `setProgress` accepts `device: { id, name }` and stores it in
   the same row as the position, under the same rule: the later `updatedAt` wins, so an older
   write replaces neither the position nor the device. The id is minted by the app and kept on
@@ -203,12 +216,21 @@ administrator reads and writes their own rows like anyone else.
   An id is never shown. A position written by a cast session carries no device.
 - **"Paused on <device> at 41:07"** (`MediaPausedOnCard`, `pausedElsewhere`) is shown on the
   movie and series page when the saved position names another device, the title is not watched,
-  there is something to resume and no TV is playing it. The time is the one the page resumes at,
-  and "Continue here" opens the local player. It steers nothing: no device controls another.
+  there is something to resume and no TV is playing it. The time is the one the page resumes at;
+  the page's own resume button is the way on. It steers nothing: no device controls another.
+- **"Playing on <device>".** Every stored position also carries `receivedAt`, the hub's clock at
+  the moment the write landed. A read reports `recent: true` while a position signed by a device
+  arrived within `PROGRESS_PLAYING_WINDOW_MS` (two of the player's own write intervals,
+  `PROGRESS_WRITE_INTERVAL_MS`, both in `progress-cadence.ts`), and the same card then reads
+  "Playing on <device> · 41:07" with "Continue here", which opens the local player. A watched
+  mark, a cast session's write and a row stored before `receivedAt` existed are never recent.
 - **"Remove from Continue watching"** (`dismissContinue`) stores a mark for that person and
-  title (the series, for an episode). `listContinue` leaves the title out while its position is
-  not newer than the mark, so playing it again brings it back. The position and the watched
-  history are not touched.
+  title (the series, for an episode), stamped with the hub's clock. `listContinue` leaves the
+  title out while its position reached the hub (`receivedAt`) no later than the mark, so playing
+  it again brings it back; both sides are the hub's time, never a device's. A position that
+  lands after the mark deletes it. The position and the watched history are not touched. In the
+  app the card's menu opens from a long press, the secondary click, the keyboard's menu key and
+  a screen reader's action (`media-card-menu.ts`).
 
 **Old and new together.** An app that sends none of this works against a newer hub: every new
 field is optional. Against a hub without the new methods the app keeps the device's values in
