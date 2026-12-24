@@ -17,7 +17,9 @@
  * (or to nothing), exactly as if the row were not there. That loses no
  * doorbell: with a native, the native serves it; without one, the retired
  * addon could not serve it either. A cap this build does not declare is NOT
- * judged (unknown is not stale).
+ * judged (unknown is not stale). A stored `null` on such a cap is ignored the
+ * same way, silently: it is what the recovery call below leaves, and "no
+ * wrapper" says nothing about a cap that never has one (planning#1510).
  *
  * It is said once per (device, cap) per process, by name, with the call that
  * clears the row. The whole store is checked once per process, read-only, so a
@@ -63,7 +65,7 @@ export function isDeclaredCollectionCap(capName: string): boolean {
 }
 
 /** True when `capName` is declared by this build and is NOT a wrapper cap. */
-function isDeclaredNonWrapperCap(capName: string): boolean {
+export function isDeclaredNonWrapperCap(capName: string): boolean {
   return DECLARED_NON_WRAPPER_CAPS.has(capName)
 }
 

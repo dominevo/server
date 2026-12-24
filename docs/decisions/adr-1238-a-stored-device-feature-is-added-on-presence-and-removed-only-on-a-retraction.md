@@ -65,7 +65,9 @@ stopping, restarting and crashing have in common and a live provider dropping
 one cap does not. A read or a write that failed decides nothing; the candidate
 stays for a later look, which applies the same test (D49: a read that would
 destroy work is confirmed by a second read, and a failed read changes
-nothing). A cap bound again ends its candidate. When the read shows the owner
+nothing). A cap bound again ends its candidate, and so does a register
+frame that adds it or a `native-registered` event that names it, at once: a cap
+withdrawn, served and withdrawn again waits 30 s from the LAST withdrawal. When the read shows the owner
 serving no cap of the device at all, the due candidates are dropped: the whole
 device went (disabled, torn down), which takes no feature.
 
@@ -93,10 +95,27 @@ The connection identity:
   connection from its successor's, so an agent-hosted provider's retraction is
   never a candidate.
 
-**2. The operator's switch-off.** The persisted wrapper binding with an
-explicit `null` is the statement, read with the bindings at every settle and
-by the boot reconcile, for a cap no native serves. Nothing about it is kept in
-memory, so it holds across a hub restart.
+**2. The operator's switch-off of a wrapper cap that has no native.** The
+persisted wrapper binding with an explicit `null` says "no wrapper". It does not
+say "function off": a native provider keeps serving the cap, and one that has
+not registered yet will. So the row counts only together with a FACT: the
+device's owner is connected and, on that connection, lists the device's native
+caps without this one (`ownerCapListing`; for a hub child from its latest
+register frame through `kernel.childDeviceCaps(deviceId)`, for the hub's own
+process from the capability registry). An owner that lists nothing for the
+device is unknown, and unknown is never evidence.
+
+- The fact holds when the operator switches off: the feature is removed by that
+  settle. A cap the owner withdrew on this connection less than a second look
+  ago does not qualify: the owner may be stopping.
+- The fact is learned later (the provider was away at the switch-off, or the
+  hub restarted): it makes a candidate and is confirmed like a retraction, 30 s
+  later on the same connection.
+
+A `null` on a cap that is not `kind: 'wrapper'` is ignored: the cap resolves as
+if the row were absent. The recovery call for a retired wrapper activation
+leaves one on `doorbell`. The row is read with the bindings at every settle and
+by the boot reconcile, so a switch-off holds across a hub restart.
 
 **3. A companion's removal.** A wrapper cap that binds through a companion
 (`bindsWhenDeviceHas`, e.g. `timed-run` through `switch`) and is not bound goes
@@ -134,8 +153,9 @@ cap. The node registry carries no native cap of a hub child.
   function, a driver update) keeps its feature: the new connection never
   listed the cap, so it never retracts it. The cost is a control that answers
   "not available".
-- Agents: nothing an agent-hosted provider retracts removes a feature. Its
-  features are added on presence and removed only by grounds 2 to 4. A cap an
+- Agents: nothing an agent-hosted provider retracts removes a feature, and
+  neither does a switch-off. Its features are added on presence and removed
+  only by ground 4. A cap an
   agent provider really dropped keeps its feature.
 - A provider in the hub's own process has one identity for the life of the
   hub. A builtin that unregisters a cap and does not register it again within
@@ -146,8 +166,21 @@ cap. The node registry carries no native cap of a hub child.
   uninstalled, restarting or crashed.
 - A device whose type no longer admits a default-active wrapper keeps the
   feature: the type gate stops the binding and is not evidence for a removal.
-- The operator's switch-off removes the feature only for a cap with no native
-  provider at that settle, and only once the device's provider is online.
+- The operator's switch-off is not evidence where the hub cannot tell that a
+  native is absent, and the feature is kept: a device whose owner runs on an
+  agent (its register frames do not reach the hub), a device the composer owns
+  (its natives come from an engine addon, and nothing says which engine is still
+  to register), a device with no known owner.
+- "Listed without the cap for 30 s on one connection" is not proof for a driver
+  that registers a native `ptz-autotrack` only after it reached the camera. The
+  two drivers that have one register it at restore from their persisted probe,
+  so it is in the first frame. A camera with a `null` row whose probe was never
+  persisted loses the feature 30 s after a restart if it stays unreachable, and
+  gets it back when the cap registers.
+- The composer drops a graft left by its previous process (`retractStale`) with
+  an event only. No frame of the new connection ever listed that cap, so there
+  is no candidate: a block deleted across a composer restart keeps the feature
+  it gave its device. Accepted.
 - A cap taken from a frame has no method list, so it reads as "all methods"
   until its event arrives.
 - A late frame of a replaced connection still replaces the child's entry in
@@ -160,11 +193,14 @@ cap. The node registry carries no native cap of a hub child.
 and the device manager with a fake clock: stop with the caps unregistered 0, 5
 and 200 ms apart, restart inside and after the wait, crash, boot order, two
 connections of one child, an agent, a composer-owned device, the removal at
-the second look, the companion and the switch-off across a hub restart.
+the second look, the companion, the switch-off with the provider online, away
+and across a hub restart, a `null` row in front of a native (restart, stop), the
+`doorbell` row, and a cap withdrawn twice.
 `feature-deriver.spec.ts` holds the candidate rules one by one (failed read,
 failed write, unknown claims, one look per device, removal of the device,
 shutdown). `child-native-caps-delta.spec.ts` (per connection, replaced
 connection), `child-native-caps-announce.spec.ts` (the service names the
-frame's connection and answers `childConnectionOf` for the live one only),
+frame's connection, and answers `childConnectionOf` and `childDeviceCaps` for the
+live one only),
 `kernel-child-native-caps.spec.ts` and `native-caps-routing-pin.spec.ts`.
 No guard.

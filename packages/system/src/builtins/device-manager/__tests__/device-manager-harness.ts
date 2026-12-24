@@ -197,7 +197,10 @@ export interface SetupOptions {
   /** The cluster registry's node membership (`kernel.isNodeRegistered`); omitted ⇒ absent. */
   readonly isNodeRegistered?: (nodeId: string) => boolean
   /** The kernel's view of the hub's child runners (frame hook, live connection); omitted ⇒ absent. */
-  readonly childNativeCaps?: Pick<IKernelServices, 'onChildNativeCapsChanged' | 'childConnectionOf'>
+  readonly childNativeCaps?: Pick<
+    IKernelServices,
+    'onChildNativeCapsChanged' | 'childConnectionOf' | 'childDeviceCaps'
+  >
   /**
    * Addon ids for which the fake capability registry serves a
    * device-provider implementing `reloadDevice`. Omitted entirely ⇒ no

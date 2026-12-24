@@ -265,6 +265,15 @@ export interface ChildNativeCapsChange {
 
 export type ChildNativeCapsListener = (change: ChildNativeCapsChange) => void
 
+/** The native caps a hub child lists for one device in its latest register frame. */
+export interface ChildDeviceCaps {
+  /** The child's composite node id, `hub/<runner>`. */
+  readonly nodeId: string
+  /** The connection that sent the frame, as `childConnectionOf(nodeId)` names it. */
+  readonly connection: string
+  readonly caps: readonly ChildNativeCapRef[]
+}
+
 /**
  * Infrastructure services injected by the kernel at boot time.
  * Grouped under `ctx.kernel` to separate kernel plumbing from
@@ -462,6 +471,14 @@ export interface IKernelServices {
    * to register (D3).
    */
   readonly childConnectionOf?: (nodeId: string) => string | null
+  /**
+   * What each connected hub child lists for `deviceId` right now (hub only),
+   * with the connection it is on; a child that lists nothing for the device is
+   * left out. The register frame is the child's complete cap set, so a cap
+   * missing here is one that child does not serve AT THIS MOMENT: it may still
+   * register it later. An agent's children are not covered.
+   */
+  readonly childDeviceCaps?: (deviceId: number) => readonly ChildDeviceCaps[]
   /**
    * Is `nodeId` online in the cluster registry (hub only)? The same
    * membership cap dispatch's `nodeOnline` reads: a node is removed on

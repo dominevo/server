@@ -209,6 +209,27 @@ describe('a hub child register frame announces its device-cap change (planning#1
     expect(w.manifestsApplied()).toBe(1)
   })
 
+  it('childDeviceCaps answers what the live connection lists for a device, and nothing once it is gone', async () => {
+    const w = await world()
+    expect(w.service.childDeviceCaps(7)).toEqual([])
+    const first = new Channel()
+    w.server.accept(first)
+    await frame(first, ['camera-info', 'ptz'])
+    expect(w.service.childDeviceCaps(7)).toEqual([
+      { nodeId: NODE, connection: `${NODE}#1`, caps: [ref('camera-info'), ref('ptz')] },
+    ])
+    expect(w.service.childDeviceCaps(8)).toEqual([])
+
+    const second = new Channel()
+    w.server.accept(second)
+    await frame(second, ['camera-info'])
+    expect(w.service.childDeviceCaps(7)).toEqual([
+      { nodeId: NODE, connection: `${NODE}#2`, caps: [ref('camera-info')] },
+    ])
+    second.close()
+    expect(w.service.childDeviceCaps(7)).toEqual([])
+  })
+
   it('names the connection of each frame, and childConnectionOf answers the live one only', async () => {
     const w = await world()
     expect(w.service.childConnectionOf(NODE)).toBeNull()

@@ -62,6 +62,7 @@ import {
 import type {
   IScopedLogger,
   CapabilityDefinition,
+  ChildDeviceCaps,
   ChildNativeCapsChange,
   ChildNativeCapsListener,
   ListedAddonEventKind,
@@ -1617,6 +1618,28 @@ export class MoleculerService {
     const childId = nodeId.slice(prefix.length)
     const child = this.childRegistry?.listChildren().find((c) => c.childId === childId)
     return child === undefined ? null : childOwnerToken(nodeId, child.incarnation)
+  }
+
+  /**
+   * What each connected hub child lists for `deviceId` in its latest register
+   * frame, read from the child registry (no copy is kept here); a child that
+   * lists nothing for the device is left out (planning#1510).
+   */
+  childDeviceCaps(deviceId: number): readonly ChildDeviceCaps[] {
+    const listed: ChildDeviceCaps[] = []
+    for (const child of this.childRegistry?.listChildren() ?? []) {
+      const caps = child.caps
+        .filter((cap) => cap.deviceId === deviceId)
+        .map((cap) => ({
+          deviceId,
+          capName: cap.capName,
+          addonId: cap.addonId ?? child.childId,
+        }))
+      if (caps.length === 0) continue
+      const nodeId = `${this.broker.nodeID}/${child.childId}`
+      listed.push({ nodeId, connection: childOwnerToken(nodeId, child.incarnation), caps })
+    }
+    return listed
   }
 
   private announceNativeCapsChange(change: ChildNativeCapsChange): void {

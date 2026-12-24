@@ -492,14 +492,19 @@ once. A stored one they do not imply is removed only on one of these grounds:
   confirms it only if the read answered without the cap and the provider is
   still on that same connection. A connection that closed or was replaced
   ends its candidates, so a provider that stops, restarts or crashes removes
-  nothing. A failed read decides nothing and the candidate waits for the next
+  nothing. A cap served again ends its candidate at once, so the wait counts
+  from the last withdrawal. A failed read decides nothing and the candidate waits for the next
   look. For a provider in a hub child runner the candidate comes from its
   register frame (`kernel.onChildNativeCapsChanged`, which names the frame's
   connection; `kernel.childConnectionOf` answers the live one); for one in the
   hub's own process, from its `native-unregistered` event;
-- **the operator's switch-off**: the persisted wrapper binding with an
-  explicit `null`, for a cap no native serves. Read at every settle and at
-  boot, never remembered;
+- **the operator's switch-off of a wrapper cap that has no native.** The
+  persisted `null` says "no wrapper", not "function off", so it counts only
+  when the device's owner is connected and lists the device without the cap on
+  that connection (`ownerCapListing`, over `kernel.childDeviceCaps`). Known when
+  the operator switches off: removed at once. Learned later (the provider was
+  away, the hub restarted): a candidate, with the same second look. A `null` on
+  a cap that is not a wrapper (`doorbell`) is ignored;
 - **a companion's removal**: a wrapper cap that binds through a companion
   (`timed-run` through `switch`) goes when the companion is gone by one of the
   two grounds above;
@@ -510,7 +515,10 @@ A cap that is only not bound removes nothing. The deriver logs
 `provider retraction confirmed by a second look` when it removes.
 
 Limits: a provider on an agent never makes a candidate (the hub cannot name an
-agent runner's connection), so nothing it retracts removes a feature. A cap
+agent runner's connection), so nothing it retracts removes a feature. A
+switch-off removes nothing either on a device hosted by an agent or owned by
+the composer: the hub cannot tell that no native is on its way. A block deleted
+across a composer restart keeps the feature it gave. A cap
 that disappears across a provider restart keeps its feature, and so does a
 wrapper whose addon was uninstalled or whose device type stopped admitting it.
 A builtin in the hub's own process has one fixed identity: a cap it does not

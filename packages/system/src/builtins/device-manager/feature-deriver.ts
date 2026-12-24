@@ -25,9 +25,10 @@ export interface FeatureSettleOutcome {
 }
 
 /**
- * What a bindings read knows about the caps it did NOT bind: the ones the
- * operator's persisted switch-off leaves with no provider, and the
- * default-active wrapper caps that found no companion cap to bind through.
+ * What a bindings read knows about the caps it did NOT bind: the wrapper caps
+ * whose stored activation is `null` and that no native serves at this read,
+ * and the default-active wrapper caps that found no companion cap to bind
+ * through.
  */
 export interface UnboundCaps {
   readonly switchedOff: readonly string[]
@@ -55,6 +56,18 @@ export interface ProviderRetraction {
   readonly nodeId: string
   /** What `connectionOf(nodeId)` answered when the retraction was made. */
   readonly connection: string
+}
+
+/**
+ * The native caps a device's owning addon lists for it, and the connection it
+ * lists them on. The one thing that says a cap has NO native, as opposed to a
+ * native that is not bound at this read.
+ */
+export interface OwnerCapListing {
+  readonly addonId: string
+  readonly nodeId: string
+  readonly connection: string
+  readonly capNames: readonly string[]
 }
 
 /** What the deriver needs from the device manager; every read may fail. */
@@ -109,6 +122,12 @@ export interface FeatureDeriverDeps {
    */
   readonly connectionOf: (nodeId: string) => string | null
   /**
+   * What the device's owner lists for it right now; `null` is UNKNOWN (the
+   * owner is not connected, has listed nothing for the device yet, or is one
+   * the hub gets no listing from), never "no caps".
+   */
+  readonly ownerListing: (deviceId: number) => OwnerCapListing | null
+  /**
    * Does the hub know the persisted composer claims (the fact a composed cap is
    * bound by from boot)? Tries the load when it has not succeeded yet. `false`
    * is UNKNOWN, not "no claims" (D315, D49): a device's composed caps are then
@@ -136,8 +155,14 @@ export interface FeatureDeriverDeps {
  *   a candidate whose connection closed or was replaced is discarded. A read
  *   that failed decides nothing and the candidate waits for the next look,
  *   which applies the same test (D49).
- * - The OPERATOR'S SWITCH-OFF, read from the persisted binding at every
- *   settle: a wrapper cap stored as explicitly off that no native serves.
+ * - The OPERATOR'S SWITCH-OFF of a wrapper cap that HAS NO NATIVE. The stored
+ *   `null` says "no wrapper", not "function off": a native keeps serving, and
+ *   one that is not registered yet would. So it counts only when the device's
+ *   owner, on the connection it is on, lists the device without the cap
+ *   ({@link FeatureDeriverDeps.ownerListing}). True when the operator switches
+ *   off: removed by that settle. Known only later (the provider was away, the
+ *   hub restarted): a candidate like a retraction, with the same second look.
+ *   Unknown: kept.
  * - A wrapper cap that binds THROUGH A COMPANION cap, when the companion is
  *   gone by one of the two rules above ({@link retractionEvidence}).
  * - The cap is bound by a provider that does not implement the feature's
@@ -181,7 +206,7 @@ interface SettleSource {
   readonly snapshot?: readonly DeviceBindingEntry[]
 }
 
-/** A retraction waiting for its second look. */
+/** A retraction, or a switch-off without a native, waiting for its second look. */
 interface RetractionCandidate extends ProviderRetraction {
   readonly since: number
   /** Its place in the order candidates were made; a read that started before it cannot judge it. */
@@ -197,6 +222,11 @@ export class FeatureDeriver {
   private readonly candidates = new Map<number, Map<string, RetractionCandidate>>()
   /** Per device: the one scheduled second look. */
   private readonly looks = new Map<number, LookTimer>()
+  /**
+   * Per device and cap: the connection on which the owner was listing the
+   * device without the cap when the operator switched its wrapper off.
+   */
+  private readonly offWithoutNative = new Map<number, Map<string, string>>()
   private candidateOrder = 0
   private disposed = false
   /** `deviceId|cap` of every kept feature already said, so it is said once. */
@@ -218,9 +248,36 @@ export class FeatureDeriver {
     await this.enqueue(deviceId, { origin })
   }
 
+  /**
+   * Something serves these caps (again): what was said about their absence is
+   * over, whether or not a settle reads the bindings before they go once more.
+   */
+  capsServed(deviceId: number, capNames: readonly string[]): void {
+    for (const capName of capNames) {
+      this.candidates.get(deviceId)?.delete(capName)
+      this.offWithoutNative.get(deviceId)?.delete(capName)
+    }
+  }
+
+  /**
+   * The operator switched the wrapper of `capName` off. When the owner lists
+   * the device without the cap at this moment, the next settle may remove the
+   * feature at once. A cap that owner withdrew a moment ago is not that case:
+   * it may be stopping, and its candidate decides.
+   */
+  wrapperSwitchedOff(deviceId: number, capName: string): void {
+    const listing = this.deps.ownerListing(deviceId)
+    if (listing === null || listing.capNames.includes(capName)) return
+    if (this.candidates.get(deviceId)?.has(capName) === true) return
+    const perDevice = this.offWithoutNative.get(deviceId) ?? new Map<string, string>()
+    perDevice.set(capName, listing.connection)
+    this.offWithoutNative.set(deviceId, perDevice)
+  }
+
   /** The device is gone: nothing said about it is kept for an id that may be reused. */
   forget(deviceId: number): void {
     this.candidates.delete(deviceId)
+    this.offWithoutNative.delete(deviceId)
     this.cancelLook(deviceId)
     const prefix = `${deviceId}|`
     for (const key of this.keptSaid) {
@@ -234,11 +291,13 @@ export class FeatureDeriver {
     for (const timer of this.looks.values()) clearTimeout(timer)
     this.looks.clear()
     this.candidates.clear()
+    this.offWithoutNative.clear()
   }
 
   private note(deviceId: number, retraction: ProviderRetraction): void {
     const perDevice = this.candidates.get(deviceId) ?? new Map<string, RetractionCandidate>()
-    // The same connection saying it again does not restart the wait.
+    // The same connection saying it again does not restart the wait; a cap
+    // served in between already ended its candidate (`capsServed`).
     if (perDevice.get(retraction.capName)?.connection === retraction.connection) return
     this.candidateOrder += 1
     perDevice.set(retraction.capName, {
@@ -401,7 +460,10 @@ export class FeatureDeriver {
       return false
     }
     try {
-      return await this.deps.wouldChange(deviceId, entries, retractionEvidence([], reading))
+      // A screen, not a verdict: a switched-off cap with a feature still stored gets its settle.
+      const { switchedOff, unboundCompanionWrappers } = reading
+      const evidence = retractionEvidence(switchedOff, unboundCompanionWrappers)
+      return await this.deps.wouldChange(deviceId, entries, evidence)
     } catch (err) {
       this.deps.logger.warn(
         'feature reconcile skipped a device — its stored features could not be read',
@@ -457,6 +519,7 @@ export class FeatureDeriver {
       // The owner serves nothing of the device: what it retracted was the whole
       // device going (disabled, torn down), not one cap, and takes no feature.
       this.spend(deviceId, confirmed)
+      this.offWithoutNative.delete(deviceId)
       this.deps.logger.debug('feature derive deferred — the device provider is not online', {
         tags: { deviceId },
         meta: { entries: entries.length, discarded: confirmed.map(({ capName }) => capName) },
@@ -464,10 +527,19 @@ export class FeatureDeriver {
       return false
     }
     const retracted = confirmed.map(({ capName }) => capName)
+    const withoutNative = this.switchedOffWithoutNative(deviceId, reading.switchedOff)
+    const atOnce = withoutNative
+      .filter(({ capName, connection }) => this.wasOffWithoutNative(deviceId, capName, connection))
+      .map(({ capName }) => capName)
     try {
-      const evidence = retractionEvidence(retracted, reading)
+      const evidence = retractionEvidence(
+        [...retracted, ...atOnce],
+        reading.unboundCompanionWrappers,
+      )
       const outcome = await this.deps.apply(deviceId, entries, evidence)
       this.spend(deviceId, confirmed)
+      this.offWithoutNative.delete(deviceId)
+      this.noteSwitchedOff(deviceId, withoutNative, outcome.kept, reading)
       if (retracted.length > 0) {
         this.deps.logger.info('provider retraction confirmed by a second look', {
           tags: { deviceId },
@@ -483,6 +555,45 @@ export class FeatureDeriver {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
       return false
+    }
+  }
+
+  /**
+   * The switched-off caps of a read whose owner lists the device without them
+   * now. Empty while the hub cannot tell: a `null` row alone is no evidence.
+   */
+  private switchedOffWithoutNative(
+    deviceId: number,
+    switchedOff: readonly string[],
+  ): readonly ProviderRetraction[] {
+    if (switchedOff.length === 0) return []
+    const listing = this.deps.ownerListing(deviceId)
+    if (listing === null) return []
+    const { addonId, nodeId, connection, capNames } = listing
+    return switchedOff
+      .filter((capName) => !capNames.includes(capName))
+      .map((capName) => ({ capName, addonId, nodeId, connection }))
+  }
+
+  /** Was the native already known absent, on this same connection, when the operator switched off? */
+  private wasOffWithoutNative(deviceId: number, capName: string, connection: string): boolean {
+    return this.offWithoutNative.get(deviceId)?.get(capName) === connection
+  }
+
+  /**
+   * A switch-off learned to have no native only now is a candidate, but only
+   * while it would still remove a stored feature: a settled device gets no
+   * look every time one of its bindings changes.
+   */
+  private noteSwitchedOff(
+    deviceId: number,
+    withoutNative: readonly ProviderRetraction[],
+    kept: readonly KeptFeature[],
+    { unboundCompanionWrappers }: UnboundCaps,
+  ): void {
+    for (const candidate of withoutNative) {
+      const evidence = retractionEvidence([candidate.capName], unboundCompanionWrappers)
+      if (kept.some(({ cap }) => evidence.has(cap))) this.note(deviceId, candidate)
     }
   }
 
@@ -506,17 +617,16 @@ export class FeatureDeriver {
 }
 
 /**
- * The caps a settle may remove features for: the confirmed provider
- * retractions, the caps the operator's persisted switch-off leaves with no
- * provider, and every unbound wrapper cap that binds through a companion one
- * of those took away. A companion that is merely not bound (its provider is
- * restarting) takes nothing with it.
+ * The caps a settle may remove features for: the ones established as gone, and
+ * every unbound wrapper cap that binds through a companion one of those took
+ * away. A companion that is merely not bound (its provider is restarting)
+ * takes nothing with it.
  */
 export function retractionEvidence(
-  confirmed: readonly string[],
-  { switchedOff, unboundCompanionWrappers }: UnboundCaps,
+  established: readonly string[],
+  unboundCompanionWrappers: readonly UnboundCompanionWrapper[],
 ): ReadonlySet<string> {
-  const gone = new Set([...confirmed, ...switchedOff])
+  const gone = new Set(established)
   // A companion may itself be a wrapper that binds through a companion.
   for (let grew = true; grew; ) {
     grew = false
@@ -574,8 +684,10 @@ function bindingsKey(entries: readonly DeviceBindingEntry[]): string {
  * Feed the deriver from the bus; returns the unsubscribe. Every binding event
  * settles its device. Only a `native-unregistered` of the hub's own process
  * (`localNodeId`) is a retraction candidate: a hub child's comes with its
- * register frame, an agent's has no connection the hub can name, and a
- * wrapper's switch-off is read from the persisted binding by the settle.
+ * register frame, and an agent's has no connection the hub can name. A cap
+ * registered or wrapped again ends what was said about its absence. A
+ * wrapper's switch-off is read from the persisted binding by the settle; the
+ * event only fixes what the owner was listing at that moment.
  */
 export function subscribeFeatureDeriver(
   eventBus: IEventBus,
@@ -584,6 +696,10 @@ export function subscribeFeatureDeriver(
 ): () => void {
   return eventBus.subscribe({ category: EventCategory.DeviceBindingsChanged }, (event) => {
     const { deviceId, capName, reason, addonId, nodeId } = event.data
+    if (reason === 'native-registered' || reason === 'wrapper-activated') {
+      deriver.capsServed(deviceId, [capName])
+    }
+    if (reason === 'wrapper-deactivated') deriver.wrapperSwitchedOff(deviceId, capName)
     const inProcess = reason === 'native-unregistered' && nodeId === localNodeId
     void deriver.onBindingsChanged(
       deviceId,

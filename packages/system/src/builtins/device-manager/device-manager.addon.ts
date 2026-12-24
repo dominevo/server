@@ -148,7 +148,7 @@ import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import { runLocationBackfillAtBoot } from './location-alignment.js'
-import { applyChildNativeCapsChange } from './child-native-caps.js'
+import { applyChildNativeCapsChange, ownerCapListing } from './child-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
@@ -1629,6 +1629,16 @@ export class DeviceManagerAddon extends BaseAddon {
         nodeId === localNodeId
           ? IN_PROCESS_CONNECTION
           : (this.ctx.kernel.childConnectionOf?.(nodeId) ?? null),
+      ownerListing: (deviceId) =>
+        ownerCapListing(
+          {
+            local: this.bindingsDeps.capabilityRegistry ?? null,
+            localNodeId,
+            childDeviceCaps: this.ctx.kernel.childDeviceCaps,
+          },
+          deviceId,
+          syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
+        ),
       claimsKnown: () => fieldClaims.load(settings),
       logger: this.ctx.logger.child('features'),
     })
@@ -1644,11 +1654,12 @@ export class DeviceManagerAddon extends BaseAddon {
     // listing is a retraction candidate of that connection.
     const childFrameLogger = this.ctx.logger.child('features')
     const unsubscribeChildFrames = this.ctx.kernel.onChildNativeCapsChanged?.((change) => {
-      for (const { deviceId, retractions } of applyChildNativeCapsChange(
+      for (const { deviceId, served, retractions } of applyChildNativeCapsChange(
         this.remoteNativeCaps,
         change,
         childFrameLogger,
       )) {
+        featureDeriver.capsServed(deviceId, served)
         void featureDeriver.onBindingsChanged(deviceId, retractions, 'child-frame')
       }
     })

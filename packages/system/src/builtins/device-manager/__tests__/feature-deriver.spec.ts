@@ -73,6 +73,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -100,6 +101,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     const running = deriver.onBindingsChanged(7)
@@ -130,6 +132,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await Promise.all([deriver.onBindingsChanged(7), deriver.onBindingsChanged(7)])
@@ -151,6 +154,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: log,
     })
     await deriver.onBindingsChanged(7)
@@ -174,6 +178,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -209,6 +214,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -234,6 +240,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: (nodeId) => nodeId === 'agent-1',
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -257,6 +264,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => false,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -284,6 +292,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -310,6 +319,7 @@ describe('FeatureDeriver', () => {
         ownerAddonId: () => owner,
         nodeOnline: () => true,
         connectionOf: () => null,
+        ownerListing: () => null,
         logger: logger(),
       })
       return { apply, deriver }
@@ -377,6 +387,7 @@ describe('FeatureDeriver', () => {
         ownerAddonId: () => 'prov',
         nodeOnline: (nodeId) => nodeId === 'hub' || online,
         connectionOf: () => null,
+        ownerListing: () => null,
         logger: logger(),
       })
       await deriver.onBindingsChanged(7)
@@ -405,6 +416,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: log,
     })
     expect(await deriver.reconcileAll()).toBe(1)
@@ -428,6 +440,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(2)
@@ -468,6 +481,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     const reconcile = deriver.reconcileAll()
@@ -496,6 +510,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: log,
     })
     await deriver.reconcileAll()
@@ -530,6 +545,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(1)
@@ -551,6 +567,7 @@ describe('FeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(0)
@@ -582,6 +599,7 @@ describe('subscribeFeatureDeriver', () => {
         ownerAddonId: () => 'prov',
         nodeOnline: () => true,
         connectionOf: () => null,
+        ownerListing: () => null,
         logger: logger(),
       }),
       { onBindingsChanged },
@@ -645,6 +663,7 @@ describe('subscribeFeatureDeriver', () => {
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
       connectionOf: () => null,
+      ownerListing: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -672,6 +691,8 @@ describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a s
     failWrite: boolean
     claims: boolean
     switchedOff: string[]
+    /** Has the owner listed the device on its connection? */
+    listed: boolean
     unboundCompanionWrappers: UnboundCompanionWrapper[]
     /** Awaited by every bindings read after it took its entries, when set. */
     reading: Promise<void> | null
@@ -710,6 +731,15 @@ describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a s
         ownerAddonId: () => OWNER,
         nodeOnline: () => true,
         connectionOf: (nodeId) => (nodeId === NODE ? w.connection : null),
+        ownerListing: () =>
+          w.connection === null || !w.listed
+            ? null
+            : {
+                addonId: OWNER,
+                nodeId: NODE,
+                connection: w.connection,
+                capNames: [...w.bound],
+              },
         claimsKnown: async () => w.claims,
         logger: log,
       }),
@@ -722,6 +752,7 @@ describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a s
       failWrite: false,
       claims: true,
       switchedOff: [],
+      listed: true,
       unboundCompanionWrappers: [],
       reading: null,
     }
@@ -1016,12 +1047,70 @@ describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a s
     expect(w.stored).toEqual(ALL)
   })
 
-  it('what the operator switched off is read from the bindings at every settle, with no memory of the event', async () => {
-    const w = world([...ALL, DeviceFeature.PtzAutotrack])
-    w.switchedOff = ['ptz-autotrack']
-    // A deriver that has just been built (a hub restart) and hears any event.
-    await w.deriver.onBindingsChanged(7)
+  it('a cap served again and withdrawn again before any read waits from the last withdrawal', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    await after(20_000)
+    w.deriver.capsServed(7, ['ptz'])
+    await drop(w, 'ptz')
+    await after(RETRACTION_CONFIRM_AFTER_MS - 1)
     expect(w.stored).toEqual(ALL)
+    await after(1)
+    expect(w.stored).not.toContain(DeviceFeature.PanTiltZoom)
+  })
+
+  describe('the operator switched a wrapper off', () => {
+    const STORED = [...ALL, DeviceFeature.PtzAutotrack]
+    const off = (listed = true): World => {
+      const w = world(STORED)
+      w.listed = listed
+      w.switchedOff = ['ptz-autotrack']
+      return w
+    }
+
+    it('removed at once when the owner was listing the device without the cap at that moment', async () => {
+      const w = off()
+      w.deriver.wrapperSwitchedOff(7, 'ptz-autotrack')
+      await w.deriver.onBindingsChanged(7)
+      expect(w.stored).toEqual(ALL)
+    })
+
+    it('read later from the stored row (a hub restart): removed at the second look, on the same connection', async () => {
+      const w = off()
+      await w.deriver.onBindingsChanged(7)
+      expect(w.stored).toEqual(STORED)
+      await after(RETRACTION_CONFIRM_AFTER_MS)
+      expect(w.stored).toEqual(ALL)
+
+      const restarted = off()
+      await restarted.deriver.onBindingsChanged(7)
+      restarted.connection = `${NODE}#2`
+      await after(RETRACTION_CONFIRM_AFTER_MS)
+      expect(restarted.stored).toEqual(STORED)
+    })
+
+    it('kept while the owner has not listed the device: unknown is not evidence', async () => {
+      const w = off(false)
+      w.deriver.wrapperSwitchedOff(7, 'ptz-autotrack')
+      await w.deriver.onBindingsChanged(7)
+      await after(RETRACTION_CONFIRM_AFTER_MS * 3)
+      expect(w.stored).toEqual(STORED)
+    })
+
+    it('what was known on one connection is not used on the next', async () => {
+      const w = off()
+      w.deriver.wrapperSwitchedOff(7, 'ptz-autotrack')
+      w.connection = `${NODE}#2`
+      await w.deriver.onBindingsChanged(7)
+      expect(w.stored).toEqual(STORED)
+    })
+
+    it('a settled device gets no second look when its bindings change', async () => {
+      const w = off()
+      w.stored = ALL
+      await w.deriver.onBindingsChanged(7)
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('a wrapper bound through a companion goes with the companion once it is confirmed, never before', async () => {
@@ -1068,13 +1157,8 @@ describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a s
 })
 
 describe('retractionEvidence', () => {
-  const none = { switchedOff: [], unboundCompanionWrappers: [] }
-
-  it('is the confirmed retractions and the switched-off caps', () => {
-    expect([...retractionEvidence(['ptz'], { ...none, switchedOff: ['ptz-autotrack'] })]).toEqual([
-      'ptz',
-      'ptz-autotrack',
-    ])
+  it('is the caps established as gone', () => {
+    expect([...retractionEvidence(['ptz', 'ptz-autotrack'], [])]).toEqual(['ptz', 'ptz-autotrack'])
   })
 
   it('takes a companion-bound wrapper with a gone companion, through a chain, and never with one merely unbound', () => {
@@ -1083,9 +1167,11 @@ describe('retractionEvidence', () => {
       { capName: 'timed-run', companions: ['switch', 'valve'] },
       { capName: 'other', companions: ['light'] },
     ]
-    expect(
-      [...retractionEvidence(['switch'], { switchedOff: [], unboundCompanionWrappers })].sort(),
-    ).toEqual(['second', 'switch', 'timed-run'])
-    expect([...retractionEvidence([], { switchedOff: [], unboundCompanionWrappers })]).toEqual([])
+    expect([...retractionEvidence(['switch'], unboundCompanionWrappers)].sort()).toEqual([
+      'second',
+      'switch',
+      'timed-run',
+    ])
+    expect([...retractionEvidence([], unboundCompanionWrappers)]).toEqual([])
   })
 })

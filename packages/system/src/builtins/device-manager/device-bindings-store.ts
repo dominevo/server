@@ -30,7 +30,11 @@ import type { BindingsStoreMemo } from './bindings-store-memo.js'
 import type { DeviceBindingsStore } from './device-meta-types.js'
 import type { DeviceRow, DeviceRowStore } from './device-row-store.js'
 import type { StaleWrapperActivations } from './stale-wrapper-activations.js'
-import { isDeclaredCollectionCap, isRetiredWrapperActivation } from './stale-wrapper-activations.js'
+import {
+  isDeclaredCollectionCap,
+  isDeclaredNonWrapperCap,
+  isRetiredWrapperActivation,
+} from './stale-wrapper-activations.js'
 import type { WriteLock } from './write-lock.js'
 
 /** Push-fed remote native-cap cache shape (numeric deviceId → capName → owner). */
@@ -408,9 +412,10 @@ export interface UnboundCompanionWrapper {
  * One device's bindings, and what the same resolution knows about the caps it
  * did NOT bind:
  *
- * - `switchedOff`: the caps whose persisted wrapper activation is the
- *   operator's explicit `null` and that no native serves. The stored row is
- *   the statement, so it reads the same after a hub restart.
+ * - `switchedOff`: the WRAPPER caps whose persisted activation is the
+ *   operator's explicit `null` and that no native serves at this read. The
+ *   `null` says "no wrapper", not "function off": a native that has not
+ *   registered yet would serve the cap, so this alone removes nothing.
  * - `unboundCompanionWrappers`: see {@link UnboundCompanionWrapper}.
  */
 export interface DeviceBindingsVerdict {
@@ -736,7 +741,7 @@ async function resolveBindingsForDevice(
 
   const entries: DeviceBindingEntry[] = []
   const seenCaps = new Set<string>()
-  // Caps the operator's persisted `null` turned off with no native behind them.
+  // Wrapper caps under a persisted `null` ("no wrapper") with no native bound at this read.
   const switchedOff: string[] = []
   // Default-active wrapper caps step 2 refused for want of a companion cap.
   const unboundCompanionWrappers: UnboundCompanionWrapper[] = []
@@ -795,15 +800,20 @@ async function resolveBindingsForDevice(
       deps.staleWrapperActivations.report(deviceId, capName, wrapperAddonId)
       continue
     }
+    // A `null` ("no wrapper") on a cap that has no wrapper says nothing: the
+    // recovery call for a retired activation leaves one (`doorbell`). The cap
+    // resolves as if the row were absent (planning#1510).
+    if (wrapperAddonId === null && isDeclaredNonWrapperCap(capName)) continue
     const hubLocalNative = deps.capabilityRegistry?.getNativeAddonId(capName, deviceId) ?? null
     const remoteNative = resolveRemote(capName)
     const nativeAddonId = hubLocalNative ?? remoteNative?.addonId ?? ''
     const nativeNodeId = hubLocalNative
       ? (deps.ctx.kernel.localNodeId ?? 'hub')
       : (remoteNative?.nodeId ?? deps.ctx.kernel.localNodeId ?? 'hub')
-    // Operator explicitly disabled the wrapper AND no native is available
-    // → cap is genuinely off for this device. Mark it seen so step 2's
-    // defaultActive auto-bind doesn't silently re-bind the wrapper.
+    // Operator explicitly disabled the wrapper AND no native is bound at this
+    // read → nothing serves the cap now. Mark it seen so step 2's
+    // defaultActive auto-bind doesn't silently re-bind the wrapper. Whether a
+    // native is absent or only not registered yet is the deriver's question.
     if (wrapperAddonId === null && !nativeAddonId) {
       seenCaps.add(capName)
       switchedOff.push(capName)

@@ -61,6 +61,9 @@ describe('the kernel services of an addon context (planning#1510)', () => {
           subscribed.push(listener)
           return unsubscribe
         },
+        childDeviceCaps: (deviceId: number) => [
+          { nodeId: 'hub/cam', connection: `hub/cam#${deviceId}`, caps: [] },
+        ],
       }),
       stubOf(StreamProbeService, {}),
     )
@@ -77,5 +80,9 @@ describe('the kernel services of an addon context (planning#1510)', () => {
 
     expect(subscribed).toEqual([listener])
     expect(stop).toBe(unsubscribe)
+    // What a child lists for a device: without it a switch-off is never known to have no native.
+    expect(context?.kernel.childDeviceCaps?.(7)).toEqual([
+      { nodeId: 'hub/cam', connection: 'hub/cam#7', caps: [] },
+    ])
   })
 })

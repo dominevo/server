@@ -13,6 +13,7 @@
 import { CapabilityRegistry } from '@dominevo/server/system'
 import type {
   CapabilityDefinition,
+  ChildDeviceCaps,
   ChildNativeCapsListener,
   EventFilter,
   IEventBus,
@@ -146,6 +147,17 @@ class HubChildren {
       const child = this.registry.listChildren().find((c) => `hub/${c.childId}` === nodeId)
       return child === undefined ? null : connectionOf(child.childId, child.incarnation)
     },
+    childDeviceCaps: (deviceId: number): readonly ChildDeviceCaps[] =>
+      this.registry.listChildren().flatMap((child) => {
+        const caps = child.caps.flatMap((cap) =>
+          cap.deviceId === deviceId
+            ? [{ deviceId, capName: cap.capName, addonId: cap.addonId ?? child.childId }]
+            : [],
+        )
+        if (caps.length === 0) return []
+        const connection = connectionOf(child.childId, child.incarnation)
+        return [{ nodeId: `hub/${child.childId}`, connection, caps }]
+      }),
   }
 
   async start(): Promise<void> {
@@ -314,6 +326,17 @@ async function serve(
   return channel
 }
 
+/** The operator switches the wrapper of `capName` off: the stored row becomes `null`. */
+async function switchOff(w: World, capName: string): Promise<void> {
+  await w.h.provider.setWrapperActive({
+    deviceId: w.id,
+    capName,
+    wrapperAddonId: WRAPPER_ADDON,
+    active: false,
+  })
+  await settle()
+}
+
 /** A running child whose device has every cap of {@link CAPS}, its features stored. */
 async function running(w: World): Promise<ChildChannel> {
   const channel = await serve(w)
@@ -342,6 +365,22 @@ async function stop(
   }
   channel.close()
   await settle()
+}
+
+/** `during` happens, and is settled, while the device rows cannot be read. */
+async function whileUnreadable(w: World, during: () => Promise<void>): Promise<void> {
+  const { backend } = w.h.settingsStore
+  const busy = async (): Promise<never> => {
+    throw new Error('sqlite busy')
+  }
+  const reads = [
+    vi.spyOn(backend, 'get').mockImplementation(busy),
+    vi.spyOn(backend, 'query').mockImplementation(busy),
+  ]
+  await during()
+  await settle()
+  expect(reads.some((read) => read.mock.calls.length > 0)).toBe(true)
+  for (const read of reads) read.mockRestore()
 }
 
 beforeEach(() => {
@@ -540,6 +579,44 @@ describe('a retraction on a live connection removes after the second look (plann
     expect(provisioned(w)).toBe(before)
   })
 
+  it('withdrawn, back, withdrawn on one connection: the wait counts from the last withdrawal', async () => {
+    const w = await world([])
+    const channel = await running(w)
+    const without = ['camera-info', 'reboot']
+
+    await w.hub.frame(channel, w.id, without)
+    await wait(20_000)
+    // The settle that would have seen the cap bound again cannot read: only the frame says it.
+    await whileUnreadable(w, () => w.hub.frame(channel, w.id, CAPS))
+    await w.hub.frame(channel, w.id, without)
+    await wait(RETRACTION_CONFIRM_AFTER_MS - 1_000)
+    expect(sorted(await featuresOf(w))).toEqual(FULL)
+    await wait(2_000)
+    expect(await featuresOf(w)).toEqual([DeviceFeature.Rebootable])
+  })
+
+  it("the same in the hub's own process, where only the registered event says it", async () => {
+    const w = await world([])
+    const say = (cap: string, reason: 'native-registered' | 'native-unregistered'): void => {
+      if (reason === 'native-registered') {
+        w.capabilities.registerNativeProvider(cap, w.id, ADDON, {})
+      } else w.capabilities.unregisterNativeProvider(cap, w.id)
+      w.bus.emit(bindingEvent(w.id, cap, reason, 'hub'))
+    }
+    for (const cap of CAPS) say(cap, 'native-registered')
+    await settle()
+    expect(sorted(await featuresOf(w))).toEqual(FULL)
+
+    say('ptz', 'native-unregistered')
+    await wait(20_000)
+    await whileUnreadable(w, async () => say('ptz', 'native-registered'))
+    say('ptz', 'native-unregistered')
+    await wait(RETRACTION_CONFIRM_AFTER_MS - 1_000)
+    expect(sorted(await featuresOf(w))).toEqual(FULL)
+    await wait(2_000)
+    expect(await featuresOf(w)).toEqual([DeviceFeature.Rebootable])
+  })
+
   it("the hub's own process unregistering one cap removes it after the wait", async () => {
     const w = await world([])
     for (const cap of CAPS) {
@@ -600,20 +677,14 @@ describe('a wrapper cap follows its companion and the operator (planning#1510)',
     expect(await featuresOf(w)).toContain(DeviceFeature.TimedRun)
   })
 
-  it('a wrapper the operator switches off loses its feature at once, and its native keeps its own', async () => {
+  it('a wrapper the operator switches off while its provider is online loses its feature at once', async () => {
     const w = await world([], { wrappers: [ptzAutotrackCapability] })
     await serve(w, ['camera-info', 'ptz'])
     expect(await featuresOf(w)).toEqual(
       expect.arrayContaining([DeviceFeature.PanTiltZoom, DeviceFeature.PtzAutotrack]),
     )
 
-    await w.h.provider.setWrapperActive({
-      deviceId: w.id,
-      capName: 'ptz-autotrack',
-      wrapperAddonId: WRAPPER_ADDON,
-      active: false,
-    })
-    await settle()
+    await switchOff(w, 'ptz-autotrack')
     expect(await featuresOf(w)).toEqual([DeviceFeature.PanTiltZoom])
   })
 
@@ -625,18 +696,128 @@ describe('a wrapper cap follows its companion and the operator (planning#1510)',
 
     // The provider stops; with nobody serving the device, the switch-off removes nothing yet.
     await stop(w, channel, 5, ['camera-info', 'ptz'])
-    await w.h.provider.setWrapperActive({
-      deviceId: w.id,
-      capName: 'ptz-autotrack',
-      wrapperAddonId: WRAPPER_ADDON,
-      active: false,
-    })
-    await settle()
+    await switchOff(w, 'ptz-autotrack')
     expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
 
     // The hub restarts: nothing it remembered is left, only what it persisted.
     const next = await world([], { wrappers, restartOf: w })
     await serve(next, ['camera-info', 'ptz'])
+    await wait(RETRACTION_CONFIRM_AFTER_MS - 1_000)
+    expect(await featuresOf(next)).toContain(DeviceFeature.PtzAutotrack)
+    await wait(2_000)
     expect(await featuresOf(next)).toEqual([DeviceFeature.PanTiltZoom])
+  })
+
+  it('a switch-off made while the provider was down waits for its return, then for the second look', async () => {
+    const w = await world([], { wrappers: [ptzAutotrackCapability] })
+    const channel = await serve(w, ['camera-info', 'ptz'])
+    await stop(w, channel, 5, ['camera-info', 'ptz'])
+    await switchOff(w, 'ptz-autotrack')
+    await wait(5 * MINUTES)
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+
+    await serve(w, ['camera-info', 'ptz'])
+    await wait(RETRACTION_CONFIRM_AFTER_MS - 1_000)
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+    await wait(2_000)
+    expect(await featuresOf(w)).toEqual([DeviceFeature.PanTiltZoom])
+  })
+
+  it("the hub's own process serving the device: the switch-off removes at once", async () => {
+    const w = await world([], { wrappers: [ptzAutotrackCapability] })
+    w.capabilities.registerNativeProvider('ptz', w.id, ADDON, {})
+    w.bus.emit(bindingEvent(w.id, 'ptz', 'native-registered', 'hub'))
+    await settle()
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+
+    await switchOff(w, 'ptz-autotrack')
+    expect(await featuresOf(w)).toEqual([DeviceFeature.PanTiltZoom])
+  })
+
+  it.each([
+    ['an agent-hosted provider', ADDON, AGENT],
+    ['a device the composer owns', COMPOSER_ADDON_ID, null],
+  ])('%s: the hub cannot tell a native is absent, so the switch-off keeps the feature', async (_who, owner, agent) => {
+    const w = await world([], { wrappers: [ptzAutotrackCapability], owner })
+    // The composer lists a cap of its own; the engine behind the block may still have one to add.
+    if (agent === null) {
+      await serve(w, ['camera-info'], COMPOSER_ADDON_ID)
+      await serve(w, ['ptz'], ENGINE)
+    } else w.bus.emit(bindingEvent(w.id, 'ptz', 'native-registered', agent))
+    await settle()
+    await switchOff(w, 'ptz-autotrack')
+    await wait(5 * MINUTES)
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+  })
+})
+
+describe('a stored `null` means "no wrapper", never "function off" (planning#1510)', () => {
+  const ALL = ['camera-info', 'ptz', 'ptz-autotrack']
+
+  /** A camera with its own autotrack, whose emulated one the operator switched off. */
+  async function nativeAutotrack(): Promise<{ w: World; channel: ChildChannel }> {
+    const w = await world([])
+    const channel = await serve(w, ALL)
+    await switchOff(w, 'ptz-autotrack')
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+    return { w, channel }
+  }
+
+  it('hub restart: the native that registers after the other caps keeps its feature all along', async () => {
+    const { w } = await nativeAutotrack()
+    const next = await world([], { restartOf: w })
+    const before = provisioned(next)
+    const channel = await serve(next, ['camera-info'])
+    expect(await featuresOf(next)).toContain(DeviceFeature.PtzAutotrack)
+    await wait(20_000)
+
+    for (const cap of ALL.slice(1)) next.bus.emit(bindingEvent(next.id, cap, 'native-registered'))
+    await next.hub.frame(channel, next.id, ALL)
+    await wait(5 * MINUTES)
+    expect(await featuresOf(next)).toContain(DeviceFeature.PtzAutotrack)
+    expect(provisioned(next)).toBe(before)
+  })
+
+  it.each([
+    0, 5, 200,
+  ])('provider stop, its caps unregistered %d ms apart: the native feature is still stored minutes later', async (gapMs) => {
+    const { w, channel } = await nativeAutotrack()
+    const before = provisioned(w)
+    await stop(w, channel, gapMs, ALL)
+    await wait(5 * MINUTES)
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+    expect(provisioned(w)).toBe(before)
+  })
+
+  it('a switch-off while the provider is shedding its caps is not immediate either', async () => {
+    const { w, channel } = await nativeAutotrack()
+    w.bus.emit(bindingEvent(w.id, 'ptz-autotrack', 'native-unregistered'))
+    await w.hub.frame(channel, w.id, ['camera-info', 'ptz'])
+    await switchOff(w, 'ptz-autotrack')
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+    channel.close()
+    await wait(5 * MINUTES)
+    expect(await featuresOf(w)).toContain(DeviceFeature.PtzAutotrack)
+  })
+
+  it('a `null` on a cap that has no wrapper (doorbell) says nothing, at a restart or at a stop', async () => {
+    const caps = ['camera-info', 'doorbell']
+    const w = await world([])
+    await serve(w, caps)
+    await switchOff(w, 'doorbell')
+    expect(await featuresOf(w)).toEqual([DeviceFeature.DoorbellButton])
+
+    const next = await world([], { restartOf: w })
+    const channel = await serve(next, ['camera-info'])
+    await wait(5 * MINUTES)
+    expect(await featuresOf(next)).toEqual([DeviceFeature.DoorbellButton])
+
+    next.bus.emit(bindingEvent(next.id, 'doorbell', 'native-registered'))
+    await next.hub.frame(channel, next.id, caps)
+    await settle()
+    expect(await capsOf(next)).toEqual(caps)
+    await stop(next, channel, 200, caps)
+    await wait(5 * MINUTES)
+    expect(await featuresOf(next)).toEqual([DeviceFeature.DoorbellButton])
   })
 })

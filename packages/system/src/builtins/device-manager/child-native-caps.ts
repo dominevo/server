@@ -1,10 +1,21 @@
-import type { ChildNativeCapsChange, IScopedLogger } from '@dominevo/types'
+import {
+  COMPOSER_ADDON_ID,
+  type ChildDeviceCaps,
+  type ChildNativeCapsChange,
+  type ICapabilityRegistry,
+  type IScopedLogger,
+} from '@dominevo/types'
 import type { RemoteNativeCaps } from './device-bindings-store.js'
-import type { ProviderRetraction } from './feature-deriver.js'
+import {
+  IN_PROCESS_CONNECTION,
+  type OwnerCapListing,
+  type ProviderRetraction,
+} from './feature-deriver.js'
 
-/** One device a register frame touched, and the caps the frame's connection stopped listing for it. */
+/** One device a register frame touched: the caps it lists anew, and the ones its connection stopped listing. */
 export interface ChildCapsDeviceChange {
   readonly deviceId: number
+  readonly served: readonly string[]
   readonly retractions: readonly ProviderRetraction[]
 }
 
@@ -43,11 +54,13 @@ export function applyChildNativeCapsChange(
   logger: IScopedLogger,
 ): readonly ChildCapsDeviceChange[] {
   const touched = new Map<number, ProviderRetraction[]>()
+  const served = new Map<number, string[]>()
   const fromFrame = new Set<number>()
   let written = 0
   let dropped = 0
   for (const { deviceId, capName, addonId } of change.added) {
     if (!touched.has(deviceId)) touched.set(deviceId, [])
+    served.set(deviceId, [...(served.get(deviceId) ?? []), capName])
     const perDevice = remoteNativeCaps.get(deviceId) ?? new Map()
     if (perDevice.has(capName)) continue
     perDevice.set(capName, { addonId, nodeId: change.nodeId })
@@ -79,5 +92,57 @@ export function applyChildNativeCapsChange(
       },
     })
   }
-  return [...touched].map(([deviceId, retractions]) => ({ deviceId, retractions }))
+  return [...touched].map(([deviceId, retractions]) => ({
+    deviceId,
+    served: served.get(deviceId) ?? [],
+    retractions,
+  }))
+}
+
+/** Where the hub reads what a device's owner serves. */
+export interface OwnerListingSources {
+  /** The hub's own process. */
+  readonly local: Pick<ICapabilityRegistry, 'getNativeCapsForDevice' | 'getNativeAddonId'> | null
+  readonly localNodeId: string
+  /** The hub's child runners; absent where the kernel does not offer it. */
+  readonly childDeviceCaps: ((deviceId: number) => readonly ChildDeviceCaps[]) | undefined
+}
+
+/**
+ * The native caps the device's owner lists for it on the connection it is on
+ * now, or `null` when the hub cannot tell. Only this says that a cap has no
+ * native; a cap missing from the bindings does not.
+ *
+ * `null` for an owner that lists nothing for the device (not connected, or
+ * not restored it yet), for one hosted on an agent (its frames do not reach
+ * the hub), for an unknown owner, and for a device the composer owns: its
+ * natives come from the engine addon behind the block, and nothing says which
+ * engine is still to register.
+ */
+export function ownerCapListing(
+  sources: OwnerListingSources,
+  deviceId: number,
+  ownerAddonId: string | null,
+): OwnerCapListing | null {
+  if (ownerAddonId === null || ownerAddonId.length === 0) return null
+  if (ownerAddonId === COMPOSER_ADDON_ID) return null
+  const { local, localNodeId, childDeviceCaps } = sources
+  const inProcess = (local?.getNativeCapsForDevice(deviceId) ?? []).filter(
+    (capName) => local?.getNativeAddonId(capName, deviceId) === ownerAddonId,
+  )
+  if (inProcess.length > 0) {
+    return {
+      addonId: ownerAddonId,
+      nodeId: localNodeId,
+      connection: IN_PROCESS_CONNECTION,
+      capNames: inProcess,
+    }
+  }
+  for (const { nodeId, connection, caps } of childDeviceCaps?.(deviceId) ?? []) {
+    const capNames = caps
+      .filter((cap) => cap.addonId === ownerAddonId)
+      .map(({ capName }) => capName)
+    if (capNames.length > 0) return { addonId: ownerAddonId, nodeId, connection, capNames }
+  }
+  return null
 }
