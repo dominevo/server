@@ -1070,6 +1070,7 @@ async function bootstrap() {
           meshBroker.registerCoreCapService(
             buildCoreCapService(appRouter, undefined, {
               ownNodeId: meshBroker.nodeId,
+              deviceScopeLookup: makeDeviceScopeLookup(addonRegistry, null),
               remoteUpdateGrant: remoteUpdateGrantDeps(),
             }),
           )
@@ -1255,6 +1256,7 @@ async function bootstrap() {
           meshBroker.registerCoreCapService(
             buildCoreCapService(appRouter, undefined, {
               ownNodeId: meshBroker.nodeId,
+              deviceScopeLookup: makeDeviceScopeLookup(addonRegistry, null),
               remoteUpdateGrant: remoteUpdateGrantDeps(),
             }),
           )

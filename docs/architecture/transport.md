@@ -482,8 +482,14 @@ refusing (measurement mode). Two things follow, and both matter:
 - **tRPC auth is not a boundary between addons.** Anything on the mesh is
   admin; never rely on a procedure's tier to protect an addon-facing surface.
 
-`auth` is deliberately NOT bridged: minting service or scoped tokens over the
-trusted mesh would let any forked addon issue itself admin credentials. `live`
+The `auth` namespace is deliberately NOT bridged: minting service or scoped
+tokens over the trusted mesh would let any forked addon issue itself admin
+credentials. One read of it is, by path: `auth.usersWhoSeeDevice`
+(`BRIDGED_CORE_PATHS`, D1247), for the hub's own runners only. Every other
+`auth` procedure is refused at once by name, and another node is refused the
+read both on `$core-caps` and at the entry of `$hub-cap-fwd` (`refuseCall`):
+the forward re-issues a call from the hub's broker, so past that point its
+origin reads as the hub. `live`
 and `systemEvents` are excluded for a different reason — they are hub-only push
 streams, and `NEVER_BRIDGED_CAPS` in
 `packages/system/src/kernel/moleculer/trpc-links.ts` fast-fails them on the

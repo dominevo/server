@@ -1,4 +1,4 @@
-import { CORE_CAP_SERVICE_NAME } from '@dominevo/server/system'
+import { CORE_CAP_SERVICE_NAME, type DeviceScopeLookup } from '@dominevo/server/system'
 import { ServiceBroker } from 'moleculer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -7,7 +7,7 @@ import {
   buildCoreCapService,
   CORE_CAP_REMOTE_FORBIDDEN_TYPE,
   describeMeshOrigin,
-  isCoreServiceCapName,
+  isCoreServiceCall,
   setRemotePrivilegeLogSink,
 } from '../api/trpc/core-cap-bridge.js'
 import {
@@ -18,13 +18,19 @@ import { HttpRequestCensus } from '../api/trpc/http-request-census.js'
 import { protectedProcedure, publicProcedure, trpcRouter } from '../api/trpc/trpc.middleware.js'
 import type { AppRouter } from '../api/trpc/trpc.router.js'
 
+const NO_DEVICES: DeviceScopeLookup = {
+  getAncestors: () => [],
+  getType: () => null,
+  getLocation: () => null,
+}
+
 /**
  * Synthetic router covering every branch of `buildCoreCapService`:
  *  - a core namespace with a query + a mutation
  *  - a camelCase core namespace (kebab-case action name)
  *  - a core namespace with a subscription (must be skipped)
  *  - a non-core namespace (must be excluded)
- *  - the deliberately-excluded `auth` namespace
+ *  - the deliberately-excluded `auth` namespace (its one bridged read: `auth-read-bridge.spec.ts`)
  *  - a `protectedProcedure` (must pass under the trusted mesh ctx)
  */
 function makeRouter() {
@@ -115,13 +121,13 @@ describe('buildCoreCapService', () => {
     expect(schema.actions?.['server-management.getServerPackageStatus']).toBeDefined()
     expect(schema.actions?.['network-quality.getReport']).toBeDefined()
     for (const capName of HUB_SERVICE_CAP_NAMES) {
-      expect(isCoreServiceCapName(capName), capName).toBe(true)
+      expect(isCoreServiceCall(capName, 'any'), capName).toBe(true)
     }
     // `webrtc-session` is a server FACTORY over an addon singleton: a forked
     // caller resolves it through the registry like any addon cap, and a miss
     // there means the broker addon is down — not a route for the bridge.
     for (const capName of ADDON_BACKED_SERVER_CAP_NAMES) {
-      expect(isCoreServiceCapName(capName), capName).toBe(false)
+      expect(isCoreServiceCall(capName, 'any'), capName).toBe(false)
     }
   })
 
@@ -184,7 +190,10 @@ describe('$core-caps — per-node principal (D802)', () => {
     })
     started.push(hub, agent)
     hub.createService(
-      buildCoreCapService(asAppRouter(makeRouter()), new HttpRequestCensus(), { ownNodeId: 'hub' }),
+      buildCoreCapService(asAppRouter(makeRouter()), new HttpRequestCensus(), {
+        ownNodeId: 'hub',
+        deviceScopeLookup: NO_DEVICES,
+      }),
     )
     await hub.start()
     await agent.start()
@@ -195,7 +204,7 @@ describe('$core-caps — per-node principal (D802)', () => {
   it('repl is never bridged', () => {
     const schema = buildCoreCapService(asAppRouter(makeRouter()), new HttpRequestCensus())
     expect(Object.keys(schema.actions ?? {}).some((a) => a.startsWith('repl.'))).toBe(false)
-    expect(isCoreServiceCapName('repl')).toBe(false)
+    expect(isCoreServiceCall('repl', 'execute')).toBe(false)
   })
 
   it('a call from another node runs as node:<id>; the hub own calls as mesh', async () => {
@@ -249,7 +258,10 @@ describe('$core-caps — remote privilege grant', () => {
     })
     started.push(hub, agent)
     hub.createService(
-      buildCoreCapService(asAppRouter(makeRouter()), new HttpRequestCensus(), { ownNodeId: 'hub' }),
+      buildCoreCapService(asAppRouter(makeRouter()), new HttpRequestCensus(), {
+        ownNodeId: 'hub',
+        deviceScopeLookup: NO_DEVICES,
+      }),
     )
     await hub.start()
     await agent.start()
