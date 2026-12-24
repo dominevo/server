@@ -41,6 +41,9 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   // `raise` / `cancel` are keyed by the calling addon (its occurrence keys, its limits): the
   // stamp IS the sender, and a call without one is answered `caller-required`.
   'notification-send',
+  // `deliver` is accepted by the owning addon only from the notification centre: the stamp IS
+  // who hands an answer over, and a session cannot state it.
+  'notification-answers',
 ]
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */

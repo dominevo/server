@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
+- Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
+- A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
+- Calendar reminders are planned on the hub and sent to each person who follows the calendar: at the times the event or the person chose, once, and cancelled when the event goes. A calendar that cannot be read keeps its planned reminders.
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 
 ### Changed
 

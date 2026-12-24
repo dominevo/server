@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the calendar reminder settings and the reminders of a calendar event
+### Added
+
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 
 ## [0.1.76] - 2026-12-24
 

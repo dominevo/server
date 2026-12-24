@@ -65,4 +65,20 @@ describe('caller stamp cannot be supplied over the mount', () => {
     const cancel = await seenByProvider('notification-send', 'cancel', { occurrenceKeys: ['k'] })
     expect(cancel).not.toHaveProperty('callerAddonId')
   })
+
+  it('notification-answers: a session cannot state it is the notification centre (planning#1504)', async () => {
+    const deliver = await seenByProvider('notification-answers', 'deliver', {
+      addonId: 'owner-addon',
+      answerId: 'a1',
+      kind: 'step',
+      occurrenceKey: 'k',
+      userId: 'u1',
+      stepId: 'w:1',
+      choiceId: 'a',
+      answeredAt: 1,
+      attempt: 1,
+    })
+    expect(deliver).toMatchObject({ answerId: 'a1', stepId: 'w:1' })
+    expect(deliver).not.toHaveProperty('callerAddonId')
+  })
 })

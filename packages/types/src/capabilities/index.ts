@@ -3861,6 +3861,7 @@ export {
   NotificationCancelInputSchema,
   NotificationCancelOutputSchema,
   NotificationCancelStatusSchema,
+  NotificationRaiseContentRefusalSchema,
   NotificationRaiseInputSchema,
   NotificationRaiseOutputSchema,
   NotificationRaiseRefusedReasonSchema,
@@ -3875,6 +3876,7 @@ export {
   type NotificationCancelInput,
   type NotificationCancelOutput,
   type NotificationCancelStatus,
+  type NotificationRaiseContentRefusal,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
   type NotificationRaiseRefusedReason,
@@ -3882,6 +3884,15 @@ export {
   type NotificationSendRecipient,
   notificationSendCapability,
 } from './notification-send.cap.js'
+export {
+  NOTIFICATION_ANSWERS_CALLER,
+  NotificationAnswerDeliverInputSchema,
+  NotificationAnswerDeliverOutputSchema,
+  type INotificationAnswersProvider,
+  type NotificationAnswerDeliverInput,
+  type NotificationAnswerDeliverOutput,
+  notificationAnswersCapability,
+} from './notification-answers.cap.js'
 export {
   type GuestAccessRefusal,
   type GuestAccessResult,
@@ -5302,6 +5313,7 @@ import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { artifactsCapability } from './artifacts.cap.js'
 import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { notificationSendCapability } from './notification-send.cap.js'
+import type { notificationAnswersCapability } from './notification-answers.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5550,6 +5562,7 @@ type AnyCapability =
   | typeof artifactsCapability
   | typeof notificationGroupsCapability
   | typeof notificationSendCapability
+  | typeof notificationAnswersCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

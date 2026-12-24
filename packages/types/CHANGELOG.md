@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A notification's content can carry up to ten pick-one questions (the ask block), drawn by content renderer 2
+- An addon can send a notification with questions to answer, and receives each answer through the new notification-answers capability
 
 ## [0.1.136] - 2026-12-24
 

@@ -1052,6 +1052,7 @@
   "nodes.shutdownNode": "admin",
   "nodes.topology": "admin",
   "nodes.undeployAddon": "admin",
+  "notificationAnswers.deliver": "admin",
   "notificationGroups.clearImage": "baseline",
   "notificationGroups.history": "baseline",
   "notificationGroups.importImageUrl": "baseline",

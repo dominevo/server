@@ -1007,6 +1007,7 @@
   "nodes.topology": "admin",
   "nodes.undeployAddon": "admin",
   "nodeStreams.open": "admin",
+  "notificationAnswers.deliver": "admin",
   "notificationGroups.clearImage": "protected",
   "notificationGroups.history": "protected",
   "notificationGroups.importImageUrl": "protected",

@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 259 caps (116 device, 143 system).
+ * `*.cap.ts` (D1050): 260 caps (116 device, 144 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -8088,6 +8088,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'nodes': {
     scope: 'system',
     notOperatorFacing: 'cluster administration — nodes, server package, metrics',
+  },
+  'notification-answers': {
+    scope: 'system',
+    notOperatorFacing: 'internal plumbing between addons — never operator-facing',
   },
   'notification-groups': {
     scope: 'system',

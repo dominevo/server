@@ -124,6 +124,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-own-history',
   // planning#1504 (D1230): the door addons send notifications through.
   'notification-send',
+  // planning#1504 (D1237): an answer given in a notification reaches the addon that raised it.
+  'notification-answers',
   // planning#1520 (D1233): people's apps ask the hub's AI for a text.
   'ai-assist',
   // planning#1364: a phone's calendar widget reads the hub calendars.
