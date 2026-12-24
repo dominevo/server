@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The rule list tool also shows the rules the add-ons offer.
+- The rule list tool counts the app rules it could not read instead of failing on them
 
 ## [0.1.79] - 2026-12-24
 
