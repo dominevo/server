@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DeviceType } from '../device-type.js'
-import { expandContainer, type LinkCandidate } from '../linked-device-resolve.js'
+import { expandContainer, legacyAutoLinkIds, type LinkCandidate } from '../linked-device-resolve.js'
 
 function candidate(
   id: number,
@@ -18,14 +18,20 @@ function candidate(
 }
 
 describe('expandContainer', () => {
-  it('keeps a container that carries a function cap as itself', () => {
-    const container = candidate(1, null, { type: DeviceType.Container, hasFunctionCap: true })
+  it('expands a container whose only caps are status and probe caps into its child', () => {
+    // Every device carries status, probe and ops caps, so the hub reports
+    // `hasFunctionCap: true` for a container too (planning#1526).
+    const container = candidate(1, null, {
+      type: DeviceType.Container,
+      hasFunctionCap: true,
+      probed: true,
+    })
     const child = candidate(2, 1, {})
     const byId = new Map([container, child].map((c) => [c.id, c]))
     const byParent = new Map([[1, [child]]])
     const out = new Set<number>()
     expandContainer(1, byId, byParent, new Set(), out)
-    expect([...out]).toEqual([1])
+    expect([...out]).toEqual([2])
   })
 
   it('expands a container without a function cap into its child', () => {
@@ -35,5 +41,24 @@ describe('expandContainer', () => {
     const out = new Set<number>()
     expandContainer(1, byId, new Map([[1, [child]]]), new Set(), out)
     expect([...out]).toEqual([2])
+  })
+})
+
+describe('legacyAutoLinkIds', () => {
+  it('names the child of a same-room container, never the container', () => {
+    const camera = candidate(1, null, { type: DeviceType.Camera, location: 'room' })
+    const container = candidate(2, null, {
+      type: DeviceType.Container,
+      location: 'room',
+      hasFunctionCap: true,
+      probed: true,
+    })
+    const child = candidate(3, 2, { location: 'room', hasFunctionCap: true, probed: true })
+    const ids = legacyAutoLinkIds({
+      selfId: 1,
+      selfLocation: 'room',
+      candidates: [camera, container, child],
+    })
+    expect(ids).toEqual([3])
   })
 })

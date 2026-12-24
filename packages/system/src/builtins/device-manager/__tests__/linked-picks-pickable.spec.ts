@@ -28,11 +28,18 @@ describe('refusedLinkedPicks derives a pick from the hub-reported hasFunctionCap
     expect(refusals(fleet)).toEqual([{ deviceId: 12, reason: 'container' }])
   })
 
-  it('a container with a function cap is a pick', () => {
+  it('refuses a container even when its status and probe caps read as a function cap', () => {
     const fleet = new Map<number, LinkedPickDevice>([
       [12, { type: DeviceType.Container, hasFunctionCap: true, probed: true }],
     ])
-    expect(refusals(fleet)).toEqual([])
+    expect(refusals(fleet)).toEqual([{ deviceId: 12, reason: 'container' }])
+  })
+
+  it('keeps a container that is already in the stored list', () => {
+    const fleet = new Map<number, LinkedPickDevice>([
+      [12, { type: DeviceType.Container, hasFunctionCap: true, probed: true }],
+    ])
+    expect(refusedLinkedPicks({ selfId: 1, picked: [12], persisted: [12], fleet })).toEqual([])
   })
 
   it('does not refuse a partial cap set while the device is not probed', () => {

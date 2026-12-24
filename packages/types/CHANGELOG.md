@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer bridge API 4: downloadHubFile (the desktop window saves a hub file with the page's Authorization header and answers a typed result), holdKeys and DESKTOP_HOLDABLE_KEYS (the keys a page may keep from the window's menu)
 - device-adoption candidates can say they are a group (member count, all members already here) and that their identity follows their name
 - ai-assist: a policy verdict can be blocked by secret-unavailable
+- A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 
 ### Fixed
 

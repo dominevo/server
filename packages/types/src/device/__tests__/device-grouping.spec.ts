@@ -53,9 +53,9 @@ describe('isPickable', () => {
       pickable: false,
     },
     {
-      name: 'a container with a function cap of its own',
-      meta: { ...container, hasFunctionCap: true },
-      pickable: true,
+      name: 'a container whose status and probe caps read as a function cap',
+      meta: { ...container, hasFunctionCap: true, probed: true },
+      pickable: false,
     },
     {
       name: 'a container with diagnostic caps only',

@@ -39,8 +39,10 @@ export interface PickableSource extends HasDeviceType {
  * Caps that describe the device rather than act on it: a container carries
  * them next to its children and they never make it a thing to pick.
  *
- * Every other capability counts as a function. A cap a container carries and
- * that is not listed here would make it pickable — list it.
+ * Every other capability counts as a function, the status, probe and ops caps
+ * every device carries included: on a real fleet `hasFunctionCap` is `true`
+ * for every probed device. A container is therefore decided by its type
+ * (`isPickable`), never by this list.
  */
 export const DIAGNOSTIC_CAPS: ReadonlySet<string> = new Set([
   'battery',
@@ -171,22 +173,24 @@ export function settledHasFunctionCap(device: {
 
 /**
  * Whether an operator picks this device as a target (a link, a slot, a flow
- * step). Derived from capabilities (planning#1204): the hub reports
- * `hasFunctionCap` per device (one native cap outside `DIAGNOSTIC_CAPS` is
- * enough; a device whose only caps are diagnostic is not a pick), and a defined
- * value decides.
+ * step).
  *
- * `undefined` is UNKNOWN, never "has none" (D315): no native cap has registered
- * yet. The answer then falls back to the type's, which is the old one — a
- * container is picked through its children, everything else is pickable. So a
- * device whose caps have not loaded is never hidden; the only one it can leave
- * unpicked is a container whose function cap has not been seen.
+ * A structural container is never a pick, whatever caps it carries (D356,
+ * planning#1526): its children are picked in its place. The type decides it,
+ * not `hasFunctionCap`, because every device carries caps outside
+ * `DIAGNOSTIC_CAPS` (status, probe, ops) and the flag reads `true` for a
+ * container too.
+ *
+ * Any other device is judged by its capabilities (planning#1204): the hub
+ * reports `hasFunctionCap` per device and a settled `false` (its only caps are
+ * diagnostic) is not a pick. `undefined` is UNKNOWN, never "has none" (D315):
+ * no native cap has registered yet, and the device stays pickable, so one
+ * whose caps have not loaded is never hidden.
  */
 export function isPickable(meta: PickableSource | null | undefined): boolean {
   if (meta === null || meta === undefined) return false
-  const settled = settledHasFunctionCap(meta)
-  if (settled !== undefined) return settled
-  return !isStructuralContainerType(meta.type)
+  if (isStructuralContainerType(meta.type)) return false
+  return settledHasFunctionCap(meta) ?? true
 }
 
 /**

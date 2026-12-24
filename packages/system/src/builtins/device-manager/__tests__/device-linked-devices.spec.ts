@@ -626,6 +626,32 @@ describe('pure helpers', () => {
     expect([...ids]).toEqual([20])
   })
 
+  it('resolveLinkedDeviceIds: a stored link to a container resolves to the child the operator chose for it', () => {
+    // The hub reports `hasFunctionCap: true` for a container (status, probe, ops caps).
+    const child = { location: null, type: DeviceType.Switch, hasFunctionCap: true, probed: true }
+    const candidates: LinkCandidate[] = [
+      { id: 1, stableId: 'cam', parentDeviceId: null, location: null, type: DeviceType.Camera },
+      {
+        id: 30,
+        stableId: 'box',
+        parentDeviceId: null,
+        location: null,
+        type: DeviceType.Container,
+        hasFunctionCap: true,
+        probed: true,
+        primaryChildEntityId: 'box-b',
+      },
+      { ...child, id: 31, stableId: 'box-a', parentDeviceId: 30 },
+      { ...child, id: 32, stableId: 'box-b', parentDeviceId: 30 },
+    ]
+    const ids = resolveLinkedDeviceIds({
+      selfId: 1,
+      config: { mode: 'manual', manualIds: [30] },
+      candidates,
+    })
+    expect([...ids]).toEqual([32])
+  })
+
   it('resolveLinkedDeviceIds: children always, the manual list, self excluded — the legacy auto rule stays testable for the backfill', () => {
     const candidates: LinkCandidate[] = [
       { id: 1, stableId: 's1', parentDeviceId: null, location: 'garden', type: DeviceType.Camera }, // self
