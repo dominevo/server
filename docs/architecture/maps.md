@@ -54,8 +54,9 @@ A closed stay is saved with its address (D1250): one row of the record kind `sta
 twenty seconds after a report whose trail the history took, the recorder (`stays/stay-recorder.ts`)
 computes again from the start of the last saved stay and replaces that row, so a stay that goes on
 stays one row and a batch sent twice adds nothing. A history that did not answer or cut the trail
-replaces nothing. An address that did not answer is asked again at the next run and every hour, for
-seven days. The readers (`stays/stay-reader.ts`) serve the rows, compute the open stay from the trail
+replaces nothing. A run asks for the address of the stays never asked; one that did not answer is
+asked again by the hourly pass, for seven days. When two records of one phone are merged, the stays
+of the duplicate move to the survivor and are never computed again. The readers (`stays/stay-reader.ts`) serve the rows, compute the open stay from the trail
 after the last row, and compute the time before the first row from the trail alone.
 
 All of it reads the device-history position series

@@ -16,7 +16,7 @@ import { type ReadCoordinate, readTail, readTrail } from './stay-trail.js'
  * very trail that asked for it.
  */
 export const STAY_RUN_DELAY_MS: number = 20_000
-/** The pass that asks again for the addresses that did not answer. */
+/** The pass that asks for every address still missing, the ones that did not answer included. */
 export const STAY_ADDRESS_PASS_MS: number = 60 * 60 * 1000
 /** How long a saved stay waits for its address before the hub stops asking. */
 export const STAY_ADDRESS_GIVE_UP_MS: number = 7 * 24 * 60 * 60 * 1000
@@ -73,6 +73,8 @@ export class StayRecorder {
   /** Devices the next pass computes again: their last run may have missed a trail. */
   private readonly unsettled = new Set<number>()
   private readonly gone = new Set<number>()
+  /** Duplicates whose rows went to the survivor: no run writes theirs again, until they report. */
+  private readonly movedAway = new Set<number>()
   private firstPass = true
   private disposed = false
 
@@ -81,6 +83,7 @@ export class StayRecorder {
   /** The history took the trail of a report. Returns at once; a report during a run asks for one more. */
   trailRecorded(deviceId: number): void {
     if (this.disposed || this.gone.has(deviceId)) return
+    this.movedAway.delete(deviceId)
     this.unsettled.add(deviceId)
     const waiting = this.pending.get(deviceId)
     if (waiting !== undefined) {
@@ -90,14 +93,18 @@ export class StayRecorder {
     this.scheduleRun(deviceId)
   }
 
-  /** One run: the closed stays, then the addresses still missing. Never throws. */
+  /**
+   * One run: the closed stays, then the addresses never asked for. One that did not answer waits
+   * for the hourly pass: a phone reports every few minutes, and would ask for it each time. Never
+   * throws.
+   */
   async run(deviceId: number): Promise<void> {
-    await this.inLane(deviceId, () => this.saveStays(deviceId))
-    await this.findAddresses(deviceId)
+    await this.saveInLane(deviceId)
+    await this.findAddresses(deviceId, ({ body }) => body.addressState === 'waiting')
   }
 
   /**
-   * The hourly pass: the addresses that did not answer, and the devices whose last run may have
+   * The hourly pass: every address still missing, and the devices whose last run may have
    * missed a trail (the history failed, or was slow to write). The first one takes every device,
    * for the runs a restart cut short.
    */
@@ -107,7 +114,7 @@ export class StayRecorder {
     this.unsettled.clear()
     for (const deviceId of devices) {
       if (this.disposed) return
-      await this.inLane(deviceId, () => this.saveStays(deviceId))
+      await this.saveInLane(deviceId)
     }
     let open: readonly SavedStay[]
     try {
@@ -120,26 +127,43 @@ export class StayRecorder {
     }
     for (const deviceId of new Set(open.map((stay) => stay.deviceId))) {
       if (this.disposed) return
-      await this.findAddresses(deviceId)
+      await this.findAddresses(deviceId, () => true)
     }
   }
 
   /** The device is gone: no run writes for it any more, and its rows go. */
   async removeDevice(deviceId: number): Promise<number> {
     this.gone.add(deviceId)
-    this.pending.get(deviceId)?.cancel()
-    this.pending.delete(deviceId)
-    this.unsettled.delete(deviceId)
+    this.forgetWork(deviceId)
     return this.lane(deviceId, () => this.ports.store.removeDevice(deviceId))
   }
 
-  /** The rows of a duplicate record go to the survivor. */
+  /**
+   * The rows of a duplicate record go to the survivor. Its trail goes with it, so the closed stays
+   * not saved yet are saved first; when that cannot be done it throws, and nothing is moved.
+   */
   moveTo(fromDeviceId: number, toDeviceId: number, dryRun: boolean): Promise<StayMove> {
     const [first, second] =
       fromDeviceId < toDeviceId ? [fromDeviceId, toDeviceId] : [toDeviceId, fromDeviceId]
     return this.lane(first, () =>
-      this.lane(second, () => this.ports.store.moveTo(fromDeviceId, toDeviceId, dryRun)),
+      this.lane(second, async () => {
+        if (dryRun) return this.ports.store.moveTo(fromDeviceId, toDeviceId, true)
+        if (this.disposed) throw new Error('the stay recorder is stopped')
+        if (!(await this.saveStays(fromDeviceId))) {
+          throw new Error('the history cut the trail of the duplicate: its stays are not saved')
+        }
+        const move = await this.ports.store.moveTo(fromDeviceId, toDeviceId, false)
+        this.movedAway.add(fromDeviceId)
+        this.forgetWork(fromDeviceId)
+        return move
+      }),
     )
+  }
+
+  private forgetWork(deviceId: number): void {
+    this.pending.get(deviceId)?.cancel()
+    this.pending.delete(deviceId)
+    this.unsettled.delete(deviceId)
   }
 
   dispose(): void {
@@ -174,9 +198,9 @@ export class StayRecorder {
     return mine
   }
 
-  private async inLane(deviceId: number, work: () => Promise<void>): Promise<void> {
+  private async saveInLane(deviceId: number): Promise<void> {
     try {
-      await this.lane(deviceId, work)
+      await this.lane(deviceId, () => this.saveStays(deviceId))
     } catch (error: unknown) {
       this.unsettled.add(deviceId)
       this.ports.logger.warn('personal device stays not saved: tried again at the next pass', {
@@ -186,8 +210,9 @@ export class StayRecorder {
     }
   }
 
-  private async saveStays(deviceId: number): Promise<void> {
-    if (this.disposed || this.gone.has(deviceId)) return
+  /** Saves the closed stays; false when the history cut the trail and nothing was replaced. */
+  private async saveStays(deviceId: number): Promise<boolean> {
+    if (this.disposed || this.gone.has(deviceId) || this.movedAway.has(deviceId)) return true
     const now = this.ports.now()
     const last = await this.ports.store.last(deviceId)
     const { stays, replacesLast, truncated } = await this.compute(deviceId, last, now)
@@ -197,7 +222,7 @@ export class StayRecorder {
         'personal device stays not saved: the history cut the trail, nothing was replaced',
         { tags: { deviceId }, meta: { fromMs: last?.startMs ?? now - STAY_FIRST_RUN_MS } },
       )
-      return
+      return false
     }
     const closed = stays.filter(isClosed)
     const replaced = replacesLast ? last : null
@@ -211,7 +236,7 @@ export class StayRecorder {
     const fresh = closed.filter(
       (stay) => replaced === null || stay.startMs !== replaced.startMs || !sameRow(stay, replaced),
     )
-    if (fresh.length === 0 && remove.length === 0) return
+    if (fresh.length === 0 && remove.length === 0) return true
     const places = await this.placesOrNull(deviceId)
     const put = fresh.map(
       (stay): NewStay => ({
@@ -219,12 +244,13 @@ export class StayRecorder {
         body: bodyOf(stay, places, now, stay.startMs === replaced?.startMs ? replaced : null),
       }),
     )
-    if (this.gone.has(deviceId)) return
+    if (this.gone.has(deviceId)) return true
     await this.ports.store.rewrite(deviceId, remove, put)
     this.ports.logger.info('personal device stays saved', {
       tags: { deviceId },
       meta: { saved: put.length, removed: remove.length },
     })
+    return true
   }
 
   private async compute(
@@ -255,14 +281,14 @@ export class StayRecorder {
     }
   }
 
-  /** The addresses still missing for one device, one lookup at a time. Never throws. */
-  private async findAddresses(deviceId: number): Promise<void> {
+  /** The missing addresses `asks` picks for one device, one lookup at a time. Never throws. */
+  private async findAddresses(deviceId: number, asks: (stay: SavedStay) => boolean): Promise<void> {
     if (this.addressing.has(deviceId)) return
     this.addressing.add(deviceId)
     try {
       const open = (await this.ports.store.open()).filter((stay) => stay.deviceId === deviceId)
       if (open.length === 0) return
-      const waiting = await this.closeExpired(deviceId, open)
+      const waiting = (await this.closeExpired(deviceId, open)).filter(asks)
       if (waiting.length > 0) await this.lookUp(deviceId, waiting, await this.ports.language())
     } catch (error: unknown) {
       this.ports.logger.warn('personal device stay addresses not saved: tried again later', {
@@ -352,6 +378,7 @@ function bodyOf(
     lon: stay.lon,
     fixCount: stay.fixCount,
     startClipped: stay.startsBeforeWindow,
+    origin: 'own' as const,
     placeIds: places === null ? null : placeIdsAt(places, stay.lat, stay.lon),
   }
   if (

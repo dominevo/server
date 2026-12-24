@@ -28,7 +28,6 @@ import {
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
-  uiLocaleFor,
 } from '@dominevo/types'
 import {
   purgeRetiredBuckets,
@@ -781,8 +780,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const recorder = new StayRecorder({
       ...this.stayPorts(),
       store,
-      language: async () =>
-        uiLocaleFor((await this.ctx.api.system.info.query()).defaultLanguage ?? 'en'),
+      // As the hub has it: the geocoder answers in languages the UI does not ship.
+      language: async () => (await this.ctx.api.system.info.query()).defaultLanguage ?? 'en',
       devices: () => personalDeviceRegistry.all().map((handle) => handle.deviceId),
       schedule: (ms, run) => {
         const timer = setTimeout(run, ms)

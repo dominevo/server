@@ -11,7 +11,7 @@ import {
   type Stay,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
-import { placeIdsAt } from './stay-clustering.js'
+import { placeIdsAt, type StayWindow } from './stay-clustering.js'
 import { type ReadStay, readStays, type StayReading } from './stay-reader.js'
 import type { SavedStay, SavedStayReader } from './stay-store.js'
 import type { ReadCoordinate } from './stay-trail.js'
@@ -46,6 +46,26 @@ export interface StayPorts {
 
 interface Called {
   readonly caller: CapCaller
+}
+
+/** The saved rows did not answer; told apart from a history that did not. */
+class SavedRowsError extends Error {}
+
+/** The rows, with every failure named as theirs. */
+function named(rows: SavedStayReader): SavedStayReader {
+  const guard = async <T>(read: Promise<T>): Promise<T> => {
+    try {
+      return await read
+    } catch (cause: unknown) {
+      throw new SavedRowsError(cause instanceof Error ? cause.message : String(cause), { cause })
+    }
+  }
+  return {
+    first: (deviceId) => guard(rows.first(deviceId)),
+    last: (deviceId) => guard(rows.last(deviceId)),
+    overlapping: (deviceId, sinceMs, untilMs) =>
+      guard(rows.overlapping(deviceId, sinceMs, untilMs)),
+  }
 }
 
 const NO_ROWS: SavedStayReader = {
@@ -98,13 +118,17 @@ export class StayService {
     const now = this.ports.now()
     const { stays, lastFix } = await this.compute(input.deviceId, now - MOVEMENT_LOOKBACK_MS, now)
     if (lastFix === null) return { state: 'unknown' }
-    const latest = stays[stays.length - 1]
-    if (latest !== undefined && latest.stay.endMs === null) {
-      const [stay] = await this.decorate(input.deviceId, [latest], input.locale)
+    // Not always the last of the list: a stay moved from another record can begin after it.
+    const open = stays.find(({ stay }) => stay.endMs === null)
+    if (open !== undefined) {
+      const [stay] = await this.decorate(input.deviceId, [open], input.locale)
       return stay === undefined ? { state: 'unknown' } : { state: 'at-stay', stay }
     }
-    const left = [...stays].reverse().find(({ stay }) => stay.endMs !== null)
-    if (left === undefined) return { state: 'moving', fromStay: null, sinceMs: null }
+    const left = stays.reduce<ReadStay | null>(
+      (newest, read) => ((read.stay.endMs ?? 0) >= (newest?.stay.endMs ?? 0) ? read : newest),
+      null,
+    )
+    if (left === null) return { state: 'moving', fromStay: null, sinceMs: null }
     const [fromStay] = await this.decorate(input.deviceId, [left], input.locale)
     return {
       state: 'moving',
@@ -121,12 +145,7 @@ export class StayService {
 
   private async compute(deviceId: number, sinceMs: number, untilMs: number): Promise<StayReading> {
     const window = { sinceMs, untilMs, nowMs: this.ports.now() }
-    const reading = await readStays(
-      this.ports.readCoordinate,
-      await this.rows(deviceId),
-      deviceId,
-      window,
-    )
+    const reading = await this.read(deviceId, window)
     if (reading.truncated) {
       this.ports.logger.warn(
         'personal device stays: the history cut the trail to its newest points',
@@ -136,17 +155,17 @@ export class StayService {
     return reading
   }
 
-  /** The saved rows, or none when they do not answer: the trail alone still tells the stays. */
-  private async rows(deviceId: number): Promise<SavedStayReader> {
+  /** With the saved rows, or without them when any read of them fails: the trail alone still tells the stays. */
+  private async read(deviceId: number, window: StayWindow): Promise<StayReading> {
     try {
-      await this.ports.saved.last(deviceId)
-      return this.ports.saved
+      return await readStays(this.ports.readCoordinate, named(this.ports.saved), deviceId, window)
     } catch (err: unknown) {
+      if (!(err instanceof SavedRowsError)) throw err
       this.ports.logger.warn('personal device stays: the saved stays did not answer', {
         tags: { deviceId },
-        meta: { error: err instanceof Error ? err.message : String(err) },
+        meta: { error: err.message },
       })
-      return NO_ROWS
+      return readStays(this.ports.readCoordinate, NO_ROWS, deviceId, window)
     }
   }
 

@@ -86,9 +86,35 @@ function joined(head: readonly ReadStay[], rest: readonly ReadStay[]): readonly 
   return [...head.slice(0, -1), whole, ...rest.slice(1)]
 }
 
+/**
+ * The stays of a window, oldest first: those of the device's own trail, and the ones moved here from
+ * another record of the same phone. The two come from different trails, so they can overlap in time.
+ */
 export async function readStays(
   read: ReadCoordinate,
   rows: SavedStayReader,
+  deviceId: number,
+  window: StayWindow,
+): Promise<StayReading> {
+  const saved = await rows.overlapping(deviceId, window.sinceMs, window.untilMs)
+  const ownRows = saved.filter((row) => row.body.origin === 'own')
+  const own = await readOwnStays(read, rows, ownRows, deviceId, window)
+  // A stay both records hold is the device's own, as in a merge.
+  const starts = new Set(own.stays.map(({ stay }) => stay.startMs))
+  const moved = saved
+    .filter((row) => row.body.origin === 'moved' && !starts.has(row.startMs))
+    .flatMap((row) => clipped(rowStay(row), window))
+  if (moved.length === 0) return own
+  return {
+    ...own,
+    stays: [...own.stays, ...moved].sort((a, b) => a.stay.startMs - b.stay.startMs),
+  }
+}
+
+async function readOwnStays(
+  read: ReadCoordinate,
+  rows: SavedStayReader,
+  saved: readonly SavedStay[],
   deviceId: number,
   window: StayWindow,
 ): Promise<StayReading> {
@@ -114,7 +140,6 @@ export async function readStays(
       nowMs,
     }).map((stay) => ({ stay, saved: null }))
   }
-  const saved = await rows.overlapping(deviceId, sinceMs, untilMs)
   if (untilMs <= last.body.endMs) {
     const stays = joined(head, saved.map(rowStay)).flatMap((stay) => clipped(stay, window))
     return { stays, lastFix: null, truncated }

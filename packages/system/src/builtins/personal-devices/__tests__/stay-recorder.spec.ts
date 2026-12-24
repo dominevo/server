@@ -7,7 +7,12 @@ import type { CapCaller, GeocoderReverseResult, Place } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { personalDeviceStayRecordKinds } from '../stays/stay-record-kinds.js'
-import { STAY_ADDRESS_GIVE_UP_MS, STAY_RUN_DELAY_MS, StayRecorder } from '../stays/stay-recorder.js'
+import {
+  STAY_ADDRESS_GIVE_UP_MS,
+  STAY_FIRST_RUN_MS,
+  STAY_RUN_DELAY_MS,
+  StayRecorder,
+} from '../stays/stay-recorder.js'
 import { StayService } from '../stays/stay-service.js'
 import { StayStore } from '../stays/stay-store.js'
 import { type CoordinateRead, STAY_LATITUDE_KEY } from '../stays/stay-trail.js'
@@ -302,9 +307,105 @@ describe('the stay recorder', () => {
     expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
     expect(await w.rows(PHONE)).toEqual([])
     expect((await w.rows(OTHER)).map((r) => [r.startMs, r.body])).toEqual(
-      own.map((r) => [r.startMs, r.body]),
+      own.map((r) => [r.startMs, { ...r.body, origin: 'moved' }]),
     )
     expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('none')
+  })
+
+  it.each([
+    'failed',
+    'off',
+  ] as const)('a run asks only the stays never asked: one that is %s waits for the hourly pass', async (state) => {
+    const w = await world()
+    w.trails.set(PHONE, [
+      { at: T0 - 6 * HOUR, ...A },
+      { at: T0 - 5 * HOUR, ...ROAD },
+    ])
+    w.state.reverse = () => ({ state })
+    await w.recorder.run(PHONE)
+    expect(w.lookups).toEqual(['en:10.0'])
+    for (let i = 0; i < 5; i += 1) await w.recorder.run(PHONE)
+    expect(w.lookups).toHaveLength(1)
+    await w.recorder.pass()
+    expect(w.lookups).toHaveLength(2)
+  })
+
+  /** Five closed stays of ten minutes, each at its own place. */
+  const fiveStays = (): Fix[] =>
+    Array.from({ length: 6 }, (_, i) => ({ at: T0 - (60 - i * 10) * MINUTE, lat: 30 + i, lon: 5 }))
+
+  it('three failures in a row pause the lookups; the rest are asked by the next pass', async () => {
+    const w = await world()
+    w.trails.set(PHONE, fiveStays())
+    w.state.reverse = () => ({ state: 'failed' })
+    await w.recorder.run(PHONE)
+    expect(w.lookups).toEqual(['en:30.0', 'en:31.0', 'en:32.0'])
+    w.lookups.length = 0
+    await w.recorder.pass()
+    expect(w.lookups).toEqual(['en:33.0', 'en:34.0', 'en:30.0'])
+  })
+
+  it('a geocoder that is off is asked once, not once per stay', async () => {
+    const w = await world()
+    w.trails.set(PHONE, fiveStays())
+    w.state.reverse = () => ({ state: 'off' })
+    await w.recorder.run(PHONE)
+    expect(await w.rows()).toHaveLength(5)
+    expect(w.lookups).toEqual(['en:30.0'])
+  })
+
+  it('the first pass takes every device, the later ones only those that may have missed a trail', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    w.trails.set(OTHER, oldBatch())
+    await w.recorder.pass()
+    expect(await w.rows(PHONE)).toHaveLength(2)
+    expect(await w.rows(OTHER)).toHaveLength(2)
+    w.state.now = T0 + 2 * HOUR
+    for (const id of [PHONE, OTHER]) w.trails.get(id)?.push({ at: T0 + HOUR, ...ROAD })
+    await w.recorder.pass()
+    expect(await w.rows(PHONE)).toHaveLength(2)
+    // The report of one: its timer never fired, and the pass computes it all the same.
+    w.recorder.trailRecorded(PHONE)
+    await w.recorder.pass()
+    expect(await w.rows(PHONE)).toHaveLength(3)
+    expect(await w.rows(OTHER)).toHaveLength(2)
+  })
+
+  it.each([
+    'down',
+    'cut',
+  ] as const)('a run over a history that is %s is computed again by a pass that is not the first', async (how) => {
+    const w = await world()
+    await w.recorder.pass()
+    w.trails.set(PHONE, oldBatch())
+    if (how === 'down') w.state.history = 'down'
+    else w.state.maxPoints = 0
+    await w.recorder.run(PHONE)
+    w.state.history = 'ok'
+    w.state.maxPoints = 5000
+    expect(await w.rows()).toEqual([])
+    await w.recorder.pass()
+    expect(await w.rows()).toHaveLength(2)
+  })
+
+  it('an address that arrives for a row rewritten meanwhile is not written on it', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch().slice(0, 2))
+    w.state.now = T0 - 5 * HOUR
+    await w.recorder.run(PHONE)
+    const [row] = await w.rows()
+    if (row === undefined) throw new Error('no row')
+    await w.store.rewrite(PHONE, [], [{ startMs: row.startMs, body: { ...row.body, ...B } }])
+    await expect(w.store.setAddress(row, { addressState: 'none' })).rejects.toThrow()
+    expect((await w.rows())[0]?.body).toMatchObject({ ...B, addressState: 'found' })
+  })
+
+  it('a saved stay is kept 365 days from its start', () => {
+    expect(personalDeviceStayRecordKinds.stays.declaration.retention).toEqual({
+      ttlMs: 365 * DAY,
+      from: 'at',
+    })
   })
 
   it('logs no coordinate and no address', async () => {
@@ -408,5 +509,172 @@ describe('reading the saved stays', () => {
     await expect(
       w.list(T0 - DAY, T0, 'en', { userId: 'root', isAdmin: true }),
     ).resolves.toMatchObject({ truncated: false })
+  })
+})
+
+describe('two records of one phone become one', () => {
+  it('a stay both hold stays the one of the survivor', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    w.trails.set(OTHER, oldBatch())
+    await w.recorder.run(OTHER)
+    const kept = await w.rows(OTHER)
+    w.state.language = 'it'
+    await w.recorder.run(PHONE)
+    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('merged')
+    expect(await w.rows(OTHER)).toEqual(kept)
+    expect(await w.rows(PHONE)).toEqual([])
+  })
+
+  it('a stay both hold is shown once, also before the survivor has saved its own', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    await w.recorder.run(PHONE)
+    await w.recorder.moveTo(PHONE, OTHER, false)
+    w.trails.set(OTHER, oldBatch())
+    const { stays } = await w.service.listStays({
+      deviceId: OTHER,
+      sinceMs: T0 - DAY,
+      untilMs: T0,
+      locale: 'en',
+      caller: owner,
+    })
+    expect(stays.map((stay) => stay.startMs)).toEqual([
+      T0 - 6 * HOUR,
+      T0 - 5.5 * HOUR + MINUTE,
+      T0 - 4 * HOUR,
+    ])
+  })
+
+  it('a moved stay with a clipped start is never computed again from the trail of the survivor', async () => {
+    const w = await world()
+    // The duplicate was at A since before the first run could see, and left two days ago.
+    w.trails.set(PHONE, [
+      { at: T0 - 20 * DAY, ...A },
+      { at: T0 - 2 * DAY, ...ROAD },
+    ])
+    await w.recorder.run(PHONE)
+    const [moved] = await w.rows(PHONE)
+    expect(moved?.body.startClipped).toBe(true)
+    // The survivor has its own older position, and closes a stay of its own.
+    w.trails.set(OTHER, [
+      { at: T0 - 30 * DAY, ...C },
+      { at: T0 - DAY, ...B },
+      { at: T0 - HOUR, ...ROAD },
+    ])
+    await w.recorder.moveTo(PHONE, OTHER, false)
+    w.state.now += MINUTE
+    await w.recorder.run(OTHER)
+    const spansNow = rowSpans(await w.rows(OTHER))
+    expect(spansNow).toContainEqual([T0 - STAY_FIRST_RUN_MS, T0 - 2 * DAY])
+    expect(spansNow).toContainEqual([T0 - DAY, T0 - HOUR])
+  })
+
+  it('an open stay of the survivor that began before the last moved row keeps its start', async () => {
+    const w = await world()
+    w.trails.set(PHONE, [
+      { at: T0 - 3 * HOUR, ...B },
+      { at: T0 - 2 * HOUR, ...ROAD },
+    ])
+    const own = [{ at: T0 - 5 * HOUR, ...A }]
+    w.trails.set(OTHER, own)
+    await w.recorder.run(PHONE)
+    await w.recorder.moveTo(PHONE, OTHER, false)
+    const list = async () =>
+      spans(
+        (
+          await w.service.listStays({
+            deviceId: OTHER,
+            sinceMs: T0 - DAY,
+            untilMs: w.state.now,
+            locale: 'en',
+            caller: owner,
+          })
+        ).stays,
+      )
+    expect(await list()).toEqual([
+      [T0 - 5 * HOUR, null],
+      [T0 - 3 * HOUR, T0 - 2 * HOUR],
+    ])
+    expect(
+      await w.service.getMovement({ deviceId: OTHER, locale: 'en', caller: owner }),
+    ).toMatchObject({ state: 'at-stay', stay: { startMs: T0 - 5 * HOUR } })
+    own.push({ at: T0 + HOUR, ...ROAD })
+    w.state.now = T0 + 2 * HOUR
+    await w.recorder.run(OTHER)
+    expect(rowSpans(await w.rows(OTHER))).toContainEqual([T0 - 5 * HOUR, T0 + HOUR])
+    // A window that opens inside both shows both.
+    expect(
+      spans(
+        (
+          await w.service.listStays({
+            deviceId: OTHER,
+            sinceMs: T0 - 2.5 * HOUR,
+            untilMs: T0,
+            locale: 'en',
+            caller: owner,
+          })
+        ).stays,
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('closed stays not saved yet are saved before the move, and the duplicate stays empty after it', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    w.recorder.trailRecorded(PHONE)
+    expect(await w.recorder.moveTo(PHONE, OTHER, true)).toBe('none')
+    expect(await w.rows(PHONE)).toEqual([])
+    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
+    expect(await w.rows(OTHER)).toHaveLength(2)
+    // The merge asks again before it removes the duplicate: a run in between must add nothing.
+    expect(w.timers[0]?.cancelled).toBe(true)
+    await w.recorder.pass()
+    expect(await w.recorder.moveTo(PHONE, OTHER, true)).toBe('none')
+    // A duplicate that was kept and reports again is computed again.
+    w.recorder.trailRecorded(PHONE)
+    await w.recorder.run(PHONE)
+    expect(await w.rows(PHONE)).toHaveLength(2)
+  })
+
+  it.each([
+    'down',
+    'cut',
+  ] as const)('a history that is %s stops the move, and nothing is lost', async (how) => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    if (how === 'down') w.state.history = 'down'
+    else w.state.maxPoints = 0
+    await expect(w.recorder.moveTo(PHONE, OTHER, false)).rejects.toThrow()
+    expect(await w.rows(OTHER)).toEqual([])
+    w.state.history = 'ok'
+    w.state.maxPoints = 5000
+    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
+    expect(await w.rows(OTHER)).toHaveLength(2)
+  })
+})
+
+describe('saved stays that do not answer', () => {
+  it.each([
+    'first',
+    'last',
+    'overlapping',
+  ] as const)('%s fails: the trail alone answers', async (method) => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    await w.recorder.run(PHONE)
+    const whole = spans((await w.list(T0 - DAY)).stays)
+    vi.spyOn(w.store, method).mockRejectedValue(new Error('rows down'))
+    expect(spans((await w.list(T0 - DAY)).stays)).toEqual(whole)
+    expect(w.lines.some((l) => l.message.includes('the saved stays did not answer'))).toBe(true)
+  })
+
+  it('a history that fails is not taken for saved stays that failed', async () => {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    await w.recorder.run(PHONE)
+    w.state.history = 'down'
+    await expect(w.list(T0 - DAY)).rejects.toThrow('history down')
+    expect(w.lines.some((l) => l.message.includes('the saved stays did not answer'))).toBe(false)
   })
 })

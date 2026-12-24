@@ -88,8 +88,8 @@ export interface StayTail {
   readonly stays: readonly RawStay[]
   /**
    * The last saved stay was computed again and `stays` carries it. False: the trail no longer
-   * reaches back to its start (cut, pruned, or the row came from another record of the phone), so
-   * the row stands as it is and `stays` begins after it.
+   * reaches back to its start (cut or pruned), so the row stands as it is and `stays` begins after
+   * it.
    */
   readonly replacesLast: boolean
   /** The newest position known; null = none at all. */
@@ -97,7 +97,7 @@ export interface StayTail {
   readonly truncated: boolean
 }
 
-/** The stays from the start of the last saved one to `untilMs`. */
+/** The stays from the start of `last`, the newest row of the device's own trail, to `untilMs`. */
 export async function readTail(
   read: ReadCoordinate,
   last: SavedStay,

@@ -17,9 +17,11 @@ export interface NewStay {
 
 /** What reading the stays needs of the saved rows. */
 export interface SavedStayReader {
+  /** The oldest row computed from the device's own trail. */
   first(deviceId: number): Promise<SavedStay | null>
+  /** The newest row computed from the device's own trail: where the next computation starts. */
   last(deviceId: number): Promise<SavedStay | null>
-  /** The rows that overlap the window, oldest first. */
+  /** The rows that overlap the window, the moved ones too, oldest first. */
   overlapping(deviceId: number, sinceMs: number, untilMs: number): Promise<readonly SavedStay[]>
 }
 
@@ -27,6 +29,11 @@ export type StayMove = 'none' | 'repointed' | 'merged'
 
 /** Rows per page and per write; a move writes two ops per row, under the batch bound. */
 const PAGE = 400
+
+interface RowPage {
+  readonly records: readonly RecordRow<SavedStayBody>[]
+  readonly nextCursor: string | null
+}
 
 const idOf = (deviceId: number, startMs: number): string => `${deviceId}:${startMs}`
 
@@ -47,14 +54,12 @@ export class StayStore implements SavedStayReader {
     this.rows = records.kind(personalDeviceStayRecordKinds.stays)
   }
 
-  async first(deviceId: number): Promise<SavedStay | null> {
-    const { records } = await this.rows.query({ deviceId, limit: 1 })
-    return allSaved(records)[0] ?? null
+  first(deviceId: number): Promise<SavedStay | null> {
+    return this.nextOwn({ deviceId })
   }
 
-  async last(deviceId: number): Promise<SavedStay | null> {
-    const { records } = await this.rows.query({ deviceId, desc: true, limit: 1 })
-    return allSaved(records)[0] ?? null
+  last(deviceId: number): Promise<SavedStay | null> {
+    return this.nextOwn({ deviceId, desc: true })
   }
 
   async overlapping(
@@ -62,11 +67,15 @@ export class StayStore implements SavedStayReader {
     sinceMs: number,
     untilMs: number,
   ): Promise<readonly SavedStay[]> {
-    // Stays follow each other, so only the newest one that starts before the window can reach in.
-    const before = await this.rows.query({ deviceId, atTo: sinceMs, desc: true, limit: 1 })
+    // The stays of one trail follow each other, so only the newest one that starts before the window
+    // can reach in. The moved ones come from other trails: each is looked at (most hubs have none).
+    const before = await this.nextOwn({ deviceId, atTo: sinceMs, desc: true })
+    const moved = await this.pages({ deviceId, atTo: sinceMs, where: { origin: 'moved' } })
     const inside = await this.pages({ deviceId, atFrom: sinceMs, atTo: untilMs })
     const byId = new Map(
-      [...allSaved(before.records), ...inside].map((stay) => [stay.id, stay] as const),
+      [...(before === null ? [] : [before]), ...moved, ...inside].map(
+        (stay) => [stay.id, stay] as const,
+      ),
     )
     return [...byId.values()]
       .filter((stay) => stay.startMs < untilMs && stay.body.endMs > sinceMs)
@@ -112,13 +121,15 @@ export class StayStore implements SavedStayReader {
   async moveTo(fromDeviceId: number, toDeviceId: number, dryRun: boolean): Promise<StayMove> {
     const own = await this.pages({ deviceId: fromDeviceId })
     if (own.length === 0) return 'none'
-    const outcome = (await this.first(toDeviceId)) === null ? 'repointed' : 'merged'
+    const outcome = (await this.countOf(toDeviceId)) === 0 ? 'repointed' : 'merged'
     if (dryRun) return outcome
     for (let i = 0; i < own.length; i += PAGE) {
       const page = own.slice(i, i + PAGE)
       const held = await this.rows.getMany(page.map((stay) => idOf(toDeviceId, stay.startMs)))
       const taken = new Set(held.map((row) => row.id))
-      const put = page.filter((stay) => !taken.has(idOf(toDeviceId, stay.startMs)))
+      const put = page
+        .filter((stay) => !taken.has(idOf(toDeviceId, stay.startMs)))
+        .map(({ startMs, body }): NewStay => ({ startMs, body: { ...body, origin: 'moved' } }))
       await this.rewrite(
         toDeviceId,
         page.map((stay) => stay.id),
@@ -136,16 +147,38 @@ export class StayStore implements SavedStayReader {
     return this.rows.count({ deviceId })
   }
 
+  /** The first row in the order of `query` that the device's own trail gave. */
+  private async nextOwn(query: {
+    readonly deviceId: number
+    readonly atTo?: number
+    readonly desc?: boolean
+  }): Promise<SavedStay | null> {
+    let cursor: string | null = null
+    do {
+      const page: RowPage = await this.rows.query({
+        ...query,
+        // Without moved rows, the first one is it.
+        limit: cursor === null ? 1 : PAGE,
+        ...(cursor === null ? {} : { cursor }),
+      })
+      const own = allSaved(page.records).find((stay) => stay.body.origin === 'own')
+      if (own !== undefined) return own
+      cursor = page.nextCursor
+    } while (cursor !== null)
+    return null
+  }
+
   private async pages(
     query: Omit<Parameters<RecordKindHandle<SavedStayBody>['query']>[0], 'cursor' | 'limit'>,
   ): Promise<SavedStay[]> {
     const out: SavedStay[] = []
     let cursor: string | null = null
     do {
-      const page: {
-        readonly records: readonly RecordRow<SavedStayBody>[]
-        readonly nextCursor: string | null
-      } = await this.rows.query({ ...query, limit: PAGE, ...(cursor === null ? {} : { cursor }) })
+      const page: RowPage = await this.rows.query({
+        ...query,
+        limit: PAGE,
+        ...(cursor === null ? {} : { cursor }),
+      })
       out.push(...allSaved(page.records))
       cursor = page.nextCursor
     } while (cursor !== null)
