@@ -60,6 +60,7 @@ import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
+import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
@@ -1061,29 +1062,6 @@ const DEFAULT_TARGET_CACHE_TTL_MS = 60_000
  * slow or hung read of another addon.
  */
 export const NC_CONTROLS_PRESENCE_TIMEOUT_MS = 1_500
-
-class ControlsPresenceTimeout extends Error {
-  constructor(ms: number) {
-    super(`controls presence read exceeded ${ms} ms`)
-  }
-}
-
-/** Resolve with `work`, or reject with a timeout once `ms` elapsed. The timer never outlives either. */
-function withinMs<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new ControlsPresenceTimeout(ms)), ms)
-    work.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (err: unknown) => {
-        clearTimeout(timer)
-        reject(err)
-      },
-    )
-  })
-}
 
 /**
  * A grouped tile is not started with less than this left of the pass budget (or a quarter of
@@ -2480,7 +2458,11 @@ export class NcDispatcher {
     if (hasLinked !== undefined) {
       let linked = true
       try {
-        linked = await withinMs(hasLinked(entry.deviceId), NC_CONTROLS_PRESENCE_TIMEOUT_MS)
+        linked = await withinMs(
+          hasLinked(entry.deviceId),
+          NC_CONTROLS_PRESENCE_TIMEOUT_MS,
+          'controls presence read',
+        )
       } catch (err) {
         // Unknown, never "none" (D49): the reference rides, and the miss is named.
         this.deps.logger.warn('controls presence unreadable — the reference rides', {
@@ -2488,7 +2470,7 @@ export class NcDispatcher {
           meta: {
             ruleId: entry.ruleId,
             targetId: target.id,
-            reason: err instanceof ControlsPresenceTimeout ? 'timeout' : 'read-failed',
+            reason: err instanceof WithinMsTimeout ? 'timeout' : 'read-failed',
             error: String(err),
           },
         })

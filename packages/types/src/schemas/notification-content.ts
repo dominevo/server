@@ -159,6 +159,7 @@ export type NotificationContentListNode = ContentBoxProps & {
   of: string
   axis?: WidgetAxis | undefined
   space?: WidgetSpace | undefined
+  /** The most rows drawn; with `paged`, the rows of one page (see there for what fits). */
   limit: number
   cols?: number | undefined
   even?: boolean | undefined
@@ -167,6 +168,10 @@ export type NotificationContentListNode = ContentBoxProps & {
   /**
    * `limit` is the rows of a PAGE: a renderer that knows the word draws a pager below when there are
    * more, over rows already here (planning#1550). An older one draws `limit - 1` rows and `overflow`.
+   *
+   * A page has to fit the notification's height: 16 one-line rows, or 10 or more two-line rows, do
+   * not fit on the phone, which then draws the list without pages and with `overflow`. Use up to 6,
+   * or 4 and 4 for two lists.
    */
   paged?: true | undefined
   item: NotificationContentNode

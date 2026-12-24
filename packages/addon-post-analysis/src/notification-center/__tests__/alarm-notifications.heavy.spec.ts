@@ -1435,7 +1435,7 @@ describe('what an alarm row DRAWS (planning#1550)', () => {
     expect(payload?.media).toBe('best')
   })
 
-  it('a content the judge refuses costs the drawing, never the message or its text', async () => {
+  it('a list over the row limit is a heading and a count, beside the full text', async () => {
     const h = await makeHarness()
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arming'])
     const count = NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1
@@ -1446,7 +1446,32 @@ describe('what an alarm row DRAWS (planning#1550)', () => {
     publish(h.center, ARMING)
     await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
     const payload = h.rows()[0]?.payload
-    expect(payload?.content).toBeUndefined()
+    expect(payload?.content?.data.records['active']).toMatchObject({ count: { v: `${count}` } })
+    expect(payload?.content?.data.collections).toEqual({})
     expect(payload?.subject.systemEvent?.textParams?.['devices']).toBe(String(count))
+  })
+
+  it('a content the judge refuses costs the drawing, never the message or its text', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
+    const name = 'W'.repeat(70_000)
+    const blocking = [{ deviceId: 5, name, state: 'open', controllable: false }]
+    h.center.alarmArmGuard().announceRefusal({
+      refusal: {
+        id: 'refusal:2',
+        mode: 'home',
+        blockingIds: [5],
+        blocking,
+        at: 4_000,
+        panelChangedAt: 0,
+      },
+      blocking,
+      state: 'disarmed',
+      at: 4_000,
+    })
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content).toBeUndefined()
+    expect(payload?.subject.systemEvent?.textParams?.['names']).toBe(`• ${name}`)
   })
 })

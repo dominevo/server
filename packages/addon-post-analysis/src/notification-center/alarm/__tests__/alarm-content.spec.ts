@@ -3,6 +3,7 @@ import {
   type IScopedLogger,
   type JudgedNotificationContent,
   type LogExtras,
+  type NotificationContentNode,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -11,7 +12,11 @@ import type { NcRuleFireRef } from '../../rule-engine.js'
 import { NcTextCatalog } from '../../text-catalog.js'
 import { alarmContentOf } from '../alarm-content.js'
 import type { NcAlarmModeCoverage } from '../alarm-mode-coverage.js'
-import type { NcAlarmTransition, NcAlarmTransitionKind } from '../alarm-transitions.js'
+import {
+  NC_ALARM_INCIDENT_MAX_FOLLOWERS,
+  type NcAlarmTransition,
+  type NcAlarmTransitionKind,
+} from '../alarm-transitions.js'
 
 const PANEL_ID = 9
 
@@ -86,10 +91,17 @@ function sentence(content: JudgedNotificationContent | undefined): unknown {
   return content?.data.records['coverage']?.['text']?.v
 }
 
-function lists(content: JudgedNotificationContent | undefined): readonly unknown[] {
+/** What each section holds, in order. */
+function sectionNodes(
+  content: JudgedNotificationContent | undefined,
+): readonly NotificationContentNode[] {
   const tree = content?.tree
   if (tree === undefined || tree.kind !== 'column') return []
-  return tree.children.flatMap((node) =>
+  return tree.children.flatMap((node) => (node.kind === 'column' ? node.children : []))
+}
+
+function lists(content: JudgedNotificationContent | undefined): readonly unknown[] {
+  return sectionNodes(content).flatMap((node) =>
     node.kind === 'list' ? [{ of: node.of, limit: node.limit, paged: node.paged }] : [],
   )
 }
@@ -115,17 +127,19 @@ describe('a refused arm', () => {
     blocking: [
       { deviceId: 1, name: 'Window A', state: 'open' },
       { deviceId: 2, name: 'Lock B', state: 'unlocked' },
-      { deviceId: 3, name: 'Thing C', state: 'no-such-word' },
+      { deviceId: 3, name: 'Lock C', state: 'jammed' },
+      { deviceId: 4, name: 'Thing D', state: 'no-such-word' },
     ],
   }
 
   it('lists what is open, six to a page', () => {
     const content = draw({ transition: refused })
     expect(section(content, 'open')).toEqual([
-      'Open 3',
+      'Open 4',
       'Window A | warning | open',
       'Lock B | warning | unlocked',
-      'Thing C | warning | open',
+      'Lock C | warning | jammed',
+      'Thing D | warning | open',
     ])
     expect(lists(content)).toEqual([{ of: 'open.items', limit: 6, paged: true }])
   })
@@ -164,6 +178,30 @@ describe('arming and armed', () => {
       { of: 'skipped.items', limit: 4, paged: true },
       { of: 'active.items', limit: 4, paged: true },
     ])
+  })
+
+  it('sets the sections further apart than their rows, under quiet headings', () => {
+    const content = draw({ bypassed: [1], coverage: coverage({ deviceIds: [1, 2] }) })
+    expect(content?.tree).toMatchObject({
+      kind: 'column',
+      space: 'xl',
+      children: [
+        { kind: 'column', space: 'm' },
+        { kind: 'column', space: 'm' },
+      ],
+    })
+    const titles = sectionNodes(content).flatMap((node) =>
+      node.kind === 'row' ? node.children.slice(0, 1) : [],
+    )
+    expect(titles).toEqual(
+      ['skipped', 'active'].map((head) => ({
+        kind: 'text',
+        bind: `${head}.title`,
+        size: 's',
+        ink: 'muted',
+        grow: true,
+      })),
+    )
   })
 
   it('every device: a sentence, with no list and no count', () => {
@@ -236,6 +274,34 @@ describe('an incident', () => {
     expect(lists(content)).toEqual([{ of: 'incident.items', limit: 6, paged: true }])
   })
 
+  it('counts devices, not matches: one row per device, at its first time', () => {
+    const content = draw({
+      transition: {
+        ...incident('alarm-triggered'),
+        followers: [
+          fire({ deviceId: 2, timestamp: Date.UTC(2026, 0, 1, 22, 6) }),
+          // The source's own sensor again, and the follower's camera with another subject.
+          fire({ deviceId: 1, sourceDeviceId: 5, timestamp: Date.UTC(2026, 0, 1, 22, 7) }),
+          fire({ deviceId: 2, timestamp: Date.UTC(2026, 0, 1, 22, 5) }),
+        ],
+      },
+    })
+    expect(section(content, 'incident')).toEqual([
+      'Triggered by 2',
+      expect.stringMatching(/^Device 5 \| danger \| (22|10):04/),
+      expect.stringMatching(/^Device 2 \| danger \| (22|10):05/),
+    ])
+  })
+
+  it.each([
+    [NC_ALARM_INCIDENT_MAX_FOLLOWERS, `${NC_ALARM_INCIDENT_MAX_FOLLOWERS + 1}+`],
+    [NC_ALARM_INCIDENT_MAX_FOLLOWERS - 1, `${NC_ALARM_INCIDENT_MAX_FOLLOWERS}`],
+  ])('with %i followers the count reads %s', (count, shown) => {
+    const followers = Array.from({ length: count }, (_, i) => fire({ deviceId: 100 + i }))
+    const content = draw({ transition: { ...incident('alarm-triggered'), followers } })
+    expect(section(content, 'incident')[0]).toBe(`Triggered by ${shown}`)
+  })
+
   it('a trigger pressed by hand has nothing to list', () => {
     const { source: _source, ...byHand } = incident('alarm-triggered')
     expect(draw({ transition: byHand })).toBeUndefined()
@@ -272,13 +338,27 @@ describe('language and refusals', () => {
     expect(section(content, 'active')[0]).toBe('Attivi 1')
   })
 
+  it('a section over the row limit keeps its heading and count, and the other its rows', () => {
+    const warnings: Warning[] = []
+    const over = NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1
+    const deviceIds = Array.from({ length: over }, (_, i) => i + 1)
+    const content = draw({ bypassed: [900], coverage: coverage({ deviceIds }), warnings })
+    expect(section(content, 'skipped')).toEqual(['Skipped 1', 'Device 900 | warning | was open'])
+    expect(content?.data.records['active']?.['count']?.v).toBe(`${over}`)
+    expect(content?.data.collections['active.items']).toBeUndefined()
+    expect(lists(content)).toEqual([{ of: 'skipped.items', limit: 6, paged: true }])
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]?.extras).toMatchObject({
+      tags: { deviceId: PANEL_ID },
+      meta: { kind: 'alarm-armed', section: 'active', rows: over },
+    })
+  })
+
   it('a refused content is no content and a line on the panel', () => {
     const warnings: Warning[] = []
-    const deviceIds = Array.from(
-      { length: NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1 },
-      (_, i) => i + 1,
-    )
-    expect(draw({ coverage: coverage({ deviceIds }), warnings })).toBeUndefined()
+    const deviceIds = Array.from({ length: NOTIFICATION_CONTENT_PAGED_MAX_ROWS }, (_, i) => i + 1)
+    const name = (deviceId: number): string => `${deviceId} ${'n'.repeat(400)}`
+    expect(draw({ coverage: coverage({ deviceIds }), name, warnings })).toBeUndefined()
     expect(warnings).toHaveLength(1)
     expect(warnings[0]?.extras).toMatchObject({
       tags: { deviceId: PANEL_ID },

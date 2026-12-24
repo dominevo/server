@@ -12,7 +12,7 @@
               "kind": "text",
               "bind": "open.title",
               "size": "s",
-              "weight": "semibold",
+              "ink": "muted",
               "grow": true
             },
             {

@@ -288,7 +288,7 @@ describe('buildArmAnnouncement', () => {
     ).toBe('Active: all devices')
     expect(
       render(EN, buildArmAnnouncement(coverage({ mode: 'home', ruleCount: 1 }), NAME_OR_ID)),
-    ).toBe('Active: no device restriction')
+    ).toBe('Active: none — the rules exclude every device they name')
   })
 
   it('says the same thing in Italian — from the SAME frozen row', () => {
@@ -395,6 +395,15 @@ describe('buildArmAnnouncement', () => {
  * countdown runs can still disarm and fix it.
  */
 describe('buildArmingAnnouncement', () => {
+  it.each([
+    [EN, 'Active: none — the rules exclude every device they name'],
+    [IT, 'Attivi: nessuno — le regole escludono ogni dispositivo che nominano'],
+  ])('says nothing is active when the rules exclude every device they name', (texts, words) => {
+    const empty = coverage({ mode: 'away', ruleCount: 1 })
+    expect(render(texts, buildArmingAnnouncement(empty, 30, NAME_OR_ID))).toBe(words)
+    expect(render(texts, buildArmAnnouncement(empty, NAME_OR_ID))).toBe(words)
+  })
+
   it('lists the Active devices — the countdown stays in the title params', () => {
     const text = buildArmingAnnouncement(
       coverage({ mode: 'away', ruleCount: 1, deviceIds: [1] }),

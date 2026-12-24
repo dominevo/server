@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/types/src/schemas/notification-content.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-content.ts
+  - packages/addon-post-analysis/src/notification-center/content-freeze.ts
 ---
 
 ## Context
@@ -34,15 +35,33 @@ composed from. An unknown or unlimited coverage is a sentence, never a zero. A r
 drawing is a warn line with the panel's id, and the message goes out with its title and full text.
 The text is not shortened anywhere.
 
+Keeping a content (row, trim, artifact root, bytes) is waited for at most 3 seconds, for every row
+that carries one and not only the alarm's. Past that the push leaves without `content`; a write
+that finishes later changes no row and no push.
+
+"Triggered by N" includes what joined during the entry delay. It counts devices, not matches: one
+row per device, at its first time. At the follower limit the count reads "N+", because more may
+have joined and were not kept. A list of more than 200 rows is its heading and its count, without
+rows; the other list stays.
+
 ## Consequences
 
 The content's words are the hub's language when the row is made, while the title and text are
 worded at delivery: a language changed in between shows both. A drawing is never refreshed; the
-triggered message is a new row with its own. A mode naming more than 200 devices sends text only.
+triggered message is a new row with its own.
 Shortening the text needs the renderer version on the notification target first.
+
+A person a rule targets (`targetUsers`) is checked against the event's own device only, as for the
+text: the drawing, like the text, may name other devices that person may not view. Their reach is
+not in memory when the row is made, and a new read there would hold the alarm.
+
+With an unscoped rule beside a rule that names a muted camera, the drawing lists that camera as
+skipped while the text says only that all devices are active. A muted camera no rule names is in
+neither: only named devices are asked.
 
 ## Enforcement
 
 `notification-content.spec.ts` (each refusal, and `notification-content-paged-vectors.json`, the
-case the phone reads too), `alarm-content.spec.ts` (each message and coverage) and
+case the phone reads too), `alarm-content.spec.ts` (each message and coverage),
+`dispatcher-content.spec.ts` (a store that never answers, and one that answers late) and
 `alarm-notifications.heavy.spec.ts` (the rows, and a refused content that keeps its message).

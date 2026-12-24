@@ -4978,7 +4978,12 @@ the coverage its text is composed from. The text itself is unchanged, everywhere
 | disarmed, re-armed, one sensor, check failed, a trigger pressed by hand | nothing |
 
 A coverage with no finite list is a sentence, never a zero: all devices, all other devices, no rule
-uses the mode, the rules exclude all they name, none active. An empty section is left out.
+uses the mode, the rules exclude all they name, none active. An empty section is left out. A section
+of more than 200 rows is its heading and count, without rows, and the warn line `alarm content list
+left out`; the other section stays.
+
+What set it off and the followers are one list, "Triggered by N": one row per device, at its first
+time. At `NC_ALARM_INCIDENT_MAX_FOLLOWERS` (15) followers the count reads "N+".
 
 Followers are collected during the entry delay and frozen on the `alarm-triggered` row, a new row
 with a content of its own; the `alarm-pending` row names only what started it. A match after the
@@ -5870,7 +5875,10 @@ the last slot, bound to `$.moreText` (9 rows at limit 4: 3 rows and "+6"). The j
 `bad-shape` with the path, a paged list on a horizontal axis, with columns, inside another list's
 item, whose rows exceed `limit` with no `overflow`, or whose item root has a `showIf` (a pager
 counts drawn rows); more than `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` (200) rows is `too-large`.
-Several paged lists in one content are fine. The widget tree has no such word and drops it. The
+Several paged lists in one content are fine. A page also has to fit the notification's height: 16
+one-line rows, or 10 or more two-line rows, do not fit on the phone, which then draws the list
+without pages and with the `overflow` text. Use up to 6 rows a page, or 4 and 4 for two lists; the
+judge still accepts a `limit` up to 16. The widget tree has no such word and drops it. The
 case both sides read is `schemas/notification-content-paged-vectors.json`.
 
 The dispatcher only FREEZES the content when the notification is made (`content-freeze.ts`), once
@@ -5884,8 +5892,10 @@ rewritten by a retry. The two kinds keep separate caps (`CONTENT_SET_MAX`, `REVI
 each): neither pushes the other out, a not-ready row is never trimmed, and the over-the-cap line
 counts one kind. A node without the content blob store does not delete a content row (the line
 `notification content not removed: this node has no content store`). A content not kept
-(`no-store`, `write-failed`, `no-delivery-index`) is the warn line `notification content refused:
+(`no-store`, `write-failed`, `timeout`, `no-delivery-index`) is the warn line `notification content refused:
 the push goes with title and text`, tagged with the device, and the push carries no `content`.
+`timeout` is `NC_CONTENT_FREEZE_TIMEOUT_MS` (3 s) over the whole write, so slow storage never holds
+a push; a set kept later is named by no delivery and goes with the sweep.
 
 The push carries `content: "content/<dlv>"`, sealed, kept through every shrink step but the last;
 a group member gets it only with a delivery of its own. `GET content/<dlv>` (`content-plane.ts`,
