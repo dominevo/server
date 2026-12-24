@@ -67,7 +67,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.spec.json && tsc --noEmit -p tsconfig.server.json",
     "publish:npm": "npm publish --access public"
   },
-  "dependencies": {},
   "peerDependencies": {
     "@dominevo/types": "*"
   },
@@ -95,6 +94,7 @@
     "@xterm/xterm": "^5.5.0",
     "@xyflow/react": "^12.10.2",
     "clsx": "^2.1.1",
+    "gridstack": "14.1.1",
     "i18next": "^26.3.1",
     "jsdom": "^29.0.1",
     "konva": "^10.2.3",
