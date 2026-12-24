@@ -1,22 +1,32 @@
 /**
  * The memory this process may really use: the smaller of the machine's total
- * and the container limit.
+ * and the container's HARD memory limit.
  *
  * `os.totalmem()` is the MACHINE's memory. Inside a container with a memory
- * limit it is the wrong number to size anything from: a node limited to 11 GB
+ * limit it is the wrong number to size a budget from: a node limited to 11 GB
  * on a 27 GB machine derived a 13.9 GB decode budget and stalled when its
- * workers grew past the limit. Anything that sizes a budget, an admission or a
- * pool from "how much memory is there" reads it here; a DISPLAY of the
- * machine's memory keeps `os.totalmem()`.
+ * workers grew past the limit.
  *
- * Where the limit comes from, tightest wins:
- *  - `process.constrainedMemory()` — 0 means "none or unknown" and a value
- *    near 2^64 means "a mechanism exists, nothing is set", so neither is a
- *    limit. Always 0 on macOS and Windows; absent on an older runtime.
- *  - Linux only: the cgroup files, read from the process's own cgroup UP to
- *    the cgroup root, because a limit set on a parent group binds the child
- *    and the child's own file still says `max`. v2 `memory.max`, v1
- *    `memory.limit_in_bytes`.
+ * Who reads it: the node decode budget (`addon-pipeline`,
+ * `node-decode-budget.ts`) and the available RAM the model picker budgets from
+ * (`platform-probe`). Who sizes from memory and does NOT: the launcher's heap
+ * ceiling (`server/backend/src/launch-args.ts` — dependency-free by contract,
+ * it has its own reader of the same two files, without the parent walk) and
+ * the benchmark's free-RAM limit (`addon-pipeline`
+ * `node-bench/available-memory.ts` — it needs what the container has LEFT,
+ * which this does not measure). A display of the machine's memory keeps
+ * `os.totalmem()`.
+ *
+ * The limit is read on Linux only, from the hard-limit files — cgroup v2
+ * `memory.max`, v1 `memory.limit_in_bytes` — of the process's own group and of
+ * every parent up to the cgroup root: a limit on a parent binds the child,
+ * whose own file still says `max`. Tightest wins.
+ *
+ * `process.constrainedMemory` is deliberately not used. The runtime's figure
+ * is not a hard limit: it folds in `memory.high`, the v1 soft limit and the
+ * address-space rlimits, so a container started with only a 2 GB memory
+ * RESERVATION on a 32 GB machine would be sized as a 2 GB node. A reservation
+ * says what the container is guaranteed, not what it may use.
  *
  * A limit set ABOVE the cgroup namespace root (a limited outer container
  * around an unlimited inner one) is invisible from inside: no file shows it.
@@ -32,7 +42,7 @@ import { posix } from 'node:path'
 import type { LogExtras } from '../interfaces/logging.js'
 
 const BYTES_PER_MB = 1024 * 1024
-/** cgroup v1 reports "unlimited" as a value near 2^63; the runtime as one near 2^64. */
+/** cgroup v1 reports "unlimited" as a value near 2^63. */
 const UNLIMITED_BYTES = 2 ** 60
 
 const PROC_SELF_CGROUP = '/proc/self/cgroup'
@@ -41,8 +51,9 @@ const CGROUP_V2_FILE = 'memory.max'
 const CGROUP_V1_ROOT = '/sys/fs/cgroup/memory'
 const CGROUP_V1_FILE = 'memory.limit_in_bytes'
 
-/** `limited`: a limit was read. `none`: read, and there is none. `unknown`: could not be read. */
+/** `limited`: a hard limit was read. `none`: read, and there is none. `unknown`: could not be read. */
 export type MemoryLimitState = 'limited' | 'none' | 'unknown'
+/** `container-limit` is always a HARD limit (`memory.max` / `memory.limit_in_bytes`), never a reservation. */
 export type UsableMemoryDecidedBy = 'machine-total' | 'container-limit'
 
 export interface UsableMemory {
@@ -50,7 +61,7 @@ export interface UsableMemory {
   readonly usableBytes: number
   /** The machine's memory (`os.totalmem()`). */
   readonly totalBytes: number
-  /** The tightest container limit read, or `null` when none / unknown. */
+  /** The tightest container hard limit read, or `null` when none / unknown. */
   readonly limitBytes: number | null
   readonly limitState: MemoryLimitState
   /** Which of the two numbers `usableBytes` is. */
@@ -62,8 +73,6 @@ export interface UsableMemory {
 export interface UsableMemoryDeps {
   readonly platform: NodeJS.Platform
   readonly totalBytes: () => number
-  /** `process.constrainedMemory`, or `null` on a runtime that lacks it. */
-  readonly constrainedBytes: (() => number) | null
   /** The file's text; `null` when it does not exist; throws on any other failure. */
   readonly readFile: (path: string) => string | null
 }
@@ -95,21 +104,7 @@ function readTextFile(path: string): string | null {
 const REAL_DEPS: UsableMemoryDeps = {
   platform: process.platform,
   totalBytes: () => os.totalmem(),
-  constrainedBytes:
-    typeof process.constrainedMemory === 'function' ? () => process.constrainedMemory() : null,
   readFile: readTextFile,
-}
-
-function readRuntimeLimit(constrainedBytes: (() => number) | null): LimitReading {
-  if (constrainedBytes === null) return NO_LIMIT
-  try {
-    const bytes = constrainedBytes()
-    return Number.isFinite(bytes) && bytes > 0 && bytes < UNLIMITED_BYTES
-      ? { kind: 'limit', bytes }
-      : NO_LIMIT
-  } catch (err) {
-    return { kind: 'unknown', reason: `process.constrainedMemory(): ${errorText(err)}` }
-  }
 }
 
 function readLimitFile(deps: UsableMemoryDeps, file: string): LimitReading {
@@ -173,10 +168,8 @@ function readCgroupLimits(deps: UsableMemoryDeps): readonly LimitReading[] {
 /** Read it now. Never throws; an unreadable limit is `unknown` and the total stands. */
 export function readUsableMemory(deps: UsableMemoryDeps = REAL_DEPS): UsableMemory {
   const totalBytes = deps.totalBytes()
-  const readings: readonly LimitReading[] = [
-    readRuntimeLimit(deps.constrainedBytes),
-    ...(deps.platform === 'linux' ? readCgroupLimits(deps) : []),
-  ]
+  // Only Linux has a container limit to find; elsewhere the machine total is the answer.
+  const readings = deps.platform === 'linux' ? readCgroupLimits(deps) : []
   const limits = readings.flatMap((r) => (r.kind === 'limit' ? [r.bytes] : []))
   if (limits.length > 0) {
     const limitBytes = Math.min(...limits)
@@ -224,14 +217,17 @@ export function usableMemoryLogMeta(memory: UsableMemory): UsableMemoryLogMeta {
 /** The one logger call the reader makes; `IScopedLogger.warn` fits it. */
 export type UsableMemoryWarn = (message: string, extras: LogExtras) => void
 
+/** Reads the usable memory now; injectable wherever a consumer needs a fixture. */
+export type UsableMemoryReader = () => UsableMemory
+
 export interface UsableMemoryReaderOptions {
   readonly warn: UsableMemoryWarn
-  readonly read?: () => UsableMemory
+  readonly read?: UsableMemoryReader
 }
 
 /** A reader that says an unknown limit ONCE, and reads fresh every time. */
-export function createUsableMemoryReader(options: UsableMemoryReaderOptions): () => UsableMemory {
-  const read = options.read ?? (() => readUsableMemory())
+export function createUsableMemoryReader(options: UsableMemoryReaderOptions): UsableMemoryReader {
+  const read: UsableMemoryReader = options.read ?? (() => readUsableMemory())
   let unknownSaid = false
   return () => {
     const memory = read()

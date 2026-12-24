@@ -55,7 +55,7 @@ export {
   restrictFileToOwnerSync,
   writeOwnerOnlyFileSync,
 } from './util/owner-only-file.js'
-// The memory the process may really use (machine total vs container limit).
+// The memory the process may really use (machine total vs container hard limit).
 // Anything that SIZES from memory reads it here, never from `os.totalmem()`.
 export type {
   MemoryLimitState,
@@ -63,6 +63,7 @@ export type {
   UsableMemoryDecidedBy,
   UsableMemoryDeps,
   UsableMemoryLogMeta,
+  UsableMemoryReader,
   UsableMemoryReaderOptions,
   UsableMemoryWarn,
 } from './util/usable-memory.js'

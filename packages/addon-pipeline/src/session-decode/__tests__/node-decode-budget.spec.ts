@@ -16,7 +16,6 @@ function machine(totalMb: number, limitMb?: number): UsableMemory {
   return readUsableMemory({
     platform: 'linux',
     totalBytes: () => totalMb * MB,
-    constrainedBytes: () => 0,
     readFile: (path) => {
       if (path === '/proc/self/cgroup') return '0::/\n'
       if (path === '/sys/fs/cgroup/memory.max')

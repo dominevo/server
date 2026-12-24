@@ -5142,8 +5142,10 @@ export default class PipelineRunnerAddon
     // place that guarantees a fork sees a current value, without threading it
     // through each of the three spawn sites (the same "one carrier, not N
     // builders" argument as `native-lease-settings-source.ts`'s docblock).
-    // TTL-cached and failure-swallowing, so it costs nothing and cannot break a
-    // dial.
+    // The settings reads are TTL-cached and failure-swallowing, so they cannot
+    // break a dial. The node limits are re-resolved here too, which re-reads the
+    // container memory limit (a handful of small synchronous cgroup file reads,
+    // not cached, so a limit changed on a running container is followed).
     await this.refreshNativeLeaseSettings()
     await this.sessionHwaccel.refresh(this.ctxIfReady?.kernel.hwaccel)
     return acquireSessionDecodeRestreamFrom(api, this.ctx.logger, {

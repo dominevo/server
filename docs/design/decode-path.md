@@ -323,11 +323,17 @@ is `min(maxLiveDecodeWorkers, floor(budget / worker footprint))`
 `decodeBudgetMb`, the cluster value when the operator moved it off the shipped
 default, otherwise half of the usable memory, clamped to 2048–16384 MB
 (`node-decode-budget.ts`). Usable memory is the smaller of the machine's
-memory and the container limit, read by `readUsableMemory`
-(`@dominevo/types/node`, `packages/types/src/util/usable-memory.ts`):
-`process.constrainedMemory()` plus, on Linux, the cgroup limit files from the
-process's own group up to the cgroup root (a limit on a parent group binds the
-child, whose own file still says `max`). `os.totalmem()` is the machine: a
+memory and the container's HARD limit, read by `readUsableMemory`
+(`@dominevo/types/node`, `packages/types/src/util/usable-memory.ts`): on
+Linux, the cgroup hard-limit files (v2 `memory.max`, v1
+`memory.limit_in_bytes`) from the process's own group up to the cgroup root (a
+limit on a parent group binds the child, whose own file still says `max`); on
+macOS and Windows there is none to read. A memory RESERVATION is not a limit:
+`memory.high`, the v1 soft limit and the runtime's own
+`process.constrainedMemory` figure (which folds those and the address-space
+rlimits in) are not read, or a container started with only a 2 GB reservation
+on a 32 GB machine would be sized as a 2 GB node. `os.totalmem()` is the
+machine: a
 node limited to 11 GB on a 27 GB machine derived a 13.9 GB budget from it and
 stalled when its workers grew past the limit. Nothing is cached, so a limit
 changed on a running container moves the budget at the next decode start. A
@@ -335,13 +341,15 @@ limit that cannot be read is `unknown`, never 0: the machine total stands and
 one WARN says so (`container memory limit unreadable`). The
 `node decode limits in force` line carries `totalMemMb`, `memoryLimitMb`
 (`null` = none or unknown, told apart by `memoryLimit`), `usableMemMb` and
-`memoryDecidedBy` (`machine-total` | `container-limit`). Two things it cannot
+`memoryDecidedBy` (`machine-total` | `container-limit`, always the hard limit). Two things it cannot
 see: a limit set above the container's cgroup namespace root (an outer limited
 container around an inner unlimited one), and what the other processes in the
 container already hold — the budget is a share of the allowance, not of what
 is left. The same reading caps the `availableRAM_MB` the model picker budgets
-from (`platform-probe`); the heap ceiling has its own dependency-free reader
-(`server/backend/src/launch-args.ts`).
+from (`platform-probe`). Two sizers do not use it: the heap ceiling has its own
+dependency-free reader of the same files, without the parent walk
+(`server/backend/src/launch-args.ts`), and the benchmark's free-RAM limit
+(`node-bench/available-memory.ts`) still measures the machine.
 
 `SessionTeardownMode` names the exception: `'immediate'` for addon shutdown (the
 runner already stopped dispatching) and for a session whose worker reported a

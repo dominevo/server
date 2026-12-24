@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createUsableMemoryReader,
@@ -13,14 +15,10 @@ const MACHINE = 27_859 * MB
 class ReadFailure extends Error {}
 
 /** A fake /proc + /sys: a listed path answers, `ReadFailure` throws, anything else is absent. */
-function linux(
-  files: Readonly<Record<string, string | ReadFailure>>,
-  constrained: (() => number) | null = () => 0,
-): UsableMemoryDeps {
+function linux(files: Readonly<Record<string, string | ReadFailure>>): UsableMemoryDeps {
   return {
     platform: 'linux',
     totalBytes: () => MACHINE,
-    constrainedBytes: constrained,
     readFile: (path) => {
       const hit = files[path]
       if (hit === undefined) return null
@@ -75,15 +73,11 @@ describe('readUsableMemory — the smaller of the machine and the container limi
 
   it('"max" everywhere is no limit, not an unknown one', () => {
     const memory = readUsableMemory(
-      linux(
-        {
-          '/proc/self/cgroup': '0::/user.slice/session.scope\n',
-          '/sys/fs/cgroup/user.slice/session.scope/memory.max': 'max\n',
-          '/sys/fs/cgroup/user.slice/memory.max': 'max\n',
-        },
-        // What the runtime answers for "a mechanism exists, nothing is set".
-        () => 2 ** 64,
-      ),
+      linux({
+        '/proc/self/cgroup': '0::/user.slice/session.scope\n',
+        '/sys/fs/cgroup/user.slice/session.scope/memory.max': 'max\n',
+        '/sys/fs/cgroup/user.slice/memory.max': 'max\n',
+      }),
     )
     expect(memory).toEqual({
       usableBytes: MACHINE,
@@ -129,16 +123,53 @@ describe('readUsableMemory — the smaller of the machine and the container limi
     ])
   })
 
-  it('the runtime figure is used when the files show nothing, and the smaller of the two wins', () => {
-    const fromRuntime = readUsableMemory(linux({ '/proc/self/cgroup': '0::/\n' }, () => 6 * GB))
-    expect(fromRuntime.limitBytes).toBe(6 * GB)
-    const both = readUsableMemory(
-      linux(
-        { '/proc/self/cgroup': '0::/\n', '/sys/fs/cgroup/memory.max': `${11 * GB}\n` },
-        () => 9 * GB,
-      ),
+  it('a reservation is not a limit: memory.high and the v1 soft limit never shrink the figure', () => {
+    // A container started with only a 2 GB reservation may still use the whole machine.
+    const v2 = readUsableMemory(
+      linux({
+        '/proc/self/cgroup': '0::/\n',
+        '/sys/fs/cgroup/memory.max': 'max\n',
+        '/sys/fs/cgroup/memory.high': `${2 * GB}\n`,
+        '/sys/fs/cgroup/memory.low': `${2 * GB}\n`,
+      }),
     )
-    expect(both.limitBytes).toBe(9 * GB)
+    expect(v2.limitState).toBe('none')
+    expect(v2.usableBytes).toBe(MACHINE)
+    const v1 = readUsableMemory(
+      linux({
+        '/proc/self/cgroup': '7:memory:/\n',
+        '/sys/fs/cgroup/memory/memory.limit_in_bytes': '9223372036854771712\n',
+        '/sys/fs/cgroup/memory/memory.soft_limit_in_bytes': `${2 * GB}\n`,
+      }),
+    )
+    expect(v1.limitState).toBe('none')
+    expect(v1.usableBytes).toBe(MACHINE)
+  })
+
+  it('only the hard-limit files are read, and the runtime figure is never asked', () => {
+    const seen: string[] = []
+    const deps = linux({ '/proc/self/cgroup': '0::/a\n7:memory:/a\n' })
+    readUsableMemory({
+      ...deps,
+      readFile: (path) => {
+        seen.push(path)
+        return deps.readFile(path)
+      },
+    })
+    expect(seen).toEqual([
+      '/proc/self/cgroup',
+      '/sys/fs/cgroup/a/memory.max',
+      '/sys/fs/cgroup/memory.max',
+      '/sys/fs/cgroup/memory/a/memory.limit_in_bytes',
+      '/sys/fs/cgroup/memory/memory.limit_in_bytes',
+    ])
+    // The runtime's own figure folds in memory.high, the v1 soft limit and the
+    // address-space rlimits: none of them is what the container may use.
+    const source = readFileSync(
+      fileURLToPath(new URL('../usable-memory.ts', import.meta.url)),
+      'utf8',
+    )
+    expect(source).not.toMatch(/constrainedMemory\(\)|constrainedBytes/)
   })
 
   it('an unreadable limit is UNKNOWN and falls back to the total — never 0', () => {
@@ -166,36 +197,19 @@ describe('readUsableMemory — the smaller of the machine and the container limi
     }
   })
 
-  it('a runtime call that throws is unknown too', () => {
-    const memory = readUsableMemory(
-      linux({ '/proc/self/cgroup': '0::/\n' }, () => {
-        throw new Error('boom')
-      }),
-    )
-    expect(memory.limitState).toBe('unknown')
-    expect(memory.usableBytes).toBe(MACHINE)
-  })
-
-  it('a desktop OS reads no cgroup file: 0 from the runtime is "no limit", a missing call too', () => {
+  it('a desktop OS reads no file at all: there is no container limit to find', () => {
     for (const platform of ['darwin', 'win32'] as const) {
-      for (const constrainedBytes of [() => 0, null]) {
-        const readFile = vi.fn(() => null)
-        const memory = readUsableMemory({
-          platform,
-          totalBytes: () => 16 * GB,
-          constrainedBytes,
-          readFile,
-        })
-        expect(readFile).not.toHaveBeenCalled()
-        expect(memory.limitState).toBe('none')
-        expect(memory.usableBytes).toBe(16 * GB)
-      }
+      const readFile = vi.fn(() => null)
+      const memory = readUsableMemory({ platform, totalBytes: () => 16 * GB, readFile })
+      expect(readFile).not.toHaveBeenCalled()
+      expect(memory.limitState).toBe('none')
+      expect(memory.usableBytes).toBe(16 * GB)
     }
   })
 
-  it('a Linux runtime without the call and without /proc/self/cgroup still reads the root files', () => {
+  it('Linux without /proc/self/cgroup still reads the root files', () => {
     const memory = readUsableMemory(
-      linux({ '/sys/fs/cgroup/memory/memory.limit_in_bytes': `${4 * GB}\n` }, null),
+      linux({ '/sys/fs/cgroup/memory/memory.limit_in_bytes': `${4 * GB}\n` }),
     )
     expect(memory.limitBytes).toBe(4 * GB)
   })

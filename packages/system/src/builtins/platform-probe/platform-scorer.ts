@@ -28,7 +28,11 @@ import {
 } from './accelerator-reprobe.js'
 import { probeComputeInventory, type ComputeProbeHost } from './compute-inventory-probe.js'
 import { nodeComputeHost } from './compute-node-host.js'
-import { createUsableMemoryReader, usableMemoryLogMeta } from '@dominevo/types/node'
+import {
+  createUsableMemoryReader,
+  usableMemoryLogMeta,
+  type UsableMemoryReader,
+} from '@dominevo/types/node'
 import { availableRamWithinLimitMb } from './available-ram-within-limit.js'
 
 /**
@@ -114,10 +118,8 @@ export class PlatformScorer {
   private readonly computeHost: ComputeProbeHost
   /** The inventory the last `probeHardware` built. */
   private lastInventory: ComputeInventory | null = null
-  /** Machine total vs container limit, read fresh; an unreadable limit is said once. */
-  private readonly readUsableMemory = createUsableMemoryReader({
-    warn: (message, extras) => this.logger.warn(message, extras),
-  })
+  /** Machine total vs container hard limit, read fresh; an unreadable limit is said once. A spec injects a reading. */
+  private readonly readUsableMemory: UsableMemoryReader
   /**
    * Asks OpenVINO / WebGPU for compute (D930). Null in tests and when this
    * process has no embedded interpreter — the pool's published file is the
@@ -133,12 +135,18 @@ export class PlatformScorer {
     coralFs: CoralFs = nodeCoralFs,
     readAcceleratorFacts: (() => Promise<readonly AcceleratorCompute[] | null>) | null = null,
     computeHost: ComputeProbeHost | null = null,
+    readUsableMemory: UsableMemoryReader | null = null,
   ) {
     this.logger = logger
     this.embeddedPythonPath = embeddedPythonPath
     this.coralFs = coralFs
     this.computeHost = computeHost ?? this.defaultComputeHost()
     this.readAcceleratorFacts = readAcceleratorFacts
+    this.readUsableMemory =
+      readUsableMemory ??
+      createUsableMemoryReader({
+        warn: (message, extras) => this.logger.warn(message, extras),
+      })
   }
 
   /**
