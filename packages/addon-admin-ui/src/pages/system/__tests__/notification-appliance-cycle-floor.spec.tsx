@@ -142,7 +142,7 @@ function stored(conditions: NcConditions, extra: Partial<NcRule> = {}): NcRule {
     delivery: 'device-event',
     conditions,
     targets: [{ targetId: 't1' }],
-    media: { attach: 'best' },
+    media: { image: 'crop' },
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'admin',

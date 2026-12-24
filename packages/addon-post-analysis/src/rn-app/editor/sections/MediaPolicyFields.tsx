@@ -1,7 +1,6 @@
 /**
  * MediaPolicyFields — the whole media policy of a rule, authored: the ONE
- * picture mode (D897), the trigger-zone outline, the linked cameras of a
- * sensor, and the gif / clip cut around the moment.
+ * picture mode (D897), the linked cameras of a sensor, and the gif / clip cut around the moment.
  */
 import { SelectOption, SelectRow, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import { Text, View } from 'react-native'
@@ -23,15 +22,9 @@ import {
   parseMediaProfile,
   type NcMediaProfileValue,
 } from '../../form/rule-editor.js'
-import {
-  imageModesForKind,
-  resolveNcMediaImage,
-  subjectPathDrawable,
-  triggerZoneDrawable,
-} from '../../form/rule-media-image.js'
+import { imageModesForKind, resolveNcMediaImage } from '../../form/rule-media-image.js'
 import {
   NcLinkedCameraModeSchema,
-  type NcConditions,
   type NcLinkedCameraMode,
   type NcMediaImage,
   type NcMediaPolicy,
@@ -44,8 +37,6 @@ export interface MediaPolicyFieldsProps {
   readonly media: NcMediaPolicy
   /** The rule's kind — decides which picture modes exist (a sound is never a crop). */
   readonly kind: NcRuleKind
-  /** The rule's conditions as they will be SAVED — decide whether a trigger zone can be drawn. */
-  readonly conditions: NcConditions
   readonly onChange: (next: NcMediaPolicy) => void
 }
 
@@ -55,9 +46,6 @@ export interface MediaPolicyFieldsProps {
  * Visibility follows meaning rather than hiding controls to be tidy:
  *  - the picture select offers only the modes the kind can honour
  *    (`imageModesForKind`), each with its one-line description;
- *  - "Draw the zone that triggered the rule" appears only on a rule whose
- *    trigger IS a zone and only on a scene mode — a crop never shows it, and
- *    the hub refuses the flag anywhere else;
  *  - the linked-cameras choice appears on a sensor rule with a picture;
  *  - the roll seconds, speed and footage profile appear once a gif or a clip
  *    is on (they describe a CUT that otherwise is not taken).
@@ -65,7 +53,7 @@ export interface MediaPolicyFieldsProps {
  * Absence is the default everywhere but `image` (see `pruneMediaPolicy`): the
  * toggles read `!== true` and the roll steppers show the hub's defaults.
  */
-export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPolicyFieldsProps) {
+export function MediaPolicyFields({ media, kind, onChange }: MediaPolicyFieldsProps) {
   const t = useNcT()
   const { colors } = useKitTheme()
 
@@ -77,8 +65,6 @@ export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPo
       detail: t(`v2.nc.rules.editor.imageHint.${value}`),
     }),
   )
-  const offersTriggerZone = triggerZoneDrawable(image, conditions)
-  const offersSubjectPath = subjectPathDrawable(image, kind)
   const offersLinkedCameras = linkedCamerasApplies(kind) && image !== 'none'
   const profileOptions: readonly SelectOption<NcMediaProfileValue>[] = NC_MEDIA_PROFILE_VALUES.map(
     (value) => ({
@@ -110,24 +96,6 @@ export function MediaPolicyFields({ media, kind, conditions, onChange }: MediaPo
         onChange={(next) => patch({ image: parseMediaImage(next) ?? image })}
       />
       <Hint text={t(`v2.nc.rules.editor.imageHint.${image}`)} />
-
-      {offersTriggerZone ? (
-        <ToggleRow
-          label={t('v2.nc.rules.editor.showTriggerZoneLabel')}
-          description={t('v2.nc.rules.editor.showTriggerZoneHint')}
-          value={media.showTriggerZone === true}
-          onValueChange={(next) => patch({ showTriggerZone: next ? true : undefined })}
-        />
-      ) : null}
-
-      {offersSubjectPath ? (
-        <ToggleRow
-          label={t('v2.nc.rules.editor.showSubjectPathLabel')}
-          description={t('v2.nc.rules.editor.showSubjectPathHint')}
-          value={media.showSubjectPath === true}
-          onValueChange={(next) => patch({ showSubjectPath: next ? true : undefined })}
-        />
-      ) : null}
 
       {offersLinkedCameras ? (
         <SelectRow<NcLinkedCameraMode>

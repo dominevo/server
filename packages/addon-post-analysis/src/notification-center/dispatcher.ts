@@ -857,7 +857,7 @@ export interface NcDispatcherDeps {
   ) => Promise<readonly NcSubjectTrailPoint[]>
   /**
    * Every track visible on a camera at an instant (± `toleranceMs`), each with
-   * its NORMALISED trail box at that instant — what a `scene-boxes` picture
+   * its NORMALISED trail box at that instant — what the debug still
    * draws thin around its subject (D897). Best-effort: absent or throwing, the
    * picture carries the subject's box alone.
    */

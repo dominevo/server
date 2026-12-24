@@ -382,6 +382,9 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   if (!(await phase('zoneOwners', () => host.zoneOwners.refresh()))) return
   if (!(await phase('deviceStates', () => host.deviceStates.refresh()))) return
   if (!(await phase('deviceReadings', () => host.deviceReadings.refresh()))) return
+  // Stored rules that still name a retired picture choice are written back once (D1249). The rules in
+  // memory were read right already, so this gates nothing.
+  if (!(await phase('ruleMedia', () => host.rules.convertStoredMedia()))) return
   // The rule identity NAME→ID migration: an enrichment (the engine matches
   // by name meanwhile), and at boot the gallery read behind it cost 119 s —
   // the single largest start() read. See RuleStore.migrateIdentityIds.

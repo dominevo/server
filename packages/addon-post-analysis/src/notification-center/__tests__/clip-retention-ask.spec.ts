@@ -29,7 +29,7 @@ function rule(over: Partial<NcRule>): NcRule {
     delivery: 'immediate',
     conditions: {},
     targets: [],
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'test',
@@ -41,12 +41,19 @@ function rule(over: Partial<NcRule>): NcRule {
 }
 
 describe('clip retention asks', () => {
-  it('a package-delivery rule that boxes or crops the parcel asks for the ring frame of the delivery, no gif needed (planning#1480)', () => {
-    for (const image of ['scene-boxes', 'crop'] as const) {
+  it("a package-delivery rule whose picture needs the parcel's box asks for the ring frame of the delivery, no gif needed (planning#1480)", () => {
+    // A crop, or the debug still a notifier gets beside or instead of ANY picture (none included).
+    const debug = { 'tgt-mail': { debugTools: true } }
+    for (const over of [
+      { media: { image: 'crop' as const } },
+      { media: { image: 'clean' as const }, targetOverrides: debug },
+      { media: {}, targetOverrides: debug },
+      { media: { image: 'none' as const }, targetOverrides: debug },
+    ]) {
       const asks = deriveClipRetentionAsks([
         rule({
           delivery: 'package-event',
-          media: { attach: 'best', image },
+          ...over,
           conditions: { devices: [101] },
         }),
       ])
@@ -66,22 +73,23 @@ describe('clip retention asks', () => {
 
   it('a package rule that ships a clean picture or none, a disabled one, and any other kind of rule ask nothing for it', () => {
     const asks = deriveClipRetentionAsks([
-      rule({ delivery: 'package-event', media: { attach: 'best', image: 'clean' } }),
-      rule({ id: 'r2', delivery: 'package-event', media: { attach: 'none' } }),
-      // No picture is sent, so there is nothing to box: no ring ask (planning#1480).
-      rule({ id: 'r5', delivery: 'package-event', media: { attach: 'none', image: 'crop' } }),
+      rule({ delivery: 'package-event', media: { image: 'clean' } }),
+      rule({ id: 'r2', delivery: 'package-event', media: { image: 'none' } }),
+      // No choice stored is the clean scene, and an override without the debug tools draws nothing.
+      rule({ id: 'r5', delivery: 'package-event', media: {} }),
       rule({
         id: 'r6',
         delivery: 'package-event',
-        media: { attach: 'none', image: 'scene-boxes' },
+        media: { image: 'clean' },
+        targetOverrides: { 'tgt-mail': { attachment: 'image' } },
       }),
       rule({
         id: 'r3',
         delivery: 'package-event',
         enabled: false,
-        media: { attach: 'best', image: 'crop' },
+        media: { image: 'crop' },
       }),
-      rule({ id: 'r4', delivery: 'immediate', media: { attach: 'best', image: 'scene-boxes' } }),
+      rule({ id: 'r4', delivery: 'immediate', media: { image: 'crop' } }),
     ])
     expect(asks).toEqual([])
   })
@@ -90,7 +98,7 @@ describe('clip retention asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({
         delivery: 'package-event',
-        media: { attach: 'best', image: 'crop', gif: true },
+        media: { image: 'crop', gif: true },
         conditions: { devices: [101] },
       }),
     ])
@@ -100,10 +108,10 @@ describe('clip retention asks', () => {
   it('a rule that attaches only a STILL asks for nothing — a still never reads the ring', () => {
     // Ten of the fifteen live rules are this shape.
     const asks = deriveClipRetentionAsks([
-      rule({ media: { attach: 'best' }, conditions: { devices: [101] } }),
-      rule({ id: 'r2', media: { attach: 'best-matching' }, conditions: { devices: [101] } }),
-      rule({ id: 'r3', media: { attach: 'none' }, conditions: { devices: [101] } }),
-      rule({ id: 'r4', media: { attach: 'best', gif: false }, conditions: { devices: [101] } }),
+      rule({ media: {}, conditions: { devices: [101] } }),
+      rule({ id: 'r2', media: { image: 'crop' }, conditions: { devices: [101] } }),
+      rule({ id: 'r3', media: { image: 'none' }, conditions: { devices: [101] } }),
+      rule({ id: 'r4', media: { gif: false }, conditions: { devices: [101] } }),
     ])
     expect(asks).toEqual([])
     expect(clipRetentionSecFor(asks, 101)).toBe(0)
@@ -111,7 +119,7 @@ describe('clip retention asks', () => {
 
   it('a gif rule asks for its own window plus the dispatch margin', () => {
     const asks = deriveClipRetentionAsks([
-      rule({ media: { attach: 'best', gif: true }, conditions: { devices: [101] } }),
+      rule({ media: { gif: true }, conditions: { devices: [101] } }),
     ])
     expect(asks).toEqual([
       {
@@ -143,7 +151,7 @@ describe('clip retention asks', () => {
   it("honours the rule's own pre/post roll", () => {
     const asks = deriveClipRetentionAsks([
       rule({
-        media: { attach: 'best', clip: true, clipPreRollSec: 12, clipPostRollSec: 15 },
+        media: { clip: true, clipPreRollSec: 12, clipPostRollSec: 15 },
         conditions: { devices: [104] },
       }),
     ])
@@ -153,7 +161,7 @@ describe('clip retention asks', () => {
   it('clamps to the occupancy ceiling — the ring is bounded, whatever a rule asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({
-        media: { attach: 'best', clip: true, clipPreRollSec: 30, clipPostRollSec: 30 },
+        media: { clip: true, clipPreRollSec: 30, clipPostRollSec: 30 },
         conditions: { devices: [104] },
       }),
     ])
@@ -164,7 +172,7 @@ describe('clip retention asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({
         delivery: 'device-event',
-        media: { attach: 'best', frame: 'full', gif: true },
+        media: { gif: true },
         conditions: {
           devices: [102],
           occupancy: {
@@ -195,13 +203,13 @@ describe('clip retention asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({
         delivery: 'device-event',
-        media: { attach: 'best', frame: 'full' },
+        media: {},
         conditions: { devices: [102], occupancy },
       }),
       rule({
         id: 'r2',
         delivery: 'device-event',
-        media: { attach: 'none' },
+        media: { image: 'none' },
         conditions: { devices: [108], occupancy },
       }),
     ])
@@ -214,7 +222,7 @@ describe('clip retention asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({
         enabled: false,
-        media: { attach: 'best', clip: true },
+        media: { clip: true },
         conditions: { devices: [102] },
       }),
     ])
@@ -222,7 +230,7 @@ describe('clip retention asks', () => {
   })
 
   it('a rule with no device scope asks EVERYWHERE — one device-less ask', () => {
-    const asks = deriveClipRetentionAsks([rule({ media: { attach: 'best', gif: true } })])
+    const asks = deriveClipRetentionAsks([rule({ media: { gif: true } })])
     expect(asks[0]?.deviceId).toBeUndefined()
     expect(clipRetentionSecFor(asks, 101)).toBe(WINDOW_SEC)
     expect(clipRetentionSecFor(asks, 9999)).toBe(WINDOW_SEC)
@@ -230,11 +238,11 @@ describe('clip retention asks', () => {
 
   it('a camera served by several rules gets the MAX, not the last', () => {
     const asks = deriveClipRetentionAsks([
-      rule({ id: 'a', media: { attach: 'best', gif: true }, conditions: { devices: [102] } }),
+      rule({ id: 'a', media: { gif: true }, conditions: { devices: [102] } }),
       rule({
         id: 'b',
         delivery: 'device-event',
-        media: { attach: 'best', gif: true },
+        media: { gif: true },
         conditions: {
           devices: [102],
           occupancy: {
@@ -246,7 +254,7 @@ describe('clip retention asks', () => {
           },
         },
       }),
-      rule({ id: 'c', media: { attach: 'best', gif: true }, conditions: { devices: [101] } }),
+      rule({ id: 'c', media: { gif: true }, conditions: { devices: [101] } }),
     ])
     expect(clipRetentionSecFor(asks, 102)).toBe(60)
     expect(clipRetentionSecFor(asks, 101)).toBe(WINDOW_SEC)
@@ -255,7 +263,7 @@ describe('clip retention asks', () => {
   it('carries the profile the rule named, so the cut is not re-armed after the fact', () => {
     const asks = deriveClipRetentionAsks([
       rule({
-        media: { attach: 'best', clip: true, profile: 'high' },
+        media: { clip: true, profile: 'high' },
         conditions: { devices: [101] },
       }),
     ])
@@ -269,7 +277,7 @@ describe('clip retention asks', () => {
       const asks = deriveClipRetentionAsks([
         rule({
           groupingSec: 20,
-          media: { attach: 'best', gif: true },
+          media: { gif: true },
           conditions: { devices: [101] },
         }),
       ])
@@ -281,7 +289,7 @@ describe('clip retention asks', () => {
       const asks = deriveClipRetentionAsks([
         rule({
           groupingSec: 60,
-          media: { attach: 'best', clip: true },
+          media: { clip: true },
           conditions: { devices: [101] },
         }),
       ])
@@ -290,7 +298,7 @@ describe('clip retention asks', () => {
 
     it('a grouped rule that attaches only a STILL still asks for nothing', () => {
       const asks = deriveClipRetentionAsks([
-        rule({ groupingSec: 20, media: { attach: 'best' }, conditions: { devices: [101] } }),
+        rule({ groupingSec: 20, media: {}, conditions: { devices: [101] } }),
       ])
       expect(asks).toEqual([])
     })
@@ -300,7 +308,7 @@ describe('clip retention asks', () => {
         rule({
           delivery: 'track-end',
           groupingSec: 20,
-          media: { attach: 'best', gif: true },
+          media: { gif: true },
           conditions: { devices: [101] },
         }),
       ])
@@ -315,7 +323,7 @@ describe('clip retention asks', () => {
             devices: [101],
             audio: { labels: ['dog_bark'], hitPercent: 60, samplingSeconds: 10 },
           },
-          media: { attach: 'best', gif: true },
+          media: { gif: true },
         }),
       ])
       expect(clipRetentionSecFor(asks, 101)).toBe(WINDOW_SEC)
@@ -329,7 +337,7 @@ describe('clip retention asks', () => {
 })
 
 describe('a rule another rule replaces is held, so the ring holds that much longer (planning#1481)', () => {
-  const covered = rule({ id: 'person', media: { attach: 'best', gif: true } })
+  const covered = rule({ id: 'person', media: { gif: true } })
   const winner = (waitSec?: number): NcRule =>
     rule({
       id: 'door',
@@ -354,7 +362,7 @@ describe('a rule another rule replaces is held, so the ring holds that much long
     const asks = deriveClipRetentionAsks([
       { ...covered },
       { ...winner(), enabled: false },
-      rule({ id: 'w2', media: { attach: 'best', gif: true } }),
+      rule({ id: 'w2', media: { gif: true } }),
     ])
     expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(WINDOW_SEC)
     expect(asks.find((a) => a.ruleId === 'w2')?.seconds).toBe(WINDOW_SEC)
@@ -369,7 +377,7 @@ describe('a rule another rule replaces is held, so the ring holds that much long
     const parcel = rule({
       id: 'person',
       delivery: 'package-event',
-      media: { attach: 'best', image: 'crop' },
+      media: { image: 'crop' },
     })
     expect(
       deriveClipRetentionAsks([parcel, winner()]).find((a) => a.ruleId === 'person')?.seconds,

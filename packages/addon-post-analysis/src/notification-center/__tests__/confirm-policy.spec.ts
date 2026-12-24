@@ -21,7 +21,7 @@ function rule(over: Partial<NcRule> = {}): NcRule {
     delivery: 'immediate',
     conditions: {},
     targets: [{ targetId: 't1' }],
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     disabledTargetIds: [],

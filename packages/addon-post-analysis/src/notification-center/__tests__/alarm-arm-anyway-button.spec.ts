@@ -296,6 +296,30 @@ describe('the Arm anyway on a refusal notification', () => {
     expect(expiresAt - Date.now()).toBeGreaterThan(ARM_ANYWAY_TTL_MS - 5_000)
   })
 
+  it('a notifier that is not the app gets its Disarm link, the debug tools on or off', async () => {
+    const h = await makeHarness({ announceTargets: [], exitDelaySec: 0 })
+    await h.center.buildProvider().createRule({
+      caller: { userId: 'admin', isAdmin: true },
+      rule: NcRuleInputSchema.parse({
+        name: 'Armed',
+        delivery: 'system-event',
+        groupWithinSec: 0,
+        conditions: { systemEvent: { kinds: ['alarm-armed'] } },
+        targets: [{ targetId: 'tgt-phone' }, { targetId: 'tgt-tablet' }],
+        targetOverrides: { 'tgt-phone': { debugTools: true } },
+        throttle: { cooldownSec: 0, scope: 'rule' },
+      }),
+    })
+    await h.panel.armWith('home')
+    await flush()
+    await h.center.drainNow()
+    for (const targetId of ['tgt-phone', 'tgt-tablet']) {
+      const actions = h.sends.find((s) => s.targetId === targetId)?.notification.actions ?? []
+      expect(actions.map((a) => a.id)).toEqual(['alarm-disarm'])
+      expect(actions[0]?.url).toContain(BASE)
+    }
+  })
+
   it('BOUND TO ITS REFUSAL: the tap arms around exactly what the refusal showed', async () => {
     const h = await makeHarness({ announceTargets: [], exitDelaySec: 30 })
     await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])

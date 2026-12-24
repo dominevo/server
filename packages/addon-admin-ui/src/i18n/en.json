@@ -546,10 +546,6 @@
       "targetsFallback": "targets",
       "objectFallback": "object",
       "notificationImage": "Image",
-      "showTriggerZone": "Draw the zone that triggered the rule",
-      "showTriggerZoneHelp": "Outlines the zone on the scene. Not drawn on a subject crop.",
-      "showSubjectPath": "Show the subject's path",
-      "showSubjectPathHelp": "Draws the line the subject walked, up to the moment of the picture. On a crop, only the part inside it.",
       "deliveryOptions": {
         "title": "Delivery options",
         "useDefault": "Use the target setting"
@@ -579,8 +575,8 @@
           "clip": "Clip",
           "gif": "GIF"
         },
-        "debugTools": "Debug tools (app notifications)",
-        "debugToolsHelp": "Sends the app the scene with every detected box and the zones, and lets the person who gets it answer each box. Meant for tuning, not for everyday use."
+        "debugTools": "Debug tools",
+        "debugToolsHelp": "The app shows every detected box, the zones and the subject's path, and lets the person who gets it answer each box. Any other notifier gets a picture with them drawn, after the rule's own picture where it takes several, in its place where it takes one. Meant for tuning, not for everyday use."
       },
       "searchRules": "Search rules",
       "offerAlertAction": "Offer the alert’s action",
@@ -12913,8 +12909,6 @@
       "cdMinutes_other": "{{count}} minutes",
       "cdSeconds_one": "{{count}} second",
       "cdSeconds_other": "{{count}} seconds",
-      "imageSceneBoxes": "Scene with boxes",
-      "imageSceneBoxesDesc": "The whole scene at the moment of the event: the subject outlined, every other tracked object outlined thin, each with its class and confidence.",
       "imageCrop": "Subject crop",
       "imageCropDesc": "The subject cut out of the frame at the moment of the event.",
       "imageClean": "Clean scene",

@@ -46,9 +46,7 @@ describe('timeZoneChoices', () => {
 describe('clip speed chips', () => {
   it('every chip is a speed the media schema accepts, and the default is one of them', () => {
     for (const speed of NC_CLIP_SPEED_CHOICES) {
-      expect(
-        NcMediaPolicySchema.safeParse({ attach: 'best', clip: true, clipSpeed: speed }).success,
-      ).toBe(true)
+      expect(NcMediaPolicySchema.safeParse({ clip: true, clipSpeed: speed }).success).toBe(true)
     }
     expect(NC_CLIP_SPEED_CHOICES).toContain(NC_CLIP_SPEED_DEFAULT)
   })
@@ -79,7 +77,7 @@ describe('bounds the steppers use', () => {
       delivery: 'immediate',
       conditions: {},
       targets: [],
-      media: { attach: 'best' },
+      media: {},
     }
     for (
       let sec = NC_GROUPING_STEPPER.min;

@@ -52,9 +52,7 @@ import {
   ruleKindOf,
   ruleKindHasPictures,
   ruleKindSpec,
-  ruleTriggerZoneIds,
   stateVocabularyFor,
-  subjectHasPath,
   systemEventDeliveryModesOf,
   systemFamilyOfKind,
 } from '@dominevo/types'
@@ -1010,11 +1008,9 @@ function RuleFormDialog({
   // handful of `if (delivery === …)` branches. See `@dominevo/types` `rule-kinds.ts`.
   const kind = ruleKindOf(form)
   const kindSpec = ruleKindSpec(kind)
-  // D897: the picture modes this kind can honour, and whether the rule fires
-  // on a zone (the only rule the trigger-zone flag is offered on).
+  // The picture modes this kind can honour.
   const imageModes = imageModesForKind(kind)
   const imageOptions = NC_IMAGE_OPTIONS.filter((o) => imageModes.includes(o.value))
-  const zoneTrigger = ruleTriggerZoneIds(form.conditions).length > 0
   const systemFamily = systemFamilyOfKind(kind)
   // WHICH devices the Devices tab offers (operator ruling, 2026-10-01): never
   // a hard-coded list, derived from the fleet's own bound capabilities
@@ -1724,7 +1720,7 @@ function RuleFormDialog({
                   every one of them would be a knob that does nothing: the
                   attachment ladder resolves media by owner, and a system event
                   freezes none. Stated, not merely hidden — `buildRuleInput`
-                  writes `attach: 'none'` for that kind and the operator has to
+                  writes `image: 'none'` for that kind and the operator has to
                   know why the section they remember is gone.
 
                   A SOUND rule was here until D165. It owns no frame either, but
@@ -1782,53 +1778,6 @@ function RuleFormDialog({
                   {imageOptions.find((o) => o.value === form.mediaImage)?.description}
                 </p>
                 <div className="mt-2 space-y-1">
-                  {/* Only on a rule whose trigger IS a zone, and only on a
-                        scene: a crop never shows it, and the hub refuses the
-                        flag anywhere else. */}
-                  {zoneTrigger && form.mediaImage !== 'crop' && form.mediaImage !== 'none' && (
-                    <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
-                      <Checkbox
-                        checked={form.mediaShowTriggerZone}
-                        onChange={(e) => patch({ mediaShowTriggerZone: e.target.checked })}
-                        className="accent-primary mt-0.5"
-                        data-testid="rule-media-show-trigger-zone"
-                      />
-                      <span>
-                        {t(
-                          'system.notificationRules.showTriggerZone',
-                          'Draw the zone that triggered the rule',
-                        )}
-                        <span className="block text-caption text-foreground-subtle">
-                          {t(
-                            'system.notificationRules.showTriggerZoneHelp',
-                            'Outlines the zone on the scene. Not drawn on a subject crop.',
-                          )}
-                        </span>
-                      </span>
-                    </label>
-                  )}
-                  {/* D903: the subject's path — on every picture, a crop
-                        included (mapped into it), for a kind whose subject is
-                        a tracked object; the hub refuses it anywhere else. */}
-                  {subjectHasPath(kind) && form.mediaImage !== 'none' && (
-                    <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
-                      <Checkbox
-                        checked={form.mediaShowSubjectPath}
-                        onChange={(e) => patch({ mediaShowSubjectPath: e.target.checked })}
-                        className="accent-primary mt-0.5"
-                        data-testid="rule-media-show-subject-path"
-                      />
-                      <span>
-                        {t('system.notificationRules.showSubjectPath', "Show the subject's path")}
-                        <span className="block text-caption text-foreground-subtle">
-                          {t(
-                            'system.notificationRules.showSubjectPathHelp',
-                            'Draws the line the subject walked, up to the moment of the picture. On a crop, only the part inside it.',
-                          )}
-                        </span>
-                      </span>
-                    </label>
-                  )}
                   <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
                     <Checkbox
                       checked={form.mediaGif}

@@ -270,16 +270,13 @@ function TargetPanel(props: TargetPanelProps) {
             <Switch
               checked={own.debugTools === true}
               onCheckedChange={writeDebugTools}
-              label={t(
-                'system.notificationRules.targetSettings.debugTools',
-                'Debug tools (app notifications)',
-              )}
+              label={t('system.notificationRules.targetSettings.debugTools', 'Debug tools')}
               data-testid={`rule-target-${targetId}-debug-tools`}
             />
             <p className="text-caption text-foreground-subtle">
               {t(
                 'system.notificationRules.targetSettings.debugToolsHelp',
-                'Sends the app the scene with every detected box and the zones, and lets the person who gets it answer each box. Meant for tuning, not for everyday use.',
+                "The app shows every detected box, the zones and the subject's path, and lets the person who gets it answer each box. Any other notifier gets a picture with them drawn, after the rule's own picture where it takes several, in its place where it takes one. Meant for tuning, not for everyday use.",
               )}
             </p>
           </div>

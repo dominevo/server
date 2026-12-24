@@ -91,7 +91,7 @@ async function startCenter(
       conditions: { systemEvent: { kinds: ['node-offline', 'node-online'] } },
       ...(delivery !== undefined ? { systemEventDelivery: delivery } : {}),
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

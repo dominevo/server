@@ -459,14 +459,11 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.image.clean': 'Scena pulita',
   'v2.nc.rules.editor.image.crop': 'Ritaglio del soggetto',
   'v2.nc.rules.editor.image.none': 'Nessuna immagine',
-  'v2.nc.rules.editor.image.scene-boxes': 'Scena con riquadri',
   'v2.nc.rules.editor.imageHint.clean':
     "L'intera scena al momento dell'evento, senza nulla disegnato sopra.",
   'v2.nc.rules.editor.imageHint.crop':
     "Il soggetto ritagliato dal fotogramma al momento dell'evento.",
   'v2.nc.rules.editor.imageHint.none': 'Invia la notifica senza immagine.',
-  'v2.nc.rules.editor.imageHint.scene-boxes':
-    "L'intera scena al momento dell'evento: il soggetto evidenziato, ogni altro oggetto tracciato con un riquadro sottile, ciascuno con classe e confidenza.",
   'v2.nc.rules.editor.imageLabel': 'Immagine',
   'v2.nc.rules.editor.kindBlurb.alarm':
     "La centrale d'allarme: inserimento rifiutato, in inserimento, inserita, ritardo d'ingresso, scattata, reinserita, sensore escluso, disinserita.",
@@ -628,12 +625,6 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     'Nessun sensore selezionato: la regola varrà per TUTTI i sensori.',
   'v2.nc.rules.editor.sensorsUnavailable':
     "L'hub non ha restituito i suoi sensori — quelli selezionati sono elencati per id, così puoi ancora rimuoverli.",
-  'v2.nc.rules.editor.showSubjectPathHint':
-    'Disegna la linea percorsa dal soggetto fino al momento della foto. Su un ritaglio, solo la parte al suo interno.',
-  'v2.nc.rules.editor.showSubjectPathLabel': 'Mostra il percorso del soggetto',
-  'v2.nc.rules.editor.showTriggerZoneHint':
-    'Evidenzia la zona sulla scena. Non viene disegnata su un ritaglio del soggetto.',
-  'v2.nc.rules.editor.showTriggerZoneLabel': 'Disegna la zona che ha attivato la regola',
   'v2.nc.rules.editor.snoozeAllowGlobalHint':
     'Di norma il silenzia è personale. Accesa: chi riceve questa regola può silenziarla per tutti, non solo per sé.',
   'v2.nc.rules.editor.snoozeAllowGlobalLabel': 'Chiunque può silenziare per tutti',

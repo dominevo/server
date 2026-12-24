@@ -369,6 +369,12 @@ export interface NcMemberRetry {
   readonly clean: boolean
 }
 
+/**
+ * What a row's still shows. A rule only ever freezes one of its own modes; `scene-boxes` (every
+ * tracked object outlined) is the debug tools' drawing and stays an internal mode of the row.
+ */
+export type NcRowImage = NcMediaImage | 'scene-boxes'
+
 export interface NcOutboxPayload {
   /**
    * The area of the expanded app notification (planning#1502). The type is the one only
@@ -430,17 +436,19 @@ export interface NcOutboxPayload {
   readonly media: 'best' | 'best-matching' | 'keyFrame' | 'none'
   /**
    * D897: how the still is rendered from the clean source frame — frozen from
-   * the rule's `media.image` at enqueue. Absent on a row written before D897.
+   * the rule's `media.image` at enqueue. `scene-boxes` comes from the debug
+   * still's row and from rows queued before D1249, never from a rule. Absent on
+   * a row written before D897.
    */
-  readonly mediaImage?: NcMediaImage
+  readonly mediaImage?: NcRowImage
   /**
-   * D897: draw the zones in {@link triggerZoneIds} on the picture (a scene
-   * mode only). Frozen only when the rule asked AND its trigger is a zone.
+   * Draw the zones in {@link matchedZoneIds} on the picture (a scene mode
+   * only). Set on the debug still's row; a rule froze it until D1249.
    */
   readonly mediaShowTriggerZone?: true
   /**
-   * D903: draw the subject's path on the picture (every mode a subject is
-   * drawn on, a crop included). Frozen when the rule asked and ships a still.
+   * Draw the subject's path on the picture (every mode a subject is drawn on, a
+   * crop included). Set on the debug still's row; a rule froze it until D1249.
    */
   readonly mediaShowSubjectPath?: true
   /** LEGACY — read, never written (D897). Zone ids a pre-D897 `zoneCrop` row
@@ -448,7 +456,7 @@ export interface NcOutboxPayload {
   readonly mediaZoneIds?: readonly string[]
   /**
    * THE ZONES THAT FIRED THIS ROW — frozen at enqueue from the rule's zone
-   * condition, whether or not `zoneCrop` was asked for.
+   * condition.
    *
    * The still ladder narrows to the frames whose subject was inside one of
    * them (`trigger-zone-still.ts`): a rule named "Persona su Uscio" whose
@@ -462,12 +470,9 @@ export interface NcOutboxPayload {
    */
   readonly triggerZoneIds?: readonly string[]
   /**
-   * The zone(s) of {@link triggerZoneIds} THIS event actually triggered — the
-   * subject's membership plus the zone it crossed, at the instant the rule
-   * matched. The only zones the {@link mediaShowTriggerZone} overlay draws:
-   * a rule on Aiuola OR Uscio whose dog was in Uscio outlines Uscio alone.
-   * Absent on a zone-less rule and on a row written before the field; an
-   * overlay row without it draws no zone (never all of them).
+   * The zones the {@link mediaShowTriggerZone} overlay draws: every zone of the
+   * camera on the debug still, the zones the event triggered on a row queued
+   * before D1249. An overlay row without it draws no zone.
    */
   readonly matchedZoneIds?: readonly string[]
   /** LEGACY — read, never written (D897): a pre-D897 row's frame choice,

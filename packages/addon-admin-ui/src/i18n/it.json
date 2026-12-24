@@ -546,10 +546,6 @@
       "targetsFallback": "target",
       "objectFallback": "oggetto",
       "notificationImage": "Immagine",
-      "showTriggerZone": "Disegna la zona che ha attivato la regola",
-      "showTriggerZoneHelp": "Evidenzia la zona sulla scena. Non viene disegnata su un ritaglio del soggetto.",
-      "showSubjectPath": "Mostra il percorso del soggetto",
-      "showSubjectPathHelp": "Disegna la linea percorsa dal soggetto fino al momento della foto. Su un ritaglio, solo la parte al suo interno.",
       "deliveryOptions": {
         "title": "Opzioni di consegna",
         "useDefault": "Usa l'impostazione del target"
@@ -579,8 +575,8 @@
           "clip": "Clip",
           "gif": "GIF"
         },
-        "debugTools": "Strumenti di debug (notifiche dell'app)",
-        "debugToolsHelp": "Invia all'app la scena con ogni riquadro rilevato e le zone, e permette a chi la riceve di rispondere a ogni riquadro. Pensato per la messa a punto, non per l'uso quotidiano."
+        "debugTools": "Strumenti di debug",
+        "debugToolsHelp": "L'app mostra ogni riquadro rilevato, le zone e il percorso del soggetto, e chi la riceve può rispondere a ogni riquadro. Gli altri notificatori ricevono una foto con tutto disegnato sopra: dopo la foto della regola se ne accettano più di una, al suo posto se ne accettano una sola. Pensato per la messa a punto, non per l'uso quotidiano."
       },
       "searchRules": "Cerca regole",
       "offerAlertAction": "Offri l’azione dell’avviso",
@@ -12935,8 +12931,6 @@
       "cdMinutes_other": "{{count}} minuti",
       "cdSeconds_one": "{{count}} secondo",
       "cdSeconds_other": "{{count}} secondi",
-      "imageSceneBoxes": "Scena con riquadri",
-      "imageSceneBoxesDesc": "L'intera scena al momento dell'evento: il soggetto evidenziato, ogni altro oggetto tracciato con un riquadro sottile, ciascuno con classe e confidenza.",
       "imageCrop": "Ritaglio del soggetto",
       "imageCropDesc": "Il soggetto ritagliato dal fotogramma al momento dell'evento.",
       "imageClean": "Scena pulita",

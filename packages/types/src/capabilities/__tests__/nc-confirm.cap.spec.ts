@@ -80,7 +80,7 @@ describe('NcConfirmSchema', () => {
  * That made every partial edit destructive. Toggling a rule's enabled flag,
  * flipping one target's opt-out, or changing a cooldown reset `conditions` to
  * `{}` — a rule scoped to one camera and one zone silently became a rule that
- * matches EVERYTHING — and reset `media` (losing zoneCrop/gif/clip) and
+ * matches EVERYTHING — and reset `media` (losing image/gif/clip) and
  * `priority`. Found live: a rule scoped to device 102 fired on 104 and 101
  * within a minute of a two-field patch.
  */
@@ -97,9 +97,9 @@ describe('NcRulePatchSchema — a patch materialises nothing it was not given', 
   it('still applies INNER defaults to a field the caller did send', () => {
     // `{}` for conditions is a real instruction ("clear the conditions") and
     // must keep working; only the ABSENT key is left absent.
-    const patch = NcRulePatchSchema.parse({ media: { attach: 'best' }, conditions: {} })
+    const patch = NcRulePatchSchema.parse({ media: { image: 'crop' }, conditions: {} })
     expect(patch.conditions).toEqual({})
-    expect(patch.media?.attach).toBe('best')
+    expect(patch.media?.image).toBe('crop')
     const throttled = NcRulePatchSchema.parse({ throttle: { cooldownSec: 5 } })
     expect(throttled.throttle).toEqual({ cooldownSec: 5, scope: 'rule-device' })
   })
@@ -111,12 +111,12 @@ describe('NcRulePatchSchema — a patch materialises nothing it was not given', 
       delivery: 'immediate',
       conditions: { devices: [102] },
       targets: [{ targetId: 't1' }],
-      media: { attach: 'keyFrame', zoneCrop: true },
+      media: { image: 'none', gif: true },
       throttle: { cooldownSec: 30, scope: 'rule' },
       priority: 5,
     })
     expect(full.conditions?.devices).toEqual([102])
-    expect(full.media?.zoneCrop).toBe(true)
+    expect(full.media).toEqual({ image: 'none', gif: true })
     expect(full.priority).toBe(5)
     expect(full.enabled).toBe(false)
   })

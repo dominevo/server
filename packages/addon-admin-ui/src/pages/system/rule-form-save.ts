@@ -22,8 +22,6 @@ import {
   NC_CONDITION_CATALOG,
   ruleKindOf,
   ruleKindSpec,
-  ruleTriggerZoneIds,
-  subjectHasPath,
   systemFamilyOfKind,
 } from '@dominevo/types'
 import { pruneSystemEventForSave } from './notification-system-events'
@@ -329,23 +327,11 @@ export function buildRuleInput(
     // would do nothing.
     //
     // ONE picture mode (D897) — the hub refuses a mode the kind cannot honour
-    // (`imageModesForKind`) and a `showTriggerZone` on a rule whose trigger is
-    // not a zone, so neither is written: the flag only for a zone rule and a
-    // scene mode.
+    // (`imageModesForKind`).
     media: !spec.carriesMedia
       ? { image: 'none' }
       : {
           image: form.mediaImage,
-          ...(form.mediaShowTriggerZone &&
-          form.mediaImage !== 'crop' &&
-          form.mediaImage !== 'none' &&
-          ruleTriggerZoneIds(conditions).length > 0
-            ? { showTriggerZone: true }
-            : {}),
-          // D903: the subject's path — any picture, a kind with a tracked subject.
-          ...(form.mediaShowSubjectPath && form.mediaImage !== 'none' && subjectHasPath(kind)
-            ? { showSubjectPath: true }
-            : {}),
           ...(form.mediaGif ? { gif: true } : {}),
           ...(form.mediaClip ? { clip: true } : {}),
           ...(form.mediaAudio ? { audio: true } : {}),

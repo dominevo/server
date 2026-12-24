@@ -41,7 +41,7 @@ const OLD_APP_RULE = {
   conditions: { classes: ['person'] },
   throttle: { cooldownSec: 0, scope: 'rule-device' },
   snoozeOptions: [15, 60],
-  media: { attach: 'none' },
+  media: { image: 'none' },
   askVerdict: true,
 }
 

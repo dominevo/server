@@ -105,7 +105,7 @@ async function createLivenessRule(center: NotificationCenter): Promise<void> {
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['device-online', 'device-offline'] } },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

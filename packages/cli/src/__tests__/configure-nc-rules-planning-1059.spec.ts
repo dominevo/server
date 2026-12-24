@@ -4,6 +4,7 @@
  * tool reads the rules that exist.
  */
 import type { HubClient } from '@dominevo/develop'
+import { NcRuleInputSchema } from '@dominevo/types'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
@@ -285,7 +286,7 @@ describe('the REGISTERED rules list tool', () => {
 })
 
 describe('the create preview shows the media policy as the store keeps it', () => {
-  it('folds the legacy picture triple into the stored `image`', async () => {
+  it('a picture choice of an older editor is previewed as the clean scene it is stored as', async () => {
     const { ctx } = fakeHub(hubAnswers)
     const out = await interviewNcRule(await clientOf(ctx), {
       type: 'detection',
@@ -298,9 +299,11 @@ describe('the create preview shows the media policy as the store keeps it', () =
       classes: ['person'],
     })
     if (out.status !== 'ready') throw new Error(JSON.stringify(out))
-    const rule = { ...out.rule, media: { attach: 'none' as const } }
+    expect(out.rule.media).toEqual({ image: 'clean' })
+    const older = { image: 'scene-boxes', showTriggerZone: true, gif: true }
+    const rule = NcRuleInputSchema.parse({ ...out.rule, media: older })
     const result = await saveRule(withWrites(ctx), { rule }, undefined)
     if (result.status !== 'dry-run') throw new Error(JSON.stringify(result))
-    expect(JSON.stringify(result)).toContain('"media":{"image":"none"}')
+    expect(JSON.stringify(result)).toContain('"media":{"image":"clean","gif":true}')
   })
 })

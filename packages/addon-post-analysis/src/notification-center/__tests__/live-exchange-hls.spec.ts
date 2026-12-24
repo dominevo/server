@@ -154,7 +154,6 @@ describe('the rule fields reach the row', () => {
     conditions: {},
     targets: [],
     media: {
-      attach: 'best',
       live: true,
       liveTransport: 'hls',
       liveProfile: 'high',
@@ -168,13 +167,9 @@ describe('the rule fields reach the row', () => {
   }
 
   it('freezes an explicit choice and nothing for an absent one', () => {
-    const frozen = mediaPolicyFields(rule, undefined, undefined)
+    const frozen = mediaPolicyFields(rule, undefined)
     expect([frozen.mediaLiveTransport, frozen.mediaLiveProfile]).toEqual(['hls', 'high'])
-    const plain = mediaPolicyFields(
-      { ...rule, media: { attach: 'best', live: true } },
-      undefined,
-      undefined,
-    )
+    const plain = mediaPolicyFields({ ...rule, media: { live: true } }, undefined)
     expect('mediaLiveTransport' in plain).toBe(false)
     expect('mediaLiveProfile' in plain).toBe(false)
   })

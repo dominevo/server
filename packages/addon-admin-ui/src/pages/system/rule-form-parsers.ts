@@ -564,8 +564,8 @@ export function parseCooldownGranularity(value: string): NcThrottleGranularity |
 }
 
 /**
- * The notification's PICTURE (D897): one mode, rendered at send time from the
- * clean frame of the moment. Filtered per rule kind by `imageModesForKind`
+ * The notification's PICTURE (D1249): one mode, rendered at send time from the
+ * clean frame of the moment, the default first. Filtered per rule kind by `imageModesForKind`
  * (`@dominevo/types`) — a sound is never offered a crop.
  */
 export const NC_IMAGE_OPTIONS: readonly {
@@ -574,12 +574,12 @@ export const NC_IMAGE_OPTIONS: readonly {
   readonly description: string
 }[] = [
   {
-    value: 'scene-boxes',
+    value: 'clean',
     get label() {
-      return i18n.t('helpers.ruleFormParsers.imageSceneBoxes')
+      return i18n.t('helpers.ruleFormParsers.imageClean')
     },
     get description() {
-      return i18n.t('helpers.ruleFormParsers.imageSceneBoxesDesc')
+      return i18n.t('helpers.ruleFormParsers.imageCleanDesc')
     },
   },
   {
@@ -589,15 +589,6 @@ export const NC_IMAGE_OPTIONS: readonly {
     },
     get description() {
       return i18n.t('helpers.ruleFormParsers.imageCropDesc')
-    },
-  },
-  {
-    value: 'clean',
-    get label() {
-      return i18n.t('helpers.ruleFormParsers.imageClean')
-    },
-    get description() {
-      return i18n.t('helpers.ruleFormParsers.imageCleanDesc')
     },
   },
   {

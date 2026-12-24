@@ -192,7 +192,7 @@ const BASE_RULE: NcRule = {
   delivery: 'system-event',
   conditions: {},
   targets: [{ targetId: 't' }],
-  media: { attach: 'none' },
+  media: { image: 'none' },
   throttle: { cooldownSec: 60, scope: 'rule-device' },
   priority: 3,
   createdBy: 'guard',

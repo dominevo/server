@@ -56,7 +56,7 @@ const BASE = {
   id: 'r1',
   enabled: true,
   targets: [{ targetId: 't1' }],
-  media: { attach: 'none' },
+  media: { image: 'none' },
   throttle: { cooldownSec: 60, scope: 'rule-device' },
   priority: 3,
   createdBy: 'u1',
@@ -126,7 +126,7 @@ describe('a phone save keeps what the hub stored (round trip)', () => {
       name: 'Doors',
       delivery: 'device-event',
       conditions: { sensorKinds: ['contact'], devicesExclude: [7, 9], sensorTransition: 'raised' },
-      media: { attach: 'best' },
+      media: {},
     })
     const { patch } = update(rule)
     expect(patch.conditions.devicesExclude).toEqual([7, 9])

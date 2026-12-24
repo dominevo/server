@@ -21,6 +21,7 @@ import {
   systemEventKindsOfFamily,
   systemEventClassOf,
   ncPackageDeliveryProblem,
+  NC_MEDIA_IMAGE_DEFAULT,
   normalizeNcMediaPolicy,
   withStoredSystemEventForm,
   type NcSystemEventDelivery,
@@ -547,7 +548,7 @@ async function interviewDetectionRule(
     },
     ...(schedule !== null ? { schedule } : {}),
     targets: targetRefs.map((t) => ({ targetId: t.id })),
-    media: { image: 'crop' as const },
+    media: { image: NC_MEDIA_IMAGE_DEFAULT },
     throttle: {
       cooldownSec: answers.cooldownSeconds ?? 60,
       scope: 'rule-device' as const,

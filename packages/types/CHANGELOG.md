@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
 - A heat pump that runs without saying which circuit is working reads as running, in amber, instead of heating; the hero says cooling when it cools
 - The recording-frame call of the retrain dataset no longer takes a verdict subject: nothing sent it
+- A notification rule's picture is the clean scene, a crop or nothing; the clean scene is the default for every rule.
+
+### Removed
+
 - The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
 - A list in a notification's content can turn pages
 - The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with

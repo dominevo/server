@@ -57,7 +57,7 @@ describe('a node-updating that drains after its landing is not sent', () => {
         groupWithinSec: 0,
         conditions: { systemEvent: { kinds: ['node-updating', 'node-restarting'] } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule' },
       }),
     })

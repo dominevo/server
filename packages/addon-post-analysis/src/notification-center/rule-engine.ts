@@ -2496,7 +2496,7 @@ export function isAnnotatedSceneKind(kind: MediaFileKind): boolean {
  * track that holds no clean frame at all (written before the D654 twin, or a
  * twin write that failed). The picture is rendered from what this picks, by
  * mode (`notification-image.ts`), so a rule no longer chooses a stored KIND:
- * `crop` cuts the subject out of the clean frame, `scene-boxes` draws on it.
+ * `crop` cuts the subject out of the clean frame, `clean` ships it whole.
  *
  * `keyFrame` leads because it is the native best-detection frame — the crop
  * keeps its resolution; the scene modes downscale it once at render. The twins

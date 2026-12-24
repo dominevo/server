@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notification button that is expired, used or no longer known answers in the hub's language
 - Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
+- Notification pictures are clean: a rule ships the whole scene, a crop or no picture, and a rule with no choice ships the whole scene. Boxes, zones and the path are drawn only with a notifier's debug tools. Saved rules that asked for the boxed scene are moved to the whole scene once.
 
 ### Removed
 

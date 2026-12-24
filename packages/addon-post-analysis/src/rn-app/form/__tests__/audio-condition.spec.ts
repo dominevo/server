@@ -95,7 +95,7 @@ describe('the round trip — conditions.audio survives a save from the phone', (
       delivery: 'immediate',
       conditions: { devices: [102], audio: AUDIO_CONDITION },
       targets: [{ targetId: 't1' }],
-      media: { attach: 'best' },
+      media: {},
       throttle: { cooldownSec: 60, scope: 'rule-device' },
       priority: 3,
       createdBy: 'u1',

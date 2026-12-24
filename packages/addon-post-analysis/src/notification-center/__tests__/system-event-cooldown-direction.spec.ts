@@ -190,7 +190,7 @@ async function createLivenessRule(center: NotificationCenter): Promise<void> {
         systemEvent: { kinds: ['device-online', 'device-offline'] },
       },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 60, scope: 'rule-device' },
     }),
   })
@@ -337,7 +337,7 @@ describe('the cooldown reseed addresses EVERY window the live path can open', ()
         delivery: 'immediate',
         conditions: { classes: ['person', 'vehicle'] },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 60, scope: 'rule-device', granularity: 'per-class' },
       }),
     })
@@ -426,7 +426,7 @@ describe('an OCCUPANCY window survives the restart too', () => {
         delivery: 'device-event',
         conditions: { occupancy: { op: 'became-occupied', count: 1, className } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         // granularity UNSET — the default, which now keys per class.
         throttle: { cooldownSec: 60, scope: 'rule-device' },
       }),

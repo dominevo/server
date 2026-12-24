@@ -28,7 +28,7 @@ import { classifyCoveredOpening, rawForLog } from './alarm/alarm-openings.js'
 import type { NcAlarmOpenings } from './alarm/alarm-panel-device.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
 import type { NcMediaPolicyFields } from './build-entries.js'
-import { matchedTriggerZoneIds, mediaPolicyFields } from './build-entries.js'
+import { mediaPolicyFields } from './build-entries.js'
 import { ruleCropZoneIds } from './close-grouped-pass.js'
 import { NcDeviceDirectory } from './device-directory.js'
 import type { NcIncomingEvent, NcIntakeReport, NcRuleOutcome } from './event-intake.js'
@@ -369,11 +369,7 @@ export async function enqueueAlarmAnnouncement(
   const sourceRule = alarmSource !== undefined ? host.rules.get(alarmSource.ruleId) : null
   const media: NcMediaPolicyFields =
     sourceRule !== null
-      ? mediaPolicyFields(
-          sourceRule,
-          ruleCropZoneIds(sourceRule),
-          matchedTriggerZoneIds(sourceRule, ruleCropZoneIds(sourceRule), subject),
-        )
+      ? mediaPolicyFields(sourceRule, ruleCropZoneIds(sourceRule))
       : { media: 'none' }
   // Whose event it is: the CAMERA that set it off when one did, else the
   // panel — same rule as `incomingFromAlarmTransition` / `buildEntries`.

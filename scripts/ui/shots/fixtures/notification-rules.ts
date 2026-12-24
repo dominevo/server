@@ -232,14 +232,7 @@ export default defineFixtures({
             ],
             timezone: 'Europe/Rome',
           },
-          // The legacy triple rides along so the pre-D897 editor (the 'before' shot) shows the same choice.
-          media: {
-            image: 'scene-boxes',
-            showTriggerZone: true,
-            gif: true,
-            attach: 'best',
-            frame: 'boxed',
-          },
+          media: { image: 'clean', gif: true },
         }),
         // A schedule that is only a season / holiday clause, stored over the all-day window (planning#1137).
         rule('rule-holiday', 'Door open, working days only', {

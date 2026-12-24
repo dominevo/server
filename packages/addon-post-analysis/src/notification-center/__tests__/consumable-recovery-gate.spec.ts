@@ -72,7 +72,7 @@ async function start(
       conditions: { systemEvent: { kinds: [...kinds] } },
       systemEventDelivery: delivery,
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

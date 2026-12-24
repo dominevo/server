@@ -34,7 +34,7 @@ function makeRule(conditions: Record<string, unknown> = { classes: ['person'] })
     conditions,
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     groupingSec: 20,
-    media: { attach: 'none' },
+    media: { image: 'none' },
     createdBy: 'admin',
     createdAt: 0,
     updatedAt: 0,

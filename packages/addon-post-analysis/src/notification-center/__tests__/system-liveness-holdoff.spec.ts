@@ -65,7 +65,7 @@ describe('device liveness 5-minute hold-off, wired', () => {
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['device-online', 'device-offline'] } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })
@@ -87,7 +87,7 @@ describe('device liveness 5-minute hold-off, wired', () => {
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['device-online', 'device-offline'] } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })

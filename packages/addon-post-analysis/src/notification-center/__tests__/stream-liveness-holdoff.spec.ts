@@ -69,7 +69,7 @@ async function withStreamRule(world: InMemoryRecords): Promise<NotificationCente
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['stream-online', 'stream-offline'] } },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

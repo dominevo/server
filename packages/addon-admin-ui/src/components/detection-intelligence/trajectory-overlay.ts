@@ -20,8 +20,7 @@
  *
  * The PATH itself (which positions, the placeholder and dwell rules, the
  * downsampling) is the shared subject-path geometry (`buildSubjectPath`,
- * D903) — the same line the notification picture draws with
- * `media.showSubjectPath`. This module only scales it into the 0..100 viewBox
+ * D903) — the same line the debug still of a notification draws. This module only scales it into the 0..100 viewBox
  * and adds what the debug view alone shows (snapshots, the peak box).
  *
  * `snapshots` are the periodic checkpoints captured along the track; each

@@ -74,7 +74,7 @@ function makeRuleInput(overrides: Record<string, unknown> = {}): NcRuleInput {
     delivery: 'immediate',
     targets: [{ targetId: 'tgt-1' }],
     conditions: { classes: ['person'], zones: { ids: ['gate'] }, minConfidence: 0.6 },
-    media: { attach: 'keyFrame' },
+    media: { image: 'clean' },
     ...overrides,
   })
 }
@@ -532,7 +532,7 @@ describe('the still — real media, honestly reported', () => {
         name: 'doorbell',
         delivery: 'device-event',
         conditions: { sensorKinds: ['doorbell'] },
-        media: { attach: 'best' },
+        media: {},
       }),
       caller: CALLER,
     })

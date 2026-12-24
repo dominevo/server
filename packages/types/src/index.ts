@@ -2712,14 +2712,11 @@ export {
 export { groupWithinSecOf } from './notification/group-within.js'
 export {
   imageModesForKind,
-  legacyImageMode,
+  NC_MEDIA_IMAGE_DEFAULT,
   NC_MEDIA_IMAGE_MODES,
-  type NcMediaRuleSubject,
   ncMediaPolicyError,
   normalizeNcMediaPolicy,
   resolveNcMediaImage,
-  ruleTriggerZoneIds,
-  subjectHasPath,
 } from './notification/media-image.js'
 export { isScheduleActive, scheduleNamesUnreadModes } from './notification/schedule.js'
 // ── Subject path: the one geometry of a track's path over a frame ────

@@ -262,7 +262,7 @@ async function makeHarness(policy: Policy = {}): Promise<Harness> {
       delivery: 'immediate',
       conditions: { classes: ['person'], devices: [HALL_CAM, LIVING_CAM], deviceState: gate },
       targets: [{ targetId: 'tgt-phone' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
       ...(policy.groupingSec !== undefined ? { groupingSec: policy.groupingSec } : {}),
     }),

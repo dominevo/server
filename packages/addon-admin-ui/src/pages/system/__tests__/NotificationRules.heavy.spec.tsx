@@ -335,7 +335,7 @@ function rule(overrides: Partial<NcRule> = {}): NcRule {
     delivery: 'track-end',
     conditions: {},
     targets: [{ targetId: 't1' }],
-    media: { attach: 'best' },
+    media: { image: 'crop' },
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'admin',
@@ -534,7 +534,7 @@ function liveSystemRule(): NcRule {
       },
     },
     targets: [{ targetId: 't1' }],
-    media: { attach: 'none' },
+    media: { image: 'none' },
     throttle: { cooldownSec: 600, scope: 'rule-device' },
   })
 }
@@ -711,7 +711,7 @@ function mixedRule(): NcRule {
     name: 'Old catch-all',
     delivery: 'system-event',
     conditions: { systemEvent: { kinds: ['device-offline', 'node-offline'] } },
-    media: { attach: 'none' },
+    media: { image: 'none' },
   })
 }
 
@@ -735,7 +735,7 @@ describe('D637 — family sections and the rules to recreate', () => {
         name: 'Cameras down',
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['device-offline'] } },
-        media: { attach: 'none' },
+        media: { image: 'none' },
       }),
       liveSystemRule(),
     ]
@@ -1342,20 +1342,6 @@ describe('the linked-cameras option on a sensor rule', () => {
     expect(arg.patch.media.linkedCameras).toBe('each')
   })
 
-  it("a sensor rule with a STORED attach:'none' still offers it — the server attaches one snapshot anyway (M3)", async () => {
-    mockRules = [
-      rule({ name: 'Porta front door', delivery: 'device-event', media: { attach: 'none' } }),
-    ]
-    mockTargets = [target('t1', 'Alerts')]
-    renderPage()
-    await waitFor(() => expect(screen.getByText('Porta front door')).toBeTruthy())
-    openRuleRow('Porta front door')
-    await waitFor(() => expect(screen.getByText('Edit Porta front door')).toBeTruthy())
-    fireEvent.click(screen.getByRole('tab', { name: 'Notification' }))
-
-    expect(await screen.findByTestId('rule-media-linked-cameras')).toBeTruthy()
-  })
-
   it('a detection rule does not offer it', async () => {
     mockRules = [rule({ name: 'Vialetto' })]
     mockTargets = [target('t1', 'Alerts')]
@@ -1385,12 +1371,11 @@ describe('ONE picture selector for every kind that carries media (D897)', () => 
   }
 
   it('a SENSOR rule gets the selector, the footage controls and the linked-cameras picker', async () => {
-    mockRules = [rule({ name: 'Porta front door', delivery: 'device-event' })]
+    mockRules = [rule({ name: 'Porta front door', delivery: 'device-event', media: {} })]
     mockTargets = [target('t1', 'Alerts')]
     await openNotificationTab('Porta front door')
     const select = await screen.findByTestId('rule-media-image')
-    expect(optionValues(select)).toEqual(['scene-boxes', 'crop', 'clean', 'none'])
-    // A sensor rule stored before D897 shipped one clean snapshot: that is what it reads as.
+    expect(optionValues(select)).toEqual(['clean', 'crop', 'none'])
     expect((select as HTMLSelectElement).value).toBe('clean')
     expect(screen.getByText('Attach a GIF around the event')).toBeTruthy()
     expect(screen.getByTestId('rule-media-linked-cameras')).toBeTruthy()
@@ -1398,64 +1383,28 @@ describe('ONE picture selector for every kind that carries media (D897)', () => 
     expect(screen.queryByText('Image frame')).toBeNull()
   })
 
-  it('offers the trigger-zone flag on a ZONE rule, saves it, and hides it on a crop', async () => {
+  it('a detection rule that stores no choice reads as the clean scene, and no drawing is offered', async () => {
     mockRules = [
       rule({
         name: 'Uscio',
         delivery: 'immediate',
         conditions: { classes: ['person'], zones: { ids: ['zone-uscio'] } },
-        media: { image: 'scene-boxes' },
+        media: {},
       }),
     ]
     mockTargets = [target('t1', 'Alerts')]
     await openNotificationTab('Uscio')
-    expect(await screen.findByTestId('rule-media-show-trigger-zone')).toBeTruthy()
-    selectOption(screen.getByTestId('rule-media-image'), 'crop')
-    expect(screen.queryByTestId('rule-media-show-trigger-zone')).toBeNull()
-    selectOption(screen.getByTestId('rule-media-image'), 'scene-boxes')
-    fireEvent.click(screen.getByTestId('rule-media-show-trigger-zone'))
+    const select = await screen.findByTestId('rule-media-image')
+    expect((select as HTMLSelectElement).value).toBe('clean')
+    expect(screen.queryByText('Draw the zone that triggered the rule')).toBeNull()
+    expect(screen.queryByText("Show the subject's path")).toBeNull()
+    selectOption(select, 'crop')
     fireEvent.click(screen.getByText('Save changes'))
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
     const arg = mockUpdate.mock.calls[0]![0] as { patch: NcRule }
-    expect(arg.patch.media).toMatchObject({ image: 'scene-boxes', showTriggerZone: true })
-  })
-
-  it('a rule whose trigger is not a zone is never offered the flag', async () => {
-    mockRules = [rule({ name: 'Vialetto', delivery: 'immediate', media: { image: 'clean' } })]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    expect(await screen.findByTestId('rule-media-image')).toBeTruthy()
-    expect(screen.queryByTestId('rule-media-show-trigger-zone')).toBeNull()
-  })
-
-  it('offers the subject-path flag (OFF by default) on a crop too, saves it, and hides it with no picture (D903)', async () => {
-    mockRules = [rule({ name: 'Vialetto', delivery: 'immediate', media: { image: 'crop' } })]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    const flag = (await screen.findByTestId('rule-media-show-subject-path')) as HTMLInputElement
-    expect(flag.checked).toBe(false)
-    selectOption(screen.getByTestId('rule-media-image'), 'none')
-    expect(screen.queryByTestId('rule-media-show-subject-path')).toBeNull()
-    selectOption(screen.getByTestId('rule-media-image'), 'crop')
-    fireEvent.click(screen.getByTestId('rule-media-show-subject-path'))
-    fireEvent.click(screen.getByText('Save changes'))
-    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
-    const arg = mockUpdate.mock.calls[0]![0] as { patch: NcRule }
-    expect(arg.patch.media).toMatchObject({ image: 'crop', showSubjectPath: true })
-  })
-
-  it('a stored subject-path flag loads checked', async () => {
-    mockRules = [
-      rule({
-        name: 'Vialetto',
-        delivery: 'immediate',
-        media: { image: 'scene-boxes', showSubjectPath: true },
-      }),
-    ]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    const flag = (await screen.findByTestId('rule-media-show-subject-path')) as HTMLInputElement
-    expect(flag.checked).toBe(true)
+    expect(arg.patch.media.image).toBe('crop')
+    expect(arg.patch.media).not.toHaveProperty('showTriggerZone')
+    expect(arg.patch.media).not.toHaveProperty('showSubjectPath')
   })
 })
 
@@ -2209,7 +2158,7 @@ describe('the Debug tools switch follows the rule kind (planning#1499)', () => {
     await openPanel('Offline devices', {
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['device-offline'] } },
-      media: { attach: 'none' },
+      media: { image: 'none' },
     })
     expect(screen.queryByTestId('rule-target-t1-debug-tools')).toBeNull()
   })
@@ -2223,7 +2172,7 @@ describe('the Debug tools switch follows the rule kind (planning#1499)', () => {
     await openPanel('Alarm bell', {
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['alarm-triggered'] } },
-      media: { attach: 'none' },
+      media: { image: 'none' },
     })
     expect(screen.getByTestId('rule-target-t1-debug-tools')).toBeTruthy()
   })

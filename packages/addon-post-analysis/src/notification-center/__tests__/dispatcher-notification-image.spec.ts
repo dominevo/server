@@ -9,11 +9,12 @@
  * shipped the thumbnail for `crop`, the boxed firstFrame for `scene-boxes`
  * (`frame: 'boxed'`), and the keyFrame only for `clean`.
  */
-import type { IScopedLogger, MediaFile, NcMediaImage } from '@dominevo/types'
+import type { IScopedLogger, MediaFile } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import type { NcRowImage } from '../outbox.js'
 import type { NcTrackAtInstant } from '../notification-image.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 
@@ -154,7 +155,7 @@ const still = (h: Harness): Uint8Array | undefined =>
   h.sends[0]?.notification.attachments?.find((a) => a.mediaType === 'image')?.bytes
 
 describe('NcDispatcher — every picture mode renders from the clean frame (D897)', () => {
-  it.each<[NcMediaImage, string]>([
+  it.each<[NcRowImage, string]>([
     ['crop', 'crop.jpg'],
     ['scene-boxes', 'scene-boxes.jpg'],
     ['clean', 'clean.jpg'],

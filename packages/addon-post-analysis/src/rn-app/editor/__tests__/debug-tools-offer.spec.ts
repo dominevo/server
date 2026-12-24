@@ -32,7 +32,9 @@ const kind = (id: string, c: TargetKindCaps, addonId = 'x'): TargetKind => ({
 
 const KINDS: readonly TargetKind[] = [
   kind('appish', caps(['image', 'live-grant'])),
-  kind('mailish', caps(['image'])),
+  kind('mailish', caps(['image'], 5)),
+  kind('pushish', caps(['image'], 1)),
+  kind('clipish', caps(['video'], 5)),
   kind('speaker', caps([], 0)),
   kind('group', caps(['image', 'live-grant']), 'core-notifier'),
 ]
@@ -41,10 +43,13 @@ describe('debugToolsOffer', () => {
   it('offers the app wording to a kind that declares live-grant', () => {
     expect(debugToolsOffer({ kind: 'appish', addonId: 'x' }, KINDS, true)).toBe('app')
   })
-  it('offers the other wording to a kind with pictures but no live-grant', () => {
-    expect(debugToolsOffer({ kind: 'mailish', addonId: 'x' }, KINDS, true)).toBe('other')
+  it('says SECOND picture to a kind that takes several, and IN PLACE to one that takes one', () => {
+    expect(debugToolsOffer({ kind: 'mailish', addonId: 'x' }, KINDS, true)).toBe('second')
+    expect(debugToolsOffer({ kind: 'pushish', addonId: 'x' }, KINDS, true)).toBe('instead')
+    // Several attachments, none of them a picture: not a kind that takes two pictures.
+    expect(debugToolsOffer({ kind: 'clipish', addonId: 'x' }, KINDS, true)).toBe('instead')
   })
-  it('reads a group as its own offer: one drawn picture, the review set for its app members', () => {
+  it('reads a group as its own offer: each member gets what its own kind can show', () => {
     expect(debugToolsOffer({ kind: 'group', addonId: 'core-notifier' }, KINDS, true)).toBe('group')
   })
   it('offers nothing for a rule that ships no picture', () => {

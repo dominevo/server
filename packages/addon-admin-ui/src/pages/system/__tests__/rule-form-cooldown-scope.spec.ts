@@ -39,7 +39,7 @@ function rule(throttle: NcRule['throttle']): NcRule {
     delivery: 'immediate',
     conditions: { classes: ['person', 'dog'] },
     targets: [{ targetId: 't1' }],
-    media: { attach: 'best' },
+    media: { image: 'crop' },
     throttle,
     priority: 3,
     createdBy: 'admin',

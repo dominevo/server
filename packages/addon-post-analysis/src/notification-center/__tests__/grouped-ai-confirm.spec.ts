@@ -120,7 +120,7 @@ async function closedRow(
       conditions: { classes: ['person', 'dog'] },
       throttle: { cooldownSec: 600, scope: 'rule-device' },
       confirm: { enabled: true },
-      media: { attach: 'best' },
+      media: {},
     }),
   )
   for (const [i, m] of members.entries()) {

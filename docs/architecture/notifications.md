@@ -288,7 +288,8 @@ text-only. Both no-picture states are named, per camera:
 **Superseded by D897 (2026-10-21):** a sensor rule has the same picture selector
 and the same render stage as a detection rule again, and its stored gif / clip are
 honoured; a rule stored before D897 maps to the clean scene it actually shipped.
-The history below is kept for the owner resolution it describes.
+The history below is kept for the owner resolution it describes. Since D1249 the modes are
+`clean`, `crop` and `none`.
 
 **Changed 2026-10-01 (operator ruling): the media CHOICE is gone, the owner is
 not.** Before this, a sensor subject's `trackId` fed the SAME best/keyFrame
@@ -3321,15 +3322,18 @@ are what a phone notification should be.
 
 | Field | Meaning |
 | --- | --- |
-| `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md)): `scene-boxes` · `crop` · `clean` · `none`; absent = the kind's default (a crop for a detection, the clean scene for a sensor or a sound) |
+| `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md), [D1249](../decisions/adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md)): `clean` · `crop` · `none`; absent = `clean`, whatever the kind. A sound has no `crop`; a system event ships no picture at all, an alarm its source rule's |
 | `wakeSleepingCamera` | sensor rules only: may the rule wake a sleeping battery camera for its linked still ([D998](../decisions/adr-0998-a-notification-that-needs-a-sleeping-battery-camera-wakes-it-once-by-the-rules-leave-and-waits-bounded.md)); absent = yes, `false` opts out |
-| `showTriggerZone` | outline the zone that FIRED the rule on a scene picture; refused on a rule whose trigger is not a zone |
-| `showSubjectPath` | draw the subject's path on the picture, every mode a crop included ([D903](../decisions/adr-0903-the-subject-path-is-one-geometry-in-dominevo-types.md)); refused on a rule whose subject is not a tracked object (a sound); dropped with `image: 'none'`; absent = off |
 | `gif` / `clip` | also attach a GIF / MP4 around the event |
 | `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654); the viewer editor still keeps its own 3 / 7 until its follow-up imports these. The schema declares NO Zod default, so a rule that never chose follows the hub's |
 | `profile` | stream profile the footage is cut from; absent = the cheapest |
 
 ### One picture, one stage, rendered from the clean frame (D897, 2026-10-21)
+
+**Since [D1249](../decisions/adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) (2026-12-24) nothing is drawn on a rule's picture.** A rule chooses `clean`, `crop` or
+`none`. The `scene-boxes` mode, the zone overlay and the path below are options of the outbox ROW
+(`NcRowImage`, `mediaShowTriggerZone`, `mediaShowSubjectPath`) that only the debug still sets
+(`dispatcher.ts#debugStillRow`), plus rows queued before the upgrade.
 
 `attach` × `frame` × `zoneCrop` are gone as authority. They picked a STORED kind
 (`best` ended in the boxed `firstFrame`), so one rule shipped a crop on one event
@@ -3355,7 +3359,7 @@ camera's extra still, a mosaic tile — goes through `notificationImage`
      frame's timestamp (`getSubjectTrail`, and `getTracksAt` for the others —
      `tracks-at-instant.ts`), never the track envelope;
    - `crop` — the subject's box at that instant, padded, cut out of the frame;
-   - `clean` — nothing drawn; `showTriggerZone` adds the firing zone to a scene.
+   - `clean` — nothing drawn.
 3. A mode that cannot be honoured ships `clean` and says so ONCE per record:
    `notification picture shipped without the mode the rule asked for`,
    `tags: { deviceId }`, `reason` = `no-subject-box` · `no-tracks-at-instant` ·
@@ -3365,13 +3369,9 @@ camera's extra still, a mosaic tile — goes through `notificationImage`
 **Which zone and which boxes (2026-10-22).** Rule "Animale su Aiuola o Uscio"
 on camera 101 drew BOTH its zones and TWO boxes on one dog (event 634451).
 
-- The overlay draws only the zone(s) THIS event triggered:
-  `NcOutboxPayload.matchedZoneIds`, frozen at enqueue by
-  `matchedTriggerZoneIds` (`notification-center/index.ts`) as the rule's zone
-  ids intersected with what the condition saw (membership plus the crossed
-  zone; on a combined alarm row, the source match's frozen zones; an occupancy
-  rule's own zone). `triggerZoneIds` keeps every rule zone, because the PLACE
-  filter needs them. A row that asked for the overlay and froze no
+- The overlay draws the zones in `NcOutboxPayload.matchedZoneIds`: every zone of
+  the camera on a debug still, the zones that fired on a row queued before D1249.
+  `triggerZoneIds` keeps every rule zone, because the PLACE filter needs them. A row that asked for the overlay and froze no
   `matchedZoneIds` (written before the field) draws NO zone, never all of
   them, and says so once: `trigger zone not drawn — the row never froze which
   zone fired`, `tags: { deviceId }`.
@@ -3401,8 +3401,8 @@ rendered picture, `notification picture captions laid out`, carries `placed` /
 `dropped` and `tags: { deviceId }`. A `crop` draws no boxes, so it carries no
 captions.
 
-**The subject's path (D903, 2026-10-22).** `showSubjectPath` freezes
-`mediaShowSubjectPath` on the row; the stage then reads the subject's trail once
+**The subject's path (D903, 2026-10-22).** The debug still sets
+`mediaShowSubjectPath` on its row; the stage then reads the subject's trail once
 (the same `getSubjectTrail` that gives the box), keeps the points up to the
 source frame's instant, and draws a polyline in the subject colour
 (`NC_IMAGE_SUBJECT_COLOR`, the subject box's stroke width) under the boxes. On a
@@ -3422,14 +3422,16 @@ minutes: N targets and every retry ship the same bytes from one render. A SENSOR
 rule uses the same selector and the same stage; its source is the linked
 camera's photograph and `scene-boxes` draws whatever tracks that camera saw at
 that instant. The combined ALARM row freezes the SOURCE rule's zones, so its
-PLACE filter and zone overlay survive the alarm.
+PLACE filter survives the alarm.
 
-Stored rules map on load and on save (`normalizeNcMediaPolicy`): best /
-best-matching / default → `crop`; `full`, `keyFrame` → `clean`; `boxed` →
-`scene-boxes`; `zoneCrop` → `clean` + `showTriggerZone` on a zone rule; a sensor
-rule from before D897 → `clean`. An outbox row from before D897 is read through
-the same mapping. The legacy fields remain accepted as deprecated input until the
-viewer editor writes `image`.
+Stored rules are converted once, at boot, by the rule store (`convertStoredMedia`,
+`rule-media-conversion.ts`): `scene-boxes` becomes `clean`, the two drawing flags and the pre-D897
+triple are removed, a crop and an absent choice are left alone. The write is a merge patch of `media`,
+so nothing else on the rule changes, and one info line says how many rules it touched
+(`stored rules converted to the clean picture choices`). A row whose write failed is read right
+meanwhile and is tried again at the next boot. An older app that still sends `scene-boxes` or a flag
+saves without an error: the schema maps it to `clean` and drops the flag. An outbox row from
+before D897 is read through `payloadImageMode`.
 
 ### The still is about the MOMENT first, then the PLACE, then the KIND ([D225](../decisions/adr-0225-an-immediate-notifications-still-is-about-the-trigger-instant.md), [D223](../decisions/adr-0223-a-notification-still-is-about-the-zone-that-fired-the-rule.md), 2026-08-21)
 
@@ -4134,12 +4136,12 @@ row's own box is drawn only when that frame lies within
 `NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after the
 delivery. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
 at the row's own instant, the moment the delivery was confirmed and the parcel at
-rest, and the row's box is drawn on that; it asks only for a `scene-boxes` or
-`crop` rule, once per delivery whatever the targets. The delivery has ONE deadline,
+rest, and the row's box is drawn on that; it asks only for a
+`crop` rule or a debug still, once per delivery whatever the targets. The delivery has ONE deadline,
 `NC_STILL_WAIT_MS`, shared by the cut and the still poll and measured on elapsed
 time: a miss is not remembered, so each poll asks again until the deadline is
 spent, a cut in flight is shared, and after the deadline no new cut starts. A
-rule that attaches nothing (`attach: none`) asks no ring frame and holds no ring.
+rule that attaches nothing (`image: none`) asks no ring frame and holds no ring.
 Such a rule holds the ring for `NC_PARCEL_RING_ASK_SEC`
 (11 s: the dispatch margin plus the cut's half window) even with no gif, since
 the row is dated at the confirm and the dwell is already behind it. A ring that

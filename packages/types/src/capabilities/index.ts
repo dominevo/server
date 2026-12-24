@@ -1632,8 +1632,6 @@ export {
   NcHistorySubjectSchema,
   type NcLinkedCameraMode,
   NcLinkedCameraModeSchema,
-  type NcMediaFrame,
-  NcMediaFrameSchema,
   type NcMediaImage,
   NcMediaImageSchema,
   type NcMediaPolicy,

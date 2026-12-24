@@ -52,7 +52,7 @@ describe('NotificationCenter system-event outbox', () => {
           systemEvent: { kinds: ['device-offline'], deviceTypes: ['camera'], deviceIds: [104] },
         },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'best' },
+        media: {},
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })
@@ -151,7 +151,7 @@ describe('NotificationCenter system-event outbox', () => {
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['addon-update-available'] } },
         targets: [{ targetId: 'target-1' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule' },
       }),
     })
@@ -273,7 +273,7 @@ describe('NotificationCenter system-event outbox', () => {
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['export-completed'] } },
         targets: [{ targetId: 'phone' }],
-        media: { attach: 'none' },
+        media: { image: 'none' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })

@@ -1412,9 +1412,10 @@ export const NcTargetOverrideSchema = z.object({
   /** `false` = no buttons for this target; `true` is the same as absent. */
   actions: z.boolean().optional(),
   /**
-   * The correction tools of a detection notification (planning#1499). `true` = this target gets ONE
-   * still: the scene with every box and the zones, ahead of gif, clip and the rule's own picture
-   * choice; an app target also gets a review set to answer box by box. `false` is the same as absent.
+   * The correction tools of a detection notification (planning#1499). `true` = this target also gets
+   * the debug still, the scene with every box, the camera's zones and the subject's path: second,
+   * after the rule's own picture, where the notifier takes several, else in its place. An app target
+   * gets a review set it draws and answers box by box instead. `false` is the same as absent.
    * A group's flag sits on the group's own target id.
    */
   debugTools: z.boolean().optional(),
@@ -1426,56 +1427,37 @@ export const NcTargetOverridesSchema = z.record(z.string(), NcTargetOverrideSche
 export type NcTargetOverrides = z.infer<typeof NcTargetOverridesSchema>
 
 /**
- * WHAT THE NOTIFICATION'S PICTURE IS (D897) — the ONE media choice of a rule.
+ * WHAT THE NOTIFICATION'S PICTURE IS (D897, D1249) — the ONE picture choice of a rule.
  *
- * Every mode starts from the same CLEAN source frame of the trigger moment
- * (keyFrame → sceneFrame → lastSceneFrame, narrowed to the trigger instant and
- * to the zone that fired the rule) and renders it once at send time:
- *  - `scene-boxes` — the whole scene, the subject outlined thick in the accent
- *    colour and every OTHER track visible at that instant outlined thin, each
- *    labelled with class and confidence ("dog 87%").
+ * Every mode is rendered once, at send time, from the same CLEAN source frame of
+ * the trigger moment (keyFrame → sceneFrame → lastSceneFrame, narrowed to the
+ * trigger instant and to the zone that fired the rule):
+ *  - `clean` — the whole scene. The DEFAULT of a rule that stores no choice.
  *  - `crop`  — the subject cut out of that frame around its box at that instant.
- *  - `clean` — the whole scene with nothing drawn on it.
  *  - `none`  — no picture.
  *
- * A mode that cannot be honoured (no box at that instant, a photograph with no
- * tracked subject) ships `clean` and names the reason in the log, per camera.
- * It replaces the `attach` × `frame` × `zoneCrop` triple, which let one rule
- * ship a crop on one event and a boxed scene on the next depending on which
- * stored kind had landed.
+ * Nothing is drawn on a rule's picture: boxes, zones and the subject's path live
+ * in the debug tools (`NcTargetOverride.debugTools`). A `crop` that cannot be
+ * honoured (no box at that instant, a photograph with no tracked subject) ships
+ * `clean` and names the reason in the log, per camera.
  */
-export const NcMediaImageSchema = z.enum(['scene-boxes', 'crop', 'clean', 'none'])
+export const NcMediaImageSchema = z.enum(['clean', 'crop', 'none'])
 export type NcMediaImage = z.infer<typeof NcMediaImageSchema>
 
+/** Retired picture values an app older than D1249 still sends, and what each is saved as. */
+const RETIRED_MEDIA_IMAGES: ReadonlyMap<string, NcMediaImage> = new Map([['scene-boxes', 'clean']])
+
 /**
- * @deprecated Read only by `normalizeNcMediaPolicy` (D897) — see {@link NcMediaImageSchema}.
- *
- * Media attachment policy (P1 still-image subset).
- *  - `best` — the best AVAILABLE subject image at dispatch time (D-3).
- *  - `best-matching` — the media that explains WHY the rule fired: a rule
- *    matched on identities attaches the subject's `faceCrop`, one matched on
- *    plates attaches the `plateCrop`; a rule with no identity/plate condition
- *    (or when the specific crop is missing) degrades to `best`, then
- *    `keyFrame`, then no attachment — never delaying the send. The matched
- *    condition summary is frozen on the outbox row at enqueue (like the rule
- *    name), so the choice never drifts from the record that fired it.
- *  - `keyFrame` — the clean scene frame (no subject box).
- *  - `none` — no attachment.
+ * The ONE boundary for a sender that predates D1249: its `scene-boxes` is saved
+ * as `clean` instead of failing the whole save. The drawing flags it may send
+ * beside it (`showTriggerZone`, `showSubjectPath`) are unknown keys, and the
+ * object schema drops them. The parameter names the CURRENT modes so a retired
+ * one never appears in a client's input type.
  */
-/**
- * @deprecated Read only by `normalizeNcMediaPolicy` (D897) — see {@link NcMediaImageSchema}.
- *
- * WHAT THE PICTURE SHOWS — chosen explicitly, because the implicit ladders
- * conflate it with the selection strategy and betray the request: asking for
- * the clean scene frame on an object-event owner used to start at
- * `fullFrameBoxed`, i.e. the annotated frame (2026-07-30).
- *  - `cropped` — the subject, tight. What "who is at the door" wants.
- *  - `full`    — the clean scene, no annotation. What "what is going on" wants.
- *  - `boxed`   — the scene WITH the detection boxes drawn, for verifying what
- *                the pipeline actually saw.
- */
-export const NcMediaFrameSchema = z.enum(['cropped', 'full', 'boxed'])
-export type NcMediaFrame = z.infer<typeof NcMediaFrameSchema>
+const NcMediaImageInputSchema = z.preprocess(
+  (value: NcMediaImage) => RETIRED_MEDIA_IMAGES.get(value) ?? value,
+  NcMediaImageSchema,
+)
 
 /**
  * How a SENSOR notification shows the cameras that link the sensor.
@@ -1530,33 +1512,10 @@ export type NcLiveTransport = z.infer<typeof NcLiveTransportSchema>
 
 export const NcMediaPolicySchema = z.object({
   /**
-   * The picture — see {@link NcMediaImageSchema}. Absent on a rule nobody has
-   * saved since D897: `normalizeNcMediaPolicy` derives it from the legacy
-   * triple below, at load and at every write, and the store keeps only this.
+   * The picture — see {@link NcMediaImageSchema}. Absent = `clean`, whatever the
+   * rule's kind (`resolveNcMediaImage`): resolved at use, never written back.
    */
-  image: NcMediaImageSchema.optional(),
-  /**
-   * Draw the zone that FIRED the rule on the picture (`scene-boxes` / `clean`;
-   * a `crop` never shows it). Valid only on a rule whose trigger is a zone —
-   * `conditions.zones` or an occupancy zone — and refused on save otherwise.
-   * Replaces `zoneCrop`.
-   */
-  showTriggerZone: z.boolean().optional(),
-  /**
-   * Draw the SUBJECT'S PATH on the picture — a line in the subject's colour
-   * through the track's positions up to the frame shown, the same path the
-   * debug views draw (`buildSubjectPath`, D903). Every picture mode a subject
-   * is drawn on: a `crop` maps the path into the crop and clips it. Valid only
-   * on a rule whose subject is a tracked object (refused on a sound rule);
-   * dropped on `image: 'none'`. Absent = off.
-   */
-  showSubjectPath: z.boolean().optional(),
-  /** @deprecated D897 — accepted from an editor that predates `image`, folded into it on save. */
-  attach: z.enum(['best', 'best-matching', 'keyFrame', 'none']).optional(),
-  /** @deprecated D897 — accepted from an editor that predates `image`, folded into it on save. */
-  frame: NcMediaFrameSchema.optional(),
-  /** @deprecated D897 — folded into `image: 'clean'` + `showTriggerZone` on save. */
-  zoneCrop: z.boolean().optional(),
+  image: NcMediaImageInputSchema.optional(),
   /**
    * Also attach a short GIF cut from the stream broker's clip ring around the
    * event — NOT from the recording, so the camera does not have to be
@@ -1846,8 +1805,7 @@ export const NcRuleInputSchema = z.object({
    * `{}` empties it.
    */
   targetOverrides: NcTargetOverridesSchema.optional(),
-  /** Absent = the kind's default picture (`resolveNcMediaImage`): the subject crop for a
-   *  detection, the clean scene for a sensor or a sound. Set explicitly on save (D897). */
+  /** An absent `image` is the clean scene, for every rule kind (`resolveNcMediaImage`). */
   media: NcMediaPolicySchema.default({}),
   throttle: NcThrottleSchema.default({ cooldownSec: 60, scope: 'rule-device' }),
   /** Rules this one replaces (planning#1481). Absent = none. */
@@ -2009,7 +1967,7 @@ export const NcRulePatchSchema = NcRuleInputSchema.partial().extend({
    *
    * A rule scoped to one camera and one zone silently became a rule that
    * matches EVERY event on EVERY camera, and lost its `media` policy
-   * (zoneCrop / gif / clip / frame) and its `priority` at the same time. Seen
+   * (image / gif / clip) and its `priority` at the same time. Seen
    * live on 2026-08-12: a rule scoped to device 102 fired on 104 and 101
    * within a minute of a two-field patch.
    *

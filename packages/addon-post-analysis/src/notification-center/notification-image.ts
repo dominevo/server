@@ -14,7 +14,11 @@
  *
  * The dispatcher resolves a CLEAN source frame of the trigger moment
  * (`cleanSourcePreference`: keyFrame → sceneFrame → lastSceneFrame, after the
- * MOMENT and PLACE filters), and this stage renders it by the rule's mode:
+ * MOMENT and PLACE filters), and this stage renders it by the row's mode. A
+ * rule asks for `clean` or `crop` and nothing is drawn on its picture (D1249);
+ * the boxes, the zones and the path are the DEBUG STILL, the picture a
+ * `debugTools` target that is not the app gets (`debugStillRow`), and the rows
+ * queued before D1249:
  *
  *  - `scene-boxes` — the whole scene; the subject outlined THICK in the accent
  *    colour, every OTHER track visible at that instant outlined THIN, each
@@ -26,8 +30,8 @@
  *  - `crop`  — the subject cut out of the clean frame around its box at that
  *    instant.
  *  - `clean` — the scene, nothing drawn.
- *  - `showTriggerZone` adds the zone that fired the rule to a scene mode.
- *  - `showSubjectPath` (D903) adds the subject's path — a line in the
+ *  - `mediaShowTriggerZone` adds the row's `matchedZoneIds` to a scene mode.
+ *  - `mediaShowSubjectPath` (D903) adds the subject's path — a line in the
  *    subject's colour through its trail centres up to the frame shown — to
  *    every mode; on a `crop` it is mapped into the crop and clipped. The
  *    geometry is `buildSubjectPath` / `projectSubjectPath` from
@@ -54,7 +58,6 @@ import {
   type IScopedLogger,
   isEventKindLabelKey,
   type MediaFileKind,
-  type NcMediaImage,
   paintHex,
   projectSubjectPath,
   type SubjectPathPoint,
@@ -62,7 +65,7 @@ import {
   subjectPathSvgPoints,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
-import type { NcOutboxEntry, NcOutboxPayload } from './outbox.js'
+import type { NcOutboxEntry, NcOutboxPayload, NcRowImage } from './outbox.js'
 import { isLinkedStillId } from './linked-stills.js'
 import { isStillShelfId } from './still-shelf.js'
 import { subjectPathAt } from './subject-path-at.js'
@@ -140,16 +143,16 @@ export interface NcLabelCounts {
 
 /** What the renderer is asked to produce. */
 export interface NcImageRenderRequest {
-  readonly mode: Exclude<NcMediaImage, 'none'>
+  readonly mode: Exclude<NcRowImage, 'none'>
   readonly bytes: Uint8Array<ArrayBuffer>
   /** Subject box at the source instant (`crop` cuts it; `scene-boxes` draws it). */
   readonly subject: NcLabelledNormBox | null
   /** Every other track visible at that instant (`scene-boxes` only). */
   readonly others: readonly NcLabelledNormBox[]
-  /** Zones to outline (a scene mode with `showTriggerZone`). */
+  /** Zones to outline (a scene mode with `mediaShowTriggerZone`). */
   readonly zones: readonly NcZonePolygon[]
   /**
-   * The subject's path, normalised in the SOURCE frame (`showSubjectPath`).
+   * The subject's path, normalised in the SOURCE frame (`mediaShowSubjectPath`).
    * Absent or fewer than two points = no path.
    */
   readonly path?: readonly SubjectPathPoint[]
@@ -161,7 +164,7 @@ export interface NcImageRenderRequest {
 export interface NcRenderedImage {
   readonly bytes: Uint8Array<ArrayBuffer>
   readonly name: string
-  readonly rendered: Exclude<NcMediaImage, 'none'>
+  readonly rendered: Exclude<NcRowImage, 'none'>
   readonly reason?: NcImageFallbackReason
   /** Present when boxes were drawn: the caption layout's outcome. */
   readonly labels?: NcLabelCounts
@@ -437,9 +440,9 @@ export function otherTracks(
 /**
  * What picture a ROW asks for. A row written since D897 carries `mediaImage`;
  * an older row (still in the outbox across the upgrade) is read through what
- * its legacy fields meant — the same mapping the rule migration applies.
+ * its legacy fields meant.
  */
-export function payloadImageMode(payload: NcOutboxPayload): NcMediaImage {
+export function payloadImageMode(payload: NcOutboxPayload): NcRowImage {
   if (payload.media === 'none') return 'none'
   if (payload.mediaImage !== undefined) return payload.mediaImage
   if (payload.mediaZoneIds !== undefined && payload.mediaZoneIds.length > 0) return 'clean'
@@ -451,11 +454,8 @@ export function payloadImageMode(payload: NcOutboxPayload): NcMediaImage {
 }
 
 /**
- * The zone ids a row's picture outlines: the zone(s) THIS event triggered,
- * when it asked — never every zone the rule lists (a dog in Uscio drew Aiuola
- * too). A row that asked but froze no `matchedZoneIds` (written before the
- * field) draws none: an outline of a zone the subject never entered is a
- * picture that lies about its own reason.
+ * The zone ids a row's picture outlines: `matchedZoneIds` when the row asked. A
+ * row that asked but froze none draws none, never every zone the rule lists.
  */
 export function payloadZoneOverlayIds(payload: NcOutboxPayload): readonly string[] {
   if (payload.mediaShowTriggerZone === true) return payload.matchedZoneIds ?? []
@@ -785,7 +785,7 @@ export class NcNotificationImageStage {
 
   private async compute(
     input: NcImageStageInput,
-    mode: Exclude<NcMediaImage, 'none'>,
+    mode: Exclude<NcRowImage, 'none'>,
     zoneIds: readonly string[],
     withPath: boolean,
   ): Promise<NcRenderedImage> {
@@ -947,7 +947,7 @@ export class NcNotificationImageStage {
 
   private asStored(
     input: NcImageStageInput,
-    mode: Exclude<NcMediaImage, 'none'>,
+    mode: Exclude<NcRowImage, 'none'>,
     reason?: NcImageFallbackReason,
   ): NcRenderedImage {
     if (reason !== undefined) this.reportFallback(input, mode, reason)
@@ -962,7 +962,7 @@ export class NcNotificationImageStage {
   /** ONE line per rendered record (the memo makes it so): what was asked, what ships, why. */
   private reportFallback(
     input: NcImageStageInput,
-    asked: Exclude<NcMediaImage, 'none'>,
+    asked: Exclude<NcRowImage, 'none'>,
     reason: NcImageFallbackReason,
   ): void {
     const camera =

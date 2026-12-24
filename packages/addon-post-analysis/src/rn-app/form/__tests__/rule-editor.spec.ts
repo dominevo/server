@@ -7,7 +7,6 @@ import {
   NC_SYSTEM_EVENT_FAMILY_FILTERS,
 } from '@dominevo/types/client'
 import {
-  NC_CONDITION_CATALOG,
   NC_AUTHORABLE_SYSTEM_EVENT_KINDS,
   NC_SYSTEM_EVENT_FAMILIES,
   NC_SYSTEM_EVENT_FAMILY,
@@ -18,7 +17,6 @@ import {
 import type { NcConditionDescriptor, NcConditions, NcRule, NcRuleInput } from '../nc-wire.js'
 import {
   NC_SNOOZE_MAX_MINUTES,
-  NcConditionDescriptorSchema,
   NcConditionsSchema,
   NcMediaPolicySchema,
   NcRuleSchema,
@@ -129,11 +127,6 @@ const CATALOG: readonly NcConditionDescriptor[] = [
     phase: 'track-end',
   },
 ]
-
-/** The hub's own `zones` descriptor — what lets a zone condition survive the save. */
-const ZONES_CATALOG: readonly NcConditionDescriptor[] = NC_CONDITION_CATALOG.filter(
-  (d) => d.id === 'zones',
-).map((d) => NcConditionDescriptorSchema.parse(d))
 
 function makeForm(overrides: Partial<NcRuleFormState> = {}): NcRuleFormState {
   return { ...emptyRuleForm(), ...overrides }
@@ -282,7 +275,7 @@ describe('inputToForm round-trip', () => {
       ],
     },
     targets: [{ targetId: 'tgt-a' }, { targetId: 'tgt-b', params: { sound: 'ping' } }],
-    media: { attach: 'best-matching' },
+    media: { image: 'crop' },
     throttle: { cooldownSec: 120, scope: 'rule' },
     priority: 4,
     template: { title: 'T', body: 'B' },
@@ -302,7 +295,6 @@ describe('inputToForm round-trip', () => {
     expect(back.name).toBe('Front door people')
     expect(back.delivery).toBe('immediate')
     expect(back.priority).toBe(4)
-    // A legacy `best-matching` reads as the subject crop (D897) and is saved as it.
     expect(back.media).toEqual({ image: 'crop' })
     expect(back.throttle).toEqual({ cooldownSec: 120, scope: 'rule' })
     expect(back.template).toEqual({ title: 'T', body: 'B' })
@@ -317,13 +309,13 @@ describe('inputToForm round-trip', () => {
   })
 
   it('round-trips the FULL media policy — the fields the editor used to wipe', () => {
-    // The regression this guards: `formToInput` emitted `{ attach }` only, so a
+    // The regression this guards: `formToInput` emitted the picture choice only, so a
     // rule authored with a gif/clip lost them on every save from the app.
     // Remove the media handling in `formToInput` and this fails.
     const rich: NcRule = {
       ...rule,
       media: {
-        image: 'scene-boxes',
+        image: 'crop',
         gif: true,
         clip: true,
         clipPreRollSec: 5,
@@ -339,23 +331,15 @@ describe('inputToForm round-trip', () => {
     expect(back.media).toEqual(rich.media)
   })
 
-  it('a LEGACY media triple is saved as the mode it meant — never written back (D897)', () => {
-    const legacy: NcRule = {
-      ...rule,
-      conditions: { ...rule.conditions, zones: { ids: ['z-porch'] } },
-      media: { attach: 'keyFrame', frame: 'full', zoneCrop: true, gif: true },
-    }
-    const back = formToInput(inputToForm(legacy), {
+  it('a rule that stores no picture choice opens as it is stored, and is saved as the default', () => {
+    const unset: NcRule = { ...rule, media: { gif: true } }
+    expect(inputToForm(unset).media).toEqual({ gif: true })
+    const back = formToInput(inputToForm(unset), {
       ownTargetIds: ['tgt-a', 'tgt-b'],
-      catalog: [...CATALOG, ...ZONES_CATALOG],
-      preserve: { throttle: legacy.throttle },
+      catalog: CATALOG,
+      preserve: { throttle: unset.throttle },
     })
-    expect(back.conditions.zones).toEqual({ ids: ['z-porch'] })
-    // `zoneCrop` on a zone rule = the clean scene with the trigger zone drawn.
-    expect(back.media).toEqual({ image: 'clean', showTriggerZone: true, gif: true })
-    expect(back.media).not.toHaveProperty('attach')
-    expect(back.media).not.toHaveProperty('frame')
-    expect(back.media).not.toHaveProperty('zoneCrop')
+    expect(back.media).toEqual({ image: 'clean', gif: true })
   })
 
   // ── System events: the vocabulary the hub changed under the app ──────────
@@ -382,7 +366,7 @@ describe('inputToForm round-trip', () => {
       name: 'Installation',
       delivery: 'system-event',
       conditions: { systemEvent },
-      media: { attach: 'none' },
+      media: { image: 'none' },
     }
   }
 
@@ -531,7 +515,7 @@ describe("media.linkedCameras is a SENSOR rule's knob (ADR 0632)", () => {
       delivery: 'device-event',
       conditions: {},
       targets: [{ targetId: 'tgt-a' }],
-      media: { attach: 'best', linkedCameras: 'each' },
+      media: { linkedCameras: 'each' },
       throttle: { cooldownSec: 60, scope: 'rule-device' },
       priority: 3,
       createdBy: 'admin',
@@ -539,8 +523,6 @@ describe("media.linkedCameras is a SENSOR rule's knob (ADR 0632)", () => {
       updatedAt: 2,
       disabledTargetIds: [],
     })
-    // A sensor rule written before D897 shipped one clean snapshot whatever it
-    // stored, so that is what it reads as (the hub's migration, mirrored).
     expect(formToInput(inputToForm(stored), opts).media).toEqual({
       image: 'clean',
       linkedCameras: 'each',
@@ -548,62 +530,56 @@ describe("media.linkedCameras is a SENSOR rule's knob (ADR 0632)", () => {
   })
 
   it('the mirror parses a rule that carries it (the hub would otherwise be stripped on read)', () => {
-    expect(
-      NcMediaPolicySchema.parse({ attach: 'best', linkedCameras: 'mosaic' }).linkedCameras,
-    ).toBe('mosaic')
+    expect(NcMediaPolicySchema.parse({ linkedCameras: 'mosaic' }).linkedCameras).toBe('mosaic')
   })
 })
 
 describe('media policy — absence IS the default', () => {
-  const detection = { kind: 'detection' as const, conditions: {} }
-  const zoned = { kind: 'detection' as const, conditions: { zones: { ids: ['z1'] } } }
+  const detection = 'detection'
 
   it('prunes every field that equals its absent-means-default, and always names the picture', () => {
-    // An untouched policy is the kind's own default mode, written explicitly.
-    expect(pruneMediaPolicy({}, detection)).toEqual({ image: 'crop' })
+    // An untouched policy is the default picture, written explicitly.
+    expect(pruneMediaPolicy({}, detection)).toEqual({ image: 'clean' })
     // A toggle turned back off writes nothing, not `false`.
-    expect(
-      pruneMediaPolicy(
-        { image: 'crop', gif: false, clip: false, showTriggerZone: false },
-        detection,
-      ),
-    ).toEqual({
+    expect(pruneMediaPolicy({ image: 'crop', gif: false, clip: false }, detection)).toEqual({
       image: 'crop',
     })
     // 3 / 7 are the roll defaults; 2x the speed default.
     expect(
       pruneMediaPolicy({ gif: true, clipPreRollSec: 3, clipPostRollSec: 7 }, detection),
     ).toEqual({
-      image: 'crop',
+      image: 'clean',
       gif: true,
     })
     expect(pruneMediaPolicy({ clip: true, clipSpeed: 2 }, detection)).toEqual({
-      image: 'crop',
+      image: 'clean',
       clip: true,
     })
   })
 
   it('keeps a value the operator actually moved off its default', () => {
-    expect(pruneMediaPolicy({ image: 'scene-boxes' }, detection)).toEqual({ image: 'scene-boxes' })
-    expect(pruneMediaPolicy({ image: 'clean', showTriggerZone: true }, zoned)).toEqual({
-      image: 'clean',
-      showTriggerZone: true,
-    })
+    expect(pruneMediaPolicy({ image: 'crop' }, detection)).toEqual({ image: 'crop' })
     expect(
       pruneMediaPolicy(
         { clip: true, clipPreRollSec: 0, clipPostRollSec: 30, profile: 'mid' },
         detection,
       ),
-    ).toEqual({ image: 'crop', clip: true, clipPreRollSec: 0, clipPostRollSec: 30, profile: 'mid' })
+    ).toEqual({
+      image: 'clean',
+      clip: true,
+      clipPreRollSec: 0,
+      clipPostRollSec: 30,
+      profile: 'mid',
+    })
     // Absent clipSpeed means 2x. A rate the operator (or admin-ui) set must
     // survive a phone save — dropping it was wiping the authored speed.
     expect(pruneMediaPolicy({ clip: true, clipSpeed: 4 }, detection)).toEqual({
-      image: 'crop',
+      image: 'clean',
       clip: true,
       clipSpeed: 4,
     })
     expect(pruneMediaPolicy({ gif: true, clipSpeed: 1 }, detection)).toEqual({
-      image: 'crop',
+      image: 'clean',
       gif: true,
       clipSpeed: 1,
     })
@@ -613,93 +589,38 @@ describe('media policy — absence IS the default', () => {
     expect(
       pruneMediaPolicy({ clipPreRollSec: 10, clipPostRollSec: 20, profile: 'high' }, detection),
     ).toEqual({
-      image: 'crop',
-    })
-    expect(pruneMediaPolicy({ clipSpeed: 4 }, detection)).toEqual({ image: 'crop' })
-  })
-
-  it('writes showTriggerZone only where the hub can draw it — a zone trigger and a scene mode', () => {
-    // No zone fires this rule: the hub refuses the flag, so it is never sent.
-    expect(pruneMediaPolicy({ image: 'clean', showTriggerZone: true }, detection)).toEqual({
       image: 'clean',
     })
-    // A crop never shows the zone, and nothing has no zone to show.
-    expect(pruneMediaPolicy({ image: 'crop', showTriggerZone: true }, zoned)).toEqual({
-      image: 'crop',
-    })
-    expect(pruneMediaPolicy({ image: 'none', showTriggerZone: true }, zoned)).toEqual({
-      image: 'none',
-    })
-    // An occupancy rule's scoped zone IS its trigger.
-    const occupancy = {
-      kind: 'occupancy' as const,
-      conditions: {
-        occupancy: {
-          zoneId: 'z-drive',
-          op: 'became-occupied' as const,
-          count: 1,
-          sustainSeconds: 15,
-        },
-      },
-    }
-    expect(pruneMediaPolicy({ image: 'scene-boxes', showTriggerZone: true }, occupancy)).toEqual({
-      image: 'scene-boxes',
-      showTriggerZone: true,
-    })
-  })
-
-  it('writes showSubjectPath on every picture of a tracked subject, a crop included — never on a sound or with no picture', () => {
-    for (const image of ['scene-boxes', 'crop', 'clean'] as const) {
-      expect(pruneMediaPolicy({ image, showSubjectPath: true }, detection)).toEqual({
-        image,
-        showSubjectPath: true,
-      })
-    }
-    expect(pruneMediaPolicy({ image: 'crop', showSubjectPath: false }, detection)).toEqual({
-      image: 'crop',
-    })
-    expect(pruneMediaPolicy({ image: 'none', showSubjectPath: true }, detection)).toEqual({
-      image: 'none',
-    })
-    expect(
-      pruneMediaPolicy(
-        { image: 'clean', showSubjectPath: true },
-        { kind: 'sound', conditions: {} },
-      ),
-    ).toEqual({
-      image: 'clean',
-    })
+    expect(pruneMediaPolicy({ clipSpeed: 4 }, detection)).toEqual({ image: 'clean' })
   })
 
   it('a mode the kind cannot honour is saved as the nearest one it can — a sound is never a crop', () => {
-    expect(pruneMediaPolicy({ image: 'crop' }, { kind: 'sound', conditions: {} })).toEqual({
+    expect(pruneMediaPolicy({ image: 'crop' }, 'sound')).toEqual({
       image: 'clean',
     })
-    expect(pruneMediaPolicy({}, { kind: 'sound', conditions: {} })).toEqual({ image: 'clean' })
-    expect(pruneMediaPolicy({}, { kind: 'sensor', conditions: {} })).toEqual({ image: 'clean' })
+    expect(pruneMediaPolicy({}, 'sound')).toEqual({ image: 'clean' })
+    expect(pruneMediaPolicy({}, 'sensor')).toEqual({ image: 'clean' })
   })
 
   it('a kind with no picture writes `none` whatever the form held', () => {
-    expect(
-      pruneMediaPolicy({ image: 'scene-boxes', gif: true }, { kind: 'system', conditions: {} }),
-    ).toEqual({
+    expect(pruneMediaPolicy({ image: 'crop', gif: true }, 'system')).toEqual({
       image: 'none',
     })
   })
 
   it('narrows image and profile without a cast, rejecting anything else', () => {
-    expect(parseMediaImage('scene-boxes')).toBe('scene-boxes')
-    expect(parseMediaImage('boxed')).toBeUndefined()
+    expect(parseMediaImage('crop')).toBe('crop')
+    expect(parseMediaImage('scene-boxes')).toBeUndefined()
     expect(parseMediaProfile('low')).toBe('low')
     // `auto` is the UI stand-in for ABSENT — it must never reach the wire.
     expect(parseMediaProfile('auto')).toBeUndefined()
   })
 
-  it('a new detection rule saves the subject crop — never the legacy triple', () => {
+  it('a new detection rule saves the clean scene', () => {
     const input = formToInput(makeForm({ name: 'r', targetIds: ['tgt-a'] }), {
       ownTargetIds: ['tgt-a'],
     })
-    expect(input.media).toEqual({ image: 'crop' })
+    expect(input.media).toEqual({ image: 'clean' })
   })
 })
 
@@ -1120,7 +1041,7 @@ describe('groupingSec — "Immediate, grouped" (D692)', () => {
     delivery: 'immediate',
     conditions: { identities: [] },
     targets: [{ targetId: 'tgt-a' }],
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     groupingSec: 30,
@@ -1350,7 +1271,7 @@ describe('D3 — the form models EVERY rule field (parse → form → input is t
     targets: [{ targetId: 'tgt-a' }, { targetId: 'tgt-b', params: { sound: 'ping', ttl: 30 } }],
     targetUsers: ['u-anna', 'u-bob'],
     media: {
-      image: 'scene-boxes',
+      image: 'crop',
       gif: true,
       clip: true,
       clipPreRollSec: 5,

@@ -93,7 +93,6 @@ export {
   NcDeviceStateConditionSchema,
   NcHookActionIdsSchema,
   NcLinkedCameraModeSchema,
-  NcMediaFrameSchema,
   NcMediaImageSchema,
   NcMediaPolicySchema,
   NcOccupancyConditionSchema,

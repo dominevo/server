@@ -7,7 +7,7 @@
  * Disarm: freeze before the confirm gate -> the suppressed case writes a set; drop the flag test
  * -> the unflagged case writes one.
  */
-import type { MediaFile } from '@dominevo/types'
+import { type MediaFile, NcRuleSchema } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
@@ -16,7 +16,13 @@ import {
   makeRecordingLogger,
 } from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
-import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import {
+  NcDispatcher,
+  type NcDispatcherDeps,
+  type NcSendInput,
+  type NcTargetRef,
+} from '../dispatcher.js'
+import { mintButtons, type MintButtonsHost } from '../mint-buttons.js'
 import type { NcTrackAtInstant } from '../notification-image.js'
 import type { NcOutboxConfirmVerdict, NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 import type { ReviewSetRow } from '../review-set.js'
@@ -114,6 +120,8 @@ async function harness(
     targets?: readonly NcTargetRef[]
     /** Counts every button grant the dispatcher mints. */
     mints?: { count: number }
+    /** The real minting, in place of the counted fake. */
+    buildActions?: NcDispatcherDeps['buildActions']
   } = {},
 ): Promise<Harness> {
   const sends: NcSendInput[] = []
@@ -152,6 +160,7 @@ async function harness(
             ]
           },
         }),
+    ...(opts.buildActions === undefined ? {} : { buildActions: opts.buildActions }),
     indexArtifact: async (bytes) => {
       const artifactId = `art-${shelved.size}`
       shelved.set(artifactId, bytes)
@@ -168,7 +177,7 @@ async function harness(
             if (opts.trail === 'fails') throw new Error('trail store down')
             return [
               { timestamp: T0 - 2000, bbox: { x: 0, y: 0.2, w: 0.2, h: 0.4 } },
-              { timestamp: T0 - 1000, bbox: { x: 0.1, y: 0.2, w: 0.2, h: 0.4 } },
+              { timestamp: T0 - 500, bbox: { x: 0.1, y: 0.2, w: 0.2, h: 0.4 } },
               // After the frame: never part of what the picture shows.
               { timestamp: T0 + 1000, bbox: { x: 0.8, y: 0.2, w: 0.2, h: 0.4 } },
             ]
@@ -340,6 +349,36 @@ describe('one still for a notifier that is not the app (planning#1499)', () => {
     expect(h.sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['scene-boxes.jpg'])
   })
 
+  it.each([
+    'clean',
+    'crop',
+  ] as const)('a rule saved %s ships the drawn still in place of its own picture, and only with the flag on', async (mediaImage) => {
+    const h = await harness({ targets: [phone] })
+    await h.dispatcher.deliver(entry({ mediaImage }))
+    const names = (x: Harness) => x.sends[0]?.notification.attachments?.map((a) => a.name)
+    expect(names(h)).toEqual(['scene-boxes.jpg'])
+    expect(h.polygonAsks).toContainEqual(['z1'])
+
+    const off = await harness({ targets: [phone], trail: 'walk' })
+    await off.dispatcher.deliver(entry({ mediaImage, targetSettings: undefined }))
+    expect(names(off)).toEqual([`${mediaImage}.jpg`])
+    expect(off.polygonAsks).toEqual([])
+  })
+
+  it('a row queued before the upgrade still renders the picture it froze', async () => {
+    const h = await harness({ targets: [phone] })
+    await h.dispatcher.deliver(
+      entry({
+        mediaImage: 'scene-boxes',
+        mediaShowTriggerZone: true,
+        matchedZoneIds: ['z-old'],
+        targetSettings: undefined,
+      }),
+    )
+    expect(h.sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['scene-boxes.jpg'])
+    expect(h.polygonAsks).toEqual([['z-old']])
+  })
+
   it('a group keeps the rule media; a member that takes one picture gets the still in its place', async () => {
     const group: NcTargetRef = {
       id: 'tgt-1',
@@ -493,6 +532,49 @@ describe('the debug still beside the rule picture, for a notifier that takes sev
         { id: 'mute', url: 'https://hub.test/a/code-1' },
       ])
       expect(mints.count).toBe(1)
+    }
+  })
+
+  it("the rule's own actions and the snooze buttons reach an owned notifier that is not the app", async () => {
+    const rule = NcRuleSchema.parse({
+      id: 'rule-1',
+      name: 'Person at gate',
+      delivery: 'immediate',
+      conditions: { classes: ['person'] },
+      targets: [{ targetId: 'tgt-1' }],
+      snoozeOptions: [10],
+      actions: { buttons: [{ id: 'open', label: 'Open gate', actionId: 'act' }] },
+      createdBy: 'admin',
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    const host: MintButtonsHost = {
+      rules: { get: () => rule },
+      actionRunner: {},
+      actionCatalog: { knownIds: () => new Set(['act']) },
+      actionTokens: { put: () => undefined },
+      deps: { dispatcher: {}, mintActionUrl: async ({ id }) => `https://hub.test/a/${id}` },
+      logger: makeRecordingLogger([]),
+      now: () => T0,
+      alarmPanel: null,
+      addonEventKinds: { get: () => undefined },
+      actionStepsOf: () => undefined,
+      texts: { text: () => 'x' },
+      snoozeButtonLabel: (minutes) => `Silence ${minutes}m`,
+    }
+    for (const debugTools of [true, false]) {
+      for (const target of [phone, several]) {
+        const h = await harness({
+          targets: [{ ...target, ownerUserId: 'u-alice' }],
+          buildActions: (input) => mintButtons(host, input),
+        })
+        await h.dispatcher.deliver(
+          entry({ mediaImage: 'clean', targetSettings: debugTools ? { debugTools } : undefined }),
+        )
+        const actions = h.sends[0]?.notification.actions ?? []
+        expect(actions.map((a) => a.id)).toEqual(['open', 'snooze-10'])
+        for (const a of actions) expect(a.url).toMatch(/^https:\/\/hub\.test\/a\/.+/)
+      }
     }
   })
 })

@@ -27,7 +27,7 @@ function sampleEvent(overrides: Partial<NcRule> & Pick<NcRule, 'id' | 'name'>): 
     conditions: { classes: ['person'] },
     schedule: { windows: [{ days: [1], startMinute: 0, endMinute: 1439 }] },
     targets: [{ targetId: 't1' }],
-    media: { attach: 'keyFrame' },
+    media: { image: 'clean' },
     throttle: { cooldownSec: 0, scope: 'rule' },
     template: { title: 'Hi', body: 'Body' },
     priority: 4,

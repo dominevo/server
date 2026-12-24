@@ -452,14 +452,11 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.image.clean': 'Clean scene',
   'v2.nc.rules.editor.image.crop': 'Subject crop',
   'v2.nc.rules.editor.image.none': 'No image',
-  'v2.nc.rules.editor.image.scene-boxes': 'Scene with boxes',
   'v2.nc.rules.editor.imageHint.clean':
     'The whole scene at the moment of the event, with nothing drawn on it.',
   'v2.nc.rules.editor.imageHint.crop':
     'The subject cut out of the frame at the moment of the event.',
   'v2.nc.rules.editor.imageHint.none': 'Send the notification with no image.',
-  'v2.nc.rules.editor.imageHint.scene-boxes':
-    'The whole scene at the moment of the event: the subject outlined, every other tracked object outlined thin, each with its class and confidence.',
   'v2.nc.rules.editor.imageLabel': 'Image',
   'v2.nc.rules.editor.kindBlurb.alarm':
     'The alarm panel: refused, arming, armed, entry delay, triggered, re-armed, sensor bypass, disarmed.',
@@ -617,12 +614,6 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'No sensor selected: the rule will apply to ALL sensors.',
   'v2.nc.rules.editor.sensorsUnavailable':
     'The hub did not return its sensors — selected ones are listed by id so they can still be removed.',
-  'v2.nc.rules.editor.showSubjectPathHint':
-    'Draws the line the subject walked, up to the moment of the picture. On a crop, only the part inside it.',
-  'v2.nc.rules.editor.showSubjectPathLabel': "Show the subject's path",
-  'v2.nc.rules.editor.showTriggerZoneHint':
-    'Outlines the zone on the scene. Not drawn on a subject crop.',
-  'v2.nc.rules.editor.showTriggerZoneLabel': 'Draw the zone that triggered the rule',
   'v2.nc.rules.editor.snoozeAllowGlobalHint':
     'A snooze is personal by default. On: anyone who receives this rule can snooze it for everyone, not only for themselves.',
   'v2.nc.rules.editor.snoozeAllowGlobalLabel': 'Anyone may snooze for everyone',

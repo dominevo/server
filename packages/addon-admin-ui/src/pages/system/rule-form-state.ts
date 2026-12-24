@@ -104,10 +104,6 @@ export interface NcRuleFormState {
   readonly priority: number
   /** The notification's picture (D897) — one mode, rendered from the clean frame. */
   readonly mediaImage: NcMediaImage
-  /** Draw the zone that fired the rule on a scene picture (zone rules only). */
-  readonly mediaShowTriggerZone: boolean
-  /** Draw the subject's path on the picture (D903) — a kind with a tracked subject. */
-  readonly mediaShowSubjectPath: boolean
   /** Also attach a GIF cut from the broker's clip ring around the event. */
   readonly mediaGif: boolean
   /** Also attach an MP4 clip of the same cut. */
@@ -415,11 +411,8 @@ export function emptyRuleForm(
     targetParams: {},
     targetOverrides: {},
     priority: 3,
-    // The kind's own default picture: a subject crop for a detection, the
-    // clean scene for a sensor or a sound (`resolveNcMediaImage`).
+    // The default picture of every kind: the clean scene.
     mediaImage: resolveNcMediaImage({}, ruleKindOf({ delivery, conditions })),
-    mediaShowTriggerZone: false,
-    mediaShowSubjectPath: false,
     mediaGif: false,
     mediaClip: false,
     mediaAudio: false,
@@ -472,11 +465,8 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     targetParams,
     targetOverrides: rule.targetOverrides ?? {},
     priority: rule.priority,
-    // A rule the hub has not re-saved since D897 still reads right: the same
-    // mapping the hub's migration applies.
+    // A rule that stores no choice reads as the hub ships it: the clean scene.
     mediaImage: resolveNcMediaImage(rule.media, ruleKindOf(rule)),
-    mediaShowTriggerZone: rule.media.showTriggerZone === true,
-    mediaShowSubjectPath: rule.media.showSubjectPath === true,
     mediaGif: rule.media.gif === true,
     mediaClip: rule.media.clip === true,
     mediaAudio: rule.media.audio === true,
