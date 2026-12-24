@@ -22,12 +22,23 @@ export const NOTIFICATION_ASK_SINCE = 2
 
 const ASK_ID_PATTERN = /^[A-Za-z0-9._:|-]+$/
 
+/**
+ * A word the person reads: at least one character once trimmed. A blank word is refused when the
+ * notification is raised, never drawn as an empty row or an empty button.
+ */
+const askWord = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim().length > 0, { message: 'blank' })
+
 export const NotificationAskStepIdSchema = z.string().min(1).max(64).regex(ASK_ID_PATTERN)
 export const NotificationAskChoiceIdSchema = z.string().min(1).max(16).regex(ASK_ID_PATTERN)
 
 export const NotificationAskChoiceSchema = z.strictObject({
   id: NotificationAskChoiceIdSchema,
-  text: z.string().min(1).max(60),
+  text: askWord(60),
 })
 export type NotificationAskChoice = z.infer<typeof NotificationAskChoiceSchema>
 
@@ -35,11 +46,11 @@ export const NotificationAskStepSchema = z.strictObject({
   /** Unique in the block. */
   id: NotificationAskStepIdSchema,
   /** The question, e.g. what the subject means. */
-  prompt: z.string().min(1).max(80),
+  prompt: askWord(80),
   /** What is asked about: a word, or a sentence with a gap. */
-  subject: z.string().min(1).max(200),
+  subject: askWord(200),
   /** Where the person is in the run, written by the addon. */
-  progress: z.string().min(1).max(24).optional(),
+  progress: askWord(24).optional(),
   choices: z
     .array(NotificationAskChoiceSchema)
     .min(NOTIFICATION_ASK_MIN_CHOICES)
@@ -47,7 +58,7 @@ export const NotificationAskStepSchema = z.strictObject({
   /** The id of the right choice. Absent: a choice with no right or wrong. */
   correct: NotificationAskChoiceIdSchema.optional(),
   /** Shown after the answer. */
-  reveal: z.string().min(1).max(200).optional(),
+  reveal: askWord(200).optional(),
 })
 export type NotificationAskStep = z.infer<typeof NotificationAskStepSchema>
 
@@ -55,8 +66,8 @@ export const NotificationAskSchema = z.strictObject({
   kind: z.literal('pick-one'),
   steps: z.array(NotificationAskStepSchema).min(1).max(NOTIFICATION_ASK_MAX_STEPS),
   labels: z.strictObject({
-    next: z.string().min(1).max(24),
-    finish: z.string().min(1).max(24),
+    next: askWord(24),
+    finish: askWord(24),
   }),
   end: z.strictObject({
     /**
@@ -64,11 +75,11 @@ export const NotificationAskSchema = z.strictObject({
      * that carry `correct` (so a single entry when none does).
      */
     titles: z
-      .array(z.string().min(1).max(80))
+      .array(askWord(80))
       .min(1)
       .max(NOTIFICATION_ASK_MAX_STEPS + 1),
     /** The label of the button that opens the notification's own target. It adds no authority. */
-    open: z.string().min(1).max(40).optional(),
+    open: askWord(40).optional(),
   }),
 })
 export type NotificationAsk = z.infer<typeof NotificationAskSchema>

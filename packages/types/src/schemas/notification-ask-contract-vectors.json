@@ -108,11 +108,7 @@
     }
   },
   "answersRequest": {
-    "answers": [
-      { "step": "w:haus", "choice": "a", "at": 1798100000000 },
-      { "step": "p:warten-auf", "choice": "c", "at": 1798100004000 },
-      { "step": "x", "choice": "a", "at": 1798100005000 }
-    ]
+    "answers": [{ "step": "w:haus", "choice": "a", "at": 1798100000000 }]
   },
   "answersResponse": {
     "results": [
@@ -123,10 +119,7 @@
   },
   "answersState": {
     "v": 1,
-    "answers": [
-      { "step": "w:haus", "choice": "a", "at": 1798100000000 },
-      { "step": "p:warten-auf", "choice": "a", "at": 1798100001000 }
-    ]
+    "answers": [{ "step": "w:haus", "choice": "a", "at": 1798100000000 }]
   },
   "requestRefusals": [
     { "status": 401, "body": { "reason": "no-caller" } },

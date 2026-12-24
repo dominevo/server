@@ -131,6 +131,55 @@ describe('the answer block of a notification content (planning#1504)', () => {
     expect(refusalOf('pick-one')).toBe('bad-ask ask')
   })
 
+  it('refuses a word that is empty once trimmed, by its path', () => {
+    const blank = '  \t '
+    expect(refusalOf(ask([step('s1', { prompt: blank })]))).toBe('bad-ask ask.steps.0.prompt')
+    expect(refusalOf(ask([step('s1', { subject: blank })]))).toBe('bad-ask ask.steps.0.subject')
+    expect(refusalOf(ask([step('s1', { progress: blank })]))).toBe('bad-ask ask.steps.0.progress')
+    expect(refusalOf(ask([step('s1', { reveal: blank })]))).toBe('bad-ask ask.steps.0.reveal')
+    expect(
+      refusalOf(
+        ask([
+          step('s1', {
+            choices: [
+              { id: 'a', text: 'la strada' },
+              { id: 'b', text: blank },
+            ],
+          }),
+        ]),
+      ),
+    ).toBe('bad-ask ask.steps.0.choices.1.text')
+    expect(refusalOf(ask([step('s1')], { labels: { next: blank, finish: 'End' } }))).toBe(
+      'bad-ask ask.labels.next',
+    )
+    expect(refusalOf(ask([step('s1')], { labels: { next: 'Next', finish: blank } }))).toBe(
+      'bad-ask ask.labels.finish',
+    )
+    expect(refusalOf(ask([step('s1')], { end: { titles: ['0 right', blank] } }))).toBe(
+      'bad-ask ask.end.titles.1',
+    )
+    expect(
+      refusalOf(ask([step('s1')], { end: { titles: ['0 right', '1 right'], open: blank } })),
+    ).toBe('bad-ask ask.end.open')
+    expect(refusalOf(ask([step(' ')]))).toBe('bad-ask ask.steps.0.id')
+    expect(
+      refusalOf(
+        ask([
+          step('s1', {
+            choices: [
+              { id: ' ', text: 'la strada' },
+              { id: 'b', text: 'la casa' },
+            ],
+          }),
+        ]),
+      ),
+    ).toBe('bad-ask ask.steps.0.choices.0.id')
+    // A word with a space around it is a word.
+    expect(
+      judgeNotificationContent({ tree, data, ask: ask([step('s1', { prompt: ' ok ' })]) }).ok,
+    ).toBe(true)
+  })
+
   it('the answers examples are the wire shapes', () => {
     expect(NotificationAnswersRequestSchema.safeParse(vectors.answersRequest).success).toBe(true)
     expect(NotificationAnswersResponseSchema.safeParse(vectors.answersResponse).success).toBe(true)
