@@ -10,7 +10,11 @@
  * the component layer only executes the action (timer + callbacks).
  */
 import { describe, it, expect } from 'vitest'
-import { nextReconnectAction, RECONNECT_POLICY } from '../reconnect-schedule'
+import {
+  hubAwayReconnectAction,
+  nextReconnectAction,
+  RECONNECT_POLICY,
+} from '../reconnect-schedule'
 
 describe('nextReconnectAction', () => {
   it('first attempt: base delay (jitter pinned at 1.0)', () => {
@@ -48,5 +52,14 @@ describe('nextReconnectAction', () => {
       kind: 'exhausted',
       attempts: RECONNECT_POLICY.maxAttempts + 5,
     })
+  })
+})
+
+describe('hubAwayReconnectAction', () => {
+  it('waits the longest delay with the same ±20% jitter, and always retries', () => {
+    const { maxDelayMs } = RECONNECT_POLICY
+    expect(hubAwayReconnectAction(() => 0.5)).toEqual({ kind: 'retry', delayMs: maxDelayMs })
+    expect(hubAwayReconnectAction(() => 0)).toEqual({ kind: 'retry', delayMs: maxDelayMs * 0.8 })
+    expect(hubAwayReconnectAction(() => 1)).toEqual({ kind: 'retry', delayMs: maxDelayMs * 1.2 })
   })
 })
