@@ -30,14 +30,20 @@
  * Usage: npx tsx scripts/check-records-index-served.ts
  */
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { DefinedRecordKind } from '../packages/types/src/records/record-kind.js'
 import { probeKind } from '../packages/system/src/builtins/sqlite-storage/records/records-probe.js'
 import { collectSourceFiles } from './lib/parse-storage.js'
 import { scanKindSpecs } from './lib/parse-records.js'
 
 const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
+
+/**
+ * Loaded with `require`, not `import()`: `@dominevo/types` runs from source as CommonJS here, and
+ * Node cannot name the exports behind its `export *` chain to a package that is `"type": "module"`.
+ */
+const load = createRequire(import.meta.url)
 
 function isDefinedKind(value: unknown): value is DefinedRecordKind {
   return (
@@ -78,10 +84,7 @@ async function main(): Promise<void> {
   const problems: string[] = []
   let kinds = 0
   for (const rel of files) {
-    const loaded = (await import(pathToFileURL(path.join(ROOT, rel)).href)) as Record<
-      string,
-      unknown
-    >
+    const loaded: Record<string, unknown> = load(path.join(ROOT, rel))
     for (const kind of kindsOfModule(loaded)) {
       kinds += 1
       for (const p of await probeKind(kind)) {
