@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as client from '../client.js'
 import {
-  CORE_WIDGET_ACCESS,
   DASHBOARD_BOUNDS,
   DASHBOARD_COLUMNS,
   DashboardContentSchema,
@@ -75,6 +74,12 @@ describe('DashboardContentSchema', () => {
       widgets: 300,
       devicesPerWidget: 32,
       bytes: 256 * 1024,
+      titleLength: 120,
+      iconLength: 64,
+      locationIdLength: 128,
+      widgetIdLength: 128,
+      itemRows: 200,
+      gridRows: 10_000,
     })
   })
 
@@ -231,59 +236,136 @@ describe('DashboardContentSchema', () => {
     expect(refusals(value).join('\n')).toContain('"widgaaaa"')
   })
 
-  it('refuses a core widget it does not know, and a device id that is not whole', () => {
-    const of = (over: Partial<DashboardWidget>): string =>
-      refusals(content(page('pageaaaa', [section('sectaaaa', [widget('widgaaaa', over)])]))).join(
-        '\n',
-      )
-    expect(of({ widgetId: 'toString' })).toMatch(/"widgaaaa".*"toString"/)
-    expect(of({ source: 'addon', widgetId: 'some-addon/panel' })).toBe('')
-    expect(of({ devices: [1.5] })).toContain('"widgaaaa"')
+  it('keeps a key it does not know at every level', () => {
+    const later = { later: { kept: [1, null] } }
+    const value = {
+      ...later,
+      title: 'My home',
+      pages: [
+        {
+          ...later,
+          id: 'pageaaaa',
+          title: 'Home',
+          sections: [
+            {
+              ...later,
+              id: 'sectaaaa',
+              title: '',
+              widgets: [{ ...later, ...widget('widgaaaa', { config: later }) }],
+            },
+          ],
+          layouts: {
+            ...later,
+            phone: {
+              ...later,
+              sections: [
+                {
+                  ...later,
+                  id: 'sectaaaa',
+                  x: 0,
+                  y: 0,
+                  w: 4,
+                  widgets: [{ ...later, id: 'widgaaaa', x: 0, y: 0, w: 2, h: 1 }],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    }
+    expect(DashboardContentSchema.parse(value)).toEqual(value)
   })
-})
 
-describe('devicesOfDashboard', () => {
-  const using = (...widgets: DashboardWidget[]): DashboardContent =>
-    content(page('pageaaaa', [section('sectaaaa', widgets)]))
-
-  it('gives a device in a camera and in a tile the higher level and the camera mark', () => {
-    const camera = widget('widgaaaa', { widgetId: 'camera' })
-    const tile = widget('widgbbbb')
-    const expected = new Map([[7, { level: 'command', camera: true, chart: false }]])
-    expect(devicesOfDashboard(using(camera, tile))).toEqual(expected)
-    expect(devicesOfDashboard(using(tile, camera))).toEqual(expected)
+  it('refuses an unknown key JSON cannot carry, naming its page', () => {
+    const value = content({ ...page('pageaaaa', []), later: 1n })
+    expect(refusals(value)).toEqual([expect.stringContaining('"pageaaaa"')])
   })
 
-  it('joins the uses of a device over pages', () => {
-    const value = content(
-      page('pageaaaa', [section('sectaaaa', [widget('widgaaaa', { widgetId: 'camera' })])]),
-      page('pagebbbb', [section('sectbbbb', [widget('widgbbbb', { widgetId: 'sensor-chart' })])]),
+  const ofWidget = (over: Partial<DashboardWidget>): string =>
+    refusals(content(page('pageaaaa', [section('sectaaaa', [widget('widgaaaa', over)])]))).join(
+      '\n',
     )
-    expect(devicesOfDashboard(value).get(7)).toEqual({ level: 'view', camera: true, chart: true })
+
+  it('accepts a core widget it does not know, when its id is one', () => {
+    expect(ofWidget({ widgetId: 'weather-map' })).toBe('')
+    expect(ofWidget({ widgetId: `a${'b'.repeat(63)}` })).toBe('')
+    for (const widgetId of ['', 'toString', '1st', 'a/b', `a${'b'.repeat(64)}`]) {
+      expect(ofWidget({ widgetId })).toContain('"widgaaaa"')
+    }
   })
 
-  it.each(['addon', 'system'] as const)('gives view only to a widget from %s', (source) => {
-    const value = using(
-      widget('widgaaaa', { source, widgetId: 'device-tile' }),
-      widget('widgbbbb', { source, widgetId: 'camera', devices: [8] }),
-    )
-    const view = { level: 'view', camera: false, chart: false }
-    expect(devicesOfDashboard(value)).toEqual(
-      new Map([
-        [7, view],
-        [8, view],
-      ]),
-    )
+  it('refuses an addon widget not named <addonId>/<stableId>', () => {
+    expect(ofWidget({ source: 'addon', widgetId: 'some-addon/panel' })).toBe('')
+    for (const widgetId of ['panel', '/panel', 'some-addon/', ' / ']) {
+      expect(ofWidget({ source: 'addon', widgetId })).toContain('"widgaaaa"')
+    }
   })
 
-  it('holds the access table of the contract', () => {
-    expect(CORE_WIDGET_ACCESS).toEqual({
-      'device-tile': 'command',
-      'scene-button': 'command',
-      'media-player': 'command',
-      camera: 'view',
-      'sensor-chart': 'view',
-    })
+  it('refuses a device id that is negative, not whole or repeated', () => {
+    expect(ofWidget({ devices: [0, 7] })).toBe('')
+    for (const devices of [[1.5], [-1], [7, 8, 7]]) {
+      expect(ofWidget({ devices })).toContain('"widgaaaa"')
+    }
+  })
+
+  it('bounds every text, naming whose it is', () => {
+    const texts = (over: Partial<DashboardSection>): string =>
+      refusals(content(page('pageaaaa', [{ ...section('sectaaaa', []), ...over }]))).join('\n')
+    expect(
+      texts({ title: 'x'.repeat(120), icon: 'x'.repeat(64), locationId: 'x'.repeat(128) }),
+    ).toBe('')
+    expect(texts({ title: 'x'.repeat(121) })).toMatch(/"sectaaaa".*title/)
+    expect(texts({ icon: 'x'.repeat(65) })).toMatch(/"sectaaaa".*icon/)
+    expect(texts({ locationId: 'x'.repeat(129) })).toMatch(/"sectaaaa".*locationId/)
+
+    const long = { title: 'x'.repeat(121), icon: 'x'.repeat(65) }
+    expect(refusals(content({ ...page('pageaaaa', []), ...long }))).toEqual([
+      expect.stringMatching(/"pageaaaa".*title/),
+      expect.stringMatching(/"pageaaaa".*icon/),
+    ])
+    expect(refusals({ ...minimal, ...long })).toHaveLength(2)
+
+    const addon = (length: number): string =>
+      ofWidget({ source: 'addon', widgetId: 'a/'.padEnd(length, 'x') })
+    expect(addon(128)).toBe('')
+    expect(addon(129)).toContain('"widgaaaa"')
+  })
+
+  it('bounds the rows of an item and of a section', () => {
+    const item = (y: number, h: number): string =>
+      refusals(withItem({ id: 'widgaaaa', x: 0, y, w: 1, h })).join('\n')
+    expect(item(9800, 200)).toBe('')
+    expect(item(0, 201)).toContain('"widgaaaa"')
+    expect(item(9801, 200)).toContain('"widgaaaa"')
+
+    const at = (y: number): string =>
+      refusals(
+        content({
+          ...page('pageaaaa', [section('sectaaaa', [])]),
+          layouts: { phone: { sections: [{ id: 'sectaaaa', x: 0, y, w: 4, widgets: [] }] } },
+        }),
+      ).join('\n')
+    expect(at(10_000)).toBe('')
+    expect(at(10_001)).toContain('"sectaaaa"')
+  })
+
+  it.each([
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['undefined', undefined],
+    ['a Date', new Date(0)],
+    ['a function', () => 1],
+  ])('refuses a config holding %s, at any depth', (_what, value) => {
+    expect(ofWidget({ config: { value } })).toContain('"widgaaaa"')
+    expect(ofWidget({ config: { list: [{ value }] } })).toContain('"widgaaaa"')
+  })
+
+  it('accepts a config of plain JSON, and refuses one that contains itself', () => {
+    const shared = { a: [1, 'x', true, null, {}] }
+    expect(ofWidget({ config: { one: shared, two: shared } })).toBe('')
+    const loop: Record<string, unknown> = {}
+    loop['self'] = loop
+    expect(ofWidget({ config: { loop } })).toContain('"widgaaaa"')
   })
 })
 
