@@ -33,18 +33,27 @@ const rename = (title: string): DraftAction => ({
   title,
 })
 
-function mount(port: DashboardsPort) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const newClient = (): QueryClient =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+/** One editor of the app `client` belongs to. */
+function openEditor(port: DashboardsPort, client: QueryClient, caller = 'alice') {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
       <DashboardsPortContext.Provider value={port}>{children}</DashboardsPortContext.Provider>
     </QueryClientProvider>
   )
   return renderHook(
-    () => ({ save: useSaveDraft('alice'), list: useDashboardList(), one: useDashboard('dash1') }),
+    () => ({
+      save: useSaveDraft(caller),
+      list: useDashboardList(caller),
+      one: useDashboard(caller, 'dash1'),
+    }),
     { wrapper },
-  ).result
+  )
 }
+
+const mount = (port: DashboardsPort) => openEditor(port, newClient()).result
 
 describe('useSaveDraft', () => {
   let port: DashboardsPort
@@ -149,20 +158,22 @@ function heldUpdate(update: DashboardsPort['update']) {
 }
 
 describe('a save whose answer is lost', () => {
-  const lossy = (port: DashboardsPort, losses: number): DashboardsPort => {
-    let left = losses
+  /** `lost` are the calls whose answer never arrives, the first being 1. */
+  const lossy = (port: DashboardsPort, lost: readonly number[]): DashboardsPort => {
+    let calls = 0
     return {
       ...port,
       update: async (sent) => {
+        calls += 1
+        const call = calls
         const answer = await port.update(sent)
-        left -= 1
-        if (left >= 0) throw new Error('connection reset')
+        if (lost.includes(call)) throw new Error('connection reset')
         return answer
       },
     }
   }
 
-  async function setup(losses = 1) {
+  async function setup(...lost: number[]) {
     const port = createFakePort({
       caller: 'alice',
       people: [
@@ -172,7 +183,7 @@ describe('a save whose answer is lost', () => {
     })
     const made = await port.create(HOME)
     if (made.status !== 'saved') throw new Error(made.code)
-    const hook = mount(lossy(port, losses))
+    const hook = mount(lossy(port, lost.length > 0 ? lost : [1]))
     const save = (draft: DashboardDraft): Promise<SaveDraftOutcome> =>
       act(() => hook.current.save.save(draft))
     return { port, save, mine: draftReducer(draftOf(made.dashboard), rename('Mine')) }
@@ -184,17 +195,35 @@ describe('a save whose answer is lost', () => {
     expect(await save(mine)).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
   })
 
-  it('keeps what was typed since as a draft on it', async () => {
-    const { save, mine } = await setup(2)
-    await save(mine)
+  it.each([
+    ['one answer lost', [1]],
+    ['the answer of the retry lost too', [1, 2]],
+  ])('what was typed since is saved over it: %s', async (_name, lost) => {
+    const { port, save, mine } = await setup(...lost)
     const later = draftReducer(mine, rename('Later'))
-    await save(later)
+    await save(mine)
+    if (lost.length > 1) await save(later)
     const outcome = await save(later)
     if (outcome.status !== 'saved') throw new Error(outcome.status)
-    expect(outcome.dashboard).toMatchObject({ revision: 2, content: { title: 'Mine' } })
-    const rebased = draftReducer(later, { type: 'saved', dashboard: outcome.dashboard })
-    expect([rebased.revision, rebased.content.title, isDirty(rebased)]).toEqual([2, 'Later', true])
-    expect(await save(rebased)).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
+    expect(outcome.dashboard).toMatchObject({ revision: 3, content: { title: 'Later' } })
+    expect(isDirty(draftReducer(later, { type: 'saved', dashboard: outcome.dashboard }))).toBe(
+      false,
+    )
+    expect(await port.get(mine.id)).toMatchObject({ dashboard: { content: { title: 'Later' } } })
+  })
+
+  it('is still recognised when the save over it is lost or refused in turn', async () => {
+    const { save, mine } = await setup(1, 3)
+    const later = draftReducer(mine, rename('Later'))
+    await save(mine)
+    expect(await save(later)).toMatchObject({ status: 'failed' })
+    expect(await save(later)).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
+
+    const other = await setup()
+    const tooLong = draftReducer(other.mine, rename('x'.repeat(DASHBOARD_BOUNDS.titleLength + 1)))
+    await other.save(other.mine)
+    expect(await other.save(tooLong)).toMatchObject({ status: 'refused', code: 'invalid' })
+    expect(await other.save(later)).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
   })
 
   it('stays a conflict when somebody else saved, even the same content', async () => {
@@ -292,6 +321,84 @@ describe('a save asked while another runs', () => {
     held.release()
     expect(await outcomes).toMatchObject([{ status: 'conflict' }, { status: 'conflict' }])
     expect(held.update).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('saves of several editors of one app', () => {
+  async function setup() {
+    const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
+    const made = [await port.create(HOME), await port.create(HOME)]
+    const drafts = made.map((answer) => {
+      if (answer.status !== 'saved') throw new Error(answer.code)
+      return draftReducer(draftOf(answer.dashboard), rename('Mine'))
+    })
+    const [home, garden] = drafts
+    if (!home || !garden) throw new Error('two dashboards are needed')
+    return { port, home, garden, client: newClient() }
+  }
+
+  it('an editor left during a save and opened again waits for that save', async () => {
+    const { port, home, client } = await setup()
+    const held = heldUpdate(port.update)
+    const app = { ...port, update: held.update }
+    const left = openEditor(app, client)
+    const first = left.result.current.save.save(home)
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(1))
+    left.unmount()
+
+    const { result } = openEditor(app, client)
+    expect(result.current.save.saving).toBe(true)
+    const second = result.current.save.save(draftReducer(home, rename('Again')))
+    held.release()
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(2))
+    held.release()
+    expect(await first).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
+    expect(await second).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
+    await waitFor(() => expect(result.current.save.saving).toBe(false))
+  })
+
+  it('an editor opened after a lost answer still recognises that save', async () => {
+    const { port, home, client } = await setup()
+    const update = vi.fn(port.update).mockImplementationOnce(async (sent) => {
+      await port.update(sent)
+      throw new Error('connection reset')
+    })
+    const app = { ...port, update }
+    const left = openEditor(app, client)
+    await act(() => left.result.current.save.save(home))
+    left.unmount()
+    const { result } = openEditor(app, client)
+    expect(await act(() => result.current.save.save(home))).toMatchObject({
+      status: 'saved',
+      dashboard: { revision: 2 },
+    })
+  })
+
+  it('is saving while any save runs, whichever dashboard was asked last', async () => {
+    const { port, home, garden, client } = await setup()
+    const held = heldUpdate(port.update)
+    const update: DashboardsPort['update'] = (sent) =>
+      sent.id === home.id ? held.update(sent) : port.update(sent)
+    const { result } = openEditor({ ...port, update }, client)
+    const slow = result.current.save.save(home)
+    expect(await act(() => result.current.save.save(garden))).toMatchObject({ status: 'saved' })
+    // What the save of the garden changed is told in a later task: only then is `saving` settled.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)))
+    expect(result.current.save.saving).toBe(true)
+    held.release()
+    await act(() => slow)
+    await waitFor(() => expect(result.current.save.saving).toBe(false))
+  })
+
+  it('what one person read is never shown to the next', async () => {
+    const { port, client } = await setup()
+    const alice = openEditor(port, client)
+    await waitFor(() => expect(alice.result.current.list.data).toHaveLength(2))
+    await waitFor(() => expect(alice.result.current.one.data?.status).toBe('ok'))
+    alice.unmount()
+    const bob = openEditor(port, client, 'bob')
+    expect(bob.result.current.list.data).toBeUndefined()
+    expect(bob.result.current.one.data).toBeUndefined()
   })
 })
 

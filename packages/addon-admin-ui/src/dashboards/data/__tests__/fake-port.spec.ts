@@ -230,6 +230,21 @@ describe('createFakePort', () => {
     })
   })
 
+  it('an owner keeps a device already there that they no longer see, and opens it no further', async () => {
+    const reach = new Map([1, 2, 3].map((device) => [device, all('command')]))
+    const hub = createFakePort({ caller: 'bob', people: [{ id: 'bob', reach }] })
+    const own = savedOf(await hub.create(HOME))
+    reach.delete(2)
+    const save = (content: DashboardContent, baseRevision: number) =>
+      hub.update({ id: own.id, baseRevision, content })
+    expect(await save({ ...HOME, title: 'Renamed' }, 1)).toMatchObject({ status: 'saved' })
+    expect(await save(withCameraAs('device-tile', 2), 2)).toEqual({
+      status: 'refused',
+      code: 'device-not-visible',
+      deviceIds: [2],
+    })
+  })
+
   describe('an editor', () => {
     beforeEach(() => alice.share({ id: home.id, userId: 'bob', level: 'edit' }))
     const refused = (code: string, deviceIds: number[]) => ({ status: 'refused', code, deviceIds })
@@ -264,6 +279,12 @@ describe('createFakePort', () => {
         refused('device-not-allowed', [5]),
       )
       expect(await update(bob, withCameraAs('device-tile', 5))).toMatchObject({ status: 'saved' })
+    })
+
+    it('is told first, and only, of the devices they cannot see', async () => {
+      expect(await update(bob, withCameraAs('sensor-chart', 4, 6))).toEqual(
+        refused('device-not-visible', [6]),
+      )
     })
 
     it('copies without the devices they cannot see', async () => {

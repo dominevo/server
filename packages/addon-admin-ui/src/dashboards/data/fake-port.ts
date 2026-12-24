@@ -223,7 +223,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     return stored
   }
 
-  /** `content` was found valid; parsing keeps every key, so a copy is what the hub would store. */
+  /** Stored as the hub does: what it parsed, and no object of the caller. */
   function add(content: DashboardContent): Dashboard {
     const stored = store.put({
       id: store.nextId(),
@@ -231,7 +231,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       revision: 1,
       updatedAt: now(),
       updatedBy: caller.id,
-      content: structuredClone(content),
+      content: structuredClone(DashboardContentSchema.parse(content)),
       grants: [],
     })
     return answered(stored, 'owner')
@@ -273,7 +273,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
         revision: stored.revision + 1,
         updatedAt: now(),
         updatedBy: caller.id,
-        content: structuredClone(content),
+        content: structuredClone(DashboardContentSchema.parse(content)),
       })
       return { status: 'saved', dashboard: answered(saved, access) }
     },

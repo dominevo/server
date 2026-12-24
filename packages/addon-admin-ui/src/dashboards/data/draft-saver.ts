@@ -20,11 +20,7 @@ export interface SaveFailed {
   readonly cause: SaveFailure
 }
 
-/**
- * The draft is the caller's, and no outcome touches it. `saved` may answer an older content than the
- * draft that was sent, when it is the one of an earlier save whose answer was lost: the action
- * `saved` of the draft keeps what was typed since, as changes still to save.
- */
+/** The draft is the caller's, and no outcome touches it. `saved`: the hub holds the draft asked for. */
 export type SaveDraftOutcome = DashboardSaved | DashboardConflict | DashboardRefused | SaveFailed
 
 export interface DraftSaverOptions {
@@ -43,6 +39,11 @@ export class DraftSaver {
   private unanswered: readonly DashboardUpdate[] = []
 
   constructor(private readonly options: DraftSaverOptions) {}
+
+  /** Nothing runs, and nothing is left to recognise: a new saver would do the same. */
+  get idle(): boolean {
+    return this.running === null && this.unanswered.length === 0
+  }
 
   /** Never rejects. */
   save(draft: DashboardDraft): Promise<SaveDraftOutcome> {
@@ -80,19 +81,27 @@ export class DraftSaver {
       return { status: 'failed', cause: { code: 'error', message } }
     }
     if (answer.status === 'refused') return answer
-    if (answer.status === 'not-found') return { status: 'failed', cause: { code: 'not-found' } }
+    if (answer.status === 'not-found') {
+      this.unanswered = []
+      return { status: 'failed', cause: { code: 'not-found' } }
+    }
 
-    const outcome = answer.status === 'conflict' ? this.recognised(answer) : answer
+    const now = answer.status === 'conflict' ? answer.current : answer.dashboard
+    await this.options.onCurrent(now)
+    const own = answer.status === 'conflict' && this.isUnanswered(now)
+    if (own && !sameContent(now.content, draft.content)) {
+      // `unanswered` stays: until this one is answered, the hub may still hold the earlier save.
+      return this.send({ ...draft, revision: now.revision })
+    }
     this.unanswered = []
-    await this.options.onCurrent(answer.status === 'conflict' ? answer.current : answer.dashboard)
-    return outcome
+    return own ? { status: 'saved', dashboard: now } : answer
   }
 
-  /** A conflict with one's own unanswered save is that save, done. */
-  private recognised({ current }: DashboardConflict): DashboardSaved | DashboardConflict {
-    const own =
-      current.updatedBy === this.options.callerId &&
-      this.unanswered.some(({ content }) => sameContent(content, current.content))
-    return own ? { status: 'saved', dashboard: current } : { status: 'conflict', current }
+  /** Whether the hub holds one of the caller's own saves whose answer was lost. */
+  private isUnanswered(now: Dashboard): boolean {
+    return (
+      now.updatedBy === this.options.callerId &&
+      this.unanswered.some(({ content }) => sameContent(content, now.content))
+    )
   }
 }
