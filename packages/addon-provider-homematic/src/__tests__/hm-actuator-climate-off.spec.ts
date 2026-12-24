@@ -342,9 +342,9 @@ describe('HmActuatorDevice climate limits (planning#1527)', () => {
 
   it('publishes no limit when the device reports none, never a default', () => {
     const slice = described('HMIP-BWTH', {})
-    expect(slice?.target).toBe(21)
-    expect(slice?.minTemp ?? null).toBeNull()
-    expect(slice?.maxTemp ?? null).toBeNull()
+    // Explicit nulls: the description was read and carries no limit. The library entity of
+    // this fixture still names 5 and 30, its own fallback, which must not be published.
+    expect(slice).toMatchObject({ target: 21, minTemp: null, maxTemp: null, tempStep: 0.5 })
   })
 })
 

@@ -108,6 +108,8 @@ export class HmActuatorBehavior {
   private registeredCap: string | null = null
   /** Last setpoint above {@link HM_OFF_SETPOINT_C}; HmIP OFF leaves target at 4.5. */
   private climateRestoreTargetC: number | null = null
+  /** The setpoint description answered since this start (a description with no limit counts). */
+  private climateLimitsRead = false
   /** The `battery` cap is registered here: LOW_BAT / OPERATING_VOLTAGE are read from the MAINTENANCE channel. */
   private readsMaintenanceBattery = false
 
@@ -345,11 +347,15 @@ export class HmActuatorBehavior {
       const decoded = this.decodeClimateEvent(prev, event, now, offC)
       // The limits ride on a slice that exists: a value nothing decoded publishes no cold slice.
       const base = decoded ?? stored ?? null
-      // The description does not change between two values: read it on a replay, and until
-      // the slice has an answer (`null` is one: the device reports no limit).
-      const readLimits = origin === 'seed' || base?.minTemp === undefined
-      const next =
-        base === null || !readLimits ? base : withHmClimateLimits(base, this.climateLimits())
+      // The description does not change between two values: it is read once per start, and
+      // again on a replay (a reconnect, where it may have changed). An answer with no limit
+      // in it is an answer too.
+      const limits =
+        base !== null && (origin === 'seed' || !this.climateLimitsRead)
+          ? this.climateLimits()
+          : null
+      if (limits !== null) this.climateLimitsRead = true
+      const next = base === null ? null : withHmClimateLimits(base, limits)
       if (decoded === null && parameter === 'SET_POINT_MODE') {
         this.host.ctx.logger.debug('Homematic climate: SET_POINT_MODE unknown — mode unchanged', {
           tags: { deviceId: this.host.id },
