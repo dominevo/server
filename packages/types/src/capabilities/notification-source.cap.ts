@@ -3,6 +3,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { LocaleSchema } from '../i18n/locales.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { unknownDeviceFields } from './source-rule-devices.js'
 
 /**
  * `notification-source` (planning#1504): the notification rules an addon offers. The addon owns
@@ -17,6 +18,10 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * it does not know. A refused save is an ANSWER, never a throw; a throw means "could not be read".
  * Every field that has a fallback is `.optional()`, never `.default()`: a default does not run on
  * the addon path.
+ *
+ * Kinds and rules are read ONE BY ONE, at the hub and in every app: one that cannot be read is left
+ * out, counted (`partial`) and logged, and the others stay usable. A later version may therefore
+ * add a kind, a field or a value here without taking the whole list from an older reader.
  */
 
 /** A form as the addon declares it; the hub checks its outline and never its fields. */
@@ -28,7 +33,7 @@ const RuleFormSchema = z.custom<ConfigUISchema>(
   'not a settings form',
 )
 
-export const RuleKindSchema = z.object({
+const RuleKindFields = z.object({
   /** Unique within the addon. */
   kindId: z.string().min(1).max(100),
   /** In the asked language. */
@@ -36,19 +41,50 @@ export const RuleKindSchema = z.object({
   description: z.string().optional(),
   /** A lucide icon name. */
   icon: z.string().min(1),
-  /** `personal`: a rule belongs to one person. `admin`: a house rule, administrators only. */
+  /** `personal`: a rule belongs to one person. `admin`: a house rule, which belongs to nobody. */
   level: z.enum(['personal', 'admin']),
+  /**
+   * Who sees a house rule (`ownerUserId: null`) of this kind. `admin`, also when absent:
+   * administrators only. `readable`: also, read-only, a person who holds the kind's feature AND
+   * sees every device the rule names. Only an administrator ever changes one.
+   */
+  houseRules: z.enum(['admin', 'readable']).optional(),
   cardinality: z.enum(['many', 'one-per-person']),
   /** The app feature a person needs to use this kind. Absent: every signed-in person. */
   feature: z.string().min(1).optional(),
   form: RuleFormSchema,
   /** The `config` a new rule starts with. */
   defaults: z.record(z.string(), z.unknown()),
+  /**
+   * The top-level `config` keys that hold a device id or a list of them. The front door saves a
+   * rule only when its OWNER sees every one of these devices now; the addon asks again when it
+   * sends. A name that is neither in the form nor in `defaults` makes the kind unreadable.
+   */
+  deviceFields: z.array(z.string().min(1)).optional(),
   canTest: z.boolean(),
   /** `false`: rules of this kind exist on their own and are only edited. */
   canCreate: z.boolean(),
 })
+export const RuleKindSchema = RuleKindFields.superRefine((kind, ctx) => {
+  for (const field of unknownDeviceFields(kind)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['deviceFields'],
+      message: `'${field}' is neither a field of the form nor a default`,
+    })
+  }
+})
 export type RuleKind = z.infer<typeof RuleKindSchema>
+
+/**
+ * Where a rule sends. `own-devices`: to every device of its owner, the ones added later included
+ * (never on a house rule, which has no owner). `ids`: to exactly these; an empty list means none.
+ */
+export const RuleTargetsSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('own-devices') }),
+  z.object({ kind: z.literal('ids'), ids: z.array(z.string().min(1)) }),
+])
+export type RuleTargets = z.infer<typeof RuleTargetsSchema>
 
 export const SourceRuleSchema = z.object({
   /** Unique within the addon, stable for the life of the rule. */
@@ -62,11 +98,13 @@ export const SourceRuleSchema = z.object({
   /** Grows with every stored change; `ifRev` of a save is compared with it. */
   rev: z.number().int().nonnegative(),
   /** EVERY notification target the rule sends to, wherever `config` keeps it. */
-  targetIds: z.array(z.string().min(1)),
+  targets: RuleTargetsSchema,
   /** One line for the list, in the asked language. */
   summary: z.string().optional(),
   /** Shown, never changed through the front door. */
   readOnly: z.boolean().optional(),
+  /** When this rule last sent something, epoch ms. Absent: never, or the addon does not say. */
+  lastSentAt: z.number().int().optional(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
 })
@@ -87,24 +125,56 @@ export const RuleChangeResultSchema = z.discriminatedUnion('status', [
   /** The rule changed since it was read; `rule` is what is stored now. */
   z.object({ status: z.literal('conflict'), rule: SourceRuleSchema }),
   z.object({ status: z.literal('not-found') }),
-  z.object({ status: z.literal('refused'), code: z.string().min(1), message: z.string() }),
+  z.object({
+    status: z.literal('refused'),
+    /** The front door's own codes are `APP_RULE_REFUSAL_CODES`; an addon may answer others. */
+    code: z.string().min(1),
+    /** In the asked language. */
+    message: z.string(),
+    /** With `device-not-visible`: the named devices the owner may not see. */
+    deviceIds: z.array(z.number().int()).optional(),
+  }),
 ])
 export type RuleChangeResult = z.infer<typeof RuleChangeResultSchema>
 
-export const ListRuleKindsInputSchema = z.object({ locale: LocaleSchema.optional() })
+export const ListRuleKindsInputSchema = z.object({
+  locale: LocaleSchema.optional(),
+  /**
+   * The person the form is for: every choice in it is one THEY may see. Absent: nobody in
+   * particular, for a read that shows no form.
+   */
+  ownerUserId: z.string().min(1).optional(),
+})
 export type ListRuleKindsInput = z.infer<typeof ListRuleKindsInputSchema>
 
 export const ListSourceRulesInputSchema = z.object({
   kindId: z.string().min(1).optional(),
   /**
    * Only this person's rules, a `one-per-person` rule they never saved included (with the kind's
-   * defaults and `rev: 0`). Absent: every stored rule.
+   * defaults and `rev: 0`). `null`: only the house rules. Absent: every stored rule.
    */
-  ownerUserId: z.string().min(1).optional(),
+  ownerUserId: z.string().min(1).nullable().optional(),
   /** The language of `summary`. */
   locale: LocaleSchema.optional(),
 })
 export type ListSourceRulesInput = z.infer<typeof ListSourceRulesInputSchema>
+
+/** The language of the answer: its issues, its refusal and the rule's `summary`. */
+const ChangeLocale = LocaleSchema.optional()
+
+/** A stored rule the addon could not read: named, so it is not mistaken for one that is gone. */
+export const UnreadableSourceRuleSchema = z.object({
+  id: z.string().min(1),
+  kindId: z.string().min(1).optional(),
+})
+export type UnreadableSourceRule = z.infer<typeof UnreadableSourceRuleSchema>
+
+export const SourceRuleListSchema = z.object({
+  rules: z.array(SourceRuleSchema),
+  /** For one person: only rows known to be theirs. */
+  unreadable: z.array(UnreadableSourceRuleSchema).optional(),
+})
+export type SourceRuleList = z.infer<typeof SourceRuleListSchema>
 
 export const SaveSourceRuleInputSchema = z.object({
   kindId: z.string().min(1),
@@ -117,6 +187,7 @@ export const SaveSourceRuleInputSchema = z.object({
   name: z.string().max(200),
   enabled: z.boolean(),
   config: z.record(z.string(), z.unknown()),
+  locale: ChangeLocale,
 })
 export type SaveSourceRuleInput = z.infer<typeof SaveSourceRuleInputSchema>
 
@@ -124,6 +195,7 @@ export const TestSourceRuleInputSchema = z.object({
   kindId: z.string().min(1),
   ownerUserId: z.string().min(1).nullable(),
   config: z.record(z.string(), z.unknown()),
+  locale: ChangeLocale,
 })
 export type TestSourceRuleInput = z.infer<typeof TestSourceRuleInputSchema>
 
@@ -138,10 +210,8 @@ export const notificationSourceCapability = {
     listKinds: method(ListRuleKindsInputSchema, z.array(RuleKindSchema).readonly(), {
       auth: 'admin',
     }),
-    /** A failed read THROWS: an empty list means there is no rule. */
-    listRules: method(ListSourceRulesInputSchema, z.array(SourceRuleSchema).readonly(), {
-      auth: 'admin',
-    }),
+    /** A failed read THROWS: an empty list means there is no rule. One bad row is `unreadable`. */
+    listRules: method(ListSourceRulesInputSchema, SourceRuleListSchema, { auth: 'admin' }),
     /** Store a new rule or a changed one, for the named owner. */
     saveRule: method(SaveSourceRuleInputSchema, RuleChangeResultSchema, {
       kind: 'mutation',
@@ -149,15 +219,16 @@ export const notificationSourceCapability = {
     }),
     /** Switch one rule on or off. */
     setRuleEnabled: method(
-      z.object({ id: z.string().min(1), enabled: z.boolean() }),
+      z.object({ id: z.string().min(1), enabled: z.boolean(), locale: ChangeLocale }),
       RuleChangeResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     /** Delete one rule. */
-    deleteRule: method(z.object({ id: z.string().min(1) }), RuleChangeResultSchema, {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
+    deleteRule: method(
+      z.object({ id: z.string().min(1), locale: ChangeLocale }),
+      RuleChangeResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
     /** Send now, once, what a rule with this `config` would send. Nothing is stored. */
     testRule: method(TestSourceRuleInputSchema, RuleChangeResultSchema, {
       kind: 'mutation',

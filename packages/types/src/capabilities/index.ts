@@ -63,6 +63,9 @@ export {
 export type {
   RuleKind,
   SourceRule,
+  RuleTargets,
+  UnreadableSourceRule,
+  SourceRuleList,
   RuleIssue,
   RuleChangeResult,
   ListRuleKindsInput,
@@ -74,6 +77,9 @@ export type {
 export {
   RuleKindSchema,
   SourceRuleSchema,
+  RuleTargetsSchema,
+  UnreadableSourceRuleSchema,
+  SourceRuleListSchema,
   RuleIssueSchema,
   RuleChangeResultSchema,
   ListRuleKindsInputSchema,
@@ -82,7 +88,10 @@ export {
   TestSourceRuleInputSchema,
   notificationSourceCapability,
 } from './notification-source.cap.js'
+export { ruleDevicesOf, unknownDeviceFields } from './source-rule-devices.js'
+export type { DeviceFieldsOfKind, RuleDevices } from './source-rule-devices.js'
 export type {
+  AppRuleRefusalCode,
   AppRuleSourceStatus,
   AppRuleSource,
   AppRuleTargetOption,
@@ -93,6 +102,7 @@ export type {
   IAppRulesProvider,
 } from './app-rules.cap.js'
 export {
+  APP_RULE_REFUSAL_CODES,
   AppRuleSourceStatusSchema,
   AppRuleSourceSchema,
   AppRuleTargetOptionSchema,

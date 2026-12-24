@@ -1,0 +1,196 @@
+{
+  "inputs": {
+    "listSources": { "locale": "it" },
+    "list": { "addonId": "calendars", "mine": true, "locale": "it" },
+    "save": {
+      "addonId": "calendars",
+      "kindId": "reminders",
+      "id": "reminders:u-anna",
+      "ifRev": 1789000000000,
+      "name": "Calendar reminders",
+      "enabled": true,
+      "config": { "destinationIds": ["t-phone"], "mute": null },
+      "locale": "it"
+    },
+    "setEnabled": { "addonId": "calendars", "id": "d-1", "enabled": false, "locale": "it" },
+    "delete": { "addonId": "calendars", "id": "d-1", "locale": "it" },
+    "test": {
+      "addonId": "study",
+      "kindId": "words",
+      "config": { "minutes": 20 },
+      "locale": "it"
+    }
+  },
+  "listSources": {
+    "sources": [
+      {
+        "addonId": "calendars",
+        "status": "ok",
+        "kinds": [
+          {
+            "kindId": "digest",
+            "label": "Calendar digest",
+            "description": "The coming events of the chosen calendars, sent at a set time.",
+            "icon": "calendar-days",
+            "level": "personal",
+            "cardinality": "many",
+            "feature": "calendars.view",
+            "form": {
+              "sections": [
+                {
+                  "id": "when",
+                  "title": "When and where",
+                  "fields": [
+                    {
+                      "type": "notification-target-multiselect",
+                      "key": "targetIds",
+                      "label": "Send to",
+                      "maxItems": 20,
+                      "required": true
+                    }
+                  ]
+                }
+              ]
+            },
+            "defaults": { "horizonDays": 7, "targetIds": [] },
+            "canTest": false,
+            "canCreate": true
+          }
+        ]
+      },
+      {
+        "addonId": "climate",
+        "status": "partial",
+        "skipped": 1,
+        "kinds": [
+          {
+            "kindId": "open-window",
+            "label": "Window left open",
+            "icon": "wind",
+            "level": "admin",
+            "houseRules": "readable",
+            "cardinality": "many",
+            "form": {
+              "sections": [
+                {
+                  "id": "what",
+                  "title": "What",
+                  "fields": [{ "type": "number", "key": "minutes", "label": "Minutes" }]
+                }
+              ]
+            },
+            "defaults": { "minutes": 10, "windows": [] },
+            "deviceFields": ["windows"],
+            "canTest": false,
+            "canCreate": false
+          }
+        ]
+      },
+      { "addonId": "study", "status": "unavailable", "kinds": [] }
+    ],
+    "targetOptions": [{ "id": "t-phone", "label": "Phone", "kindId": "app" }]
+  },
+  "listSourcesTargetsUnread": { "sources": [], "targetOptions": null },
+  "list": {
+    "rules": [
+      {
+        "addonId": "calendars",
+        "id": "d-1",
+        "kindId": "digest",
+        "name": "Morning",
+        "enabled": true,
+        "ownerUserId": "u-anna",
+        "ownerName": "Anna",
+        "config": { "horizonDays": 7, "targetIds": ["t-phone"] },
+        "rev": 3,
+        "targets": { "kind": "ids", "ids": ["t-phone"] },
+        "summary": "07:00 · 7 days ahead · every calendar",
+        "lastSentAt": 1789000060000,
+        "createdAt": 1788000000000,
+        "updatedAt": 1788500000000
+      },
+      {
+        "addonId": "calendars",
+        "id": "reminders:u-anna",
+        "kindId": "reminders",
+        "name": "Calendar reminders",
+        "enabled": true,
+        "ownerUserId": "u-anna",
+        "config": { "followed": {}, "mute": null, "destinationIds": [] },
+        "rev": 0,
+        "targets": { "kind": "own-devices" },
+        "summary": "0 calendars followed",
+        "createdAt": 0,
+        "updatedAt": 0
+      },
+      {
+        "addonId": "climate",
+        "id": "w-1",
+        "kindId": "open-window",
+        "name": "Bedroom window",
+        "enabled": true,
+        "ownerUserId": null,
+        "config": { "minutes": 10, "windows": [41, 42] },
+        "rev": 1,
+        "targets": { "kind": "ids", "ids": [] },
+        "readOnly": true,
+        "createdAt": 1788000000000,
+        "updatedAt": 1788000000000
+      }
+    ],
+    "sources": [
+      { "addonId": "calendars", "status": "ok" },
+      { "addonId": "climate", "status": "partial", "skipped": 2, "skippedIds": ["w-7", "w-9"] },
+      { "addonId": "study", "status": "unavailable" }
+    ]
+  },
+  "changes": {
+    "saved": {
+      "status": "saved",
+      "rule": {
+        "id": "d-1",
+        "kindId": "digest",
+        "name": "Morning",
+        "enabled": true,
+        "ownerUserId": "u-anna",
+        "config": { "horizonDays": 7, "targetIds": ["t-phone"] },
+        "rev": 4,
+        "targets": { "kind": "ids", "ids": ["t-phone"] },
+        "createdAt": 1788000000000,
+        "updatedAt": 1789000000000
+      }
+    },
+    "done": { "status": "done" },
+    "invalid": {
+      "status": "invalid",
+      "issues": [{ "path": "name", "message": "Dai un nome al riepilogo." }]
+    },
+    "conflict": {
+      "status": "conflict",
+      "rule": {
+        "id": "d-1",
+        "kindId": "digest",
+        "name": "Evening",
+        "enabled": true,
+        "ownerUserId": "u-anna",
+        "config": { "horizonDays": 2, "targetIds": ["t-phone"] },
+        "rev": 5,
+        "targets": { "kind": "ids", "ids": ["t-phone"] },
+        "createdAt": 1788000000000,
+        "updatedAt": 1789000500000
+      }
+    },
+    "not-found": { "status": "not-found" },
+    "refused": {
+      "status": "refused",
+      "code": "targets-unreadable",
+      "message": "The notification targets cannot be read right now; try again in a moment."
+    },
+    "refused-device": {
+      "status": "refused",
+      "code": "device-not-visible",
+      "message": "This rule names a device its owner may not see.",
+      "deviceIds": [42]
+    }
+  }
+}
