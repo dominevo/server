@@ -70,10 +70,18 @@ const newPort = (): FakeDashboardsPort =>
 interface Opened {
   readonly port: DashboardsPort
   readonly update: ReturnType<typeof vi.fn<DashboardsPort['update']>>
+  readonly unmount: () => void
 }
 
 /** The editor on `HOME`; `answers` stand in for the hub, one for each save. */
 async function openEditor(
+  ...answers: readonly (() => Promise<DashboardUpdateAnswer>)[]
+): Promise<Opened> {
+  return openEditorAt('/dashboard/dash1?edit', ...answers)
+}
+
+async function openEditorAt(
+  path: string,
   ...answers: readonly (() => Promise<DashboardUpdateAnswer>)[]
 ): Promise<Opened> {
   const hubPort = newPort()
@@ -82,9 +90,9 @@ async function openEditor(
   const update = vi.fn<DashboardsPort['update']>(hubPort.update)
   for (const answer of answers) update.mockImplementationOnce(answer)
   const port = { ...hubPort, update }
-  openAt('/dashboard/dash1?edit', port)
+  const { unmount } = openAt(path, port)
   await screen.findByRole('button', { name: 'Save' })
-  return { port, update }
+  return { port, update, unmount }
 }
 
 const press = (name: string | RegExp): boolean =>
@@ -347,6 +355,56 @@ describe('leaving', () => {
     expect(closing()).toBe(false)
     await copyLamp()
     expect(closing()).toBe(true)
+  })
+})
+
+describe('the menu of the admin layout', () => {
+  const INSIDE = '/dashboards/dash1?edit'
+  const menu = (): string | null => screen.getByTestId('menu').textContent
+
+  it('is folded by the pencil and opens again with "Cancel"', async () => {
+    const port = newPort()
+    await port.create(HOME)
+    openAt('/dashboards/dash1', port)
+    const pencil = await screen.findByRole('button', { name: 'Edit the dashboard' })
+    expect(menu()).toBe('open')
+    fireEvent.click(pencil)
+    await screen.findByRole('button', { name: 'Save' })
+    expect(menu()).toBe('folded')
+    press('Cancel')
+    await screen.findByRole('button', { name: 'Edit the dashboard' })
+    expect(menu()).toBe('open')
+  })
+
+  it('opens again after "Save"', async () => {
+    await openEditorAt(INSIDE)
+    await copyLamp()
+    expect(menu()).toBe('folded')
+    press('Save')
+    await screen.findByRole('button', { name: 'Edit the dashboard' })
+    expect(menu()).toBe('open')
+  })
+
+  it('opens again on another page', async () => {
+    await openEditorAt(INSIDE)
+    expect(menu()).toBe('folded')
+    fireEvent.click(screen.getByRole('link', { name: 'Devices' }))
+    await screen.findByText('Elsewhere')
+    expect(menu()).toBe('open')
+  })
+
+  it('is given back when the page goes without leaving the editor', async () => {
+    const { unmount, port } = await openEditorAt(INSIDE)
+    expect(menu()).toBe('folded')
+    unmount()
+    openAt('/dashboards/dash1', port)
+    await screen.findByRole('button', { name: 'Edit the dashboard' })
+    expect(menu()).toBe('open')
+  })
+
+  it('is not concerned by a dashboard that has the whole window', async () => {
+    await openEditor()
+    expect(menu()).toBe('open')
   })
 })
 

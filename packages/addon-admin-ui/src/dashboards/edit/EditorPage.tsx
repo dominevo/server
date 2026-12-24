@@ -9,6 +9,7 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
+import { useFoldMenuWhileOpen } from '../../hooks/use-menu-fold'
 import { PageTilesContext, usePageTiles } from '../data/page-tiles'
 import type { Dashboard } from '../data/port'
 import { useDashboardToEdit } from '../data/use-dashboards'
@@ -116,6 +117,8 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const navigate = useNavigate()
   const { user } = useAuth()
   const isAdmin = user?.isAdmin === true
+  // Inside the admin layout the menu, the page and the catalogue do not fit side by side.
+  useFoldMenuWhileOpen(base === '/dashboards')
   const onScreen = breakpointOf(width)
   const narrow = onScreen === 'phone'
   const [chosen, setChosen] = useState<DashboardBreakpoint | null>(null)

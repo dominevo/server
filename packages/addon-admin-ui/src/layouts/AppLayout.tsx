@@ -41,6 +41,7 @@ import { saveLastLocation } from '../lib/last-location'
 import { ReleaseIdentityFooter } from '../components/release-identity-footer'
 import { hubPath } from '../lib/mount'
 import { useAppShell } from '../hooks/useAppShell'
+import { useMenuFold } from '../hooks/use-menu-fold'
 import { isEmbeddedByViewer } from '../lib/viewer-embed'
 import { ADDON_SECTION_LOOK, sectionLook, type SectionLook } from '../lib/nav-accent'
 import { dockedPages } from '../lib/addon-page-sections'
@@ -87,15 +88,20 @@ export function AppLayout() {
   // across sessions via localStorage so the user's choice sticks.
   // Default: COLLAPSED on mid (recover canvas), OPEN on lg+ (full sidebar
   // is the desktop default).
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+  const [chosenCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     const stored = window.localStorage.getItem('dominevo:sidebar-collapsed')
     return stored === '1'
   })
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem('dominevo:sidebar-collapsed', sidebarCollapsed ? '1' : '0')
-  }, [sidebarCollapsed])
+    window.localStorage.setItem('dominevo:sidebar-collapsed', chosenCollapsed ? '1' : '0')
+  }, [chosenCollapsed])
+  // A page may fold the menu while it is open; that is never stored.
+  const { folded: sidebarCollapsed, toggle: toggleSidebar } = useMenuFold(
+    chosenCollapsed,
+    setSidebarCollapsed,
+  )
 
   // Sidebar sections the operator folded — remembered per browser. The
   // section holding the current route is always open (see `renderSection`).
@@ -413,7 +419,7 @@ export function AppLayout() {
         {!isMobile && (
           <Button
             variant="unstyled"
-            onClick={() => setSidebarCollapsed((c) => !c)}
+            onClick={toggleSidebar}
             className={`p-1.5 rounded-md hover:bg-surface-hover text-foreground-subtle transition-colors flex-shrink-0 ${compact ? '' : 'mr-2'}`}
             aria-label={
               sidebarCollapsed

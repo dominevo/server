@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import { useFoldMenuWhileOpen } from '../../hooks/use-menu-fold'
 import type { ConnectionBanner } from '../../lib/connection-health'
 import { AppLayout } from '../AppLayout'
 
@@ -214,5 +215,83 @@ describe('the connection banner of AppLayout', () => {
   it('lies over every other page', () => {
     mount('/devices')
     expect(isOverlay()).toBe(true)
+  })
+})
+
+describe('the menu while a page folds it', () => {
+  const SAVED = 'dominevo:sidebar-collapsed'
+  const isFolded = (): boolean => screen.queryByLabelText('Expand sidebar') !== null
+  const arrow = (): boolean => fireEvent.click(screen.getByLabelText(/^(Expand|Collapse) sidebar$/))
+
+  function Editing(): null {
+    useFoldMenuWhileOpen(true)
+    return null
+  }
+  const shell = (editing: boolean): ReactNode => (
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/dashboards/dash1']}>
+        <AppLayout />
+        {editing && <Editing />}
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+
+  it('folds with the page and opens again after it', () => {
+    const { rerender } = render(shell(false))
+    expect(isFolded()).toBe(false)
+    rerender(shell(true))
+    expect(isFolded()).toBe(true)
+    rerender(shell(false))
+    expect(isFolded()).toBe(false)
+  })
+
+  it('that was folded already stays folded after it', () => {
+    window.localStorage.setItem(SAVED, '1')
+    const { rerender } = render(shell(true))
+    expect(isFolded()).toBe(true)
+    rerender(shell(false))
+    expect(isFolded()).toBe(true)
+    expect(window.localStorage.getItem(SAVED)).toBe('1')
+  })
+
+  it('opened by hand stays open until the page goes, and the choice made before comes back', () => {
+    window.localStorage.setItem(SAVED, '1')
+    const { rerender } = render(shell(true))
+    arrow()
+    expect(isFolded()).toBe(false)
+    rerender(shell(true))
+    expect(isFolded()).toBe(false)
+    expect(window.localStorage.getItem(SAVED)).toBe('1')
+    rerender(shell(false))
+    expect(isFolded()).toBe(true)
+  })
+
+  it('is as the person left it after a reload or a closed tab', () => {
+    window.localStorage.setItem(SAVED, '0')
+    const { unmount } = render(shell(true))
+    expect(isFolded()).toBe(true)
+    // What the next visit reads, before anything had the chance to clean up.
+    expect(window.localStorage.getItem(SAVED)).toBe('0')
+    unmount()
+    render(shell(false))
+    expect(isFolded()).toBe(false)
+  })
+
+  it('is given back when the whole page goes without leaving the editor', () => {
+    const { unmount } = render(shell(true))
+    expect(isFolded()).toBe(true)
+    unmount()
+    render(shell(false))
+    expect(isFolded()).toBe(false)
+    arrow()
+    expect(window.localStorage.getItem(SAVED)).toBe('1')
+  })
+
+  it('on a phone is not concerned', () => {
+    viewport.mobile = true
+    render(shell(true))
+    fireEvent.click(screen.getByLabelText('Open menu'))
+    expect(screen.getByTestId('user-menu')).not.toBeNull()
+    expect(window.localStorage.getItem(SAVED)).toBe('0')
   })
 })
