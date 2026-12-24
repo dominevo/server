@@ -22,10 +22,11 @@ import {
   type NcSendInput,
   type NcTargetRef,
 } from '../dispatcher.js'
-import { mintButtons, type MintButtonsHost } from '../mint-buttons.js'
+import { type MintButtonsHost, mintButtons } from '../mint-buttons.js'
 import type { NcTrackAtInstant } from '../notification-image.js'
 import type { NcOutboxConfirmVerdict, NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 import type { ReviewSetRow } from '../review-set.js'
+import type { NcSubjectTrailPoint } from '../trigger-zone-still.js'
 
 const T0 = 1_792_593_648_000
 
@@ -57,6 +58,22 @@ const TRACKS: readonly NcTrackAtInstant[] = [
   },
   { trackId: 'trk-9', className: 'animal', label: 'dog', bbox: { x: 0.7, y: 0.1, w: 0.2, h: 0.2 } },
 ]
+
+const WALK: readonly NcSubjectTrailPoint[] = [
+  { timestamp: T0 - 2000, bbox: { x: 0, y: 0.2, w: 0.2, h: 0.4 } },
+  { timestamp: T0 - 500, bbox: { x: 0.1, y: 0.2, w: 0.2, h: 0.4 } },
+  // After the frame: never part of what the picture shows.
+  { timestamp: T0 + 1000, bbox: { x: 0.8, y: 0.2, w: 0.2, h: 0.4 } },
+]
+const AT_FRAME: NcSubjectTrailPoint = { timestamp: T0, bbox: { x: 0.3, y: 0.3, w: 0.2, h: 0.4 } }
+
+type TrailName = 'walk' | 'arrives' | 'appears'
+/** `arrives` and `appears` put the subject in the SAME box on the frame; only `arrives` has a path. */
+const TRAILS: Readonly<Record<TrailName, readonly NcSubjectTrailPoint[]>> = {
+  walk: WALK,
+  arrives: [...WALK.slice(0, 2), AT_FRAME, ...WALK.slice(2)],
+  appears: [AT_FRAME],
+}
 
 function entry(payload: Partial<NcOutboxPayload> = {}): NcOutboxEntry {
   return {
@@ -116,7 +133,7 @@ async function harness(
     verdict?: NcOutboxConfirmVerdict
     failEnsure?: boolean
     failTracks?: boolean
-    trail?: 'walk' | 'fails'
+    trail?: TrailName | 'fails'
     targets?: readonly NcTargetRef[]
     /** Counts every button grant the dispatcher mints. */
     mints?: { count: number }
@@ -175,12 +192,7 @@ async function harness(
       : {
           getSubjectTrail: async () => {
             if (opts.trail === 'fails') throw new Error('trail store down')
-            return [
-              { timestamp: T0 - 2000, bbox: { x: 0, y: 0.2, w: 0.2, h: 0.4 } },
-              { timestamp: T0 - 500, bbox: { x: 0.1, y: 0.2, w: 0.2, h: 0.4 } },
-              // After the frame: never part of what the picture shows.
-              { timestamp: T0 + 1000, bbox: { x: 0.8, y: 0.2, w: 0.2, h: 0.4 } },
-            ]
+            return TRAILS[opts.trail ?? 'walk']
           },
         }),
     getZones: async () => [
@@ -442,6 +454,34 @@ function names(h: Harness): readonly (string | undefined)[] {
   return (h.sends[0]?.notification.attachments ?? []).map((a) => a.name)
 }
 
+interface Pixels {
+  readonly width: number
+  readonly height: number
+  readonly grey: Buffer
+}
+
+/** The debug still a notifier that takes several pictures is sent, decoded. */
+async function debugPixels(trail: TrailName | 'fails' | undefined): Promise<Pixels> {
+  const h = await harness({ targets: [several], ...(trail === undefined ? {} : { trail }) })
+  await h.dispatcher.deliver(entry({ mediaImage: 'clean' }))
+  expect(names(h)).toEqual(['clean.jpg', 'debug.jpg'])
+  const id = h.sends[0]?.notification.attachments?.[1]?.artifactId ?? ''
+  const { data, info } = await sharp(h.shelved.get(id))
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  return { width: info.width, height: info.height, grey: data }
+}
+
+/** Where two pictures differ by more than what JPEG adds, normalised to the frame. */
+function changedPixels(a: Pixels, b: Pixels): ReadonlyArray<{ x: number; y: number }> {
+  return [...a.grey].flatMap((v, i) =>
+    Math.abs(v - (b.grey[i] ?? 0)) > 24
+      ? [{ x: (i % a.width) / a.width, y: Math.floor(i / a.width) / a.height }]
+      : [],
+  )
+}
+
 describe('the debug still beside the rule picture, for a notifier that takes several', () => {
   it("ships the rule's own picture first and the debug still second, from the same frame", async () => {
     const h = await harness({ targets: [several] })
@@ -484,16 +524,21 @@ describe('the debug still beside the rule picture, for a notifier that takes sev
     expect(names(h)).toEqual(['clean.jpg'])
   })
 
-  it('draws the path of the subject: the still with a trail is not the still without one', async () => {
-    const pictures: Array<Uint8Array | undefined> = []
-    for (const trail of ['walk', undefined, 'fails'] as const) {
-      const h = await harness({ targets: [several], ...(trail === undefined ? {} : { trail }) })
-      await h.dispatcher.deliver(entry({ mediaImage: 'clean' }))
-      expect(names(h)).toEqual(['clean.jpg', 'debug.jpg'])
-      pictures.push(h.shelved.get(h.sends[0]?.notification.attachments?.[1]?.artifactId ?? ''))
-    }
-    expect(pictures[0]).not.toEqual(pictures[1])
-    expect(pictures[2]).toEqual(pictures[1])
+  it('draws the path of the subject up to the frame, on top of its box', async () => {
+    const withPath = await debugPixels('arrives')
+    const boxOnly = await debugPixels('appears')
+    const changed = changedPixels(withPath, boxOnly)
+    // The line from where the walk began to the box's centre, and nothing past it: the box, the
+    // captions and the zone are the same in both pictures, so only the path can differ.
+    expect(changed.length).toBeGreaterThan(100)
+    expect(Math.min(...changed.map((p) => p.x))).toBeLessThan(0.12)
+    expect(Math.max(...changed.map((p) => p.x))).toBeGreaterThan(0.38)
+    expect(Math.max(...changed.map((p) => p.x))).toBeLessThan(0.45)
+    expect(changed.every((p) => p.y > 0.35 && p.y < 0.55)).toBe(true)
+  })
+
+  it('a trail that cannot be read draws the same still as no trail', async () => {
+    expect(await debugPixels('fails')).toEqual(await debugPixels(undefined))
   })
 
   it('in a group each member is served by its own kind, whatever the group declares', async () => {

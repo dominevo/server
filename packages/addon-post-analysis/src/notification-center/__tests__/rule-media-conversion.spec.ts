@@ -122,21 +122,23 @@ describe('the stored picture choices, converted once', () => {
     expect(w.log.entries.some((e) => e.message === DONE)).toBe(false)
   })
 
-  it('a write that is refused is named, keeps the row, and the other rules still convert', async () => {
+  it('a rule saved during the conversion keeps that save, is named, and the other rules still convert', async () => {
     const w = await worldOf({
       a: stored(DETECTION, { image: 'scene-boxes' }),
       b: stored(DETECTION, { image: 'scene-boxes' }),
     })
     const kind = w.records.records.kind(ncRecordKinds.rules)
-    // Row `a` was saved by someone else after the read: the revision no longer matches.
+    // Someone else saves row `a` between the conversion's read and its write. The write goes through
+    // exactly as the store asked it: only the revision it names can keep their choice.
     const patch = kind.patch.bind(kind)
-    vi.spyOn(kind, 'patch').mockImplementation((id, partial, opts) =>
-      patch(id, partial, id === 'a' ? { ...opts, ifRev: 99 } : opts),
-    )
+    vi.spyOn(kind, 'patch').mockImplementation(async (id, partial, opts) => {
+      if (id === 'a') await patch('a', { media: { image: 'crop' } })
+      return patch(id, partial, opts)
+    })
     const store = new NcRuleStore({ logger: w.log.logger, kind })
     await store.load()
     await store.convertStoredMedia()
-    expect(w.media('a')).toEqual({ image: 'scene-boxes' })
+    expect(w.media('a')).toEqual({ image: 'crop' })
     expect(store.get('a')?.media).toEqual({ image: 'clean' })
     expect(w.media('b')).toEqual({ image: 'clean' })
     expect(w.log.entries.filter((e) => e.message === FAILED)).toMatchObject([
