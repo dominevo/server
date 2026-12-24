@@ -29,7 +29,10 @@ export const CalendarAllDayTimeSchema = z.object({
 export type CalendarAllDayTime = z.infer<typeof CalendarAllDayTimeSchema>
 
 /** 19:00 the evening before. */
-export const DEFAULT_CALENDAR_ALL_DAY_TIME: CalendarAllDayTime = { daysBefore: 1, minuteOfDay: 1140 }
+export const DEFAULT_CALENDAR_ALL_DAY_TIME: CalendarAllDayTime = {
+  daysBefore: 1,
+  minuteOfDay: 1140,
+}
 
 /** The most calendars one person follows. */
 export const CALENDAR_NOTIFICATIONS_FOLLOWED_MAX = 200
@@ -92,10 +95,7 @@ export const CalendarNotificationsPatchSchema = z.object({
   /** Merged by calendar id; `null` removes the entry (the calendar is no longer followed). */
   followed: z.record(z.string().min(1), FollowedCalendarSchema.nullable()).optional(),
   allDayTime: CalendarAllDayTimeSchema.optional(),
-  mute: z
-    .object({ untilMs: z.number().int().nullable() })
-    .nullable()
-    .optional(),
+  mute: z.object({ untilMs: z.number().int().nullable() }).nullable().optional(),
   destinationIds: z.array(z.string().min(1)).max(20).optional(),
 })
 export type CalendarNotificationsPatch = z.infer<typeof CalendarNotificationsPatchSchema>
@@ -129,12 +129,19 @@ export const calendarNotificationsCapability = {
       kind: 'mutation',
       caller: 'required',
     }),
-    /** Every person's reminder rule that was ever saved, for the web admin list. */
-    listAll: method(z.object({}), z.array(CalendarNotificationsRuleSchema), { auth: 'admin' }),
-    /** Change one person's reminder rule from the web admin list. */
+    /**
+     * Every person's reminder rule that was ever saved, for the web admin list. Administrators
+     * only: `role: 'admin'` keeps the holder of the calendar feature out of the admin tier.
+     */
+    listAll: method(z.object({}), z.array(CalendarNotificationsRuleSchema), {
+      auth: 'admin',
+      role: 'admin',
+    }),
+    /** Change one person's reminder rule from the web admin list. Administrators only. */
     setFor: method(CalendarNotificationsSetForInputSchema, CalendarNotificationsAnswerSchema, {
       kind: 'mutation',
       auth: 'admin',
+      role: 'admin',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },
