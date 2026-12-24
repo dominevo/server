@@ -8,7 +8,7 @@
  * barrel (`ALL_CAPABILITY_DEFINITIONS`), which would cost ~144MB RSS per
  * forked runner. See docs/decisions/adr-0028.md.
  *
- * Coverage: 36 collection caps, 57 array methods.
+ * Coverage: 37 collection caps, 59 array methods.
  */
 export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -38,6 +38,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "mqtt-broker": ["listBrokers"],
   "network-access": ["listEndpoints"],
   "notification-output": ["discoverTargets", "listTargetKinds"],
+  "notification-source": ["listKinds", "listRules"],
   "recording": ["listSources"],
   "remote-layout-components": ["listComponents"],
   "retention-source": ["listRetentionKnobs"],
@@ -108,11 +109,12 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 23 caps, 164 methods.
+ * Coverage: 24 caps, 170 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
   "ai-assist": ["cancel", "generate", "getAvailability", "translate"],
+  "app-rules": ["delete", "list", "listSources", "save", "setEnabled", "test"],
   "apps": ["listApps"],
   "calendar-notifications": ["getMine", "setMine"],
   "calendars": ["getPreferences", "setCalendarPreference"],

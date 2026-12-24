@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1946 method paths across 260 capabilities.
+ * Coverage: 1960 method paths across 262 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -118,6 +118,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'alerts.markRead': { capName: "alerts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'alerts.update': { capName: "alerts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'ambientLightSensor.getStatus': { capName: "ambient-light-sensor", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
+  'appRules.delete': { capName: "app-rules", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
+  'appRules.list': { capName: "app-rules", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'appRules.listSources': { capName: "app-rules", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'appRules.removeUser': { capName: "app-rules", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
+  'appRules.save': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'appRules.setEnabled': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'appRules.test': { capName: "app-rules", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'apps.getNavBadges': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'apps.listApps': { capName: "apps", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'appSource.listApps': { capName: "app-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1163,6 +1170,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.updateRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.cancel': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notificationSend.raise': { capName: "notification-send", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.deleteRule': { capName: "notification-source", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.listKinds': { capName: "notification-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.listRules': { capName: "notification-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.removeUser': { capName: "notification-source", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.saveRule': { capName: "notification-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.setRuleEnabled': { capName: "notification-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'notificationSource.testRule': { capName: "notification-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notifier.cancel': { capName: "notifier", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'notifier.getStatus': { capName: "notifier", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'notifier.send': { capName: "notifier", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -1998,6 +2012,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "alarm-panel",
   "alerts",
   "ambient-light-sensor",
+  "app-rules",
   "app-source",
   "apps",
   "artifacts",
@@ -2149,6 +2164,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "notification-own-history",
   "notification-rules",
   "notification-send",
+  "notification-source",
   "notifier",
   "numeric-sensor",
   "oauth-integration",
@@ -2378,6 +2394,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "ai-actions",
   "ai-assist",
   "alerts",
+  "app-rules",
   "app-source",
   "apps",
   "artifacts",
@@ -2463,6 +2480,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "notification-own-history",
   "notification-rules",
   "notification-send",
+  "notification-source",
   "oauth-integration",
   "osd-manager",
   "permissions",

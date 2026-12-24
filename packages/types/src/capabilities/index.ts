@@ -61,6 +61,48 @@ export {
   appSourceCapability,
 } from './app-source.cap.js'
 export type {
+  RuleKind,
+  SourceRule,
+  RuleIssue,
+  RuleChangeResult,
+  ListRuleKindsInput,
+  ListSourceRulesInput,
+  SaveSourceRuleInput,
+  TestSourceRuleInput,
+  INotificationSourceProvider,
+} from './notification-source.cap.js'
+export {
+  RuleKindSchema,
+  SourceRuleSchema,
+  RuleIssueSchema,
+  RuleChangeResultSchema,
+  ListRuleKindsInputSchema,
+  ListSourceRulesInputSchema,
+  SaveSourceRuleInputSchema,
+  TestSourceRuleInputSchema,
+  notificationSourceCapability,
+} from './notification-source.cap.js'
+export type {
+  AppRuleSourceStatus,
+  AppRuleSource,
+  AppRuleTargetOption,
+  AppRuleSources,
+  AppRule,
+  AppRuleList,
+  SaveAppRuleInput,
+  IAppRulesProvider,
+} from './app-rules.cap.js'
+export {
+  AppRuleSourceStatusSchema,
+  AppRuleSourceSchema,
+  AppRuleTargetOptionSchema,
+  AppRuleSourcesSchema,
+  AppRuleSchema,
+  AppRuleListSchema,
+  SaveAppRuleInputSchema,
+  appRulesCapability,
+} from './app-rules.cap.js'
+export type {
   IJobSourceProvider,
   JobFailure,
   JobProgress,
@@ -5169,6 +5211,7 @@ import type { IReadinessRegistry } from '../interfaces/readiness.js'
 import type { accessoriesCapability } from './accessories.cap.js'
 import type { addonPagesCapability } from './addon-pages.cap.js'
 import type { addonPagesSourceCapability } from './addon-pages-source.cap.js'
+import type { appRulesCapability } from './app-rules.cap.js'
 import type { appSourceCapability } from './app-source.cap.js'
 import type { appsCapability } from './apps.cap.js'
 import type { jobSourceCapability } from './job-source.cap.js'
@@ -5319,6 +5362,7 @@ import type { artifactsCapability } from './artifacts.cap.js'
 import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { notificationSendCapability } from './notification-send.cap.js'
 import type { notificationAnswersCapability } from './notification-answers.cap.js'
+import type { notificationSourceCapability } from './notification-source.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5484,6 +5528,7 @@ type AnyCapability =
   | typeof deviceExportCapability
   | typeof addonPagesCapability
   | typeof addonPagesSourceCapability
+  | typeof appRulesCapability
   | typeof appSourceCapability
   | typeof appsCapability
   | typeof jobSourceCapability
@@ -5568,6 +5613,7 @@ type AnyCapability =
   | typeof notificationGroupsCapability
   | typeof notificationSendCapability
   | typeof notificationAnswersCapability
+  | typeof notificationSourceCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

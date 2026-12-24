@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1930 of 1946 methods.
+ * Coverage: 1944 of 1960 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -97,6 +97,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "alerts.markRead": "Mark one alert as read.",
   "alerts.update": "Change fields of an existing alert.",
   "ambientLightSensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "appRules.delete": "Delete one rule.",
+  "appRules.list": "The caller's rules; every rule for an administrator.",
+  "appRules.listSources": "The rule kinds of every addon the caller may use, and the targets the owner may use.",
+  "appRules.removeUser": "A person was deleted: tell every addon to remove their rules.",
+  "appRules.save": "Create a rule, or change one the caller may change.",
+  "appRules.setEnabled": "Switch one rule on or off.",
+  "appRules.test": "Send now, once, what a rule with this config would send. Nothing is stored.",
   "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
   "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
   "artifacts.importTicket": "Take the body another addon offered over ctx.peerBytes (D613) and store it staged. The ticket is a one-shot bearer for a body on this host: a ticket minted on another node is refused by name.",
@@ -1127,6 +1134,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
   "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
   "notificationSend.raise": "Raise one notification for named recipients. Every recipient gets its own answer; the caller is the transport's stamp (an unstamped call is refused: caller-required).",
+  "notificationSource.deleteRule": "Delete one rule.",
+  "notificationSource.listKinds": "The rule kinds this addon offers, with their form, in the asked language.",
+  "notificationSource.listRules": "A failed read THROWS: an empty list means there is no rule.",
+  "notificationSource.removeUser": "The person was deleted: their rules go.",
+  "notificationSource.saveRule": "Store a new rule or a changed one, for the named owner.",
+  "notificationSource.setRuleEnabled": "Switch one rule on or off.",
+  "notificationSource.testRule": "Send now, once, what a rule with this config would send. Nothing is stored.",
   "notifier.cancel": "Cancel a notification that was sent earlier.",
   "notifier.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "notifier.send": "Send a notification through this notifier.",

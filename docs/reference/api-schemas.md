@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1643 shared schemas.**
+**1658 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -593,6 +593,50 @@ Enum: `"deviceNotEligible" \| "appleIntelligenceNotEnabled" \| "modelNotReady" \
 ### `AppRoleSchema`
 
 Enum: `"admin" \| "user"`
+
+### `AppRuleListSchema`
+
+- `rules`: `AppRuleSchema[]`
+- `sources`: `AppRuleSourceStatusSchema[]`
+
+### `AppRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targetIds`: `string[]`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `addonId`: `string`
+- `ownerName?`: `string`
+
+### `AppRuleSourceSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "unavailable"`
+- `kinds`: `RuleKindSchema[]`
+
+### `AppRuleSourcesSchema`
+
+- `sources`: `AppRuleSourceSchema[]`
+- `targetOptions`: `AppRuleTargetOptionSchema[] \| null`
+
+### `AppRuleSourceStatusSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "unavailable"`
+
+### `AppRuleTargetOptionSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `kindId?`: `string`
 
 ### `ArchiveEntrySchema`
 
@@ -4973,6 +5017,16 @@ Enum: `"manual"`
 ### `ListFaultTypesInputSchema`
 
 - `deviceId`: `number`
+
+### `ListRuleKindsInputSchema`
+
+- `locale?`: `"en" \| "it"`
+
+### `ListSourceRulesInputSchema`
+
+- `kindId?`: `string`
+- `ownerUserId?`: `string`
+- `locale?`: `"en" \| "it"`
 
 ### `LiveViewerCountSchema`
 
@@ -9886,6 +9940,34 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `codec?`: `string`
 - `resolution?`: `{ width: number; height: number }`
 
+### `RuleChangeResultSchema`
+
+- `{ status: "saved"; rule: SourceRuleSchema }`
+- `{ status: "done" }`
+- `{ status: "invalid"; issues: RuleIssueSchema[] }`
+- `{ status: "conflict"; rule: SourceRuleSchema }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: string; message: string }`
+
+### `RuleIssueSchema`
+
+- `path`: `string`
+- `message`: `string`
+
+### `RuleKindSchema`
+
+- `kindId`: `string`
+- `label`: `string`
+- `description?`: `string`
+- `icon`: `string`
+- `level`: `"personal" \| "admin"`
+- `cardinality`: `"many" \| "one-per-person"`
+- `feature?`: `string`
+- `form`: `<custom>`
+- `defaults`: `Record<string, unknown>`
+- `canTest`: `boolean`
+- `canCreate`: `boolean`
+
 ### `RunnerBootCheckSchema`
 
 - `checkedAtMs`: `number`
@@ -9980,6 +10062,27 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `source`: `"native" \| "assigned"`
 - `phase`: `string \| null`
 - `lastFetchedAt`: `number \| null`
+
+### `SaveAppRuleInputSchema`
+
+- `addonId`: `string`
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId?`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
+
+### `SaveSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId`: `string \| null`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
 
 ### `SceneCheckSchema`
 
@@ -10404,6 +10507,21 @@ Enum: `"operator-set" \| "derived-from-ip"`
 
 - `base64`: `string`
 - `contentType`: `string`
+
+### `SourceRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targetIds`: `string[]`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `createdAt`: `number`
+- `updatedAt`: `number`
 
 ### `SsoBridgeClaimsSchema`
 
@@ -10939,6 +11057,12 @@ Enum: `"jwt-signing-key"`
 ### `TestConnectionStatusEnum`
 
 Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
+
+### `TestSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
 
 ### `TileContainerSchema`
 

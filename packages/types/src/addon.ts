@@ -90,6 +90,7 @@ export type { PipelineStepInputOutput } from './capabilities/pipeline-step-input
 export { defineRecordKinds } from './records/record-kind.js'
 export { addonPagesSourceCapability } from './capabilities/addon-pages-source.cap.js'
 export { appSourceCapability } from './capabilities/app-source.cap.js'
+export { notificationSourceCapability } from './capabilities/notification-source.cap.js'
 // The capability definitions an addon registers providers for (planning#833 part B):
 // an addon outside the repo must not reach for the root barrel to register one. Each
 // from its own `.cap` module; none imports `generated/capability-router-map` (D28).

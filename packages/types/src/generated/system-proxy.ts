@@ -14,6 +14,7 @@ import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.j
 import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import type { aiAssistCapability } from '../capabilities/ai-assist.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
+import type { appRulesCapability } from '../capabilities/app-rules.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
 import type { artifactsCapability } from '../capabilities/artifacts.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
@@ -123,6 +124,7 @@ export interface SystemProxy {
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
+  readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
   readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
@@ -323,6 +325,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     markRead: (input?: unknown) => dispatch('alerts', 'markRead', 'mutation', input),
     markAllRead: (input?: unknown) => dispatch('alerts', 'markAllRead', 'mutation', input),
     dismiss: (input?: unknown) => dispatch('alerts', 'dismiss', 'mutation', input),
+  }
+
+  const appRulesInterface = {
+    listSources: (input?: unknown) => dispatch('appRules', 'listSources', 'query', input),
+    list: (input?: unknown) => dispatch('appRules', 'list', 'query', input),
+    save: (input?: unknown) => dispatch('appRules', 'save', 'mutation', input),
+    setEnabled: (input?: unknown) => dispatch('appRules', 'setEnabled', 'mutation', input),
+    delete: (input?: unknown) => dispatch('appRules', 'delete', 'mutation', input),
+    test: (input?: unknown) => dispatch('appRules', 'test', 'mutation', input),
+    removeUser: (input?: unknown) => dispatch('appRules', 'removeUser', 'mutation', input),
   }
 
   const appsInterface = {
@@ -1578,6 +1590,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     aiActions: aiActionsInterface,
     aiAssist: aiAssistInterface,
     alerts: alertsInterface,
+    appRules: appRulesInterface,
     apps: appsInterface,
     artifacts: artifactsInterface,
     audioAnalyzer: audioAnalyzerInterface,
