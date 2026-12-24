@@ -39,6 +39,8 @@ import {
   type TileChoiceControlOf,
   type TileChoiceOptionsDraft,
   type TileChoiceValueOf,
+  type TileControlCall,
+  type TileControlCalls,
 } from './tile-choice.js'
 import { LEVEL_READING_LABELS } from './level-words.js'
 import {
@@ -60,6 +62,7 @@ import {
   type TileText,
 } from './tile-schema.js'
 import {
+  ALARM_ARM_PREFIX,
   TILE_ACTION_SOURCES,
   alarmModes,
   tileActionGated,
@@ -77,6 +80,7 @@ import {
   type TileActionId,
   type TileGlyphKey,
   type TileKind,
+  type TileValueActionId,
   TILE_TOGGLE_ACTIONS,
   tileAccentOf,
   tileActionOpposite,
@@ -101,6 +105,12 @@ export interface TileProjectionContext {
   readonly notification?: TileNotification
   /** What the operator chose for this device's tile (planning#1420); absent = automatic. */
   readonly choice?: TileChoice | null | undefined
+  /**
+   * The value the CALLER picked for themselves (planning#1543), read at every level: a person who may
+   * only look still reads the level of a light. Absent = the value of `choice`, which a view-only
+   * model leaves automatic when it is a control's reading.
+   */
+  readonly ownValue?: TileChoiceValueOf<Phrase> | undefined
   /**
    * The container whose choice the tile was drawn with, when the tile stands in for it
    * (`TileRequest.choiceFrom`): a client hands it back on the detail and the run so they agree.
@@ -459,6 +469,45 @@ export function tileChoiceParts(model: Draft<HeroModel>, identity: TileIdentity)
   return { values, controls, secondaries }
 }
 
+/** The commands behind each control the device offers now, whatever the caller's level. */
+export function tileControlCalls(model: Draft<HeroModel>): readonly TileControlCalls[] {
+  const open: Draft<HeroModel> = { ...model, gated: [] }
+  const identity = tileIdentityOf(model.type, model.role)
+  const actionCall = (id: TileActionId): readonly TileControlCall[] => {
+    const found = tileHeroAction(open, identity.kind, id)
+    return found === null ? [] : [{ cap: found.call.cap, method: found.call.method }]
+  }
+  const valueCalls = (id: TileValueActionId): readonly TileControlCall[] => {
+    // An alarm takes its mode as an arm action or a disarm, not as a picker.
+    if (identity.kind === 'alarm') {
+      const arms = usableControls(open).flatMap((c) =>
+        c.kind === 'action' && c.action.id.startsWith(ALARM_ARM_PREFIX)
+          ? [{ cap: c.action.call.cap, method: c.action.call.method }]
+          : [],
+      )
+      return [...actionCall('disarm'), ...arms]
+    }
+    const control = tileValueControl(open, identity.kind, id)
+    return control === null || !('call' in control)
+      ? []
+      : [{ cap: control.call.cap, method: control.call.method }]
+  }
+  const { controls, secondaries } = tileChoiceParts(open, identity)
+  return controls.map(({ id }) => {
+    const value = secondaries.find((s) => s.id === id)
+    const calls =
+      value === undefined
+        ? (TILE_TOGGLE_GROUPS[id] ?? []).flatMap(actionCall)
+        : valueCalls(TILE_SECONDARY_VALUE_ACTION[value.draft.type])
+    return {
+      id,
+      calls: calls.filter(
+        (c, i) => calls.findIndex((o) => o.cap === c.cap && o.method === c.method) === i,
+      ),
+    }
+  })
+}
+
 /** The keys of `choice` the device does not offer, judged as if the caller could act (gating is no staleness). */
 export function staleTileChoiceKeys(
   model: Draft<HeroModel>,
@@ -559,9 +608,10 @@ export function projectDeviceTile(
     if (promoted !== null && (promoted.action !== null || promoted.gated)) primary = promoted
   }
   const chosenValue =
-    choice?.primaryValue === undefined
+    ctx.ownValue ??
+    (choice?.primaryValue === undefined
       ? undefined
-      : parts.values.find((v) => v.key === choice.primaryValue)
+      : parts.values.find((v) => v.key === choice.primaryValue))
   const chosenSecondary = choice?.secondaryControls
   const picked =
     chosenSecondary === undefined

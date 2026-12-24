@@ -43,6 +43,8 @@ import {
   mergeOwnTileChoice,
   tileChoiceParts,
   staleTileChoiceKeys,
+  tileControlCalls,
+  type TileProjectionContext,
   tileChoiceOptions,
   resolveTileText,
 } from '@dominevo/types'
@@ -205,6 +207,29 @@ function standsIn(deviceId: number, choiceFrom: number | undefined): number | un
   return choiceFrom === undefined || choiceFrom === deviceId ? undefined : choiceFrom
 }
 
+/**
+ * The choice that applies to a model, and the value of the caller's own one. A person's VALUE is
+ * looked up as if they could act: reading is not acting, so a view-only tile still shows it. Their
+ * CONTROLS are looked up at the caller's level.
+ */
+function appliedChoice(
+  model: Draft<HeroModel>,
+  stored: TileChoice | null,
+  own: TileChoice | undefined,
+): {
+  readonly choice: TileChoice | null
+  readonly ownValue: TileProjectionContext['ownValue']
+} {
+  if (own === undefined) return { choice: stored, ownValue: undefined }
+  const identity = tileIdentityOf(model.type, model.role)
+  const { values } = tileChoiceParts({ ...model, gated: [] }, identity)
+  const { controls } = tileChoiceParts(model, identity)
+  return {
+    choice: mergeOwnTileChoice(own, stored, { values, controls }),
+    ownValue: values.find((v) => v.key === own.primaryValue),
+  }
+}
+
 export class HeroLayoutService implements IHeroLayoutProvider {
   constructor(private readonly deps: HeroLayoutServiceDeps) {}
 
@@ -246,6 +271,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     readonly changedAt: number | null
     readonly talk: boolean
     readonly choice: TileChoice | null
+    /** The value the caller picked for themselves, when the device has it: drawn at every level. */
+    readonly ownValue: TileProjectionContext['ownValue']
   } | null> {
     const { reader, logger } = this.deps
     const device = await reader.device(deviceId)
@@ -307,17 +334,10 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     })
     const stale = staleTileChoiceKeys(built, stored)
     if (stale.length > 0) this.logStale(choiceFrom, stale)
-    const choice =
-      ownChoice === undefined
-        ? stored
-        : mergeOwnTileChoice(
-            ownChoice,
-            stored,
-            tileChoiceParts(built, tileIdentityOf(built.type, built.role)),
-          )
+    const { choice, ownValue } = appliedChoice(built, stored, ownChoice)
     const draft = applyChoiceToHero(built, choice)
     const talk = hasIntercomBinding(bound)
-    return { draft, plain: built, changedAt: latestChange(slices), talk, choice }
+    return { draft, plain: built, changedAt: latestChange(slices), talk, choice, ownValue }
   }
 
   /** The stored choice that applies: the device's own, or the container's when it stands in a child. */
@@ -384,6 +404,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     const text = (p: Parameters<typeof resolveTileText>[0]) => resolveTileText(p, lookup)
     return {
       ...draft,
+      controlCalls: tileControlCalls(built.plain),
       values: draft.values.map((v) => ({
         ...v,
         label: text(v.label),
@@ -440,6 +461,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
           choice: built.choice,
+          ownValue: built.ownValue,
           choiceFrom: standsIn(deviceId, choiceFrom),
         }),
         lookup,
@@ -500,6 +522,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
           choice: built.choice,
+          ownValue: built.ownValue,
           choiceFrom: standsIn(item.deviceId, item.choiceFrom),
           ...(item.iconOverride === undefined ? {} : { iconOverride: item.iconOverride }),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
@@ -545,6 +568,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
       choice: built.choice,
+      ownValue: built.ownValue,
       choiceFrom: standsIn(deviceId, choiceFrom),
     })
     if (!offers(draft, action)) return { status: 'refused', reason: 'stale' }
@@ -592,6 +616,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
       choice: built.choice,
+      ownValue: built.ownValue,
       choiceFrom: standsIn(deviceId, choiceFrom),
     })
     return {

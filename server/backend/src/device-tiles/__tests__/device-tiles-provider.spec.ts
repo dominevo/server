@@ -12,7 +12,7 @@ import type {
   TileRequest,
   UserScope,
 } from '@dominevo/types'
-import type { TileChoice, TileChoiceOptions, TileChoicePatch } from '@dominevo/types'
+import type { HeroTileChoiceOptions, TileChoice, TileChoicePatch } from '@dominevo/types'
 import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -164,6 +164,13 @@ interface Opts {
   readonly switchTile?: Partial<DeviceTile>
   /** The cap call each action of a device resolves to; absent = the model's one primary. */
   readonly callOf?: Readonly<Record<string, { cap: string; method: string }>>
+  /**
+   * The call behind `start`, which only a tile led by an own choice of `start` offers; that tile
+   * offers no other action then, as the real projection does. Absent = no call is known for it.
+   */
+  readonly startCall?: { cap: string; method: string }
+  /** What the hero answers about the choice, over the fake's own options. */
+  readonly choiceOptions?: Partial<HeroTileChoiceOptions>
   readonly tileAt?: number
   /** A container with two children, and one with none, in the device list. */
   readonly containers?: boolean
@@ -183,7 +190,7 @@ interface Opts {
 }
 
 const TEXT = (text: string) => ({ key: text, params: {}, text })
-const CHOICE_OPTIONS: TileChoiceOptions = {
+const CHOICE_OPTIONS: HeroTileChoiceOptions = {
   deviceId: 0,
   stored: null,
   stale: [],
@@ -195,6 +202,12 @@ const CHOICE_OPTIONS: TileChoiceOptions = {
     { id: 'setSpeed', kind: 'stepper', label: TEXT('Speed'), slots: ['secondary'] },
   ],
   automatic: { value: null, primaryControl: null, secondaryControls: [] },
+  controlCalls: [
+    { id: 'turnOn', calls: [{ cap: 'switch', method: 'toggle' }] },
+    { id: 'setLevel', calls: [{ cap: 'lock-control', method: 'lock' }] },
+    { id: 'setMode', calls: [{ cap: 'switch', method: 'toggle' }] },
+    { id: 'setSpeed', calls: [{ cap: 'lock-control', method: 'lock' }] },
+  ],
 }
 
 const OSCILLATION_AXIS = {
@@ -651,7 +664,12 @@ function world(opts: Opts = {}) {
         ...(canActuate !== false
           ? {
               primary: {
-                id: deviceId === LOCK ? (state.locked ? 'unlock' : 'turnOn') : 'turnOn',
+                id:
+                  ownChoice?.primaryControl === 'start'
+                    ? 'start'
+                    : deviceId === LOCK && state.locked
+                      ? 'unlock'
+                      : 'turnOn',
                 label: word('t'),
                 confirm: null,
                 needsInput: false,
@@ -722,6 +740,7 @@ function world(opts: Opts = {}) {
         ...CHOICE_OPTIONS,
         deviceId,
         stored: infos[choiceFrom ?? deviceId]?.tileChoice ?? null,
+        ...opts.choiceOptions,
       }
     },
     resolveControlCall: async ({
@@ -769,7 +788,9 @@ function world(opts: Opts = {}) {
       heroChoiceFrom.push({ method: 'resolveTileCall', deviceId, choiceFrom, ownChoice })
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
-      const mapped = opts.callOf?.[action]
+      const startLeads = ownChoice?.primaryControl === 'start' && opts.startCall !== undefined
+      if (startLeads !== (action === 'start')) return { status: 'refused', reason: 'stale' }
+      const mapped = action === 'start' ? opts.startCall : opts.callOf?.[action]
       if (mapped !== undefined) {
         return {
           status: 'ok',
@@ -1452,6 +1473,80 @@ describe('a device credential of a plain person (planning#1544)', () => {
         ok: true,
       })
     })
+  })
+})
+
+// A live-view link acts as the person who made it, on its camera only. Real parts: the token row, the
+// verifier, the tRPC gates, the stamped caller, this provider.
+// Disarm: drop the share-link line of `ownChoice` and the `start` press runs.
+describe('a share link that may control (planning#1543)', () => {
+  const start: TileChoice = { primaryControl: 'start' }
+
+  async function linkWorld() {
+    const owner = { isAdmin: true, scopes: [] }
+    const { tokens, verifier } = await credentialWorld({ [CALLER.userId]: owner })
+    const { token } = await tokens.mint({
+      subjectId: CALLER.userId,
+      createdBy: CALLER.userId,
+      label: 'Door',
+      scopes: [
+        { type: 'share-view', grant: { kind: 'grid-view', deviceIds: [CAMERA], control: true } },
+      ],
+      expiresAt: null,
+    })
+    const principal = await verifier.verify(token)
+    if (principal === null) throw new Error('expected a principal')
+    const tiles = world({ subject: owner, startCall: { cap: 'switch', method: 'toggle' } })
+    const router = buildMountedCapRouterForTest('device-tiles', () => tiles.provider)
+    const base = makeCtx('anonymous')
+    const as = (user: AuthenticatedAgent) => (method: string, input: unknown) =>
+      invokeProcedure(router, method, { ...base, user, deviceScopeLookup: OWNERSHIP }, input)
+    return { ...tiles, link: as(agentFromPrincipal(principal)), person: as(makeUser('admin')) }
+  }
+  const press = (action: string) => ({
+    deviceId: CAMERA,
+    ref: { kind: 'device', deviceId: SWITCH },
+    action,
+    choice: start,
+  })
+
+  it('presses what the link shows; a choice sent with it opens no other action', async () => {
+    const w = await linkWorld()
+    expect(await w.link('run', press('start'))).toMatchObject({
+      ok: true,
+      value: { status: 'refused', reason: 'stale' },
+    })
+    expect(w.ran).toEqual([])
+    expect(await w.link('run', press('turnOn'))).toMatchObject({
+      ok: true,
+      value: { status: 'ok' },
+    })
+    expect(w.heroChoiceFrom.every((c) => c.ownChoice === undefined)).toBe(true)
+    // The same press by the person's own session is the one the choice is for.
+    expect(await w.person('run', press('start'))).toMatchObject({
+      ok: true,
+      value: { status: 'ok' },
+    })
+  })
+
+  it('the choice is ignored on every method that takes one', async () => {
+    const w = await linkWorld()
+    const caller: CapCaller = { ...CALLER, shareView: true }
+    const choices = [{ deviceId: SWITCH, choice: start }]
+    await w.provider.getTiles({ deviceIds: [SWITCH], choices, caller })
+    await w.provider.getDeviceDesigns({ deviceIds: [SWITCH], choices, caller })
+    await w.provider.getDetail({ deviceId: SWITCH, choice: start, caller })
+    await w.provider.runControl({
+      deviceId: SWITCH,
+      controlId: 'plug.keypad',
+      choice: start,
+      caller,
+    })
+    expect(w.heroChoiceFrom.map((c) => c.method)).toEqual(
+      expect.arrayContaining(['getDetail', 'resolveControlCall']),
+    )
+    expect(w.heroChoiceFrom.every((c) => c.ownChoice === undefined)).toBe(true)
+    expect(w.heroItems.flat().every((i) => i.ownChoice === undefined)).toBe(true)
   })
 })
 
@@ -2724,6 +2819,134 @@ describe("the caller's own tile choice (planning#1543)", () => {
     expect(w.ran).toEqual([])
   })
 
+  describe('a primary they may not run, on a tile they may', () => {
+    const MAY_SWITCH: UserScope[] = [
+      ...VIEW_ONLY,
+      { type: 'capability', target: 'switch', access: ['view', 'create'] },
+    ]
+    const own: TileChoice = { primaryControl: 'start', primaryValue: 'measurement:power' }
+    const kept: TileChoice = { primaryValue: 'measurement:power' }
+    const denied = () =>
+      world({
+        subject: { isAdmin: false, scopes: MAY_SWITCH },
+        startCall: { cap: 'lock-control', method: 'lock' },
+      })
+    const press = (w: ReturnType<typeof world>, action: 'start' | 'turnOn') =>
+      w.provider.run({
+        deviceId: SWITCH,
+        ref: { kind: 'device', deviceId: SWITCH },
+        action,
+        choice: own,
+        caller: CALLER,
+      })
+
+    it('falls back to the primary they would have without it, and keeps the rest of the choice', async () => {
+      const w = denied()
+      const r = await tilesOf(w, SWITCH, own)
+      if (r.unchanged) throw new Error('expected tiles')
+      expect(r.tiles[0]).toMatchObject({ primary: { id: 'turnOn' }, primaryGated: false })
+      expect(w.heroItems.at(-1)?.[0]?.ownChoice).toEqual(kept)
+      expect(w.heroActuate).not.toContain(false)
+    })
+
+    it('the same on the detail and on the design', async () => {
+      const w = denied()
+      const d = await w.provider.getDetail({ deviceId: SWITCH, choice: own, caller: CALLER })
+      if (d.unchanged) throw new Error('expected a detail')
+      expect(d.detail?.tile.primary?.id).toBe('turnOn')
+      const designs = await w.provider.getDeviceDesigns({
+        deviceIds: [SWITCH],
+        choices: [{ deviceId: SWITCH, choice: own }],
+        caller: CALLER,
+      })
+      expect(designs.designs).toHaveLength(1)
+      expect(w.heroActuate).not.toContain(false)
+    })
+
+    it('the action drawn in its place runs, the denied one is refused', async () => {
+      const w = denied()
+      expect(await press(w, 'start')).toEqual({ status: 'refused', reason: 'no-access' })
+      expect(w.ran).toEqual([])
+      expect((await press(w, 'turnOn')).status).toBe('ok')
+      expect(w.ran).toEqual([expect.objectContaining({ cap: 'switch', method: 'toggle' })])
+    })
+
+    it('an allowed one leads, and an action its tile does not offer stays stale', async () => {
+      const w = world({
+        subject: { isAdmin: false, scopes: MAY_SWITCH },
+        startCall: { cap: 'switch', method: 'toggle' },
+      })
+      const r = await tilesOf(w, SWITCH, own)
+      expect(r.unchanged ? null : r.tiles[0]?.primary?.id).toBe('start')
+      expect(await press(w, 'turnOn')).toEqual({ status: 'refused', reason: 'stale' })
+    })
+  })
+
+  describe('the options are offered at the level of the caller', () => {
+    const CONTROL = (id: string) => CHOICE_OPTIONS.controls.find((c) => c.id === id) ?? null
+    const automatic = {
+      value: null,
+      primaryControl: CONTROL('turnOn'),
+      secondaryControls: ['setLevel', 'setMode'],
+    }
+    const optionsFor = async (
+      subject: Opts['subject'],
+      over: Partial<HeroTileChoiceOptions> = {},
+    ) => {
+      const w = world({ subject, choiceOptions: { automatic, ...over } })
+      const ask = { deviceId: SWITCH, caller: CALLER }
+      return {
+        own: await w.provider.getOwnTileChoiceOptions(ask),
+        all: await w.provider.getTileChoice(ask),
+      }
+    }
+    const may = (cap: string): Opts['subject'] => ({
+      isAdmin: false,
+      scopes: [...VIEW_ONLY, { type: 'capability', target: cap, access: ['view', 'create'] }],
+    })
+    const idsIn = (o: { controls: readonly { id: string }[] } | null) =>
+      o?.controls.map((c) => c.id)
+
+    it('a view-only person is offered every value and no control', async () => {
+      const { own, all } = await optionsFor({ isAdmin: false, scopes: [...VIEW_ONLY] })
+      expect(own?.values).toEqual(CHOICE_OPTIONS.values)
+      expect(own?.controls).toEqual([])
+      expect(own?.automatic).toEqual({ value: null, primaryControl: null, secondaryControls: [] })
+      expect(idsIn(all)).toEqual(['turnOn', 'setLevel', 'setMode', 'setSpeed'])
+    })
+
+    it('a person who may run some is offered those', async () => {
+      const { own } = await optionsFor(may('switch'))
+      expect(idsIn(own)).toEqual(['turnOn', 'setMode'])
+      expect(own?.automatic.primaryControl?.id).toBe('turnOn')
+      expect(own?.automatic.secondaryControls).toEqual(['setMode'])
+    })
+
+    it('none on a tile that is view-only for them, whichever primary it leads with', async () => {
+      // The automatic primary is denied: the whole tile is view-only, so its level is never drawn.
+      expect(idsIn((await optionsFor(may('lock-control'))).own)).toEqual([])
+      const lockLeads = {
+        controls: [...CHOICE_OPTIONS.controls, { ...CHOICE_OPTIONS.controls[0]!, id: 'lock' }],
+        controlCalls: [
+          ...CHOICE_OPTIONS.controlCalls,
+          { id: 'lock', calls: [{ cap: 'lock-control', method: 'lock' }] },
+        ],
+        stored: { primaryControl: 'lock' },
+      }
+      expect(idsIn((await optionsFor(may('switch'), lockLeads)).own)).toEqual([])
+      // A stored key the device lost leads nothing: the automatic one is judged.
+      const lost = { ...lockLeads, stale: ['lock'] }
+      expect(idsIn((await optionsFor(may('switch'), lost)).own)).toEqual(['turnOn', 'setMode'])
+    })
+
+    it('an administrator is offered everything; the commands behind a control never leave the hub', async () => {
+      const { own, all } = await optionsFor({ isAdmin: true, scopes: [] })
+      expect(own).toEqual(all)
+      expect(own?.controls).toEqual(CHOICE_OPTIONS.controls)
+      expect(own).not.toHaveProperty('controlCalls')
+    })
+  })
+
   it('the options of a device the caller may not see are null, and nothing is ever stored', async () => {
     const w = world()
     const ask = (deviceId: number) =>
@@ -2773,6 +2996,29 @@ describe('listSections — sources and the rooms of folded children (planning#15
       expect(s.cameras).toEqual([CAMERA])
       expect(w.logs.some((l) => l.message.includes('sources are absent'))).toBe(true)
     }
+  })
+
+  it('an outage is said once, whatever its shape, and a new one again', async () => {
+    let names: Record<string, string> | null = null
+    const addons = {
+      of: OF,
+      get names() {
+        return names
+      },
+    }
+    const w = world({ addons })
+    const said = async () => {
+      await w.provider.listSections({ caller: CALLER })
+      return w.logs.filter((l) => l.message.includes('sources are absent')).length
+    }
+    expect(await said()).toBe(1)
+    expect(await said()).toBe(1)
+    names = {}
+    expect(await said()).toBe(1)
+    names = NAMES
+    expect(await said()).toBe(1)
+    names = null
+    expect(await said()).toBe(2)
   })
 
   it('a folded child is under its OWN area, one without an area in none, and `locations` stays', async () => {

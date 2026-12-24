@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The API catalogue no longer lists the retired "Ask me to confirm detections" rule option
+### Changed
+
+- The API catalogue knows the call that lists what a person may choose for their own device tile
 
 ## [0.1.79] - 2026-12-24
 

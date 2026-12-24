@@ -232,11 +232,14 @@ export function tileValueControl(
   return usableControls(model).find((c) => controlId(c) === wanted) ?? null
 }
 
+/** The id prefix of an alarm's arm actions; what follows is the mode. */
+export const ALARM_ARM_PREFIX = 'alarm.arm.'
+
 /** The modes an alarm tile offers: what the model's arm actions allow, then "disarmed" when it can. */
 export function alarmModes(model: Draft<HeroModel>): readonly string[] {
   const armed = usableControls(model).flatMap((c) =>
-    c.kind === 'action' && c.action.id.startsWith('alarm.arm.')
-      ? [c.action.id.slice('alarm.arm.'.length)]
+    c.kind === 'action' && c.action.id.startsWith(ALARM_ARM_PREFIX)
+      ? [c.action.id.slice(ALARM_ARM_PREFIX.length)]
       : [],
   )
   const disarm = tileHeroAction(model, 'alarm', 'disarm') === null ? [] : [ALARM_MODE_DISARMED]
@@ -312,7 +315,7 @@ export function resolveTileCall(
     if (!alarmModes(model).includes(value)) return { ok: false, reason: 'invalid-value' }
     const found = tileHeroAction(model, 'alarm', 'disarm')
     const arm = usableControls(model).find(
-      (c) => c.kind === 'action' && c.action.id === `alarm.arm.${value}`,
+      (c) => c.kind === 'action' && c.action.id === `${ALARM_ARM_PREFIX}${value}`,
     )
     const chosen =
       value === ALARM_MODE_DISARMED ? found : arm?.kind === 'action' ? arm.action : null

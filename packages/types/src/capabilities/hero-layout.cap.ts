@@ -10,7 +10,7 @@ import {
   TILE_CALL_REFUSALS,
   TileRequestSchema,
 } from '../device/tile/tile-schema.js'
-import { TileChoiceOptionsSchema, TileChoiceSchema } from '../device/tile/tile-choice.js'
+import { HeroTileChoiceOptionsSchema, TileChoiceSchema } from '../device/tile/tile-choice.js'
 import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 
@@ -162,9 +162,8 @@ export const heroLayoutCapability = {
     ),
     /**
      * What a picker needs to choose a device's primary value and controls (planning#1420). Server-internal:
-     * the checks (who asks, the caller may see the device) are `deviceTiles.getTileChoice`'s and
-     * `getOwnTileChoiceOptions`'s, so this
-     * is never mounted on the router.
+     * the checks (who asks, the caller may see the device, what they may run of `controlCalls`) are
+     * `deviceTiles.getTileChoice`'s and `getOwnTileChoiceOptions`'s, so this is never mounted on the router.
      */
     getTileChoiceOptions: method(
       z.object({
@@ -174,7 +173,7 @@ export const heroLayoutCapability = {
         canActuate: z.boolean().optional(),
         locale: LocaleSchema,
       }),
-      TileChoiceOptionsSchema.nullable(),
+      HeroTileChoiceOptionsSchema.nullable(),
       { auth: 'admin', internal: true },
     ),
     /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */

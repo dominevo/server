@@ -139,6 +139,14 @@ describe("a person's own choice over the stored one (planning#1543)", () => {
     expect(mergeOwnTileChoice(swapped, stored, offered)).toEqual(stored)
   })
 
+  it('a secondary key sent twice is one control, at its first place', () => {
+    const twice: TileChoice = { secondaryControls: ['setMode', 'setLevel', 'setMode'] }
+    expect(mergeOwnTileChoice(twice, stored, offered)?.secondaryControls).toEqual([
+      'setMode',
+      'setLevel',
+    ])
+  })
+
   it('keeps the valid secondary keys in order, and [] is none, not absent', () => {
     expect(
       mergeOwnTileChoice({ secondaryControls: ['setSpeed', 'setLevel'] }, stored, offered)

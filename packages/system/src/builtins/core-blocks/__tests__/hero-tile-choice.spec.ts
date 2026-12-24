@@ -312,6 +312,47 @@ describe('a container choice reaches the child that stands in for it, on every r
       expect(logs).toEqual([])
     })
 
+    it('a value stays readable at every level: the chosen control reading is drawn view-only too', async () => {
+      const { svc } = rig(LIGHT, {})
+      const ownChoice: TileChoice = { primaryValue: 'control:setLevel' }
+      const read = async (canActuate: boolean, own: boolean) => {
+        const scope = own ? { ownChoice } : {}
+        const [tile] = await svc.getTiles({
+          items: [{ ...item(false), ...scope }],
+          canActuate,
+          locale: 'en',
+        })
+        const detail = await svc.getDetail({
+          caller: SESSION,
+          deviceId: CHILD,
+          ...scope,
+          canActuate,
+          locale: 'en',
+        })
+        expect(detail?.tile).toEqual(tile)
+        return tile
+      }
+      expect((await read(true, true))?.value?.text).toBe('40%')
+      const gated = await read(false, true)
+      const plain = await read(false, false)
+      // Only the value: the tile is the view-only one in everything else.
+      expect(plain?.value).toBeNull()
+      expect(gated).toEqual({ ...plain, value: gated?.value })
+      expect(gated?.value?.text).toBe('40%')
+    })
+
+    it('a household choice of a control reading stays what it was on a view-only tile', async () => {
+      const { svc } = rig(LIGHT, { child: { primaryValue: 'control:setLevel' } })
+      const ask = { canActuate: false, locale: 'en' as const }
+      const [stored] = await svc.getTiles({ items: [item(false)], ...ask })
+      const [other] = await svc.getTiles({
+        items: [{ ...item(false), ownChoice: { primaryControl: 'turnOn' } }],
+        ...ask,
+      })
+      expect(stored?.value).toBeNull()
+      expect(other).toEqual(stored)
+    })
+
     it('a view-only read draws no control through it', async () => {
       const { svc } = rig(LIGHT, {})
       const [tile] = await svc.getTiles({
@@ -327,6 +368,32 @@ describe('a container choice reaches the child that stands in for it, on every r
       expect(tile?.primary).toBeNull()
       expect(tile?.secondary).toEqual([])
     })
+  })
+
+  it('names the commands the device offers now behind each control, at every level', async () => {
+    const ask = { deviceId: CHILD, locale: 'en' as const }
+    const calls = async (kind: Parameters<typeof rig>[0], canActuate: boolean) => {
+      const options = await rig(kind, {}).svc.getTileChoiceOptions({ ...ask, canActuate })
+      return options?.controlCalls
+    }
+    const light = [
+      { id: 'turnOn', calls: [{ cap: 'switch', method: 'setState' }] },
+      { id: 'setLevel', calls: [{ cap: 'brightness', method: 'setBrightness' }] },
+    ]
+    expect(await calls(LIGHT, true)).toEqual(light)
+    expect(await calls(LIGHT, false)).toEqual(light)
+    const lock = {
+      type: DeviceType.Lock,
+      caps: ['lock-control'],
+      slice: { 'lock-control': { state: 'locked', lastChangedAt: 1 } },
+    }
+    expect((await calls(lock, true))?.find((c) => c.id === 'lock')?.calls).toEqual([
+      { cap: 'lock-control', method: 'unlock' },
+    ])
+    // An alarm takes its mode as an arm action, not as a picker.
+    expect((await calls(ALARM, false))?.find((c) => c.id === 'setMode')?.calls).toEqual([
+      { cap: 'alarm-panel', method: 'arm' },
+    ])
   })
 
   it('the picker names the automatic pick, not the stored one, as automatic', async () => {

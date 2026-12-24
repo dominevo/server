@@ -343,8 +343,10 @@ export const deviceTilesCapability = {
         ifChangedSince: TilesChangedSinceSchema,
         /**
          * The caller's own choices (planning#1543). Field by field: the caller's when the device
-         * offers that key now, else the stored choice, else automatic; never an error. An entry for a
-         * device not asked for, or not visible, is ignored. The revision covers what was sent.
+         * offers that key now, else the stored choice, else automatic; never an error. A value is drawn
+         * also on a tile that is view-only for the caller. A primary control they may not run is dropped,
+         * so it never takes away one they may. An entry for a device not asked for, or not visible, is
+         * ignored, and so is every entry of a share link. The revision covers what was sent.
          */
         choices: ownTileChoices(DEVICE_TILES_BATCH_MAX),
         locale: localeField,
@@ -416,10 +418,12 @@ export const deviceTilesCapability = {
     ),
     /**
      * The candidates a person picks their OWN value and controls from (planning#1543): the answer of
-     * `getTileChoice`, for any device the caller may see, `null` otherwise. What applies WITHOUT an own
-     * choice is, per field, `stored` unless its key is in `stale`, else `automatic`; the labels are in
-     * `values` and `controls`. The person's choice is kept by the app and sent on each read; the hub
-     * stores nothing, and a candidate listed here grants no right to run it.
+     * `getTileChoice` at the caller's own level, for any device they may see, `null` otherwise. Every
+     * value is listed; a control only when the caller may run it, and none when the tile is view-only
+     * for them, also in `automatic`. What applies WITHOUT an own choice is, per field, `stored` unless
+     * its key is in `stale`, else `automatic`; the labels are in `values` and `controls`. `stored` is the
+     * household's, so it may name a control that is not in `controls`: one this caller may not run. The
+     * person's choice is kept by the app and sent on each read; the hub stores nothing.
      */
     getOwnTileChoiceOptions: method(
       z.object({ deviceId: DeviceIdSchema, locale: localeField }),
@@ -478,8 +482,10 @@ export const deviceTilesCapability = {
         choiceFrom: DeviceIdSchema.optional(),
         /**
          * The caller's own choice the tile was drawn with (`choices` of `getTiles`): the action is looked
-         * up on, and the answered tile drawn with, that same choice. It grants nothing: the call is
-         * judged as without it. Ignored for a linked action.
+         * up on, and the answered tile drawn with, that same choice. So it can make available an action
+         * the stored choice leaves out, never one the caller may not run: what they see, their right to
+         * run it and the phone lock are judged the same with it. Ignored for a linked action and for a
+         * share link.
          */
         choice: TileChoiceSchema.optional(),
         locale: localeField,
@@ -505,9 +511,8 @@ export const deviceTilesCapability = {
          */
         choiceFrom: DeviceIdSchema.optional(),
         /**
-         * The caller's own choice the tile was drawn with (`choices` of `getTiles`): the action is looked
-         * up on, and the answered tile drawn with, that same choice. It grants nothing: the call is
-         * judged as without it. Ignored for a linked action.
+         * The caller's own choice the tile was drawn with (`choices` of `getTiles`): only the answered
+         * tile follows it, the control runs the same without it. Ignored for a share link.
          */
         choice: TileChoiceSchema.optional(),
         locale: localeField,

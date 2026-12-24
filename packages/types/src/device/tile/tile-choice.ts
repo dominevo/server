@@ -79,7 +79,11 @@ export function mergeOwnTileChoice(
     own.primaryControl !== undefined && takes(own.primaryControl, 'primary')
       ? own.primaryControl
       : undefined
-  const valid = own.secondaryControls?.filter((id) => takes(id, 'secondary'))
+  // A key sent twice is one control, at its first place.
+  const valid =
+    own.secondaryControls === undefined
+      ? undefined
+      : [...new Set(own.secondaryControls)].filter((id) => takes(id, 'secondary'))
   const secondary =
     valid === undefined || (valid.length === 0 && own.secondaryControls?.length !== 0)
       ? undefined
@@ -213,6 +217,26 @@ export interface TileChoiceOptionsOf<T> {
 export type TileChoiceOptions = TileChoiceOptionsOf<TileText>
 export type TileChoiceOptionsDraft = TileChoiceOptionsOf<Phrase>
 
+/** One device command a control sends: what a caller must be allowed to run to use it. */
+export interface TileControlCall {
+  readonly cap: string
+  readonly method: string
+}
+
+/**
+ * The commands the device offers now behind one control (planning#1543): `unlock` on a lock that is
+ * locked, every arm action of an alarm. The hub judges a caller's level on it; it never leaves the hub.
+ */
+export interface TileControlCalls {
+  readonly id: string
+  readonly calls: readonly TileControlCall[]
+}
+
+/** What the hero answers the hub about a choice: the picker's options and the commands behind each control. */
+export type HeroTileChoiceOptions = TileChoiceOptions & {
+  readonly controlCalls: readonly TileControlCalls[]
+}
+
 const ValueSchema = z.object({
   key: z.string(),
   label: TileTextSchema,
@@ -236,3 +260,14 @@ export const TileChoiceOptionsSchema: z.ZodType<TileChoiceOptions> = z.object({
     secondaryControls: z.array(z.string()),
   }),
 })
+export const HeroTileChoiceOptionsSchema: z.ZodType<HeroTileChoiceOptions> =
+  TileChoiceOptionsSchema.and(
+    z.object({
+      controlCalls: z.array(
+        z.object({
+          id: z.string(),
+          calls: z.array(z.object({ cap: z.string(), method: z.string() })),
+        }),
+      ),
+    }),
+  )

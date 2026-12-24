@@ -73,6 +73,12 @@ export interface CapCaller {
    * stricter for a phone extension than for the app reads it.
    */
   readonly deviceBinding?: number
+  /**
+   * True only for a live-view SHARE LINK, stamped by the hub from the verified token's scopes. The
+   * link acts as the person who made it, on the devices it names and nothing more; a method that must
+   * be stricter for the link than for that person reads it.
+   */
+  readonly shareView?: true
 }
 
 /**
