@@ -24,6 +24,7 @@
 import { createHash } from 'node:crypto'
 import {
   restrictOscillation,
+  restrictSecondary,
   restrictTile,
   type MayRun,
   type TileVerdict,
@@ -68,9 +69,11 @@ import {
   type TileRunRefusal,
   type TileRunResult,
   type TileSections,
+  type TileSource,
   widgetPresetsFor,
 } from '@dominevo/types'
 import type { ClusterMetricsReader } from './cluster-metrics.js'
+import { choiceMark, ownChoice, ownChoicesOf, type ChoiceMark } from './own-choice.js'
 import { readValues as readWidgetValues } from './read-values.js'
 import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
 import { followsControlDefault, isShownInNotification } from '../camera-controls/quick-control.js'
@@ -170,6 +173,11 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly clusterMetrics: ClusterMetricsReader
   /** The words of the framework catalogs in a language (the group and reading labels of a design). */
   readonly catalogLookup: (locale: Locale) => CatalogLookup
+  /**
+   * The display name of every add-on by its id (planning#1547). Throws, or answers an empty map, when
+   * they cannot be read: the sources are then absent.
+   */
+  readonly addonNames: () => ReadonlyMap<string, string>
   /** Learns what a phone's widgets show from its own reads (planning#1443). Absent: nothing is learned. */
   readonly watch?: WidgetWatchTap
 }
@@ -237,13 +245,36 @@ const refKey = (ref: TileRef): string =>
  * would draw differently changes it, and an unchanged one never does. The ordered refs (a tile
  * unlinked, hidden or lost to the caller leaves the list), the locale, and every field of each
  * tile (state, name, icon, value, controls, notification flags). A tile that is absent is its
- * own mark.
+ * own mark. The caller's own choices (planning#1543) join it as they were SENT, so two choices
+ * never share a revision; without one the revision is what it always was.
  */
-export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]): string {
+export function revisionOf(
+  locale: Locale,
+  tiles: readonly (DeviceTile | null)[],
+  choices: readonly ChoiceMark[] = [],
+): string {
   const rows = tiles.map((t) => (t === null ? null : [refKey(t.ref), t]))
   return createHash('sha1')
-    .update(JSON.stringify([locale, rows]))
+    .update(JSON.stringify(choices.length === 0 ? [locale, rows] : [locale, rows, choices]))
     .digest('base64url')
+}
+
+/** The rooms of `devices`, each device under its OWN area; a room with none of them is not listed. */
+function roomsOf(devices: readonly SectionDevice[], areas: readonly Area[]): TileLocation[] {
+  const byArea = new Map<string, readonly number[]>()
+  for (const d of devices) {
+    if (d.areaId === null || d.areaId === undefined) continue
+    byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id])
+  }
+  return areas
+    .filter((area) => byArea.has(area.id))
+    .map((area) => ({
+      id: area.id,
+      name: area.name,
+      icon: resolveIconKey(area.icon, LOCATION_ICON_FALLBACK),
+      deviceIds: [...(byArea.get(area.id) ?? [])],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 type DeviceDesignEntry = Awaited<
@@ -258,7 +289,20 @@ interface RunCommon {
   readonly unlocked?: boolean
   /** The `choiceFrom` of the tile that was acted on (a tile standing in for a container). */
   readonly choiceFrom?: number
+  /** The caller's own choice that tile was drawn with (planning#1543). */
+  readonly choice?: TileChoice
   readonly locale?: Locale
+}
+
+/** Which choices a command is resolved against: the stored one's device, and the caller's own. */
+type ChoiceScope = Pick<TileRequest, 'choiceFrom' | 'ownChoice'>
+
+/** The scope of a request, with no key for what is absent. */
+function scopeOf(choiceFrom: number | undefined, own: TileChoice | undefined): ChoiceScope {
+  return {
+    ...(choiceFrom === undefined ? {} : { choiceFrom }),
+    ...(own === undefined ? {} : { ownChoice: own }),
+  }
 }
 
 export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesProvider {
@@ -322,33 +366,48 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
    * is judged by `mayRun`, the same check `run` applies, and so is every action of an unknown state's
    * pair and of the row (`restrictTile`). A call that cannot be resolved here (it needs a value the
    * tile does not hold) leaves the action drawn as able; `run` still refuses it. Index-aligned.
+   *
+   * The caller's OWN choice (planning#1543) only narrows: a tile that is view-only without it stays
+   * view-only with it, and the controls it may have picked are judged one by one.
    */
   const verdictsOf = async (
     items: readonly TileRequest[],
     tiles: readonly (DeviceTile | null)[],
     subject: LinkedSubject,
     locale: Locale,
-  ): Promise<readonly (TileVerdict | null)[]> =>
-    Promise.all(
+  ): Promise<readonly (TileVerdict | null)[]> => {
+    const owned = subject.isAdmin ? [] : items.filter((item) => item.ownChoice !== undefined)
+    const plainGated = new Set<TileRequest>()
+    if (owned.length > 0) {
+      const plain = owned.map(({ ownChoice: _own, ...item }): TileRequest => item)
+      const read = await hero().getTiles({ items: plain, locale })
+      const verdicts = await verdictsOf(plain, read, subject, locale)
+      // A tile that could not be read without the choice proves nothing: view-only.
+      owned.forEach((item, i) => {
+        if (verdicts[i]?.kind !== 'drawn') plainGated.add(item)
+      })
+    }
+    return Promise.all(
       items.map(async (item, i): Promise<TileVerdict | null> => {
         const tile = tiles[i]
         if (!tile) return null
         if (subject.isAdmin) return { kind: 'drawn', tile }
         if (item.ref.kind !== 'device') return { kind: 'drawn', tile }
+        if (plainGated.has(item)) return { kind: 'gated' }
         const may: MayRun = async (command, value) => {
           try {
             const resolved =
               command.via === 'run'
                 ? await hero().resolveTileCall({
                     deviceId: item.deviceId,
-                    ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
+                    ...scopeOf(item.choiceFrom, item.ownChoice),
                     action: command.action,
                     ...(value === undefined ? {} : { value }),
                     locale,
                   })
                 : await hero().resolveControlCall({
                     deviceId: item.deviceId,
-                    ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
+                    ...scopeOf(item.choiceFrom, item.ownChoice),
                     controlId: command.control,
                     ...(command.operand === undefined && value === undefined
                       ? {}
@@ -365,23 +424,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             return true
           }
         }
-        return restrictTile(tile, may)
+        const verdict = await restrictTile(tile, may)
+        return verdict.kind === 'gated' || item.ownChoice === undefined
+          ? verdict
+          : { kind: 'drawn', tile: await restrictSecondary(verdict.tile, may) }
       }),
     )
-
-  /** The devices of `items` whose tile is view-only for this subject (their primary, or all of a pair, is denied). */
-  const deniedDevices = async (
-    items: readonly TileRequest[],
-    tiles: readonly (DeviceTile | null)[],
-    subject: LinkedSubject,
-    locale: Locale,
-  ): Promise<ReadonlySet<number>> => {
-    const verdicts = await verdictsOf(items, tiles, subject, locale)
-    const denied = new Set<number>()
-    items.forEach((item, i) => {
-      if (verdicts[i]?.kind === 'gated') denied.add(item.deviceId)
-    })
-    return denied
   }
 
   /**
@@ -516,6 +564,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     readonly caller: CapCaller
     readonly deviceIds: readonly number[]
     readonly locale?: Locale
+    /** The caller's own choices, by the id that was ASKED for (planning#1543). */
+    readonly choices: ReadonlyMap<number, TileChoice>
   }): Promise<(DeviceTile | null)[]> => {
     const { userId } = input.caller
     let subject: LinkedSubject
@@ -545,8 +595,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ref: { kind: 'device', deviceId: id },
         authority: id,
         ...(iconOverride === undefined ? {} : { iconOverride }),
-        // The tile of a container is its primary child's: the choice is still the container's.
-        ...(container !== undefined && container !== id ? { choiceFrom: container } : {}),
+        // The tile of a container is its primary child's: the choice is still the container's, the
+        // stored one and the caller's own alike.
+        ...scopeOf(
+          container !== undefined && container !== id ? container : undefined,
+          input.choices.get(container ?? id),
+        ),
       }
     })
     const raw = await tilesOf(items, input.locale, subject)
@@ -561,12 +615,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   }
 
   const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
-    const tiles = await readTiles(input)
+    const choices = ownChoicesOf(input.choices, input.deviceIds)
+    const { caller, deviceIds, locale } = input
+    const tiles = await readTiles({ caller, deviceIds, locale, choices })
     // What the phone is about to show; a recording never delays or fails the answer.
-    record('tiles', input.caller, () =>
-      deps.watch?.recordTiles(input.caller, input.locale, input.deviceIds, tiles),
+    record('tiles', caller, () =>
+      deps.watch?.recordTiles(caller, locale, deviceIds, tiles, choices),
     )
-    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
+    const revision = revisionOf(locale ?? DEFAULT_LOCALE, tiles, choiceMark(choices))
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, tiles, revision }
   }
@@ -635,11 +691,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     }
     const lang = input.locale ?? DEFAULT_LOCALE
     const { deviceId } = input
+    const chosen = ownChoice(input.choice)
     // Not visible reads as unknown: the same answer as an id that does not exist.
     let detail: DeviceDetail | null = null
     if (mayView(subject, userId, deviceId)) {
       const choiceFrom = choiceOwnerOf(subject, userId, deviceId, input.choiceFrom)
-      const own = choiceFrom === undefined ? {} : { choiceFrom }
+      const own = scopeOf(choiceFrom, chosen)
       detail = await hero().getDetail({ deviceId, ...own, locale: lang, caller: input.caller })
       if (detail !== null) {
         const item: TileRequest = {
@@ -664,7 +721,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       }
     }
     const revision = createHash('sha1')
-      .update(JSON.stringify([lang, detail]))
+      .update(
+        JSON.stringify(
+          chosen === undefined
+            ? [lang, detail]
+            : [lang, detail, choiceMark(new Map([[deviceId, chosen]]))],
+        ),
+      )
       .digest('base64url')
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, detail, revision }
@@ -716,6 +779,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const lang = input.locale ?? DEFAULT_LOCALE
     const lookup = deps.catalogLookup(lang)
     const known = input.known ?? {}
+    const choices = ownChoicesOf(input.choices, input.deviceIds)
     const designs: DeviceDesignEntry[] = []
     const unavailable: number[] = []
     const failed: number[] = []
@@ -733,7 +797,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             deviceId,
             input.choiceFrom?.[String(deviceId)],
           )
-          const own = choiceFrom === undefined ? {} : { choiceFrom }
+          const chosen = choices.get(deviceId)
+          const own = scopeOf(choiceFrom, chosen)
           let detail = await hero().getDetail({
             deviceId,
             ...own,
@@ -751,8 +816,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             authority: deviceId,
             ...own,
           }
-          const denied = await deniedDevices([item], [detail.tile], subject, lang)
-          if (denied.has(deviceId)) {
+          const [verdict] = await verdictsOf([item], [detail.tile], subject, lang)
+          if (verdict?.kind === 'gated') {
             canActuate = false
             detail = await hero().getDetail({
               deviceId,
@@ -765,6 +830,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
               unavailable.push(deviceId)
               return
             }
+          } else if (chosen !== undefined && verdict?.kind === 'drawn') {
+            detail = { ...detail, tile: verdict.tile }
           }
           detail = withOscillationAccess(detail, deviceId, subject)
           const composite = levelSpecOf(detail.tile.kind, detail.tile.role)?.parts === true
@@ -784,16 +851,18 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           // commands of THIS device, never with a value, a selection or which way the primary flips.
           // The operator's tile choice that was APPLIED (the container's, when the tile stands in for
           // one) is part of it: a widget installed before the choice must redraw.
-          // Only a STORED choice joins the hash: a device without one keeps the version it always had.
+          // Only a choice that EXISTS joins the hash: a device without a stored one, asked without an
+          // own one, keeps the version it always had.
           const storedChoice = await storedChoiceOf(choiceFrom ?? deviceId)
+          const built = [lang, design, commands, controls, look]
+          const versioned =
+            chosen === undefined
+              ? storedChoice === null
+                ? built
+                : [...built, storedChoice]
+              : [...built, storedChoice, choiceMark(new Map([[deviceId, chosen]]))]
           const designVersion = createHash('sha1')
-            .update(
-              JSON.stringify(
-                storedChoice === null
-                  ? [lang, design, commands, controls, look]
-                  : [lang, design, commands, controls, look, storedChoice],
-              ),
-            )
+            .update(JSON.stringify(versioned))
             .digest('base64url')
           designs.push(
             known[String(deviceId)] === designVersion
@@ -852,6 +921,9 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (!mayView(subject, userId, input.deviceId)) return null
     return choiceOptionsOf(input.deviceId, input.locale ?? DEFAULT_LOCALE, subject, userId)
   }
+
+  // The same answer for anyone who may SEE the device: the choice made from it is kept by the app.
+  const getOwnTileChoiceOptions: IDeviceTilesProvider['getOwnTileChoiceOptions'] = getTileChoice
 
   /** The keys of `patch` the options do not offer for their slot, or that break the choice's own rules. */
   const refusedKeys = (options: TileChoiceOptions, patch: TileChoicePatch): readonly string[] => {
@@ -960,6 +1032,48 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return { unchanged: false, tiles, revision }
   }
 
+  /** The devices already reported below: one line per device for the life of the process. */
+  const unnamedSourceSaid = new Set<number>()
+
+  /**
+   * The add-ons `visible` comes from, by name (planning#1547). `undefined` = the names could not be
+   * read: absent, never an empty list. A device whose add-on has no name (it is not installed any
+   * more) is in no source: the package id is never shown in its place.
+   */
+  const sourcesOf = (visible: readonly SectionDevice[]): TileSource[] | undefined => {
+    let names: ReadonlyMap<string, string>
+    try {
+      names = deps.addonNames()
+    } catch (err) {
+      deps.logger.warn('the add-on names could not be read — the device sources are absent', {
+        meta: { error: errorText(err) },
+      })
+      return undefined
+    }
+    if (names.size === 0) {
+      deps.logger.warn('no add-on has a name yet — the device sources are absent')
+      return undefined
+    }
+    const byAddon = new Map<string, TileSource>()
+    for (const d of visible) {
+      const id = d.addonId
+      const name = id === undefined ? undefined : names.get(id)
+      if (id === undefined || name === undefined) {
+        if (unnamedSourceSaid.has(d.id)) continue
+        unnamedSourceSaid.add(d.id)
+        deps.logger.debug('a device has no named add-on — it is in no source', {
+          tags: { deviceId: d.id },
+          meta: { addonId: id ?? null },
+        })
+        continue
+      }
+      byAddon.set(id, { id, name, deviceIds: [...(byAddon.get(id)?.deviceIds ?? []), d.id] })
+    }
+    return [...byAddon.values()].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+    )
+  }
+
   const listSections: IDeviceTilesProvider['listSections'] = async (input) => {
     const { userId } = input.caller
     let subject: LinkedSubject
@@ -990,25 +1104,19 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     // A room is an AREA (planning#961). A device is listed under its OWN area only — the room
     // the operator put it in — never under that area's ancestors; an unassigned device, or one
     // whose area is not in the tree, is in no room.
-    const byArea = new Map<string, number[]>()
-    for (const d of listed) {
-      if (d.areaId === null || d.areaId === undefined) continue
-      byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id])
-    }
-    const locations: TileLocation[] = areas
-      .filter((area) => byArea.has(area.id))
-      .map((area) => ({
-        id: area.id,
-        name: area.name,
-        icon: resolveIconKey(area.icon, LOCATION_ICON_FALLBACK),
-        deviceIds: byArea.get(area.id) ?? [],
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
+    const locations = roomsOf(listed, areas)
+    const sources = sourcesOf(visible)
     const sections: TileSections = {
       cameras: listed.filter((d) => d.isCamera).map((d) => d.id),
       devices: listed.filter((d) => !d.isCamera).map((d) => d.id),
       locations,
       containers: containers.map((c) => c.tile),
+      ...(sources === undefined ? {} : { sources }),
+      // `locations` leaves the folded children out; here each is under the area IT sits in.
+      childLocations: roomsOf(
+        visible.filter((d) => folded.has(d.id)),
+        areas,
+      ),
     }
     return sections
   }
@@ -1226,9 +1334,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     targetId: number,
     input: RunCommon,
     what: string,
-    resolve: (
-      choiceFrom: number | undefined,
-    ) => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
+    resolve: (scope: ChoiceScope) => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
     tileAction?: string,
   ): Promise<TileRunResult> => {
     const { caller } = input
@@ -1251,10 +1357,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
     }
     const choiceFrom = choiceOwnerOf(subject, caller.userId, targetId, input.choiceFrom)
-    const choiceOf = choiceFrom === undefined ? {} : { choiceFrom }
+    const scope = scopeOf(choiceFrom, ownChoice(input.choice))
     let resolved: Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
     try {
-      resolved = await resolve(choiceFrom)
+      resolved = await resolve(scope)
     } catch (err) {
       return refuse(authority, 'unavailable', 'the action could not be resolved', {
         targetDeviceId: targetId,
@@ -1268,7 +1374,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             deviceId: targetId,
             ref: { kind: 'device', deviceId: targetId },
             authority,
-            ...choiceOf,
+            ...scope,
             ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
           },
           input.locale,
@@ -1351,7 +1457,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         deviceId: targetId,
         ref: { kind: 'device', deviceId: targetId },
         authority,
-        ...choiceOf,
+        ...scope,
         ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
       },
       input.locale,
@@ -1380,10 +1486,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       targetId,
       input,
       input.action,
-      (choiceFrom) =>
+      (scope) =>
         hero().resolveTileCall({
           deviceId: targetId,
-          ...(choiceFrom === undefined ? {} : { choiceFrom }),
+          ...scope,
           action: input.action,
           ...(input.value === undefined ? {} : { value: input.value }),
           locale: input.locale ?? DEFAULT_LOCALE,
@@ -1392,10 +1498,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
 
   const runControl: IDeviceTilesProvider['runControl'] = async (input) =>
-    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, (choiceFrom) =>
+    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, (scope) =>
       hero().resolveControlCall({
         deviceId: input.deviceId,
-        ...(choiceFrom === undefined ? {} : { choiceFrom }),
+        ...scope,
         controlId: input.controlId,
         ...(input.value === undefined ? {} : { value: input.value }),
         locale: input.locale ?? DEFAULT_LOCALE,
@@ -1474,7 +1580,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
 
   // A re-read goes through the same reads, as the same caller, and is never recorded itself.
   deps.watch?.bindReader({
-    tiles: (caller, deviceIds, locale) => readTiles({ caller, deviceIds, locale }),
+    tiles: (caller, deviceIds, locale, choices) =>
+      readTiles({ caller, deviceIds, locale, choices }),
     values: (caller, items) => readItems({ caller, items }),
   })
 
@@ -1489,6 +1596,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     unpublishDesign,
     getTiles,
     getTileChoice,
+    getOwnTileChoiceOptions,
     setTileChoice,
     readValues,
     getDetail,

@@ -121,6 +121,8 @@ export interface DeviceListPort {
 /** What a section is built from: the identity and place of a device. */
 export interface SectionDevice {
   readonly id: number
+  /** The addon that owns the device (a merged device: the owner of the merged one). */
+  readonly addonId?: string | undefined
   readonly name: string
   readonly isCamera: boolean
   readonly disabled: boolean

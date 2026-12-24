@@ -11,13 +11,15 @@
  * - a row unit is kept whole or dropped whole: its parts stay together, so a unit with ONE part the
  *   caller may not run is dropped (a volume block without its mute would mislead).
  */
-import type {
-  DeviceDetail,
-  DeviceTile,
-  TileAction,
-  TileRowCommand,
-  TileRowPart,
-  TileRowUnit,
+import {
+  TILE_SECONDARY_VALUE_ACTION,
+  type DeviceDetail,
+  type DeviceTile,
+  type TileAction,
+  type TileSecondary,
+  type TileRowCommand,
+  type TileRowPart,
+  type TileRowUnit,
 } from '@dominevo/types'
 
 /** `true` = the caller may run it, or it cannot be judged here (the run itself still refuses). */
@@ -95,6 +97,35 @@ export async function restrictTile(tile: DeviceTile, may: MayRun): Promise<TileV
   return { kind: 'drawn', tile: next }
 }
 
+/** The value a secondary control is judged with: the one it holds, else one it takes. */
+function judgedValueOf(s: TileSecondary): number | string | undefined {
+  switch (s.type) {
+    case 'level':
+    case 'speed':
+    case 'position':
+      return s.value ?? 0
+    case 'setpoint':
+      return s.value ?? s.min
+    case 'modes':
+      return s.current ?? s.options[0]?.value
+  }
+}
+
+/**
+ * The tile without the secondary controls the caller may not run. Applied when the caller sent their
+ * own choice (planning#1543): what they picked must not draw a control `run` would refuse.
+ */
+export async function restrictSecondary(tile: DeviceTile, may: MayRun): Promise<DeviceTile> {
+  const allowed = await Promise.all(
+    tile.secondary.map((s) =>
+      may({ via: 'run', action: TILE_SECONDARY_VALUE_ACTION[s.type] }, judgedValueOf(s)),
+    ),
+  )
+  return allowed.every(Boolean)
+    ? tile
+    : { ...tile, secondary: tile.secondary.filter((_, i) => allowed[i] === true) }
+}
+
 /** What a caller may run of a fan's oscillation: the per-axis method, and the single flag. */
 export interface OscillationAccess {
   readonly axes: boolean
@@ -121,8 +152,14 @@ export function restrictOscillation(detail: DeviceDetail, access: OscillationAcc
   const { oscillation: mirror, ...tileRest } = detail.tile
   let tile: DeviceTile = detail.tile
   if (mirror !== undefined) {
-    if (hasAxes && !access.axes) tile = access.single ? { ...tileRest, oscillation: { on: mirror.on } } : tileRest
+    if (hasAxes && !access.axes)
+      tile = access.single ? { ...tileRest, oscillation: { on: mirror.on } } : tileRest
     else if (!hasAxes && !access.single) tile = tileRest
   }
-  return { ...rest, rows, tile, ...(access.axes && axes !== undefined ? { oscillation: axes } : {}) }
+  return {
+    ...rest,
+    rows,
+    tile,
+    ...(access.axes && axes !== undefined ? { oscillation: axes } : {}),
+  }
 }

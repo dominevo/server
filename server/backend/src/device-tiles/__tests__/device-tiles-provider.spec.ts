@@ -175,6 +175,11 @@ interface Opts {
   readonly hostPick?: string
   /** The widget watch the provider reports each read to. */
   readonly watch?: WidgetWatchTap
+  /** Which add-on each device comes from, and the add-on names (`null` = they cannot be read). */
+  readonly addons?: {
+    readonly of: Readonly<Record<number, string>>
+    readonly names: Readonly<Record<string, string>> | null
+  }
 }
 
 const TEXT = (text: string) => ({ key: text, params: {}, text })
@@ -217,7 +222,12 @@ function world(opts: Opts = {}) {
   const actionRuns: { actionId: string; deviceId: number }[] = []
   const heroItems: TileRequest[][] = []
   /** Whose choice each hero read named, per method. */
-  const heroChoiceFrom: { method: string; deviceId: number; choiceFrom: number | undefined }[] = []
+  const heroChoiceFrom: {
+    method: string
+    deviceId: number
+    choiceFrom: number | undefined
+    ownChoice?: TileChoice | undefined
+  }[] = []
   const tileChoiceWrites: { deviceId: number; tileChoice: TileChoice | null }[] = []
   const heroActuate: (boolean | undefined)[] = []
   /** The caller each detail read carried (the Where row of a personal device is decided on it). */
@@ -592,7 +602,11 @@ function world(opts: Opts = {}) {
           ...(item.ref.kind === 'device' && canActuate !== false
             ? {
                 primary: {
-                  id: primaryIdOf(item.deviceId),
+                  // An own choice of `start` leads with an action no call is known for.
+                  id:
+                    item.ownChoice?.primaryControl === 'start'
+                      ? ('start' as const)
+                      : primaryIdOf(item.deviceId),
                   label: { key: 'k', params: {}, text: 't' },
                   confirm: null,
                   needsInput: false,
@@ -616,8 +630,8 @@ function world(opts: Opts = {}) {
         }),
       )
     },
-    getDetail: async ({ deviceId, canActuate, caller, choiceFrom }) => {
-      heroChoiceFrom.push({ method: 'getDetail', deviceId, choiceFrom })
+    getDetail: async ({ deviceId, canActuate, caller, choiceFrom, ownChoice }) => {
+      heroChoiceFrom.push({ method: 'getDetail', deviceId, choiceFrom, ownChoice })
       heroActuate.push(canActuate)
       heroCallers.push(caller)
       if (state.detailThrows.has(deviceId)) throw new Error('the hero read failed')
@@ -714,8 +728,9 @@ function world(opts: Opts = {}) {
       deviceId,
       controlId,
       choiceFrom,
+      ownChoice,
     }): Promise<TileCallResolution> => {
-      heroChoiceFrom.push({ method: 'resolveControlCall', deviceId, choiceFrom })
+      heroChoiceFrom.push({ method: 'resolveControlCall', deviceId, choiceFrom, ownChoice })
       if (controlId === 'plug.keypad') {
         // A plain (unguarded) device exposing a lock control.
         return {
@@ -745,8 +760,13 @@ function world(opts: Opts = {}) {
         }),
       }
     },
-    resolveTileCall: async ({ deviceId, action, choiceFrom }): Promise<TileCallResolution> => {
-      heroChoiceFrom.push({ method: 'resolveTileCall', deviceId, choiceFrom })
+    resolveTileCall: async ({
+      deviceId,
+      action,
+      choiceFrom,
+      ownChoice,
+    }): Promise<TileCallResolution> => {
+      heroChoiceFrom.push({ method: 'resolveTileCall', deviceId, choiceFrom, ownChoice })
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
       const mapped = opts.callOf?.[action]
@@ -795,7 +815,15 @@ function world(opts: Opts = {}) {
     actions: () => actions,
     heroLayout: () => hero,
     catalogLookup: () => englishLookup,
-    deviceList: () => deviceList,
+    deviceList: () => ({
+      ...deviceList,
+      listAll: async (input) =>
+        (await deviceList.listAll(input)).map((d) => ({ ...d, addonId: opts.addons?.of[d.id] })),
+    }),
+    addonNames: () => {
+      if (opts.addons?.names === null) throw new Error('the registry is not ready')
+      return new Map(Object.entries(opts.addons?.names ?? {}))
+    },
     clusterMetrics: {
       nodeMetric: async (nodeId, metric) => {
         clusterCalls.push(`node:${nodeId ?? 'cluster'}:${metric}`)
@@ -1365,6 +1393,45 @@ describe('a device credential of a plain person (planning#1544)', () => {
         ok: false,
         code: 'FORBIDDEN',
       })
+    })
+
+    it('offers the person the candidates of their own choice, and never of a device not theirs', async () => {
+      const { call } = await callAs(PERSON)
+      expect(await call('getOwnTileChoiceOptions', { deviceId: LOCK })).toMatchObject({
+        ok: true,
+        value: { deviceId: LOCK, controls: [{ id: 'turnOn' }, {}, {}, {}] },
+      })
+      expect(await call('getOwnTileChoiceOptions', { deviceId: OWNED_BY_OTHER })).toMatchObject({
+        ok: false,
+        code: 'FORBIDDEN',
+      })
+    })
+
+    it('a choice kept for a device the person lost never refuses the read', async () => {
+      const { call } = await callAs(PERSON)
+      const choices = [{ deviceId: OWNED_BY_OTHER, choice: { primaryControl: 'turnOn' } }]
+      const input = { deviceIds: [LOCK], locale: 'en' }
+      expect(await call('getTiles', { ...input, choices })).toEqual(await call('getTiles', input))
+      expect(await call('getDeviceDesigns', { ...input, choices })).toEqual(
+        await call('getDeviceDesigns', input),
+      )
+    })
+
+    it('a device listed twice in choices, or more choices than devices, is a bad request', async () => {
+      const { call } = await callAs(PERSON)
+      const entry = (deviceId: number) => ({ deviceId, choice: { primaryControl: 'turnOn' } })
+      const many = (n: number) => Array.from({ length: n }, (_, i) => entry(i + 1))
+      for (const [method, choices] of [
+        ['getTiles', [entry(LOCK), entry(LOCK)]],
+        ['getTiles', many(65)],
+        ['getDeviceDesigns', [entry(LOCK), entry(LOCK)]],
+        ['getDeviceDesigns', many(33)],
+      ] as const) {
+        expect(await call(method, { deviceIds: [LOCK], choices })).toMatchObject({
+          ok: false,
+          code: 'BAD_REQUEST',
+        })
+      }
     })
 
     it.each([
@@ -2243,11 +2310,30 @@ describe('the widget watch tap (planning#1443)', () => {
     const { calls, tap, readerOf } = spyTap()
     const { provider } = world({ watch: tap })
     expect(provider).toBeDefined()
-    const tiles = await readerOf().tiles(PHONE, [LOCK, OWNED_BY_OTHER], 'en')
+    const tiles = await readerOf().tiles(PHONE, [LOCK, OWNED_BY_OTHER], 'en', new Map())
     // Someone else's device reads as absent for this caller: the same gate as a normal read.
     expect(tiles.map((t) => t?.ref ?? null)).toEqual([{ kind: 'device', deviceId: LOCK }, null])
     await readerOf().values(PHONE, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])
     expect(calls).toEqual([])
+  })
+
+  it('the own choice is reported with the tiles, and a re-read is drawn with it (planning#1543)', async () => {
+    const { tap, readerOf } = spyTap()
+    const recorded: ReadonlyMap<number, TileChoice>[] = []
+    const { provider, heroItems } = world({
+      watch: { ...tap, recordTiles: (_c, _l, _i, _t, choices) => void recorded.push(choices) },
+    })
+    const choice: TileChoice = { primaryValue: 'measurement:power' }
+    await provider.getTiles({
+      deviceIds: [LOCK],
+      choices: [{ deviceId: LOCK, choice }],
+      caller: PHONE,
+    })
+    expect(recorded).toEqual([new Map([[LOCK, choice]])])
+    await readerOf().tiles(PHONE, [LOCK], 'en', recorded[0] ?? new Map())
+    // Each read also reads the tile without it, to judge what it may open.
+    const drawn = heroItems.filter((items) => items[0]?.ownChoice !== undefined)
+    expect(drawn.map((items) => items[0]?.ownChoice)).toEqual([choice, choice])
   })
 
   it('a recording that throws never fails the read, and its warning names the phone', async () => {
@@ -2439,5 +2525,268 @@ describe('whose tile choice a read or a run applies', () => {
       .update(JSON.stringify(['en', entry.design, entry.commands, entry.controls, entry.look]))
       .digest('base64url')
     expect(entry.designVersion).toBe(before)
+  })
+})
+
+describe("the caller's own tile choice (planning#1543)", () => {
+  const A: TileChoice = { primaryValue: 'measurement:power' }
+  const B: TileChoice = { secondaryControls: ['setLevel'] }
+  const owns = (w: ReturnType<typeof world>, method: string) =>
+    w.heroChoiceFrom.filter((c) => c.method === method).map((c) => c.ownChoice)
+  const tilesOf = async (
+    w: ReturnType<typeof world>,
+    deviceId: number,
+    choice?: TileChoice,
+    ifChangedSince?: string,
+  ) =>
+    w.provider.getTiles({
+      deviceIds: [deviceId],
+      ...(choice === undefined ? {} : { choices: [{ deviceId, choice }] }),
+      ...(ifChangedSince === undefined ? {} : { ifChangedSince }),
+      caller: CALLER,
+    })
+
+  it('reaches the hero for the device it names, and no other', async () => {
+    const w = world()
+    await w.provider.getTiles({
+      deviceIds: [LOCK, SWITCH],
+      choices: [{ deviceId: SWITCH, choice: A }],
+      caller: CALLER,
+    })
+    expect(w.heroItems[0]?.map((i) => i.ownChoice)).toEqual([undefined, A])
+  })
+
+  it('an entry for a device not asked for, or not visible, changes nothing at all', async () => {
+    const plain = await tilesOf(world(), SWITCH)
+    for (const deviceId of [LOCK, OWNED_BY_OTHER, 4242]) {
+      const r = await world().provider.getTiles({
+        deviceIds: [SWITCH],
+        choices: [{ deviceId, choice: A }],
+        caller: CALLER,
+      })
+      expect(r).toEqual(plain)
+    }
+    // Asked for and not visible: the same answer as an id that does not exist.
+    const answer = async (deviceId: number) => {
+      const r = await tilesOf(world(), deviceId, A)
+      return r.unchanged ? 'unchanged' : r.tiles
+    }
+    expect(await answer(OWNED_BY_OTHER)).toEqual([null])
+    expect(await answer(4242)).toEqual([null])
+  })
+
+  it('no choice, an empty list and an empty choice are the read of today', async () => {
+    const plain = await tilesOf(world(), SWITCH)
+    expect(await tilesOf(world(), SWITCH, {})).toEqual(plain)
+    const none = { deviceIds: [SWITCH], choices: [], caller: CALLER }
+    expect(await world().provider.getTiles(none)).toEqual(plain)
+    if (plain.unchanged) throw new Error('expected tiles')
+    expect(plain.revision).toBe(revisionOf('en', plain.tiles))
+  })
+
+  it('one `since`, two choices: the second is never `unchanged` (tiles)', async () => {
+    const w = world()
+    const first = await tilesOf(w, SWITCH, A)
+    if (first.unchanged) throw new Error('expected tiles')
+    expect((await tilesOf(w, SWITCH, A, first.revision)).unchanged).toBe(true)
+    expect((await tilesOf(w, SWITCH, B, first.revision)).unchanged).toBe(false)
+    expect((await tilesOf(w, SWITCH, undefined, first.revision)).unchanged).toBe(false)
+  })
+
+  it('one `since`, two choices: the second is never `unchanged` (detail)', async () => {
+    const w = world()
+    const read = (choice: TileChoice | undefined, ifChangedSince?: string) =>
+      w.provider.getDetail({
+        deviceId: SWITCH,
+        ...(choice === undefined ? {} : { choice }),
+        ...(ifChangedSince === undefined ? {} : { ifChangedSince }),
+        caller: CALLER,
+      })
+    const first = await read(A)
+    if (first.unchanged) throw new Error('expected a detail')
+    expect((await read(A, first.revision)).unchanged).toBe(true)
+    expect((await read(B, first.revision)).unchanged).toBe(false)
+    expect((await read(undefined, first.revision)).unchanged).toBe(false)
+    expect(owns(w, 'getDetail')).toEqual([A, A, B, undefined])
+  })
+
+  it('one known version, two choices: the second is never `unchanged` (designs)', async () => {
+    const w = world()
+    const read = async (choice: TileChoice | undefined, version?: string) => {
+      const r = await w.provider.getDeviceDesigns({
+        deviceIds: [SWITCH],
+        ...(choice === undefined ? {} : { choices: [{ deviceId: SWITCH, choice }] }),
+        ...(version === undefined ? {} : { known: { [String(SWITCH)]: version } }),
+        caller: CALLER,
+      })
+      const [entry] = r.designs
+      if (entry === undefined) throw new Error('expected a design')
+      return entry
+    }
+    const plain = await read(undefined)
+    const first = await read(A)
+    expect(first.designVersion).not.toBe(plain.designVersion)
+    expect((await read(A, first.designVersion)).unchanged).toBe(true)
+    expect((await read(B, first.designVersion)).unchanged).toBe(false)
+    expect((await read({}, plain.designVersion)).unchanged).toBe(true)
+    // The stored choice still moves it: a field the person left out follows the operator's.
+    await w.provider.setTileChoice({
+      deviceId: SWITCH,
+      choice: { primaryControl: 'turnOn' },
+      caller: CALLER,
+    })
+    expect((await read(A, first.designVersion)).unchanged).toBe(false)
+  })
+
+  it('names the container that was asked for, and is applied to the child that stands in for it', async () => {
+    const w = world({ containers: true })
+    const options = await w.provider.getOwnTileChoiceOptions({ deviceId: AC, caller: CALLER })
+    expect(options?.deviceId).toBe(AC)
+    const r = await w.provider.getTiles({
+      deviceIds: [AC],
+      // The child's own entry names a device that was not asked for: ignored.
+      choices: [
+        { deviceId: AC_CLIMATE, choice: B },
+        { deviceId: AC, choice: A },
+      ],
+      caller: CALLER,
+    })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles[0]?.ref).toEqual({ kind: 'device', deviceId: AC_CLIMATE })
+    expect(w.heroItems[0]?.[0]).toMatchObject({
+      deviceId: AC_CLIMATE,
+      choiceFrom: AC,
+      ownChoice: A,
+    })
+  })
+
+  it('a run and a control run are resolved, and answered, with it', async () => {
+    const w = world({ containers: true })
+    const scope = { choiceFrom: AC, choice: A, caller: CALLER }
+    const ref = { kind: 'device' as const, deviceId: AC_CLIMATE }
+    const ran = await w.provider.run({ deviceId: AC_CLIMATE, ref, action: 'turnOn', ...scope })
+    expect(ran.status).toBe('ok')
+    await w.provider.runControl({ deviceId: AC_CLIMATE, controlId: 'lock.key', ...scope })
+    expect(owns(w, 'resolveTileCall')[0]).toEqual(A)
+    expect(owns(w, 'resolveControlCall')).toEqual([A])
+    // The settled tile of each: the first read after a run carries the choice.
+    expect(w.heroItems.filter(([i]) => i?.ownChoice !== undefined)).toHaveLength(2)
+  })
+
+  it('never opens a tile that is view-only without it', async () => {
+    const start: TileChoice = { primaryControl: 'start' }
+    const subject = { isAdmin: false, scopes: [...VIEW_ONLY] }
+    // The control it leads with cannot be judged here, which alone would draw it as able.
+    const able = await tilesOf(world(), SWITCH, start)
+    expect(able.unchanged ? null : able.tiles[0]?.primary?.id).toBe('start')
+    const w = world({ subject })
+    const r = await tilesOf(w, SWITCH, start)
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles[0]).toMatchObject({ primary: null, primaryGated: true, secondary: [] })
+    await w.provider.getDetail({ deviceId: SWITCH, choice: start, caller: CALLER })
+    expect(w.heroActuate.at(-1)).toBe(false)
+    w.heroActuate.length = 0
+    await w.provider.getDeviceDesigns({
+      deviceIds: [SWITCH],
+      choices: [{ deviceId: SWITCH, choice: start }],
+      caller: CALLER,
+    })
+    expect(w.heroActuate.at(-1)).toBe(false)
+  })
+
+  it('a control picked but not allowed is not drawn, and a run of it is refused', async () => {
+    const w = world({
+      subject: {
+        isAdmin: false,
+        scopes: [
+          ...VIEW_ONLY,
+          { type: 'capability', target: 'lock-control', access: ['view', 'create'] },
+        ],
+      },
+      callOf: {
+        turnOn: { cap: 'lock-control', method: 'lock' },
+        setLevel: { cap: 'switch', method: 'toggle' },
+      },
+    })
+    const r = await tilesOf(w, SWITCH, B)
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles[0]?.primary?.id).toBe('turnOn')
+    expect(r.tiles[0]?.secondary).toEqual([])
+    const ran = await w.provider.run({
+      deviceId: SWITCH,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'setLevel',
+      value: 10,
+      choice: B,
+      caller: CALLER,
+    })
+    expect(ran).toEqual({ status: 'refused', reason: 'no-access' })
+    expect(w.ran).toEqual([])
+  })
+
+  it('the options of a device the caller may not see are null, and nothing is ever stored', async () => {
+    const w = world()
+    const ask = (deviceId: number) =>
+      w.provider.getOwnTileChoiceOptions({ deviceId, caller: CALLER })
+    expect(await ask(OWNED_BY_OTHER)).toBeNull()
+    expect(await ask(SWITCH)).toEqual(
+      await w.provider.getTileChoice({ deviceId: SWITCH, caller: CALLER }),
+    )
+    await tilesOf(w, SWITCH, A)
+    expect(w.tileChoiceWrites).toEqual([])
+  })
+})
+
+describe('listSections — sources and the rooms of folded children (planning#1547)', () => {
+  const OF = {
+    [CAMERA]: 'provider-b',
+    [LOCK]: 'provider-a',
+    [SWITCH]: 'provider-b',
+    [OWNED_BY_OTHER]: 'provider-c',
+    [AC]: 'provider-a',
+    [AC_SWITCH]: 'provider-a',
+    [AC_CLIMATE]: 'provider-b',
+    [EMPTY_BOX]: 'provider-gone',
+  }
+  const NAMES = { 'provider-a': 'Zeta home', 'provider-b': 'Alpha cams', 'provider-c': 'Hidden' }
+
+  it('every visible device, containers and children included, is in the one add-on that owns it', async () => {
+    const w = world({ containers: true, addons: { of: OF, names: NAMES } })
+    const s = await w.provider.listSections({ caller: CALLER })
+    // By name; an add-on only an invisible device comes from is not named at all.
+    expect(s.sources).toEqual([
+      { id: 'provider-b', name: 'Alpha cams', deviceIds: [CAMERA, SWITCH, AC_CLIMATE] },
+      { id: 'provider-a', name: 'Zeta home', deviceIds: [LOCK, AC, AC_SWITCH] },
+    ])
+    // A device whose add-on is gone has no name to show: in no source, said once, tagged.
+    await w.provider.listSections({ caller: CALLER })
+    expect(w.debugLogs.filter((l) => l.message.includes('no named add-on'))).toEqual([
+      expect.objectContaining({ tags: { deviceId: EMPTY_BOX } }),
+    ])
+  })
+
+  it('is absent, never empty, when the names cannot be read; the rest still answers', async () => {
+    for (const names of [null, {}]) {
+      const w = world({ addons: { of: OF, names } })
+      const s = await w.provider.listSections({ caller: CALLER })
+      expect('sources' in s).toBe(false)
+      expect(s.cameras).toEqual([CAMERA])
+      expect(w.logs.some((l) => l.message.includes('sources are absent'))).toBe(true)
+    }
+  })
+
+  it('a folded child is under its OWN area, one without an area in none, and `locations` stays', async () => {
+    const s = await world({ mixed: true }).provider.listSections({ caller: CALLER })
+    const yard = s.locations.find((l) => l.id === 'a-yard')
+    expect(s.childLocations).toEqual([
+      { id: 'a-shed', name: 'Shed', icon: expect.any(String), deviceIds: [NO_AREA_CHILD] },
+      { ...yard, deviceIds: [MIXED_CAM, MIXED_SWITCH] },
+    ])
+    expect(yard?.deviceIds).not.toContain(MIXED_SWITCH)
+  })
+
+  it('no folded child is an empty list, not an absent one', async () => {
+    const s = await world().provider.listSections({ caller: CALLER })
+    expect(s.childLocations).toEqual([])
   })
 })

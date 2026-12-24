@@ -931,6 +931,7 @@ async function bootstrap() {
     '$hub',
     createDeviceTilesProvider({
       watch: widgetWatch,
+      addonNames: () => addonRegistry.addonDisplayNames(),
       gridPresets,
       widgetLibrary: createWidgetLibrary({
         kind: () => addonRegistry.getWidgetLibraryKind(),

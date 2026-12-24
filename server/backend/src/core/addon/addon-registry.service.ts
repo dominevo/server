@@ -3033,6 +3033,21 @@ export class AddonRegistryService {
     return this.isPackageProtected(entry.packageName)
   }
 
+  /**
+   * The display name of every loaded addon by its id, from memory: `listAddons()` reads the disk per
+   * call, which a list a client polls cannot afford. An addon that declares no name is left out.
+   */
+  addonDisplayNames(): ReadonlyMap<string, string> {
+    return new Map(
+      [...this.addonEntries.values()].flatMap((entry): [string, string][] => {
+        const manifest = entry.addon?.manifest
+        if (!manifest?.id) return []
+        const { name } = overlayDeclaration(manifest, entry.declaration)
+        return name ? [[manifest.id, name]] : []
+      }),
+    )
+  }
+
   listAddons(): Array<{
     manifest: AddonDeclaration & {
       packageName: string

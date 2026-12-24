@@ -58,6 +58,7 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
     deviceManager: () => null,
     actions: () => null,
     heroLayout: () => null,
+    addonNames: () => new Map(),
     clusterMetrics: {
       nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
       pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
@@ -146,7 +147,9 @@ describe('grid presets', () => {
     expect(await provider.deleteGridPreset({ id: made.preset.id, caller: BOB })).toEqual({
       deleted: false,
     })
-    expect((await provider.getGridPreset({ id: made.preset.id, caller: ALICE })).preset).not.toBe(null)
+    expect((await provider.getGridPreset({ id: made.preset.id, caller: ALICE })).preset).not.toBe(
+      null,
+    )
   })
 
   it('a deleted preset reads null, and a second delete says false', async () => {
@@ -166,7 +169,9 @@ describe('grid presets', () => {
 
   it('a read that fails is an error, never null', async () => {
     const { provider } = await setup({ bound: false })
-    await expect(provider.getGridPreset({ id: 'grp_AAAAAAAAAAAAAAAAAAAAAA', caller: ALICE })).rejects.toThrow()
+    await expect(
+      provider.getGridPreset({ id: 'grp_AAAAAAAAAAAAAAAAAAAAAA', caller: ALICE }),
+    ).rejects.toThrow()
     await expect(provider.listGridPresets({ caller: ALICE })).rejects.toThrow()
   })
 
@@ -179,7 +184,10 @@ describe('grid presets', () => {
     it('is refused when a create names it, with the slot', async () => {
       const { provider, kind, sees } = await setup()
       sees(BLIND)
-      const r = await provider.saveGridPreset({ preset: body([cell(0, 11), cell(3, 12)]), caller: ALICE })
+      const r = await provider.saveGridPreset({
+        preset: body([cell(0, 11), cell(3, 12)]),
+        caller: ALICE,
+      })
       expect(r).toEqual({ status: 'refused', reason: 'device-not-visible', slot: 0 })
       expect(await kind.count({})).toBe(0)
     })
@@ -199,7 +207,10 @@ describe('grid presets', () => {
         preset: body([cell(1, 11, 1, 'Lamp')], { id: created.preset.id, version: 1 }),
         caller: ALICE,
       })
-      expect(kept).toMatchObject({ status: 'ok', preset: { version: 2, cells: [{ deviceId: 11, slot: 1 }] } })
+      expect(kept).toMatchObject({
+        status: 'ok',
+        preset: { version: 2, cells: [{ deviceId: 11, slot: 1 }] },
+      })
     })
 
     it('does not mask a stale version: the version is judged first', async () => {
@@ -268,7 +279,10 @@ describe('grid presets', () => {
   it('refuses the 33rd preset of a user; another user is not counted', async () => {
     const { provider } = await setup()
     for (let i = 0; i < GRID_PRESETS_MAX; i += 1) {
-      const r = await provider.saveGridPreset({ preset: body([], { name: `P${i}` }), caller: ALICE })
+      const r = await provider.saveGridPreset({
+        preset: body([], { name: `P${i}` }),
+        caller: ALICE,
+      })
       expect(r.status).toBe('ok')
     }
     expect(await provider.saveGridPreset({ preset: body([]), caller: ALICE })).toEqual({
@@ -326,7 +340,8 @@ describe('grid presets', () => {
     })
     const b = await provider.saveGridPreset({ preset: body([cell(0, 12)]), caller: BOB })
     const untouched = await provider.saveGridPreset({ preset: body([cell(0, 13)]), caller: ALICE })
-    if (a.status !== 'ok' || b.status !== 'ok' || untouched.status !== 'ok') throw new Error('create')
+    if (a.status !== 'ok' || b.status !== 'ok' || untouched.status !== 'ok')
+      throw new Error('create')
     const hook = gridPresetRemovalHook(gridPresets)
     expect(await hook.listDeviceData()).toEqual([
       { store: 'gridPresetCells', deviceId: 11, count: 1 },
@@ -349,7 +364,9 @@ describe('grid presets', () => {
     expect(
       (await hook.onDeviceRemoved({ deviceId: 12, deletedAt: 5, providerAddonId: 'x' })).counts,
     ).toEqual({ gridPresets: 0, gridPresetCells: 0 })
-    expect((await provider.getGridPreset({ id: a.preset.id, caller: ALICE })).preset?.version).toBe(2)
+    expect((await provider.getGridPreset({ id: a.preset.id, caller: ALICE })).preset?.version).toBe(
+      2,
+    )
   })
 
   it('a device the user can no longer see stays in its cell', async () => {
@@ -357,8 +374,8 @@ describe('grid presets', () => {
     const made = await provider.saveGridPreset({ preset: body([cell(0, 777)]), caller: ALICE })
     if (made.status !== 'ok') throw new Error('create')
     // No removal happened: nothing touches the cell (visibility is answered by getDeviceDesigns).
-    expect((await provider.getGridPreset({ id: made.preset.id, caller: ALICE })).preset?.cells).toEqual([
-      cell(0, 777),
-    ])
+    expect(
+      (await provider.getGridPreset({ id: made.preset.id, caller: ALICE })).preset?.cells,
+    ).toEqual([cell(0, 777)])
   })
 })

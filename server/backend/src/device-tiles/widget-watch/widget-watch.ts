@@ -41,6 +41,7 @@ import type {
   PersonalDeviceReloadWidgetsResult,
   ReadValueItem,
   ReadValueResult,
+  TileChoice,
 } from '@dominevo/types'
 import { PERSONAL_DEVICE_WIDGET_RELOAD_UNREACHABLE } from '@dominevo/types'
 import { z } from 'zod'
@@ -53,6 +54,7 @@ export interface WidgetReader {
     caller: CapCaller,
     deviceIds: readonly number[],
     locale: Locale | undefined,
+    choices: ReadonlyMap<number, TileChoice>,
   ): Promise<readonly (DeviceTile | null)[]>
   values(caller: CapCaller, items: readonly ReadValueItem[]): Promise<readonly ReadValueResult[]>
 }
@@ -65,6 +67,8 @@ export interface WidgetWatchTap {
     locale: Locale | undefined,
     deviceIds: readonly number[],
     tiles: readonly (DeviceTile | null)[],
+    /** The caller's own choices (planning#1543): a re-read without them would look like a change. */
+    choices: ReadonlyMap<number, TileChoice>,
   ): void
   recordValues(
     caller: CapCaller,
@@ -125,6 +129,8 @@ interface Entry {
   readonly baseline: string | null
   readonly readAt: number
   readonly locale: Locale | undefined
+  /** The caller's own choice a tile was drawn with. */
+  readonly choice?: TileChoice | undefined
   readonly item: ReadValueItem | undefined
   readonly deviceId: number
 }
@@ -209,6 +215,8 @@ export class WidgetWatch implements WidgetWatchTap {
     locale: Locale | undefined,
     deviceIds: readonly number[],
     tiles: readonly (DeviceTile | null)[],
+    /** The caller's own choices (planning#1543): a re-read without them would look like a change. */
+    choices: ReadonlyMap<number, TileChoice>,
   ): void {
     const phoneId = caller.deviceBinding
     if (phoneId === undefined || this.disposed) return
@@ -224,6 +232,7 @@ export class WidgetWatch implements WidgetWatchTap {
         baseline: tile === null ? null : tileFingerprint(tile),
         readAt: now,
         locale,
+        choice: choices.get(deviceId),
         item: undefined,
         deviceId,
       })
@@ -452,6 +461,11 @@ export class WidgetWatch implements WidgetWatchTap {
           caller,
           group.map((e) => e.deviceId),
           locale,
+          new Map(
+            group.flatMap((e): [number, TileChoice][] =>
+              e.choice === undefined ? [] : [[e.deviceId, e.choice]],
+            ),
+          ),
         )
         group.forEach((e, i) => {
           const tile = answer[i] ?? null
