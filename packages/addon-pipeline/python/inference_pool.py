@@ -348,12 +348,33 @@ _OV_PERF_HINT: str = "LATENCY"
 # nothing at inference time — COMPILATION_NUM_THREADS is not
 # INFERENCE_NUM_THREADS, which is deliberately left at OpenVINO's default (see
 # `_ov_compilation_properties`). 0 disables the bound entirely.
-try:
-    OV_COMPILATION_NUM_THREADS: int = int(
-        os.environ.get("DOMINEVO_OV_COMPILATION_THREADS", "4")
-    )
-except ValueError:
-    OV_COMPILATION_NUM_THREADS = 4
+OV_COMPILATION_NUM_THREADS: int = 4
+
+# The Intel GPU compiles its kernels on ONE thread (D1245, the interim part of
+# planning#1478). Kernel compilation shares the GPU driver with the video decoder
+# of every camera on the node, and four compilers at once are four clients of it.
+# The price is a slower FIRST load of each model on that GPU: with nothing in the
+# compiled-model cache it can take up to about four times as long, once per model
+# and OpenVINO version. That is an estimate from the thread count, not a
+# measurement. A cached model loads as before.
+OV_GPU_COMPILATION_NUM_THREADS: int = 1
+
+
+def _ov_configured_compilation_threads() -> Optional[int]:
+    """DOMINEVO_OV_COMPILATION_THREADS as a number, or None when absent or not one."""
+    try:
+        return int(os.environ["DOMINEVO_OV_COMPILATION_THREADS"])
+    except (KeyError, ValueError):
+        return None
+
+
+def _ov_compilation_threads(device: str, configured: Optional[int]) -> int:
+    """Compile threads for one explicit OpenVINO device. A configured value wins."""
+    if configured is not None:
+        return configured
+    if device == "GPU" or device.startswith("GPU."):
+        return OV_GPU_COMPILATION_NUM_THREADS
+    return OV_COMPILATION_NUM_THREADS
 
 
 def _ov_supported_properties(core: Any, device: str) -> list[str]:
@@ -1279,7 +1300,9 @@ def _load_model(slot: ModelSlot, config: dict) -> None:
                     **ov_config,
                     **_ov_compilation_properties(
                         candidate_supported,
-                        OV_COMPILATION_NUM_THREADS,
+                        _ov_compilation_threads(
+                            candidate, _ov_configured_compilation_threads(),
+                        ),
                     ),
                     # A model the GPU must not run at its default f16
                     # (catalog `gpuInferencePrecision`).

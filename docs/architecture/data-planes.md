@@ -485,9 +485,22 @@ session. It now corks on the first write of a picture and uncorks on the packet
 that ends it (the RTP marker; every audio packet), with a `process.nextTick`
 safety net so a marker-less camera degrades to one `writev` per tick and a
 socket is never held corked across I/O. Backpressure sees through the cork:
-`writableLength` counts corked bytes, so the `MAX_WRITE_BUFFER` gate, the
-latch and the missed-keyframe close (D447) are unchanged
+`writableLength` counts corked bytes, so the `MAX_WRITE_BUFFER` gate and the
+missed-keyframe close (D447) read the true backlog
 (`rtsp-session-cork-per-access-unit.spec.ts`).
+
+**A slow client loses whole pictures** ([D1245](../decisions/adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md)).
+Over `MAX_WRITE_BUFFER` (2 MiB) `PictureGate` first finishes the picture being
+sent, then drops to the next random access picture, which goes out with the
+parameter sets and SEI held for it. After a restart on a CRA or BLA the RASL
+pictures are skipped: they refer to pictures this client never got. The picture
+boundary comes from `rtp-picture-boundary.ts` (H.264 and H.265; any other codec
+falls back to marker, timestamp and the caller's keyframe flag). Finishing a
+picture stops at `MAX_PICTURE_BACKLOG` (8 MiB), where the picture IS cut inside
+and counted. Audio is not gated by pictures. The `restream dropped packets` line
+names each client (`clients[]`: consumer, purpose, packets and bytes dropped, `cuts`,
+`picturesFinishedOverBacklog` — cuts that would have been inside a picture —
+and `picturesCutInside`).
 
 **The broker's heap is SHAPED, not only ceilinged.** The `stream-broker`
 manifest declares `semiSpaceMb: 8` and `initialOldSpaceMb: 512`; why, what the
@@ -1360,6 +1373,17 @@ excludes a node after two distinct cameras fail (2/4/8/16/20 min, capped) and
 emits `node-decode-failed` once per episode. The exclusion lives in
 `detectionEligibleNodes`, so every placement path respects it; the only runner
 is never excluded (cameras stay, the event says so). There is no software fallback.
+
+**A GPU error inside a session** ([D1245](../decisions/adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md)):
+one failed filter call costs one picture. A run of them, or of libav hardware
+errors, makes the worker drop its device context and make a new one (250 ms, 1 s,
+2.5 s). When that does not help it sends `hardwareFailed` and ends, and the session
+is journalled `no-first-frame`, also after a first frame. Each worker decodes one
+camera with its own context, so a rebuild stops no other camera. The
+`session-decode metrics` line carries `missingRefs`, `corruptPictures`,
+`hardwareErrors`, `gpuFilterFailures` and `gpuRebuilds`, totals of the worker's
+life: libav still prints nothing below FATAL, its ERROR lines are only counted.
+`missingRefs` above zero means pictures were lost before the decoder.
 
 The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):
 an orchestrator restart keeps the step and sends no second notice; a runner-ready,
