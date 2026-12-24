@@ -6867,7 +6867,6 @@ Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAl
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -6920,7 +6919,6 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -6949,7 +6947,6 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7786,7 +7783,6 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `url?`: `string`
 - `icon?`: `NotificationActionIconSchema`
 - `destructive?`: `boolean`
-- `verdict?`: `boolean`
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`

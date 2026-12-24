@@ -114,7 +114,6 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
     fields: [
       'snoozeAllowGlobal',
       'snoozeOptions',
-      'askVerdict',
       'offerAlertAction',
       'cooldownSec',
       'cooldownScope',

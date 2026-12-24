@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device that is heating has its own colour, heat, instead of the amber of any device that is on: thermostats, heaters, water heaters under their target and heat pumps; a heat pump that cools is blue
 - A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
 - A heat pump that runs without saying which circuit is working reads as running, in amber, instead of heating; the hero says cooling when it cools
+### Removed
+
+- The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
 
 ## [0.1.140] - 2026-12-24
 

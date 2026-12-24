@@ -210,9 +210,6 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
     "Questo hub non riesce a elencare i suoi modelli di visione. La sezione si salva lo stesso; l'hub sceglie il proprio modello predefinito.",
   'v2.nc.rules.editor.ai.promptLabel': 'La tua domanda',
   'v2.nc.rules.editor.ai.sectionLabel': 'Descrizione AI',
-  'v2.nc.rules.editor.askVerdictHint':
-    'La notifica porta Corretto e Sbagliato. Un tocco segna la rilevazione per il riaddestramento, lo stesso segno della Libreria, e registra a chi è stato chiesto e quando. In una regola pacco è offerto solo alla consegna, mai al ritiro, e Sbagliato lì significa che in quel punto manca il pacco. I canali senza pulsanti (email, Pushover, Gotify, WhatsApp, Discord) ricevono le stesse due scelte come link.',
-  'v2.nc.rules.editor.askVerdictLabel': 'Chiedimi di confermare le rilevazioni',
   'v2.nc.rules.editor.audio.confirmHitsHint':
     'Quanti fotogrammi etichettati devono cadere nella finestra prima di notificare. Predefinito 2 — un falso positivo di un solo fotogramma non ci arriva.',
   'v2.nc.rules.editor.audio.confirmHitsLabel': 'Conferma dopo (fotogrammi)',

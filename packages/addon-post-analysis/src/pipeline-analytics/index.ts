@@ -2003,6 +2003,7 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-actions'),
         run: (grant) => center.runGrantedAction(grant),
         deviceName: (deviceId) => center.deviceNameOf(deviceId),
+        texts: center.textCatalog,
       })
       const served =
         (await this.ctx.dataPlane?.serve({

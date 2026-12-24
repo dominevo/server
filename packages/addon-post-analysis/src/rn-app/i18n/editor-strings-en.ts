@@ -207,9 +207,6 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
     'This hub cannot list its vision models. The section still saves; the hub picks its own default model.',
   'v2.nc.rules.editor.ai.promptLabel': 'Your question',
   'v2.nc.rules.editor.ai.sectionLabel': 'AI description',
-  'v2.nc.rules.editor.askVerdictHint':
-    'The notification carries Correct and Wrong. A tap marks the detection for retraining, the same mark as in the Library, and records who was asked and when. On a package rule it is offered on a delivery only, never on a pick-up, and Wrong there means there is no package in that spot. Channels with no buttons (email, Pushover, Gotify, WhatsApp, Discord) get the same two choices as links.',
-  'v2.nc.rules.editor.askVerdictLabel': 'Ask me to confirm detections',
   'v2.nc.rules.editor.audio.confirmHitsHint':
     'How many labelled frames must land inside the window before a notification is sent. Default 2 — a single-frame false positive never reaches it.',
   'v2.nc.rules.editor.audio.confirmHitsLabel': 'Confirm after (frames)',

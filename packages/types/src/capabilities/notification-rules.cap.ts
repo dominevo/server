@@ -1939,19 +1939,6 @@ export const NcRuleInputSchema = z.object({
    */
   groupWithinSec: z.number().int().min(0).max(NC_GROUP_WITHIN_MAX_SEC).optional(),
   /**
-   * ASK ME TO CONFIRM DETECTIONS (#243): a DETECTION notification of this rule
-   * carries "Correct" / "Wrong" buttons (and, where the channel has room, a
-   * "Wrong, it is a <class>" choice). A tap marks the track for retraining, the
-   * same mark the Library writes, and records whose notification it was and
-   * when. A channel with no buttons gets the same two choices as links.
-   *
-   * `.optional()`, never `.default()` (a Zod default does not run on the addon
-   * cap path): absent and `false` both mean off, which is what every rule
-   * authored before this field meant. An editor turns it off by writing
-   * `false`, so it needs no `clear` key.
-   */
-  askVerdict: z.boolean().optional(),
-  /**
    * An ALERT notification (`alert-critical`, `alert-error`, device attention)
    * carries the alert's own action — an open-URL button and, for an `invoke`
    * action, a token-authed button that runs it. Absent and `true` mean ON;

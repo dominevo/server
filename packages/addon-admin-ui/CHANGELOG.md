@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Badges and check marks on the primary colour are readable in the light theme
 - The new heat pump state Running and water heater state On are translated
+### Removed
+
+- The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
 
 ## [0.1.168] - 2026-12-24
 

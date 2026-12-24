@@ -1,11 +1,11 @@
-/** planning#1499: one answer per box, claimed under the set's lock, and a button after the bar is refused. */
+/** planning#1499: one answer per box, claimed under the set's lock. */
+
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { InMemoryRecords, RetrainVerdictSubject } from '@dominevo/types'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import {
   answerBox,
-  answerForGrant,
   answersOfBox,
   type NcReviewAnswerDeps,
   type NcReviewAnswerBy,
@@ -234,41 +234,5 @@ describe('answersOfBox', () => {
     const ids = answersOfBox({ className: 'dog' }, new NcTextCatalog()).map((a) => a.id)
     expect(ids).not.toContain('wrong-as:animal')
     expect(ids).toContain('wrong-as:person')
-  })
-})
-
-describe('answerForGrant (a push button)', () => {
-  const grant = {
-    recordId: 'rec-1',
-    deviceId: 12,
-    trackId: 't1',
-    verdict: 'correct' as const,
-    userId: 'u1',
-    ruleId: 'r1',
-    ruleName: 'Front door',
-  }
-
-  it('a button after the bar is refused as already answered, and lands nothing', async () => {
-    const h = await harness()
-    await answerBox(h.deps, h.setId, 'b1', 'wrong', BY)
-    const result = await answerForGrant(h.deps, grant)
-    expect(result?.status).toBe('already')
-    expect(result?.text).toContain('Wrong')
-    expect(h.landed).toHaveLength(1)
-  })
-
-  it('a first tap answers the box of its track through the same path', async () => {
-    const h = await harness()
-    expect((await answerForGrant(h.deps, grant))?.status).toBe('saved')
-    expect((await h.sets.get(h.setId))?.boxes[0]?.answered?.answerId).toBe('correct')
-    expect(h.landed[0]?.subject.trackId).toBe('t1')
-  })
-
-  it('no set, no record id, or a track outside the set: the tap keeps its old path (null)', async () => {
-    const h = await harness()
-    expect(await answerForGrant(h.deps, { ...grant, recordId: 'other' })).toBeNull()
-    expect(await answerForGrant(h.deps, { ...grant, trackId: 'zz' })).toBeNull()
-    const { recordId: _omit, ...bare } = grant
-    expect(await answerForGrant(h.deps, bare)).toBeNull()
   })
 })

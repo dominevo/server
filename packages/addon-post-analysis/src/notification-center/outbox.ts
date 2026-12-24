@@ -662,19 +662,11 @@ export interface NcOutboxPayload {
     readonly label?: string
     /**
      * The subject's box, NORMALISED `[0,1]` against the full detection frame
-     * (no letterbox), frozen at enqueue — the verdict buttons carry it so a
-     * verdict tapped after the track is gone still names WHERE the subject was
-     * on the recording still it lands. Absent when the event had no box or no
+     * (no letterbox), frozen at enqueue. Absent when the event had no box or no
      * frame size to normalise it with, and on every row written before this
      * field.
      */
     readonly bbox?: BboxRect
-    /**
-     * {@link bbox} was measured at the event instant (not a track envelope).
-     * Only then do the verdict buttons freeze it; absent on every row written
-     * before this field, which freezes no box.
-     */
-    readonly bboxAtEventInstant?: true
     /**
      * WHAT {@link label} is, when the pipeline said so — a recognised person or
      * a read plate. It picks the SENTENCE: "Alice è arrivato" and "Veicolo
@@ -2485,10 +2477,10 @@ export class NcOutbox {
   }
 
   /**
-   * Does a notification about this track still have live buttons? True while a
+   * Can a notification about this track still be answered? True while a
    * row for `(deviceId, trackId)` is pending delivery, or was SENT less than
-   * `ttlMs` ago — the window a verdict tap may still arrive in. Read from the
-   * durable rows (never from an event), so it answers the same after a respawn.
+   * `ttlMs` ago — the window an answer on the review bar may still arrive in.
+   * Read from the durable rows (never from an event), so it answers the same after a respawn.
    *
    * A read that FAILED answers `true`: the caller uses this to decide whether
    * to DESTROY a track, and a store that could not answer must not read as

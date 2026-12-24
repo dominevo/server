@@ -49,13 +49,10 @@ import {
   type NotificationOpen,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
-import type { NcVerdictSourceMedia } from './action-token.js'
 import { attachmentRecords, shippedFile, type NcShippedFile } from './attachment-records.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
 import { deliverableNotification } from './deliverable-fields.js'
-import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
@@ -173,7 +170,6 @@ import type {
 import {
   cleanSourcePreference,
   isAnnotatedSceneKind,
-  type NcPackagePhase,
   type NcRuleFireRef,
   type NcSensorDwellFact,
   type NcSystemEventSubject,
@@ -471,13 +467,9 @@ export interface NcResolvedAttachment {
   readonly mime: string
   readonly name: string
   /**
-   * The stored row the still was rendered from. Bookkeeping for the verdict
-   * buttons only: `resolveAttachments` lifts it onto
-   * {@link NcResolvedAttachments.stillSource} and it never leaves with the
-   * attachment.
+   * The clean frame the still was rendered from, only on a flagged row:
+   * `resolveAttachments` lifts it onto the result and it never leaves with the attachment.
    */
-  readonly sourceMedia?: NcVerdictSourceMedia
-  /** The clean frame the still was rendered from; lifted like {@link sourceMedia}, only on a flagged row. */
   readonly reviewSource?: NcReviewSource
 }
 
@@ -485,8 +477,6 @@ export interface NcResolvedAttachment {
 interface NcResolvedAttachments {
   readonly attachments: readonly NcResolvedAttachment[]
   readonly grouped: NcGroupedTileSet | null
-  /** The stored row the SHIPPED still was built from; absent for a mosaic or no still. */
-  readonly stillSource?: NcVerdictSourceMedia
   /** The clean frame of the SHIPPED still, for a `debugTools` row. */
   readonly reviewSource?: NcReviewSource
 }
@@ -1007,26 +997,6 @@ export interface NcMintButtonsInput {
   readonly ownerUserId?: string
   /** The subject's class, when it has one. */
   readonly className?: string
-  /** The track a detection notification reports (the verdict buttons' subject). */
-  readonly trackId?: string
-  /** A package row's phase: the verdict is offered on a delivery, never on a pick-up. */
-  readonly packagePhase?: NcPackagePhase
-  /** The subject's display label (a name, a plate, a sub-class), when it has one. */
-  readonly label?: string
-  /** The subject's box, normalised against the full detection frame. */
-  readonly bbox?: BboxRect
-  /** The instant the notification reports (`subject.timestamp`). */
-  readonly eventAtMs?: number
-  /** The record the notification is about (a verdict button freezes it: it names the review set). */
-  readonly recordId?: string
-  /** The stored frame this notification's picture was built from (verdict buttons freeze it). */
-  readonly sourceMedia?: NcVerdictSourceMedia
-  /**
-   * How many buttons this target's KIND can carry (`TargetKindCaps.actions`).
-   * `0` = none: the verdict choices travel as links in the body instead.
-   * Absent = the kind catalog did not answer, which is UNKNOWN.
-   */
-  readonly maxActions?: number
   /**
    * The system event this notification reports, FROZEN — the row's own
    * `subject.systemEvent`, handed over whole and joined with nothing.
@@ -2773,7 +2743,7 @@ export class NcDispatcher {
     if (target.memberIds !== undefined) {
       const { memberAttachments: live, ...groupNotification } = notification
       const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {
-        ...(live ?? {}),
+        ...live,
       }
       for (const memberId of target.memberIds) {
         let member: NcTargetRef | null = null
@@ -2842,7 +2812,6 @@ export class NcDispatcher {
   private async mintActions(
     entry: NcOutboxEntry,
     target: NcTargetRef,
-    sourceMedia?: NcVerdictSourceMedia,
   ): Promise<readonly NotificationAction[]> {
     if (this.deps.buildActions === undefined) return []
     try {
@@ -2855,25 +2824,6 @@ export class NcDispatcher {
         ...(entry.payload.subject.className !== undefined
           ? { className: entry.payload.subject.className }
           : {}),
-        ...(entry.payload.subject.trackId !== undefined
-          ? { trackId: entry.payload.subject.trackId }
-          : {}),
-        ...(entry.payload.subject.packagePhase !== undefined
-          ? { packagePhase: entry.payload.subject.packagePhase }
-          : {}),
-        ...(entry.payload.subject.label !== undefined
-          ? { label: entry.payload.subject.label }
-          : {}),
-        // Frozen for the verdict only when measured at the event instant: a
-        // track's envelope would box the whole walk on the recording frame.
-        ...(entry.payload.subject.bbox !== undefined &&
-        entry.payload.subject.bboxAtEventInstant === true
-          ? { bbox: entry.payload.subject.bbox }
-          : {}),
-        eventAtMs: entry.payload.subject.timestamp,
-        recordId: entry.recordId,
-        ...(sourceMedia !== undefined ? { sourceMedia } : {}),
-        ...(target.maxActions !== undefined ? { maxActions: target.maxActions } : {}),
         ...(entry.payload.subject.systemEvent !== undefined
           ? { systemEvent: entry.payload.subject.systemEvent }
           : {}),
@@ -3210,15 +3160,9 @@ export class NcDispatcher {
     // one person tapping cannot leave another person's button already spent.
     // Best-effort — a mint that fails costs the buttons, never the
     // notification about the event.
-    const minted = mintButtons ? await this.mintActions(entry, target, resolved.stillSource) : []
-    // A kind with NO button budget cannot show the verdict choices as buttons
-    // (the degrade engine would drop them whole), so they travel as links in
-    // the body instead. Every other button on such a kind is dropped as before.
+    const minted = mintButtons ? await this.mintActions(entry, target) : []
     const linkOnly = target.maxActions === 0
-    const verdictLinks = linkOnly ? verdictLinkLines(minted) : ''
-    const actions = linkOnly
-      ? minted.filter((a) => !isVerdictAction(a) && a.id !== ALERT_OPEN_BUTTON_ID)
-      : minted
+    const actions = linkOnly ? minted.filter((a) => a.id !== ALERT_OPEN_BUTTON_ID) : minted
     // A target with NO buttons cannot show the alert's open-link as one, so the
     // tap itself opens it — unless the rule authored its own `clickUrl`, which
     // always wins. The alert's action replaces the default admin tap: it is
@@ -3264,10 +3208,8 @@ export class NcDispatcher {
         meta: { ruleId: entry.ruleId, link: linkWithoutQuery(linkOffered) },
       })
     }
-    const withLinks = (text: string): string =>
-      verdictLinks === '' ? text : `${text}\n\n${verdictLinks}`
     const notification: NcNotificationInput = {
-      body: withLinks(body),
+      body,
       title,
       priority: clampPriority(
         paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
@@ -3311,7 +3253,7 @@ export class NcDispatcher {
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
-      withAiText: (aiText) => ({ ...notification, body: withLinks(renderBody(aiText)) }),
+      withAiText: (aiText) => ({ ...notification, body: renderBody(aiText) }),
     }
   }
 
@@ -3481,7 +3423,6 @@ export class NcDispatcher {
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
-      sourceMedia?: NcVerdictSourceMedia
     }>,
   ): Promise<{
     readonly attachments: Array<{
@@ -3713,8 +3654,8 @@ export class NcDispatcher {
     const extras = await this.linkedExtraStills(entry)
     if (still !== null) {
       // Rendered by the image stage already (D897) — a mosaic is composed of
-      // stage-rendered tiles. The source row is bookkeeping for the verdict
-      // buttons: it is lifted off, never shipped.
+      // stage-rendered tiles. The clean frame is bookkeeping for the review
+      // set: it is lifted off, never shipped.
       out.push({
         mediaType: still.mediaType,
         bytes: still.bytes,
@@ -3778,7 +3719,6 @@ export class NcDispatcher {
     return {
       attachments: out,
       grouped,
-      ...(still?.sourceMedia !== undefined ? { stillSource: still.sourceMedia } : {}),
       ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
     }
   }
@@ -4946,7 +4886,6 @@ export class NcDispatcher {
     bytes: Uint8Array<ArrayBuffer>
     mime: string
     name: string
-    sourceMedia: NcVerdictSourceMedia
     reviewSource?: NcReviewSource
   } | null> {
     if (entry.payload.media === 'none') return null
@@ -5016,11 +4955,6 @@ export class NcDispatcher {
             bytes: image.bytes,
             mime: 'image/jpeg',
             name: image.name,
-            sourceMedia: {
-              mediaId: file.mediaId,
-              kind: file.kind,
-              ...(file.mediaId < 0 && parcelPool !== null ? { eventInstant: true } : {}),
-            },
             ...(entry.payload.targetSettings?.debugTools === true
               ? {
                   reviewSource: {

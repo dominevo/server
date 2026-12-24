@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification button that is expired, used or no longer known answers in the hub's language
+
+### Removed
+
+- Notification rules no longer have "Ask me to confirm detections": the review bar of a target with Debug tools replaces the Correct / Wrong buttons. A button on an older notification answers that it is no longer available; earlier answers are kept
+
 ## [0.1.91] - 2026-12-24
 
 ### Changed

@@ -197,12 +197,6 @@ export interface NcRuleFormState {
    */
   readonly snoozeOptions: readonly number[] | undefined
   /**
-   * "Ask me to confirm detections" (#243). `undefined` = the operator has not
-   * touched it; an explicit `false` is sent so a rule that had it can be
-   * switched off (a patch merge would otherwise keep the stored `true`).
-   */
-  readonly askVerdict: boolean | undefined
-  /**
    * "Offer the alert's action". `undefined` = absent on the rule = ON; only an
    * explicit `false` switches it off.
    */
@@ -449,7 +443,6 @@ export function emptyRuleForm(
     // Absent, not `[]`: a new rule has not said anything about its snooze
     // buttons, and the hub's defaults are the right answer for one.
     snoozeOptions: undefined,
-    askVerdict: undefined,
     offerAlertAction: undefined,
     actions: EMPTY_RULE_ACTIONS,
     cooldownSec: NC_DEFAULT_COOLDOWN_SEC,
@@ -505,7 +498,6 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     // "no snooze buttons", and reading it back as absent would silently
     // restore the defaults on the next save.
     snoozeOptions: rule.snoozeOptions,
-    askVerdict: rule.askVerdict,
     offerAlertAction: rule.offerAlertAction,
     actions: actionsToForm(rule.actions),
     cooldownSec: rule.throttle.cooldownSec,
@@ -770,27 +762,6 @@ function keepGroupWithin(prev: NcRuleFormState, next: NcRuleFormState): NcRuleFo
   return { ...next, groupWithinSec: custom ? prev.groupWithinSec : nextDefault }
 }
 
-/**
- * Does THIS form send a `groupingSec`? Only an `immediate` detection rule that
- * holds one. The single place the save, the problems and the choice read, so the
- * three cannot disagree about which rules are grouped.
- */
-/**
- * Can this rule ask for a verdict? Only a rule that reports a TRACK: an
- * immediate or a track-end detection rule. A sensor or system rule has no
- * track to mark, and a flag left on the form by a trigger the operator moved
- * away from must not reach the hub.
- */
-export function verdictApplies(form: Pick<NcRuleFormState, 'delivery'>): boolean {
-  return (
-    form.delivery === 'immediate' ||
-    form.delivery === 'track-end' ||
-    // A package row has a track (or the parcel's stationary entry): the hub
-    // offers the mark on a delivery and refuses it on a pick-up at mint.
-    form.delivery === 'package-event'
-  )
-}
-
 /** System-event kinds whose notification can carry the alert's own action. */
 const ALERT_ACTION_KINDS: ReadonlySet<string> = new Set([
   'alert-critical',
@@ -806,6 +777,11 @@ export function alertActionApplies(form: Pick<NcRuleFormState, 'conditions'>): b
   return (form.conditions.systemEvent?.kinds ?? []).some((kind) => ALERT_ACTION_KINDS.has(kind))
 }
 
+/**
+ * Does THIS form send a `groupingSec`? Only an `immediate` detection rule that
+ * holds one. The single place the save, the problems and the choice read, so the
+ * three cannot disagree about which rules are grouped.
+ */
 export function groupingIsSent(
   form: Pick<NcRuleFormState, 'delivery' | 'conditions' | 'groupingSec'>,
 ): boolean {

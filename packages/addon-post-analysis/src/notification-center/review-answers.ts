@@ -1,6 +1,6 @@
 /**
- * The answer to one box of a review set (planning#1499): the one function the review bar and the
- * push buttons both go through, so a box has one answer whichever door it came by.
+ * The answer to one box of a review set (planning#1499): the one function
+ * behind the review bar.
  *
  * Under the SET's lock, in this order, so a refusal claims nothing:
  *   1. the row is re-read; a box already answered is `already`, with what was answered;
@@ -12,17 +12,9 @@ import { DETECTION_MACRO_CLASSES, eventKindLabel, type IScopedLogger } from '@do
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { RetrainVerdictSubject } from '@dominevo/types'
 import { toRetrainClassTiers } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
-import type { NcVerdictValue } from './action-token.js'
-import { VERDICT_CLASS_CHOICES } from './detection-verdict-buttons.js'
-import type { NcDetectionVerdictRecord } from './detection-verdict-ledger.js'
+import type { NcDetectionVerdictRecord, NcVerdictValue } from './detection-verdict-ledger.js'
 import type { NcMarkForRetrainOutcome, NcVerdictFrameOutcome } from './center-deps.js'
-import {
-  reviewSetIdOf,
-  reviewSetKey,
-  type ReviewAnswered,
-  type ReviewSetBox,
-  type ReviewSetRow,
-} from './review-set.js'
+import type { ReviewAnswered, ReviewSetBox, ReviewSetRow } from './review-set.js'
 import type { NcReviewSetStore } from './review-set-store.js'
 import type { NcTextCatalog } from './text-catalog.js'
 
@@ -80,6 +72,9 @@ export type NcReviewAnswerResult =
 
 const WRONG_AS = 'wrong-as:'
 
+/** The classes offered first as "it was really…". Short on purpose. */
+const FIRST_CLASS_CHOICES: readonly string[] = ['person', 'vehicle', 'animal']
+
 function classLabel(texts: NcTextCatalog, className: string): string {
   return eventKindLabel(className, texts.language, frameworkCatalogLookup(texts.language))
 }
@@ -87,7 +82,7 @@ function classLabel(texts: NcTextCatalog, className: string): string {
 /** The classes a box can be corrected to: the short list first, then the rest of the macros. */
 function correctionClasses(className: string): readonly string[] {
   const own = toRetrainClassTiers(className, undefined).macroClass
-  const ordered = [...VERDICT_CLASS_CHOICES, ...DETECTION_MACRO_CLASSES]
+  const ordered = [...FIRST_CLASS_CHOICES, ...DETECTION_MACRO_CLASSES]
   return [...new Set(ordered)].filter((c) => c !== own && c !== className.toLowerCase())
 }
 
@@ -121,15 +116,6 @@ function parseAnswer(answerId: string): ParsedAnswer | null {
   if (answerId.startsWith(WRONG_AS) && answerId.length > WRONG_AS.length) {
     return { verdict: 'wrong', suggestedClass: answerId.slice(WRONG_AS.length) }
   }
-  return null
-}
-
-/** The answer id a push button stands for. */
-export function answerIdOfVerdict(verdict: NcVerdictValue, suggestedClass?: string): string | null {
-  if (verdict === 'correct') return 'correct'
-  if (verdict === 'box-off') return 'box-off'
-  if (verdict === 'wrong')
-    return suggestedClass === undefined ? 'wrong' : `${WRONG_AS}${suggestedClass}`
   return null
 }
 
@@ -279,38 +265,4 @@ async function survivorOf(
     })
     return trackId
   }
-}
-
-/** The slice of a detection-verdict grant that names its review box. */
-export interface NcReviewGrantRef {
-  readonly recordId?: string
-  readonly deviceId: number
-  readonly trackId: string
-  readonly verdict: NcVerdictValue
-  readonly suggestedClass?: string
-  readonly userId: string
-  readonly ruleId: string
-  readonly ruleName: string
-}
-
-/**
- * A button tap, judged against the review set of its notification at TAP time. `null` = there is
- * no set or no box for this track, so the tap takes the path it always had.
- */
-export async function answerForGrant(
-  deps: NcReviewAnswerDeps,
-  grant: NcReviewGrantRef,
-): Promise<NcReviewAnswerResult | null> {
-  if (grant.recordId === undefined) return null
-  const setId = reviewSetIdOf(reviewSetKey(grant.recordId, grant.deviceId, grant.trackId))
-  const row = await deps.sets.get(setId)
-  const box = row?.boxes.find((b) => b.trackId === grant.trackId)
-  if (row === null || box === undefined) return null
-  const answerId = answerIdOfVerdict(grant.verdict, grant.suggestedClass)
-  if (answerId === null) return null
-  return answerBox(deps, setId, box.localId, answerId, {
-    userId: grant.userId,
-    ruleId: grant.ruleId,
-    ruleName: grant.ruleName,
-  })
 }

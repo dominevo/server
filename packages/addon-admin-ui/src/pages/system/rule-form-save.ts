@@ -37,7 +37,6 @@ import {
   type NcRuleFormState,
   systemEventDeliveryForSave,
   alertActionApplies,
-  verdictApplies,
 } from './rule-form-state'
 
 /** True when the descriptor applies to the rule's current trigger. */
@@ -421,11 +420,6 @@ export function buildRuleInput(
     // "no snooze buttons on this rule" and omitting it would hand the rule
     // back the hub's defaults on every save. Absent stays absent.
     ...(form.snoozeOptions !== undefined ? { snoozeOptions: [...form.snoozeOptions] } : {}),
-    // Written only while the rule reports a track, and as an explicit boolean
-    // either way: `false` is what switches a stored `true` off.
-    ...(form.askVerdict !== undefined && verdictApplies(form)
-      ? { askVerdict: form.askVerdict }
-      : {}),
     // Absent = on. Written only once the operator touched it, and only while
     // the trigger is an alert kind; an explicit `true` is what switches a
     // stored `false` back on (a patch merge keeps the stored value otherwise).

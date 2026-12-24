@@ -49,14 +49,12 @@ import {
   sampledOnce,
 } from '../pipeline-analytics/track-alias-resolution.js'
 import {
-  actionTtlMs,
   type NcActionGrant,
   NcActionTokenRegistry,
   type NcAddonUpdateGrant,
   type NcAlarmArmAnywayGrant,
   type NcAlarmBypassInputGrant,
   type NcAlarmGrant,
-  type NcDetectionVerdictGrant,
   type NcRunActionGrant,
   type NcServerUpdateGrant,
   type NcSnoozeGrant,
@@ -216,7 +214,6 @@ import {
   applyGrantedAlertInvoke as runApplyGrantedAlertInvoke,
   applyGrantedArmAnyway as runApplyGrantedArmAnyway,
   applyGrantedBypassInput as runApplyGrantedBypassInput,
-  applyGrantedDetectionVerdict as runApplyGrantedDetectionVerdict,
   applyGrantedDeviceCommand as runApplyGrantedDeviceCommand,
   applyGrantedDeviceFaultAck as runApplyGrantedDeviceFaultAck,
   applyGrantedServerUpdate as runApplyGrantedServerUpdate,
@@ -440,7 +437,7 @@ import {
   reportSystemFilterExclusion as runReportSystemFilterExclusion,
 } from './boot-hydration.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
-import { answerBox, answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
+import { answerBox, type NcReviewAnswerDeps } from './review-answers.js'
 import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
 import { NcAnswerHandover } from './content-answer-handover.js'
@@ -468,6 +465,7 @@ import {
   onChain as runOnChain,
   scheduleEvaluation as runScheduleEvaluation,
 } from './evaluation-cycle.js'
+import { REVIEW_SET_TTL_MS } from './review-set.js'
 
 export type {
   NcAlarmPanelPort,
@@ -1015,15 +1013,7 @@ export class NotificationCenter implements NcEventConsumer {
         runApplyGrantedDeviceFaultAck(self.grantedActionsHost(), grant),
       applyGrantedDeviceCommand: (grant) =>
         runApplyGrantedDeviceCommand(self.grantedActionsHost(), grant),
-      applyGrantedDetectionVerdict: (grant) => self.applyGrantedDetectionVerdict(grant),
-      reviewAnswers: (grant) => {
-        const answerDeps = self.reviewAnswerDeps()
-        return answerDeps === null ? Promise.resolve(null) : answerForGrant(answerDeps, grant)
-      },
       now: self.now,
-      get verdicts() {
-        return self.verdicts
-      },
       applyGrantedSnooze: (grant) => self.applyGrantedSnooze(grant),
       get deps() {
         return self.deps
@@ -1100,10 +1090,6 @@ export class NotificationCenter implements NcEventConsumer {
 
   private async applyGrantedAddonUpdate(grant: NcAddonUpdateGrant): Promise<void> {
     return runApplyGrantedAddonUpdate(this.grantedActionsHost(), grant)
-  }
-
-  private async applyGrantedDetectionVerdict(grant: NcDetectionVerdictGrant): Promise<void> {
-    return runApplyGrantedDetectionVerdict(this.grantedActionsHost(), grant)
   }
 
   private async applyGrantedServerUpdate(grant: NcServerUpdateGrant): Promise<void> {
@@ -2495,16 +2481,12 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /**
-   * #315: does a notification about this track still have live verdict
-   * buttons? The track sweep asks before it discards a still object — the tap
-   * resolves the track, so the track must outlive the buttons.
+   * #315: can a notification about this track still be answered? The track
+   * sweep asks before it discards a still object — an answer on the review bar
+   * marks the track, so the track must live as long as the review set.
    */
   holdsDeliveredNotification(deviceId: number, trackId: string): Promise<boolean> {
-    return this.outbox.holdsDeliveredNotification(
-      deviceId,
-      trackId,
-      actionTtlMs({ kind: 'detection-verdict' }),
-    )
+    return this.outbox.holdsDeliveredNotification(deviceId, trackId, REVIEW_SET_TTL_MS)
   }
 
   onTrackClosed(
@@ -2662,8 +2644,8 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /**
-   * What the operator answered to the "was this detection right?" buttons, for
-   * the retrain page: by track, the latest answer wins. A track nobody answered
+   * What the operator answered to "was this detection right?",
+   * for the retrain page: by track, the latest answer wins. A track nobody answered
    * is absent.
    *
    * THROWS until the ledger has read its store: an empty answer then would read

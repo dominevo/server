@@ -39,7 +39,6 @@ import type { NcDispatcherDeps } from './dispatcher.js'
 import type { NcRecognitionOutlook, NcRecognitionOutlookQuery } from './grouped/grouped-inputs.js'
 import type { NcLinkedSnapshotState } from './linked-stills.js'
 import type { PruneWindows } from './prune-windows.js'
-import type { NcVerdictSourceMedia } from './action-token.js'
 import type { NcActionsPort } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import type { NcSceneObservation } from './scene-state-cache.js'
@@ -77,9 +76,8 @@ export type NcMarkForRetrainOutcome =
   | { readonly ok: false; readonly reason: 'trained' | 'budget' | 'unknown-track' }
 
 /**
- * What the recording fallback answered when the track a verdict was about is
- * gone: the frame at the notification's instant landed in the verdict
- * collection, or a NAMED refusal.
+ * What landing a verdict's frame came to: it is in the verdict collection, or a
+ * NAMED refusal.
  */
 export type NcVerdictFrameOutcome =
   | { readonly ok: true }
@@ -104,11 +102,6 @@ export type NcActuator = (input: {
   readonly args: Readonly<Record<string, unknown>>
   readonly origin?: NcRuleFireRef
 }) => Promise<void>
-
-/** What copying a verdict's training frame came to: it landed, or a NAMED reason it did not. */
-export type NcVerdictCopyOutcome =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: string }
 
 export interface NotificationCenterDeps {
   /**
@@ -502,52 +495,24 @@ export interface NotificationCenterDeps {
   }) => Promise<void>
   /**
    * Mark ONE track for retraining — the SAME mark the Library writes
-   * (`pipelineAnalytics.setTrackFlags({ markForTrain: true })`), so a verdict
-   * button feeds the retrain flow exactly like marking in the Library does.
+   * (`pipelineAnalytics.setTrackFlags({ markForTrain: true })`), so a review
+   * answer feeds the retrain flow exactly like marking in the Library does.
    *
    * Returns a NAMED refusal rather than throwing for the cases the retrain
    * lifecycle refuses on purpose (`trained`: the frames are already in a
    * dataset; `budget`: the camera's staging budget is full; `unknown-track`:
    * the track aged out). A throw is a failure of the call itself.
    *
-   * Optional: a wiring without it mints no Correct / Wrong button.
+   * Optional: absent = no review answers.
    */
   readonly markTrackForRetrain?: (input: {
     readonly deviceId: number
     readonly trackId: string
   }) => Promise<NcMarkForRetrainOutcome>
   /**
-   * After a successful mark: copy the frame the operator judged into the retrain
-   * corpus (`selectRetrainFrames`), so the track shows up where retraining is
-   * done. `sourceMedia` is the row the notification's picture was built from,
-   * frozen on the grant; absent (an older token), the track's best frame is
-   * copied. Never throws and never fails the tap: a refusal is a value and a
-   * log line, the mark and the verdict already stand. Optional: absent = the
-   * mark alone, as before.
-   */
-  readonly copyVerdictFrame?: (input: {
-    readonly deviceId: number
-    readonly trackId: string
-    readonly sourceMedia?: NcVerdictSourceMedia
-  }) => Promise<NcVerdictCopyOutcome>
-  /**
-   * The fallback when {@link markTrackForRetrain} says `unknown-track`: add the
-   * frame the camera's RECORDING holds at `epochMs` to the "Notification
-   * verdicts" retrain collection (`pipelineAnalytics.addRetrainFrameFromRecording`),
-   * so the operator's answer still lands a training example once the track has
-   * aged out. A named refusal comes back as a value; a throw is a failure of
-   * the call itself. Optional: absent = an `unknown-track` stays a refusal.
-   */
-  readonly addVerdictFrameFromRecording?: (input: {
-    readonly deviceId: number
-    readonly epochMs: number
-    /** The notified subject, frozen on the grant at mint: stored on the still
-     *  as its own subject so neighbouring tracks stay secondary. */
-    readonly subject?: RetrainVerdictSubject
-  }) => Promise<NcVerdictFrameOutcome>
-  /**
-   * The same landing for a frame the notification already froze (its review set): the bytes
-   * travel in-process, nothing is read back from the recording. Optional like its sibling.
+   * Land the frame the notification froze (its review set) in the "Notification verdicts"
+   * retrain collection: the bytes travel in-process, nothing is read back from the recording.
+   * A named refusal comes back as a value. Optional: absent = no review answers.
    */
   readonly addVerdictFrameFromBytes?: (input: {
     readonly deviceId: number

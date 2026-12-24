@@ -4093,38 +4093,39 @@ Both tokens are one-shot and live the `run-action` window (15 min). A tap on
 each could run the action twice; that is accepted, because each one needs a
 human: an unlocked phone, or a submitted confirm page.
 
-### "Was this right?" is a button too, and a link where there are no buttons
+### "Was this right?" is answered on the correction bar, and no longer by a button
 
-A rule with **Ask me to confirm detections** (`askVerdict`, off by default,
-admin rule editor) puts **Correct** / **Wrong** on its detection notifications
+Until planning#1499 a rule could ask to confirm its detections and its notifications carried
+**Correct** / **Wrong** buttons
 ([D948](../decisions/adr-0948-a-detection-verdict-button-marks-the-track-for-retraining-and-records-who-was-asked.md)).
-A tap writes the Library's own retrain mark (`setTrackFlags({ markForTrain })`)
-through the `detection-verdict` grant (24 h) and records, per track, the verdict,
-the optional class named, WHO WAS ASKED (the token's frozen addressee, never the
-tapper) and when (`detection-verdicts` ledger). A retrain refusal (`trained`,
-`budget`, `unknown-track`) is shown by name and records nothing.
+The rule option, the buttons, their grant and the links in the body are gone: the question is asked
+by the correction bar of a target with Debug tools on (see
+[the correction bar](#the-correction-bar-a-review-set-answered-box-by-box-planning1499-d1229)).
 
-The mark alone leaves the track invisible: both retrain screens read the
-copied-frames corpus. So after the mark the tap copies a frame
-(`selectRetrainFrames`): the stored row the notification's picture was built
-from (the grant freezes its `sourceMedia` at mint, taken from the row the
-dispatcher handed the image stage), else the track's best whole frame. A copy
-that cannot be taken is logged with the camera and never fails the tap. A track
-an L2 fusion absorbed is resolved to its survivor first, and the mark, the copy
-and the ledger row all land on the survivor. The `retrain-verdict-frames`
-migration backfills the staged tracks that carry a verdict and no frame.
+- A stored rule that still has the retired key (`askVerdict`) loads and works, and an older app that
+  still sends it on save is not refused: the rule schema drops the key.
+- A tap on a Correct / Wrong button delivered before the update changes nothing. Grants live in the
+  RAM of the process that minted them, so the link is signed correctly and known to nobody: the
+  action plane answers "This button is no longer available." (after its 24 h, "This link is not
+  valid."). These fixed answers come from the text catalog (`button.tap.*`), in the hub's language,
+  for every kind of button.
+- What the buttons wrote is kept. The `detection-verdicts` ledger holds one row per track (verdict,
+  the class named if any, whom the notification was addressed to, when); the review bar writes the
+  same ledger, and the retrain frames and staging worklist show both. `wrong-label` is only found on
+  rows the buttons wrote. The Frames editor opens the box as confirmed (correct), a pending
+  reclassification (wrong plus a class), or flagged (wrong, wrong label, box off); the operator
+  saves to confirm, nothing is exported on its own.
 
-A `package-event` rule may ask too (planning#1480), on a DELIVERY only: a pick-up
-judges a departure and mints no button (logged `package-pick-up`, with the
-camera). A parcel gets Correct / Wrong and nothing else, never the person /
-vehicle / animal choices. The id the row names is the parcel's source track or its
-stationary entry; an entry id (or a track gone at tap time) is answered
-`unknown-track`, so the recording fallback lands the frame with class `package`.
-On a parcel **Wrong means there is no package in that spot**. It is a review
-input, not a label: the frame arrives in the Library as a draft `package` box
-flagged `wrong-class` (`retrain-verdict-review.ts`, `applyVerdictToDraft`), and
-nothing is saved until the operator accepts or removes it. A person always
-confirms; no wrong mark trains a negative on its own.
+An answer writes the Library's own retrain mark (`setTrackFlags({ markForTrain })`) first. A refusal
+of it other than `unknown-track` records nothing. A track an L2 fusion absorbed is resolved to its
+survivor first. A track is not discarded while a notification about it can still be answered (24 h).
+
+On a parcel **Wrong means there is no package in that spot**. It is a review input, not a label: the
+frame arrives in the Library as a draft `package` box flagged `wrong-class`
+(`retrain-verdict-review.ts`, `applyVerdictToDraft`), and nothing is saved until the operator accepts
+or removes it. A person always confirms; no wrong mark trains a negative on its own.
+
+### The picture of a parcel delivery
 
 The picture of a delivery is the stored frame NEAREST the moment the parcel was
 settled (the row's `timestamp`), across the track and the stationary entry, not
@@ -4147,37 +4148,6 @@ box, and the branch logs `parcel ring frame not available` with the camera and
 the reason, then `parcel box not drawn` with the distance. A crop draws no box; for
 a delivery it is now cut around the parcel when the frame is near, and is the
 whole scene when it is not.
-
-A Correct / Wrong tap on a ring-frame picture trains on the frame the operator
-judged: the grant carries `sourceMedia.eventInstant`, so the tap lands the
-recording frame of `eventAtMs` with the frozen box (the same path as a gone
-track), never the track's best frame, whose moment the box does not fit. When the
-recording has no frame there, the verdict is kept, no frame is stored, and
-`detection verdict kept without a frame` says so with the camera.
-
-A subject that carries a label (a dog, a postman) also gets **Wrong label, class
-OK** (`detection-verdict-wrong-label`, verdict `wrong-label`), third after Correct
-and Wrong. The grant freezes the subject at mint time (class, label, and its box
-normalised `[0,1]` against the full detection frame, the space the event's box is
-already in). When the track is gone at tap time, the recording-frame fallback
-stores the still with that subject as its own `verdict` proposal (never an
-annotation row: a "wrong" answer must not teach a wrong class), so the retrain
-page draws it as the subject box and the neighbours stay secondary. The retrain
-frames and staging worklist carry the answer (`verdict`), and the Frames editor
-opens the box as confirmed (correct), a pending reclassification (wrong plus a
-class), or flagged (wrong, wrong label); the operator saves to confirm, nothing
-is exported on its own.
-
-Buttons by notifier kind, from the kind's own `caps.actions`:
-
-| notifier | buttons | what the operator sees |
-| --- | --- | --- |
-| ntfy (3) | Correct, Wrong | buttons |
-| Telegram (3) | Correct, Wrong | inline buttons |
-| Zentik (4), webhook (99) | Correct, Wrong, Wrong label (labelled subjects), up to two "Wrong: it is X" | buttons |
-| email, Pushover, Gotify, WhatsApp, Discord (0) | none | the same two choices as links in the body; a GET shows a confirm page and only its POST claims the token, so a link preview cannot spend it |
-
-A destination nobody owns, or a row with no track, gets none and says why at INFO.
 
 ### "Update these" is a button, and it never says which version
 
@@ -5847,10 +5817,8 @@ One function answers: `answerBox` (`review-answers.ts`), under the set's commit 
 `correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
 FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects answered on one instant
 are one frame carrying `verdictSubjects[]`), records the verdict ledger row and stamps the box answered.
-The verdict BUTTON of the same notification goes through it too (`answerForGrant`) when a set exists.
 On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
-never pre-confirmed. A push keeps `review` through every shrink step but the last, and the verdict
-buttons carry `verdict: true`.
+never pre-confirmed. A push keeps `review` through every shrink step but the last.
 In a group send the app members get the rule's own media (resolved once per row, no button minted for
 it) and the index registers the codes of the notification that was sent; `review` reaches only a member
 the hub registered a delivery for.

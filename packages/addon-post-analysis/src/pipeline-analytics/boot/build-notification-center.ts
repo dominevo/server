@@ -68,11 +68,7 @@ import {
 import { BuildNotificationCenterBase } from './build-notification-center-deps.js'
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
 import { sleepingCameraProbe } from './sleeping-camera-probe.js'
-import { copyVerdictFrame } from './verdict-frame-copy.js'
-import {
-  addVerdictFrameFromBytes,
-  addVerdictFrameFromRecording,
-} from './verdict-recording-frame.js'
+import { addVerdictFrameFromBytes } from './verdict-frame.js'
 
 export class BuildNotificationCenter extends BuildNotificationCenterBase {
   /** Construct + start the Notification Center module (extractable —
@@ -580,9 +576,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       invokeAddonAction: async ({ addonId, action, input }) => {
         await this.ctx.api.addons.custom.mutate({ addonId, action, input })
       },
-      // The Correct / Wrong buttons' one door into the retrain lifecycle: the
+      // The review bar's one door into the retrain lifecycle: the
       // very mark the Library writes. The lifecycle's deliberate refusals come
-      // back as NAMED reasons (the tap page says why), anything else throws.
+      // back as NAMED reasons (the bar says why), anything else throws.
       markTrackForRetrain: async ({ deviceId, trackId }) => {
         try {
           await this.ctx.api.pipelineAnalytics.setTrackFlags.mutate({
@@ -595,42 +591,6 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           const reason = retrainRefusalReason(err)
           if (reason === null) throw err
           return { ok: false as const, reason }
-        }
-      },
-      // After the mark: the frame the operator judged becomes a corpus copy
-      // (the staging screens read only copies). Through the cap, like the mark.
-      copyVerdictFrame: async (input) => {
-        const pa = this.ctx.api.pipelineAnalytics
-        return copyVerdictFrame(
-          {
-            listRetrainFrames: (ask) => pa.listRetrainFrames.query(ask),
-            selectRetrainFrames: (ask) => pa.selectRetrainFrames.mutate(ask),
-          },
-          this.ctx.logger,
-          input,
-        )
-      },
-      // The fallback when the track is gone: the camera's recording at the
-      // notification's instant, into the "Notification verdicts" collection.
-      addVerdictFrameFromRecording: async (input) => {
-        const pa = this.ctx.api.pipelineAnalytics
-        try {
-          return await addVerdictFrameFromRecording(
-            {
-              listRetrainCollections: () => pa.listRetrainCollections.query({}),
-              createRetrainCollection: (name) => pa.createRetrainCollection.mutate({ name }),
-              addRetrainFrameFromRecording: (frame) =>
-                pa.addRetrainFrameFromRecording.mutate(frame),
-            },
-            this.ctx.logger,
-            input,
-          )
-        } catch (err: unknown) {
-          this.ctx.logger.warn('verdict frame dropped — the recording fallback threw', {
-            tags: { deviceId: input.deviceId },
-            meta: { error: errMsg(err) },
-          })
-          return { ok: false as const, reason: 'failed' as const, detail: errMsg(err) }
         }
       },
       addVerdictFrameFromBytes: async (input) => {

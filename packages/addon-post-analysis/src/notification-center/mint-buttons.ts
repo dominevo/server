@@ -5,9 +5,7 @@
 
 import type { NcAlarmButtonKind, NcAlarmBypassableInput } from './action-buttons.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
-import { verdictButtonRefusal, verdictButtonSpecs } from './detection-verdict-buttons.js'
 import { buildActionButtons, buildAlarmButtons, buildSnoozeButtons } from './action-buttons.js'
-import type { NcVerdictValue } from './action-token.js'
 import { NcActionTokenRegistry, actionTtlMs } from './action-token.js'
 import {
   buildAlertInvokeAction,
@@ -104,14 +102,6 @@ export function rowBypassableInput(
 export function rowRefusalId(systemEvent: NcOutboxSystemEvent | undefined): string | undefined {
   const value = systemEvent?.data['refusalId']
   return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-/** The text-catalog key of each verdict button. */
-const VERDICT_LABEL_KEY: Readonly<Record<NcVerdictValue, string>> = {
-  correct: 'button.verdict.correct',
-  wrong: 'button.verdict.wrong',
-  'wrong-label': 'button.verdict.wrongLabel',
-  'box-off': 'button.verdict.boxOff',
 }
 
 /** The payload prefix the intake freezes an addon event's payload under. */
@@ -371,93 +361,6 @@ export async function mintButtons(
       },
     })
   }
-
-  // 0. "Was this detection right?" (#243). First, so that on a channel that
-  //    keeps only its first few buttons the question the operator opted into
-  //    is never the one dropped. Drafts are pushed in the order the buttons
-  //    are returned, so this block must stay ahead of the others.
-  const verdictRefusal = verdictButtonRefusal({
-    askVerdict: stored?.askVerdict === true,
-    ...(input.trackId !== undefined ? { trackId: input.trackId } : {}),
-    ...(input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId } : {}),
-    ...(input.packagePhase !== undefined ? { packagePhase: input.packagePhase } : {}),
-  })
-  if (stored?.askVerdict === true && verdictRefusal !== null) {
-    // The one refusal an operator can meet after turning the option on, and
-    // would otherwise report as "the buttons are missing".
-    host.logger.info('detection notification carries no verdict buttons', {
-      tags: { deviceId: input.deviceId },
-      meta: {
-        ruleId: input.ruleId,
-        reason: verdictRefusal,
-        targetId: input.targetId,
-      },
-    })
-  }
-  const verdictTrackId = input.trackId
-  const verdictOwner = input.ownerUserId
-  const verdictButtons: NotificationAction[] =
-    verdictRefusal !== null || verdictTrackId === undefined || verdictOwner === undefined
-      ? []
-      : verdictButtonSpecs({
-          className: input.className,
-          label: input.label,
-          maxActions: input.maxActions,
-          parcel: input.packagePhase === 'delivered',
-        }).map((spec) => {
-          const id = randomUUID()
-          drafts.push({
-            id,
-            ttlMs: actionTtlMs({ kind: 'detection-verdict' }),
-            grant: (expiresAt) => ({
-              kind: 'detection-verdict',
-              id,
-              verdict: spec.verdict,
-              trackId: verdictTrackId,
-              ruleId: input.ruleId,
-              ruleName: input.ruleName,
-              userId: verdictOwner,
-              ...(spec.suggestedClass !== undefined ? { suggestedClass: spec.suggestedClass } : {}),
-              // A channel with no buttons shows these as links in the body,
-              // where a preview bot will open them: confirm before claiming.
-              ...(input.maxActions === 0 ? { viaLink: true } : {}),
-              ...(input.eventAtMs !== undefined ? { eventAtMs: input.eventAtMs } : {}),
-              ...(input.recordId !== undefined ? { recordId: input.recordId } : {}),
-              ...(input.sourceMedia !== undefined ? { sourceMedia: input.sourceMedia } : {}),
-              // Frozen from the row that triggered the notification: the
-              // track may be gone at tap time, the recording still is then
-              // annotated with THIS subject, not its neighbours.
-              ...(input.className !== undefined
-                ? {
-                    subject: {
-                      className: input.className,
-                      ...(input.label !== undefined ? { label: input.label } : {}),
-                      ...(input.bbox !== undefined ? { bbox: input.bbox } : {}),
-                    },
-                  }
-                : {}),
-              deviceId: input.deviceId,
-              actionId: spec.actionId,
-              targetId: input.targetId,
-              expiresAt,
-            }),
-          })
-          return {
-            id: spec.actionId,
-            label:
-              spec.suggestedClass === undefined
-                ? host.texts.text({ key: VERDICT_LABEL_KEY[spec.verdict] })
-                : host.texts.text({
-                    key: 'button.verdict.wrongAs',
-                    vars: { class: spec.suggestedClass },
-                  }),
-            url: id,
-            // A background call: the OS shows nothing, the notification stays.
-            mode: 'background',
-            // Marked so a phone showing the review bar can hide the buttons the bar replaces.
-            verdict: true,
-          }
-        })
 
   // 1. The rule's own Actions. Needs an actuator — a button that would
   //    always fail is worse than an absent one.
@@ -760,7 +663,6 @@ export async function mintButtons(
     ...alertInvokeButtons,
     ...deviceFaultButtons,
     ...climateWindowButtons,
-    ...verdictButtons,
     ...actionButtons,
     ...snoozeButtons,
     ...alarmButtons,

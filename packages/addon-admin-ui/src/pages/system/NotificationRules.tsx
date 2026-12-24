@@ -168,7 +168,6 @@ import {
   ruleToForm,
   snoozeChoiceLabel,
   summaryTemplateWarning,
-  verdictApplies,
   withLocalConditionDescriptors,
 } from './notification-rules.helpers'
 import {
@@ -1585,31 +1584,6 @@ function RuleFormDialog({
               )}
             </p>
           </div>
-
-          {/* Ask for a verdict on a detection: only a rule that reports
-                  a track has one to ask about. */}
-          {verdictApplies(form) && (
-            <div>
-              <label className="flex items-center gap-2 text-caption font-medium text-foreground">
-                <Switch
-                  checked={form.askVerdict === true}
-                  onCheckedChange={(next) => patch({ askVerdict: next })}
-                  aria-label={t(
-                    'system.notificationRules.askVerdictAria',
-                    'ask me to confirm detections',
-                  )}
-                  data-testid="rule-ask-verdict"
-                />
-                {t('system.notificationRules.askVerdict', 'Ask me to confirm detections')}
-              </label>
-              <p className="text-caption text-foreground-subtle mt-1">
-                {t(
-                  'system.notificationRules.askVerdictHint',
-                  'The notification carries Correct and Wrong. A tap marks the detection for retraining, the same mark as in the Library, and records who was asked and when. Channels with no buttons (email, Pushover, Gotify, WhatsApp, Discord) get the same two choices as links.',
-                )}
-              </p>
-            </div>
-          )}
 
           {/* The alert's own action: only a rule on an alert kind has one. */}
           {alertActionApplies(form) && (

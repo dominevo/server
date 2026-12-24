@@ -1001,7 +1001,6 @@ export type NcRuleEditorCommonField =
   | 'replacesSilenceSec'
   | 'snoozeOptions'
   | 'snoozeAllowGlobal'
-  | 'askVerdict'
 
 export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
   Record<NcRuleEditorCommonField, NcRuleEditorSectionKey>
@@ -1029,7 +1028,6 @@ export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
   replacesRuleIds: 'advanced',
   replacesWaitSec: 'advanced',
   replacesSilenceSec: 'advanced',
-  askVerdict: 'advanced',
 }
 
 export interface NcRuleEditorSection {
