@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-24
+
 ### Changed
 
 - Media app: the series, movies and videos lists filter by state, genre and decade with counts, sort four ways and load while you scroll; search also finds people and single episodes, in groups, and a person opens their titles

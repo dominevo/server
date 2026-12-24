@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.139] - 2026-12-24
+
 ### Changed
 
 - A running humidifier or pet fountain is amber, like every other device that is on.
