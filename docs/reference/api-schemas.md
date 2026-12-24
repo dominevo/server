@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1611 shared schemas.**
+**1623 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1144,6 +1144,11 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `id?`: `string`
 - `data`: `Record<string, unknown>`
 
+### `CalendarAllDayTimeSchema`
+
+- `daysBefore`: `number`
+- `minuteOfDay`: `number`
+
 ### `CalendarCreateEventInputSchema`
 
 - `calendarId`: `string`
@@ -1164,6 +1169,7 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
 - `readBlocked?`: `{ reason: catch; detail?: string }`
 - `instanceId?`: `string`
+- `storesReminders?`: `boolean`
 - `providerAddonId?`: `string`
 - `defaultColor`: `string`
 - `color`: `string`
@@ -1177,6 +1183,8 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `allDay?`: `boolean`
 - `description?`: `string`
 - `location?`: `string`
+- `reminders?`: `CalendarReminderSchema[]`
+- `allDayReminder?`: `boolean`
 
 ### `CalendarEventSchema`
 
@@ -1189,6 +1197,19 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `description?`: `string`
 - `location?`: `string`
 - `seriesId?`: `string`
+- `reminders?`: `CalendarReminderSchema[]`
+- `allDayReminder?`: `boolean`
+
+### `CalendarEventUpdateDraftSchema`
+
+- `title`: `string`
+- `startMs`: `number`
+- `endMs`: `number`
+- `allDay?`: `boolean`
+- `description?`: `string`
+- `location?`: `string`
+- `reminders?`: `CalendarReminderSchema[] \| null`
+- `allDayReminder?`: `boolean \| null`
 
 ### `CalendarGetEventInputSchema`
 
@@ -1220,6 +1241,12 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
 - `readBlocked?`: `{ reason: catch; detail?: string }`
 - `instanceId?`: `string`
+- `storesReminders?`: `boolean`
+
+### `CalendarListEventsCheckedResultSchema`
+
+- `events`: `CalendarEventSchema[]`
+- `unread`: `CalendarUnreadSchema[]`
 
 ### `CalendarListEventsInputSchema`
 
@@ -1255,6 +1282,41 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 - `{ ok: true; event?: CalendarEventSchema; leftInSource?: CalendarMoveFollowUpSchema; changesNotSaved?: CalendarMoveFollowUpSchema }`
 - `{ ok: false; reason: CalendarMoveRefusalReasonSchema; detail?: string; losses?: CalendarMoveLossSchema[]; outcomeUnknown?: true }`
 
+### `CalendarNotificationDestinationSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `kind`: `string`
+
+### `CalendarNotificationsAnswerSchema`
+
+- `settings`: `MyCalendarNotificationsSchema`
+- `destinationOptions`: `CalendarNotificationDestinationSchema[]`
+- `suggestedReminders`: `CalendarReminderSchema[]`
+
+### `CalendarNotificationsPatchSchema`
+
+- `remindersEnabled?`: `boolean`
+- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
+- `allDayTime?`: `CalendarAllDayTimeSchema`
+- `mute?`: `{ untilMs: number \| null } \| null`
+- `destinationIds?`: `string[]`
+
+### `CalendarNotificationsRuleSchema`
+
+- `userId`: `string`
+- `userName`: `string`
+- `settings`: `MyCalendarNotificationsSchema`
+
+### `CalendarNotificationsSetForInputSchema`
+
+- `remindersEnabled?`: `boolean`
+- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
+- `allDayTime?`: `CalendarAllDayTimeSchema`
+- `mute?`: `{ untilMs: number \| null } \| null`
+- `destinationIds?`: `string[]`
+- `userId`: `string`
+
 ### `CalendarPreferenceEntrySchema`
 
 - `visible?`: `boolean`
@@ -1263,6 +1325,10 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 ### `CalendarPreferencesSchema`
 
 - `calendars`: `Record<string, CalendarPreferenceEntrySchema>`
+
+### `CalendarReminderSchema`
+
+- `minutesBefore`: `number`
 
 ### `CalendarSetPreferenceInputSchema`
 
@@ -1289,11 +1355,16 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 - `{ ok: true; event?: CalendarEventSchema }`
 - `{ ok: false; reason: CalendarSourceMoveRefusalReasonSchema; detail?: string }`
 
+### `CalendarUnreadSchema`
+
+- `calendarId`: `string`
+- `reason`: `catch`
+
 ### `CalendarUpdateEventInputSchema`
 
 - `calendarId`: `string`
 - `eventId`: `string`
-- `event`: `CalendarEventDraftSchema`
+- `event`: `CalendarEventUpdateDraftSchema`
 
 ### `CalendarWriteOpSchema`
 
@@ -3796,6 +3867,11 @@ Enum: `"replace" \| "add"`
 - `seriesFolder`: `string`
 - `existing`: `boolean`
 
+### `FollowedCalendarSchema`
+
+- `enabled`: `boolean`
+- `reminders`: `CalendarReminderSchema[]`
+
 ### `FollowedMovieSchema`
 
 - `kind`: `"movie"`
@@ -6046,6 +6122,14 @@ Array of `MotionSourceEnum`
 - `{ mode: "off" }`
 - `{ mode: "forever" }`
 - `{ mode: "until"; until: number }`
+
+### `MyCalendarNotificationsSchema`
+
+- `remindersEnabled`: `boolean`
+- `followed`: `Record<string, FollowedCalendarSchema>`
+- `allDayTime`: `CalendarAllDayTimeSchema`
+- `mute`: `{ untilMs: number \| null } \| null`
+- `destinationIds`: `string[]`
 
 ### `NativeCropBboxSchema`
 
