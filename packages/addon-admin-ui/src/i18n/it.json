@@ -2536,7 +2536,9 @@
     "appsTextOnlineAt": "Acceso: il testo delle persone esce da casa tua e va a {{address}}.",
     "appsOnlineNotAllowedAt": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso {{address}}.",
     "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo.",
-    "appsDestinationUnknown": "Non è possibile stabilire dove questo modello invia il testo, quindi un servizio online non può essere consentito: controlla le impostazioni del modello."
+    "appsDestinationUnknown": "Non è possibile stabilire dove questo modello invia il testo, quindi un servizio online non può essere consentito: controlla le impostazioni del modello.",
+    "appsSecretUnavailable": "Un segreto salvato del provider di questo modello non può essere letto, quindi le app non sono servite e nulla può essere consentito: sblocca il portachiavi in Sistema → Segreti.",
+    "headerNeedsValue": "Inserisci un valore per l'intestazione \"{{header}}\": un valore salvato viene mantenuto solo con il nome con cui è stato salvato."
   },
   "logging": {
     "levels": {

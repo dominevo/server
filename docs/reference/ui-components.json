@@ -19762,7 +19762,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/config-secret-field.tsx",
-      "summary": "A keychain-stored secret in a settings form (D787, D789) — drawn as ONE password input with an eye.",
+      "summary": "The control starts from the value it is mounted with and, from then on, only sends. So a value the HOST replaces under it (a stored value that no longer applies, a form hydrated again) is a new start: anything that is…",
       "props": [
         {
           "name": "field",

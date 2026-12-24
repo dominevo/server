@@ -5,16 +5,12 @@
  *
  * The key is a secret field: the wire never returns it (`hasKey` only), so an empty field keeps
  * the stored key and a typed one replaces it. The value of an extra header is a secret too: a stored
- * one is drawn as set, goes back untouched to be kept, and is replaced when typed. Nothing is written until Save; "Test connection"
- * asks the stored provider, so it is offered on an existing one.
+ * one is drawn as set, goes back untouched to be kept, and is replaced when typed. It belongs to
+ * the name it was saved under (`ai-provider-headers.ts`): a header that needs a value and has none
+ * is named and the dialog does not save. Nothing is written until Save; "Test connection" asks the
+ * stored provider, so it is offered on an existing one.
  */
-import {
-  asJsonObject,
-  type ConfigUISchema,
-  type LlmProvider,
-  type LlmProviderCatalogEntry,
-  type SecretFieldView,
-} from '@dominevo/types'
+import type { ConfigUISchema, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
 import {
   Button,
   ConfigFormBuilder,
@@ -36,7 +32,13 @@ import {
   type TestVerdict,
 } from '../../components/integrations/connection-test-verdict'
 import { AiProviderIcon } from './AiProviderIcon'
-import { AI_ADDON_ID, REDACTED_MARKER } from './ai-page.helpers'
+import { AI_ADDON_ID } from './ai-page.helpers'
+import {
+  followHeaderNames,
+  headerRowsForForm,
+  headersForSave,
+  headersNeedingValue,
+} from './ai-provider-headers'
 import { PROVIDERS_KEY } from './ai-provider-queries'
 import { providerWidget } from './ai-provider-widgets'
 import { verdictOfListing } from './ai-provider-verdict'
@@ -66,16 +68,11 @@ function withAdvanced(entry: LlmProviderCatalogEntry, advancedTitle: string): Co
   }
 }
 
-/** "A value is stored": the secret field draws it as set and hands it back when left alone. */
-const STORED_VALUE: SecretFieldView = { $secret: null, v: 1, set: true }
-
-/** Header rows for the form: the wire's marker for a stored value becomes the secret field's view. */
-function headerRowsForForm(rows: unknown): unknown {
-  if (!Array.isArray(rows)) return rows
-  return rows.map((row: unknown) => {
-    const header = asJsonObject(row)
-    return header?.['value'] === REDACTED_MARKER ? { ...header, value: STORED_VALUE } : row
-  })
+/** The draft after any edit: the header rows follow their names (`ai-provider-headers.ts`). */
+function withHeaderRows(values: Values): Values {
+  return 'extraHeaders' in values
+    ? { ...values, extraHeaders: followHeaderNames(values['extraHeaders']) }
+    : values
 }
 
 function initialValues(entry: LlmProviderCatalogEntry, provider: LlmProvider | null): Values {
@@ -103,8 +100,13 @@ export function AiProviderDialog({
   const [type, setType] = useState(provider?.providerType ?? '')
   const entry = catalog.find((e) => e.type === type)
   const [name, setName] = useState(provider?.name ?? '')
-  const [values, setValues] = useState<Values>(() =>
+  const [values, setDraft] = useState<Values>(() =>
     entry === undefined ? {} : initialValues(entry, provider),
+  )
+  const setValues = (next: Values): void => setDraft(withHeaderRows(next))
+  const needValue = headersNeedingValue(
+    values['extraHeaders'],
+    provider?.providerConfig['extraHeaders'],
   )
   const [verdict, setVerdict] = useState<TestVerdict | null>(null)
 
@@ -123,7 +125,11 @@ export function AiProviderDialog({
   const save = useMutation({
     mutationFn: () => {
       // An empty key keeps the stored one: it is left out of the request.
-      const { apiKey, ...rest } = values
+      const { apiKey, ...draft } = values
+      const rest: Values =
+        'extraHeaders' in draft
+          ? { ...draft, extraHeaders: headersForSave(draft['extraHeaders']) }
+          : draft
       const providerConfig: Values =
         typeof apiKey === 'string' && apiKey.length > 0 ? { ...rest, apiKey } : rest
       return system.trpcClient.llm.saveProvider.mutate({
@@ -192,7 +198,12 @@ export function AiProviderDialog({
           <Button
             size="sm"
             type="button"
-            disabled={save.isPending || entry === undefined || name.trim().length === 0}
+            disabled={
+              save.isPending ||
+              entry === undefined ||
+              name.trim().length === 0 ||
+              needValue.length > 0
+            }
             onClick={() => save.mutate()}
           >
             {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -238,6 +249,15 @@ export function AiProviderDialog({
             {schema !== null && (
               <ConfigFormBuilder schema={schema} values={values} onChange={setValues} />
             )}
+            {needValue.map((header) => (
+              <p key={header} className="text-xs text-warning" role="status">
+                {t(
+                  'ai.headerNeedsValue',
+                  'Type a value for the header "{{header}}": a stored value is kept only under the name it was saved with.',
+                  { header },
+                )}
+              </p>
+            ))}
             {provider?.hasKey === true && (
               <p className="text-xs text-foreground-subtle">
                 {t('ai.keyStored', 'A key is stored. Leave the key empty to keep it.')}

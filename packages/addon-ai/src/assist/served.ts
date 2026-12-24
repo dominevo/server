@@ -10,17 +10,21 @@ import {
   type AiAssistLimits,
   AiAssistLanguageSchema,
   type AiAssistPolicy,
+  type AiAssistPolicyView,
   type AiAssistReach,
   type AiAssistVerdict,
   type IScopedLogger,
   type LlmProfile,
 } from '@dominevo/types'
 import type { AppleNodeView } from '../apple-profile.js'
+import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
 import {
   cloudAllowedFor,
   fingerprintSaltOf,
   policyInForce,
+  policyWithDestinationUnknown,
+  type StoredAssistPolicy,
   shownDestinationOf,
   withdrawStaleConsent,
 } from './cloud-consent.js'
@@ -86,6 +90,44 @@ export async function resolveServed(deps: ServedDeps): Promise<Served> {
   const salt = await fingerprintSaltOf(deps.policy)
   const read = await deps.policy.read()
   const profile = read.profileId === null ? null : await deps.profiles.getById(read.profileId)
+  return servedFrom(deps, salt, read, profile)
+}
+
+/**
+ * What an administrator reads: the policy and what it amounts to.
+ *
+ * While a header value of the profile's provider cannot be read, the destination cannot be
+ * computed (its fingerprint covers the values), so everything else here would throw. The
+ * administrator is answered instead, with the state named: nothing is served, the switch reads
+ * off, no destination is shown (so none can be allowed), and the stored permission is neither
+ * compared nor withdrawn: it is in force again, or not, once the values can be read. An app's
+ * availability read and a run still throw there (`resolveServed`): for them it is "unknown".
+ */
+export async function resolvePolicyView(deps: ServedDeps): Promise<AiAssistPolicyView> {
+  const salt = await fingerprintSaltOf(deps.policy)
+  const read = await deps.policy.read()
+  const profile = read.profileId === null ? null : await deps.profiles.getById(read.profileId)
+  if (profile !== null && missingHeaderOf(httpConnectionOf(profile)) !== null) {
+    return {
+      policy: policyWithDestinationUnknown(read),
+      verdict: {
+        reach: reachOfProfile(profile),
+        destination: null,
+        servedToPeople: false,
+        blockedBy: 'secret-unavailable',
+      },
+    }
+  }
+  const served = await servedFrom(deps, salt, read, profile)
+  return { policy: served.policy, verdict: verdictOf(served) }
+}
+
+async function servedFrom(
+  deps: ServedDeps,
+  salt: string,
+  read: StoredAssistPolicy,
+  profile: LlmProfile | null,
+): Promise<Served> {
   const stored = await withdrawStaleConsent(deps, read, profile, salt)
   const policy = policyInForce(stored, profile, salt)
   const destination = shownDestinationOf(profile, salt)

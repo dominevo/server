@@ -128,6 +128,15 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
       tone: 'danger',
     }
   }
+  if (blockedBy === 'secret-unavailable') {
+    // Unknown, not "off": the hub cannot say where the text would go until the keychain opens.
+    return {
+      key: 'ai.appsSecretUnavailable',
+      fallback:
+        "A stored secret of this model's provider cannot be read, so apps are not served and nothing can be allowed: unlock the keychain on System → Secrets.",
+      tone: 'warning',
+    }
+  }
   if (blockedBy === 'profile-disabled') {
     return {
       key: 'ai.appsProfileDisabled',

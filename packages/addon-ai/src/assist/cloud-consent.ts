@@ -148,9 +148,22 @@ export function policyInForce(
   profile: LlmProfile | null,
   salt: string,
 ): AiAssistPolicy {
+  return policyWithSwitch(stored, cloudAllowedFor(stored, profile, salt))
+}
+
+/**
+ * The policy read while the destination cannot be computed (a header value the keychain does
+ * not serve): the switch reads off, because a permission nobody can check is not in force. The
+ * stored permission is not touched.
+ */
+export function policyWithDestinationUnknown(stored: StoredAssistPolicy): AiAssistPolicy {
+  return policyWithSwitch(stored, false)
+}
+
+function policyWithSwitch(stored: StoredAssistPolicy, allowCloud: boolean): AiAssistPolicy {
   return {
     profileId: stored.profileId,
-    allowCloud: cloudAllowedFor(stored, profile, salt),
+    allowCloud,
     runsPerMinute: stored.runsPerMinute,
     concurrentPerPerson: stored.concurrentPerPerson,
     dailyTokensPerPerson: stored.dailyTokensPerPerson,

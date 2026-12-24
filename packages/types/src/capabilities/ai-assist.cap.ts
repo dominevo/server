@@ -212,7 +212,15 @@ export const AiAssistVerdictSchema = z.object({
   /** `null` = no profile chosen, or one whose destination the hub cannot name. */
   destination: AiAssistDestinationSchema.nullable(),
   servedToPeople: z.boolean(),
-  blockedBy: z.enum(['no-profile', 'profile-disabled', 'cloud-not-allowed']).nullable(),
+  /**
+   * `secret-unavailable`: a stored secret of the profile's provider (an extra header value)
+   * cannot be read right now, so where the text would go is UNKNOWN. The destination is `null`
+   * and `policy.allowCloud` reads `false` whatever is stored: unknown is never "allowed", and
+   * the stored permission is left as it is.
+   */
+  blockedBy: z
+    .enum(['no-profile', 'profile-disabled', 'cloud-not-allowed', 'secret-unavailable'])
+    .nullable(),
 })
 export type AiAssistVerdict = z.infer<typeof AiAssistVerdictSchema>
 

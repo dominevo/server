@@ -149,6 +149,15 @@ describe('where a header value is kept', () => {
     await expect(s.save(TWO)).rejects.toThrow(/cannot be stored/)
     expect(row(s.world)).toBeUndefined()
   })
+
+  it('the refusal says what to do once, not twice', async () => {
+    const s = await setup()
+    s.world.keychain.setLocked(true)
+    const refusal: unknown = await s.save(TWO).catch((err: unknown) => err)
+    const message = refusal instanceof Error ? refusal.message : ''
+    expect(message.match(/Unlock the keychain/g)).toHaveLength(1)
+    expect(message.match(/save again/g)).toHaveLength(1)
+  })
 })
 
 describe('no answer carries a header value', () => {
@@ -283,6 +292,44 @@ describe('saving over stored headers', () => {
       baseUrl: 'https://other.example.net/v1',
       apiKey: KEY,
     })
+  })
+})
+
+describe('a header whose value cannot be read is never written as an empty one', () => {
+  const draft = (id: string, providerConfig: Record<string, unknown>) => ({
+    id,
+    providerType: 'openai-compatible',
+    name: 'Copy',
+    providerConfig,
+  })
+
+  it('under another id the save is refused by name, and nothing is written', async () => {
+    const s = await setup()
+    await s.save(TWO)
+    s.world.keychain.setLocked(true)
+    const unread = await s.store.providers.getById(ID)
+    const refusal: unknown = await s.store.providers
+      .upsert(draft('prov-copy', unread?.providerConfig ?? {}))
+      .catch((err: unknown) => err)
+    expect(refusal).toBeInstanceOf(HeaderValueUnavailableError)
+    expect(refusal instanceof HeaderValueUnavailableError ? refusal.header : '').toBe('X-Gateway')
+    expect(row(s.world, 'prov-copy')).toBeUndefined()
+    s.world.keychain.setLocked(false)
+    await expect(
+      s.store.providers.upsert(draft('prov-copy', unread?.providerConfig ?? {})),
+    ).rejects.toBeInstanceOf(HeaderValueUnavailableError)
+    expect(row(s.world, 'prov-copy')).toBeUndefined()
+  })
+
+  it('nor under the same id for a name that row never stored', async () => {
+    const s = await setup()
+    await s.save(TWO)
+    await expect(
+      s.store.providers.upsert(
+        draft(ID, { ...BASE, extraHeaders: [{ name: 'X-Gateway' }, { name: 'X-Never' }] }),
+      ),
+    ).rejects.toThrow(/X-Never/)
+    expect(await sentHeaders(s)).toEqual({ 'X-Gateway': TOKEN, 'X-Team': TEAM })
   })
 })
 
@@ -437,6 +484,55 @@ describe('the values an older version stored in plain text are moved once, at st
     s.world.keychain.setLocked(false)
     await s.store.providers.sealPlainHeaders()
     expect(JSON.stringify(row(s.world))).not.toMatch(/fake-/)
+  })
+
+  describe('a move the start could not make (the keychain was locked)', () => {
+    async function refusedAtStart(): Promise<Setup> {
+      const s = await setup()
+      seedPlain(s.world)
+      s.world.keychain.setLocked(true)
+      await s.store.providers.sealPlainHeaders()
+      expect(JSON.stringify(row(s.world))).toMatch(/fake-gateway/)
+      return s
+    }
+    const OTHER = {
+      id: 'prov-other',
+      providerType: 'openai-compatible',
+      name: 'Other',
+      providerConfig: BASE,
+    }
+
+    it.each([
+      ['a read of that provider', (s: Setup) => s.store.providers.getById(ID)],
+      ['a read of the list', (s: Setup) => s.store.providers.list()],
+      ['a save of any provider', (s: Setup) => s.store.providers.upsert(OTHER)],
+    ])('is made by %s once the keychain is open', async (_what, touch) => {
+      const s = await refusedAtStart()
+      s.world.keychain.setLocked(false)
+      await touch(s)
+      expect(JSON.stringify(row(s.world))).not.toMatch(/fake-/)
+      expect(s.world.keychain.values.get(refOf('X-Gateway'))).toBe(TOKEN)
+      expect(await sentHeaders(s)).toEqual({ 'X-Gateway': TOKEN, 'X-Team': TEAM })
+      expect(JSON.stringify(s.logs)).not.toMatch(/fake-/)
+    })
+
+    it('while it stays locked every read still serves the plain values, and the warning is said once', async () => {
+      const s = await refusedAtStart()
+      expect(await sentHeaders(s)).toEqual({ 'X-Gateway': TOKEN, 'X-Team': TEAM })
+      await s.store.providers.list()
+      expect(JSON.stringify(row(s.world))).toMatch(/fake-gateway/)
+      expect(s.logs.filter((l) => l.level === 'warn')).toHaveLength(1)
+    })
+
+    it('once made, a read asks for nothing more', async () => {
+      const s = await refusedAtStart()
+      s.world.keychain.setLocked(false)
+      await s.store.providers.getById(ID)
+      const handle = s.world.records.kind(aiRecordKinds['llm-providers'])
+      const query = vi.spyOn(handle, 'query')
+      await s.store.providers.getById(ID)
+      expect(query).not.toHaveBeenCalled()
+    })
   })
 
   it('a write that fails half way puts nothing in the row, and one bad row does not stop the next', async () => {

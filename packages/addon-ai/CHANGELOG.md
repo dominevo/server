@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps for people: a save of the online-service switch is refused when anything it was shown for changed meanwhile (the extra headers included), a save is never overwritten by the hub withdrawing an old permission, and a run stops before asking the model a second time once the permission is gone
 - An online permission for the assistant also follows the query and the user in the model's base URL; a stored permission the hub cannot read counts as none instead of blocking the settings
 - The values of a provider's extra HTTP headers are stored in the keychain and never shown again; existing plain values move there at the next start
+- AI provider header values: a keychain that was locked at start is retried at the next provider read or save, a header whose value cannot be read is refused instead of saved empty, and the assistant policy answers while a header is unreadable
 
 ## [0.1.5] - 2026-12-04
 

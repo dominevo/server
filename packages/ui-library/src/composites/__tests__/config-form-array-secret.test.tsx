@@ -118,3 +118,57 @@ describe('editable-array — a keychain secret round-trips its view, never a val
     }
   })
 })
+
+describe('editable-array — the host replaces a secret under a mounted field', () => {
+  const NAME_AND_SECRET: ConfigField = {
+    type: 'editable-array',
+    key: 'providers',
+    label: 'Providers',
+    itemFields: [{ type: 'password', key: 'clientSecret', label: 'Client Secret' }],
+  }
+  const secretInput = (): HTMLInputElement =>
+    screen.getByLabelText<HTMLInputElement>('Client Secret')
+  const draw = (clientSecret: unknown, onChange = vi.fn()) => (
+    <FormField
+      field={NAME_AND_SECRET}
+      values={{ providers: [{ id: 'authentik', clientSecret }] }}
+      onChange={onChange}
+    />
+  )
+
+  it('a stored value the host withdraws is no longer drawn as set, and is again when it returns', () => {
+    const { rerender } = render(draw(AUTHENTIK))
+    expect(secretInput().placeholder).toBe('••••••••')
+    rerender(draw(null))
+    expect(secretInput().placeholder).toBe('')
+    expect(secretInput().type).toBe('password')
+    rerender(draw(AUTHENTIK))
+    expect(secretInput().placeholder).toBe('••••••••')
+  })
+
+  it('after the host withdrew it, emptying what was typed sends nothing to clear', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(draw(AUTHENTIK, onChange))
+    rerender(draw(null, onChange))
+    fireEvent.change(secretInput(), { target: { value: 'typed' } })
+    rerender(draw('typed', onChange))
+    fireEvent.change(secretInput(), { target: { value: '' } })
+    expect(onChange.mock.calls.at(-1)?.[1][0].clientSecret).toBeNull()
+  })
+
+  it('what the operator types is not a replacement: the input stays the same focused one', () => {
+    const { rerender } = render(draw(AUTHENTIK))
+    const input = secretInput()
+    input.focus()
+    for (const typed of ['n', 'ne', 'new']) {
+      fireEvent.change(input, { target: { value: typed } })
+      rerender(draw(typed))
+      expect(secretInput()).toBe(input)
+      expect(document.activeElement).toBe(input)
+    }
+    // A host that hands an earlier keystroke back late is still handing back the control's own.
+    rerender(draw('ne'))
+    expect(secretInput()).toBe(input)
+    expect(input.value).toBe('new')
+  })
+})

@@ -94,6 +94,7 @@ import { Slider } from '../primitives/slider'
 import { AccountSignInField, SecretPresenceField } from './account-sign-in-field'
 import { ConfigDiscoveredSelectControl } from './config-discovered-select-field'
 import type { TranslationFn } from './config-form-builder'
+import { NO_ROW_KEYS, type RowKeys, rowKeysFor } from './editable-array-row-keys'
 import { resolveLabel } from './config-form-builder'
 import { ConfigIconFieldControl } from './config-icon-field'
 import { ConfigNodePathFieldControl } from './config-node-path-field'
@@ -2060,13 +2061,9 @@ function EditableArrayField({
   const reorderable = field.reorderable === true
   const canRemove = !fixedRows && rows.length > minRows
   const canAdd = !fixedRows && rows.length < maxRows
-  const idKey = field.itemIdKey ?? 'id'
-  const rowReactKey = (row: Record<string, unknown>, idx: number): string => {
-    const raw = row[idKey]
-    if (typeof raw === 'string' && raw.length > 0) return raw
-    if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw)
-    return `row-${String(idx)}`
-  }
+  // The id field may be the one being typed in: the React key is kept beside the rows instead.
+  const rowKeys = useRef<RowKeys>(NO_ROW_KEYS)
+  rowKeys.current = rowKeysFor(rowKeys.current, rows, field.itemIdKey ?? 'id')
 
   return (
     <div className="col-span-full space-y-2">
@@ -2091,7 +2088,7 @@ function EditableArrayField({
         <div className="space-y-2">
           {rows.map((row, idx) => (
             <div
-              key={rowReactKey(row, idx)}
+              key={rowKeys.current.keys[idx]}
               className="rounded-md border border-border bg-background"
             >
               <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">

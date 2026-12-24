@@ -396,7 +396,7 @@ Enum: `"hub-local" \| "hub-cloud"`
 - `reach`: `AiAssistReachSchema \| null`
 - `destination`: `AiAssistDestinationSchema \| null`
 - `servedToPeople`: `boolean`
-- `blockedBy`: `"no-profile" \| "profile-disabled" \| "cloud-not-allowed" \| null`
+- `blockedBy`: `"no-profile" \| "profile-disabled" \| "cloud-not-allowed" \| "secret-unavailable" \| null`
 
 ### `AiJsonValueSchema`
 

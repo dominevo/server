@@ -29,7 +29,7 @@ import {
   SECRET_CLEAR,
   type SecretFieldView,
 } from '@dominevo/types'
-import { type ReactNode, useContext, useEffect, useState, type JSX } from 'react'
+import { type ReactNode, useContext, useEffect, useRef, useState, type JSX } from 'react'
 import { createSharedContext } from '../lib/shared-context'
 import { PasswordInput } from '../primitives/password-input'
 import { useUiText, type UiTextFn } from '../contexts/ui-text'
@@ -119,7 +119,56 @@ export interface SecretFieldProps {
   readonly multiline?: boolean
 }
 
-export function SecretFieldControl({
+function isBlank(value: unknown): boolean {
+  return value === null || value === undefined || value === ''
+}
+
+/** Whether two values of a secret field say the same thing (a host may hand back a copy). */
+function sameSecretValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (isSecretFieldView(a) && isSecretFieldView(b)) return a.$secret === b.$secret
+  if (isSecretClear(a) && isSecretClear(b)) return true
+  return isBlank(a) && isBlank(b)
+}
+
+interface HostValue {
+  readonly value: unknown
+  /** Counts the values the host put there itself. */
+  readonly epoch: number
+}
+
+/** How many of its own values the control remembers: a host may hand one back late. */
+const SENT_MEMORY = 32
+
+/**
+ * The control starts from the value it is mounted with and, from then on, only sends. So a value
+ * the HOST replaces under it (a stored value that no longer applies, a form hydrated again) is
+ * a new start: anything that is neither what the host last gave nor something this control sent
+ * since mounts the field afresh from it. What the operator types is what the control sent, and
+ * never does.
+ */
+export function SecretFieldControl(props: SecretFieldProps): JSX.Element {
+  const host = useRef<HostValue>({ value: props.value, epoch: 0 })
+  const sent = useRef<readonly unknown[]>([])
+  if (!sameSecretValue(props.value, host.current.value)) {
+    const own = sent.current.some((value) => sameSecretValue(props.value, value))
+    host.current = { value: props.value, epoch: host.current.epoch + (own ? 0 : 1) }
+    if (!own) sent.current = []
+  }
+  const { onChange } = props
+  return (
+    <SecretFieldEntry
+      {...props}
+      key={host.current.epoch}
+      onChange={(value) => {
+        sent.current = [...sent.current.slice(1 - SENT_MEMORY), value]
+        onChange(value)
+      }}
+    />
+  )
+}
+
+function SecretFieldEntry({
   field,
   value,
   onChange,

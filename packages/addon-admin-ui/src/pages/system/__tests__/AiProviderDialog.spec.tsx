@@ -274,5 +274,84 @@ describe('AiProviderDialog', () => {
       expect(valueInputs().map((i) => i.value)).toEqual([''])
       expect(await savedHeaders()).toEqual([{ name: 'X-Two', value: KEPT }])
     })
+
+    const MASK = '••••••••'
+    const saveButton = (): HTMLButtonElement =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    const passwordInputs = (): HTMLInputElement[] => [
+      ...document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
+    ]
+    const needsValue = (header: string): HTMLElement | null =>
+      screen.queryByText(new RegExp(`Type a value for the header "${header}"`))
+    const rename = (from: string, to: string): void => {
+      const input = screen.getByDisplayValue(from)
+      fireEvent.change(input, { target: { value: to } })
+    }
+
+    it('typing a name keeps the focus in the same input', () => {
+      const input = screen.getByDisplayValue<HTMLInputElement>('X-One')
+      input.focus()
+      for (const typed of ['X-On', 'X-O', 'X-Ot', 'X-Other']) {
+        fireEvent.change(input, { target: { value: typed } })
+        expect(screen.getByDisplayValue(typed)).toBe(input)
+        expect(document.activeElement).toBe(input)
+      }
+    })
+
+    it('a renamed header no longer shows a value as set, says one is needed, and is not saved', () => {
+      rename('X-One', 'X-Renamed')
+      expect(valueInputs().map((i) => i.placeholder)).toEqual(['', MASK])
+      expect(needsValue('X-Renamed')).not.toBeNull()
+      expect(saveButton().disabled).toBe(true)
+      fireEvent.click(saveButton())
+      expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    it('back under its stored name it shows as set again and is kept', async () => {
+      rename('X-One', 'X-Renamed')
+      rename('X-Renamed', 'X-One')
+      expect(valueInputs().map((i) => i.placeholder)).toEqual([MASK, MASK])
+      expect(needsValue('X-One')).toBeNull()
+      expect(await savedHeaders()).toEqual([
+        { name: 'X-One', value: KEPT },
+        { name: 'X-Two', value: KEPT },
+      ])
+    })
+
+    it('a renamed header is saved with the value typed for it, and nothing of the dialog travels', async () => {
+      rename('X-One', 'X-Renamed')
+      const first = valueInputs()[0]
+      if (first === undefined) throw new Error('no first header')
+      fireEvent.change(first, { target: { value: 'typed-value' } })
+      expect(needsValue('X-Renamed')).toBeNull()
+      expect(await savedHeaders()).toEqual([
+        { name: 'X-Renamed', value: 'typed-value' },
+        { name: 'X-Two', value: KEPT },
+      ])
+    })
+
+    it('a header removed and added back by name asks for a value: the old one is not kept', async () => {
+      const remove = screen.getAllByRole('button', { name: /Remove/ })[0]
+      if (remove === undefined) throw new Error('no first header')
+      fireEvent.click(remove)
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      const added = [...document.querySelectorAll<HTMLInputElement>('input[type="text"]')].at(-1)
+      if (added === undefined) throw new Error('no added row')
+      fireEvent.change(added, { target: { value: 'X-One' } })
+      expect(passwordInputs().at(-1)?.placeholder).not.toBe(MASK)
+      expect(needsValue('X-One')).not.toBeNull()
+      expect(saveButton().disabled).toBe(true)
+      fireEvent.click(saveButton())
+      expect(mockSave).not.toHaveBeenCalled()
+
+      const value = passwordInputs().at(-1)
+      if (value === undefined) throw new Error('no value input')
+      fireEvent.change(value, { target: { value: 'new-value' } })
+      expect(needsValue('X-One')).toBeNull()
+      expect(await savedHeaders()).toEqual([
+        { name: 'X-Two', value: KEPT },
+        { name: 'X-One', value: 'new-value' },
+      ])
+    })
   })
 })

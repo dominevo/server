@@ -317,6 +317,28 @@ describe('Model for apps — what is shown', () => {
     ).toBeTruthy()
   })
 
+  it('says a provider secret cannot be read: not the "cannot be determined" line, and nothing to turn on', async () => {
+    mockProfiles = [profile('p-cloud', 'Cloud model')]
+    mockGetPolicy.mockImplementation(() =>
+      Promise.resolve(
+        view('p-cloud', {
+          reach: 'hub-cloud',
+          destination: null,
+          servedToPeople: false,
+          blockedBy: 'secret-unavailable',
+        }),
+      ),
+    )
+    renderCard()
+    expect(
+      await screen.findByText(/A stored secret of this model's provider cannot be read/),
+    ).toBeTruthy()
+    expect(screen.queryByText(TEXT_DESTINATION_UNKNOWN)).toBeNull()
+    const toggle = screen.getByRole('switch', { name: SWITCH })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(toggle).toBeDisabled()
+  })
+
   it('keeps a stored profile that no longer exists selected and says so', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-gone', NO_PROFILE)))
     renderCard()

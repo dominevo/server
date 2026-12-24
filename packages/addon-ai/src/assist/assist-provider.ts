@@ -9,7 +9,7 @@ import type { PeopleUsageReader } from '../usage/usage-port.js'
 import { bindCloudConsent, fingerprintSaltOf } from './cloud-consent.js'
 import { mayUse } from './may-use.js'
 import type { AssistRunner } from './run.js'
-import { resolveServed, type ServedDeps, verdictOf } from './served.js'
+import { resolvePolicyView, resolveServed, type ServedDeps } from './served.js'
 
 export interface AssistProviderDeps extends ServedDeps {
   readonly runner: AssistRunner
@@ -44,10 +44,7 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
     generate: (input) => deps.runner.generate(input),
     translate: (input) => deps.runner.translate(input),
     cancel: ({ requestId, caller }) => deps.runner.cancel({ requestId, caller }),
-    getPolicy: async () => {
-      const served = await resolveServed(deps)
-      return { policy: served.policy, verdict: verdictOf(served) }
-    },
+    getPolicy: () => resolvePolicyView(deps),
     setPolicy: async (policy) => {
       // The switch is stored as a permission for the destination the administrator was shown,
       // while everything its fingerprint covers is still the same, or the save is refused whole.

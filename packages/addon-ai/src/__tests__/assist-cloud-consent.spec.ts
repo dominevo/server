@@ -674,7 +674,16 @@ describe('moving the header values to the keychain is not another destination (p
     await w.store.providers.sealPlainHeaders()
     const consent = await storedRow(w)
     w.world.keychain.setLocked(true)
-    await expect(w.provider.getPolicy({})).rejects.toThrow(/X-Upstream.*cannot be read/)
+    // The administrator is answered, with the state named: off, nothing shown, nothing served.
+    const unread = await w.provider.getPolicy({})
+    expect(unread.policy).toMatchObject({ profileId: 'p', allowCloud: false })
+    expect(unread.verdict).toEqual({
+      reach: 'hub-cloud',
+      destination: null,
+      servedToPeople: false,
+      blockedBy: 'secret-unavailable',
+    })
+    expect(JSON.stringify(unread)).not.toContain('HEADERSECRET')
     expect(await w.provider.getAvailability({ caller: ALICE })).toEqual({ state: 'unknown' })
     expect(await w.provider.generate(gen())).toEqual({ status: 'error' })
     expect(w.calls).toHaveLength(0)

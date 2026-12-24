@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI for apps: when where the model sends text cannot be determined, the card says so instead of blaming the address
 - The add-device dialog says how many matches a search has in the other list and opens it with the same text; group rows show their members and a hint when a local group would do
 - The AI provider form shows an extra header's value as a secret field: leave it to keep it, type to replace it
+- AI provider dialog: a renamed or re-added header asks for its value before Save, and the apps model card says when a provider secret cannot be read
 
 ## [0.1.163] - 2026-12-23
 

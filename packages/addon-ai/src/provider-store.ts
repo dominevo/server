@@ -24,6 +24,7 @@ import {
 } from '@dominevo/types'
 import { providerTypeOf } from './catalog/provider-types.js'
 import { headersForRow, splitHeaders, withStoredHeaders } from './header-secrets.js'
+import { HeaderValueUnavailableError, type HttpHeader } from './kinds/http-connection.js'
 import { secretFieldOf } from './kinds/provider-config.js'
 import { aiRecordKinds, type LlmProviderBody } from './record-kinds.js'
 import { readAllRows } from './record-pages.js'
@@ -34,10 +35,8 @@ export class ProviderKeyStorageUnavailableError extends Error {
     readonly providerId: string,
     reason: string,
   ) {
-    super(
-      `a secret of provider "${providerId}" cannot be stored: ${reason}. ` +
-        'Unlock the keychain (System -> Secrets) and save again.',
-    )
+    // `reason` is the records facade's own sentence, which already says what to do about it.
+    super(`a secret of provider "${providerId}" cannot be stored: ${reason}`)
     this.name = 'ProviderKeyStorageUnavailableError'
   }
 }
@@ -77,6 +76,9 @@ interface ProviderRead {
   readonly lock?: string
 }
 
+/** The key the "rows could not be read" warning is remembered under; no row has an empty id. */
+const ALL_ROWS = ''
+
 /** What went wrong, without the error's own text: it is logged next to a secret's row. */
 function failureOf(err: unknown): string {
   if (err instanceof RecordsError) return err.code
@@ -110,6 +112,11 @@ function toRecord(read: ProviderRead): ProviderRecord | null {
 export class ProviderStore {
   /** providerId -> why a secret of it is unusable, from the latest read of that provider. */
   private readonly locked = new Map<string, string>()
+  /** Plain header values are still in a row after a refused move (`sealPlainHeaders`). */
+  private sealPending = false
+  private sealing: Promise<void> | null = null
+  /** rowId -> the cause last logged for it. */
+  private readonly sealWarned = new Map<string, string>()
 
   constructor(
     private readonly providers: RecordKindHandle<LlmProviderBody>,
@@ -124,34 +131,60 @@ export class ProviderStore {
    * Move the header values an older version kept in plain text inside `providerConfig` to the
    * keychain. Runs at every start and finds nothing once done. The facade writes the keychain
    * first and the row after it, in one row write that also drops the plain values, so a refusal
-   * leaves the row as it was: it keeps working from the plain values and the next start tries
-   * again. Never throws, and never logs a value.
+   * leaves the row as it was: it keeps working from the plain values.
+   *
+   * A move that was refused (a keychain locked at start) is tried again by the next provider
+   * read or save, and by every one after it until it lands: this store is handed no signal for
+   * "the keychain opened", and it runs no timer. Never throws, and never logs a value.
    */
-  async sealPlainHeaders(): Promise<void> {
+  sealPlainHeaders(): Promise<void> {
+    // One pass at a time: a read that arrives during a pass waits for it.
+    this.sealing ??= this.sealAll().finally(() => {
+      this.sealing = null
+    })
+    return this.sealing
+  }
+
+  private async sealAll(): Promise<void> {
     let rows: readonly RecordRow<LlmProviderBody>[]
     try {
       rows = await readAllRows(this.providers)
     } catch (err: unknown) {
-      this.logger?.warn('AI provider headers not checked for plain values; retried at next start', {
-        meta: { error: failureOf(err) },
-      })
+      this.sealPending = true
+      this.sealFailed(ALL_ROWS, failureOf(err))
       return
     }
-    for (const row of rows) await this.sealRow(row)
+    this.sealWarned.delete(ALL_ROWS)
+    let left = false
+    for (const row of rows) left = (await this.sealRow(row)) === 'retry' || left
+    this.sealPending = left
   }
 
-  private async sealRow(row: RecordRow<LlmProviderBody>): Promise<void> {
-    const { config, headers } = splitHeaders(row.data.providerConfig)
-    if (headers === undefined) return
-    const failed = (error: string): void => {
+  /** Said once per row and cause, not at every read that tries again. */
+  private sealFailed(rowId: string, error: string): void {
+    if (this.sealWarned.get(rowId) === error) return
+    this.sealWarned.set(rowId, error)
+    if (rowId === ALL_ROWS) {
       this.logger?.warn(
-        'AI provider header values are still in plain text; the move to the keychain is retried at next start',
-        { meta: { providerId: row.id, error } },
+        'AI provider headers not checked for plain values; retried at the next provider read or save',
+        { meta: { error } },
       )
-    }
-    if (headers === null || headers.some((h) => h.value === undefined)) {
-      failed('malformed-headers')
       return
+    }
+    this.logger?.warn(
+      'AI provider header values are still in plain text; the move to the keychain is retried at the next provider read or save',
+      { meta: { providerId: rowId, error } },
+    )
+  }
+
+  /** `retry` = plain values are still in the row and another attempt can move them. */
+  private async sealRow(row: RecordRow<LlmProviderBody>): Promise<'done' | 'retry'> {
+    const { config, headers } = splitHeaders(row.data.providerConfig)
+    if (headers === undefined) return 'done'
+    if (headers === null || headers.some((h) => h.value === undefined)) {
+      // Not a list of headers: no attempt can move it, only a save of the provider rewrites it.
+      this.sealFailed(row.id, 'malformed-headers')
+      return 'done'
     }
     try {
       // `row.data.apiKey` is the read token, which keeps the stored key.
@@ -161,12 +194,20 @@ export class ProviderStore {
         extraHeaders: headersForRow(headers),
       }
       await this.providers.put({ id: row.id, data }, { ifRev: row.rev })
+      this.sealWarned.delete(row.id)
       this.logger?.info('AI provider header values moved to the keychain', {
         meta: { providerId: row.id, headers: headers.length },
       })
+      return 'done'
     } catch (err: unknown) {
-      failed(failureOf(err))
+      this.sealFailed(row.id, failureOf(err))
+      return 'retry'
     }
+  }
+
+  /** The move a start could not finish, tried again before a provider is read or saved. */
+  private async retrySeal(): Promise<void> {
+    if (this.sealPending) await this.sealPlainHeaders()
   }
 
   lockedReason(providerId: string): string | null {
@@ -212,6 +253,7 @@ export class ProviderStore {
 
   /** Every provider with its key resolved (or the reason it could not be). */
   async list(): Promise<ProviderRecord[]> {
+    await this.retrySeal()
     return (await this.readAll()).flatMap((read) => {
       const record = toRecord(read)
       return record === null ? [] : [record]
@@ -219,6 +261,7 @@ export class ProviderStore {
   }
 
   async getById(id: string): Promise<ProviderRecord | null> {
+    await this.retrySeal()
     const row = await this.providers.get(id)
     if (row === null) return null
     const [read] = this.remember([await this.readOne(row)])
@@ -230,6 +273,10 @@ export class ProviderStore {
    * each extra header) goes to the keychain FIRST and the row gets the marker; a locked keychain refuses the whole save. No
    * secret removes the stored key. `keepStoredKey` leaves the row's stored key exactly as it is,
    * for a save that carried no new key while the stored one cannot be read.
+   *
+   * A header without a `value` means "the one stored under this name in this row". Where the row
+   * stores none (another id, a name it never had) there is nothing to keep, and the save is
+   * refused with {@link HeaderValueUnavailableError}: it is never written as an empty header.
    */
   async upsert(
     draft: ProviderDraft,
@@ -239,6 +286,8 @@ export class ProviderStore {
     const { [field ?? '']: secret, ...rest } = draft.providerConfig
     const { config, headers } = splitHeaders(field === null ? draft.providerConfig : rest)
     if (headers === null) throw new Error(`provider "${draft.name}": malformed extra headers`)
+    await this.retrySeal()
+    await this.refuseUnstoredHeader(draft.id, headers ?? [])
     const common: LlmProviderBody = {
       providerType: draft.providerType,
       name: draft.name,
@@ -263,6 +312,16 @@ export class ProviderStore {
       throw err
     }
     this.locked.delete(draft.id)
+  }
+
+  private async refuseUnstoredHeader(id: string, headers: readonly HttpHeader[]): Promise<void> {
+    const kept = headers.filter((h) => h.value === undefined)
+    if (kept.length === 0) return
+    const stored = (await this.providers.get(id))?.data.extraHeaders ?? []
+    // An unresolved read holds the "as stored" token where a value is in the keychain.
+    const held = new Set(stored.filter((h) => h.value !== undefined).map((h) => h.name))
+    const orphan = kept.find((h) => !held.has(h.name))
+    if (orphan !== undefined) throw new HeaderValueUnavailableError(orphan.name)
   }
 
   async delete(id: string): Promise<void> {

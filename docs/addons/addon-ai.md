@@ -114,7 +114,9 @@ Consequences to keep in mind:
   `extraHeadersOf` throws on it rather than send the request without it. Reads carry the redaction
   marker; on save an untouched value is kept, a header left out of the list is removed with its
   secret, and a renamed one needs its value typed again. `sealPlainHeaders` moves older plain values
-  at start. The consent fingerprint (D1233) is computed from the resolved values.
+  at start; a move that was refused (a locked keychain) is tried again by the next provider read or
+  save. The consent fingerprint (D1233) is computed from the resolved values; while one cannot be
+  read, `aiAssist.getPolicy` answers `blockedBy: 'secret-unavailable'` and a run fails.
 - The one secret field of a kind lives in the row's `apiKey` keychain slot,
   moved in and out by `profile-store.ts`. Flat pre-D893 rows are rewritten at
   boot by `migrateLegacyRows` (keychain untouched) and read correctly before.
