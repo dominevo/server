@@ -85,8 +85,8 @@ export function readNotifyHub(list: AppRuleList | null, sources: AppRuleSources 
   const rule = list.rules.find((entry) => entry.addonId === CALENDARS_ADDON_ID && entry.kindId === REMINDERS_KIND_ID)
   const kinds = sources.sources.find((source) => source.addonId === CALENDARS_ADDON_ID)
   if (rule === undefined) {
-    // The calendars that did not answer are not a hub without them.
-    const silent = [...list.sources, ...sources.sources].some((source) => source.addonId === CALENDARS_ADDON_ID && source.status === 'unavailable')
+    // Calendars that did not answer, or not in full, are not a hub without the rule.
+    const silent = [...list.sources, ...sources.sources].some((source) => source.addonId === CALENDARS_ADDON_ID && source.status !== 'ok')
     return silent ? FAILED : { status: 'absent' }
   }
   const settings = settingsOfRule(rule)
