@@ -632,7 +632,8 @@ had no hub to receive a fix from.
 
 Every npm child a node starts is pointed at `<data root>/.npm-cache`
 (`withNodeNpmCache`, applied by `buildNpmChildEnv`; the data root is
-`DOMINEVO_DATA`, else `DOMINEVO_DATA_DIR`, else `dominevo-data`). Before this
+`DOMINEVO_DATA`, else `DOMINEVO_DATA_DIR`, else `dominevo-data`; an empty value
+counts as unset). Before this
 nothing set the cache, so npm used its default in the runtime user's home: in a
 container that is the writable layer, where it kept every update and install
 and reached 13 GB per node; on a desktop or a developer machine it is the
@@ -640,13 +641,22 @@ person's own cache, which Dominevo never reads or deletes.
 
 | Who starts npm | Through |
 | --- | --- |
-| Addon install, update, runtime and native dependencies (main process, and a forked runner for its own native dependencies) | `runNpm` |
+| Addon install, update, runtime and native dependencies (the launcher at boot, the main process, and a forked runner for its own native dependencies) | `runNpm` |
 | Server closure install, on hub and agent | `buildSystemExecNpm` |
-| `npm pack` / `npm view` of the package service, the flat core-package install, the `npx` rebuild fallback | `execNodeNpm`, `execSystemNpm` |
+| `npm pack` / `npm view` of the package service, the flat core-package install, the `npx` rebuild fallback | `execSystemNpm` |
 
 All of them run inside `trackNpmChild`, which counts the children in flight: in
 memory for its own process and as one marker file per child under
-`.npm-cache/.in-flight/` for the other processes of the node.
+`.npm-cache/.in-flight/` for the other processes of the node. Three kinds of
+process start npm on one node: the launcher, the main process and a forked
+addon runner. A marker that cannot be written is a warning (`npm child not
+marked in flight`); the child still runs.
+
+`RootUpdateService` starts npm for nobody on its own: its `execNpm` is required,
+and hub and agent hand it `buildSystemExecNpm`. `check-npm-spawn-sites` refuses
+an npm or npx child started anywhere but `npm-command.ts` and the install
+watcher (`npm-install-watch.ts`); the CLI, the build plugin and the desktop
+packaging scripts run on a developer machine and are exempt by name.
 
 After an `install`, `ci` or `pack` that succeeded, once no npm child of the
 process is in flight, the download store `.npm-cache/_cacache` is measured
@@ -662,7 +672,8 @@ empty cache, never a half-deleted one. `_npx`, `_logs` and everything else stay.
   (`npm cache not emptied: its size could not be read`).
 - A marker of a live process other than its own stops it
   (`npm cache not emptied: another npm command of this node is running`); the
-  next install asks again. A marker of a dead process, or older than six hours,
+  next install asks again. The markers are read first and the count of its own
+  process last, and both again right before the rename. A marker of a dead process, or older than six hours,
   is removed.
 - A cache that does not resolve, links followed, to `.npm-cache` under the data
   root is refused. So is a `_cacache` that is a link.
