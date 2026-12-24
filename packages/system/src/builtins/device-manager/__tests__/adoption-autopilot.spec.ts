@@ -57,6 +57,8 @@ class MemoryLedger implements AdoptionLedger {
 /** A source of stations: `listed` is what it offers now, `adopted` what became devices. */
 class FakeSource implements AdoptionJobProvider, AutopilotProvider {
   listed: string[] = []
+  /** Listed candidates that are groups at the source (a subset of `listed`). */
+  groups = new Set<string>()
   readonly adopted = new Map<string, number>()
   readonly adoptCalls: string[] = []
   readonly released: number[] = []
@@ -75,6 +77,7 @@ class FakeSource implements AdoptionJobProvider, AutopilotProvider {
       metadata: {},
       alreadyAdopted: deviceId !== undefined,
       adoptedDeviceId: deviceId ?? null,
+      ...(this.groups.has(id) ? { group: { memberCount: 2, allMembersAdopted: false } } : {}),
     }
   }
 
@@ -169,6 +172,22 @@ describe('auto adopt (D1090)', () => {
       ['st-1', 'auto', 'offered'],
       ['st-2', 'auto', 'offered'],
     ])
+  })
+
+  it('never adopts a group on its own: a new device is adopted, a new or removed group is left', async () => {
+    const t = setup()
+    await t.autopilot.setMode(ADDON, INTEGRATION, 'auto')
+    t.source.groups = new Set(['grp-1'])
+    t.source.listed = ['st-1', 'grp-1']
+    await t.refresh()
+    expect(t.source.adoptCalls).toEqual(['st-1'])
+    // The operator adopts the group, removes it, and it must not come back.
+    t.source.adopted.set('grp-1', 500)
+    await t.refresh()
+    t.source.adopted.delete('grp-1')
+    t.tombstones.set(500, t.clock.t + 1)
+    await t.refresh()
+    expect(t.source.adoptCalls).toEqual(['st-1'])
   })
 
   it('adopts nothing in manual mode, which is the default', async () => {

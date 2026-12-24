@@ -274,9 +274,12 @@ devices, enabled }`, served through `integration-instances` (role `services`,
 - **`allMembersAdopted` is a hint.** It is true when every member is already a
   device here (standalone or a container child, `collectInSystemEntityIds`).
   The dialog suggests a local group; the row stays selectable.
-- **The unfiltered candidate list now contains groups**, so anything that walks
-  it (the adoption autopilot of an integration set to adopt automatically)
-  sees them.
+- **The unfiltered candidate list now contains groups**, but a group is never
+  adopted automatically: the adoption autopilot leaves every candidate that
+  carries `group` to the operator (new, or removed before) and logs how many
+  it left. Adopting a group that is already adopted returns its device.
+- **The old `group.*` domain entities** (a `group` HA entity with no `platform`
+  of `group`) are not covered by this: they have no device mapping and stay out.
 
 ## Membership
 

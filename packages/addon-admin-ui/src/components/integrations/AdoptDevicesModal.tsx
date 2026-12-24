@@ -636,6 +636,7 @@ export function AdoptDevicesPanel({
                 integrationId={integrationId}
                 filter={f}
                 search={itemFilter.state.search}
+                types={itemFilter.groups.find((g) => g.id === 'type')?.selected ?? []}
                 shownHere={itemFilter.rows.length}
                 onOpen={onSelectFilter}
               />

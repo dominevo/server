@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device restored late after a failed read is wired like one restored at boot
-- Home Assistant groups appear in the Devices list of the add-device dialog with their member count, and entities defined without a registry row (YAML without a unique id) are listed too
+- Home Assistant groups appear in the Devices list of the add-device dialog with their member count, and entities defined without a registry row (YAML without a unique id) are listed too; a group is never adopted automatically, and the old `group.*` domain entities are not covered
 
 ## [0.1.14] - 2026-12-23
 

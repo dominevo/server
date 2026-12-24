@@ -366,8 +366,14 @@ export class AdoptionAutopilot {
 
     const toAdopt: string[] = []
     let blocked = 0
+    let groupsLeft = 0
     for (const c of candidates) {
       if (c.alreadyAdopted) continue
+      if (c.group !== undefined) {
+        // A group is never adopted on its own: it is the operator's pick, new or removed.
+        groupsLeft += 1
+        continue
+      }
       const known = byNative.get(c.childNativeId)
       if (known !== undefined) {
         // A record means this candidate was adopted before: released or removed
@@ -387,6 +393,12 @@ export class AdoptionAutopilot {
         continue
       }
       toAdopt.push(c.childNativeId)
+    }
+    if (groupsLeft > 0) {
+      this.deps.logger.info('adoption: groups left for the operator, never adopted automatically', {
+        tags,
+        meta: { integrationId, groups: groupsLeft, reason: 'group-is-operator-pick' },
+      })
     }
     if (toAdopt.length === 0) {
       this.deps.logger.info('adoption: nothing new to auto-adopt', {

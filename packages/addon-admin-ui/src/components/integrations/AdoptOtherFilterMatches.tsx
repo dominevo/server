@@ -21,6 +21,8 @@ interface AdoptOtherFilterMatchesProps {
   readonly filter: AdoptionFilter
   /** The text typed in the search box of the list on screen. */
   readonly search: string
+  /** The device types selected in the list on screen; empty = every type. */
+  readonly types: readonly string[]
   /** How many rows the list on screen shows for that search. */
   readonly shownHere: number
   /** Opens the other list; the search text is kept by the caller. */
@@ -32,6 +34,7 @@ export function AdoptOtherFilterMatches({
   integrationId,
   filter,
   search,
+  types,
   shownHere,
   onOpen,
 }: AdoptOtherFilterMatchesProps): ReactElement | null {
@@ -48,30 +51,43 @@ export function AdoptOtherFilterMatches({
     },
     { enabled: needle !== '' },
   )
-  if (needle === '' || query.data === undefined) return null
-  const matches = query.data.candidates.filter((c) =>
-    fuzzyMatch(needle, candidateSearchText(c)),
-  ).length
+  if (needle === '') return null
+  // The region exists before its text does: a live region added WITH its text is not announced.
+  const matches =
+    query.data === undefined
+      ? 0
+      : query.data.candidates.filter(
+          (c) =>
+            (types.length === 0 || types.includes(c.type)) &&
+            fuzzyMatch(needle, candidateSearchText(c)),
+        ).length
   // Only when the other list has MORE than what is on screen: the same hits twice is not news.
-  if (matches <= shownHere) return null
+  const showLine = matches > shownHere
   return (
-    <div className="shrink-0" data-testid={`adopt-other-filter-${filter.id}`}>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => onOpen(filter.id)}
-        title={t('integrations.adoptDevicesModal.matchesElsewhereHint', {
-          defaultValue: 'Show them with the same search',
-        })}
-      >
-        {t('integrations.adoptDevicesModal.matchesElsewhere', {
-          defaultValue_one: '{{count}} match in {{filter}}',
-          defaultValue_other: '{{count}} matches in {{filter}}',
-          count: matches,
-          filter: filter.label,
-        })}
-        <ArrowRight className="h-3.5 w-3.5" />
-      </Button>
+    <div
+      className="shrink-0"
+      role="status"
+      aria-live="polite"
+      data-testid={`adopt-other-filter-${filter.id}`}
+    >
+      {showLine ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onOpen(filter.id)}
+          title={t('integrations.adoptDevicesModal.matchesElsewhereHint', {
+            defaultValue: 'Show them with the same search',
+          })}
+        >
+          {t('integrations.adoptDevicesModal.matchesElsewhere', {
+            defaultValue_one: '{{count}} match in {{filter}}',
+            defaultValue_other: '{{count}} matches in {{filter}}',
+            count: matches,
+            filter: filter.label,
+          })}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
+      ) : null}
     </div>
   )
 }

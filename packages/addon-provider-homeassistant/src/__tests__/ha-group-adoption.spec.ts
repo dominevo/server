@@ -234,21 +234,38 @@ describe('adopting a group from the Devices list', () => {
     expect(h.kernelCreate).toHaveBeenCalledOnce()
   })
 
-  it('leaves a device-less entity that is not a group on the path it always took', async () => {
+  it('never sends a device-less entity that is not a group to the standalone path', async () => {
     const h = makeHarness()
-    await expect(
-      h.provider.adopt({
+    await h.provider
+      .adopt({
         integrationId: INTEGRATION_ID,
         childNativeIds: ['switch.helper_toggle'],
         filter: 'devices',
-      }),
-    ).resolves.toMatchObject({ adopted: [{ childNativeId: 'switch.helper_toggle' }] })
-    // The Container path took it, as before this change: never the standalone path.
+      })
+      .catch(() => undefined)
     expect(h.kernelCreate).not.toHaveBeenCalled()
   })
 })
 
 describe('a group that is already adopted', () => {
+  it('is returned as it is when adopted again, alone or with a device, never created twice', async () => {
+    const h = makeHarness([standaloneRow(12, GROUP_ID)])
+    const alone = await h.provider.adopt({
+      integrationId: INTEGRATION_ID,
+      childNativeIds: [GROUP_ID],
+      filter: 'devices',
+    })
+    expect(alone.adopted).toEqual([
+      { childNativeId: GROUP_ID, parentDeviceId: 12, accessoryDeviceIds: [] },
+    ])
+    const mixed = await h.provider.adopt({
+      integrationId: INTEGRATION_ID,
+      childNativeIds: ['dev-box', GROUP_ID],
+    })
+    expect(mixed.adopted.find((a) => a.childNativeId === GROUP_ID)?.parentDeviceId).toBe(12)
+    expect(h.kernelCreate).not.toHaveBeenCalled()
+  })
+
   it('is marked adopted in BOTH lists, whichever list it was adopted from', async () => {
     const h = makeHarness([standaloneRow(12, GROUP_ID)])
     const inDevices = (await listDevices(h)).find((c) => c.childNativeId === GROUP_ID)

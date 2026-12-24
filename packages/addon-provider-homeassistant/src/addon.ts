@@ -1223,11 +1223,31 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
     let knownLocations: readonly string[] =
       importLocations === true ? await this.ctx.api.deviceManager.listLocations.query() : []
 
+    // A retried adopt must not collide with what already landed (same rule as for devices).
+    const existingByStableId = new Map<string, IDevice>()
+    for (const dev of await this.ctx.kernel.devices.getAll()) {
+      if (dev.parentDeviceId === null) existingByStableId.set(dev.stableId, dev)
+    }
+
     const adopted: AdoptedEntry[] = []
     let failures = 0
 
     for (const entityId of childNativeIds) {
       try {
+        const already = existingByStableId.get(generateStandaloneEntityStableId(brokerId, entityId))
+        if (already !== undefined) {
+          // Re-adopting an adopted entity or group is a NO-OP that returns its device.
+          adopted.push({
+            childNativeId: entityId,
+            parentDeviceId: already.id,
+            accessoryDeviceIds: [],
+          })
+          this.ctx.logger.info('ha-adoption: entity already adopted — returning existing', {
+            tags: { deviceId: already.id, integrationId },
+            meta: { brokerId, entityId },
+          })
+          continue
+        }
         const entity = entityById.get(entityId)
         if (!entity || entity.mappedTo === null) {
           throw new Error(`entity '${entityId}' not found / not mappable on broker '${brokerId}'`)
