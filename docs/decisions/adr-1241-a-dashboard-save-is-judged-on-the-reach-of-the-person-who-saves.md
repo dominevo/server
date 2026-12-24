@@ -41,8 +41,11 @@ read again leaves it.
 - The access derived for other people must stay capped at the owner's live reach, because an owner
   may place a widget that opens more than they hold.
 - A device the saver no longer sees stays on the dashboard while its use does not rise.
-- A save that names a device the hub does not know fails as "not ready", so an id that never existed
-  answers differently from a device that is hidden.
+- A device that no longer exists answers like a hidden one once that is confirmed, and "not ready"
+  until then. Confirmed means that a read which did return a known device did not return this one,
+  after the whole fleet was read once. A failed read, an empty fleet or an answer without any known
+  device confirms nothing (D49). A device below a confirmed absent one counts as absent too. An
+  administrator is not refused for a device that is unknown or gone.
 - The history methods are for administrators today, so another editor cannot add a chart.
 - Moving a dashboard to another device is not offered on a device replacement: it would place a
   device nobody checked.

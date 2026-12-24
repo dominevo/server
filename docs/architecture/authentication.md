@@ -736,8 +736,10 @@ an administrator shares or deletes.
   publishes that question to `local-auth` at start (`server/backend/src/auth/person-device-reach.ts`),
   answered by `authorize`. The answer is one of three: seen, hidden, not known. Not known means the
   hub's mirror does not hold the device yet (a start, a device just added). Then `create`, `update`
-  and `duplicate` throw `system.dashboards-not-ready` and write nothing. A copy leaves out only a
-  device that is hidden for sure.
+  and `duplicate` throw `system.dashboards-not-ready` and write nothing. A device that no longer
+  exists is hidden once a read confirmed it (`server/backend/src/core/addon/confirmed-absence.ts`),
+  and not known until then. A copy leaves out only a device that is hidden for sure. An
+  administrator sees every device.
 - **Cleanup.** Deleting a dashboard drops its grants, deleting a user deletes their dashboards
   (`countForUser` says how many first), and a boot sweep takes what a half-failed delete left. The
   sweep deletes a dashboard only when its owner is missing from two separate reads of the user
