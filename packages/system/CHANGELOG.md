@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An empty data directory variable no longer puts the node's npm cache in the working directory, and an npm command that cannot be marked as running is logged as a warning
+- The available memory the model picker budgets from is capped at the container memory limit when one is set.
+- Each node now keeps its npm download cache in its own data directory and empties it after an install when it is over 1 GB; the first install after this update downloads everything once
 - Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
 - A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
 - Calendar reminders are planned on the hub and sent to each person who follows the calendar: at the times the event or the person chose, once, and cancelled when the event goes. A calendar that cannot be read keeps its planned reminders.
@@ -273,7 +276,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- An empty data directory variable no longer puts the node's npm cache in the working directory, and an npm command that cannot be marked as running is logged as a warning
 
 ### Removed
 
@@ -314,8 +316,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
-- The available memory the model picker budgets from is capped at the container memory limit when one is set.
-- Each node now keeps its npm download cache in its own data directory and empties it after an install when it is over 1 GB; the first install after this update downloads everything once
 
 ## [1.2.537] - 2026-11-01
 

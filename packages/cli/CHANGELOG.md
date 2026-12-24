@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue behind the assistant tools knows the media playback preferences, series language and continue-elsewhere methods.
+
 ## [0.1.77] - 2026-12-24
 
 ### Changed

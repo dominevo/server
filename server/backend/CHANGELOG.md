@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The npm download cache of a node no longer grows without bound: it lives in the data directory and is emptied after an install when it is over 1 GB
+
 ## [0.1.206] - 2026-12-24
 
 ### Changed
 
 - The hub serves the calendar reminder settings and the reminders of a calendar event to the apps
-
-### Fixed
-
-- The npm download cache of a node no longer grows without bound: it lives in the data directory and is emptied after an install when it is over 1 GB
 
 ## [0.1.205] - 2026-12-24
 

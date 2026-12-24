@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added readUsableMemory (types/node): the memory the process may use, the smaller of the machine total and the container limit; an unreadable limit is reported as unknown and logged once.
+- media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
+- media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
+- media-library: a progress write can say whether playback goes on, so a paused or closed player is not reported as playing
+
 ## [0.1.137] - 2026-12-24
 
 ### Changed
@@ -15,9 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist: a policy verdict can be blocked by secret-unavailable
 - A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
-### Added
-
-- Added readUsableMemory (types/node): the memory the process may use, the smaller of the machine total and the container limit; an unreadable limit is reported as unknown and logged once.
 
 ## [0.1.136] - 2026-12-24
 
@@ -62,9 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer bridge API 4: holdKeys and DESKTOP_HOLDABLE_KEYS, the keys a page may keep from the desktop window's menu
 - Viewer bridge API 4: downloadHubFile (the desktop window saves a hub file with the page's Authorization header and answers a typed result), holdKeys and DESKTOP_HOLDABLE_KEYS (the keys a page may keep from the window's menu)
 - device-adoption candidates can say they are a group (member count, all members already here) and that their identity follows their name
-- media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
-- media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
-- media-library: a progress write can say whether playback goes on, so a paused or closed player is not reported as playing
 
 ### Fixed
 
