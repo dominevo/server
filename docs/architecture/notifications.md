@@ -6069,7 +6069,8 @@ delivers what such a rule raises.
   choices come from `app-rules.listSources`; `null` there means "could not be read" and keeps what
   is chosen. A field type the form does not know is named as not supported and left out of the
   save, so the stored value stays. An app that did not answer is named above the list, never "no
-  rules". A save answered `conflict` keeps the person's changes over the new version.
+  rules", and so is one that answered in part, with the ids it could not read.
+  "Last sent" is the rule's `lastSentAt`. A save answered `conflict` keeps the person's changes over the new version.
 - **Not offered on these rules:** tags, a text template and per-target settings.
 - **An app may draw its own page** over the same methods.
 - **MCP.** The rule list tool answers them as kind `app`.
