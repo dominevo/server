@@ -22,6 +22,7 @@ import type { auditCapability } from '../capabilities/audit.cap.js'
 import type { backupCapability } from '../capabilities/backup.cap.js'
 import type { boardKeySourceCapability } from '../capabilities/board-key-source.cap.js'
 import type { brokerCapability } from '../capabilities/broker.cap.js'
+import type { calendarNotificationsCapability } from '../capabilities/calendar-notifications.cap.js'
 import type { calendarsCapability } from '../capabilities/calendars.cap.js'
 import type { calendarsEditCapability } from '../capabilities/calendars-edit.cap.js'
 import type { calendarsReadCapability } from '../capabilities/calendars-read.cap.js'
@@ -129,6 +130,7 @@ export interface SystemProxy {
   readonly backup: Pick<InferProvider<typeof backupCapability>, 'listDestinations' | 'trigger' | 'listRuns' | 'cancel' | 'list' | 'listLocations' | 'getEntries' | 'restore' | 'getEncryption' | 'setupEncryption' | 'disableEncryption' | 'checkBackupKey' | 'delete' | 'listArchives' | 'upsertDestinationPolicy' | 'previewSchedule' | 'listSchedules' | 'listAvailableDatabases' | 'upsertSchedule' | 'deleteSchedule'>
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
+  readonly calendarNotifications: Pick<InferProvider<typeof calendarNotificationsCapability>, 'getMine' | 'setMine' | 'listAll' | 'setFor'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
   readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent' | 'moveEvent'>
   readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
@@ -400,6 +402,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     unsubscribe: (input?: unknown) => dispatch('broker', 'unsubscribe', 'mutation', input),
     getState: (input?: unknown) => dispatch('broker', 'getState', 'query', input),
     getStatus: (input?: unknown) => dispatch('broker', 'getStatus', 'query', input),
+  }
+
+  const calendarNotificationsInterface = {
+    getMine: (input?: unknown) => dispatch('calendarNotifications', 'getMine', 'query', input),
+    setMine: (input?: unknown) => dispatch('calendarNotifications', 'setMine', 'mutation', input),
+    listAll: (input?: unknown) => dispatch('calendarNotifications', 'listAll', 'query', input),
+    setFor: (input?: unknown) => dispatch('calendarNotifications', 'setFor', 'mutation', input),
   }
 
   const calendarsInterface = {
@@ -1564,6 +1573,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     backup: backupInterface,
     boardKeySource: boardKeySourceInterface,
     broker: brokerInterface,
+    calendarNotifications: calendarNotificationsInterface,
     calendars: calendarsInterface,
     calendarsEdit: calendarsEditInterface,
     calendarsRead: calendarsReadInterface,

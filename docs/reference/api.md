@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**258 capabilities · 1933 methods.**
+**259 capabilities · 1938 methods.**
 
 ## Method index
 
@@ -182,8 +182,13 @@
 | `broker.unsubscribe` | mutation | admin | broker |
 | `broker.getState` | query | admin | broker |
 | `button.press` | mutation | protected | button |
+| `calendarNotifications.getMine` | query | protected | calendar-notifications |
+| `calendarNotifications.setMine` | mutation | protected | calendar-notifications |
+| `calendarNotifications.listAll` | query | admin | calendar-notifications |
+| `calendarNotifications.setFor` | mutation | admin | calendar-notifications |
 | `calendarSource.listCalendars` | query | admin | calendar-source |
 | `calendarSource.listEvents` | query | admin | calendar-source |
+| `calendarSource.listEventsChecked` | query | admin | calendar-source |
 | `calendarSource.createEvent` | mutation | admin | calendar-source |
 | `calendarSource.updateEvent` | mutation | admin | calendar-source |
 | `calendarSource.deleteEvent` | mutation | admin | calendar-source |
@@ -2493,9 +2498,23 @@
 |---|---|---|---|---|---|
 | press | `button.press` | mutation | protected | `{ deviceId: number }` | `void` |
 
+### `calendar-notifications` → `calendarNotifications.*`
+
+- **Source:** `packages/types/src/capabilities/calendar-notifications.cap.ts:119`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ICalendarNotificationsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getMine | `calendarNotifications.getMine` | query | protected | `{}` | `CalendarNotificationsAnswerSchema` |
+| setMine | `calendarNotifications.setMine` | mutation | protected | `CalendarNotificationsPatchSchema` | `CalendarNotificationsAnswerSchema` |
+| listAll | `calendarNotifications.listAll` | query | admin | `{}` | `CalendarNotificationsRuleSchema[]` |
+| setFor | `calendarNotifications.setFor` | mutation | admin | `CalendarNotificationsSetForInputSchema` | `CalendarNotificationsAnswerSchema` |
+
 ### `calendar-source` → `calendarSource.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:279`
+- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:339`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `calendar`
 - **Archetypes:** internal
 - **Provider interface:** `ICalendarSourceProvider`
@@ -2504,6 +2523,7 @@
 |---|---|---|---|---|---|
 | listCalendars | `calendarSource.listCalendars` | query | admin | `void` | `CalendarInfoSchema[]` |
 | listEvents | `calendarSource.listEvents` | query | admin | `CalendarListEventsInputSchema` | `CalendarEventSchema[]` |
+| listEventsChecked | `calendarSource.listEventsChecked` | query | admin | `CalendarListEventsInputSchema` | `CalendarListEventsCheckedResultSchema` |
 | createEvent | `calendarSource.createEvent` | mutation | admin | `CalendarCreateEventInputSchema` | `CalendarWriteResultSchema` |
 | updateEvent | `calendarSource.updateEvent` | mutation | admin | `CalendarUpdateEventInputSchema` | `CalendarWriteResultSchema` |
 | deleteEvent | `calendarSource.deleteEvent` | mutation | admin | `CalendarDeleteEventInputSchema` | `CalendarWriteResultSchema` |

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1917 of 1933 methods.
+ * Coverage: 1922 of 1938 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -175,6 +175,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "broker.subscribe": "Subscribe to a topic on the broker.",
   "broker.unsubscribe": "Cancel a broker subscription.",
   "button.press": "Press the button to trigger its action.",
+  "calendarNotifications.getMine": "The calling person's reminder rule, with the destinations they may choose.",
+  "calendarNotifications.listAll": "Every person's reminder rule that was ever saved, for the web admin list.",
+  "calendarNotifications.setFor": "Change one person's reminder rule from the web admin list.",
+  "calendarNotifications.setMine": "Change the calling person's reminder rule; nobody else's is touched.",
   "calendars.getPreferences": "The calling user's calendar preferences.",
   "calendars.importCalendarEvents": "Replace the events of an imported calendar (an imported-calendar instance of the calendars builtin): after the call the instance holds exactly rows.",
   "calendars.listCalendars": "List the calendars from every calendar source.",
@@ -189,6 +193,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendarSource.getEvent": "Read ONE event back, with the extras it really carries. Optional: a source without it cannot be moved from (unsupported).",
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
+  "calendarSource.listEventsChecked": "listEvents that also says which requested calendars it could NOT read. Optional: a source without it is never trusted for \"this event is gone\" (its absences cancel nothing).",
   "calendarSource.moveEvent": "Move one event (or a whole series, by the series id) to another calendar of THIS source with the source's own move, which keeps everything the event carries. Answers unsupported for a pair it has no move for (two accounts): the aggregator then copies.",
   "calendarSource.updateEvent": "Replace the fields of one event. unsupported where the source has no such operation.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",

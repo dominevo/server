@@ -3101,8 +3101,12 @@ export type {
   CalendarDeleteEventInput,
   CalendarEvent,
   CalendarEventDraft,
+  CalendarEventUpdateDraft,
   CalendarInfo,
+  CalendarListEventsCheckedResult,
   CalendarListEventsInput,
+  CalendarReminder,
+  CalendarUnread,
   CalendarGetEventInput,
   CalendarGetEventResult,
   CalendarLocalSpan,
@@ -3120,7 +3124,13 @@ export type {
 export {
   CalendarCreateEventInputSchema,
   CalendarDeleteEventInputSchema,
+  CALENDAR_REMINDER_MAX_MINUTES,
+  CALENDAR_REMINDERS_MAX,
   CalendarEventDraftSchema,
+  CalendarEventUpdateDraftSchema,
+  CalendarListEventsCheckedResultSchema,
+  CalendarReminderSchema,
+  CalendarUnreadSchema,
   CalendarGetEventInputSchema,
   CalendarGetEventResultSchema,
   CalendarMoveLossSchema,
@@ -4838,6 +4848,29 @@ export {
   validateAgainstAiSchema,
 } from './ai-assist-schema.js'
 export {
+  CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
+  CalendarAllDayTimeSchema,
+  CalendarNotificationDestinationSchema,
+  CalendarNotificationsAnswerSchema,
+  CalendarNotificationsPatchSchema,
+  CalendarNotificationsRuleSchema,
+  CalendarNotificationsSetForInputSchema,
+  DEFAULT_CALENDAR_ALL_DAY_TIME,
+  FollowedCalendarSchema,
+  MyCalendarNotificationsSchema,
+  calendarNotificationsCapability,
+  defaultCalendarNotifications,
+  type CalendarAllDayTime,
+  type CalendarNotificationDestination,
+  type CalendarNotificationsAnswer,
+  type CalendarNotificationsPatch,
+  type CalendarNotificationsRule,
+  type CalendarNotificationsSetForInput,
+  type FollowedCalendar,
+  type ICalendarNotificationsProvider,
+  type MyCalendarNotifications,
+} from './calendar-notifications.cap.js'
+export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
   CALENDARS_VIEW_FEATURE,
@@ -5142,6 +5175,7 @@ import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
+import type { calendarNotificationsCapability } from './calendar-notifications.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
@@ -5417,6 +5451,7 @@ type AnyCapability =
   | typeof calendarsCapability
   | typeof calendarsEditCapability
   | typeof calendarsReadCapability
+  | typeof calendarNotificationsCapability
   | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability

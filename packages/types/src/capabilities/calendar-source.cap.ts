@@ -93,8 +93,24 @@ export const CalendarInfoSchema = z.object({
    * that predates the field still lists its calendars: such a row simply has no switch.
    */
   instanceId: z.string().min(1).optional(),
+  /**
+   * Whether the source stores an event's `reminders` with the event. Absent = no: the hub keeps
+   * the event's own reminders itself, so a form is the same for every calendar.
+   */
+  storesReminders: z.boolean().optional(),
 })
 export type CalendarInfo = z.infer<typeof CalendarInfoSchema>
+
+/** The longest notice a reminder gives: 4 weeks. */
+export const CALENDAR_REMINDER_MAX_MINUTES = 40320
+/** The most reminders one event, or one person's default for a calendar, carries. */
+export const CALENDAR_REMINDERS_MAX = 5
+
+/** One reminder of a TIMED event: so many minutes before it starts. */
+export const CalendarReminderSchema = z.object({
+  minutesBefore: z.number().int().min(0).max(CALENDAR_REMINDER_MAX_MINUTES),
+})
+export type CalendarReminder = z.infer<typeof CalendarReminderSchema>
 
 /**
  * Time contract of {@link CalendarEvent}.
@@ -131,6 +147,19 @@ export const CalendarEventSchema = z.object({
    * not part of {@link CalendarEventDraft}: an author never supplies it.
    */
   seriesId: z.string().min(1).optional(),
+  /**
+   * The event's OWN reminders (planning#1452), timed events only. Absent = the event says nothing
+   * (or the source reports none): each person's default for the calendar applies. `[]` = the event
+   * has none, on purpose: nobody is reminded. An own reminder belongs to the event, so it applies
+   * to everybody who follows the calendar.
+   */
+  reminders: z.array(CalendarReminderSchema).max(CALENDAR_REMINDERS_MAX).optional(),
+  /**
+   * All-day events only: `false` = no reminder for anybody, `true` = on. Absent = on for whoever
+   * follows the calendar. The reminder leaves at each person's own all-day time; the hub keeps
+   * this field, a source never stores it.
+   */
+  allDayReminder: z.boolean().optional(),
 })
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>
 
@@ -140,6 +169,27 @@ export const CalendarListEventsInputSchema = z.object({
   endMs: z.number().int(),
 })
 export type CalendarListEventsInput = z.infer<typeof CalendarListEventsInputSchema>
+
+/**
+ * A calendar whose events a checked read did NOT read completely (planning#1452). Its absence of
+ * events is "unknown", never "no events": nothing may be cancelled or deleted because of it.
+ */
+export const CalendarUnreadSchema = z.object({
+  calendarId: z.string().min(1),
+  reason: CalendarReadBlockedReasonSchema,
+})
+export type CalendarUnread = z.infer<typeof CalendarUnreadSchema>
+
+/**
+ * The answer of a checked read: the events that were read, and every REQUESTED calendar that was
+ * not read completely (the account needs a sign-in, the source did not answer, the calendar is not
+ * one the source knows right now). A calendar that is neither in `unread` nor has events has none.
+ */
+export const CalendarListEventsCheckedResultSchema = z.object({
+  events: z.array(CalendarEventSchema).readonly(),
+  unread: z.array(CalendarUnreadSchema).readonly(),
+})
+export type CalendarListEventsCheckedResult = z.infer<typeof CalendarListEventsCheckedResultSchema>
 
 /**
  * The fields of an event an author supplies: everything of {@link CalendarEventSchema} but the
@@ -197,10 +247,20 @@ export const CalendarCreateEventInputSchema = z.object({
 })
 export type CalendarCreateEventInput = z.infer<typeof CalendarCreateEventInputSchema>
 
+/**
+ * A draft as an UPDATE carries it: for the two reminder fields absent = leave as it is, and
+ * `null` = back to the default (the event stops saying anything of its own).
+ */
+export const CalendarEventUpdateDraftSchema = CalendarEventDraftSchema.extend({
+  reminders: z.array(CalendarReminderSchema).max(CALENDAR_REMINDERS_MAX).nullable().optional(),
+  allDayReminder: z.boolean().nullable().optional(),
+})
+export type CalendarEventUpdateDraft = z.infer<typeof CalendarEventUpdateDraftSchema>
+
 export const CalendarUpdateEventInputSchema = z.object({
   calendarId: z.string().min(1),
   eventId: z.string().min(1),
-  event: CalendarEventDraftSchema,
+  event: CalendarEventUpdateDraftSchema,
 })
 export type CalendarUpdateEventInput = z.infer<typeof CalendarUpdateEventInputSchema>
 
@@ -291,6 +351,15 @@ export const calendarSourceCapability = {
     listEvents: method(CalendarListEventsInputSchema, z.array(CalendarEventSchema).readonly(), {
       auth: 'admin',
     }),
+    /**
+     * `listEvents` that also says which requested calendars it could NOT read. Optional: a source
+     * without it is never trusted for "this event is gone" (its absences cancel nothing).
+     */
+    listEventsChecked: optionalMethod(
+      CalendarListEventsInputSchema,
+      CalendarListEventsCheckedResultSchema,
+      { auth: 'admin' },
+    ),
     /**
      * Add an event to a calendar that lists `create` in its `writes`. Optional: a source that never
      * writes (waste collections) implements none of the three and lists `writes: []`.

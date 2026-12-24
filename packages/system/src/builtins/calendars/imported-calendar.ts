@@ -12,7 +12,9 @@ import {
   type CalendarGetEventInput,
   type CalendarGetEventResult,
   type CalendarInfo,
+  type CalendarListEventsCheckedResult,
   type CalendarListEventsInput,
+  type CalendarUnread,
   type CalendarUpdateEventInput,
   type CalendarWriteResult,
   type DefinedRecordKind,
@@ -199,10 +201,46 @@ export function createImportedCalendarSource(
       }
       return out
     },
+    listEventsChecked: async (
+      input: CalendarListEventsInput,
+    ): Promise<CalendarListEventsCheckedResult> => {
+      const wanted = input.calendarIds !== undefined ? new Set(input.calendarIds) : null
+      const events: CalendarEvent[] = []
+      const unread: CalendarUnread[] = []
+      const read = new Set<string>()
+      for (const calendar of await deps.listCalendars()) {
+        if (wanted !== null && !wanted.has(calendar.id)) continue
+        try {
+          const rows = await deps.rowsOf(calendar.id)
+          rows.forEach((row) => {
+            const event = importedRowToEvent(calendar.id, row)
+            if (event === null) return
+            if (event.endMs <= input.startMs || event.startMs >= input.endMs) return
+            events.push(event)
+          })
+          read.add(calendar.id)
+        } catch {
+          // The rows of this calendar could not be read: it is named, never reported as empty.
+          unread.push({ calendarId: calendar.id, reason: 'unreachable' })
+        }
+      }
+      for (const id of wanted ?? []) {
+        if (!read.has(id) && !unread.some((u) => u.calendarId === id)) {
+          unread.push({ calendarId: id, reason: 'unreachable' })
+        }
+      }
+      return { events, unread }
+    },
   }
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
+
+/** The fields of a draft a stored row is built from (a create and an update share them). */
+export type ImportedRowFields = Pick<
+  CalendarEventDraft,
+  'title' | 'startMs' | 'endMs' | 'allDay' | 'description' | 'location'
+>
 
 /**
  * The stored row an event draft becomes, or the reason it cannot be one. A row holds one date and
@@ -210,7 +248,7 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
  * timed event must start and end on the same local day.
  */
 export function draftToImportedRow(
-  draft: CalendarEventDraft,
+  draft: ImportedRowFields,
 ): { readonly row: ImportedCalendarRow } | { readonly invalid: string } {
   const base = {
     title: draft.title,

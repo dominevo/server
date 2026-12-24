@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1933 method paths across 258 capabilities.
+ * Coverage: 1938 method paths across 259 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -193,6 +193,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'broker.subscribe': { capName: "broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'broker.unsubscribe': { capName: "broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'button.press': { capName: "button", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'calendarNotifications.getMine': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
+  'calendarNotifications.listAll': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
+  'calendarNotifications.setFor': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "calendars.view" } as const,
+  'calendarNotifications.setMine': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "calendars.view" } as const,
   'calendars.getPreferences': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendars.importCalendarEvents': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendars.listCalendars': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -207,6 +211,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendarSource.getEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listCalendars': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listEvents': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'calendarSource.listEventsChecked': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.moveEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarSource.updateEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarsRead.listCalendars': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
@@ -1997,6 +2002,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "brightness",
   "broker",
   "button",
+  "calendar-notifications",
   "calendar-source",
   "calendars",
   "calendars-edit",
@@ -2368,6 +2374,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "backup",
   "board-key-source",
   "broker",
+  "calendar-notifications",
   "calendar-source",
   "calendars",
   "calendars-edit",

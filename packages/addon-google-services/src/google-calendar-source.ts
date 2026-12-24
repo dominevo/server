@@ -9,9 +9,11 @@ import type {
   CalendarGetEventInput,
   CalendarGetEventResult,
   CalendarInfo,
+  CalendarListEventsCheckedResult,
   CalendarListEventsInput,
   CalendarMoveLoss,
   CalendarSourceMoveInput,
+  CalendarUnread,
   CalendarSourceMoveRefusalReason,
   CalendarSourceMoveResult,
   CalendarUpdateEventInput,
@@ -199,8 +201,14 @@ function isoDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
+/** The fields of a draft the Calendar API body is built from (a create and an update share them). */
+export type GoogleEventFields = Pick<
+  CalendarEventDraft,
+  'title' | 'startMs' | 'endMs' | 'allDay' | 'description' | 'location'
+>
+
 /** A draft as the Calendar API body: all-day = `date` (end exclusive), timed = `dateTime` + zone. */
-export function googleEventBody(draft: CalendarEventDraft, timeZone: string): GoogleEventBody {
+export function googleEventBody(draft: GoogleEventFields, timeZone: string): GoogleEventBody {
   const times =
     draft.allDay === true
       ? {
@@ -499,6 +507,77 @@ export function createGoogleCalendarSource(
     return event === null ? { ok: true } : { ok: true, event }
   }
 
+  /**
+   * The events of the requested calendars, and every requested calendar that was NOT read
+   * completely: its account needs a sign-in, Google did not answer for it, or it is not a calendar
+   * this source knows right now. An unread calendar's missing events are "unknown", not "none".
+   */
+  async function readEvents(input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> {
+    const timeMin = new Date(input.startMs).toISOString()
+    const timeMax = new Date(input.endMs).toISOString()
+    const byBroker = new Map(deps.accounts().map((a) => [a.brokerId, a]))
+    const requestIds =
+      input.calendarIds !== undefined && input.calendarIds.length > 0
+        ? input.calendarIds
+        : [
+            ...new Set(
+              deps
+                .accounts()
+                .flatMap((account) =>
+                  [...deps.selectedCalendarIds(account.brokerId).keys()].filter(
+                    (stamped) => parseStampedCalendarId(stamped)?.brokerId === account.brokerId,
+                  ),
+                ),
+            ),
+          ]
+
+    const events: CalendarEvent[] = []
+    const unread: CalendarUnread[] = []
+    for (const stamped of requestIds) {
+      const parsed = parseStampedCalendarId(stamped)
+      const account = parsed === null ? undefined : byBroker.get(parsed.brokerId)
+      if (
+        parsed === null ||
+        account === undefined ||
+        !deps.selectedCalendarIds(parsed.brokerId).has(stamped)
+      ) {
+        unread.push({ calendarId: stamped, reason: 'unreachable' })
+        continue
+      }
+      if (!account.connected) {
+        unread.push({ calendarId: stamped, reason: 'sign-in-required' })
+        continue
+      }
+      try {
+        const listed = await account.api.listEvents({
+          calendarId: parsed.googleCalendarId,
+          timeMin,
+          timeMax,
+        })
+        for (const ev of listed) {
+          const mapped = mapGoogleEvent(stamped, ev)
+          if (mapped) events.push(mapped)
+        }
+      } catch (err) {
+        deps.logger.warn('google calendar listEvents failed', {
+          meta: {
+            brokerId: parsed.brokerId,
+            calendarId: parsed.googleCalendarId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+        // A failed token refresh marks the account as needing a sign-in: read it again.
+        const stillConnected =
+          deps.accounts().find((a) => a.brokerId === parsed.brokerId)?.connected ?? false
+        unread.push({
+          calendarId: stamped,
+          reason: stillConnected ? 'unreachable' : 'sign-in-required',
+        })
+      }
+    }
+    return { events, unread }
+  }
+
   return {
     createEvent: (input: CalendarCreateEventInput) =>
       write(input.calendarId, async ({ api, googleCalendarId, stamped }) =>
@@ -690,67 +769,9 @@ export function createGoogleCalendarSource(
       }
       return out
     },
-    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> => {
-      const timeMin = new Date(input.startMs).toISOString()
-      const timeMax = new Date(input.endMs).toISOString()
-      const accounts = deps.accounts().filter((a) => a.connected)
-      const byBroker = new Map(accounts.map((a) => [a.brokerId, a]))
-
-      const requestIds =
-        input.calendarIds !== undefined && input.calendarIds.length > 0
-          ? input.calendarIds
-          : [
-              ...new Set(
-                deps
-                  .accounts()
-                  .flatMap((account) =>
-                    [...deps.selectedCalendarIds(account.brokerId).keys()].filter(
-                      (stamped) => parseStampedCalendarId(stamped)?.brokerId === account.brokerId,
-                    ),
-                  ),
-              ),
-            ]
-
-      /** brokerId → google calendar ids to fetch */
-      const wanted = new Map<string, string[]>()
-      for (const stamped of requestIds) {
-        const parsed = parseStampedCalendarId(stamped)
-        if (parsed === null) continue
-        if (!byBroker.has(parsed.brokerId)) continue
-        if (!deps.selectedCalendarIds(parsed.brokerId).has(stamped)) continue
-        const list = wanted.get(parsed.brokerId) ?? []
-        list.push(parsed.googleCalendarId)
-        wanted.set(parsed.brokerId, list)
-      }
-
-      const out: CalendarEvent[] = []
-      for (const [brokerId, googleIds] of wanted) {
-        const account = byBroker.get(brokerId)
-        if (account === undefined) continue
-        for (const googleCalendarId of googleIds) {
-          const stampedId = stampCalendarId(brokerId, googleCalendarId)
-          try {
-            const events = await account.api.listEvents({
-              calendarId: googleCalendarId,
-              timeMin,
-              timeMax,
-            })
-            for (const ev of events) {
-              const mapped = mapGoogleEvent(stampedId, ev)
-              if (mapped) out.push(mapped)
-            }
-          } catch (err) {
-            deps.logger.warn('google calendar listEvents failed', {
-              meta: {
-                brokerId,
-                calendarId: googleCalendarId,
-                error: err instanceof Error ? err.message : String(err),
-              },
-            })
-          }
-        }
-      }
-      return out
-    },
+    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> =>
+      (await readEvents(input)).events,
+    listEventsChecked: (input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> =>
+      readEvents(input),
   }
 }

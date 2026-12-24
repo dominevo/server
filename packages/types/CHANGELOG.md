@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - pipelineOrchestrator.getNodePlacementHealth: per-node open placement issues (null when the read failed)
+- Calendar events carry reminders, and every person gets their own calendar reminder settings (which calendars to follow, default reminders, the all-day reminder time, mute, destinations).
 
 ### Changed
 
