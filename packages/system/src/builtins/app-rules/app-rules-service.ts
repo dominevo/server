@@ -12,6 +12,7 @@ import {
   type IAppRulesProvider,
   type IScopedLogger,
   type ListSourceRulesInput,
+  type Locale,
   type NotificationTargetsRead,
   type RuleChangeResult,
   type RuleKind,
@@ -19,10 +20,19 @@ import {
   type SourceRule,
 } from '@dominevo/types'
 import {
+  createDeviceSight,
+  judgeDevices,
+  type DeviceSight,
+  type WhoSeesDevice,
+} from './rule-devices.js'
+import { NOT_FOUND, refused, type Refused } from './rule-refusals.js'
+import {
   askChange,
   readKinds,
   readRules,
+  type ItemsRead,
   type RuleSource,
+  type SkippedItem,
   type SourceAnswer,
 } from './rule-sources.js'
 import {
@@ -31,6 +41,15 @@ import {
   targetsNamedBy,
   type TargetChooser,
 } from './rule-targets.js'
+import {
+  mayReadHouseRules,
+  mayUseKind,
+  ownRules,
+  readableHouseRules,
+  sourceStatus,
+  visibleKinds,
+  type RuleView,
+} from './rule-visibility.js'
 
 export interface AppRulesUser {
   readonly id: string
@@ -45,36 +64,10 @@ export interface AppRulesDeps {
   /** Every notification target as it is now. A throw is "could not be read". */
   readonly targets: () => Promise<NotificationTargetsRead>
   readonly users: () => Promise<readonly AppRulesUser[]>
+  readonly whoSeesDevice: WhoSeesDevice
 }
 
-type Refused = Extract<RuleChangeResult, { status: 'refused' }>
 type Config = Readonly<Record<string, unknown>>
-
-const REFUSALS = {
-  unavailable:
-    'The add-on did not answer. The change may or may not be stored: read the list before trying again.',
-  'unknown-addon': 'No add-on with this id offers rules.',
-  'unknown-kind': 'This kind of rule does not exist, or you may not use it.',
-  'cannot-create': 'Rules of this kind cannot be created.',
-  'already-exists': 'There is already a rule of this kind for this person.',
-  'cannot-test': 'Rules of this kind cannot be tested.',
-  'read-only': 'This rule cannot be changed.',
-  'owner-not-allowed': 'Only an administrator may name another person.',
-  'owner-fixed': 'A rule does not change owner.',
-  'owner-not-taken': 'A rule of this kind belongs to nobody.',
-  'unknown-owner': 'This person does not exist.',
-  'users-unreadable': 'The list of people cannot be read right now; try again in a moment.',
-  'target-not-allowed': 'A chosen notification target is not one this person may use.',
-  'targets-unreadable': 'The notification targets cannot be read right now; try again in a moment.',
-  'bad-answer': 'The add-on gave an answer that does not belong to this rule.',
-} as const
-type RefusalCode = keyof typeof REFUSALS
-
-function refused(code: RefusalCode): Refused {
-  return { status: 'refused', code, message: REFUSALS[code] }
-}
-
-const NOT_FOUND: RuleChangeResult = { status: 'not-found' }
 
 /**
  * The person or administrator behind the call. A device credential, a share link and a token that
@@ -91,12 +84,6 @@ function principalOf(caller: CapCaller | undefined): CapCaller {
   return caller
 }
 
-function mayUseKind(kind: RuleKind, caller: CapCaller): boolean {
-  if (caller.isAdmin) return true
-  if (kind.level !== 'personal') return false
-  return kind.feature === undefined || (caller.features ?? []).includes(kind.feature)
-}
-
 /**
  * `patch` over `base`, by top-level key: an absent key keeps its value, `null` removes it. The ONE
  * place a saved config is merged, so a client that cannot draw a field cannot erase it.
@@ -106,6 +93,35 @@ export function mergeRuleConfig(base: Config, patch: Config): Record<string, unk
     ...Object.entries(base).filter(([key]) => !Object.hasOwn(patch, key)),
     ...Object.entries(patch).filter(([, value]) => value !== null),
   ])
+}
+
+/** Who asks what of which addon, and the devices already looked up for this one question. */
+interface Ask {
+  readonly caller: CapCaller
+  readonly addonId: string
+  readonly locale: Locale | undefined
+  readonly sight: DeviceSight
+}
+
+interface NewRule {
+  readonly kindId: string
+  readonly ownerUserId: string | undefined
+  readonly needs: 'canCreate' | 'canTest'
+}
+
+interface NewRuleOf {
+  readonly source: RuleSource
+  readonly kind: RuleKind
+  readonly chooser: TargetChooser
+}
+
+function inLocale(locale: Locale | undefined): { readonly locale?: Locale } {
+  return locale === undefined ? {} : { locale }
+}
+
+/** The ids a stored rule says it sends to; its owner's own devices need no judging. */
+function targetIdsOf(rule: SourceRule): readonly string[] {
+  return rule.targets.kind === 'ids' ? rule.targets.ids : []
 }
 
 interface Loaded {
@@ -119,8 +135,18 @@ interface FoundRule extends Loaded {
   readonly kind: RuleKind | undefined
 }
 
+interface SourceList {
+  readonly status: AppRuleSourceStatus
+  readonly rules: readonly SourceRule[]
+}
+
 export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
   const { logger } = deps
+
+  function askOf(stamped: CapCaller | undefined, addonId: string, locale: Locale | undefined): Ask {
+    const sight = createDeviceSight(deps.whoSeesDevice, logger)
+    return { caller: principalOf(stamped), addonId, locale, sight }
+  }
 
   async function targetsOrNull(): Promise<NotificationTargetsRead | null> {
     try {
@@ -147,83 +173,121 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
   async function chooserFor(
     caller: CapCaller,
     ownerUserId: string | null,
+    locale: Locale | undefined,
   ): Promise<TargetChooser | Refused> {
     if (ownerUserId === null || ownerUserId === caller.userId) {
       return { ownerUserId, ownerIsAdmin: caller.isAdmin, onBehalf: false }
     }
-    if (!caller.isAdmin) return refused('owner-not-allowed')
+    if (!caller.isAdmin) return refused('owner-not-allowed', locale)
     const users = await usersOrNull()
-    if (users === null) return refused('users-unreadable')
+    if (users === null) return refused('users-unreadable', locale)
     const owner = users.find((user) => user.id === ownerUserId)
-    if (owner === undefined) return refused('unknown-owner')
+    if (owner === undefined) return refused('unknown-owner', locale)
     return { ownerUserId, ownerIsAdmin: owner.isAdmin, onBehalf: true }
   }
 
-  /** The rules of one addon this caller may see. */
-  function visibleRules(
-    source: RuleSource,
-    kinds: readonly RuleKind[],
-    rules: readonly SourceRule[],
-    caller: CapCaller,
-  ): readonly SourceRule[] {
-    if (caller.isAdmin) return rules
-    const visible = rules.filter((rule) => {
-      const kind = kinds.find((candidate) => candidate.kindId === rule.kindId)
-      if (rule.ownerUserId !== caller.userId) return false
-      if (kind === undefined) {
-        logger.warn('notification rules: a rule of a kind the addon no longer lists is left out', {
-          meta: { addonId: source.addonId, ruleId: rule.id, kindId: rule.kindId },
-        })
-        return false
-      }
-      return mayUseKind(kind, caller)
-    })
-    const foreign = rules.filter((rule) => rule.ownerUserId !== caller.userId).length
-    if (foreign > 0) {
-      logger.error('notification rules: the addon answered rules of somebody else; left out', {
-        meta: { addonId: source.addonId, count: foreign },
-      })
-    }
-    return visible
-  }
-
-  async function load(addonId: string): Promise<Loaded | Refused> {
+  /** The addon and its kinds, with the form of the person the rule is for. */
+  async function load(ask: Ask, ownerUserId: string): Promise<Loaded | Refused> {
+    const { caller, addonId, locale } = ask
+    if (!caller.isAdmin && ownerUserId !== caller.userId)
+      return refused('owner-not-allowed', locale)
     const source = (await deps.sources()).find((candidate) => candidate.addonId === addonId)
-    if (source === undefined) return refused('unknown-addon')
-    const kinds = await readKinds(source, {}, logger)
-    if (kinds.status !== 'ok') return refused('unavailable')
-    return { source, kinds: kinds.value }
+    if (source === undefined) return refused('unknown-addon', locale)
+    const kinds = await readKinds(source, { ownerUserId, ...inLocale(locale) }, logger)
+    if (kinds.status !== 'ok') return refused('unavailable', locale)
+    return { source, kinds: kinds.value.items }
   }
 
-  /** The rule the caller names, if it exists AND is theirs to change. */
+  /** The kind of a rule to create or to test, whom it is for, and what that person may use. */
+  async function forNew(ask: Ask, input: NewRule): Promise<NewRuleOf | Refused> {
+    const { caller, locale } = ask
+    const loaded = await load(ask, input.ownerUserId ?? caller.userId)
+    if ('status' in loaded) return loaded
+    const kind = loaded.kinds.find((candidate) => candidate.kindId === input.kindId)
+    if (kind === undefined || !mayUseKind(kind, caller)) return refused('unknown-kind', locale)
+    if (!kind[input.needs]) {
+      return refused(input.needs === 'canCreate' ? 'cannot-create' : 'cannot-test', locale)
+    }
+    if (kind.level === 'admin' && input.ownerUserId !== undefined) {
+      return refused('owner-not-taken', locale)
+    }
+    const owner = kind.level === 'admin' ? null : (input.ownerUserId ?? caller.userId)
+    const chooser = await chooserFor(caller, owner, locale)
+    return 'status' in chooser ? chooser : { source: loaded.source, kind, chooser }
+  }
+
+  /** The house rules a person may read, of every kind that lets them. */
+  async function houseRulesFor(
+    view: RuleView,
+    source: RuleSource,
+    locale: Locale | undefined,
+  ): Promise<SourceAnswer<ItemsRead<SourceRule>>> {
+    const { caller, kinds } = view
+    const readable = caller.isAdmin ? [] : kinds.filter((kind) => mayReadHouseRules(kind, caller))
+    const reads = await Promise.all(
+      readable.map(async (kind) => {
+        const query = { kindId: kind.kindId, ownerUserId: null, ...inLocale(locale) }
+        const read = await readRules(source, query, logger)
+        return read.status === 'ok' ? readableHouseRules(view, kind, read.value) : null
+      }),
+    )
+    const answered = reads.filter((read) => read !== null)
+    if (answered.length < reads.length) return { status: 'unavailable' }
+    return {
+      status: 'ok',
+      value: {
+        items: answered.flatMap((read) => read.items),
+        skipped: answered.flatMap((read) => read.skipped),
+      },
+    }
+  }
+
+  function viewOf(ask: Ask, kinds: readonly RuleKind[]): RuleView {
+    return { addonId: ask.addonId, kinds, caller: ask.caller, sight: ask.sight, logger }
+  }
+
+  /** The rule the caller names, if it exists AND they may see it. */
   async function find(
-    caller: CapCaller,
-    addonId: string,
+    ask: Ask,
     id: string,
     ownerUserId: string | undefined,
   ): Promise<FoundRule | RuleChangeResult> {
-    const loaded = await load(addonId)
+    const { caller, locale } = ask
+    const loaded = await load(ask, caller.userId)
     if ('status' in loaded) return loaded
     const { source, kinds } = loaded
+    const view = viewOf(ask, kinds)
     // A rule never saved (one per person) is listed only when its owner is asked for.
-    const queries: readonly ListSourceRulesInput[] = caller.isAdmin
+    const owned: readonly ListSourceRulesInput[] = caller.isAdmin
       ? [{}, { ownerUserId: ownerUserId ?? caller.userId }]
       : [{ ownerUserId: caller.userId }]
-    for (const query of queries) {
-      const rules = await readRules(source, query, logger)
-      if (rules.status !== 'ok') return refused('unavailable')
-      const rule = visibleRules(source, kinds, rules.value, caller).find((r) => r.id === id)
+    const steps = [
+      ...owned.map((query) => async () => {
+        const read = await readRules(source, { ...query, ...inLocale(locale) }, logger)
+        return read.status === 'ok' ? { ...read, value: ownRules(view, read.value) } : read
+      }),
+      () => houseRulesFor(view, source, locale),
+    ]
+    for (const step of steps) {
+      const read = await step()
+      if (read.status !== 'ok') return refused('unavailable', locale)
+      const rule = read.value.items.find((candidate) => candidate.id === id)
       if (rule !== undefined) {
         const kind = kinds.find((candidate) => candidate.kindId === rule.kindId)
         return { source, kinds, rule, kind }
       }
+      // Only what is known to be theirs: of any other id a person learns nothing.
+      const broken = read.value.skipped.some(
+        (item) => item.id === id && (caller.isAdmin || item.raw['ownerUserId'] === caller.userId),
+      )
+      if (broken) return refused('rule-unreadable', locale)
     }
     return NOT_FOUND
   }
 
   /** An answer is handed on only when it is about the rule that was asked for. */
   function checked(
-    source: RuleSource,
+    { source, locale }: { readonly source: RuleSource; readonly locale: Locale | undefined },
     answer: SourceAnswer<RuleChangeResult>,
     expected: {
       readonly id?: string
@@ -231,7 +295,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       readonly ownerUserId: string | null
     },
   ): RuleChangeResult {
-    if (answer.status !== 'ok') return refused('unavailable')
+    if (answer.status !== 'ok') return refused('unavailable', locale)
     const result = answer.value
     if (result.status !== 'saved' && result.status !== 'conflict') return result
     const { rule } = result
@@ -245,15 +309,15 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     logger.error('notification rules: the addon answered another rule; not handed on', {
       meta: { addonId: source.addonId, asked: expected.id ?? 'new' },
     })
-    return refused('bad-answer')
+    return refused('bad-answer', locale)
   }
 
   /**
-   * The addon stored a target the owner may not use and its form did not say so: put back what was
-   * there. A rule that cannot be put back is switched off, so it sends nothing.
+   * The addon stored a target or a device the owner may not use, and the settings it was sent did
+   * not name it: put back what was there. A rule that cannot be put back is switched off, so it sends nothing.
    */
   async function undo(source: RuleSource, saved: SourceRule, previous: SourceRule | null) {
-    logger.error('notification rules: the addon stored a target the owner may not use; undone', {
+    logger.error('notification rules: the addon stored what the owner may not use; undone', {
       meta: { addonId: source.addonId, ruleId: saved.id },
     })
     const answer = await askChange(
@@ -290,41 +354,82 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
   }
 
   async function store(
-    source: RuleSource,
-    kind: RuleKind,
-    chooser: TargetChooser,
+    ask: Ask,
+    { source, kind, chooser }: NewRuleOf,
     input: SaveSourceRuleInput,
     previous: SourceRule | null,
   ): Promise<RuleChangeResult> {
+    const { locale, sight } = ask
     const read = await targetsOrNull()
     const stored =
       previous === null
         ? []
-        : [...previous.targetIds, ...targetsNamedBy(kind, previous.config, read)]
-    const verdict = judgeTargets(read, chooser, targetsNamedBy(kind, input.config, read), stored)
-    if (!verdict.ok) return refused(verdict.code)
+        : [...targetIdsOf(previous), ...targetsNamedBy(kind, previous.config, read)]
+    const judge = async (
+      targetIds: readonly string[],
+      config: Config,
+    ): Promise<RuleChangeResult | null> => {
+      const verdict = judgeTargets(read, chooser, targetIds, stored)
+      if (!verdict.ok) return refused(verdict.code, locale)
+      return judgeDevices(sight, kind, chooser.ownerUserId, config, locale)
+    }
+    const before = await judge(targetsNamedBy(kind, input.config, read), input.config)
+    if (before !== null) return before
     const answer = await askChange(
       source,
       'saveRule',
       async (provider) => provider.saveRule(input),
       logger,
     )
-    const result = checked(source, answer, {
+    const result = checked({ source, locale }, answer, {
       kindId: input.kindId,
       ownerUserId: input.ownerUserId,
       ...(input.id !== undefined ? { id: input.id } : {}),
     })
     if (result.status !== 'saved') return result
-    const after = judgeTargets(read, chooser, result.rule.targetIds, stored)
-    if (after.ok) return result
+    const after = await judge(targetIdsOf(result.rule), result.rule.config)
+    if (after === null) return result
     await undo(source, result.rule, previous)
-    return refused(after.code)
+    return after
+  }
+
+  /** One addon's part of the list; `null` when it offers this caller nothing. */
+  async function listOne(ask: Ask, source: RuleSource, everybody: boolean, mine: boolean) {
+    const { caller, addonId, locale } = ask
+    const lang = inLocale(locale)
+    const owner = { ownerUserId: caller.userId }
+    const [kinds, read] = await Promise.all([
+      readKinds(source, { ...(everybody ? {} : owner), ...lang }, logger),
+      readRules(source, { ...(everybody ? {} : owner), ...lang }, logger),
+    ])
+    const unavailable: SourceList = { status: { addonId, status: 'unavailable' }, rules: [] }
+    if (kinds.status !== 'ok') return unavailable
+    const visible = visibleKinds(kinds.value, caller)
+    if (visible === null && !caller.isAdmin) return null
+    if (read.status !== 'ok') return unavailable
+    const view = viewOf(ask, kinds.value.items)
+    const own = ownRules(view, read.value)
+    const house = mine ? null : await houseRulesFor(view, source, locale)
+    if (house !== null && house.status !== 'ok') return unavailable
+    const isTheirs = (ownerUserId: unknown): boolean => !mine || ownerUserId === caller.userId
+    const skipped: readonly SkippedItem[] = [
+      ...(visible?.skipped ?? []),
+      ...own.skipped.filter((item) => isTheirs(item.raw['ownerUserId'] ?? caller.userId)),
+      ...(house?.value.skipped ?? []),
+    ]
+    const rules = [
+      ...own.items.filter((rule) => isTheirs(rule.ownerUserId)),
+      ...(house?.value.items ?? []),
+    ]
+    const answer: SourceList = { status: sourceStatus(addonId, skipped, caller), rules }
+    return answer
   }
 
   const provider: IAppRulesProvider = {
     listSources: async ({ caller: stamped, locale, ownerUserId }) => {
       const caller = principalOf(stamped)
-      const chooser = await chooserFor(caller, ownerUserId ?? caller.userId)
+      const owner = ownerUserId ?? caller.userId
+      const chooser = await chooserFor(caller, owner, locale)
       if ('status' in chooser) {
         if (chooser.code === 'owner-not-allowed') throw forbiddenError(chooser.message)
         throw new Error(chooser.message)
@@ -333,10 +438,16 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       const sources = await Promise.all(
         found.map(async (source): Promise<AppRuleSource | null> => {
           const { addonId } = source
-          const kinds = await readKinds(source, locale === undefined ? {} : { locale }, logger)
-          if (kinds.status !== 'ok') return { addonId, status: 'unavailable', kinds: [] }
-          const usable = kinds.value.filter((kind) => mayUseKind(kind, caller))
-          return usable.length === 0 ? null : { addonId, status: 'ok', kinds: usable }
+          const answer = await readKinds(
+            source,
+            { ownerUserId: owner, ...inLocale(locale) },
+            logger,
+          )
+          if (answer.status !== 'ok') return { addonId, status: 'unavailable', kinds: [] }
+          const visible = visibleKinds(answer.value, caller)
+          return visible === null
+            ? null
+            : { ...sourceStatus(addonId, visible.skipped, caller), kinds: [...visible.kinds] }
         }),
       )
       return {
@@ -345,176 +456,151 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       }
     },
 
-    list: async ({ caller: stamped, addonId, mine, locale }) => {
+    list: async ({ caller: stamped, addonId, mine = false, locale }) => {
       const caller = principalOf(stamped)
-      const everybody = caller.isAdmin && mine !== true
+      const everybody = caller.isAdmin && !mine
       const found = (await deps.sources()).filter(
         (source) => addonId === undefined || source.addonId === addonId,
       )
-      const query: ListSourceRulesInput = {
-        ...(everybody ? {} : { ownerUserId: caller.userId }),
-        ...(locale === undefined ? {} : { locale }),
-      }
+      const sight = createDeviceSight(deps.whoSeesDevice, logger)
       const [users, answers] = await Promise.all([
         everybody ? usersOrNull() : Promise.resolve(null),
         Promise.all(
-          found.map(async (source) => {
-            const [kinds, rules] = await Promise.all([
-              readKinds(source, {}, logger),
-              readRules(source, query, logger),
-            ])
-            return { source, kinds, rules }
-          }),
+          found.map((source) =>
+            listOne({ caller, addonId: source.addonId, locale, sight }, source, everybody, mine),
+          ),
         ),
       ])
       const names = new Map((users ?? []).map((user) => [user.id, user.name]))
-      const statuses: AppRuleSourceStatus[] = []
-      const rules: AppRule[] = []
-      for (const { source, kinds, rules: read } of answers) {
-        if (kinds.status !== 'ok' || read.status !== 'ok') {
-          statuses.push({ addonId: source.addonId, status: 'unavailable' })
-          continue
-        }
-        statuses.push({ addonId: source.addonId, status: 'ok' })
-        for (const rule of visibleRules(source, kinds.value, read.value, caller)) {
-          if (mine === true && rule.ownerUserId !== caller.userId) continue
+      const shown = answers.filter((answer) => answer !== null)
+      const rules = shown.flatMap(({ status, rules: read }) =>
+        read.map((rule): AppRule => {
           const ownerName = rule.ownerUserId === null ? undefined : names.get(rule.ownerUserId)
-          rules.push({
+          return {
             ...rule,
-            addonId: source.addonId,
+            addonId: status.addonId,
             ...(ownerName !== undefined ? { ownerName } : {}),
-          })
-        }
-      }
-      return { rules, sources: statuses }
+          }
+        }),
+      )
+      return { rules, sources: shown.map(({ status }) => status) }
     },
 
-    save: async ({ caller: stamped, addonId, ownerUserId, ...input }) => {
-      const caller = principalOf(stamped)
+    save: async ({ caller: stamped, addonId, ownerUserId, locale, ...input }) => {
+      const ask = askOf(stamped, addonId, locale)
+      const { caller } = ask
       if (input.id === undefined) {
-        const loaded = await load(addonId)
-        if ('status' in loaded) return loaded
-        const { source, kinds } = loaded
-        const kind = kinds.find((candidate) => candidate.kindId === input.kindId)
-        if (kind === undefined || !mayUseKind(kind, caller)) return refused('unknown-kind')
-        if (!kind.canCreate) return refused('cannot-create')
-        if (kind.level === 'admin' && ownerUserId !== undefined) return refused('owner-not-taken')
-        const owner = kind.level === 'admin' ? null : (ownerUserId ?? caller.userId)
-        const chooser = await chooserFor(caller, owner)
-        if ('status' in chooser) return chooser
+        const { kindId } = input
+        const made = await forNew(ask, { kindId, ownerUserId, needs: 'canCreate' })
+        if ('status' in made) return made
+        const { source, kind, chooser } = made
+        const owner = chooser.ownerUserId
         if (kind.cardinality === 'one-per-person' && owner !== null) {
-          const existing = await readRules(
-            source,
-            { kindId: kind.kindId, ownerUserId: owner },
-            logger,
-          )
-          if (existing.status !== 'ok') return refused('unavailable')
-          if (existing.value.length > 0) return refused('already-exists')
+          const existing = await readRules(source, { kindId, ownerUserId: owner }, logger)
+          if (existing.status !== 'ok') return refused('unavailable', locale)
+          if (existing.value.items.length > 0) return refused('already-exists', locale)
+          if (existing.value.skipped.length > 0) return refused('rule-unreadable', locale)
         }
-        return store(
-          source,
-          kind,
-          chooser,
-          {
-            kindId: kind.kindId,
-            ownerUserId: owner,
-            name: input.name,
-            enabled: input.enabled,
-            config: mergeRuleConfig(kind.defaults, input.config),
-          },
-          null,
-        )
+        const rule: SaveSourceRuleInput = {
+          kindId,
+          ownerUserId: owner,
+          name: input.name,
+          enabled: input.enabled,
+          config: mergeRuleConfig(kind.defaults, input.config),
+          ...inLocale(locale),
+        }
+        return store(ask, made, rule, null)
       }
 
-      const found = await find(caller, addonId, input.id, ownerUserId)
+      const found = await find(ask, input.id, ownerUserId)
       if ('status' in found) return found
       const { source, rule, kind } = found
       if (rule.kindId !== input.kindId) return NOT_FOUND
-      if (kind === undefined) return refused('unknown-kind')
-      if (rule.readOnly === true) return refused('read-only')
+      if (kind === undefined) return refused('unknown-kind', locale)
+      if (rule.readOnly === true) return refused('read-only', locale)
       if (ownerUserId !== undefined && ownerUserId !== rule.ownerUserId) {
-        return refused(caller.isAdmin ? 'owner-fixed' : 'owner-not-allowed')
+        return refused(caller.isAdmin ? 'owner-fixed' : 'owner-not-allowed', locale)
       }
       if (input.ifRev !== undefined && input.ifRev !== rule.rev) return { status: 'conflict', rule }
-      const chooser = await chooserFor(caller, rule.ownerUserId)
+      const chooser = await chooserFor(caller, rule.ownerUserId, locale)
       if ('status' in chooser) return chooser
-      return store(
-        source,
-        kind,
-        chooser,
-        {
-          kindId: rule.kindId,
-          id: rule.id,
-          // What was merged onto: a change stored in between is a conflict, never overwritten.
-          ifRev: rule.rev,
-          ownerUserId: rule.ownerUserId,
-          name: input.name,
-          enabled: input.enabled,
-          config: mergeRuleConfig(rule.config, input.config),
-        },
-        rule,
-      )
+      const changed: SaveSourceRuleInput = {
+        kindId: rule.kindId,
+        id: rule.id,
+        // What was merged onto: a change stored in between is a conflict, never overwritten.
+        ifRev: rule.rev,
+        ownerUserId: rule.ownerUserId,
+        name: input.name,
+        enabled: input.enabled,
+        config: mergeRuleConfig(rule.config, input.config),
+        ...inLocale(locale),
+      }
+      return store(ask, { source, kind, chooser }, changed, rule)
     },
 
-    setEnabled: async ({ caller: stamped, addonId, id, enabled }) => {
-      const caller = principalOf(stamped)
-      const found = await find(caller, addonId, id, undefined)
+    setEnabled: async ({ caller: stamped, addonId, id, enabled, locale }) => {
+      const ask = askOf(stamped, addonId, locale)
+      const { caller, sight } = ask
+      const found = await find(ask, id, undefined)
       if ('status' in found) return found
-      const { source, rule } = found
-      if (rule.readOnly === true) return refused('read-only')
-      if (enabled && !caller.isAdmin && rule.targetIds.length > 0) {
-        const chooser = await chooserFor(caller, rule.ownerUserId)
+      const { source, rule, kind } = found
+      if (rule.readOnly === true) return refused('read-only', locale)
+      const targetIds = targetIdsOf(rule)
+      if (enabled && !caller.isAdmin && targetIds.length > 0) {
+        const chooser = await chooserFor(caller, rule.ownerUserId, locale)
         if ('status' in chooser) return chooser
-        const verdict = judgeTargets(await targetsOrNull(), chooser, rule.targetIds, rule.targetIds)
-        if (!verdict.ok) return refused(verdict.code)
+        const verdict = judgeTargets(await targetsOrNull(), chooser, targetIds, targetIds)
+        if (!verdict.ok) return refused(verdict.code, locale)
+      }
+      if (enabled) {
+        // Which devices it names is only known from its kind.
+        if (kind === undefined) return refused('unknown-kind', locale)
+        const hidden = await judgeDevices(sight, kind, rule.ownerUserId, rule.config, locale)
+        if (hidden !== null) return hidden
       }
       const answer = await askChange(
         source,
         'setRuleEnabled',
-        async (p) => p.setRuleEnabled({ id, enabled }),
+        async (p) => p.setRuleEnabled({ id, enabled, ...inLocale(locale) }),
         logger,
       )
-      return checked(source, answer, rule)
+      return checked({ source, locale }, answer, rule)
     },
 
-    delete: async ({ caller: stamped, addonId, id }) => {
-      const caller = principalOf(stamped)
-      const found = await find(caller, addonId, id, undefined)
+    delete: async ({ caller: stamped, addonId, id, locale }) => {
+      const found = await find(askOf(stamped, addonId, locale), id, undefined)
       if ('status' in found) return found
       const { source, rule } = found
-      if (rule.readOnly === true) return refused('read-only')
+      if (rule.readOnly === true) return refused('read-only', locale)
       const answer = await askChange(
         source,
         'deleteRule',
-        async (p) => p.deleteRule({ id }),
+        async (p) => p.deleteRule({ id, ...inLocale(locale) }),
         logger,
       )
-      return checked(source, answer, rule)
+      return checked({ source, locale }, answer, rule)
     },
 
-    test: async ({ caller: stamped, addonId, kindId, ownerUserId, config }) => {
-      const caller = principalOf(stamped)
-      const loaded = await load(addonId)
-      if ('status' in loaded) return loaded
-      const { source, kinds } = loaded
-      const kind = kinds.find((candidate) => candidate.kindId === kindId)
-      if (kind === undefined || !mayUseKind(kind, caller)) return refused('unknown-kind')
-      if (!kind.canTest) return refused('cannot-test')
-      if (kind.level === 'admin' && ownerUserId !== undefined) return refused('owner-not-taken')
-      const owner = kind.level === 'admin' ? null : (ownerUserId ?? caller.userId)
-      const chooser = await chooserFor(caller, owner)
-      if ('status' in chooser) return chooser
+    test: async ({ caller: stamped, addonId, kindId, ownerUserId, config, locale }) => {
+      const ask = askOf(stamped, addonId, locale)
+      const made = await forNew(ask, { kindId, ownerUserId, needs: 'canTest' })
+      if ('status' in made) return made
+      const { source, kind, chooser } = made
+      const owner = chooser.ownerUserId
       const merged = mergeRuleConfig(kind.defaults, config)
       const read = await targetsOrNull()
       const verdict = judgeTargets(read, chooser, targetsNamedBy(kind, merged, read), [])
-      if (!verdict.ok) return refused(verdict.code)
+      if (!verdict.ok) return refused(verdict.code, locale)
+      const hidden = await judgeDevices(ask.sight, kind, owner, merged, locale)
+      if (hidden !== null) return hidden
       const answer = await askChange(
         source,
         'testRule',
-        async (p) => p.testRule({ kindId, ownerUserId: owner, config: merged }),
+        async (p) =>
+          p.testRule({ kindId, ownerUserId: owner, config: merged, ...inLocale(locale) }),
         logger,
       )
-      return checked(source, answer, { kindId, ownerUserId: owner })
+      return checked({ source, locale }, answer, { kindId, ownerUserId: owner })
     },
 
     removeUser: async ({ userId }) => {

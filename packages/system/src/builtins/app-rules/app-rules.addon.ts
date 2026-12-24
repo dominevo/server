@@ -68,6 +68,9 @@ export class AppRulesAddon extends BaseAddon {
           name: user.displayName ?? user.username,
           isAdmin: user.isAdmin,
         })),
+      whoSeesDevice: async (deviceId, userIds) =>
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
     })
     return [{ capability: appRulesCapability, provider }]
   }

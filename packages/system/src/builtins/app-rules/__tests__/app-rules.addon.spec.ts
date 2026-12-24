@@ -17,7 +17,7 @@ function isAppRules(value: unknown): value is IAppRulesProvider {
 
 const source: INotificationSourceProvider = {
   listKinds: async () => [],
-  listRules: async () => [],
+  listRules: async () => ({ rules: [] }),
   saveRule: async () => ({ status: 'done' }),
   setRuleEnabled: async () => ({ status: 'done' }),
   deleteRule: async () => ({ status: 'done' }),
