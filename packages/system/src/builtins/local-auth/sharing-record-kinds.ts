@@ -9,6 +9,8 @@ import {
   type DefinedRecordKind,
   defineRecordKinds,
   ShareResourceKindSchema,
+  type ShareLevel,
+  ShareLevelSchema,
   type ShareResourceKind,
 } from '@dominevo/types'
 import { z } from 'zod'
@@ -22,6 +24,8 @@ export type SharingGrantBody = {
   readonly userId: string
   readonly grantedBy: string
   readonly grantedAt: number
+  /** Only a `dashboard` grant has one. */
+  readonly level?: ShareLevel
 }
 const _sharingGrantBody: z.ZodType<SharingGrantBody> = z.object({
   kind: ShareResourceKindSchema,
@@ -29,6 +33,7 @@ const _sharingGrantBody: z.ZodType<SharingGrantBody> = z.object({
   userId: z.string().min(1),
   grantedBy: z.string().min(1),
   grantedAt: z.number().int(),
+  level: ShareLevelSchema.optional(),
 })
 export const SharingGrantBodySchema: z.ZodType<SharingGrantBody> = _sharingGrantBody
 
@@ -37,7 +42,7 @@ const _sharingRecordKinds = defineRecordKinds({
     schema: SharingGrantBodySchema,
     class: 'config',
     writeTrigger:
-      'a resource owner or an admin shares a device or notification target with a user (sharing.grant) or stops sharing it (sharing.revoke)',
+      'a resource owner or an admin shares a device, a notification target or a dashboard with a user (sharing.grant) or stops sharing it (sharing.revoke)',
     device: 'none',
     at: 'none',
     indexes: [
@@ -45,7 +50,7 @@ const _sharingRecordKinds = defineRecordKinds({
       { name: 'user', fields: ['userId', 'kind'] },
     ],
     retention: {
-      none: 'a grant goes when its owner or an admin revokes it',
+      none: 'a grant goes when its owner or an admin revokes it, with its user, or with its dashboard',
     },
     maxDataBytes: 4 * 1024,
   },

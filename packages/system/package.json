@@ -683,6 +683,12 @@
             "name": "sharing"
           },
           {
+            "name": "dashboards"
+          },
+          {
+            "name": "device-removal-hook"
+          },
+          {
             "name": "device-credentials"
           },
           {

@@ -69,6 +69,8 @@ import { FeaturePolicy, permissionsProviderOf } from './feature-policy.js'
 import { clearFeaturePolicy, publishFeaturePolicy } from './feature-policy-slot.js'
 import { OauthSessionManager } from './oauth-session-manager.js'
 import {
+  dashboardsCapability,
+  deviceRemovalHookCapability,
   type ISharingProvider,
   type ShareResource,
   sharingCapability,
@@ -78,6 +80,9 @@ import { sharingRecordKinds } from './sharing-record-kinds.js'
 import { notificationTargetOwner } from './share-owners.js'
 import { buildAuditProvider, buildAuditSourceProvider } from './audit-provider.js'
 import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
+import type { DashboardsService } from './dashboards/dashboards-service.js'
+import { dashboardRemovalHook } from './dashboards/removal-hook.js'
+import { armDashboardRemoval, createDashboards, startDashboards } from './dashboards/wire.js'
 
 /** How often the auth tables are swept for dead rows. */
 const AUTH_REAP_INTERVAL_MS = 24 * 3600_000
@@ -126,6 +131,8 @@ export class LocalAuthAddon extends BaseAddon {
   private deviceCa: DeviceCaStore | null = null
   private preferences: UserPreferencesStore | null = null
   private sharing: SharingStore | null = null
+  private dashboards: DashboardsService | null = null
+  private dashboardRemovalDisarm: (() => void) | null = null
   private featurePolicy: FeaturePolicy | null = null
   private featureUnsubscribe: (() => void) | null = null
 
@@ -173,6 +180,13 @@ export class LocalAuthAddon extends BaseAddon {
       await records.declare(sharingRecordKinds)
       this.sharing = new SharingStore(records.kind(sharingRecordKinds['sharing-grants']), {
         owners: this.shareOwnerResolvers(),
+        logger: this.ctx.logger,
+      })
+      this.dashboards = await createDashboards({
+        records,
+        sharing: this.sharing,
+        users: () => this.userManager,
+        eventBus: this.ctx.eventBus,
         logger: this.ctx.logger,
       })
       await declareAuthSchema(store, {
@@ -267,6 +281,7 @@ export class LocalAuthAddon extends BaseAddon {
             meta: { error: err instanceof Error ? err.message : String(err) },
           })
         }
+        await startDashboards(this.dashboards, liveIds, this.ctx.logger)
         // Retention for the two auth tables that had none: expired tokens and
         // long-revoked account links accumulated for the life of the install.
         // At boot AND on a daily tick — a hub that runs for weeks would
@@ -590,6 +605,11 @@ export class LocalAuthAddon extends BaseAddon {
 
     const sharingStore = this.sharing
     if (sharingStore === null) throw new Error('local-auth: sharing store not initialized')
+    const dashboards = this.dashboards
+    if (dashboards === null) throw new Error('local-auth: dashboards not initialized')
+    // A write of a dashboard's grants goes through the dashboards, which re-read it (planning#765).
+    const writeGrant = <T>(resource: ShareResource, write: () => Promise<T>): Promise<T> =>
+      resource.kind === 'dashboard' ? dashboards.grantWrite(resource.id, write) : write()
     sharingStore.setUserExists(async (id) => {
       if (this.userManager === null) {
         throw new Error('local-auth: user manager not initialized — cannot check a share target')
@@ -601,12 +621,16 @@ export class LocalAuthAddon extends BaseAddon {
         ...(await sharingStore.listGrants(input.caller, input.resource)),
       ],
       grant: async (input) => {
-        const grant = await sharingStore.grant(input.caller, input)
+        const grant = await writeGrant(input.resource, () =>
+          sharingStore.grant(input.caller, input),
+        )
         this.announceDeviceShareChange(input.resource)
         return grant
       },
       revoke: async (input) => {
-        const result = await sharingStore.revoke(input.caller, input)
+        const result = await writeGrant(input.resource, () =>
+          sharingStore.revoke(input.caller, input),
+        )
         if (result.removed) this.announceDeviceShareChange(input.resource)
         return result
       },
@@ -619,6 +643,9 @@ export class LocalAuthAddon extends BaseAddon {
       ],
     }
 
+    const dashboardHook = dashboardRemovalHook(dashboards)
+    this.dashboardRemovalDisarm = armDashboardRemoval(dashboardHook, this.ctx)
+
     this.ctx.logger.info('registered auth-provider + user-management capabilities')
     attachUserManagementInternal(userMgmt, this.buildInternal())
     const permissions = this.buildPermissionsProvider()
@@ -627,6 +654,8 @@ export class LocalAuthAddon extends BaseAddon {
       { capability: authProviderCapability, provider: authProvider },
       { capability: userManagementCapability, provider: userMgmt },
       { capability: sharingCapability, provider: sharing },
+      { capability: dashboardsCapability, provider: dashboards },
+      { capability: deviceRemovalHookCapability, provider: dashboardHook },
       {
         capability: auditSourceCapability,
         provider: buildAuditSourceProvider(() => this.auditLog),
@@ -988,8 +1017,11 @@ export class LocalAuthAddon extends BaseAddon {
       ['sign-in links', async () => this.externalIdentities?.removeAllForUser(userId)],
       // D894: a deleted user's account preferences are private to them and go too.
       ['account preferences', async () => this.preferences?.wipeUser(userId)],
+      // The dashboards they own go with their grants (planning#765).
+      ['dashboards', async () => this.dashboards?.wipeUser(userId)],
       // A deleted user's incoming shares go; what they own is the owner kind's to clean.
       ['shares', async () => this.sharing?.wipeUser(userId)],
+      ['dashboard access', async () => this.dashboards?.load()],
     ]
     for (const [what, step] of steps) {
       try {
@@ -1116,6 +1148,10 @@ export class LocalAuthAddon extends BaseAddon {
         if (api === undefined) throw new Error('ctx.api is not available')
         return notificationTargetOwner(api, id)
       },
+      dashboard: async (id) => {
+        if (this.dashboards === null) throw new Error('local-auth: dashboards not initialized')
+        return this.dashboards.ownerOf(id)
+      },
     }
   }
 
@@ -1144,6 +1180,10 @@ export class LocalAuthAddon extends BaseAddon {
     this.auditLog = null
     this.deviceCredentials = null
     this.deviceCa = null
+    this.dashboardRemovalDisarm?.()
+    this.dashboardRemovalDisarm = null
+    this.dashboards?.index.clear()
+    this.dashboards = null
   }
 }
 
