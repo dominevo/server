@@ -28,7 +28,10 @@ export const NotificationSendRecipientSchema = z.discriminatedUnion('kind', [
     kind: z.literal('target'),
     targetId: z.string().min(1),
   }),
-  /** That user's own enabled targets. */
+  /**
+   * That user's personal devices: the app on their phones and tablets. Any other target they own
+   * (a group, a speaker, an e-mail, a messaging target) is reached only as a `target`.
+   */
   z.object({ kind: z.literal('user'), userId: z.string().min(1) }),
 ])
 export type NotificationSendRecipient = z.infer<typeof NotificationSendRecipientSchema>
@@ -155,8 +158,8 @@ export type NotificationRaiseContentRefusal = z.infer<typeof NotificationRaiseCo
 
 /**
  * The answers, in the input's order (`recipient` is the index of the recipient answered). A
- * `target` recipient gets one; a `user` recipient gets one per enabled target of that person, or
- * a single `refused: no-target`.
+ * `target` recipient gets one; a `user` recipient gets one per enabled personal device of that
+ * person, or a single `refused: no-target`.
  */
 export const NotificationRaiseResultSchema = z.discriminatedUnion('status', [
   z.object({

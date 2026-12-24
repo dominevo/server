@@ -56,7 +56,7 @@ export const MyCalendarNotificationsSchema = z.object({
   allDayTime: CalendarAllDayTimeSchema,
   /** `null` = not muted; `{ untilMs: null }` = muted until switched back on. */
   mute: z.object({ untilMs: z.number().int().nullable() }).nullable(),
-  /** Chosen notification target ids. `[]` = all of this person's own devices. */
+  /** Chosen notification target ids. `[]` = this person's own phones and tablets. */
   destinationIds: z.array(z.string().min(1)).max(20),
 })
 export type MyCalendarNotifications = z.infer<typeof MyCalendarNotificationsSchema>

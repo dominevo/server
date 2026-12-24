@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendar: Where to receive says that with none chosen the reminders go to your own phones and tablets, and no longer marks every listed target as included
+
 ## [0.1.3] - 2026-12-24
 
 ### Changed

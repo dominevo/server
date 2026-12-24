@@ -611,6 +611,30 @@ describe('handing over', () => {
     expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'raised' })
   })
 
+  it('with no usable destination and no phone or tablet, nothing is sent: the row ends skipped and it is logged', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule({ destinationIds: ['old'] }), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    w.answer = (input) =>
+      input.recipients.map((r, recipient) => ({
+        recipient,
+        status: 'refused' as const,
+        reason: r.kind === 'target' ? ('unknown-target' as const) : ('no-target' as const),
+      }))
+    await w.engine.fire()
+    await w.engine.fire()
+    expect(w.raised.map((r) => r.recipients)).toEqual([
+      [{ kind: 'target', targetId: 'old' }],
+      [{ kind: 'user', userId: 'ann' }],
+    ])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'skipped',
+      reason: 'no-target',
+    })
+    expect(w.logger.lines.some((l) => l.includes('calendar reminder not sent'))).toBe(true)
+  })
+
   it.each([
     ['muted', { mute: { untilMs: null } }],
     ['reminders-off', { remindersEnabled: false }],

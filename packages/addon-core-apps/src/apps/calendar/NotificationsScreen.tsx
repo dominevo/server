@@ -8,14 +8,32 @@
  */
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { EmptyState, KitScreenScroll, ScreenToolbar, Section, SkeletonBox, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  EmptyState,
+  KitScreenScroll,
+  ScreenToolbar,
+  Section,
+  SkeletonBox,
+  ToggleRow,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
 import { useNavigation } from '@react-navigation/native'
 import { ActionSheet, ErrorState, Row, Selector, useDateLocale } from './kit-parts.js'
 import { AllDayTimeSheet } from './AllDayTimeSheet.js'
 import type { CalendarNavigation } from './CalendarScreen.js'
 import { NotifyCalendarsCard } from './NotifyCalendarsCard.js'
 import { useCalendarNotifyPage, type CalendarNotify } from './calendar-notify-context.js'
-import { allDayTimePatch, allDayTimeText, destinationsPatch, destinationsShown, muteChoices, mutePatch, muteText, sameIds, type MuteChoice } from './calendar-notify-model.js'
+import {
+  allDayTimePatch,
+  allDayTimeText,
+  destinationsPatch,
+  destinationsShown,
+  muteChoices,
+  mutePatch,
+  muteText,
+  sameIds,
+  type MuteChoice,
+} from './calendar-notify-model.js'
 import type { CalendarNotificationsAnswer } from './calendar-types.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
@@ -54,9 +72,17 @@ export function NotificationsScreen(): React.JSX.Element {
           </View>
         </KitScreenScroll>
       ) : notify.read === 'failed' ? (
-        <ErrorState title={t('v2.calendarApp.notify.error.title')} body={t('v2.calendarApp.error.body')} onRetry={notify.retry} />
+        <ErrorState
+          title={t('v2.calendarApp.notify.error.title')}
+          body={t('v2.calendarApp.error.body')}
+          onRetry={notify.retry}
+        />
       ) : notify.read === 'absent' ? (
-        <EmptyState icon="bell" title={t('v2.calendarApp.notify.absent.title')} body={t('v2.calendarApp.notify.absent.body')} />
+        <EmptyState
+          icon="bell"
+          title={t('v2.calendarApp.notify.absent.title')}
+          body={t('v2.calendarApp.notify.absent.body')}
+        />
       ) : (
         <View style={styles.content} testID="calendar-notify-loading">
           <View style={styles.column}>
@@ -70,7 +96,11 @@ export function NotificationsScreen(): React.JSX.Element {
 }
 
 /** The line that says the last change did not go through; what the page shows under it is what the hub holds. */
-export function NotifySaveFailedLine({ notify }: { readonly notify: CalendarNotify }): React.JSX.Element | null {
+export function NotifySaveFailedLine({
+  notify,
+}: {
+  readonly notify: CalendarNotify
+}): React.JSX.Element | null {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   if (!notify.saveFailed) return null
@@ -100,16 +130,20 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   const hasDestinations = destinationOptions.length > 0
   // A saved device the hub no longer offers can still be removed, so the row opens for it too.
   const canPickDestinations = hasDestinations || !destinations.all
-  const everyDestination = stagedDestinations.length === 0
   const destinationRows = [
-    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, detail: everyDestination ? t('v2.calendarApp.notify.destinations.included') : undefined })),
-    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
+    ...destinationOptions.map((option) => ({ value: option.id, label: option.label })),
+    ...destinations.unavailable.map((id) => ({
+      value: id,
+      label: t('v2.calendarApp.notify.destinations.unavailable'),
+    })),
   ]
   const closeDestinations = (): void => {
     setPicking(null)
     // Closed as it opened: nothing to send, so no control waits either.
     if (sameIds(openedDestinations, stagedDestinations)) return
-    void notify.save((newest) => destinationsPatch(newest.settings, openedDestinations, stagedDestinations))
+    void notify.save((newest) =>
+      destinationsPatch(newest.settings, openedDestinations, stagedDestinations),
+    )
   }
   return (
     <>
@@ -118,7 +152,11 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         <ToggleRow
           label={t('v2.calendarApp.notify.reminders.label')}
           value={settings.remindersEnabled}
-          onValueChange={(remindersEnabled) => void notify.save((newest) => (newest.settings.remindersEnabled === remindersEnabled ? null : { remindersEnabled }))}
+          onValueChange={(remindersEnabled) =>
+            void notify.save((newest) =>
+              newest.settings.remindersEnabled === remindersEnabled ? null : { remindersEnabled },
+            )
+          }
           haptic="action"
           switchTestID="calendar-notify-reminders"
         />
@@ -131,8 +169,18 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         />
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
-          description={t(hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none')}
-          value={canPickDestinations ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
+          description={t(
+            hasDestinations
+              ? 'v2.calendarApp.notify.destinations.hint'
+              : 'v2.calendarApp.notify.destinations.none',
+          )}
+          value={
+            canPickDestinations
+              ? destinations.all
+                ? t('v2.calendarApp.notify.destinations.all')
+                : String(destinations.chosen.length)
+              : undefined
+          }
           onPress={
             canPickDestinations
               ? () => {
@@ -196,7 +244,11 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg, paddingBottom: SPACING['3xl'] },
+  content: {
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING['3xl'],
+  },
   column: { width: '100%', maxWidth: NOTIFY_COLUMN_WIDTH, alignSelf: 'center', gap: SPACING.lg },
   failed: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   skeletonCard: { height: CONTROL.lg * 4, borderRadius: RADIUS.xl },

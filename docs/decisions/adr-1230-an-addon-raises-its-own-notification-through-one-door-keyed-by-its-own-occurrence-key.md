@@ -43,8 +43,11 @@ provided by the addon that owns the outbox.
 - **The words are the addon's, frozen on the row and sent verbatim.** The addon localises; the
   centre keeps the `translations` entry in the hub's language, else `title` / `body`. A
   placeholder in them is text.
-- **A recipient is a target or a person.** A person is their own enabled targets, one row each;
-  a person with none is `refused: no-target`.
+- **A recipient is a target or a person.** A person is their PERSONAL DEVICES: the enabled
+  targets they own of the app's kind (`DOMINEVO_APP_TARGET_KIND`), one row each; a person with
+  none is `refused: no-target`. Amended 2026-12-24 (planning#1574): it was every enabled target
+  they own, and an administrator owns the speakers, the messaging targets, the e-mail and the
+  groups, so one reminder left 22 times. Those are reached only when named by id.
 - **A question the hub could not answer is `failed`, never a refusal and never a send**: a partly
   read target catalogue, an unreadable media row, unreadable stored rows behind the limits. The
   caller raises the same key again. A person whose known targets could be read is queued on

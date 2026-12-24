@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Alarm messages list open, skipped, active and triggering devices in the expanded notification
 - The arming message says no device is active when the rules exclude every device they name; it said there was no device restriction
 - Slow storage no longer delays a notification that carries its own content: after 3 seconds it goes out with its title and text
+### Fixed
+
+- A notification an addon sends to a person reaches only that person's own phones and tablets; a group, speaker, e-mail or messaging target is reached only when it is chosen
 
 ## [0.1.91] - 2026-12-24
 
