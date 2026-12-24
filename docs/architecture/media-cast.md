@@ -12,6 +12,8 @@ covers:
   - packages/addon-media-library/src/rn-app/media-playback-prefs.ts
   - packages/addon-media-library/src/rn-app/use-playback-prefs.ts
   - packages/addon-media-library/src/rn-app/use-playback-device.ts
+  - packages/addon-media-library/src/rn-app/use-title-progress.ts
+  - packages/addon-media-library/src/rn-app/media-foreground.ts
   - packages/addon-media-library/src/rn-app/use-series-language.ts
   - packages/addon-media-library/src/rn-app/use-continue-dismiss.ts
   - packages/types/src/capabilities/media-cast.cap.ts
@@ -201,7 +203,11 @@ administrator reads and writes their own rows like anyone else.
   change made meanwhile is kept on the device and sent when the hub next answers a read (it
   waits in memory: closing the app before then leaves it on the device only). Every value read
   from the hub refreshes the copy, so the player has the latest when the hub is unreachable. A
-  refused write puts back only the fields that write named. The title says "on all your
+  refused write puts back only the fields that write named, on the screen and in the device's
+  copy (the default, where the hub holds nothing). A change made before the device's stored
+  values were read is stored on top of them. The app caches the hub's answer per person
+  (`playbackPrefsKey(userId)`): the shell clears its cache on a hub switch, and nothing here
+  relies on it doing so when another person signs in. The title says "on all your
   devices" only when the hub keeps the values.
 - **The language of a series** (`getSeriesLanguage`, `setSeriesLanguage`): an audio or subtitle
   pick made in the player of an episode is stored for that person and series, and applied when
@@ -224,13 +230,30 @@ administrator reads and writes their own rows like anyone else.
   `PROGRESS_WRITE_INTERVAL_MS`, both in `progress-cadence.ts`), and the same card then reads
   "Playing on <device> · 41:07" with "Continue here", which opens the local player. A watched
   mark, a cast session's write and a row stored before `receivedAt` existed are never recent.
+  - **The write says whether playback goes on.** `setProgress` takes an optional `playing`. The
+    player sends `true` with a periodic write and `false` with the write it makes on pause, on
+    exit, at the end, when it hands over to a TV and when the app goes to the background; a
+    position stored with `false` is not recent from that moment, whatever the window. A stop
+    is written even when the position did not move since the last write, once, and a restart at
+    the next move. A write without the field (an older app) keeps the window rule alone.
+  - **The page keeps asking while it is looked at.** `useTitleProgress` re-reads the position
+    every `PROGRESS_REREAD_INTERVAL_MS` while the title page is focused and the app is in the
+    foreground (`media-foreground.ts`: the app state, and the tab's visibility in a browser),
+    and at once when the page comes back with an older answer. Out of focus it asks nothing.
+  - **A claim expires on the client.** The page believes an answer for
+    `PROGRESS_CLAIM_LIFETIME_MS` (one re-read plus one write interval, so a re-read that is on
+    its way does not make the note blink). Past that with no newer answer (the re-read failed,
+    or nobody was looking) the card goes back to "Paused on <device>" and "Continue here"
+    leaves with it; the position stays.
 - **"Remove from Continue watching"** (`dismissContinue`) stores a mark for that person and
   title (the series, for an episode), stamped with the hub's clock. `listContinue` leaves the
   title out while its position reached the hub (`receivedAt`) no later than the mark, so playing
   it again brings it back; both sides are the hub's time, never a device's. A position that
   lands after the mark deletes it. The position and the watched history are not touched. In the
   app the card's menu opens from a long press, the secondary click, the keyboard's menu key and
-  a screen reader's action (`media-card-menu.ts`).
+  a screen reader's action (`media-card-menu.ts`). A touch browser reports one long press both
+  as the press and as `contextmenu`: the second report within `CARD_MENU_REPEAT_MS` is the same
+  gesture and opens nothing.
 
 **Old and new together.** An app that sends none of this works against a newer hub: every new
 field is optional. Against a hub without the new methods the app keeps the device's values in
