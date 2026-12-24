@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.141] - 2026-12-24
+
 ### Changed
 
 - A device that is heating has its own colour, heat, instead of the amber of any device that is on: thermostats, heaters, water heaters under their target and heat pumps; a heat pump that cools is blue

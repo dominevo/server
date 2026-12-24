@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.211] - 2026-12-24
+
 ### Changed
 
 - The sign-in pages for the app follow the lighter orange button with dark text in the light theme

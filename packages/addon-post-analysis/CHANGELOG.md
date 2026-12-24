@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.92] - 2026-12-24
+
 ### Changed
 
 - A notification button that is expired, used or no longer known answers in the hub's language

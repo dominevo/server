@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-24
+
 ### Changed
 
 - A heating circuit on automatic heating and cooling is shown as cooling while the system is in its cooling season

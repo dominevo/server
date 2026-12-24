@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.103] - 2026-12-24
+
 ### Changed
 
 - Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-24
+
 ### Changed
 
 - A slow client of a camera's restream now loses whole pictures instead of being cut in the middle of one, and restarts on a picture it can decode; the drop line names the client
