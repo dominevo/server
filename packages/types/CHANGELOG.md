@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Each method in the access map says whether its route is mounted behind the admin gate
+- Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
 
 ## [0.1.139] - 2026-12-24
 

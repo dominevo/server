@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A water heater under a camera takes the heating colour only while it heats
 
 ## [0.1.209] - 2026-12-24
+### Changed
+
+- Each person can choose which value and controls of a device they see in the app, without changing the operator's choice; device lists can be grouped by source and by the rooms of folded children
 
 ### Fixed
 

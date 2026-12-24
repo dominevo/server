@@ -222,6 +222,12 @@ Two consequences when writing a new method:
   middleware walks `element[field]` flat, so a device id under a plain object,
   or two levels down, or spelled anything else, is invisible to the gate — the
   method then reaches the whole fleet for anyone holding the cap.
+- **A field that names a device without asking for it is exempted by name.**
+  Every device a call names must be covered, or the whole call is refused. A
+  field whose entries only annotate the devices of another, gated field
+  (`deviceTiles.getTiles` `choices`, D1242) is listed in `NOT_A_SUBJECT` in the
+  generator, and its handler must drop every entry the gated field does not
+  name. Each line removes a check: add one only with a spec that proves the drop.
 - **A read that names a camera can be `protected` because of it.**
   `recording.getAvailability` / `getDaysWithRecordings` / `getPlaybackManifest`
   are the Viewer's timeline, calendar and playback reads and were re-tiered
