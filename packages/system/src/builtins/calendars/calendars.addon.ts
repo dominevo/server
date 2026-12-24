@@ -14,6 +14,7 @@ import {
   calendarsReadCapability,
   integrationInstancesCapability,
   listNotificationTargets,
+  processTimeZoneOr,
   type CalendarEntry,
   type CalendarEvent,
   type CalendarListEventsInput,
@@ -33,6 +34,8 @@ import {
   CalendarReminderExceptions,
   overlayReminderChoices,
 } from './calendar-reminder-exceptions.js'
+import { CalendarReminderEngine } from './calendar-reminder-engine.js'
+import { CalendarReminderLedger } from './calendar-reminder-ledger.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
@@ -60,6 +63,7 @@ export class CalendarsAddon extends BaseAddon {
   private prefsStore: CalendarPrefsStore | null = null
   private imported: ImportedCalendars | null = null
   private exceptions: CalendarReminderExceptions | null = null
+  private reminders: CalendarReminderEngine | null = null
 
   constructor() {
     super({})
@@ -77,6 +81,26 @@ export class CalendarsAddon extends BaseAddon {
     this.imported = imported
     const exceptions = CalendarReminderExceptions.of(records)
     this.exceptions = exceptions
+    const notifyStore = CalendarNotifyStore.of(records)
+    const reminders = new CalendarReminderEngine({
+      rules: notifyStore,
+      ledger: CalendarReminderLedger.of(records),
+      choices: (calendarIds) => exceptions.forCalendars(calendarIds),
+      read: {
+        sources: () => this.sources(),
+        timeoutMs: PER_SOURCE_TIMEOUT_MS,
+        logger: this.ctx.logger,
+      },
+      send: {
+        raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
+        cancel: (input) => this.ctx.api.notificationSend.cancel.mutate(input),
+      },
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+      timeZone: () => processTimeZoneOr('UTC', this.ctx.logger),
+    })
+    this.reminders = reminders
+    reminders.start()
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
       listEvents: async (input) => this.listEvents(input),
@@ -107,14 +131,14 @@ export class CalendarsAddon extends BaseAddon {
             timeoutMs: PER_SOURCE_TIMEOUT_MS,
             logger: this.ctx.logger,
             now: () => Date.now(),
-            onWritten: () => {},
+            onWritten: (change) => reminders.requestSync(change),
           },
         ),
       },
       {
         capability: calendarNotificationsCapability,
         provider: createCalendarNotificationsProvider({
-          store: CalendarNotifyStore.of(records),
+          store: notifyStore,
           logger: this.ctx.logger,
           now: () => Date.now(),
           targets: () => listNotificationTargets(this.ctx.api),
@@ -123,7 +147,7 @@ export class CalendarsAddon extends BaseAddon {
               userId: user.id,
               label: user.displayName ?? user.username,
             })),
-          onChanged: () => {},
+          onChanged: () => reminders.requestSync(),
         }),
       },
       { capability: calendarSourceCapability, provider: imported.source() },
@@ -133,6 +157,11 @@ export class CalendarsAddon extends BaseAddon {
         provider: imported.instances.toProvider(),
       },
     ]
+  }
+
+  protected async onShutdown(): Promise<void> {
+    this.reminders?.stop()
+    this.reminders = null
   }
 
   private importer(): ImportedCalendars {

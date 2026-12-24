@@ -59,6 +59,65 @@ export const CalendarReminderExceptionBodySchema: z.ZodType<CalendarReminderExce
     updatedAt: z.number(),
   })
 
+export const CALENDAR_REMINDER_STATES = [
+  'planned',
+  'raised',
+  'dropped-late',
+  'skipped',
+  'blocked',
+  'cancelled',
+] as const
+export type CalendarReminderState = (typeof CALENDAR_REMINDER_STATES)[number]
+
+/**
+ * One planned reminder (planning#1452): one person, one occurrence, one offset. The row id is the
+ * occurrence key the notification is raised under. Title, times and place are a frozen copy, so
+ * the reminder can still be sent when its calendar does not answer at the due time.
+ */
+export type CalendarReminderLedgerBody = {
+  readonly userId: string
+  readonly calendarId: string
+  readonly eventId: string
+  /** The series id of a recurring event, else the event id. */
+  readonly eventKey: string
+  readonly occurrenceStartMs: number
+  /** Absent on the all-day reminder. */
+  readonly minutesBefore?: number | undefined
+  readonly dueMs: number
+  readonly state: CalendarReminderState
+  /** Why it left `planned` without being raised, or was cancelled. */
+  readonly reason?: string | undefined
+  readonly title: string
+  readonly startMs: number
+  readonly endMs: number
+  readonly allDay: boolean
+  readonly location?: string | undefined
+  /** Complete reads in a row that did not contain the event. */
+  readonly absentReads: number
+  readonly updatedAt: number
+}
+export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerBody> = z.object({
+  userId: z.string().min(1),
+  calendarId: z.string().min(1),
+  eventId: z.string().min(1),
+  eventKey: z.string().min(1),
+  occurrenceStartMs: z.number(),
+  minutesBefore: z.number().int().nonnegative().optional(),
+  dueMs: z.number(),
+  state: z.enum(CALENDAR_REMINDER_STATES),
+  reason: z.string().optional(),
+  title: z.string(),
+  startMs: z.number(),
+  endMs: z.number(),
+  allDay: z.boolean(),
+  location: z.string().optional(),
+  absentReads: z.number().int().nonnegative(),
+  updatedAt: z.number(),
+})
+
+/** How long a reminder row outlives its due time: long enough to explain a missing reminder. */
+export const CALENDAR_REMINDER_LEDGER_TTL_MS = 45 * 24 * 60 * 60 * 1000
+
 const _calendarsRecordKinds = defineRecordKinds({
   'notify-user': {
     schema: CalendarNotifyUserBodySchema,
@@ -84,6 +143,16 @@ const _calendarsRecordKinds = defineRecordKinds({
       none: 'the only copy of a reminder choice the calendar itself cannot store; a row whose event was deleted at its source stays, a few bytes',
     },
   },
+  'reminder-ledger': {
+    schema: CalendarReminderLedgerBodySchema,
+    class: 'ledger',
+    writeTrigger:
+      'the calendar reminder plan: a sync plans or cancels a row, the fire pass settles it (raised, dropped-late, skipped, blocked)',
+    device: 'none',
+    at: 'required',
+    indexes: [{ name: 'state_due', fields: ['state', 'dueMs'] }],
+    retention: { ttlMs: CALENDAR_REMINDER_LEDGER_TTL_MS, from: 'at' },
+  },
   'user-prefs': {
     schema: CalendarUserPrefsBodySchema,
     class: 'config',
@@ -100,6 +169,7 @@ const _calendarsRecordKinds = defineRecordKinds({
 export type CalendarsRecordKindsMap = {
   readonly 'notify-user': DefinedRecordKind<z.ZodType<CalendarNotifyUserBody>>
   readonly 'reminder-exceptions': DefinedRecordKind<z.ZodType<CalendarReminderExceptionBody>>
+  readonly 'reminder-ledger': DefinedRecordKind<z.ZodType<CalendarReminderLedgerBody>>
   readonly 'user-prefs': DefinedRecordKind<z.ZodType<CalendarUserPrefsBody>>
 }
 

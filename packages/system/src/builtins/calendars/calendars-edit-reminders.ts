@@ -32,8 +32,8 @@ export interface ReminderEditDeps {
   readonly timeoutMs: number
   readonly logger: IScopedLogger
   readonly now: () => number
-  /** Something that changes what fires was written. */
-  readonly onWritten: () => void
+  /** Something that changes what fires was written; the event it was, when it is known. */
+  readonly onWritten: (change: { readonly calendarId: string; readonly eventId?: string }) => void
 }
 
 type ReminderFields = Pick<CalendarEventUpdateDraft, 'allDay' | 'reminders' | 'allDayReminder'>
@@ -133,7 +133,7 @@ export function withReminderChoices(
       const stores = await storesReminders(input.calendarId)
       const result = await inner.createEvent({ ...input, event: forSource(input.event, stores) })
       if (!result.ok) return result
-      deps.onWritten()
+      deps.onWritten({ calendarId: input.calendarId })
       const { reminders, allDayReminder } = input.event
       const kept: ReminderChoice = {
         ...(!stores && reminders !== undefined ? { reminders } : {}),
@@ -167,7 +167,7 @@ export function withReminderChoices(
       const stores = await storesReminders(input.calendarId)
       const result = await inner.updateEvent({ ...input, event: forSource(input.event, stores) })
       if (!result.ok) return result
-      deps.onWritten()
+      deps.onWritten({ calendarId: input.calendarId, eventId: input.eventId })
       const { reminders, allDayReminder } = input.event
       // What the source now holds is no longer the hub's to keep.
       const hubReminders: readonly CalendarReminder[] | null | undefined =
@@ -189,7 +189,7 @@ export function withReminderChoices(
     deleteEvent: async (input) => {
       const result = await inner.deleteEvent(input)
       if (!result.ok) return result
-      deps.onWritten()
+      deps.onWritten({ calendarId: input.calendarId, eventId: input.eventId })
       await keep(input.calendarId, input.eventId, () =>
         deps.exceptions.remove(input.calendarId, input.eventId),
       )
@@ -226,7 +226,7 @@ export function withReminderChoices(
         ...(input.event !== undefined ? { event: forSource(input.event, targetStores) } : {}),
       })
       if (!result.ok) return result
-      deps.onWritten()
+      deps.onWritten({ calendarId: input.calendarId, eventId: oldKey })
       const reminders = input.event?.reminders ?? before.reminders ?? atSource?.reminders
       const allDayReminder = input.event?.allDayReminder ?? before.allDayReminder
       const kept: ReminderChoice = {

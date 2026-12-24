@@ -1,0 +1,547 @@
+/**
+ * The calendar reminder engine (planning#1452): a SYNC pass keeps the stored plan equal to what
+ * the calendars and every person's rule ask for, a FIRE pass raises what is due through
+ * `notification-send`.
+ *
+ * What a failed read may do (D49): nothing. A plan row is cancelled only when the rule that asked
+ * for it is gone, when the event is still there and no longer asks for it, or when two complete
+ * reads in a row did not contain the event. A calendar that does not answer leaves its rows
+ * planned, and they fire from the copy frozen in the row.
+ */
+import {
+  OPEN_APP_CALENDAR,
+  type CalendarEvent,
+  type IScopedLogger,
+  type MyCalendarNotifications,
+  type NotificationCancelInput,
+  type NotificationCancelOutput,
+  type NotificationRaiseInput,
+  type NotificationRaiseOutput,
+  type NotificationRaiseResult,
+  type NotificationSendRecipient,
+} from '@dominevo/types'
+import type { CalendarNotifyStore } from './calendar-notify-store.js'
+import { overlayReminderChoices, type ReminderChoices } from './calendar-reminder-exceptions.js'
+import type { CalendarReminderLedger, LedgerRow } from './calendar-reminder-ledger.js'
+import {
+  REMINDER_LATE_MS,
+  eventKeyOf,
+  isMuted,
+  wantedReminders,
+  type WantedReminder,
+} from './calendar-reminder-plan.js'
+import {
+  listCalendarsChecked,
+  owningSourceOf,
+  readCalendarsChecked,
+  type CalendarsCheckedReadDeps,
+} from './calendars-checked-read.js'
+import { messageOf } from './calendars-write-access.js'
+import type { CalendarReminderLedgerBody, CalendarReminderState } from './record-kinds.js'
+
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
+
+/** An all-day event of today starts at a UTC midnight that can be more than a day behind. */
+const WINDOW_BACK_MS = 2 * DAY_MS
+const NEAR_AHEAD_MS = 3 * HOUR_MS
+/** A reminder is at most 28 days before its event. */
+const FAR_AHEAD_MS = 29 * DAY_MS
+/** A reminder is handed over this long before its due time; the centre holds it until then. */
+const FIRE_AHEAD_MS = MINUTE_MS
+
+export const REMINDER_FIRE_EVERY_MS = 30_000
+export const REMINDER_NEAR_SYNC_EVERY_MS = 2 * MINUTE_MS
+export const REMINDER_FAR_SYNC_EVERY_MS = 30 * MINUTE_MS
+const SYNC_AFTER_CHANGE_MS = 2_000
+
+export type ReminderSyncScope = 'near' | 'far'
+
+export interface ReminderSender {
+  readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
+  readonly cancel: (input: NotificationCancelInput) => Promise<NotificationCancelOutput>
+}
+
+export interface ReminderEngineDeps {
+  readonly rules: Pick<CalendarNotifyStore, 'load' | 'listAll'>
+  readonly ledger: CalendarReminderLedger
+  readonly choices: (calendarIds: readonly string[]) => Promise<ReminderChoices>
+  readonly read: CalendarsCheckedReadDeps
+  readonly send: ReminderSender
+  readonly logger: IScopedLogger
+  readonly now: () => number
+  readonly timeZone: () => string
+}
+
+/** A calendar event that was just written through the hub. */
+export interface CalendarEventWritten {
+  readonly calendarId: string
+  readonly eventId?: string
+}
+
+type RaiseOutcome =
+  | { readonly kind: 'raised' }
+  | { readonly kind: 'retry'; readonly why: string }
+  | { readonly kind: 'settled'; readonly state: CalendarReminderState; readonly reason: string }
+  | { readonly kind: 'targets-gone' }
+
+const TARGET_GONE: readonly string[] = ['unknown-target', 'target-disabled']
+
+function isLive(state: CalendarReminderState): boolean {
+  return state === 'planned' || state === 'raised'
+}
+
+function outcomeOf(
+  results: readonly NotificationRaiseResult[],
+  chosenTargets: boolean,
+): RaiseOutcome {
+  if (results.some((r) => r.status === 'queued' || r.status === 'duplicate')) {
+    return { kind: 'raised' }
+  }
+  const refused = results.flatMap((r) => (r.status === 'refused' ? [r.reason] : []))
+  if (
+    chosenTargets &&
+    refused.length > 0 &&
+    refused.length === results.length &&
+    refused.every((reason) => TARGET_GONE.includes(reason))
+  ) {
+    return { kind: 'targets-gone' }
+  }
+  if (results.length === 0 || results.some((r) => r.status === 'failed')) {
+    return { kind: 'retry', why: 'not stored' }
+  }
+  if (refused.includes('rate-limited')) return { kind: 'retry', why: 'rate-limited' }
+  if (refused.includes('too-early')) return { kind: 'retry', why: 'too-early' }
+  if (refused.includes('too-late')) {
+    return { kind: 'settled', state: 'dropped-late', reason: 'too-late' }
+  }
+  if (refused.every((reason) => reason === 'no-target' || TARGET_GONE.includes(reason))) {
+    return { kind: 'settled', state: 'skipped', reason: 'no-target' }
+  }
+  return { kind: 'settled', state: 'blocked', reason: refused.join(',') }
+}
+
+function whenText(body: CalendarReminderLedgerBody, locale: string, timeZone: string): string {
+  if (body.allDay) {
+    // An all-day event is a calendar date, the same everywhere.
+    return new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(body.startMs)
+  }
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(body.startMs)
+}
+
+function bodyText(body: CalendarReminderLedgerBody, locale: string, timeZone: string): string {
+  const when = whenText(body, locale, timeZone)
+  return body.location !== undefined && body.location.trim() !== ''
+    ? `${when} · ${body.location}`
+    : when
+}
+
+/** The notification of one reminder, from the copy frozen in its row. */
+export function reminderNotification(
+  key: string,
+  body: CalendarReminderLedgerBody,
+  recipients: readonly NotificationSendRecipient[],
+  nowMs: number,
+  timeZone: string,
+): NotificationRaiseInput {
+  const title = body.title.trim() === '' ? 'Calendar' : body.title.slice(0, 200)
+  return {
+    occurrenceKey: key,
+    recipients: [...recipients],
+    title,
+    body: bodyText(body, 'en', timeZone),
+    translations: {
+      en: { title, body: bodyText(body, 'en', timeZone) },
+      it: { title, body: bodyText(body, 'it', timeZone) },
+    },
+    category: 'home',
+    open: { app: OPEN_APP_CALENDAR, target: `event:${body.eventId}` },
+    ...(body.dueMs > nowMs ? { notBefore: body.dueMs } : {}),
+    notAfter: body.dueMs + REMINDER_LATE_MS,
+  }
+}
+
+function rowOf(wanted: WantedReminder, nowMs: number): CalendarReminderLedgerBody {
+  return {
+    userId: wanted.userId,
+    calendarId: wanted.calendarId,
+    eventId: wanted.eventId,
+    eventKey: wanted.eventKey,
+    occurrenceStartMs: wanted.occurrenceStartMs,
+    ...(wanted.minutesBefore !== undefined ? { minutesBefore: wanted.minutesBefore } : {}),
+    dueMs: wanted.dueMs,
+    state: 'planned',
+    title: wanted.title,
+    startMs: wanted.startMs,
+    endMs: wanted.endMs,
+    allDay: wanted.allDay,
+    ...(wanted.location !== undefined ? { location: wanted.location } : {}),
+    absentReads: 0,
+    updatedAt: nowMs,
+  }
+}
+
+function sameCopy(row: CalendarReminderLedgerBody, wanted: WantedReminder): boolean {
+  return (
+    row.dueMs === wanted.dueMs &&
+    row.title === wanted.title &&
+    row.startMs === wanted.startMs &&
+    row.endMs === wanted.endMs &&
+    row.eventId === wanted.eventId &&
+    row.location === wanted.location &&
+    row.absentReads === 0
+  )
+}
+
+function occurrenceId(calendarId: string, eventKey: string, startMs: number): string {
+  return [calendarId, eventKey, String(startMs)].join('\u0000')
+}
+
+export class CalendarReminderEngine {
+  private syncing: Promise<void> | null = null
+  private syncAgain = false
+  private firing = false
+  private timers: ReturnType<typeof setInterval>[] = []
+  private pendingSync: ReturnType<typeof setTimeout> | null = null
+  /** Events written through the hub since the last sync: one complete read confirms them gone. */
+  private written = new Set<string>()
+
+  constructor(private readonly deps: ReminderEngineDeps) {}
+
+  start(): void {
+    if (this.timers.length > 0) return
+    this.timers = [
+      setInterval(() => void this.fire(), REMINDER_FIRE_EVERY_MS),
+      setInterval(() => void this.sync('near'), REMINDER_NEAR_SYNC_EVERY_MS),
+      setInterval(() => void this.sync('far'), REMINDER_FAR_SYNC_EVERY_MS),
+    ]
+    // The passes never keep a stopping process alive.
+    for (const timer of this.timers) timer.unref()
+    this.requestSync()
+  }
+
+  stop(): void {
+    for (const timer of this.timers) clearInterval(timer)
+    this.timers = []
+    if (this.pendingSync !== null) clearTimeout(this.pendingSync)
+    this.pendingSync = null
+  }
+
+  /** A rule or an event changed: plan again soon, over the whole horizon. */
+  requestSync(change?: CalendarEventWritten): void {
+    if (change?.eventId !== undefined) {
+      this.written = new Set(this.written).add(`${change.calendarId}\u0000${change.eventId}`)
+    }
+    if (this.pendingSync !== null) return
+    this.pendingSync = setTimeout(() => {
+      this.pendingSync = null
+      void this.sync('far').then(() => this.fire())
+    }, SYNC_AFTER_CHANGE_MS)
+    this.pendingSync.unref()
+  }
+
+  /** One pass at a time; a pass asked for while one runs is run once after it. */
+  async sync(scope: ReminderSyncScope): Promise<void> {
+    if (this.syncing !== null) {
+      this.syncAgain = true
+      return this.syncing
+    }
+    this.syncing = (async (): Promise<void> => {
+      try {
+        await this.syncOnce(scope)
+        while (this.syncAgain) {
+          this.syncAgain = false
+          await this.syncOnce('far')
+        }
+      } catch (err: unknown) {
+        this.deps.logger.warn('calendar reminder plan not updated; the stored plan stands', {
+          meta: { scope, error: messageOf(err) },
+        })
+      } finally {
+        this.syncing = null
+        this.syncAgain = false
+      }
+    })()
+    return this.syncing
+  }
+
+  private async syncOnce(scope: ReminderSyncScope): Promise<void> {
+    const { deps } = this
+    const now = deps.now()
+    const window = {
+      startMs: now - WINDOW_BACK_MS,
+      endMs: now + (scope === 'near' ? NEAR_AHEAD_MS : FAR_AHEAD_MS),
+    }
+    // Any of these reads failing ends the pass with the plan untouched (the caller logs it).
+    const stored = await deps.rules.listAll()
+    const rows = await deps.ledger.dueSince(now - REMINDER_LATE_MS)
+    const unreadableUsers = new Set(stored.unreadable)
+    if (stored.unreadable.length > 0) {
+      deps.logger.warn('calendar reminder rules that cannot be read; their plan is left as it is', {
+        meta: { count: stored.unreadable.length },
+      })
+    }
+    const ruleOf = new Map(stored.rules.map((rule) => [rule.userId, rule.settings]))
+    const followed = [
+      ...new Set(
+        stored.rules.flatMap((rule) =>
+          rule.settings.remindersEnabled
+            ? Object.entries(rule.settings.followed)
+                .filter(([, f]) => f.enabled)
+                .map(([calendarId]) => calendarId)
+            : [],
+        ),
+      ),
+    ]
+    const live = rows.filter((row) => isLive(row.body.state))
+    if (followed.length === 0 && live.length === 0) return
+
+    const written = this.written
+    this.written = new Set()
+    let events: readonly CalendarEvent[] = []
+    const incomplete = new Set<string>()
+    if (followed.length > 0) {
+      const read = await readCalendarsChecked(deps.read, { ...window, calendarIds: followed })
+      events = overlayReminderChoices(read.events, await deps.choices(followed))
+      for (const unread of read.unread) incomplete.add(unread.calendarId)
+      // A calendar its source no longer lists has no events; one whose source did not answer,
+      // or has no source right now, is unknown.
+      const listing = await listCalendarsChecked(deps.read)
+      const listed = new Set(listing.calendars.map((c) => c.id))
+      const sources = deps.read.sources()
+      for (const calendarId of followed) {
+        if (listed.has(calendarId)) continue
+        const source = owningSourceOf(calendarId, sources)
+        if (source !== null && !listing.unanswered.includes(source.id))
+          incomplete.delete(calendarId)
+        else incomplete.add(calendarId)
+      }
+    }
+
+    const wanted = wantedReminders(events, stored.rules, deps.timeZone()).filter(
+      (w) => w.dueMs > now - REMINDER_LATE_MS,
+    )
+    const wantedKeys = new Set(wanted.map((w) => w.key))
+    const byKey = new Map(rows.map((row) => [row.key, row.body]))
+    let planned = 0
+    for (const w of wanted) {
+      // A row due before this pass's horizon is not in `rows`: an all-day reminder already
+      // handed over must stay so when the person moves their all-day time afterwards.
+      const row = byKey.get(w.key) ?? (await deps.ledger.get(w.key))
+      if (row === null) {
+        await deps.ledger.put(w.key, rowOf(w, now))
+        planned += 1
+      } else if (row.state === 'planned' && !sameCopy(row, w)) {
+        await deps.ledger.put(w.key, rowOf(w, now))
+      } else if (row.state === 'cancelled' && row.reason !== 'cancelled-after-raise') {
+        // Cancelled before it was ever handed over, and asked for again.
+        await deps.ledger.put(w.key, rowOf(w, now))
+        planned += 1
+      }
+    }
+
+    const present = new Set(events.map((e) => occurrenceId(e.calendarId, eventKeyOf(e), e.startMs)))
+    let cancelled = 0
+    for (const row of live) {
+      if (wantedKeys.has(row.key) || unreadableUsers.has(row.body.userId)) continue
+      const reason = this.goneReason(row.body, ruleOf.get(row.body.userId), {
+        present,
+        incomplete,
+        window,
+        written,
+      })
+      if (reason === null) continue
+      if (reason === 'absent-once') {
+        await deps.ledger.put(row.key, { ...row.body, absentReads: 1, updatedAt: now })
+        continue
+      }
+      await this.cancel(row, reason, now)
+      cancelled += 1
+    }
+    if (planned > 0 || cancelled > 0) {
+      deps.logger.info('calendar reminder plan updated', {
+        meta: { scope, planned, cancelled, unreadCalendars: incomplete.size },
+      })
+    }
+  }
+
+  /** Why a row nobody asks for any more goes, `absent-once` for a first miss, `null` to keep it. */
+  private goneReason(
+    row: CalendarReminderLedgerBody,
+    rule: MyCalendarNotifications | undefined,
+    seen: {
+      readonly present: ReadonlySet<string>
+      readonly incomplete: ReadonlySet<string>
+      readonly window: { readonly startMs: number; readonly endMs: number }
+      readonly written: ReadonlySet<string>
+    },
+  ): string | null {
+    // No stored rule is a person who follows nothing.
+    if (rule === undefined || !rule.remindersEnabled) return 'reminders-off'
+    if (rule.followed[row.calendarId]?.enabled !== true) return 'not-followed'
+    if (seen.incomplete.has(row.calendarId)) return null
+    if (seen.present.has(occurrenceId(row.calendarId, row.eventKey, row.occurrenceStartMs))) {
+      return 'no-longer-asked'
+    }
+    if (row.occurrenceStartMs < seen.window.startMs || row.occurrenceStartMs >= seen.window.endMs) {
+      return null
+    }
+    const writtenHere =
+      seen.written.has(`${row.calendarId}\u0000${row.eventId}`) ||
+      seen.written.has(`${row.calendarId}\u0000${row.eventKey}`)
+    return row.absentReads >= 1 || writtenHere ? 'event-gone' : 'absent-once'
+  }
+
+  private async cancel(row: LedgerRow, reason: string, now: number): Promise<void> {
+    const { deps } = this
+    let state = 'not handed over'
+    if (row.body.state === 'raised') {
+      try {
+        const out = await deps.send.cancel({ occurrenceKeys: [row.key] })
+        state = out.results[0]?.status ?? 'not-found'
+      } catch (err: unknown) {
+        state = `cancel failed: ${messageOf(err)}`
+      }
+    }
+    await deps.ledger.put(row.key, {
+      ...row.body,
+      state: 'cancelled',
+      reason: row.body.state === 'raised' ? 'cancelled-after-raise' : reason,
+      updatedAt: now,
+    })
+    deps.logger.info('calendar reminder cancelled', {
+      meta: { key: row.key, userId: row.body.userId, reason, notification: state },
+    })
+  }
+
+  /** Hands over every planned reminder that is due. Never overlaps itself. */
+  async fire(): Promise<void> {
+    if (this.firing) return
+    this.firing = true
+    try {
+      const now = this.deps.now()
+      const due = await this.deps.ledger.plannedDueBy(now + FIRE_AHEAD_MS)
+      for (const row of due) await this.fireOne(row, now)
+    } catch (err: unknown) {
+      this.deps.logger.warn('calendar reminders not handed over this pass; they stay planned', {
+        meta: { error: messageOf(err) },
+      })
+    } finally {
+      this.firing = false
+    }
+  }
+
+  private async settle(
+    row: LedgerRow,
+    state: CalendarReminderState,
+    reason: string | undefined,
+    now: number,
+  ): Promise<void> {
+    await this.deps.ledger.put(row.key, {
+      ...row.body,
+      state,
+      ...(reason !== undefined ? { reason } : {}),
+      updatedAt: now,
+    })
+  }
+
+  private async fireOne(row: LedgerRow, now: number): Promise<void> {
+    const { deps } = this
+    const meta = { key: row.key, userId: row.body.userId }
+    if (now > row.body.dueMs + REMINDER_LATE_MS) {
+      await this.settle(row, 'dropped-late', 'due-passed', now)
+      deps.logger.warn('calendar reminder dropped: its time passed while it could not be sent', {
+        meta: { ...meta, lateMs: now - row.body.dueMs },
+      })
+      return
+    }
+    // The rule as it is NOW. If it cannot be read the reminder still goes, to the person's own
+    // devices: a failed read never silences a reminder.
+    let settings: MyCalendarNotifications | null = null
+    try {
+      settings = await deps.rules.load(row.body.userId)
+    } catch (err: unknown) {
+      deps.logger.warn('calendar reminder rule not readable at send time; sending to own devices', {
+        meta: { ...meta, error: messageOf(err) },
+      })
+    }
+    if (settings !== null) {
+      const skip = !settings.remindersEnabled
+        ? 'reminders-off'
+        : settings.followed[row.body.calendarId]?.enabled !== true
+          ? 'not-followed'
+          : isMuted(settings, now)
+            ? 'muted'
+            : null
+      if (skip !== null) {
+        await this.settle(row, 'skipped', skip, now)
+        deps.logger.info('calendar reminder not sent', { meta: { ...meta, reason: skip } })
+        return
+      }
+    }
+    const own: readonly NotificationSendRecipient[] = [{ kind: 'user', userId: row.body.userId }]
+    const chosen: readonly NotificationSendRecipient[] = (settings?.destinationIds ?? []).map(
+      (targetId) => ({ kind: 'target', targetId }),
+    )
+    let outcome = await this.raise(row, chosen.length > 0 ? chosen : own, chosen.length > 0, now)
+    if (outcome.kind === 'targets-gone') {
+      deps.logger.warn(
+        'calendar reminder: none of the chosen destinations can be used; sending to own devices',
+        { meta: { ...meta, destinations: chosen.length } },
+      )
+      outcome = await this.raise(row, own, false, now)
+    }
+    if (outcome.kind === 'raised') {
+      await this.settle(row, 'raised', undefined, now)
+      return
+    }
+    if (outcome.kind === 'retry' || outcome.kind === 'targets-gone') {
+      deps.logger.warn('calendar reminder not handed over yet; it stays planned', {
+        meta: { ...meta, why: outcome.kind === 'retry' ? outcome.why : 'no usable destination' },
+      })
+      return
+    }
+    await this.settle(row, outcome.state, outcome.reason, now)
+    const line = { meta: { ...meta, state: outcome.state, reason: outcome.reason } }
+    if (outcome.state === 'blocked') deps.logger.error('calendar reminder refused', line)
+    else deps.logger.warn('calendar reminder not sent', line)
+  }
+
+  private async raise(
+    row: LedgerRow,
+    recipients: readonly NotificationSendRecipient[],
+    chosenTargets: boolean,
+    now: number,
+  ): Promise<RaiseOutcome> {
+    const { deps } = this
+    try {
+      const out = await deps.send.raise(
+        reminderNotification(row.key, row.body, recipients, now, deps.timeZone()),
+      )
+      const gone = out.results.filter(
+        (r) => r.status === 'refused' && TARGET_GONE.includes(r.reason),
+      ).length
+      if (chosenTargets && gone > 0 && gone < out.results.length) {
+        deps.logger.warn('calendar reminder: a chosen destination can no longer be used', {
+          meta: { key: row.key, userId: row.body.userId, dropped: gone },
+        })
+      }
+      return outcomeOf(out.results, chosenTargets)
+    } catch (err: unknown) {
+      return { kind: 'retry', why: messageOf(err) }
+    }
+  }
+}
