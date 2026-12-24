@@ -13205,8 +13205,8 @@
       "allExcept": "All devices except {{count}}: {{names}}",
       "everyDevice_one": "Every device — {{count}} rule with no device scope.",
       "everyDevice_other": "Every device — {{count}} rules with no device scope.",
-      "noRestriction_one": "{{count}} rule, no device restriction.",
-      "noRestriction_other": "{{count}} rules, no device restriction.",
+      "noDevices_one": "{{count}} rule, no active device: it excludes every device it names.",
+      "noDevices_other": "{{count}} rules, no active device: they exclude every device they name.",
       "skipped": "{{count}} excluded: {{parts}}",
       "phaseOpen": "ignored until it closes",
       "phaseClosed": "closed — monitored at next open"

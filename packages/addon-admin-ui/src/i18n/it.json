@@ -13227,8 +13227,8 @@
       "allExcept": "Tutti i dispositivi tranne {{count}}: {{names}}",
       "everyDevice_one": "Ogni dispositivo: {{count}} regola senza ambito dispositivo.",
       "everyDevice_other": "Ogni dispositivo: {{count}} regole senza ambito dispositivo.",
-      "noRestriction_one": "{{count}} regola, nessuna restrizione sui dispositivi.",
-      "noRestriction_other": "{{count}} regole, nessuna restrizione sui dispositivi.",
+      "noDevices_one": "{{count}} regola, nessun dispositivo attivo: esclude tutti quelli che nomina.",
+      "noDevices_other": "{{count}} regole, nessun dispositivo attivo: escludono tutti quelli che nominano.",
       "skipped": "{{count}} esclusi: {{parts}}",
       "phaseOpen": "ignorato finché non si chiude",
       "phaseClosed": "chiuso: monitorato alla prossima apertura"
