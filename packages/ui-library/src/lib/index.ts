@@ -1,5 +1,7 @@
 export { isAbsentProvider } from './cap-error'
 export { cn } from './cn'
+export type { CommandMutationDefaults } from './command-mutation-defaults'
+export { COMMAND_MUTATION_DEFAULTS } from './command-mutation-defaults'
 export {
   applyFleetQueryDefaults,
   FLEET_LIST_GC_TIME_MS,

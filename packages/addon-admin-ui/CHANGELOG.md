@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A command started while the hub is unreachable (unlock, open, arm) fails with an error and no longer runs when the hub returns
+
 ## [0.1.168] - 2026-12-24
 
 ### Changed

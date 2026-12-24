@@ -1,5 +1,15 @@
 // ─── Client ──────────────────────────────────────────────────────────
 export { System, createSystem, raceFastestEndpoint } from './system.js'
+export {
+  COMMAND_OUTCOME_UNKNOWN,
+  CommandOutcomeUnknownError,
+  DEFAULT_COMMAND_SEND_LIMIT_MS,
+  HUB_NOT_CONNECTED,
+  HubNotConnectedError,
+  isCommandOutcomeUnknownError,
+  isHubNotConnectedError,
+} from './command-delivery.js'
+export type { CodedError } from './command-delivery.js'
 export type { LoginOptions, LoginOutcome, RefreshedSession } from './system.js'
 export {
   isSessionRefusal,
