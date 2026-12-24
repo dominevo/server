@@ -5929,29 +5929,47 @@ the frozen content, never from the phone.
 Refusals of the route, in order: 405; 401 `no-caller`; 404 `unknown` (a bad reference, a
 stranger, a delivery with no content, a content with no `ask`, a row no addon raised: the log
 line `answers refused` names the real reason); 404 `expired`; 503 `unavailable`; 413; 400
-`malformed`; 429 with `retry-after` (60 posts a minute per person). **Every 404 names `unknown`
+`malformed`. The rate limit comes before the body is read: 429 with `retry-after`, 60 posts and
+120 reads a minute per person, each its own budget. **Every 404 names `unknown`
 or `expired`, and only when the hub knows**: the phone deletes the answers it kept on those two
 and keeps them on anything else. So 503 covers a node with no answers store, a failed read of
 the content, the raised row (`NcOutbox.readEntry`, which throws where `getEntry` answers
 `null`) or the ledger, a failed write, and a delivery index whose store has not answered since
 the restart (`NcDeliveryIndex.isRead`): the index swallows a failed read, so an unknown
 reference is `unknown` only after a read was answered, and the route asks for one more read
-first (`ncDeliveryIndexRead` in `pipeline-analytics/index.ts`).
+first (`ncDeliveryIndexRead` in `pipeline-analytics/index.ts`). An index with no store, or whose
+hydrate threw, has read nothing. 503 also covers a content row that does not parse or is not
+ready (`NcReviewSetStore.contentState`), a content row missing inside the delivery's 24 h, and
+a delivery the index dropped for its size cap before it aged (`lookup` answers `lost`).
 
-The hand-over runs when an answer is saved and on every drain tick, one pass at a time
-(`NcAnswerHandover.run`). The ledger is the queue (index `due` on `dueAt`), so an answer saved
+A delivery that carries an `ask` is registered with `asks: true` and its content row is frozen
+with the same mark: neither `DELIVERY_INDEX_MAX` (2000) nor `CONTENT_SET_MAX` (500) drops them
+before their 24 h. The push of such a delivery waits for `NcDeliveryIndex.settled()`
+(`storedBeforeSend` in `dispatcher.ts`), so a hub that restarts right after the send still
+knows the reference; no other delivery waits.
+
+The ledger row records `raisedAt`, the creation time of the outbox row it was first answered
+through. A raise of the same key at least 7 days later (`ANSWERS_NEW_RAISE_AFTER_MS`, the time
+the outbox keeps a key taken) starts empty and has new answer ids (`isLaterRaise`).
+
+The hand-over runs when an answer is saved and on every drain tick (`NcAnswerHandover.run`):
+one read of the ledger at a time, one queue per addon (one call at a time per addon, at most
+`ANSWER_HANDOVER_PARALLEL` addons at once), and a call that has not come back in 30 s is a
+failed attempt, so an addon that hangs holds nobody else. The ledger is the queue (index `due` on `dueAt`), so an answer saved
 just before a restart is handed over after it. `deliver` carries `{ answerId, kind: 'step',
 occurrenceKey, userId, stepId, choiceId, correct?, answeredAt, attempt }`; `answerId` is the
 same on every attempt and the addon applies it once. `accepted` and `ignored` are final. A call
-that throws is tried again after 5 s, 30 s, 2 min, then every 10 min, until 24 h after the
-answer; then the step is `dead`, reason `not-taken-in-time`. An addon whose removal the roster
+that throws is tried again after 5 s, 30 s, 2 min, then every 10 min, until 24 h after the hub
+saved the answer (`savedAt`, not the tap: an answer may be posted a day late) and never before
+one attempt; then the step is `dead`, reason `not-taken-in-time`. An addon whose removal the roster
 confirmed (`raise/addon-state.ts`, only for an addon listed when it raised) ends its steps
 `dead`, `source-unavailable`, without a call. Each gives ONE error line, `an answer was never
 taken by its addon: it is given up`, with `addonId`, `occurrenceKey`, `stepId`. No line of the
 route or of the hand-over carries a choice or a word.
 
-The cap is a collection routed by `addonId`, caller-stamped: the provider can refuse a
-`deliver` that does not come from the centre. The examples both sides test against are
+The cap is a collection routed by `addonId`, caller-stamped. The routing path does not check
+who calls: every provider starts `deliver` with `isNotificationAnswersCaller(input)`
+(`@dominevo/types`) and refuses a call that is not the centre's. The examples both sides test against are
 `packages/types/src/schemas/notification-ask-contract-vectors.json`.
 
 ## An addon raises its own notification: `notification-send` ([D1230](../decisions/adr-1230-an-addon-raises-its-own-notification-through-one-door-keyed-by-its-own-occurrence-key.md), planning#1504)
