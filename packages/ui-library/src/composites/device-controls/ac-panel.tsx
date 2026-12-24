@@ -10,7 +10,7 @@ import type { ControlPanelProps } from './types.js'
 import { UnknownPower } from './unknown-power'
 import { useControlState } from './use-unknown-state'
 import { climateOffersCooling } from './climate-offers-cooling.js'
-import { MODE_TEXT_COLOR, nextClimateTarget, resolveClimateTempStep } from './climate-panel.js'
+import { climateModeTextClass, nextClimateTarget, resolveClimateTempStep } from './climate-panel.js'
 
 export { climateOffersCooling }
 
@@ -107,7 +107,7 @@ export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
   // ── Compact layout (device-row inline) ──────────────────────────────────────
   return (
     <div data-mode={display.mode} className="inline-flex items-center gap-1">
-      <span className={cn('text-xs tabular-nums font-medium', MODE_TEXT_COLOR[display.mode])}>
+      <span className={cn('text-xs tabular-nums font-medium', climateModeTextClass(display.mode))}>
         {display.target !== null ? (
           <>
             {display.target}°

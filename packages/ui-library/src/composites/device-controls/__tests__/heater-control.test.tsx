@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { HeaterInlineControl } from '../heater-control'
+import { HeaterHeroCard, HeaterInlineControl } from '../heater-control'
 
 vi.mock('../../../hooks/use-device-capability', () => ({
   useDeviceCapability: () => ({
@@ -20,5 +20,14 @@ describe('HeaterInlineControl', () => {
     render(<HeaterInlineControl trpc={trpc} deviceId={5} features={undefined} />)
     expect(screen.getByRole('switch', { name: 'Heater' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Run|Stop/ })).toBeNull()
+  })
+})
+
+describe('HeaterHeroCard', () => {
+  it('draws a heater that is on in the heat tone, flame and rising air alike (planning#1422)', () => {
+    const { container } = render(<HeaterHeroCard trpc={trpc} deviceId={5} features={undefined} />)
+    expect(container.querySelector('.lucide-flame')?.getAttribute('class')).toContain('text-heat')
+    expect(container.innerHTML).toContain('var(--color-heat)')
+    expect(container.innerHTML).not.toContain('warning')
   })
 })

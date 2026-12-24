@@ -28,7 +28,7 @@ import type { DeviceControlProps } from './control-registry'
 import { TimedRunControl } from './timed-run-control'
 
 const HEATER_LIMIT = timedRunLimitOf(DeviceType.Switch, DeviceRole.SwitchHeater)
-const HEAT_ACCENT = 'var(--color-warning)'
+const HEAT_ACCENT = 'var(--color-heat)'
 const HEAT_PERIOD_SEC = 1.8
 
 function useHeaterSwitch({ trpc, deviceId }: DeviceControlProps) {
@@ -136,7 +136,7 @@ export function HeaterHeroCard(props: DeviceControlProps): ReactNode {
         </div>
         <div className="relative z-10 flex flex-col items-center gap-1">
           <Flame
-            className={cn('h-8 w-8', heating ? 'text-warning' : 'text-foreground-subtle')}
+            className={cn('h-8 w-8', heating ? 'text-heat' : 'text-foreground-subtle')}
             aria-hidden
           />
           <span className="text-sm font-medium text-foreground">

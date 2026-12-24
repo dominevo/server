@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The climate card is amber in auto and heat/cool mode, whatever the device is doing
 - Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters
 - In the light theme a primary button is a lighter orange with dark text; every solid colour now carries its own readable text colour
+- The climate and air conditioner controls and the plug-in heater page use the same mode colours as the device cards: heat, blue for cooling, amber for automatic modes
+- The music tile of a media player is readable in the light theme
 
 ## [0.1.101] - 2026-12-24
 
