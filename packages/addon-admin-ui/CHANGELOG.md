@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
 - The Alarm page says no device is active when a mode's rules exclude every device they name; it said there was no device restriction
+- The API explorer lists the dashboards methods
 
 ## [0.1.168] - 2026-12-24
 
@@ -27,9 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
-### Changed
-
-- The API explorer lists the dashboards methods
 
 ## [0.1.166] - 2026-12-24
 

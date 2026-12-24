@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A water heater at temperature or in away mode is amber, and reads On instead of At temperature while a temperature is not known
 - A heat pump that runs without saying whether it heats or cools shows Running in amber, and the device page picture takes the colour of what the heat pump or heater does
 - Pages can ask what a person may choose for their own device tile
+- Hooks for the dashboards methods
 
 ## [0.1.102] - 2026-12-24
 
@@ -23,9 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The cards of a running humidifier and pet fountain are amber instead of blue.
 - The climate card is amber in auto and heat/cool mode, whatever the device is doing
-### Changed
-
-- Hooks for the dashboards methods
 
 ## [0.1.101] - 2026-12-24
 
