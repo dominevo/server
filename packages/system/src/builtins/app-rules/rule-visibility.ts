@@ -1,0 +1,131 @@
+/** Which kinds and rules of an addon a caller sees, whatever the addon answered. */
+import {
+  ruleDevicesOf,
+  type AppRuleSourceStatus,
+  type CapCaller,
+  type IScopedLogger,
+  type RuleKind,
+  type SourceRule,
+} from '@dominevo/types'
+import type { DeviceSight } from './rule-devices.js'
+import type { ItemsRead, SkippedItem } from './rule-sources.js'
+
+function holdsFeature(feature: string | undefined, caller: CapCaller): boolean {
+  return feature === undefined || (caller.features ?? []).includes(feature)
+}
+
+/** Whether the caller may have, change and test rules of this kind. */
+export function mayUseKind(kind: RuleKind, caller: CapCaller): boolean {
+  return caller.isAdmin || (kind.level === 'personal' && holdsFeature(kind.feature, caller))
+}
+
+/** Whether a person may read the house rules of this kind, as far as the kind goes. */
+export function mayReadHouseRules(kind: RuleKind, caller: CapCaller): boolean {
+  return kind.houseRules === 'readable' && holdsFeature(kind.feature, caller)
+}
+
+/** The kind as this caller is offered it; `null` when they are not. */
+function offered(kind: RuleKind, caller: CapCaller): RuleKind | null {
+  if (mayUseKind(kind, caller)) return kind
+  return mayReadHouseRules(kind, caller) ? { ...kind, canCreate: false, canTest: false } : null
+}
+
+/** An unreadable kind a person could never use is not told to them. */
+function kindConcerns(skipped: SkippedItem, caller: CapCaller): boolean {
+  if (caller.isAdmin) return true
+  const { level, houseRules, feature } = skipped.raw
+  if (level === 'admin' && houseRules !== 'readable') return false
+  return typeof feature !== 'string' || holdsFeature(feature, caller)
+}
+
+export interface VisibleKinds {
+  readonly kinds: readonly RuleKind[]
+  readonly skipped: readonly SkippedItem[]
+}
+
+/** `null`: this addon offers the caller nothing, and is not named to them. */
+export function visibleKinds(read: ItemsRead<RuleKind>, caller: CapCaller): VisibleKinds | null {
+  const kinds = read.items.flatMap((kind) => offered(kind, caller) ?? [])
+  const skipped = read.skipped.filter((item) => kindConcerns(item, caller))
+  return kinds.length === 0 && skipped.length === 0 ? null : { kinds, skipped }
+}
+
+export function sourceStatus(
+  addonId: string,
+  skipped: readonly SkippedItem[],
+  caller: CapCaller,
+): AppRuleSourceStatus {
+  if (skipped.length === 0) return { addonId, status: 'ok' }
+  const ids = [...new Set(skipped.flatMap((item) => item.id ?? []))]
+  return {
+    addonId,
+    status: 'partial',
+    skipped: skipped.length,
+    ...(caller.isAdmin && ids.length > 0 ? { skippedIds: ids } : {}),
+  }
+}
+
+export interface RuleView {
+  readonly addonId: string
+  readonly kinds: readonly RuleKind[]
+  readonly caller: CapCaller
+  readonly sight: DeviceSight
+  readonly logger: IScopedLogger
+}
+
+function skip(rule: SourceRule): SkippedItem {
+  return { id: rule.id, raw: { ownerUserId: rule.ownerUserId } }
+}
+
+/** A person's own rules, and who else's the addon answered (left out, and said in the log). */
+export function ownRules(view: RuleView, read: ItemsRead<SourceRule>): ItemsRead<SourceRule> {
+  const { addonId, kinds, caller, logger } = view
+  if (caller.isAdmin) return read
+  const theirs = read.items.filter((rule) => rule.ownerUserId === caller.userId)
+  const foreign = read.items.length - theirs.length
+  if (foreign > 0) {
+    logger.error('notification rules: the addon answered rules of somebody else; left out', {
+      meta: { addonId, count: foreign },
+    })
+  }
+  const unlisted: SkippedItem[] = []
+  const items = theirs.filter((rule) => {
+    const kind = kinds.find((candidate) => candidate.kindId === rule.kindId)
+    if (kind !== undefined) return mayUseKind(kind, caller)
+    logger.warn('notification rules: a rule of a kind the addon does not offer is left out', {
+      meta: { addonId, ruleId: rule.id, kindId: rule.kindId },
+    })
+    unlisted.push(skip(rule))
+    return false
+  })
+  const skipped = read.skipped.filter((item) => {
+    const owner = item.raw['ownerUserId']
+    return owner === undefined || owner === caller.userId
+  })
+  return { items, skipped: [...skipped, ...unlisted] }
+}
+
+/** The house rules of one readable kind a person sees: only when they see every device named. */
+export async function readableHouseRules(
+  view: RuleView,
+  kind: RuleKind,
+  read: ItemsRead<SourceRule>,
+): Promise<ItemsRead<SourceRule>> {
+  const { addonId, caller, sight, logger } = view
+  const skipped: SkippedItem[] = []
+  const judged = await Promise.all(
+    read.items.map(async (rule): Promise<readonly SourceRule[]> => {
+      if (rule.ownerUserId !== null || rule.kindId !== kind.kindId) return []
+      const { deviceIds, unreadable } = ruleDevicesOf(kind.deviceFields, rule.config)
+      const hidden = unreadable.length > 0 ? null : await sight.hiddenFrom(caller.userId, deviceIds)
+      if (hidden !== null) return hidden.length === 0 ? [{ ...rule, readOnly: true }] : []
+      logger.warn('notification rules: a house rule cannot be judged for a person; left out', {
+        meta: { addonId, ruleId: rule.id },
+      })
+      skipped.push(skip(rule))
+      return []
+    }),
+  )
+  // One the hub cannot read may name a device the person does not see: it is not told to them.
+  return { items: judged.flat(), skipped }
+}

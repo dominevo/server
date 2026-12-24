@@ -2,12 +2,14 @@
  * The `notification-source` providers as the front door reads them: each named by the addon that
  * registered it, every call bounded, every answer checked against the contract. An addon that does
  * not answer, or answers something else, is `unavailable`; it never holds the others back and is
- * never read as "no rules" (D315).
+ * never read as "no rules" (D315). Kinds and rules are read ONE BY ONE: one that cannot be read is
+ * left out, logged and counted, and costs nothing but itself.
  */
 import {
   RuleChangeResultSchema,
   RuleKindSchema,
   SourceRuleSchema,
+  UnreadableSourceRuleSchema,
   type INotificationSourceProvider,
   type IScopedLogger,
   type ListRuleKindsInput,
@@ -57,6 +59,54 @@ export function ruleSourcesOf(
     .toSorted((a, b) => a.addonId.localeCompare(b.addonId))
 }
 
+/** A kind or a rule that could not be read. */
+export interface SkippedItem {
+  readonly id?: string
+  /** The outline of what was answered: for judging whom it concerns, never handed on. */
+  readonly raw: Readonly<Record<string, unknown>>
+}
+
+export interface ItemsRead<T> {
+  readonly items: readonly T[]
+  readonly skipped: readonly SkippedItem[]
+}
+
+function outlineOf(value: unknown): Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {}
+}
+
+/** Each item by its own schema. */
+function readEach<T>(
+  source: RuleSource,
+  what: 'kind' | 'rule',
+  answered: readonly unknown[],
+  schema: z.ZodType<T>,
+  logger: IScopedLogger,
+): ItemsRead<T> {
+  const items: T[] = []
+  const skipped: SkippedItem[] = []
+  for (const value of answered) {
+    const parsed = schema.safeParse(value)
+    if (parsed.success) {
+      items.push(parsed.data)
+      continue
+    }
+    const raw = outlineOf(value)
+    const id = raw[what === 'kind' ? 'kindId' : 'id']
+    skipped.push({ raw, ...(typeof id === 'string' && id !== '' ? { id } : {}) })
+    logger.warn(`notification rules: a ${what} of an addon cannot be read and is left out`, {
+      meta: {
+        addonId: source.addonId,
+        id,
+        fields: parsed.error.issues.map((issue) => issue.path.join('.')),
+      },
+    })
+  }
+  return { items, skipped }
+}
+
 async function ask<T>(
   source: RuleSource,
   verb: string,
@@ -86,34 +136,53 @@ async function ask<T>(
   return { status: 'unavailable' }
 }
 
-export function readKinds(
+export async function readKinds(
   source: RuleSource,
   input: ListRuleKindsInput,
   logger: IScopedLogger,
-): Promise<SourceAnswer<readonly RuleKind[]>> {
-  return ask(
+): Promise<SourceAnswer<ItemsRead<RuleKind>>> {
+  const answer = await ask(
     source,
     'listKinds',
     (provider) => Promise.resolve(provider.listKinds(input)),
-    z.array(RuleKindSchema),
+    z.array(z.unknown()),
     RULE_SOURCE_READ_TIMEOUT_MS,
     logger,
   )
+  if (answer.status !== 'ok') return answer
+  return { status: 'ok', value: readEach(source, 'kind', answer.value, RuleKindSchema, logger) }
 }
 
-export function readRules(
+const RuleListOutline = z.object({
+  rules: z.array(z.unknown()),
+  unreadable: z.array(z.unknown()).optional(),
+})
+
+export async function readRules(
   source: RuleSource,
   input: ListSourceRulesInput,
   logger: IScopedLogger,
-): Promise<SourceAnswer<readonly SourceRule[]>> {
-  return ask(
+): Promise<SourceAnswer<ItemsRead<SourceRule>>> {
+  const answer = await ask(
     source,
     'listRules',
     (provider) => Promise.resolve(provider.listRules(input)),
-    z.array(SourceRuleSchema),
+    RuleListOutline,
     RULE_SOURCE_READ_TIMEOUT_MS,
     logger,
   )
+  if (answer.status !== 'ok') return answer
+  const { items, skipped } = readEach(source, 'rule', answer.value.rules, SourceRuleSchema, logger)
+  const named = (answer.value.unreadable ?? []).map((value): SkippedItem => {
+    const parsed = UnreadableSourceRuleSchema.safeParse(value)
+    return parsed.success ? { id: parsed.data.id, raw: { ...parsed.data } } : { raw: {} }
+  })
+  if (named.length > 0) {
+    logger.warn('notification rules: an addon cannot read some of its stored rules', {
+      meta: { addonId: source.addonId, ruleIds: named.map((item) => item.id) },
+    })
+  }
+  return { status: 'ok', value: { items, skipped: [...skipped, ...named] } }
 }
 
 export function askChange(

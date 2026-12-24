@@ -3,154 +3,21 @@
  * is deliberately careless: it checks nothing, so only the front door stands between a person and
  * somebody else's rule.
  */
-import type {
-  CapCaller,
-  INotificationSourceProvider,
-  NotificationTargetRef,
-  NotificationTargetsRead,
-  RuleKind,
-  SourceRule,
-} from '@dominevo/types'
+import type { CapCaller, INotificationSourceProvider } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTestLogger } from './test-logger.js'
-import { createAppRulesProvider, mergeRuleConfig } from '../app-rules-service.js'
-import { RULE_SOURCE_READ_TIMEOUT_MS, ruleSourcesOf, type RuleSource } from '../rule-sources.js'
-
-const ANNA: CapCaller = { userId: 'anna', isAdmin: false, features: ['study.view'] }
-const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
-
-function target(id: string, ownerUserId?: string): NotificationTargetRef {
-  return {
-    id,
-    name: id.toUpperCase(),
-    kind: 'push',
-    addonId: 'notifiers',
-    enabled: true,
-    ...(ownerUserId !== undefined ? { ownerUserId } : {}),
-  }
-}
-const TARGETS = [target('t-anna', 'anna'), target('t-bob', 'bob'), target('t-house')]
-
-function kind(over: Partial<RuleKind> = {}): RuleKind {
-  return {
-    kindId: 'study',
-    label: 'Study',
-    icon: 'book',
-    level: 'personal',
-    cardinality: 'many',
-    feature: 'study.view',
-    form: {
-      sections: [
-        {
-          id: 'main',
-          title: 'Main',
-          fields: [
-            { type: 'number', key: 'minutes', label: 'Minutes' },
-            {
-              type: 'group',
-              key: 'where',
-              label: 'Where',
-              fields: [{ type: 'notification-target-multiselect', key: 'targets', label: 'To' }],
-            },
-          ],
-        },
-      ],
-    },
-    defaults: { minutes: 10 },
-    canTest: true,
-    canCreate: true,
-    ...over,
-  }
-}
-
-function rule(id: string, ownerUserId: string | null, over: Partial<SourceRule> = {}): SourceRule {
-  return {
-    id,
-    kindId: 'study',
-    name: id,
-    enabled: true,
-    ownerUserId,
-    config: {},
-    rev: 1,
-    targetIds: [],
-    createdAt: 1,
-    updatedAt: 1,
-    ...over,
-  }
-}
-
-interface WorldInput {
-  readonly kinds?: readonly RuleKind[]
-  readonly rules?: readonly SourceRule[]
-  readonly read?: NotificationTargetsRead | Error
-  readonly provider?: Partial<INotificationSourceProvider>
-  readonly more?: readonly RuleSource[]
-  readonly targetIdsOf?: (config: Readonly<Record<string, unknown>>) => string[]
-}
-
-function idsIn(config: Readonly<Record<string, unknown>>): string[] {
-  const { targets } = config
-  return Array.isArray(targets) ? targets.filter((id) => typeof id === 'string') : []
-}
-
-function world(input: WorldInput = {}) {
-  const rows = new Map((input.rules ?? []).map((row) => [row.id, row]))
-  const calls: string[] = []
-  const provider: INotificationSourceProvider = {
-    listKinds: async () => input.kinds ?? [kind()],
-    listRules: async () => [...rows.values()],
-    saveRule: async (save) => {
-      calls.push('saveRule')
-      const id = save.id ?? 'new-1'
-      const saved = rule(id, save.ownerUserId, {
-        name: save.name,
-        kindId: save.kindId,
-        enabled: save.enabled,
-        config: save.config,
-        rev: (rows.get(id)?.rev ?? 0) + 1,
-        targetIds: (input.targetIdsOf ?? idsIn)(save.config),
-      })
-      rows.set(id, saved)
-      return { status: 'saved', rule: saved }
-    },
-    setRuleEnabled: async ({ id, enabled }) => {
-      calls.push('setRuleEnabled')
-      const row = rows.get(id)
-      if (row === undefined) return { status: 'not-found' }
-      const next = { ...row, enabled, rev: row.rev + 1 }
-      rows.set(id, next)
-      return { status: 'saved', rule: next }
-    },
-    deleteRule: async ({ id }) => {
-      calls.push('deleteRule')
-      return rows.delete(id) ? { status: 'done' } : { status: 'not-found' }
-    },
-    testRule: async () => {
-      calls.push('testRule')
-      return { status: 'done' }
-    },
-    removeUser: async () => ({ status: 'done' }),
-    ...input.provider,
-  }
-  const { logger, lines } = createTestLogger()
-  const door = createAppRulesProvider({
-    logger,
-    sources: async () => [{ addonId: 'words', provider }, ...(input.more ?? [])],
-    targets: async () => {
-      const read = input.read ?? { targets: TARGETS, unreadable: [] }
-      if (read instanceof Error) throw read
-      return read
-    },
-    users: async () => [
-      { id: 'root', name: 'Root', isAdmin: true },
-      { id: 'anna', name: 'Anna', isAdmin: false },
-      { id: 'bob', name: 'Bob', isAdmin: false },
-    ],
-  })
-  return { door, rows, calls, lines }
-}
-
-const draft = { addonId: 'words', kindId: 'study', name: 'n', enabled: true, config: {} }
+import {
+  ADMIN,
+  ANNA,
+  TARGETS,
+  draft,
+  kind,
+  rule,
+  stub,
+  world,
+  type WorldInput,
+} from './door-world.js'
+import { mergeRuleConfig } from '../app-rules-service.js'
+import { RULE_SOURCE_READ_TIMEOUT_MS, ruleSourcesOf } from '../rule-sources.js'
 
 describe('who may call at all', () => {
   const verbs = (caller: CapCaller | undefined) => {
@@ -327,7 +194,7 @@ describe('notification targets', () => {
     })
   })
 
-  it('undoes a new rule whose targetIds name a target the config did not show', async () => {
+  it('undoes a new rule whose targets name a target the config did not show', async () => {
     const { result, rows, calls } = save({ to: 'BOB' }, { targetIdsOf: () => ['t-bob'] })
     expect(await result).toMatchObject({ code: 'target-not-allowed' })
     expect(calls).toEqual(['saveRule', 'deleteRule'])
@@ -352,7 +219,9 @@ describe('notification targets', () => {
 
   it('keeps a stored target whose device is gone, never one of another person', async () => {
     const stored = (id: string) => ({
-      rules: [rule('r-anna', 'anna', { config: { targets: [id] }, targetIds: [id] })],
+      rules: [
+        rule('r-anna', 'anna', { config: { targets: [id] }, targets: { kind: 'ids', ids: [id] } }),
+      ],
     })
     const edit = { ...draft, id: 'r-anna', caller: ANNA }
     expect(await world(stored('t-gone')).door.save(edit)).toMatchObject({ status: 'saved' })
@@ -438,7 +307,7 @@ describe('an addon that does not answer', () => {
       more: [
         { addonId: 'off', provider: null },
         { addonId: 'slow', provider: { ...stub(), listRules: () => never } },
-        { addonId: 'odd', provider: { ...stub(), listRules: async () => [rule('', 'anna')] } },
+        { addonId: 'odd', provider: { ...stub(), listRules: async () => JSON.parse('"nothing"') } },
       ],
     })
     const answer = door.list({ caller: ANNA })
@@ -476,16 +345,3 @@ describe('an addon that does not answer', () => {
     expect(sources[1]?.provider).toBe(hub)
   })
 })
-
-function stub(): INotificationSourceProvider {
-  const done = async () => ({ status: 'done' }) as const
-  return {
-    listKinds: async () => [kind()],
-    listRules: async () => [],
-    saveRule: done,
-    setRuleEnabled: done,
-    deleteRule: done,
-    testRule: done,
-    removeUser: done,
-  }
-}
