@@ -12,7 +12,8 @@ function field(value: unknown, name: string): unknown {
 
 /** The code of a refused call. The client carries it on `data`, or on the error's `shape` when the answer was not unpacked. */
 function hubErrorCode(error: unknown): string | null {
-  const code = field(field(error, 'data'), 'code') ?? field(field(field(error, 'shape'), 'data'), 'code')
+  const code =
+    field(field(error, 'data'), 'code') ?? field(field(field(error, 'shape'), 'data'), 'code')
   return typeof code === 'string' ? code : null
 }
 

@@ -3,7 +3,13 @@
  * opens. Later picks do not move the row: the person is already looking at what they tapped.
  */
 import React, { useRef } from 'react'
-import { ScrollView, StyleSheet, View, type LayoutRectangle, type ScrollViewHandle } from 'react-native'
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutRectangle,
+  type ScrollViewHandle,
+} from 'react-native'
 import { FilterChip } from './kit-parts.js'
 import { SPACING } from './tokens.js'
 
@@ -23,7 +29,10 @@ export function ChipStrip({ choices, chosen, onPick }: ChipStripProps): React.JS
     if (placed.current || stripWidth.current === null || chosenAt.current === null) return
     placed.current = true
     const { x, width } = chosenAt.current
-    strip.current?.scrollTo({ x: Math.max(0, x + width / 2 - stripWidth.current / 2), animated: false })
+    strip.current?.scrollTo({
+      x: Math.max(0, x + width / 2 - stripWidth.current / 2),
+      animated: false,
+    })
   }
   return (
     <ScrollView
@@ -45,7 +54,12 @@ export function ChipStrip({ choices, chosen, onPick }: ChipStripProps): React.JS
             place()
           }}
         >
-          <FilterChip label={String(choice).padStart(2, '0')} active={choice === chosen} onPress={() => onPick(choice)} raised />
+          <FilterChip
+            label={String(choice).padStart(2, '0')}
+            active={choice === chosen}
+            onPress={() => onPick(choice)}
+            raised
+          />
         </View>
       ))}
     </ScrollView>
