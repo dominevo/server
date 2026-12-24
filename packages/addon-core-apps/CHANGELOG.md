@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-24
+
 ### Changed
 
 - Calendar app: a calendar that cannot be read (needs a new sign-in on the hub, or is unreachable) is now named in the list and in a line above the month, and empty days say events could not be read instead of looking empty

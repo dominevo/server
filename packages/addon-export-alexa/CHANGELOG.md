@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-24
+
 ### Changed
 
 - Alexa asking for a picture of a device that is not a camera is refused at once instead of waiting 5 s and reporting the device unreachable. A camera is never refused this way

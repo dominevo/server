@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.164] - 2026-12-24
+
 ### Added
 
 - Home and Nodes show a placement badge on a node whose decoding failed or that has no usable inference device, with the detail on click

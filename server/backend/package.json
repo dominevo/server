@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.204",
+  "version": "0.1.205",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,27 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.163",
-        "@dominevo/addon-google-services": ">=0.1.7",
-        "@dominevo/addon-post-analysis": ">=0.1.89"
+        "@dominevo/addon-admin-ui": ">=0.1.164",
+        "@dominevo/addon-agent-ui": ">=0.1.96",
+        "@dominevo/addon-ai": ">=0.1.6",
+        "@dominevo/addon-core-apps": ">=0.1.2",
+        "@dominevo/addon-export-alexa": ">=0.1.19",
+        "@dominevo/addon-google-services": ">=0.1.9",
+        "@dominevo/addon-import-alexa": ">=0.1.8",
+        "@dominevo/addon-matter-broker": ">=0.1.21",
+        "@dominevo/addon-media-library": ">=0.1.47",
+        "@dominevo/addon-net-tools": ">=0.1.16",
+        "@dominevo/addon-pipeline": ">=0.1.32",
+        "@dominevo/addon-post-analysis": ">=0.1.90",
+        "@dominevo/addon-provider-bosch": ">=0.1.9",
+        "@dominevo/addon-provider-ecowitt": ">=0.1.6",
+        "@dominevo/addon-provider-esphome": ">=0.1.11",
+        "@dominevo/addon-provider-hikvision": ">=0.1.8",
+        "@dominevo/addon-provider-homeassistant": ">=0.1.15",
+        "@dominevo/addon-provider-reolink": ">=0.1.12",
+        "@dominevo/addon-provider-unraid": ">=0.1.7",
+        "@dominevo/addon-provider-wyze": ">=0.1.4",
+        "@dominevo/addon-training": ">=0.1.8"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

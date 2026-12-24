@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-24
+
 ### Changed
 
 - Files: every row keeps its actions on a wide window (an actions column and a right click), several files upload at once with progress or by dropping them on the list, phones download and upload too, and a new folder can be created

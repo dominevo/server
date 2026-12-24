@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-24
+
 ### Changed
 
 - The camera event watchdog warns once per silent period, with the camera tag, and says when events are flowing again; repeats are debug.

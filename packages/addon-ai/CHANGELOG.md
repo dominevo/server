@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-24
+
 ### Changed
 
 - People can ask the hub's model from an app (write, rewrite, translate, fill a small form) once an administrator picks a profile for them under AI assistant; an online service needs the administrator's switch and the person's own consent, each person has a rate, a concurrency and a daily bound, and no text is logged or stored

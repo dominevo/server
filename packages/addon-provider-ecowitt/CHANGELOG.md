@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-24
+
 ### Changed
 
 - A Gateway whose stored config could not be read yet is not created a second time while it waits for its restore retry

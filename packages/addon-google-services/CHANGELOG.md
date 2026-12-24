@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-24
+
 ### Changed
 
 - Google calendars can move an event to another calendar of the same account with events.move, and a definite Google refusal is answered instead of failing the call
