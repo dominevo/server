@@ -70,7 +70,9 @@ export const MEDIA_METHODS = [
   'listRecentlyAdded',
   'listSeries',
   'listMovies',
+  'browse',
   'search',
+  'searchLibrary',
   'searchElsewhere',
   'getItem',
   'getPlaybackLinks',
@@ -170,34 +172,6 @@ export function useRecentlyAdded(): UseQueryResult<readonly MediaRecentEntry[]> 
           withMediaLanguage({ limit: HOME_ROW_LIMIT }, language),
         ),
       ),
-  })
-}
-
-export type BrowseKind = 'series' | 'movie' | 'video'
-
-const BROWSE_METHOD: Readonly<Record<BrowseKind, string>> = {
-  series: 'listSeries',
-  movie: 'listMovies',
-  video: 'listVideos',
-}
-
-export function useBrowse(kind: BrowseKind): UseQueryResult<MediaItemPage> {
-  const { client, connected } = useClientRef()
-  const language = useMediaLanguage()
-  return useQuery({
-    queryKey: [...MEDIA_KEY, 'browse', kind, language],
-    enabled: connected,
-    queryFn: async () => {
-      const page = parsePage(
-        await read(
-          client(),
-          BROWSE_METHOD[kind],
-          withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language),
-        ),
-      )
-      if (page === null) throw new Error('unreadable page')
-      return page
-    },
   })
 }
 

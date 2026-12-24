@@ -187,6 +187,36 @@ export const StatusPill = (p: {
 }): ReturnType<typeof createElement> =>
   createElement('span', { 'data-status': p.status }, p.label ?? p.status)
 
+/** The window width from which the kit lays a page out wide. */
+export const KIT_WIDE_BREAKPOINT = 900
+export const FilterChips = (p: {
+  readonly options: readonly { readonly id: string; readonly label: string }[]
+  readonly selected: readonly string[]
+  readonly onChange: (selected: readonly string[]) => void
+  readonly testID?: string
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'div',
+    { 'data-testid': p.testID },
+    p.options.map((option) =>
+      createElement(
+        'button',
+        {
+          key: option.id,
+          type: 'button',
+          'aria-pressed': p.selected.includes(option.id),
+          'data-testid': `${p.testID ?? 'chips'}-${option.id}`,
+          onClick: () =>
+            p.onChange(
+              p.selected.includes(option.id)
+                ? p.selected.filter((id) => id !== option.id)
+                : [...p.selected, option.id],
+            ),
+        },
+        option.label,
+      ),
+    ),
+  )
 export const EmptyState = (p: {
   readonly title: string
   readonly body?: string

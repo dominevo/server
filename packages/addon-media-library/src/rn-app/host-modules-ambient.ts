@@ -20,6 +20,8 @@ declare module 'react-native' {
     readonly height?: Size
     readonly minWidth?: Size
     readonly maxWidth?: Size
+    readonly minHeight?: Size
+    readonly maxHeight?: Size
     readonly aspectRatio?: number
     readonly padding?: number
     readonly paddingTop?: number
@@ -30,6 +32,7 @@ declare module 'react-native' {
     readonly paddingVertical?: number
     readonly margin?: number
     readonly marginTop?: number
+    readonly marginHorizontal?: number
     readonly marginBottom?: number
     readonly marginRight?: number
     readonly gap?: number
@@ -41,9 +44,11 @@ declare module 'react-native' {
     readonly borderBottomWidth?: number
     readonly borderColor?: string
     readonly borderBottomColor?: string
+    readonly borderRightWidth?: number
+    readonly borderRightColor?: string
     readonly overflow?: 'hidden' | 'visible'
     readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
-    readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch' | 'baseline'
     readonly alignSelf?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
     readonly position?: 'absolute' | 'relative'
     readonly top?: Size
@@ -98,12 +103,13 @@ declare module 'react-native' {
 
   export interface AccessibilityProps {
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'button' | 'header' | 'tab' | 'adjustable' | 'image'
+    readonly accessibilityRole?: 'button' | 'header' | 'tab' | 'adjustable' | 'image' | 'checkbox'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: {
       readonly selected?: boolean
       readonly disabled?: boolean
       readonly expanded?: boolean
+      readonly checked?: boolean
     }
     /** Actions a screen reader offers under the element, by name. */
     readonly accessibilityActions?: readonly {
@@ -175,6 +181,9 @@ declare module 'react-native' {
     readonly columnWrapperStyle?: StyleProp<ViewStyle>
     readonly ItemSeparatorComponent?: ComponentType
     readonly ListFooterComponent?: ReactNode
+    readonly onEndReached?: () => void
+    /** How far from the end, in visible lengths, `onEndReached` fires. */
+    readonly onEndReachedThreshold?: number
     readonly ListHeaderComponent?: ReactNode
     readonly ListEmptyComponent?: ReactNode
     /** Fixed-size rows: lets the list scroll to an index without measuring. */

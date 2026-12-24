@@ -10,9 +10,16 @@ export interface GridLayout {
   readonly tileWidth: number
 }
 
-export function gridLayout(width: number, gutter: number): GridLayout {
+/** The narrowest tile of a list on a wide window, where a poster is looked at from further away. */
+export const GRID_MIN_TILE_WIDE = 150
+
+export function gridLayout(
+  width: number,
+  gutter: number,
+  minTile: number = GRID_MIN_TILE,
+): GridLayout {
   const inner = Math.max(0, width - gutter * 2)
-  const columns = Math.max(2, Math.floor((inner + GRID_GAP) / (GRID_MIN_TILE + GRID_GAP)))
+  const columns = Math.max(2, Math.floor((inner + GRID_GAP) / (minTile + GRID_GAP)))
   const tileWidth = Math.floor((inner - GRID_GAP * (columns - 1)) / columns)
   return { columns, tileWidth }
 }

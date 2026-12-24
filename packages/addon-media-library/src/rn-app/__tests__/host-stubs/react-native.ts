@@ -145,6 +145,7 @@ interface FlatListProps<T> {
   readonly ListHeaderComponent?: ReactNode
   readonly ListFooterComponent?: ReactNode
   readonly ListEmptyComponent?: ReactNode
+  readonly onEndReached?: () => void
   readonly testID?: string
   readonly style?: unknown
 }
@@ -161,6 +162,15 @@ export function FlatList<T>(p: FlatListProps<T>): ReturnType<typeof createElemen
     'div',
     { 'data-testid': p.testID, 'data-margin-bottom': marginBottomOf(p.style) },
     p.ListHeaderComponent,
+    // The stand-in scrolls nothing: a spec reaches the end of the list by pressing this.
+    p.onEndReached !== undefined
+      ? createElement('button', {
+          key: 'end',
+          type: 'button',
+          'data-testid': `${p.testID ?? 'list'}-end`,
+          onClick: p.onEndReached,
+        })
+      : null,
     items.length === 0
       ? p.ListEmptyComponent
       : items.map((item, index) =>
