@@ -271,6 +271,43 @@ describe('a bridge stopped while a rebuild waits', () => {
     expect(old.dispose).toHaveBeenCalledOnce()
   })
 
+  it('for the build of a bridged device disposes the new one and leaves the old one to the stop', async () => {
+    const other = { ...LAMP, deviceId: '9', displayName: 'Other lamp' }
+    const addon = await started({ exposure: exposureOf([other, LAMP]) })
+    const [oldOther, old] = addon.built
+    if (oldOther === undefined || old === undefined) throw new Error('nothing was built')
+    const build = held()
+    addon.buildGate = build.wait
+    const ended = expect(addon.attach(MAIN_ID, LAMP)).rejects.toThrow('was stopped while device 7')
+    // the stop is still at the first device: the bridge holds the old accessory of the second one
+    const first = held()
+    vi.mocked(oldOther.dispose).mockReturnValueOnce(first.wait)
+    const stopping = addon.stopBridge(MAIN_ID)
+    await pass(0)
+    build.letGo()
+    await ended
+    expect(addon.built[2]?.dispose).toHaveBeenCalledOnce()
+    expect(old.dispose).not.toHaveBeenCalled()
+    first.letGo()
+    await stopping
+    expect(old.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('for the first publish of the bridge itself takes the bridge off the network again', async () => {
+    const addon = await started({ exposure: exposureOf([]) })
+    const { wait, letGo } = held()
+    vi.mocked(Accessory.prototype.publish).mockReturnValueOnce(wait)
+    const ended = expect(addon.attach(MAIN_ID, LAMP)).rejects.toThrow('was stopped while device 7')
+    await pass(0)
+    const bridge = addon.runtimeOf(MAIN_ID).bridgeHost.accessory
+    expect(bridge).not.toBeNull()
+    await addon.stopBridge(MAIN_ID)
+    letGo()
+    await ended
+    expect(vi.mocked(Accessory.prototype.unpublish).mock.contexts).toContain(bridge)
+    expect(addon.built[0]?.dispose).toHaveBeenCalledOnce()
+  })
+
   it('for its publish takes the accessory off the network again', async () => {
     const addon = await started()
     const { wait, letGo } = held()

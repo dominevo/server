@@ -82,6 +82,23 @@ describe('BridgeHost', () => {
     expect(host.size).toBe(1)
   })
 
+  it('holds the accessory itself, not another one built for the same device', async () => {
+    const { host } = makeHost()
+    const a = accessory('a')
+    await host.add(a)
+    const rebuilt = accessory('a')
+    expect(host.holds(rebuilt)).toBe(false)
+    host.remove(rebuilt)
+    expect(host.holds(a)).toBe(true)
+  })
+
+  it('publishes nothing once it was torn down', async () => {
+    const { host, publish } = makeHost()
+    await host.dispose()
+    await host.add(accessory('a'))
+    expect(publish).not.toHaveBeenCalled()
+  })
+
   it('REFUSES past the ceiling instead of letting hap-nodejs throw', async () => {
     // hap-nodejs throws at 149. A throw here would be a device that silently
     // fails to expose; the caller falls back to standalone instead.

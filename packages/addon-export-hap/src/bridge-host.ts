@@ -43,6 +43,7 @@ export interface BridgeHostOptions {
 export class BridgeHost {
   private bridge: Accessory | null = null
   private published = false
+  private disposed = false
 
   constructor(private readonly opts: BridgeHostOptions) {}
 
@@ -91,17 +92,24 @@ export class BridgeHost {
    *  `unpublish`ed — it has no server of its own. */
   remove(accessory: Accessory): void {
     if (this.bridge === null) return
-    if (!this.bridge.bridgedAccessories.some((a) => a.UUID === accessory.UUID)) return
+    if (!this.holds(accessory)) return
     this.bridge.removeBridgedAccessory(accessory, false)
   }
 
-  /** Whether this accessory is currently on the bridge. */
+  /**
+   * Whether this very accessory is on the bridge. Not its UUID: a rebuild has the UUID of the one it
+   * is to replace, and HAP refuses to remove an accessory it does not hold.
+   */
   holds(accessory: Accessory): boolean {
-    return this.bridge?.bridgedAccessories.some((a) => a.UUID === accessory.UUID) ?? false
+    return this.bridge?.bridgedAccessories.includes(accessory) ?? false
   }
 
-  /** Tear the bridge down — process shutdown only. */
+  /**
+   * Tear the bridge down, for good. A first publish still on its way is not waited for: it takes
+   * the bridge off the network itself when it lands.
+   */
   async dispose(): Promise<void> {
+    this.disposed = true
     if (this.bridge === null || !this.published) return
     await unpublishAccessory(this.bridge, this.opts.logger)
     this.published = false
@@ -116,7 +124,7 @@ export class BridgeHost {
   }
 
   private async publishOnce(): Promise<void> {
-    if (this.published || this.bridge === null) return
+    if (this.published || this.disposed || this.bridge === null) return
     if (this.opts.publish !== undefined) {
       await this.opts.publish(this.bridge, this.opts.pincode)
     } else {
@@ -126,6 +134,13 @@ export class BridgeHost {
         bind: this.opts.bind,
         logger: this.opts.logger,
       })
+    }
+    if (this.disposed) {
+      await unpublishAccessory(this.bridge, this.opts.logger)
+      this.opts.logger.info('export-hap: the bridge was stopped while it was being published', {
+        meta: { displayName: this.opts.displayName, uuid: this.opts.uuid },
+      })
+      return
     }
     this.published = true
     this.opts.logger.info('export-hap: the bridge is published', {
