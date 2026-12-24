@@ -19,7 +19,9 @@ import {
   type CalendarEntry,
   type CalendarEvent,
   type CalendarListEventsInput,
+  type CalendarPerson,
   type CalendarPreferences,
+  readCalendarPeople,
   type CapCaller,
   type ICalendarSourceProvider,
   type ICalendarsProvider,
@@ -45,7 +47,6 @@ import {
   CalendarReminderExceptions,
   overlayReminderChoices,
 } from './calendar-reminder-exceptions.js'
-import { readCalendarPeople, type CalendarPerson } from './calendar-people.js'
 import { CalendarReminderEngine } from './calendar-reminder-engine.js'
 import { CalendarReminderLedger } from './calendar-reminder-ledger.js'
 import { createCalendarsWriter } from './calendars-write.js'

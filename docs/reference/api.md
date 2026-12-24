@@ -2250,7 +2250,7 @@
 
 ### `app-rules` → `appRules.*`
 
-- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:144`
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:158`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppRulesProvider`
@@ -4887,7 +4887,7 @@
 
 ### `notification-source` → `notificationSource.*`
 
-- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:204`
+- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:214`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `INotificationSourceProvider`

@@ -2,8 +2,8 @@
  * The calendar digest producer (planning#1452): one digest per window and target, over a restart,
  * a failed read and an edit, and never an "empty" one because a calendar could not be read.
  */
+import type { CalendarPerson } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import type { CalendarPerson } from '../calendar-people.js'
 import {
   CONFIG,
   DAY,

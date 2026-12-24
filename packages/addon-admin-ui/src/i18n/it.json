@@ -1693,7 +1693,8 @@
       "noTargets": "Nessuna",
       "partial_one": "{{addon}}: {{count}} voce non leggibile",
       "partial_other": "{{addon}}: {{count}} voci non leggibili",
-      "notRecorded": "Non registrato"
+      "notRecorded": "Non registrato",
+      "targetsNotShown": "Non mostrate"
     }
   },
   "common": {

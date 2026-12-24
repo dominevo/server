@@ -8,12 +8,12 @@ import {
   type AppRuleSource,
   type AppRuleSourceStatus,
   type AppRuleTargetOption,
+  type AppRuleTargets,
   type ConfigField,
   type ConfigUISchema,
   type Locale,
   type RuleChangeResult,
   type RuleKind,
-  type RuleTargets,
 } from '@dominevo/types'
 import { WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
 import { z } from 'zod'
@@ -36,7 +36,7 @@ export interface SourceRuleView {
   readonly kindLabel: string
   readonly summary?: string
   readonly ownerName?: string
-  readonly targets: RuleTargets
+  readonly targets: AppRuleTargets
   /** Epoch ms; absent = never, or the app does not say. */
   readonly lastSentAt?: number
   readonly tags?: readonly string[]

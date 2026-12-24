@@ -1693,7 +1693,8 @@
       "noTargets": "None",
       "partial_one": "{{addon}}: {{count}} entry cannot be read",
       "partial_other": "{{addon}}: {{count}} entries cannot be read",
-      "notRecorded": "Not recorded"
+      "notRecorded": "Not recorded",
+      "targetsNotShown": "Not shown"
     }
   },
   "common": {

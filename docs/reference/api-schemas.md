@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1655 shared schemas.**
+**1656 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -608,7 +608,7 @@ Enum: `"admin" \| "user"`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
 - `rev`: `number`
-- `targets`: `RuleTargetsSchema`
+- `targets`: `AppRuleTargetsSchema`
 - `summary?`: `string`
 - `readOnly?`: `boolean`
 - `lastSentAt?`: `number`
@@ -642,6 +642,12 @@ Enum: `"admin" \| "user"`
 - `id`: `string`
 - `label`: `string`
 - `kindId?`: `string`
+
+### `AppRuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
+- `{ kind: "not-shown" }`
 
 ### `ArchiveEntrySchema`
 
@@ -9937,6 +9943,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `form`: `<custom>`
 - `defaults`: `Record<string, unknown>`
 - `deviceFields?`: `string[]`
+- `targetFields?`: `string[]`
 - `canTest`: `boolean`
 - `canCreate`: `boolean`
 

@@ -37,6 +37,7 @@ import {
 } from './rule-sources.js'
 import {
   judgeTargets,
+  sendsNotShown,
   targetOptionsFor,
   targetsNamedBy,
   type TargetChooser,
@@ -49,6 +50,7 @@ import {
   sourceStatus,
   visibleKinds,
   type RuleView,
+  type ShownRule,
 } from './rule-visibility.js'
 
 export interface AppRulesUser {
@@ -137,7 +139,7 @@ interface FoundRule extends Loaded {
 
 interface SourceList {
   readonly status: AppRuleSourceStatus
-  readonly rules: readonly SourceRule[]
+  readonly rules: readonly ShownRule[]
 }
 
 export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
@@ -221,7 +223,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     view: RuleView,
     source: RuleSource,
     locale: Locale | undefined,
-  ): Promise<SourceAnswer<ItemsRead<SourceRule>>> {
+  ): Promise<SourceAnswer<ItemsRead<ShownRule>>> {
     const { caller, kinds } = view
     const readable = caller.isAdmin ? [] : kinds.filter((kind) => mayReadHouseRules(kind, caller))
     const reads = await Promise.all(
@@ -261,28 +263,26 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     const owned: readonly ListSourceRulesInput[] = caller.isAdmin
       ? [{}, { ownerUserId: ownerUserId ?? caller.userId }]
       : [{ ownerUserId: caller.userId }]
-    const steps = [
-      ...owned.map((query) => async () => {
-        const read = await readRules(source, { ...query, ...inLocale(locale) }, logger)
-        return read.status === 'ok' ? { ...read, value: ownRules(view, read.value) } : read
-      }),
-      () => houseRulesFor(view, source, locale),
-    ]
-    for (const step of steps) {
-      const read = await step()
+    for (const query of owned) {
+      const read = await readRules(source, { ...query, ...inLocale(locale) }, logger)
       if (read.status !== 'ok') return refused('unavailable', locale)
-      const rule = read.value.items.find((candidate) => candidate.id === id)
+      const { items, skipped } = ownRules(view, read.value)
+      const rule = items.find((candidate) => candidate.id === id)
       if (rule !== undefined) {
         const kind = kinds.find((candidate) => candidate.kindId === rule.kindId)
         return { source, kinds, rule, kind }
       }
       // Only what is known to be theirs: of any other id a person learns nothing.
-      const broken = read.value.skipped.some(
+      const broken = skipped.some(
         (item) => item.id === id && (caller.isAdmin || item.raw['ownerUserId'] === caller.userId),
       )
       if (broken) return refused('rule-unreadable', locale)
     }
-    return NOT_FOUND
+    const house = await houseRulesFor(view, source, locale)
+    if (house.status !== 'ok') return refused('unavailable', locale)
+    // A person reads it and changes nothing of it; an administrator found it above.
+    const readable = house.value.items.some((rule) => rule.id === id)
+    return readable ? refused('read-only', locale) : NOT_FOUND
   }
 
   /** An answer is handed on only when it is about the rule that was asked for. */
@@ -360,6 +360,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     previous: SourceRule | null,
   ): Promise<RuleChangeResult> {
     const { locale, sight } = ask
+    if (sendsNotShown(kind, input.config)) return refused('target-not-allowed', locale)
     const read = await targetsOrNull()
     const stored =
       previous === null
@@ -588,6 +589,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       const { source, kind, chooser } = made
       const owner = chooser.ownerUserId
       const merged = mergeRuleConfig(kind.defaults, config)
+      if (sendsNotShown(kind, merged)) return refused('target-not-allowed', locale)
       const read = await targetsOrNull()
       const verdict = judgeTargets(read, chooser, targetsNamedBy(kind, merged, read), [])
       if (!verdict.ok) return refused(verdict.code, locale)

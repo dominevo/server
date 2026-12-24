@@ -3,7 +3,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { LocaleSchema } from '../i18n/locales.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
-import { unknownDeviceFields } from './source-rule-devices.js'
+import { unknownConfigFields } from './source-rule-devices.js'
 
 /**
  * `notification-source` (planning#1504): the notification rules an addon offers. The addon owns
@@ -46,7 +46,8 @@ const RuleKindFields = z.object({
   /**
    * Who sees a house rule (`ownerUserId: null`) of this kind. `admin`, also when absent:
    * administrators only. `readable`: also, read-only, a person who holds the kind's feature AND
-   * sees every device the rule names. Only an administrator ever changes one.
+   * sees every device the rule names. That person is not told its targets (`targetFields`), but
+   * does read its `name` and `summary`: name no target there. Only an administrator changes one.
    */
   houseRules: z.enum(['admin', 'readable']).optional(),
   cardinality: z.enum(['many', 'one-per-person']),
@@ -61,17 +62,26 @@ const RuleKindFields = z.object({
    * sends. A name that is neither in the form nor in `defaults` makes the kind unreadable.
    */
   deviceFields: z.array(z.string().min(1)).optional(),
+  /**
+   * The top-level `config` keys that hold notification targets. The front door judges them on a
+   * save, and takes them out of `config` for a person who may only read a house rule. A target
+   * field of the form counts as one also when it is not named here; anything else that holds
+   * targets must be. A name that is neither in the form nor in `defaults` makes the kind unreadable.
+   */
+  targetFields: z.array(z.string().min(1)).optional(),
   canTest: z.boolean(),
   /** `false`: rules of this kind exist on their own and are only edited. */
   canCreate: z.boolean(),
 })
 export const RuleKindSchema = RuleKindFields.superRefine((kind, ctx) => {
-  for (const field of unknownDeviceFields(kind)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['deviceFields'],
-      message: `'${field}' is neither a field of the form nor a default`,
-    })
+  for (const name of ['deviceFields', 'targetFields'] as const) {
+    for (const field of unknownConfigFields(kind, kind[name])) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [name],
+        message: `'${field}' is neither a field of the form nor a default`,
+      })
+    }
   }
 })
 export type RuleKind = z.infer<typeof RuleKindSchema>

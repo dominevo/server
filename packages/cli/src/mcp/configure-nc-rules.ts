@@ -836,8 +836,8 @@ export interface RuleSummary {
   readonly delivery: string
   readonly conditions: { readonly [key: string]: unknown }
   readonly schedule: string
-  /** How many; `own-devices`: every device of the rule's owner. */
-  readonly targets: number | 'own-devices'
+  /** How many; `own-devices`: every device of the rule's owner; `not-shown`: not told to this account. */
+  readonly targets: number | 'own-devices' | 'not-shown'
 }
 
 export type RuleListResult =
@@ -912,6 +912,7 @@ const AppRuleViewSchema = z.looseObject({
   enabled: z.boolean(),
   targets: z.discriminatedUnion('kind', [
     z.looseObject({ kind: z.literal('own-devices') }),
+    z.looseObject({ kind: z.literal('not-shown') }),
     z.looseObject({ kind: z.literal('ids'), ids: z.array(z.string()) }),
   ]),
   summary: z.string().optional(),

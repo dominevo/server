@@ -13,6 +13,7 @@ import {
   DAY,
   digestWorld,
   MIN,
+  person,
   sentTo,
   W0,
   type DigestWorld,
@@ -144,6 +145,10 @@ async function both(rules: readonly Partial<NcCalendarEventsRule>[] = [{}]): Pro
           listEvents: async ({ startMs, endMs }) =>
             w.events.filter((e) => e.endMs > startMs && e.startMs < endMs),
         },
+        people: async () => {
+          if (w.failUsers) throw new Error('users are down')
+          return w.users
+        },
         texts: new NcTextCatalog(),
         logger: makeSilentLogger(),
         now: () => w.now,
@@ -266,15 +271,19 @@ describe('no window twice, none lost', () => {
     expect(await b.delivered()).toEqual(DAY0)
   })
 
-  it('(c) refused: this side sends the window, and asks again an hour later', async () => {
+  it('(c) refused: this side keeps the window and sends it, and asks again an hour later', async () => {
     const b = await both()
     b.w.failUsers = true
     const old = await b.boot()
     await old.tick()
     await b.w.producer().tick()
-    expect(await b.delivered()).toEqual(DAY0)
+    // Nobody can say now whether the owner may still have it: it is owed, not sent and not lost.
+    expect(await b.delivered()).toEqual([])
+    expect(old.store.list()[0]?.generatedAt).toBeUndefined()
     expect(old.handover.reasonFor(old.store.list()[0] ?? DIGEST)).toContain('cannot be read now')
     b.w.failUsers = false
+    await old.tick()
+    expect(await b.delivered()).toEqual(DAY0)
     b.w.now += HANDOVER_REFUSED_RETRY_MS - MIN
     await old.tick()
     expect(old.store.list()).toHaveLength(1)
@@ -449,6 +458,29 @@ describe('a rule that cannot move stays, is sent from here, and says why', () =>
     expect(kept.generatedAt).toBe(W0)
     expect(old.handover.reasonFor(kept)).toContain(reason)
     expect(await b.w.store.row(kept.id)).toBeNull()
+  })
+
+  it.each<[string, Partial<NcCalendarEventsRule>, DigestWorld['users'], number]>([
+    ['deleted', { createdBy: 'gone' }, [], 0],
+    ['disabled', {}, [person('ann', 'disabled')], 0],
+    ['without the Calendar app', {}, [person('ann', 'not-allowed')], 0],
+    ['whose access cannot be read', {}, [person('ann', 'unknown')], 0],
+    ['an administrator', {}, [{ ...person('ann'), isAdmin: true }], 2],
+    ['not the maker', { ownerUserId: 'bob' }, [person('ann'), person('bob', 'disabled')], 0],
+  ])('is sent only for an owner who may see the calendars: %s', async (_who, patch, users, sent) => {
+    const b = await both([{ tags: ['Family'], ...patch }])
+    b.w.users = users
+    const old = await b.boot()
+    await old.tick()
+    expect(await b.delivered()).toHaveLength(sent)
+    const [kept] = old.store.list()
+    expect(kept?.enabled).toBe(true)
+    // Closed unsent when it is known, owed when it is not.
+    const owed = users.some((user) => user.access === 'unknown')
+    expect(kept?.generatedAt).toBe(owed ? undefined : W0)
+    b.w.users = [person('ann'), person('bob'), person('gone')]
+    await old.tick()
+    expect(await b.delivered()).toHaveLength(owed ? 2 : sent)
   })
 
   it('a schedule by season, or an id that is too long', () => {

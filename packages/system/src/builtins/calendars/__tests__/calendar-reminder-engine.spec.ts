@@ -6,6 +6,7 @@ import {
   createRecordsAccess,
   type CalendarEvent,
   type CalendarListEventsCheckedResult,
+  type CalendarPerson,
   type ICalendarSourceProvider,
   type IScopedLogger,
   type MyCalendarNotifications,
@@ -16,7 +17,6 @@ import {
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { CalendarNotifyStore } from '../calendar-notify-store.js'
-import type { CalendarPerson } from '../calendar-people.js'
 import { CalendarReminderEngine } from '../calendar-reminder-engine.js'
 import { CalendarReminderExceptions } from '../calendar-reminder-exceptions.js'
 import { CalendarReminderLedger } from '../calendar-reminder-ledger.js'

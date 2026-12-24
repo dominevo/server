@@ -1,11 +1,8 @@
 /** Who may see the calendars at the moment something is sent (planning#1504). */
-import {
-  appRootId,
-  CALENDARS_VIEW_FEATURE,
-  type FeatureCatalog,
-  type UserScope,
-} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { CALENDARS_VIEW_FEATURE } from '../../capabilities/calendars-read.cap.js'
+import type { UserScope } from '../../schemas/auth-records.js'
+import { appRootId, type FeatureCatalog } from '../features.js'
 import { calendarAccessOf, readCalendarPeople, type CalendarAccount } from '../calendar-people.js'
 
 const APP = 'calendar'

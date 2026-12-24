@@ -5,6 +5,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 import {
   RuleChangeResultSchema,
   RuleKindSchema,
+  RuleTargetsSchema,
   SourceRuleSchema,
 } from './notification-source.cap.js'
 
@@ -18,7 +19,8 @@ import {
  *   Somebody else's rule is answered `not-found`, exactly like one that does not exist.
  * - An administrator sees and changes all, and may name another `ownerUserId` for a new rule.
  * - A house rule (no owner) is changed by administrators only. A person sees it, read-only, when
- *   its kind is `readable`, they may use the kind and they see every device the rule names.
+ *   its kind is `readable`, they may use the kind and they see every device the rule names. Its
+ *   targets are other people's: they are answered `not-shown` and taken out of its `config`.
  * - A rule names only notification targets its owner may use, and devices its owner sees, now.
  * - A device credential, a share link and any token that is not a person or an administrator are
  *   refused with FORBIDDEN.
@@ -92,7 +94,19 @@ export const AppRuleSourcesSchema = z.object({
 })
 export type AppRuleSources = z.infer<typeof AppRuleSourcesSchema>
 
+/**
+ * Where a rule sends, as a screen is told. `not-shown`: it may send somewhere, and where is not
+ * told to this person. Only the front door says it: from an addon it makes the rule unreadable, and
+ * a save that sends it for a target field is refused.
+ */
+export const AppRuleTargetsSchema = z.discriminatedUnion('kind', [
+  ...RuleTargetsSchema.options,
+  z.object({ kind: z.literal('not-shown') }),
+])
+export type AppRuleTargets = z.infer<typeof AppRuleTargetsSchema>
+
 export const AppRuleSchema = SourceRuleSchema.extend({
+  targets: AppRuleTargetsSchema,
   /** The addon the rule belongs to; with `id` it names the rule. */
   addonId: z.string(),
   /** The owner's name, for an administrator. Absent when it is not known. */

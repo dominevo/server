@@ -4,6 +4,7 @@
  */
 import type {
   AcknowledgeFaultResult,
+  CalendarPerson,
   ListedAddonEventKind,
   RetrainVerdictSubject,
   SiteModesReading,
@@ -597,6 +598,8 @@ export interface NotificationCenterDeps {
   readonly calendars?: {
     /** Who takes the digests over (planning#1452). */
     readonly digests: CalendarDigestAdoptPort
+    /** Everybody and whether they may see the calendars NOW. A throw: could not be read. */
+    readonly people: () => Promise<readonly CalendarPerson[]>
     readonly listCalendars: () => Promise<readonly CalendarEventsListed[]>
     readonly listEvents: (input: {
       readonly calendarIds: readonly string[]

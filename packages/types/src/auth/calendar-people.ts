@@ -1,17 +1,18 @@
 /**
  * Whether the owner of a calendar rule may still see the calendars, asked at the moment something
  * is sent (planning#1504): a rule outlives an account that was disabled or lost the Calendar app,
- * and must then send nothing. The rule itself is never touched.
+ * and must then send nothing. The rule itself is never touched. Asked by the calendars and, for the
+ * digests that are still there, by the notification centre.
  */
+import { CALENDARS_VIEW_FEATURE } from '../capabilities/calendars-read.cap.js'
+import type { UserScope } from '../schemas/auth-records.js'
+import { grantItemsOf } from '../schemas/device-selector.js'
 import {
   appRootId,
-  CALENDARS_VIEW_FEATURE,
-  grantItemsOf,
-  resolveEffectiveFeatures,
   type FeatureCatalog,
+  resolveEffectiveFeatures,
   type RoleOverrides,
-  type UserScope,
-} from '@dominevo/types'
+} from './features.js'
 
 /** `unknown`: it could not be read. Never "no": what waits for it stays owed. */
 export type CalendarAccess = 'allowed' | 'disabled' | 'not-allowed' | 'unknown'

@@ -49,18 +49,21 @@ function fieldKeys(node: unknown, into: Set<string>): Set<string> {
   return into
 }
 
-/** What a kind declares about its settings, as far as its device fields are concerned. */
-export interface DeviceFieldsOfKind {
-  readonly deviceFields?: readonly string[] | undefined
+/** Where the settings of a kind are declared. */
+export interface SettingsOfKind {
   readonly form: unknown
   readonly defaults: Readonly<Record<string, unknown>>
 }
 
 /**
- * The `deviceFields` that are neither a field of the form nor a key of the defaults: a misspelt
- * name would leave its devices unchecked, so a kind that has one is not a readable kind.
+ * The `declared` names (`deviceFields`, `targetFields`) that are neither a field of the form nor a
+ * key of the defaults: a misspelt name would leave its devices unchecked or its targets shown, so a
+ * kind that has one is not a readable kind.
  */
-export function unknownDeviceFields(kind: DeviceFieldsOfKind): string[] {
+export function unknownConfigFields(
+  kind: SettingsOfKind,
+  declared: readonly string[] | undefined,
+): string[] {
   const known = fieldKeys(kind.form, new Set(Object.keys(kind.defaults)))
-  return (kind.deviceFields ?? []).filter((field) => !known.has(field))
+  return (declared ?? []).filter((field) => !known.has(field))
 }

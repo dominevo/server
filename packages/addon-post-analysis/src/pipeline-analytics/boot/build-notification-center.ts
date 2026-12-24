@@ -14,6 +14,7 @@ import {
   errMsg,
   instanceSourceOverApi,
   kebabToCamel,
+  readCalendarPeople,
   readDeviceStateFrom,
   sensorLevelCapOf,
   viewerLinkBaseOf,
@@ -988,6 +989,24 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
                 },
                 adopt: (rule) => api.calendarDigestAdoption.adopt.mutate(rule),
               },
+              people: () =>
+                readCalendarPeople(
+                  {
+                    accounts: () => api.userManagement.listUsers.query(),
+                    features: async () => {
+                      const [catalog, overrides] = await Promise.all([
+                        api.permissions.getCatalog.query(),
+                        api.permissions.getRoleOverrides.query(),
+                      ])
+                      return { catalog: catalog.entries, roleOverrides: overrides.viewer }
+                    },
+                  },
+                  (error) => {
+                    this.ctx.logger.warn('who may see the calendars cannot be read', {
+                      meta: { error: error instanceof Error ? error.message : String(error) },
+                    })
+                  },
+                ),
               listCalendars: async () => {
                 const list = await api.calendars.listCalendars.query()
                 return list.map((c) => ({

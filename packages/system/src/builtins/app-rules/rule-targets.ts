@@ -3,7 +3,8 @@
  * addon's rules: the choices a form is offered and what a save accepts are the same set.
  *
  * The check does not trust the addon to say where its targets are: it reads the form's target
- * fields AND looks for the id of any known target anywhere in the config.
+ * fields AND looks for the id of any known target anywhere in the config. What a reader of a house
+ * rule must not be told is found the same way.
  */
 import type {
   AppRuleTargetOption,
@@ -91,6 +92,54 @@ function targetFieldKeys(node: unknown, into: Set<string>): Set<string> {
   return into
 }
 
+/** The config keys that hold targets: the declared ones and every target field of the form. */
+function targetKeysOf(kind: Pick<RuleKind, 'form' | 'targetFields'>): ReadonlySet<string> {
+  return targetFieldKeys(kind.form.sections, new Set(kind.targetFields ?? []))
+}
+
+/**
+ * `config` without its targets, for a person who is not told them: the target fields at any depth,
+ * and whatever else names one of `targetIds`.
+ */
+export function withoutTargets(
+  kind: Pick<RuleKind, 'form' | 'targetFields'>,
+  config: Readonly<Record<string, unknown>>,
+  targetIds: readonly string[],
+): Record<string, unknown> {
+  const keys = targetKeysOf(kind)
+  const ids = new Set(targetIds)
+  const names = (value: unknown): boolean =>
+    typeof value === 'string' ? ids.has(value) : Array.isArray(value) && value.some(names)
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip)
+    return isRecord(value) ? stripRecord(value) : value
+  }
+  const stripRecord = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(record)
+        .filter(([key, value]) => !keys.has(key) && !ids.has(key) && !names(value))
+        .map(([key, value]) => [key, strip(value)]),
+    )
+  return stripRecord(config)
+}
+
+/** Whether a target field holds `not-shown`: what the door told a reader is no choice of targets. */
+export function sendsNotShown(
+  kind: Pick<RuleKind, 'form' | 'targetFields'>,
+  config: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = targetKeysOf(kind)
+  const holds = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(holds)
+    if (!isRecord(node)) return false
+    return Object.entries(node).some(
+      ([key, value]) =>
+        (keys.has(key) && isRecord(value) && value['kind'] === 'not-shown') || holds(value),
+    )
+  }
+  return holds(config)
+}
+
 function collectStrings(value: unknown, into: Set<string>): void {
   if (typeof value === 'string') {
     if (value !== '') into.add(value)
@@ -125,12 +174,12 @@ function collectDeclared(value: unknown, keys: ReadonlySet<string>, into: Set<st
 
 /** Every target id a config names: in a target field, or a known target's id anywhere else. */
 export function targetsNamedBy(
-  kind: Pick<RuleKind, 'form'>,
+  kind: Pick<RuleKind, 'form' | 'targetFields'>,
   config: Readonly<Record<string, unknown>>,
   read: NotificationTargetsRead | null,
 ): string[] {
   const named = new Set<string>()
-  collectDeclared(config, targetFieldKeys(kind.form.sections, new Set()), named)
+  collectDeclared(config, targetKeysOf(kind), named)
   const strings = new Set<string>()
   collectStrings(config, strings)
   for (const target of read?.targets ?? []) if (strings.has(target.id)) named.add(target.id)
