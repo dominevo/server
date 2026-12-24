@@ -374,11 +374,14 @@ export function messagesFor(request: LlmCallRequest): ModelMessage[] {
  * before anything is classified (§2.3, "chi classifica gli errori deve
  * scartare l'involucro" [whoever classifies errors must discard the envelope]).
  */
-export function mapLibraryError(error: unknown): { code: LlmErrorCode; message: string } {
+export function mapLibraryError(
+  error: unknown,
+  secrets: readonly string[],
+): { code: LlmErrorCode; message: string } {
   if (RetryError.isInstance(error)) {
     const last = error.errors.at(-1)
     if (last !== undefined) {
-      const mapped = mapLibraryError(last)
+      const mapped = mapLibraryError(last, secrets)
       return {
         code: mapped.code,
         message: `${mapped.message} (after ${error.errors.length} attempts)`,
@@ -391,7 +394,8 @@ export function mapLibraryError(error: unknown): { code: LlmErrorCode; message: 
 
   if (APICallError.isInstance(error)) {
     const status = error.statusCode
-    const message = (error.responseBody ?? error.message).slice(0, 500)
+    // Scrubbed BEFORE the cut: a value that straddles it would leave a prefix no later scrub finds.
+    const message = scrub(error.responseBody ?? error.message, secrets).slice(0, 500)
     if (status === 401 || status === 403) return { code: 'auth', message }
     if (status === 429) return { code: 'rate-limited', message }
     if (status === 400 || status === 404 || status === 422) return { code: 'bad-request', message }
@@ -532,7 +536,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
             )}s — a cold model can take minutes to load; warm it or raise the profile's total timeout`,
           }
         }
-        const mapped = mapLibraryError(error)
+        const mapped = mapLibraryError(error, secrets)
         return { ok: false, code: mapped.code, message: scrub(mapped.message, secrets) }
       }
     },
@@ -627,7 +631,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           // A refusal the provider stated: 401, 404, a 500. Carried with its
           // own code, because "your key is wrong" and "your box is off" are
           // not the same sentence and this surface exists to tell them apart.
-          const mapped = mapLibraryError(streamFailure)
+          const mapped = mapLibraryError(streamFailure, secrets)
           return {
             kind: 'provider-error',
             code: mapped.code,
@@ -646,7 +650,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
         if (isAbortLike(error) && !request.signal.aborted) {
           return { kind: 'first-token-timeout', timeoutMs: opts.firstTokenTimeoutMs }
         }
-        const mapped = mapLibraryError(error)
+        const mapped = mapLibraryError(error, secrets)
         return {
           kind: 'provider-error',
           code: mapped.code,

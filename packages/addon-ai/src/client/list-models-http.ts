@@ -75,9 +75,9 @@ function statusMessage(
   const reason = vendorReason(body)
   const base = `${lead} (HTTP ${String(status)})`
   if (reason === null) return base
-  const clipped =
-    reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS)}…` : reason
-  return `${base}: ${scrub(clipped, secrets)}`
+  // Scrubbed BEFORE the cut: a value that straddles it would leave a prefix no later scrub finds.
+  const safe = scrub(reason, secrets)
+  return `${base}: ${safe.length > MAX_REASON_CHARS ? `${safe.slice(0, MAX_REASON_CHARS)}…` : safe}`
 }
 
 async function bodyText(res: Response): Promise<string> {

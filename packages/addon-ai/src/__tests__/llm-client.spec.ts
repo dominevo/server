@@ -331,12 +331,12 @@ describe('mapLibraryError', () => {
       }
     }
     const inner = new Error('boom')
-    const mapped = mapLibraryError(new FakeRetryError([inner, inner]))
+    const mapped = mapLibraryError(new FakeRetryError([inner, inner]), [])
     expect(mapped.code).toBeDefined()
   })
 
   it('an unknown failure is adapter-error with its message, never a throw', () => {
-    expect(mapLibraryError(new Error('weird'))).toEqual({
+    expect(mapLibraryError(new Error('weird'), [])).toEqual({
       code: 'adapter-error',
       message: 'weird',
     })

@@ -8,7 +8,8 @@
  */
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
-import { createLlmClient, type LlmCallRequest } from '../client/llm-client.js'
+import { APICallError } from 'ai'
+import { createLlmClient, type LlmCallRequest, mapLibraryError } from '../client/llm-client.js'
 import { makeProfile } from './support/profile.js'
 
 const HEADER_VALUE = 'GATEWAYHEADERVALUE-7f3a'
@@ -69,6 +70,18 @@ function expectScrubbed(message: string): void {
 }
 
 describe('a failed call never quotes a secret of its connection', () => {
+  it('a value that straddles the length cut leaves no prefix behind', () => {
+    const responseBody = `${'x'.repeat(490)}${HEADER_VALUE}`
+    const failure = new APICallError({
+      message: 'refused',
+      url: 'http://127.0.0.1/v1',
+      requestBodyValues: {},
+      statusCode: 401,
+      responseBody,
+    })
+    expect(mapLibraryError(failure, [HEADER_VALUE]).message).toBe(`${'x'.repeat(490)}***`)
+  })
+
   it('generate: the refusal an endpoint echoes comes back without the values', async () => {
     const result = await client().generate(request(), 5_000)
     expect(result.ok).toBe(false)

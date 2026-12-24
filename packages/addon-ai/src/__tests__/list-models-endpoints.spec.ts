@@ -80,6 +80,15 @@ describe('Anthropic endpoint tolerance', () => {
     expect(result.message).toContain('invalid_request_error')
     expect(JSON.stringify(result)).not.toContain(KEY)
   })
+
+  it('a key that straddles the length cut leaves no prefix behind', async () => {
+    const { fetchImpl } = routedFetch(() =>
+      json({ error: { type: 'x', message: `${'y'.repeat(290)}${KEY}` } }, 400),
+    )
+    const result = await listHttpModels('anthropic', { apiKey: KEY }, { ...OPTS, fetchImpl })
+    expect(result.ok).toBe(false)
+    expect(JSON.stringify(result)).not.toContain(KEY.slice(0, 5))
+  })
 })
 
 describe('Local OpenAI-compatible listing', () => {
