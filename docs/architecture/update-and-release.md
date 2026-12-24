@@ -18,6 +18,7 @@ applies-to:
   - server/backend/src/core/agent/agent-delivery-ledger.ts
 covers:
   - server/backend/src/core/updates/**
+  - packages/system/src/kernel/deps/npm-cache.ts
   - server/backend/src/api/static/expo-updates-response.ts
   - .github/workflows/viewer-pin.yml
 last-verified: 2026-12-07
@@ -626,6 +627,53 @@ had no hub to receive a fix from.
 - **Off switch.** `DOMINEVO_AGENT_SELF_UPDATE=off` (or `0`, `false`, `no`) on the agent. Default on;
   the hub's auto-update settings only pace the hub's notifications and do not reach agents.
 - Containers are in scope: closures are applied in a container by the data-root swap.
+
+### The node's own npm cache, and its bound (planning#1538)
+
+Every npm child a node starts is pointed at `<data root>/.npm-cache`
+(`withNodeNpmCache`, applied by `buildNpmChildEnv`; the data root is
+`DOMINEVO_DATA`, else `DOMINEVO_DATA_DIR`, else `dominevo-data`). Before this
+nothing set the cache, so npm used its default in the runtime user's home: in a
+container that is the writable layer, where it kept every update and install
+and reached 13 GB per node; on a desktop or a developer machine it is the
+person's own cache, which Dominevo never reads or deletes.
+
+| Who starts npm | Through |
+| --- | --- |
+| Addon install, update, runtime and native dependencies (main process, and a forked runner for its own native dependencies) | `runNpm` |
+| Server closure install, on hub and agent | `buildSystemExecNpm` |
+| `npm pack` / `npm view` of the package service, the flat core-package install, the `npx` rebuild fallback | `execNodeNpm`, `execSystemNpm` |
+
+All of them run inside `trackNpmChild`, which counts the children in flight: in
+memory for its own process and as one marker file per child under
+`.npm-cache/.in-flight/` for the other processes of the node.
+
+After an `install`, `ci` or `pack` that succeeded, once no npm child of the
+process is in flight, the download store `.npm-cache/_cacache` is measured
+(async walk, no shell). Over `NPM_CACHE_LIMIT_BYTES` (1 GB) it is renamed aside
+and the renamed copy deleted, so an install starting at that moment finds an
+empty cache, never a half-deleted one. `_npx`, `_logs` and everything else stay.
+
+- It runs detached: the install has its result first, and a cleanup that fails
+  is one warning (`npm cache cleanup failed`), never a failed install.
+- One info line per cleanup: `npm cache emptied`, with `beforeBytes`,
+  `afterBytes`, `limitBytes` and `reason`.
+- A size that cannot be read is `null` and nothing is deleted
+  (`npm cache not emptied: its size could not be read`).
+- A marker of a live process other than its own stops it
+  (`npm cache not emptied: another npm command of this node is running`); the
+  next install asks again. A marker of a dead process, or older than six hours,
+  is removed.
+- A cache that does not resolve, links followed, to `.npm-cache` under the data
+  root is refused. So is a `_cacache` that is a link.
+- A renamed copy left by an interrupted cleanup (`_cacache.evict-*`) is removed
+  by the next one.
+- A backup archives listed locations only; `.npm-cache` is in none of them.
+
+**The first install after this update downloads everything once**: the new
+directory starts empty, and so does the cache after each cleanup. The old cache
+in the runtime user's home is not touched by any code; in a container it goes
+when the container is recreated, or by hand.
 
 ## A registry install is pinned to the tested third-party versions (#681)
 
