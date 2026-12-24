@@ -55,8 +55,8 @@ export interface StateKeyInput {
  * The key the kit's bar is mounted under. Before the app asks for anything it is the same at every evaluation, so the
  * kit restores the section the person last chose with the bar there. A request (Back, a link, the window turning wide)
  * gets a key no evaluation used before, so the kit remembers nothing under it and shows the section asked for; what the
- * app asked for is not written to the first key. So the app reopens on the last section picked in the bar, not always
- * on the one that was showing: Agenda, Back to the Calendar, leave, and it reopens on the Agenda.
+ * app asked for is not written to the first key. So the app reopens on the last section picked in the bar BEFORE its
+ * first request: a pick made after a Back is not remembered (Agenda, Back, Notifications, leave: it reopens on Agenda).
  */
 export function sectionsStateKey({ scope, evaluation, request }: StateKeyInput): string {
   const resume = `calendar:${scope}`
