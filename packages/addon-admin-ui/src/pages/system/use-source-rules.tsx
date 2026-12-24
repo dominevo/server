@@ -20,6 +20,7 @@ import {
   NC_DELETE_CALENDAR_EVENTS_RULE_ACTION,
   NC_LIST_CALENDAR_EVENTS_RULES_ACTION,
   parseDigestsLeftHere,
+  partialLabels,
   refusalOf,
   type SourceRuleView,
   viewOfAppRule,
@@ -94,6 +95,7 @@ export function useSourceRules(targetNameById: ReadonlyMap<string, string>): Sou
           addonId: vars.view.addonId,
           id: vars.view.id,
           enabled: vars.enabled,
+          locale,
         }),
       ),
     onSettled: refetch,
@@ -109,7 +111,11 @@ export function useSourceRules(targetNameById: ReadonlyMap<string, string>): Sou
         return
       }
       assertDone(
-        await system.trpcClient.appRules.delete.mutate({ addonId: view.addonId, id: view.id }),
+        await system.trpcClient.appRules.delete.mutate({
+          addonId: view.addonId,
+          id: view.id,
+          locale,
+        }),
       )
     },
     // The row keeps the reason only as its title, which a phone cannot show.
@@ -130,6 +136,7 @@ export function useSourceRules(targetNameById: ReadonlyMap<string, string>): Sou
   const unavailable = (answer?.list.sources ?? [])
     .filter((source) => source.status === 'unavailable')
     .map((source) => source.addonId)
+  const partial = partialLabels(answer?.list.sources ?? [])
   const leftHereFailed = leftHereQuery.isError || leftHereQuery.data === null
 
   const open = (view: SourceRuleView): void => {
@@ -140,9 +147,10 @@ export function useSourceRules(targetNameById: ReadonlyMap<string, string>): Sou
   return {
     rules,
     loading: appRulesQuery.isLoading || leftHereQuery.isLoading,
-    failed: appRulesQuery.isError || leftHereFailed || unavailable.length > 0,
+    failed: appRulesQuery.isError || leftHereFailed || unavailable.length > 0 || partial.length > 0,
     columnDeps: {
       targetNameById,
+      nowMs: Date.now(),
       onToggle: (view, enabled) => toggle.mutate({ view, enabled }),
       onOpen: open,
       onDelete: (view) => remove.mutateAsync(view),
@@ -162,6 +170,13 @@ export function useSourceRules(targetNameById: ReadonlyMap<string, string>): Sou
           <ErrorBox
             title={t('system.sourceRules.unreadTitle')}
             message={t('system.sourceRules.unavailable', { addons: unavailable.join(', ') })}
+            onRetry={refetch}
+          />
+        )}
+        {partial.length > 0 && (
+          <ErrorBox
+            title={t('system.sourceRules.unreadTitle')}
+            message={partial.join(' · ')}
             onRetry={refetch}
           />
         )}

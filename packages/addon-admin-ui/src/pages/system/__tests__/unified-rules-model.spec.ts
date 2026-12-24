@@ -93,7 +93,7 @@ const sourceRules: readonly SourceRuleView[] = [
     name: 'Week ahead',
     enabled: true,
     kindLabel: 'Calendar digest',
-    targetIds: ['t1'],
+    targets: { kind: 'ids', ids: ['t1'] },
     deletable: true,
     rule: null,
   },

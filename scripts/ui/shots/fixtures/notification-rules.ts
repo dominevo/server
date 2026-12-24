@@ -107,7 +107,7 @@ const APP_RULE_BASE = {
   ownerUserId: 'anna',
   ownerName: 'Anna',
   rev: 1,
-  targetIds: [TARGET],
+  targets: { kind: 'ids', ids: [TARGET] },
   createdAt: NOW - 86_400_000,
   updatedAt: NOW - 3_600_000,
 }
@@ -119,13 +119,15 @@ const APP_RULES = [
     name: 'Week ahead',
     config: DIGEST_CONFIG,
     summary: '07:00 · next 7 days · 1 calendar',
+    lastSentAt: NOW - 5 * 3_600_000,
   },
   {
     ...APP_RULE_BASE,
     id: 'reminders:anna',
     kindId: 'reminders',
     name: 'Event reminders',
-    config: { destinationIds: [TARGET] },
+    config: { destinationIds: [] },
+    targets: { kind: 'own-devices' },
     summary: '2 calendars followed',
   },
 ]
@@ -502,7 +504,12 @@ export default defineFixtures({
         status: { isRunning: false, lastRunAt: null, lastError: null },
       },
     ],
-    'appRules.list': { rules: APP_RULES, sources: [{ addonId: 'calendars', status: 'ok' }] },
+    'appRules.list': {
+      rules: APP_RULES,
+      sources: [
+        { addonId: 'calendars', status: 'partial', skipped: 1, skippedIds: ['cal-garden'] },
+      ],
+    },
     'appRules.listSources': APP_RULE_SOURCES,
     'notificationRules.listSnoozes': { snoozes: [] },
     'auth.listLoginMethods': [],

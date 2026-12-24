@@ -1687,7 +1687,13 @@
       "unreadTitle": "Alcune regole delle app non sono leggibili",
       "leftHereUnreadTitle": "I vecchi riepiloghi del calendario non sono leggibili",
       "couldNotChange": "Impossibile cambiare la regola",
-      "deleteFailed": "Impossibile eliminare {{name}}"
+      "deleteFailed": "Impossibile eliminare {{name}}",
+      "columnLastSent": "Ultimo invio",
+      "ownDevices": "Propri dispositivi",
+      "noTargets": "Nessuna",
+      "partial_one": "{{addon}}: {{count}} voce non leggibile",
+      "partial_other": "{{addon}}: {{count}} voci non leggibili",
+      "notRecorded": "Non registrato"
     }
   },
   "common": {
