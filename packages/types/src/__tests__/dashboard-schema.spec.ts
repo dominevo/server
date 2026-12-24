@@ -277,7 +277,8 @@ describe('DashboardContentSchema', () => {
   })
 
   it('refuses an unknown key JSON cannot carry, naming its page', () => {
-    const value = content({ ...page('pageaaaa', []), later: 1n })
+    const later = { ...page('pageaaaa', []), later: 1n }
+    const value = content(later)
     expect(refusals(value)).toEqual([expect.stringContaining('"pageaaaa"')])
   })
 
