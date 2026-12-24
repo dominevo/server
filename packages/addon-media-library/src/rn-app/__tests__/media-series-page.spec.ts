@@ -4,7 +4,7 @@
  * them, the facts of the episode that plays, and the page of a computer.
  */
 import { createElement } from 'react'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import { airLabel, parseAbsent, seasonChoices, seriesRows } from '../media-absent.js'
@@ -159,6 +159,37 @@ describe('the rows of a season', () => {
     expect(airLabel('2026-01-09', noon, 'en')).toEqual({ today: false, date: 'Jan 9' })
     // another year says which
     expect(airLabel('2027-01-09', noon, 'en')).toEqual({ today: false, date: 'Jan 9, 2027' })
+  })
+})
+
+describe('the episode Resume would continue', () => {
+  const left = { ...watched, itemId: 'e1-4', positionMs: 1_200_000, watched: false, updatedAt: 9 }
+  const begun = {
+    'mediaLibrary.listEpisodes': [
+      episode(1, 1, { progress: watched }),
+      episode(1, 4, { progress: left }),
+    ],
+  }
+
+  it('"never begun" outranks the older list: Play, and nothing to start over', async () => {
+    const view = mount({ ...begun, 'mediaLibrary.getProgress': null })
+    expect(await view.findByText('Play S01E04')).toBeTruthy()
+    expect(view.queryByTestId('media-from-start')).toBeNull()
+  })
+
+  it('a position that could not be read keeps what the list said', async () => {
+    let asked = 0
+    const view = mount({
+      ...begun,
+      'mediaLibrary.getProgress': () => {
+        asked += 1
+        return Promise.reject(new Error('down'))
+      },
+    })
+    await waitFor(() => expect(asked).toBeGreaterThan(0))
+    await act(() => new Promise((done) => setTimeout(done, 20)))
+    expect(view.getByText('Resume S01E04 · 27m left')).toBeTruthy()
+    expect(view.getByTestId('media-from-start')).toBeTruthy()
   })
 })
 

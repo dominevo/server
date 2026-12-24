@@ -18,7 +18,7 @@ import { SPACING } from './media-tokens.js'
 import {
   episodeCode,
   isFinished,
-  resumePositionMs,
+  startPositionMs,
   SEEK_STEP_MS,
   seekTarget,
 } from './media-progress.js'
@@ -114,6 +114,12 @@ export function MediaPlayerScreen({
   const urls = useMediaUrls()
   const item = useItem(itemId)
   const saved = useProgress(itemId)
+  // "From the beginning", chosen here because the saved position could not be read: for this title only.
+  const [startOverId, setStartOverId] = useState<string | null>(null)
+  const askedStartMs = startOverId === itemId ? 0 : startAtMs
+  // Until the hub says where the title was left nothing plays: a picture at zero would write its
+  // own position over the saved one.
+  const positionKnown = askedStartMs !== null || saved.data !== undefined
   const parent = useItem(item.data?.seriesId ?? null)
   const next = useNextEpisode(item.data ?? null)
   // The person's preferences (the hub's, or this device's until it answers); the subtitle size is the device's.
@@ -198,10 +204,7 @@ export function MediaPlayerScreen({
   const castPositionMs =
     durationMs > 0
       ? positionMs
-      : (startAtMs ??
-        (saved.isSuccess
-          ? resumePositionMs(saved.data ?? null, item.data?.durationMs ?? null)
-          : null))
+      : startPositionMs(askedStartMs, saved.data, item.data?.durationMs ?? null)
   // A TV took the title: this device stops its own picture and the remote takes the player's place.
   const cast = useCastSheet({
     replace: true,
@@ -273,7 +276,7 @@ export function MediaPlayerScreen({
     itemId,
     playPath: detail?.playPath ?? null,
     urls,
-    waiting: saved.isPending,
+    waiting: !positionKnown,
     externalSub,
     delayMs,
   })
@@ -348,20 +351,19 @@ export function MediaPlayerScreen({
   const onLoad = useCallback(
     (data: OnLoadData): void => {
       const duration = Math.round(data.duration * 1000)
+      const start = startPositionMs(askedStartMs, saved.data, duration)
+      // No source is given before the start is known; without a duration nothing is reported either.
+      if (start === null) return
       setDurationMs(duration)
       latest.current = { ...latest.current, durationMs: duration }
       onAudioTracks(data)
       onTextTracks(data)
-      const load = resolveLoadSeek(
-        reloadAt.current,
-        loadedFor.current === itemId,
-        startAtMs ?? resumePositionMs(saved.data ?? null, duration),
-      )
+      const load = resolveLoadSeek(reloadAt.current, loadedFor.current === itemId, start)
       if (load.consumeReload) reloadAt.current = null
       if (load.markLoaded) loadedFor.current = itemId
       if (load.seekMs !== null) seekTo(load.seekMs)
     },
-    [itemId, saved.data, seekTo, startAtMs, onAudioTracks, onTextTracks, reloadAt],
+    [itemId, saved.data, seekTo, askedStartMs, onAudioTracks, onTextTracks, reloadAt],
   )
 
   // A progress event of a paused player (a seek) is a position, not a playback.
@@ -439,6 +441,7 @@ export function MediaPlayerScreen({
     failed,
     verdict,
     tryAnyway,
+    positionFailed: !positionKnown && saved.isError,
   })
 
   const onKey = (action: PlayerKeyAction): void => {
@@ -505,6 +508,8 @@ export function MediaPlayerScreen({
   const openCast = (): void => cast.open({ itemId, title: detail?.title ?? '' })
   if (refusal !== null) {
     const retry = (): void => {
+      if (!positionKnown) void saved.refetch()
+      if (refusal === 'position-unknown') return
       setFailed(false)
       void item.refetch()
       playback.remint()
@@ -526,6 +531,7 @@ export function MediaPlayerScreen({
           onCast={cast.offered && detail !== undefined && detail !== null ? openCast : null}
           onRetry={retry}
           onTryAnyway={() => setTryAnyway(true)}
+          onStartOver={() => setStartOverId(itemId)}
           onClose={close}
         />
         {cast.sheet}

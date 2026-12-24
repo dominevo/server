@@ -2,7 +2,8 @@
 /** The title at the top of a computer's home: which one it is, and what its buttons do. */
 import { createElement } from 'react'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PROGRESS_REREAD_INTERVAL_MS } from '../../progress-cadence.js'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
 import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { Platform, windowSize } from './host-stubs/react-native.js'
@@ -216,6 +217,70 @@ describe('the title at the top of the home', () => {
     await waitFor(() =>
       expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 2_467_000 }),
     )
+  })
+
+  const watching = {
+    'mediaLibrary.listContinue': [
+      { item: row('m1', { progress: left('m1') }), progress: left('m1'), upNext: false },
+    ],
+  }
+
+  it('"never begun" outranks the older row: Play, nothing to start over, and the TV at zero', async () => {
+    const view = mount({ ...casting, ...watching, 'mediaLibrary.getProgress': null })
+    const play = await view.findByTestId('media-hero-play')
+    await waitFor(() => expect(play.textContent).toBe('Play'))
+    expect(view.queryByTestId('media-hero-start')).toBeNull()
+    cleanup()
+    expect(await sent({ ...watching, 'mediaLibrary.getProgress': null }, true)).toMatchObject({
+      positionMs: 0,
+    })
+  })
+
+  it('a first read that fails keeps the row; choosing a TV asks again', async () => {
+    let down = true
+    const view = mount({
+      ...casting,
+      ...watching,
+      'mediaLibrary.getProgress': () =>
+        down ? Promise.reject(new Error('down')) : left('m1', { positionMs: 3_003_000 }),
+    })
+    await view.findByTestId('media-hero-cast')
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(view.getByTestId('media-hero-play').textContent).toBe('Resume at 41:07')
+    down = false
+    fireEvent.click(view.getByTestId('media-hero-cast'))
+    await waitFor(() => expect(view.getByTestId('media-hero-play').textContent).toContain('50:00'))
+    fireEvent.click(await view.findByTestId('media-cast-start'))
+    await waitFor(() =>
+      expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 3_000_000 }),
+    )
+  })
+
+  it('a re-read that fails keeps the last answer for a TV', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
+    try {
+      let asked = 0
+      const view = mount({
+        ...casting,
+        ...latest,
+        'mediaLibrary.getProgress': () => {
+          asked += 1
+          return asked === 1 ? left('r1') : Promise.reject(new Error('down'))
+        },
+      })
+      await view.findByTestId('media-hero-cast')
+      await waitFor(() => expect(asked).toBe(1))
+      await act(async () => vi.advanceTimersByTime(PROGRESS_REREAD_INTERVAL_MS + 100))
+      await waitFor(() => expect(asked).toBeGreaterThan(1))
+      await act(() => new Promise((done) => setTimeout(done, 20)))
+      fireEvent.click(view.getByTestId('media-hero-cast'))
+      fireEvent.click(await view.findByTestId('media-cast-start'))
+      await waitFor(() =>
+        expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 2_467_000 }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a title nobody began is cast from the start once the hub said so', async () => {

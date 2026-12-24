@@ -823,6 +823,23 @@ describe('the remote', () => {
     expect(starts()).toEqual([])
   })
 
+  it('a next episode whose position could not be read is not sent; asked again, it resumes', async () => {
+    const refuse = () => Promise.reject(new Error('down'))
+    const view = onEpisode({ 'mediaLibrary.getProgress': refuse })
+    const next = await view.findByTestId('media-cast-next')
+    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(next)
+    await waitFor(() =>
+      expect(fakeHost.notices.map((n) => n.title)).toEqual([text('media.cast.nextUnknown')]),
+    )
+    expect(starts()).toEqual([])
+    fakeHost.hub['mediaLibrary.getProgress'] = savedIn('e2', 1_803_000)
+    await waitFor(() => expect(next.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(next)
+    await waitFor(() => expect(starts().length).toBe(1))
+    expect(starts()[0]?.input).toMatchObject({ itemId: 'e2', positionMs: 1_800_000 })
+  })
+
   it('the next episode starts on the same TV from its beginning and takes the remote', async () => {
     const view = onEpisode({ 'mediaLibrary.getProgress': null })
     const next = await view.findByTestId('media-cast-next')

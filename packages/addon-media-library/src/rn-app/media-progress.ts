@@ -68,6 +68,20 @@ export function resumePositionMs(
   return Math.max(0, progress.positionMs - RESUME_REWIND_MS)
 }
 
+/**
+ * Where the player starts: the asked position when there is one (`0` = the person chose to start
+ * over), else the saved one. `null` while the hub has not said where the title was left
+ * (`saved === undefined`): that is not the start, and nothing may be played or written from it.
+ */
+export function startPositionMs(
+  askedMs: number | null,
+  saved: MediaProgress | null | undefined,
+  durationMs: number | null,
+): number | null {
+  if (askedMs !== null) return askedMs
+  return saved === undefined ? null : resumePositionMs(saved, durationMs)
+}
+
 /** Watched fraction in 0..1 for a progress bar; 0 with no progress, 1 when watched. */
 export function progressFraction(
   progress: MediaProgress | null,

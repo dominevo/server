@@ -175,14 +175,20 @@ export function MediaCastRemoteScreen({
       nav.back()
     })
   const playNext = (): void => {
-    // Not answered yet is not the start: a half-watched episode is not restarted, nor its position
-    // lost. The player waits the same way, and like it starts at zero once the hub has no position.
+    // Not known is not the start: a half-watched episode is not restarted, nor its position lost.
+    // The player waits the same way, and like it starts at zero once the hub has no position.
     if (nextEpisode === null || nextSaved.isPending) return
     once(async () => {
+      // the read failed: ask again, and start nothing while the hub cannot say
+      const saved = nextSaved.data === undefined ? (await nextSaved.refetch()).data : nextSaved.data
+      if (saved === undefined) {
+        notice({ title: t('media.cast.nextUnknown') })
+        return
+      }
       const answer = await actions.start({
         itemId: nextEpisode.id,
         deviceId: session.deviceId,
-        positionMs: resumePositionMs(nextSaved.data ?? null, nextEpisode.durationMs),
+        positionMs: resumePositionMs(saved, nextEpisode.durationMs),
         takeOver: true,
       })
       if (answer.ok) nav.replace(castPath(answer.session.sessionId))

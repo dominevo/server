@@ -57,12 +57,12 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
 
   const episode = play?.kind === 'episode' ? play : null
   const durationMs = play?.durationMs ?? null
-  // The row's own copy until the title's position answers.
-  const progress = (hero.begun ? live.data : null) ?? play?.progress ?? null
+  // The row's own copy until the title's position answers; `null` is an answer (nothing to resume).
+  const progress = hero.begun && live.data !== undefined ? live.data : (play?.progress ?? null)
   const entry = movieEntry(hero.begun ? progress : null, durationMs)
-  // Where the TV starts: the saved position once it answered - not zero while it has not.
+  // Where the TV starts: the last answer about the saved position - not zero while there is none.
   const cast = useCastSheet({
-    positionMs: live.isSuccess ? movieEntry(live.data ?? null, durationMs).positionMs : null,
+    positionMs: live.data === undefined ? null : movieEntry(live.data, durationMs).positionMs,
   })
   const elsewhere = pausedElsewhere({
     progress,
@@ -169,12 +169,13 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
               icon="cast"
               label={t('media.cast.playOn')}
               testID="media-hero-cast"
-              onPress={() =>
+              onPress={() => {
+                if (live.failed) live.retry()
                 cast.open({
                   itemId: play.id,
                   title: code === null ? title : `${title} · ${code}`,
                 })
-              }
+              }}
             />
           ) : null}
         </View>

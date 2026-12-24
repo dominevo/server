@@ -224,6 +224,70 @@ describe('the picture and the saved position', () => {
   })
 })
 
+describe('a saved position the hub could not read', () => {
+  const LEFT = { ...SAVED, positionMs: 4_203_000 }
+  const refuse = () => Promise.reject(new Error('down'))
+  const mount = (progress: unknown) =>
+    mountScreen(createElement(MediaPlayerScreen, { itemId: 'm1' }), {
+      'mediaLibrary.getItem': MOVIE,
+      'mediaLibrary.getProgress': progress,
+    })
+  const written = () => fakeHost.mutations.filter((m) => m.method === 'setProgress')
+
+  it('opens no picture and writes nothing, also when the person leaves', async () => {
+    const view = mount(refuse)
+    expect((await view.findByTestId('media-cannot-play')).textContent).toContain(
+      'Could not read where you left off',
+    )
+    // a picture opened at the top would report its own seconds over the saved ones
+    load(6000)
+    at(12)
+    act(() => fakeHost.video?.onEnd?.())
+    view.unmount()
+    await settle()
+    expect(fakeHost.videoSources).toEqual([])
+    expect(fakeHost.mutations).toEqual([])
+  })
+
+  it('Retry reads it again and starts where the film was left', async () => {
+    const view = mount(refuse)
+    const retry = await view.findByTestId('media-cannot-retry')
+    fakeHost.hub['mediaLibrary.getProgress'] = LEFT
+    fireEvent.click(retry)
+    await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
+    load(6000)
+    expect(fakeHost.seeks).toEqual([4200])
+    at(4230)
+    await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 4_230_000 }))
+  })
+
+  it('a Retry that fails too says so again', async () => {
+    const view = mount(refuse)
+    fireEvent.click(await view.findByTestId('media-cannot-retry'))
+    await settle()
+    expect(await view.findByTestId('media-cannot-retry')).toBeTruthy()
+    expect(fakeHost.videoSources).toEqual([])
+  })
+
+  it('plays from the start only when the person asks to start over', async () => {
+    const view = mount(refuse)
+    fireEvent.click(await view.findByTestId('media-cannot-start-over'))
+    await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
+    load(6000)
+    expect(fakeHost.seeks.filter((s) => s > 0)).toEqual([])
+    at(30)
+    await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 30_000 }))
+  })
+
+  it('"never begun" is an answer: the film starts, with nothing to ask', async () => {
+    const view = mount(null)
+    await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+    load(6000)
+    expect(fakeHost.seeks.filter((s) => s > 0)).toEqual([])
+  })
+})
+
 describe('the sleep timer', () => {
   const mount = async (fake = false) => {
     if (fake) fakeClock()

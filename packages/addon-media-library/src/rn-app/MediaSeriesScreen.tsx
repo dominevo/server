@@ -42,6 +42,7 @@ import {
   episodeCode,
   formatDuration,
   remainingMs,
+  movieEntry,
   resumePositionMs,
   selectPlayEntry,
 } from './media-progress.js'
@@ -258,8 +259,6 @@ export function MediaSeriesScreen({
   }
   const seasonActions =
     seasonRow === undefined ? [] : watchActions(seasonRow.watchedCount, seasonRow.episodeCount)
-  // "From the beginning" restarts the episode Resume would continue.
-  const fromStart = entry !== null && entry.resume
   const play = (target: MediaItemSummary): void => {
     haptics.tap()
     nav.open(playPath(target.id))
@@ -282,11 +281,16 @@ export function MediaSeriesScreen({
   // The episode to resume was left on another device of this person: the page says where.
   const thisDeviceId = usePlaybackDeviceId()
   // The episode's position is re-read while the page is looked at: the list's own copy is as old
-  // as the page. Until that answers the list's is shown, and it claims no playback.
+  // as the page. Until that answers the list's is shown, and it claims no playback; `null` is an
+  // answer (never begun), and then there is nothing to resume.
   const live = useTitleProgress(entry !== null && entry.resume ? entry.item.id : null)
-  const resumeProgress = live.data ?? entry?.item.progress ?? null
+  const resumeProgress = live.data !== undefined ? live.data : (entry?.item.progress ?? null)
+  const resumes =
+    entry !== null &&
+    entry.resume &&
+    (live.data === undefined || movieEntry(live.data, entry.item.durationMs).resume)
   const elsewhere =
-    entry !== null && entry.resume
+    entry !== null && resumes
       ? pausedElsewhere({
           progress: resumeProgress,
           resumeMs: resumePositionMs(resumeProgress, entry.item.durationMs),
@@ -304,7 +308,7 @@ export function MediaSeriesScreen({
     cast.open({
       itemId: entry.item.id,
       title: `${detail?.title ?? ''} · ${episodeCode(entry.item)}`,
-      positionMs: entry.resume ? (entry.item.progress?.positionMs ?? 0) : 0,
+      positionMs: resumes ? (resumeProgress?.positionMs ?? 0) : 0,
     })
   })
   const castable = cast.offered && entry !== null
@@ -401,19 +405,18 @@ export function MediaSeriesScreen({
       playLabel={
         entry === null
           ? null
-          : entry.resume
+          : resumes
             ? t('media.series.resume', {
                 code: episodeCode(entry.item),
                 time: formatDuration(
-                  entry.item.progress === null
-                    ? 0
-                    : remainingMs(entry.item.progress, entry.item.durationMs),
+                  resumeProgress === null ? 0 : remainingMs(resumeProgress, entry.item.durationMs),
                 ),
               })
             : t('media.series.play', { code: episodeCode(entry.item) })
       }
       onPlay={() => entry !== null && play(entry.item)}
-      onFromStart={entry !== null && fromStart ? () => nav.open(playPath(entry.item.id, 0)) : null}
+      // restarts the episode Resume would continue
+      onFromStart={entry !== null && resumes ? () => nav.open(playPath(entry.item.id, 0)) : null}
       onCast={castable ? () => onCast() : null}
       onMenu={hasDetail ? () => onMenu() : null}
       watchlisted={detail !== undefined && detail !== null ? detail.watchlisted === true : null}

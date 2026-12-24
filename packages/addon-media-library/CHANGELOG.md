@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A series whose available episodes are all watched counts as watched, even while other episodes are missing
 - Playing on a TV from the home starts where you left off, and a film nobody started can be sent to a TV
 - A library scan keeps a title's poster and plot when the metadata service does not answer
+- Media app: when where you left a title cannot be read, the player, the film page and Next episode on a TV ask again instead of starting over and losing your place
 
 ## [0.1.48] - 2026-12-24
 

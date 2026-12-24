@@ -197,6 +197,9 @@ export const IT: MediaCatalog = {
     'media.player.stillWatchingContinue': 'Continua a guardare',
     'media.player.stillWatchingStop': 'Ferma',
     'media.movie.fromStart': "Dall'inizio",
+    'media.progress.unknown': 'Impossibile leggere dove eri rimasto',
+    'media.progress.startOverBody':
+      "Se riparti dall'inizio, la posizione salvata viene sostituita.",
     'media.player.skipCredits': 'Salta i titoli di coda',
     'media.player.sleep': 'Timer di spegnimento',
     'media.player.sleepOff': 'Spento',
@@ -314,6 +317,8 @@ export const IT: MediaCatalog = {
     'media.cast.continueHintEnded':
       '«Continua qui» lo apre su questo dispositivo dallo stesso secondo.',
     'media.cast.stop': 'Ferma',
+    'media.cast.nextUnknown':
+      'Impossibile leggere dove eri rimasto nel prossimo episodio. La TV non è cambiata. Riprova.',
     'media.cast.controlFailed': 'La TV non ha risposto. Riprova.',
     'media.cast.gone': 'Questa riproduzione è finita.',
     'media.cast.loadFailed': 'Non sono riuscito a leggere cosa sta riproducendo la TV.',

@@ -192,6 +192,13 @@ capability and holds no state of its own:
   picture reported a duration; before that, the position the player was asked to open at or
   the saved progress. While the saved progress has not answered the sheet says so and keeps
   the start button off, because `positionMs` is required and a `0` would overwrite the progress.
+- **"Never begun" and "not known" are two answers.** `getProgress` answers `null` when the person
+  never began the title; a failed or unanswered read is `undefined` in the app and is never drawn
+  or played as the start. The player opens no picture, and so writes no position, until it knows
+  (`startPositionMs`); after a failure it offers Retry or "Start over", the one way to begin at
+  zero without an answer. The film page shows Retry in the place of Play, "Next episode" on the
+  remote asks again and sends nothing if that fails too. A re-read that fails keeps the last
+  answer.
 - **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none
@@ -292,9 +299,9 @@ The app never holds the library: it sends the section, the filters, the sort and
   that was overtaken by a write serves the caller who started it and is not kept over a newer
   one. A build that fails is an error for the caller and is not kept: a library that could not
   be read never looks empty.
-- **What a person may see** is one function, `LibraryBrowser.viewFor(userId, language)`. Both
-  methods, the facet counts and the person pages go through it, so a later rule (an age limit)
-  has one place to land. The user is the caller's; the provider picks named fields from the
+- **What a person may see** is one rule, `LibraryBrowser.mayShow(userId)`. Both methods, the
+  facet counts and the person pages take it with the index (`viewFor`), My list without it
+  (`seenAmong`), so a later rule (an age limit) has one place to land. The user is the caller's; the provider picks named fields from the
   input and never spreads it.
 - **Watched state** (not watched, in progress, watched) is computed from that person's progress
   rows only and cached per person (`WatchStates`); a progress write or a new index drops it.
@@ -345,9 +352,14 @@ costs one rebuild on the next question.
   answer arrives and has titles; the home says it is empty only when every shelf has answered.
   The comedy genre is the one the hub's own facets name (`comedyGenre`).
 - **"See all"** opens the browse list with the shelf's filters (`listPreset`), without touching
-  the choice kept for the section. My list has a page of its own, read 60 at a time through
-  `LibraryBrowser.viewFor` like every other list. Its green mark reads `watchState`, sent on the
-  rows of `browse` and `listWatchlist`; a row without it is not marked.
+  the choice kept for the section. Two inputs of `browse` make that list hold what the shelf
+  holds: `shelf` (`continue`, `recent`) is the whole of a shelf whatever its kinds, and `playable`
+  keeps the titles with something to play. An older hub ignores both and lists the closest
+  section.
+- **My list** has a page of its own, read 60 at a time. It is read from the list's own rows
+  through `LibraryBrowser.seenAmong`: it builds no index and does not fail with it, and what the
+  person may see is the same rule as in every other list (`mayShow`). Its green mark reads
+  `watchState`, sent on the rows of `browse` and `listWatchlist`; a row without it is not marked.
 - **On a computer** (`media-frame.tsx`) the sections stand in a column and the home opens with
   what is being watched, else what was added last. It is chosen only after Continue watching has
   answered, so it never swaps under the pointer.

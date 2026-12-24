@@ -76,7 +76,6 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const details = useItemDetails(movieId)
   const setWatchlisted = useSetWatchlisted()
   const [infoOpen, setInfoOpen] = useState(false)
-  const cast = useCastSheet()
   // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
   const { computer } = useMediaDevice()
   // Under the player or the remote this page does not keep asking the hub what plays.
@@ -85,9 +84,13 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const thisDeviceId = usePlaybackDeviceId()
 
   const detail = item.data
+  // `null` is an answer (never begun); `undefined` is not known, and is never drawn as "Play".
+  const positionKnown = saved.data !== undefined
   const progress = saved.data ?? null
   const durationMs = detail?.durationMs ?? null
   const entry = movieEntry(progress, durationMs)
+  // Where the TV starts: the last answer about the saved position - not zero while there is none.
+  const cast = useCastSheet({ positionMs: positionKnown ? entry.positionMs : null })
   // Left on another device of this person: the page says where; while it runs on a TV that banner speaks.
   const elsewhere = pausedElsewhere({
     progress,
@@ -96,7 +99,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     onTv: onTv !== null,
     fresh: saved.fresh,
   })
-  const watched = progress?.watched === true
+  // the item carries the mark too: it speaks while the position itself is not known
+  const watched = (positionKnown ? progress : (detail?.progress ?? null))?.watched === true
   const fraction = progressFraction(progress, durationMs)
   const play = (): void => {
     haptics.tap()
@@ -115,14 +119,10 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openMenu)
-  const onCast = useLatest((): void =>
-    cast.open({
-      itemId: movieId,
-      title: detail?.title ?? '',
-      // Where the TV starts: the saved position once it answered - not zero while it has not.
-      positionMs: saved.isSuccess ? (entry.resume ? entry.positionMs : 0) : null,
-    }),
-  )
+  const onCast = useLatest((): void => {
+    if (saved.failed) saved.retry()
+    cast.open({ itemId: movieId, title: detail?.title ?? '' })
+  })
   const castable = cast.offered && detail !== undefined && detail !== null && detail.playable
   const castLabel = t('media.cast.playOn')
   const hasDetail = detail !== undefined && detail !== null
@@ -159,8 +159,11 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
   const watchlistable = detail !== undefined && detail !== null && canWatchlist(detail.kind)
   // "From the beginning" sits beside Resume, on a row it shares with My list.
-  const resumable =
-    detail !== undefined && detail !== null && detail.playable && !saved.isPending && entry.resume
+  const canPlay = detail !== undefined && detail !== null && detail.playable
+  const resumable = canPlay && entry.resume
+  // The hub could not say where the film was left: ask again in Play's place, or start over on purpose.
+  const positionFailed = canPlay && saved.failed
+  const startsOver = resumable || positionFailed
   const metaParts = [
     detail?.year?.toString() ?? null,
     durationMs !== null ? formatDuration(durationMs) : null,
@@ -168,7 +171,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   ].filter((p) => p !== null)
   const meta = metaParts.join(' · ')
   // Offered while the film is still to begin; the link is the source's, opened outside the app.
-  const trailerUrl = hasDetail && !resumable && !saved.isPending ? details.data?.trailerUrl : null
+  const trailerUrl = hasDetail && !resumable && positionKnown ? details.data?.trailerUrl : null
   const trailerButton =
     typeof trailerUrl === 'string' ? (
       <MediaOutlineButton
@@ -232,7 +235,15 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     <Text style={[styles.meta, { color: colors.foregroundMuted }]}>
       {t('media.movie.unavailable')}
     </Text>
-  ) : saved.isPending ? (
+  ) : positionFailed ? (
+    <MediaOutlineButton
+      icon="rotate-cw"
+      label={t('media.common.retry')}
+      grow={!computer}
+      testID="media-position-retry"
+      onPress={saved.retry}
+    />
+  ) : !positionKnown ? (
     <SkeletonBox style={styles.cta} />
   ) : (
     <Pressable
@@ -252,23 +263,22 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
       </Text>
     </Pressable>
   )
-  const track =
-    fraction > 0 && !watched ? (
+  const track = positionFailed ? (
+    <Text style={[styles.meta, { color: colors.foregroundMuted }]} testID="media-position-unknown">
+      {t('media.progress.unknown')}
+    </Text>
+  ) : fraction > 0 && !watched ? (
+    <View
+      style={[styles.track, computer ? styles.trackWide : null, { backgroundColor: colors.border }]}
+    >
       <View
         style={[
-          styles.track,
-          computer ? styles.trackWide : null,
-          { backgroundColor: colors.border },
+          styles.fill,
+          { backgroundColor: colors.primary, width: `${Math.round(fraction * 100)}%` },
         ]}
-      >
-        <View
-          style={[
-            styles.fill,
-            { backgroundColor: colors.primary, width: `${Math.round(fraction * 100)}%` },
-          ]}
-        />
-      </View>
-    ) : null
+      />
+    </View>
+  ) : null
   const overview = detail?.overview ? (
     <Text style={[styles.overview, { color: colors.foregroundMuted }]}>{detail.overview}</Text>
   ) : null
@@ -310,12 +320,12 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
         {banners}
         <View style={styles.ctaRow}>
           {playButton}
-          {!resumable && trailerButton === null && watchlistable ? watchlistButton(false) : null}
+          {!startsOver && trailerButton === null && watchlistable ? watchlistButton(false) : null}
         </View>
         {track}
-        {resumable || trailerButton !== null ? (
+        {startsOver || trailerButton !== null ? (
           <View style={styles.ctaRow}>
-            {resumable ? fromStartButton : null}
+            {startsOver ? fromStartButton : null}
             {watchlistable ? watchlistButton(true) : null}
             {trailerButton}
           </View>
@@ -345,7 +355,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
           {banners}
           <View style={styles.ctaRowWide}>
             {playButton}
-            {resumable ? fromStartButton : null}
+            {startsOver ? fromStartButton : null}
             {castable ? (
               <MediaOutlineButton
                 icon="cast"

@@ -197,6 +197,8 @@ export const EN: MediaCatalog = {
     'media.player.stillWatchingContinue': 'Keep watching',
     'media.player.stillWatchingStop': 'Stop',
     'media.movie.fromStart': 'Start over',
+    'media.progress.unknown': 'Could not read where you left off',
+    'media.progress.startOverBody': 'If you start over, the saved position is replaced.',
     'media.player.skipCredits': 'Skip credits',
     'media.player.sleep': 'Sleep timer',
     'media.player.sleepOff': 'Off',
@@ -311,6 +313,8 @@ export const EN: MediaCatalog = {
       '"Continue here" stops the TV and opens it on this device at the same second.',
     'media.cast.continueHintEnded': '"Continue here" opens it on this device at the same second.',
     'media.cast.stop': 'Stop',
+    'media.cast.nextUnknown':
+      'Could not read where you left the next episode. The TV was not changed. Try again.',
     'media.cast.controlFailed': 'The TV did not answer. Try again.',
     'media.cast.gone': 'This playback is over.',
     'media.cast.loadFailed': 'Could not read what the TV is playing.',

@@ -9,7 +9,7 @@
  * - an answer is believed for `PROGRESS_CLAIM_LIFETIME_MS`. Past that with no newer one (nobody is
  *   looking, or the re-read failed) `fresh` is false and the page stops claiming a playback.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { useIsFocused } from '@react-navigation/native'
 import { PROGRESS_CLAIM_LIFETIME_MS } from '../progress-cadence.js'
@@ -18,10 +18,14 @@ import type { MediaProgress } from './media-model.js'
 import { useProgress } from './use-media.js'
 
 export interface TitleProgress {
-  /** `undefined` while the hub has not answered. */
+  /**
+   * `null`: the hub answered that this person never began it. `undefined`: not known, because it
+   * has not answered or could not. A re-read that fails keeps the last answer.
+   */
   readonly data: MediaProgress | null | undefined
-  readonly isSuccess: boolean
-  readonly isPending: boolean
+  /** Not known, and the last ask failed: the page offers to ask again. */
+  readonly failed: boolean
+  readonly retry: () => void
   /** The answer is young enough to claim what it says is happening NOW. */
   readonly fresh: boolean
 }
@@ -67,5 +71,7 @@ export function useTitleProgress(itemId: string | null): TitleProgress {
   const foreground = useForeground()
   const query = useProgress(itemId, focused && foreground)
   const fresh = useAnswerFresh(query.dataUpdatedAt)
-  return { data: query.data, isSuccess: query.isSuccess, isPending: query.isPending, fresh }
+  const { refetch } = query
+  const retry = useCallback((): void => void refetch(), [refetch])
+  return { data: query.data, failed: query.isError && query.data === undefined, retry, fresh }
 }
