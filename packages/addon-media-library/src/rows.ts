@@ -13,6 +13,9 @@ export const PROGRESS = 'media-library:progress'
 export const PINS = 'media-library:pins'
 export const FOLDER_PINS = 'media-library:folder-pins'
 export const WATCHLIST = 'media-library:watchlist'
+export const CONTINUE_HIDDEN = 'media-library:continue-hidden'
+export const PLAYBACK_PREFS = 'media-library:playback-prefs'
+export const SERIES_LANGUAGE = 'media-library:series-language'
 export const BLOCKS = 'media-library:blocks'
 export const MARKERS = 'media-library:markers'
 export const FOLLOWED = 'media-library:followed'
@@ -126,8 +129,48 @@ export const ProgressRowSchema = z.object({
   durationMs: z.number().int(),
   updatedAt: z.number().int(),
   watched: z.boolean(),
+  /** The device that wrote the position; absent on a row written before it was kept. */
+  deviceId: z.string().nullish(),
+  deviceName: z.string().nullish(),
 })
 export type ProgressRow = z.infer<typeof ProgressRowSchema>
+
+/**
+ * One title a person took out of continue watching. `key` is the series id for an episode, else the
+ * item id; `mark` is the `updatedAt` of the newest position the person had there when they removed
+ * it, on the same clock as the positions: a position written later is newer and lists the title again.
+ */
+export const ContinueHiddenRowSchema = z.object({
+  userId: z.string(),
+  key: z.string(),
+  mark: z.number().int(),
+  hiddenAt: z.number().int(),
+})
+export type ContinueHiddenRow = z.infer<typeof ContinueHiddenRowSchema>
+
+/** A person's playback preferences; a column is `null` until the person chose it. */
+export const PlaybackPrefsRowSchema = z.object({
+  userId: z.string(),
+  autoplayNext: z.boolean().nullish(),
+  stillWatching: z.boolean().nullish(),
+  stillWatchingAfter: z.number().int().nullish(),
+  introSkip: z.string().nullish(),
+  audioLanguage: z.string().nullish(),
+  subtitleLanguage: z.string().nullish(),
+  updatedAt: z.number().int(),
+})
+export type PlaybackPrefsRow = z.infer<typeof PlaybackPrefsRowSchema>
+
+/** The languages a person chose inside one series. */
+export const SeriesLanguageRowSchema = z.object({
+  userId: z.string(),
+  seriesId: z.string(),
+  audioLanguage: z.string().nullish(),
+  subtitleMode: z.string().nullish(),
+  subtitleLanguage: z.string().nullish(),
+  updatedAt: z.number().int(),
+})
+export type SeriesLanguageRow = z.infer<typeof SeriesLanguageRowSchema>
 
 /** One series or movie a person put on their watchlist. */
 export const WatchlistRowSchema = z.object({
@@ -300,6 +343,8 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('durationMs', true),
       int('updatedAt', true),
       { name: 'watched', type: 'BOOLEAN', notNull: true },
+      text('deviceId'),
+      text('deviceName'),
     ],
     indexes: [
       // Continue watching: userId = ? AND watched = 0 ORDER BY updatedAt DESC LIMIT n.
@@ -317,6 +362,40 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     indexes: [
       // The watchlist: userId = ? ORDER BY addedAt DESC.
       { name: 'idx_media_watchlist_user', columns: ['userId', 'addedAt'] },
+    ],
+  },
+  {
+    collection: CONTINUE_HIDDEN,
+    primaryKey: ['userId', 'key'],
+    withoutRowid: true,
+    columns: [text('userId', true), text('key', true), int('mark', true), int('hiddenAt', true)],
+  },
+  {
+    collection: PLAYBACK_PREFS,
+    primaryKey: ['userId'],
+    withoutRowid: true,
+    columns: [
+      text('userId', true),
+      { name: 'autoplayNext', type: 'BOOLEAN' },
+      { name: 'stillWatching', type: 'BOOLEAN' },
+      int('stillWatchingAfter'),
+      text('introSkip'),
+      text('audioLanguage'),
+      text('subtitleLanguage'),
+      int('updatedAt', true),
+    ],
+  },
+  {
+    collection: SERIES_LANGUAGE,
+    primaryKey: ['userId', 'seriesId'],
+    withoutRowid: true,
+    columns: [
+      text('userId', true),
+      text('seriesId', true),
+      text('audioLanguage'),
+      text('subtitleMode'),
+      text('subtitleLanguage'),
+      int('updatedAt', true),
     ],
   },
   {

@@ -10,7 +10,11 @@ import type {
   MediaItemPage,
   MediaEpisodeSummary,
   MediaItemSummary,
+  MediaPlaybackPrefs,
+  MediaPlaybackPrefsPatch,
   MediaProgress,
+  MediaProgressDevice,
+  MediaSeriesLanguage,
   MediaRecentEntry,
   MediaSeason,
 } from '@dominevo/types'
@@ -33,6 +37,8 @@ import {
   type FileRow,
   ItemRowSchema,
   type ItemRow,
+  CONTINUE_HIDDEN,
+  ContinueHiddenRowSchema,
   PROGRESS,
   ProgressRowSchema,
   type ProgressRow,
@@ -59,6 +65,7 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { foldTitle } from './naming.js'
+import { PlaybackPrefs, type SeriesLanguagePatch } from './playback-prefs.js'
 import { fileFingerprintOf, type MarkerStore } from './marker-store.js'
 import { NO_MARKERS } from './markers.js'
 import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.js'
@@ -152,6 +159,8 @@ const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.ma
 
 export class LibraryStore {
   private readonly locks = new Map<string, Promise<unknown>>()
+  /** What each person chose about playback; a row per user id. */
+  private readonly prefs: PlaybackPrefs
 
   private online: OnlineSubtitleSource | null = null
 
@@ -167,7 +176,9 @@ export class LibraryStore {
     private readonly trickplay: Pick<TrickplayService, 'request'> | null = null,
     /** Intro and ending markers of episodes; `null` where the job is not wired (an item then has none). */
     private readonly markers: MarkerStore | null = null,
-  ) {}
+  ) {
+    this.prefs = new PlaybackPrefs(db, logger, now)
+  }
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
   attachOnlineSubtitles(source: OnlineSubtitleSource): void {
@@ -1003,7 +1014,7 @@ export class LibraryStore {
     },
     dryRun: boolean,
   ): Promise<boolean> {
-    const row: ProgressRow = { userId, ...next }
+    const row: ProgressRow = { userId, ...next, deviceId: null, deviceName: null }
     if (!dryRun) return (await this.writeIfNewerOutcome(userId, row)).written
     const [stored] = await this.queryProgress({
       where: { userId, itemId: next.itemId },
@@ -1025,6 +1036,8 @@ export class LibraryStore {
       positionMs: number
       durationMs: number
       updatedAt: number
+      /** The device writing; it is stored in the same row as the position, never apart from it. */
+      device?: MediaProgressDevice
     },
   ): Promise<MediaProgress> {
     const item = await this.requirePlayable(userId, input.itemId)
@@ -1036,6 +1049,8 @@ export class LibraryStore {
       durationMs: input.durationMs,
       updatedAt: input.updatedAt,
       watched: isWatched(input.positionMs, input.durationMs),
+      deviceId: input.device?.id ?? null,
+      deviceName: input.device?.name ?? null,
     })
   }
 
@@ -1066,6 +1081,8 @@ export class LibraryStore {
         durationMs,
         updatedAt: input.updatedAt,
         watched,
+        deviceId: null,
+        deviceName: null,
       })
     }
     return (
@@ -1094,6 +1111,7 @@ export class LibraryStore {
     const entries: MediaContinueEntry[] = []
     /** Series whose latest row was already seen: only that row decides whether the series offers an up-next. */
     const decided = new Set<string>()
+    const hidden = await this.continueHidden(userId)
     // Two reads of the continue index (started, finished), merged latest first and paged until `wanted` are found.
     const started = this.progressStream(userId, false, window)
     const finished = this.progressStream(userId, true, window)
@@ -1113,6 +1131,8 @@ export class LibraryStore {
       const seriesId = item.kind === 'episode' ? item.parentId : null
       const first = seriesId !== null && !decided.has(seriesId)
       if (seriesId !== null) decided.add(seriesId)
+      // Removed by the person, and nothing was played there since: a later position is newer than the mark.
+      if (row.updatedAt <= (hidden.get(seriesId ?? item.id) ?? Number.NEGATIVE_INFINITY)) continue
       if (!row.watched) {
         const [summary] = row.positionMs > 0 ? await this.summaries([item], userId, language) : []
         if (summary !== undefined) {
@@ -1141,6 +1161,79 @@ export class LibraryStore {
       }
     }
     return entries
+  }
+
+  /** What `userId` took out of continue watching: the mark per key (a series id, else an item id). */
+  private async continueHidden(userId: string): Promise<ReadonlyMap<string, number>> {
+    const rows = parseRows(
+      ContinueHiddenRowSchema,
+      await queryAll(this.db, CONTINUE_HIDDEN, 'key', { where: { userId } }),
+      this.invalid(CONTINUE_HIDDEN),
+    )
+    return new Map(rows.map((row) => [row.key, row.mark]))
+  }
+
+  /**
+   * Take a title out of the caller's continue watching: a series whole (named by itself or by any
+   * episode), a movie or a video by its id. No position and no watched mark is touched: only the
+   * newest `updatedAt` the caller has there is noted, and a position written after it lists the
+   * title again. Nothing started there, or an item the caller cannot see: `dismissed` is false.
+   */
+  async dismissContinue(userId: string, itemId: string): Promise<{ readonly dismissed: boolean }> {
+    const item = await this.visibleItem(userId, itemId)
+    if (item === undefined) return { dismissed: false }
+    const key = item.kind === 'episode' ? (item.parentId ?? item.id) : item.id
+    const targets =
+      item.kind === 'episode' || item.kind === 'series' ? await this.episodesOf(key) : [item]
+    if (targets.length === 0) return { dismissed: false }
+    return this.locked(`continue\u0000${userId}\u0000${key}`, async () => {
+      const mine = await this.queryProgress({
+        where: { userId },
+        whereIn: { itemId: idList(targets) },
+      })
+      if (mine.length === 0) return { dismissed: false }
+      const mark = Math.max(...mine.map((row) => row.updatedAt))
+      await this.db.upsertMany(
+        CONTINUE_HIDDEN,
+        ['userId', 'key'],
+        [{ userId, key, mark, hiddenAt: this.now() }],
+      )
+      this.logger.info('a title was taken out of continue watching', { meta: { key, mark } })
+      return { dismissed: true }
+    })
+  }
+
+  // ── what a person chose about playback ────────────────────────────────
+
+  getPlaybackPrefs(userId: string): Promise<MediaPlaybackPrefs> {
+    return this.prefs.get(userId)
+  }
+
+  setPlaybackPrefs(
+    userId: string,
+    values: MediaPlaybackPrefsPatch,
+    onlyUnset = false,
+  ): Promise<MediaPlaybackPrefs> {
+    return this.prefs.set(userId, values, onlyUnset)
+  }
+
+  private async requireSeries(userId: string, seriesId: string): Promise<void> {
+    const item = await this.visibleItem(userId, seriesId)
+    if (item === undefined || item.kind !== 'series') throw new Error(`unknown series ${seriesId}`)
+  }
+
+  /** The languages the caller chose inside a series; nothing (every field `null`) for one they cannot see. */
+  async getSeriesLanguage(userId: string, seriesId: string): Promise<MediaSeriesLanguage> {
+    return this.prefs.getSeriesLanguage(userId, seriesId)
+  }
+
+  async setSeriesLanguage(
+    userId: string,
+    seriesId: string,
+    patch: SeriesLanguagePatch,
+  ): Promise<MediaSeriesLanguage> {
+    await this.requireSeries(userId, seriesId)
+    return this.prefs.setSeriesLanguage(userId, seriesId, patch)
   }
 
   /** One user's progress rows of one kind (started or finished), latest first, as rows whose item the caller can see. */
@@ -1252,6 +1345,10 @@ function toProgress(row: ProgressRow): MediaProgress {
     durationMs: row.durationMs,
     updatedAt: row.updatedAt,
     watched: row.watched,
+    device:
+      row.deviceId === null || row.deviceId === undefined
+        ? null
+        : { id: row.deviceId, name: row.deviceName ?? null },
   }
 }
 

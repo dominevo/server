@@ -118,6 +118,13 @@ export function createMediaLibraryProvider(
       ),
     listContinue: ({ limit, language, caller }) =>
       store.listContinue(caller.userId, limit, language),
+    dismissContinue: ({ itemId, caller }) => store.dismissContinue(caller.userId, itemId),
+    getPlaybackPrefs: ({ caller }) => store.getPlaybackPrefs(caller.userId),
+    setPlaybackPrefs: ({ values, onlyUnset, caller }) =>
+      store.setPlaybackPrefs(caller.userId, values, onlyUnset ?? false),
+    getSeriesLanguage: ({ seriesId, caller }) => store.getSeriesLanguage(caller.userId, seriesId),
+    setSeriesLanguage: ({ seriesId, caller, ...patch }) =>
+      store.setSeriesLanguage(caller.userId, seriesId, patch),
     searchSubtitles: ({ itemId, language }) =>
       audited(
         audit,
