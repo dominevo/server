@@ -10219,6 +10219,51 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listContinue(methodInput as any)
       }),
+    dismissContinue: protectedProcedure
+      .input(mediaLibraryCapability.methods.dismissContinue.input.loose())
+      .output(mediaLibraryCapability.methods.dismissContinue.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.dismissContinue(methodInput as any)
+      }),
+    getPlaybackPrefs: protectedProcedure
+      .input(mediaLibraryCapability.methods.getPlaybackPrefs.input.loose())
+      .output(mediaLibraryCapability.methods.getPlaybackPrefs.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getPlaybackPrefs(methodInput as any)
+      }),
+    setPlaybackPrefs: protectedProcedure
+      .input(mediaLibraryCapability.methods.setPlaybackPrefs.input.loose())
+      .output(mediaLibraryCapability.methods.setPlaybackPrefs.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setPlaybackPrefs(methodInput as any)
+      }),
+    getSeriesLanguage: protectedProcedure
+      .input(mediaLibraryCapability.methods.getSeriesLanguage.input.loose())
+      .output(mediaLibraryCapability.methods.getSeriesLanguage.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getSeriesLanguage(methodInput as any)
+      }),
+    setSeriesLanguage: protectedProcedure
+      .input(mediaLibraryCapability.methods.setSeriesLanguage.input.loose())
+      .output(mediaLibraryCapability.methods.setSeriesLanguage.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setSeriesLanguage(methodInput as any)
+      }),
     searchSubtitles: protectedProcedure
       .input(mediaLibraryCapability.methods.searchSubtitles.input.loose())
       .output(mediaLibraryCapability.methods.searchSubtitles.output)

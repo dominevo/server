@@ -2369,6 +2369,21 @@ export const useMediaLibraryMarkWatched: typeof trpc.mediaLibrary.markWatched.us
 /** Generated alias around `trpc.mediaLibrary.listContinue.useQuery`. */
 export const useMediaLibraryListContinue: typeof trpc.mediaLibrary.listContinue.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listContinue.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.dismissContinue.useMutation`. */
+export const useMediaLibraryDismissContinue: typeof trpc.mediaLibrary.dismissContinue.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.dismissContinue.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.getPlaybackPrefs.useQuery`. */
+export const useMediaLibraryGetPlaybackPrefs: typeof trpc.mediaLibrary.getPlaybackPrefs.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getPlaybackPrefs.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setPlaybackPrefs.useMutation`. */
+export const useMediaLibrarySetPlaybackPrefs: typeof trpc.mediaLibrary.setPlaybackPrefs.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setPlaybackPrefs.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.getSeriesLanguage.useQuery`. */
+export const useMediaLibraryGetSeriesLanguage: typeof trpc.mediaLibrary.getSeriesLanguage.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getSeriesLanguage.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setSeriesLanguage.useMutation`. */
+export const useMediaLibrarySetSeriesLanguage: typeof trpc.mediaLibrary.setSeriesLanguage.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setSeriesLanguage.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.searchSubtitles.useQuery`. */
 export const useMediaLibrarySearchSubtitles: typeof trpc.mediaLibrary.searchSubtitles.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchSubtitles.useQuery)
 

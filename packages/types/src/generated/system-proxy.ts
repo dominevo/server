@@ -164,7 +164,7 @@ export interface SystemProxy {
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
-  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
   readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
@@ -888,6 +888,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     setProgress: (input?: unknown) => dispatch('mediaLibrary', 'setProgress', 'mutation', input),
     markWatched: (input?: unknown) => dispatch('mediaLibrary', 'markWatched', 'mutation', input),
     listContinue: (input?: unknown) => dispatch('mediaLibrary', 'listContinue', 'query', input),
+    dismissContinue: (input?: unknown) => dispatch('mediaLibrary', 'dismissContinue', 'mutation', input),
+    getPlaybackPrefs: (input?: unknown) => dispatch('mediaLibrary', 'getPlaybackPrefs', 'query', input),
+    setPlaybackPrefs: (input?: unknown) => dispatch('mediaLibrary', 'setPlaybackPrefs', 'mutation', input),
+    getSeriesLanguage: (input?: unknown) => dispatch('mediaLibrary', 'getSeriesLanguage', 'query', input),
+    setSeriesLanguage: (input?: unknown) => dispatch('mediaLibrary', 'setSeriesLanguage', 'mutation', input),
     searchSubtitles: (input?: unknown) => dispatch('mediaLibrary', 'searchSubtitles', 'query', input),
     fetchSubtitle: (input?: unknown) => dispatch('mediaLibrary', 'fetchSubtitle', 'mutation', input),
     subtitleQuota: (input?: unknown) => dispatch('mediaLibrary', 'subtitleQuota', 'query', input),

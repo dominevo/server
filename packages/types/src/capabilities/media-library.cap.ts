@@ -50,6 +50,18 @@ export const LibraryStreamSchema = z.object({
 })
 export type LibraryStream = z.infer<typeof LibraryStreamSchema>
 
+/**
+ * The device a position was written from. `id` is minted by the device for itself and only tells
+ * "this device" from another one of the same person; `name` is what a person reads, `null` when the
+ * device has no name. Both are the device's own words: they are stored with the caller's row and
+ * answered only to that caller.
+ */
+export const MediaProgressDeviceSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  name: z.string().trim().min(1).max(64).nullable(),
+})
+export type MediaProgressDevice = z.infer<typeof MediaProgressDeviceSchema>
+
 /** A person's place in one item. `updatedAt` is the CLIENT's clock: the later write wins. */
 export const MediaProgressSchema = z.object({
   itemId: z.string(),
@@ -58,8 +70,61 @@ export const MediaProgressSchema = z.object({
   updatedAt: z.number().int().nonnegative(),
   /** True from 90 % of the duration, or when the person said so. */
   watched: z.boolean(),
+  /**
+   * The device that wrote this position; `null` when the writer did not say (an app from before
+   * the field, a cast, a mark). Absent from a hub that does not keep it.
+   */
+  device: MediaProgressDeviceSchema.nullable().optional(),
 })
 export type MediaProgress = z.infer<typeof MediaProgressSchema>
+
+/** What happens inside an intro marker: nothing, a "Skip intro" button, or the jump by itself. */
+export const MEDIA_INTRO_SKIP_MODES = ['off', 'button', 'auto'] as const
+export const MediaIntroSkipModeSchema = z.enum(MEDIA_INTRO_SKIP_MODES)
+export type MediaIntroSkipMode = z.infer<typeof MediaIntroSkipModeSchema>
+
+/** A language a preference names: a short code such as `it`; the empty string is "no preference". */
+const PreferenceLanguageSchema = z.string().max(35)
+
+const PlaybackPrefsFields = {
+  /** At the end of an episode, start the next one after the countdown. */
+  autoplayNext: z.boolean(),
+  /** Ask "Still watching?" after `stillWatchingAfter` episodes in a row. */
+  stillWatching: z.boolean(),
+  stillWatchingAfter: z.number().int().positive().max(20),
+  introSkip: MediaIntroSkipModeSchema,
+  audioLanguage: PreferenceLanguageSchema,
+  subtitleLanguage: PreferenceLanguageSchema,
+} as const
+
+/**
+ * A person's playback preferences, kept on the hub so every device of theirs reads the same.
+ * A field is `null` until the person chose it: the reader then applies its own default.
+ */
+export const MediaPlaybackPrefsSchema = z.object({
+  autoplayNext: PlaybackPrefsFields.autoplayNext.nullable(),
+  stillWatching: PlaybackPrefsFields.stillWatching.nullable(),
+  stillWatchingAfter: PlaybackPrefsFields.stillWatchingAfter.nullable(),
+  introSkip: PlaybackPrefsFields.introSkip.nullable(),
+  audioLanguage: PlaybackPrefsFields.audioLanguage.nullable(),
+  subtitleLanguage: PlaybackPrefsFields.subtitleLanguage.nullable(),
+})
+export type MediaPlaybackPrefs = z.infer<typeof MediaPlaybackPrefsSchema>
+
+/** The fields a write names; a field left out is not touched. */
+export const MediaPlaybackPrefsPatchSchema = z.object(PlaybackPrefsFields).partial()
+export type MediaPlaybackPrefsPatch = z.infer<typeof MediaPlaybackPrefsPatchSchema>
+
+/**
+ * The audio and subtitle language a person chose inside one series. `subtitleMode` says whether
+ * they turned the subtitles off or picked `subtitleLanguage`; every field is `null` until chosen.
+ */
+export const MediaSeriesLanguageSchema = z.object({
+  audioLanguage: PreferenceLanguageSchema.min(1).nullable(),
+  subtitleMode: z.enum(['off', 'language']).nullable(),
+  subtitleLanguage: PreferenceLanguageSchema.min(1).nullable(),
+})
+export type MediaSeriesLanguage = z.infer<typeof MediaSeriesLanguageSchema>
 
 export const MediaItemSummarySchema = z.object({
   id: z.string(),
@@ -688,6 +753,8 @@ export const mediaLibraryCapability = {
         positionMs: z.number().int().nonnegative(),
         durationMs: z.number().int().nonnegative(),
         updatedAt: z.number().int().nonnegative(),
+        /** The device writing; kept with the position, so a write that loses the race changes neither. */
+        device: MediaProgressDeviceSchema.optional(),
       }),
       MediaProgressSchema,
       { kind: 'mutation', caller: 'required' },
@@ -710,6 +777,43 @@ export const mediaLibraryCapability = {
       }),
       z.array(MediaContinueEntrySchema).readonly(),
       { caller: 'required' },
+    ),
+    /**
+     * Take one title out of the caller's continue watching: a movie or a video by its id, a series by
+     * the id of any of its episodes or its own. Nothing of the watched history is deleted, and the
+     * title is listed again as soon as the caller plays it. `dismissed` is false when the caller has
+     * nothing started there.
+     */
+    dismissContinue: method(
+      z.object({ itemId: z.string().min(1) }),
+      z.object({ dismissed: z.boolean() }),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** The caller's playback preferences. Never `null`: a person who chose nothing has every field `null`. */
+    getPlaybackPrefs: method(z.object({}), MediaPlaybackPrefsSchema, { caller: 'required' }),
+    /**
+     * Write the named fields of the caller's playback preferences and answer all of them. With
+     * `onlyUnset`, a field the hub already holds is kept: that is how a device hands over what was
+     * kept on it, once, without replacing a choice made elsewhere.
+     */
+    setPlaybackPrefs: method(
+      z.object({ values: MediaPlaybackPrefsPatchSchema, onlyUnset: z.boolean().optional() }),
+      MediaPlaybackPrefsSchema,
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** The languages the caller chose inside one series. Never `null`: nothing chosen is every field `null`. */
+    getSeriesLanguage: method(
+      z.object({ seriesId: z.string().min(1) }),
+      MediaSeriesLanguageSchema,
+      {
+        caller: 'required',
+      },
+    ),
+    /** Remember the languages the caller chose inside one series; a field left out is not touched. */
+    setSeriesLanguage: method(
+      z.object({ seriesId: z.string().min(1) }).extend(MediaSeriesLanguageSchema.partial().shape),
+      MediaSeriesLanguageSchema,
+      { kind: 'mutation', caller: 'required' },
     ),
     /**
      * Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code).
