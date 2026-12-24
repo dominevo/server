@@ -117,6 +117,16 @@ export function moveItem(
   return raise(separate(replace(items, landed), columns, id))
 }
 
+/** Puts in an item that comes from elsewhere. It starts under all the others, so it passes none. */
+export function insertItem(
+  items: readonly GridItem[],
+  item: GridItem,
+  to: GridPoint,
+  columns: number,
+): readonly GridItem[] {
+  return moveItem([...items, { ...item, x: 0, y: bottomOf(items) }], item.id, to, columns)
+}
+
 /** One axis of a resize: only the edge that moved moves, within `limit` and from 1 to `longest`. */
 function resizeSpan(
   from: number,

@@ -1,0 +1,252 @@
+/**
+ * The dashboards of a hub in memory, for the specs and for building the app before the hub has them.
+ * It decides access, revisions and refusals as the hub does.
+ */
+import {
+  type DashboardContent,
+  DashboardContentSchema,
+  type DashboardDeviceUse,
+  devicesOfDashboard,
+} from '@dominevo/types/client'
+import {
+  type Dashboard,
+  type DashboardAccess,
+  type DashboardGrant,
+  type DashboardsPort,
+  type DashboardSummary,
+  documentRefusal,
+} from './port'
+
+export interface FakePerson {
+  readonly id: string
+  /** Owner of every dashboard, and reaches every device. */
+  readonly admin?: boolean
+  /** What the person may do on their own, by device id; a device left out is not visible to them. */
+  readonly reach?: ReadonlyMap<number, DashboardDeviceUse>
+}
+
+export interface FakePortSeed {
+  readonly people: readonly FakePerson[]
+  /** Who calls: the id of one of `people`. */
+  readonly caller: string
+  readonly now?: () => number
+}
+
+export interface FakeDashboardsPort extends DashboardsPort {
+  /** The same hub, called by somebody else. */
+  readonly as: (userId: string) => FakeDashboardsPort
+}
+
+interface StoredDashboard extends Omit<Dashboard, 'access'> {
+  readonly grants: readonly DashboardGrant[]
+}
+
+const NOT_FOUND = { status: 'not-found' } as const
+const NOT_ALLOWED = { status: 'refused', reason: { code: 'not-allowed' } } as const
+
+/** The hub's memory, shared by everybody who calls it. */
+class FakeStore {
+  private dashboards: ReadonlyMap<string, StoredDashboard> = new Map()
+  private made = 0
+
+  all(): readonly StoredDashboard[] {
+    return [...this.dashboards.values()]
+  }
+
+  find(id: string): StoredDashboard | undefined {
+    return this.dashboards.get(id)
+  }
+
+  put(dashboard: StoredDashboard): StoredDashboard {
+    this.dashboards = new Map([...this.dashboards, [dashboard.id, dashboard]])
+    return dashboard
+  }
+
+  remove(id: string): void {
+    this.dashboards = new Map([...this.dashboards].filter(([other]) => other !== id))
+  }
+
+  nextId(): string {
+    this.made += 1
+    return `dash${this.made}`
+  }
+}
+
+function accessOf(person: FakePerson, stored: StoredDashboard): DashboardAccess | null {
+  if (person.admin || stored.ownerUserId === person.id) return 'owner'
+  return stored.grants.find((grant) => grant.userId === person.id)?.level ?? null
+}
+
+/** Whether `next` opens on a device more than `before` did, and more than `own` allows. */
+function risesPast(
+  next: DashboardDeviceUse,
+  before: DashboardDeviceUse | undefined,
+  own: DashboardDeviceUse | undefined,
+): boolean {
+  if (!before && !own) return true
+  return (
+    (next.level === 'command' && before?.level !== 'command' && own?.level !== 'command') ||
+    (next.camera && !before?.camera && !own?.camera) ||
+    (next.chart && !before?.chart && !own?.chart)
+  )
+}
+
+/** The devices the person may not open the way `next` does, unless `stored` already did. */
+function devicesOutOfReach(
+  person: FakePerson,
+  stored: DashboardContent,
+  next: DashboardContent,
+): readonly number[] {
+  if (person.admin) return []
+  const before = devicesOfDashboard(stored)
+  return [...devicesOfDashboard(next)]
+    .filter(([device, use]) => risesPast(use, before.get(device), person.reach?.get(device)))
+    .map(([device]) => device)
+}
+
+function withVisibleDevices(person: FakePerson, content: DashboardContent): DashboardContent {
+  if (person.admin) return content
+  const pages = content.pages.map((page) => ({
+    ...page,
+    sections: page.sections.map((section) => ({
+      ...section,
+      widgets: section.widgets.map((widget) => ({
+        ...widget,
+        devices: widget.devices.filter((device) => person.reach?.has(device)),
+      })),
+    })),
+  }))
+  return { ...content, pages }
+}
+
+function summaryOf(stored: StoredDashboard, access: DashboardAccess): DashboardSummary {
+  const { id, ownerUserId, revision, updatedAt, content } = stored
+  const pages = content.pages.map((page) => ({
+    id: page.id,
+    title: page.title,
+    ...(page.icon !== undefined && { icon: page.icon }),
+  }))
+  const icon = content.icon === undefined ? {} : { icon: content.icon }
+  return { id, title: content.title, ...icon, ownerUserId, access, revision, updatedAt, pages }
+}
+
+function answered(
+  { grants: _grants, ...stored }: StoredDashboard,
+  access: DashboardAccess,
+): Dashboard {
+  return { ...stored, access }
+}
+
+function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
+  const now = seed.now ?? Date.now
+  const found = seed.people.find((person) => person.id === seed.caller)
+  if (!found) throw new Error(`the fake hub has no person "${seed.caller}"`)
+  const caller: FakePerson = found
+
+  /** Undefined when the caller may not open it, as when it does not exist. */
+  function open(id: string): readonly [StoredDashboard, DashboardAccess] | undefined {
+    const stored = store.find(id)
+    const access = stored && accessOf(caller, stored)
+    return stored && access ? [stored, access] : undefined
+  }
+
+  function owned(id: string): StoredDashboard {
+    const opened = open(id)
+    if (!opened) throw new Error(`there is no dashboard "${id}"`)
+    const [stored, access] = opened
+    if (access !== 'owner') throw new Error('only the owner or an admin may see or change sharing')
+    return stored
+  }
+
+  /** As the hub stores it: what it parsed. An invalid document throws. */
+  function add(content: DashboardContent): Dashboard {
+    const stored = store.put({
+      id: store.nextId(),
+      ownerUserId: caller.id,
+      revision: 1,
+      updatedAt: now(),
+      updatedBy: caller.id,
+      content: DashboardContentSchema.parse(content),
+      grants: [],
+    })
+    return answered(stored, 'owner')
+  }
+
+  return {
+    as: (userId) => portFor(store, { ...seed, caller: userId }),
+
+    list: async () =>
+      store.all().flatMap((stored) => {
+        const access = accessOf(caller, stored)
+        return access ? [summaryOf(stored, access)] : []
+      }),
+
+    get: async (id) => {
+      const opened = open(id)
+      return opened ? { status: 'ok', dashboard: answered(...opened) } : NOT_FOUND
+    },
+
+    create: async (content) => ({ status: 'saved', dashboard: add(content) }),
+
+    update: async ({ id, baseRevision, content }) => {
+      const opened = open(id)
+      if (!opened) return NOT_FOUND
+      const [stored, access] = opened
+      if (access === 'view') return NOT_ALLOWED
+      if (baseRevision !== stored.revision) {
+        return { status: 'conflict', current: answered(stored, access) }
+      }
+      const reason = documentRefusal(content)
+      if (reason) return { status: 'refused', reason }
+      const deviceIds = devicesOutOfReach(caller, stored.content, content)
+      if (deviceIds.length > 0) {
+        return { status: 'refused', reason: { code: 'device-not-visible', deviceIds } }
+      }
+      const saved = store.put({
+        ...stored,
+        revision: stored.revision + 1,
+        updatedAt: now(),
+        updatedBy: caller.id,
+        content: DashboardContentSchema.parse(content),
+      })
+      return { status: 'saved', dashboard: answered(saved, access) }
+    },
+
+    duplicate: async ({ id, title }) => {
+      const opened = open(id)
+      if (!opened) return NOT_FOUND
+      const copy = { ...withVisibleDevices(caller, opened[0].content), title }
+      return { status: 'saved', dashboard: add(copy) }
+    },
+
+    delete: async (id) => {
+      const opened = open(id)
+      if (!opened) return NOT_FOUND
+      if (opened[1] !== 'owner') return NOT_ALLOWED
+      store.remove(id)
+      return { status: 'deleted' }
+    },
+
+    share: async ({ id, userId, level }) => {
+      const stored = owned(id)
+      const grant: DashboardGrant = { userId, level, grantedBy: caller.id, grantedAt: now() }
+      const others = stored.grants.filter((other) => other.userId !== userId)
+      store.put({ ...stored, grants: [...others, grant] })
+      return grant
+    },
+
+    unshare: async ({ id, userId }) => {
+      const stored = owned(id)
+      const grants = stored.grants.filter((grant) => grant.userId !== userId)
+      store.put({ ...stored, grants })
+      return { removed: grants.length < stored.grants.length }
+    },
+
+    listGrants: async (id) => owned(id).grants,
+  }
+}
+
+/** A hub with no dashboard yet; `create` makes the first. */
+export function createFakePort(seed: FakePortSeed): FakeDashboardsPort {
+  return portFor(new FakeStore(), seed)
+}

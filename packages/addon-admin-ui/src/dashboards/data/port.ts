@@ -1,0 +1,135 @@
+/**
+ * Everything the dashboards app asks of the hub. The app talks to this port only, so it runs on the
+ * fake one as on the hub.
+ *
+ * A method answers what the hub decided; it rejects when the call failed, when a document it creates
+ * is not valid, and when somebody else than the owner or an admin asks about sharing.
+ */
+import {
+  type DashboardContent,
+  DashboardContentSchema,
+  type DashboardPage,
+} from '@dominevo/types/client'
+
+/** What the caller may do; an admin is an `owner` of every dashboard. */
+export type DashboardAccess = 'owner' | 'edit' | 'view'
+
+export type DashboardShareLevel = Exclude<DashboardAccess, 'owner'>
+
+export type DashboardPageSummary = Pick<DashboardPage, 'id' | 'title' | 'icon'>
+
+export interface DashboardSummary {
+  readonly id: string
+  readonly title: string
+  readonly icon?: string
+  readonly ownerUserId: string
+  readonly access: DashboardAccess
+  readonly revision: number
+  readonly updatedAt: number
+  readonly pages: readonly DashboardPageSummary[]
+}
+
+export interface Dashboard {
+  readonly id: string
+  readonly ownerUserId: string
+  readonly access: DashboardAccess
+  readonly revision: number
+  readonly updatedAt: number
+  readonly updatedBy: string
+  readonly content: DashboardContent
+}
+
+export type DashboardRefusal =
+  | { readonly code: 'not-allowed' }
+  | { readonly code: 'device-not-visible'; readonly deviceIds: readonly number[] }
+  | { readonly code: 'invalid'; readonly message: string }
+
+export interface DashboardSaved {
+  readonly status: 'saved'
+  readonly dashboard: Dashboard
+}
+
+/** Also the answer for a dashboard the caller may not open. */
+export interface DashboardNotFound {
+  readonly status: 'not-found'
+}
+
+export interface DashboardRefused {
+  readonly status: 'refused'
+  readonly reason: DashboardRefusal
+}
+
+/** Somebody saved after `baseRevision`: nothing was written. */
+export interface DashboardConflict {
+  readonly status: 'conflict'
+  readonly current: Dashboard
+}
+
+export type DashboardReadAnswer =
+  | { readonly status: 'ok'; readonly dashboard: Dashboard }
+  | DashboardNotFound
+
+export type DashboardUpdateAnswer =
+  | DashboardSaved
+  | DashboardConflict
+  | DashboardNotFound
+  | DashboardRefused
+
+export type DashboardDuplicateAnswer = DashboardSaved | DashboardNotFound
+
+export type DashboardDeleteAnswer =
+  | { readonly status: 'deleted' }
+  | DashboardNotFound
+  | DashboardRefused
+
+export interface DashboardUpdate {
+  readonly id: string
+  readonly baseRevision: number
+  readonly content: DashboardContent
+}
+
+export interface DashboardDuplicate {
+  readonly id: string
+  readonly title: string
+}
+
+export interface DashboardGrant {
+  readonly userId: string
+  readonly level: DashboardShareLevel
+  readonly grantedBy: string
+  readonly grantedAt: number
+}
+
+export interface DashboardShare {
+  readonly id: string
+  readonly userId: string
+  readonly level: DashboardShareLevel
+}
+
+export type DashboardUnshare = Omit<DashboardShare, 'level'>
+
+export interface DashboardUnshared {
+  /** False when there was no such grant. */
+  readonly removed: boolean
+}
+
+export interface DashboardsPort {
+  readonly list: () => Promise<readonly DashboardSummary[]>
+  readonly get: (id: string) => Promise<DashboardReadAnswer>
+  readonly create: (content: DashboardContent) => Promise<DashboardSaved>
+  readonly update: (update: DashboardUpdate) => Promise<DashboardUpdateAnswer>
+  /** The caller owns the copy, which leaves out the devices they cannot see on their own. */
+  readonly duplicate: (copy: DashboardDuplicate) => Promise<DashboardDuplicateAnswer>
+  readonly delete: (id: string) => Promise<DashboardDeleteAnswer>
+  /** Sharing again with the same person replaces the level. */
+  readonly share: (share: DashboardShare) => Promise<DashboardGrant>
+  readonly unshare: (share: DashboardUnshare) => Promise<DashboardUnshared>
+  readonly listGrants: (id: string) => Promise<readonly DashboardGrant[]>
+}
+
+/** Why the hub would refuse the document whatever is stored, by the rule the hub itself uses. */
+export function documentRefusal(content: DashboardContent): DashboardRefusal | null {
+  const parsed = DashboardContentSchema.safeParse(content)
+  if (parsed.success) return null
+  return { code: 'invalid', message: parsed.error.issues.map((issue) => issue.message).join('; ') }
+}
