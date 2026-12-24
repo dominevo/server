@@ -26,6 +26,14 @@ function quietLogger(): IScopedLogger {
   return logger
 }
 
+const HALL: NotificationTargetRef = {
+  id: 't-hall',
+  name: 'Hall tablet',
+  kind: 'app',
+  addonId: 'x',
+  enabled: true,
+}
+
 const TARGETS: readonly NotificationTargetRef[] = [
   {
     id: 't-ann',
@@ -43,7 +51,7 @@ const TARGETS: readonly NotificationTargetRef[] = [
     enabled: true,
     ownerUserId: 'bob',
   },
-  { id: 't-hall', name: 'Hall tablet', kind: 'app', addonId: 'x', enabled: true },
+  HALL,
 ]
 
 const ann: CapCaller = { userId: 'ann', isAdmin: false }
@@ -210,6 +218,38 @@ describe('calendar-notifications: every person has their own rule', () => {
     // A person who is an administrator may use any target, so any may be chosen for them.
     const root = await provider.setFor({ userId: 'root', destinationIds: ['t-bob'] })
     expect(root.settings.destinationIds).toEqual(['t-bob'])
+  })
+
+  it('a target of nobody that was chosen for a person is named in their own answer, and no other is offered', async () => {
+    const hall = { ...HALL, enabled: false }
+    const lobby = { ...HALL, id: 't-lobby', name: 'Lobby tablet' }
+    const { provider } = await world(false, [
+      ...TARGETS.filter((t) => t.id !== hall.id),
+      hall,
+      lobby,
+    ])
+    await provider.setFor({ userId: 'ann', destinationIds: ['t-hall'] })
+    const mine = await provider.getMine({ caller: ann })
+    expect(mine.destinationOptions).toEqual([
+      { id: 't-ann', label: "Ann's phone", kind: 'app', enabled: true },
+      { id: 't-hall', label: 'Hall tablet', kind: 'app', enabled: false },
+    ])
+    // It stays when she changes the rest, and once she lets it go it is not hers to choose again.
+    const added = await provider.setMine({ caller: ann, destinationIds: ['t-hall', 't-ann'] })
+    expect(added.destinationOptions.map((o) => o.id)).toEqual(['t-ann', 't-hall'])
+    const removed = await provider.setMine({ caller: ann, destinationIds: ['t-ann'] })
+    expect(removed.destinationOptions.map((o) => o.id)).toEqual(['t-ann'])
+    await expect(provider.setMine({ caller: ann, destinationIds: ['t-hall'] })).rejects.toThrow(
+      /forbidden/,
+    )
+  })
+
+  it("somebody else's own target left in a rule is not named: a reminder would not use it", async () => {
+    const { provider, store } = await world()
+    await store.save('ann', { ...defaultCalendarNotifications(), destinationIds: ['t-bob'] }, 1)
+    const mine = await provider.getMine({ caller: ann })
+    expect(mine.settings.destinationIds).toEqual(['t-bob'])
+    expect(mine.destinationOptions.map((o) => o.id)).toEqual(['t-ann'])
   })
 
   it('a stored row that is not a rule is never read as "follows nothing"', async () => {

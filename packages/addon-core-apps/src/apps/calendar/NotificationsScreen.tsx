@@ -33,6 +33,7 @@ const MUTE_CHOICE_KEYS: Readonly<Record<MuteChoice, string>> = {
 
 const NOTHING_SENT_KEYS: Readonly<Record<NothingSent, string>> = {
   'none-chosen': 'v2.calendarApp.notify.nothingSent.noneChosen',
+  'none-chosen-none-listed': 'v2.calendarApp.notify.nothingSent.noneChosenNoneListed',
   'all-unavailable': 'v2.calendarApp.notify.nothingSent.allUnavailable',
   'no-device': 'v2.calendarApp.notify.nothingSent.noDevice',
 }

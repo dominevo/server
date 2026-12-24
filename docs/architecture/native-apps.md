@@ -392,8 +392,11 @@ targets and icons are those of the builtin `native` declarations.
   An empty choice reads "None chosen" and nobody is told. While reminders are on and no chosen device can
   receive (none chosen, all switched off or gone, or none to choose from), a warning above the settings says
   that no reminder is sent; it opens the picker when there is something to pick or remove. An answer with
-  `destinationsComplete: false` (a target source did not answer) claims none of this: no warning, and the
-  row and a missing device say that it cannot be checked right now. A hub that sends neither field is read
+  `destinationsComplete: false` (a target source did not answer) says nothing about a chosen device that is
+  missing: no warning, and the row and that device say that it cannot be checked right now. None chosen, or
+  every chosen device read and switched off, still warns. A chosen target that belongs to nobody (an
+  administrator set it) is in the person's own options while their rule holds it, never offered otherwise;
+  another person's own target is not, because the reminder engine leaves it out. A hub that sends neither field is read
   as "switched on" and "all read". A calendar followed for the first time takes the answer's
   `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an

@@ -76,16 +76,23 @@ export function applyCalendarNotificationsPatch(
 export function createCalendarNotificationsProvider(
   deps: CalendarNotificationsDeps,
 ): ICalendarNotificationsProvider {
+  /**
+   * What the chooser may pick, plus what the rule already holds (`held`) and belongs to nobody: an
+   * administrator gave it to the person and the reminder engine uses it, so it is named, not
+   * called unavailable. Another person's own target is not: the engine leaves it out.
+   */
   function optionsFor(
     read: NotificationTargetsRead,
     chooser: DestinationChooser,
+    held: readonly string[],
   ): CalendarNotificationDestination[] {
     return read.targets
       .filter(
         (target) =>
           chooser.isAdmin ||
           target.ownerUserId === chooser.ownerUserId ||
-          (chooser.onBehalf === true && target.ownerUserId === undefined),
+          (target.ownerUserId === undefined &&
+            (chooser.onBehalf === true || held.includes(target.id))),
       )
       .map((target) => ({
         id: target.id,
@@ -105,7 +112,7 @@ export function createCalendarNotificationsProvider(
     current: readonly string[],
     next: readonly string[],
   ): void {
-    const allowed = new Set(optionsFor(read, chooser).map((option) => option.id))
+    const allowed = new Set(optionsFor(read, chooser, []).map((option) => option.id))
     for (const id of next) {
       if (current.includes(id) || allowed.has(id)) continue
       if (read.unreadable.length > 0) {
@@ -127,7 +134,7 @@ export function createCalendarNotificationsProvider(
   ): Promise<CalendarNotificationsAnswer> {
     return {
       settings,
-      destinationOptions: optionsFor(read, chooser),
+      destinationOptions: optionsFor(read, chooser, settings.destinationIds),
       destinationsComplete: read.unreadable.length === 0,
       suggestedReminders: [...SUGGESTED_CALENDAR_REMINDERS],
     }

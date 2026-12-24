@@ -211,15 +211,16 @@ export function destinationsShown(destinationIds: readonly string[], options: re
   }
 }
 
-/** Why reminders that are switched on still reach nobody; `all-unavailable` = every chosen device is gone or switched off, `no-device` = there is nothing to choose from either. */
-export type NothingSent = 'none-chosen' | 'all-unavailable' | 'no-device'
+/** Why reminders that are switched on still reach nobody; `all-unavailable` = every chosen device is gone or switched off, `no-device` = there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
+export type NothingSent = 'none-chosen' | 'none-chosen-none-listed' | 'all-unavailable' | 'no-device'
 
-/** `complete` = every source of devices answered; while one did not, nothing is claimed. */
+/** `complete` = every source of devices answered; while one did not, a chosen device that is missing may still receive, so nothing is claimed. */
 export function nothingSentOf(settings: MyCalendarNotifications, options: readonly CalendarNotificationDestination[], complete: boolean): NothingSent | null {
-  if (!settings.remindersEnabled || !complete) return null
-  const chosen = settings.destinationIds
+  if (!settings.remindersEnabled) return null
+  const { chosen, unavailable } = destinationsShown(settings.destinationIds, options)
   if (options.some((option) => option.enabled !== false && chosen.includes(option.id))) return null
-  if (options.length === 0) return 'no-device'
+  if (!complete && unavailable.length > 0) return null
+  if (options.length === 0) return complete ? 'no-device' : 'none-chosen-none-listed'
   return chosen.length === 0 ? 'none-chosen' : 'all-unavailable'
 }
 

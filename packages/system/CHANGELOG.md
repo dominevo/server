@@ -287,6 +287,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An artifact handed over by another addon is read to its end instead of waiting for ever
 - A notification group hands each member its own list of pictures, and only app members the correction bar.
 - The calendar reminder settings report a switched off device, and a list of devices that could not be read in full
+- The calendar reminder settings report a switched off device, a list of devices that could not be read in full, and a shared device an administrator chose for the person
 
 ### Removed
 

@@ -87,7 +87,10 @@ export type CalendarNotificationDestination = z.infer<typeof CalendarNotificatio
 
 export const CalendarNotificationsAnswerSchema = z.object({
   settings: MyCalendarNotificationsSchema,
-  /** Own targets for a regular person; an administrator is offered the others too. */
+  /**
+   * Own targets for a regular person, plus one that belongs to nobody while their rule holds it; an
+   * administrator is offered the others too.
+   */
   destinationOptions: z.array(CalendarNotificationDestinationSchema),
   /**
    * `false` = a source of targets did not answer, so an id or an option missing from

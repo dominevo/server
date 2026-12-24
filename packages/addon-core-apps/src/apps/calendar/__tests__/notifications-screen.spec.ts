@@ -444,12 +444,26 @@ describe('the Notifications page: changes', () => {
     expect(view.getByTestId('calendar-notify-destinations-sheet-away').textContent).toBe('Device that cannot be checked right now')
   })
 
-  it('while not every device could be read, an empty list is not "none of your devices"', async () => {
+  it('while not every device could be read, none chosen and a chosen one switched off still warn', async () => {
+    hubWith()
+    host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf(SETTINGS), destinationsComplete: false })
+    const none = page()
+    expect((await none.findByTestId('calendar-notify-nothing-sent')).textContent).toContain('you have not chosen')
+    cleanup()
+    host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf({ ...SETTINGS, destinationIds: ['phone'] }, [{ ...PHONE, enabled: false }]), destinationsComplete: false })
+    const off = page()
+    expect((await off.findByTestId('calendar-notify-nothing-sent')).textContent).toContain('switched off or not available')
+    expect(off.getByTestId('calendar-notify-destinations').textContent).not.toContain('cannot be checked')
+  })
+
+  it('while not every device could be read, an empty list is not "none of your devices"; none chosen is still said, with nothing to tap', async () => {
     hubWith()
     host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf(SETTINGS, []), destinationsComplete: false })
     const view = page()
     const row = await view.findByTestId('calendar-notify-destinations')
-    expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    const warning = view.getByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toBe('No reminder is sent: you have not chosen where to receive them.')
+    expect(warning.getAttribute('role')).not.toBe('button')
     expect(row.textContent).toContain('Some devices cannot be checked right now.')
     expect(row.textContent).not.toContain('None')
   })

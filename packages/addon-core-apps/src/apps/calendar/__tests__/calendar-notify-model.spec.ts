@@ -175,12 +175,16 @@ describe('where reminders go', () => {
     expect(nothingSentOf(held('phone'), options, true)).toBeNull()
     expect(destinationsShown(['phone'], mixed)).toEqual({ chosen: ['phone'], unavailable: [] })
   })
-  it('claims nothing while the devices were not all read', () => {
+  it('while the devices were not all read, claims only what does not depend on the missing ones', () => {
     const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
     expect(nothingSentOf(held('gone'), options, false)).toBeNull()
     expect(nothingSentOf(held('gone'), [], false)).toBeNull()
-    expect(nothingSentOf(held(), [], false)).toBeNull()
-    expect(nothingSentOf(held(), options, false)).toBeNull()
+    const off = [{ ...phone, enabled: false }, tablet]
+    expect(nothingSentOf(held('phone', 'gone'), off, false)).toBeNull()
+    expect(nothingSentOf(held('phone', 'tablet'), off, false)).toBeNull()
+    expect(nothingSentOf(held('phone'), off, false)).toBe('all-unavailable')
+    expect(nothingSentOf(held(), options, false)).toBe('none-chosen')
+    expect(nothingSentOf(held(), [], false)).toBe('none-chosen-none-listed')
   })
   it('counts the whole choice and names the devices the hub no longer offers', () => {
     expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ chosen: ['phone', 'tablet'], unavailable: [] })

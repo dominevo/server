@@ -138,6 +138,7 @@
   "v2.calendarApp.notify.destinations.unread": "Device that cannot be checked right now",
   "v2.calendarApp.notify.destinations.partial": "Some devices cannot be checked right now.",
   "v2.calendarApp.notify.nothingSent.noneChosen": "No reminder is sent: you have not chosen where to receive them. Tap to choose.",
+  "v2.calendarApp.notify.nothingSent.noneChosenNoneListed": "No reminder is sent: you have not chosen where to receive them.",
   "v2.calendarApp.notify.nothingSent.allUnavailable": "No reminder is sent: the devices you chose are switched off or not available. Tap to choose others.",
   "v2.calendarApp.notify.nothingSent.noDevice": "No reminder is sent: none of your devices can receive notifications yet.",
   "v2.calendarApp.notify.mute.label": "Mute",
