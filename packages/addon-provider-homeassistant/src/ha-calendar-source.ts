@@ -19,12 +19,29 @@ import type {
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
-import type { HaBrokerRegistry } from './ha-broker-registry.js'
 import type { PublishTargetHa } from './ha-integration-manager.js'
 import { type HaEntityState, HaEntityStateSchema } from './ha-types.js'
 
+/** One Home Assistant connection, as this source needs it. */
+export interface HaCalendarManager {
+  /** Whether the snapshot says what Home Assistant has right now. */
+  statesAreLive(): boolean
+  snapshotAllStates(): Readonly<Record<string, HaEntityState>>
+  publish(target: PublishTargetHa, payload: unknown): Promise<unknown>
+}
+
+export interface HaCalendarBroker {
+  readonly brokerId: string
+  readonly manager: HaCalendarManager
+}
+
+/** The connections of the addon, as this source needs them (the broker registry is one). */
+export interface HaCalendarBrokers {
+  listManagers(): readonly HaCalendarBroker[]
+}
+
 export interface HaCalendarSourceDeps {
-  readonly brokers: HaBrokerRegistry
+  readonly brokers: HaCalendarBrokers
   readonly logger: IScopedLogger
   /**
    * Entity ids to import (`calendar.*`) from ONE broker, each mapped to the id of the calendar
@@ -235,9 +252,7 @@ export function mapEvent(
 
 /** One `get_events` call can target many calendars (HA keys the response). */
 async function fetchEventsForEntities(
-  manager: {
-    publish: (target: PublishTargetHa, payload: unknown) => Promise<unknown>
-  },
+  manager: Pick<HaCalendarManager, 'publish'>,
   entityIds: readonly string[],
   startIso: string,
   endIso: string,
@@ -401,7 +416,7 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
 
 /** Discover every HA calendar entity (ignores the import filter) — for settings catalog. */
 export function listHaCalendarCatalog(
-  brokers: HaBrokerRegistry,
+  brokers: HaCalendarBrokers,
   onlyBrokerId?: string,
 ): readonly { readonly value: string; readonly label: string }[] {
   const out: { value: string; label: string }[] = []

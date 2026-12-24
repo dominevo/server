@@ -1,5 +1,7 @@
+import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  type HaCalendarManager,
   createHaCalendarSource,
   extractEvents,
   formatHaError,
@@ -7,6 +9,22 @@ import {
   parseHaDate,
 } from '../ha-calendar-source.js'
 import type { PublishTargetHa } from '../ha-integration-manager.js'
+import type { HaEntityState } from '../ha-types.js'
+
+/** A stand-in for the one call the source makes to Home Assistant. */
+type PublishMock = ReturnType<typeof vi.fn<HaCalendarManager['publish']>>
+
+function quietLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
 
 describe('parseHaDate', () => {
   it('parses all-day, ISO, and HA space-separated datetimes', () => {
@@ -150,13 +168,13 @@ describe('createHaCalendarSource listEvents', () => {
             },
           },
         ],
-      } as never,
+      },
       selectedCalendarIds: () =>
         new Map([
           ['calendar.a', 'cal_a'],
           ['calendar.b', 'cal_b'],
         ]),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
 
     const events = await source.listEvents({
@@ -184,7 +202,7 @@ describe('createHaCalendarSource: the selection is per broker', () => {
     last_updated: '',
     context: { id: 'x', parent_id: null, user_id: null },
   })
-  const manager = (publish: ReturnType<typeof vi.fn>) => ({
+  const manager = (publish: PublishMock): HaCalendarManager => ({
     statesAreLive: () => true,
     snapshotAllStates: () => ({ 'calendar.shared': state('calendar.shared') }),
     publish,
@@ -199,10 +217,10 @@ describe('createHaCalendarSource: the selection is per broker', () => {
           { brokerId: 'ha_a', manager: manager(publishA) },
           { brokerId: 'ha_b', manager: manager(publishB) },
         ],
-      } as never,
+      },
       selectedCalendarIds: (brokerId) =>
         brokerId === 'ha_a' ? new Map([['calendar.shared', 'cal_a']]) : new Map(),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
     const range = { startMs: 0, endMs: 1000 }
     await source.listEvents(range)
@@ -234,10 +252,10 @@ describe('createHaCalendarSource: every calendar names the record that owns it',
           { brokerId: 'ha_a', manager },
           { brokerId: 'ha_b', manager },
         ],
-      } as never,
+      },
       selectedCalendarIds: (brokerId) =>
         new Map([['calendar.home', brokerId === 'ha_a' ? 'cal_a' : 'cal_b']]),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
     expect((await source.listCalendars()).map((c) => c.instanceId)).toEqual(['cal_a', 'cal_b'])
   })
@@ -253,7 +271,7 @@ describe('createHaCalendarSource writes (planning#1393)', () => {
     context: { id: 'x', parent_id: null, user_id: null },
   })
 
-  function sourceOf(publish: ReturnType<typeof vi.fn>) {
+  function sourceOf(publish: PublishMock) {
     return createHaCalendarSource({
       brokers: {
         listManagers: () => [
@@ -270,14 +288,14 @@ describe('createHaCalendarSource writes (planning#1393)', () => {
             },
           },
         ],
-      } as never,
+      },
       selectedCalendarIds: () =>
         new Map([
           ['calendar.family', 'i1'],
           ['calendar.holidays', 'i2'],
           ['calendar.unsaid', 'i3'],
         ]),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
   }
 
@@ -365,7 +383,7 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
     context: { id: 'x', parent_id: null, user_id: null },
   })
 
-  function sourceOf(publish: ReturnType<typeof vi.fn>) {
+  function sourceOf(publish: PublishMock) {
     return createHaCalendarSource({
       brokers: {
         listManagers: () => [
@@ -378,13 +396,13 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
             },
           },
         ],
-      } as never,
+      },
       selectedCalendarIds: () =>
         new Map([
           ['calendar.a', 'cal_a'],
           ['calendar.gone', 'cal_gone'],
         ]),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
   }
 
@@ -466,7 +484,7 @@ describe('createHaCalendarSource: a Home Assistant that is not connected (planni
     context: { id: 'x', parent_id: null, user_id: null },
   })
 
-  function sourceOf(live: boolean, publish = vi.fn()) {
+  function sourceOf(live: boolean, publish: PublishMock = vi.fn(async () => null)) {
     return createHaCalendarSource({
       brokers: {
         listManagers: () => [
@@ -475,18 +493,19 @@ describe('createHaCalendarSource: a Home Assistant that is not connected (planni
             manager: {
               statesAreLive: () => live,
               // The cache of a disconnected connection is empty.
-              snapshotAllStates: () => (live ? { 'calendar.kept': state('calendar.kept') } : {}),
+              snapshotAllStates: (): Readonly<Record<string, HaEntityState>> =>
+                live ? { 'calendar.kept': state('calendar.kept') } : {},
               publish,
             },
           },
         ],
-      } as never,
+      },
       selectedCalendarIds: () =>
         new Map([
           ['calendar.kept', 'cal_kept'],
           ['calendar.removed', 'cal_removed'],
         ]),
-      logger: { warn: vi.fn(), child: vi.fn() } as never,
+      logger: quietLogger(),
     })
   }
 
@@ -500,7 +519,7 @@ describe('createHaCalendarSource: a Home Assistant that is not connected (planni
   })
 
   it('its checked read names every requested calendar unread and asks Home Assistant nothing', async () => {
-    const publish = vi.fn()
+    const publish: PublishMock = vi.fn(async () => null)
     const out = await sourceOf(false, publish).listEventsChecked?.({
       startMs: 0,
       endMs: 1_000,
@@ -513,6 +532,37 @@ describe('createHaCalendarSource: a Home Assistant that is not connected (planni
         { calendarId: 'calendar.removed', reason: 'unreachable' },
       ],
     })
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('states that are not live are not read, even when the snapshot still holds the entity', async () => {
+    // Connected again, the states of the new connection not in yet: what the snapshot holds is
+    // not what Home Assistant has, and a read from it would call its calendars complete.
+    const publish = vi.fn(async () => ({
+      response: { 'calendar.kept': { events: [] } },
+    }))
+    const source = createHaCalendarSource({
+      brokers: {
+        listManagers: () => [
+          {
+            brokerId: 'ha_001',
+            manager: {
+              statesAreLive: () => false,
+              snapshotAllStates: () => ({ 'calendar.kept': state('calendar.kept') }),
+              publish,
+            },
+          },
+        ],
+      },
+      selectedCalendarIds: () => new Map([['calendar.kept', 'cal_kept']]),
+      logger: quietLogger(),
+    })
+    const out = await source.listEventsChecked?.({
+      startMs: 0,
+      endMs: 1_000,
+      calendarIds: ['calendar.kept'],
+    })
+    expect(out?.unread).toEqual([{ calendarId: 'calendar.kept', reason: 'unreachable' }])
     expect(publish).not.toHaveBeenCalled()
   })
 

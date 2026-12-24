@@ -158,7 +158,8 @@ describe('HaBrokerRegistry — createEntry does not block on the connection', ()
  * the first states of a connection and its loss. A reader that lists entities (the calendar
  * source) must not take the purged cache of a lost connection for "no entities".
  *
- * Disarm: make `statesAreLive()` return `true`; the first and the last expectation fail.
+ * Disarm: make `statesAreLive()` return `true`; the first and the last expectation fail. Stop
+ * clearing `statesReceived` on disconnect; the reconnect case fails.
  */
 describe('HaIntegrationManager — statesAreLive', () => {
   interface FakeConnection {
@@ -208,6 +209,32 @@ describe('HaIntegrationManager — statesAreLive', () => {
 
     fake.listeners.get('disconnected')?.()
     expect(Object.keys(mgr.snapshotAllStates())).toEqual([])
+    expect(mgr.statesAreLive()).toBe(false)
+    await mgr.stop()
+  })
+
+  it('connected again is not live until the states of the NEW connection arrive', async () => {
+    const mgr = buildManager()
+    await mgr.start()
+    const fake = fakeConnection()
+    connectControl.resolve?.(fake.connection)
+    await settle()
+    fake.entityFeeds[0]?.({
+      a: { 'calendar.family': { s: 'off', a: {}, c: 'ctx', lc: 1, lu: 1 } },
+    })
+    expect(mgr.statesAreLive()).toBe(true)
+
+    vi.useFakeTimers()
+    const callsBefore = connectControl.calls
+    fake.listeners.get('disconnected')?.()
+    // The client dials again after its backoff; the new connection answers.
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(connectControl.calls).toBe(callsBefore + 1)
+    connectControl.resolve?.(fakeConnection().connection)
+    await vi.advanceTimersByTimeAsync(0)
+    await settle()
+    expect(mgr.getInfo().status).toBe('connected')
+    // The cache was purged with the old connection: nothing in it is known yet.
     expect(mgr.statesAreLive()).toBe(false)
     await mgr.stop()
   })
