@@ -1027,6 +1027,8 @@ export class LocalAuthAddon extends BaseAddon {
       // A deleted user's incoming shares go; what they own is the owner kind's to clean.
       ['shares', async () => this.sharing?.wipeUser(userId)],
       ['dashboard access', async () => this.dashboards?.load()],
+      // Every addon that offers rules drops this person's; the door logs one that did not answer.
+      ['notification rules', async () => this.ctx.api.appRules.removeUser.mutate({ userId })],
     ]
     for (const [what, step] of steps) {
       try {
