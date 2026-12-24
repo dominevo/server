@@ -166,8 +166,12 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
   const stateCounts = new Map<MediaWatchState, number>()
   const genreCounts = new Map<string, number>()
   const decadeCounts = new Map<number, number>()
+  const heldGenres = new Set<string>()
+  const heldDecades = new Set<number>()
   const kept: Facts[] = []
   for (const fact of facts) {
+    for (const genre of fact.genres) heldGenres.add(genre)
+    if (fact.decade !== null) heldDecades.add(fact.decade)
     const inState = states.size === 0 || states.has(fact.state)
     const inGenre = genres.size === 0 || fact.genres.some((genre) => genres.has(genre))
     const inDecade = decades.size === 0 || (fact.decade !== null && decades.has(fact.decade))
@@ -178,8 +182,14 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
     if (inState && inGenre && inDecade) kept.push(fact)
   }
   // A chosen value the other filters emptied stays listed, at zero: it can still be unticked.
-  for (const genre of genres) if (!genreCounts.has(genre)) genreCounts.set(genre, 0)
-  for (const decade of decades) if (!decadeCounts.has(decade)) decadeCounts.set(decade, 0)
+  // One this person's section never holds is left out, so the app drops it instead of showing
+  // a tick nobody can explain (a genre stored under another language, a title since removed).
+  for (const genre of genres) {
+    if (heldGenres.has(genre) && !genreCounts.has(genre)) genreCounts.set(genre, 0)
+  }
+  for (const decade of decades) {
+    if (heldDecades.has(decade) && !decadeCounts.has(decade)) decadeCounts.set(decade, 0)
+  }
 
   kept.sort(
     (a, b) =>

@@ -108,8 +108,10 @@ describe('browse and search of the library', () => {
       ['id'],
       rows.map((row) => asDb({ translations: null, details: null, recentAt: null, ...row })),
     )
-  const movieIds = async (userId: string, over: Parameters<LibraryBrowser['browse']>[1] | object = {}) =>
-    (await browser.browse(userId, { section: 'movies', ...over })).items.map((item) => item.id)
+  const movieIds = async (
+    userId: string,
+    over: Parameters<LibraryBrowser['browse']>[1] | object = {},
+  ) => (await browser.browse(userId, { section: 'movies', ...over })).items.map((item) => item.id)
 
   beforeEach(async () => {
     real = await openRealDb()
@@ -364,6 +366,26 @@ describe('browse and search of the library', () => {
       expect(page.letters.map((entry) => entry.letter)).toEqual(['B', 'C', 'S'])
     })
 
+    it('a chosen value the section never holds is not listed, so the app can drop it', async () => {
+      const page = await browser.browse('ann', {
+        section: 'movies',
+        filters: { genres: ['Unheard'], decades: [1700] },
+      })
+      expect(page.total).toBe(0)
+      expect(page.facets.genres.map((entry) => entry.value)).not.toContain('Unheard')
+      expect(page.facets.decades.map((entry) => entry.value)).not.toContain(1700)
+    })
+
+    it('a chosen genre this person may not see any title of is not listed either', async () => {
+      const all = await browser.browse('ann', { section: 'movies' })
+      const own = all.facets.genres.map((entry) => entry.value)
+      const kid = await browser.browse('kid', { section: 'movies', filters: { genres: own } })
+      const seen = (await browser.browse('kid', { section: 'movies' })).facets.genres
+      expect(kid.facets.genres.map((entry) => entry.value).toSorted()).toEqual(
+        seen.map((entry) => entry.value).toSorted(),
+      )
+    })
+
     it('is out of search: its title, its episodes and the people only it credits', async () => {
       const seen = await browser.search('ann', 'castle', undefined, undefined)
       expect(seen.titles.items.map((item) => item.id)).toEqual(['m-dune'])
@@ -430,7 +452,9 @@ describe('browse and search of the library', () => {
       await seed([movie('m-pct', '100% Wool')])
       expect((await browser.search('ann', '%', undefined, undefined)).titles.total).toBe(1)
       expect((await browser.search('ann', '_', undefined, undefined)).titles.total).toBe(0)
-      expect((await browser.search('ann', `' OR 1=1 --`, undefined, undefined)).titles.total).toBe(0)
+      expect((await browser.search('ann', `' OR 1=1 --`, undefined, undefined)).titles.total).toBe(
+        0,
+      )
     })
 
     it("a person opens the list of their titles, with the caller's filters", async () => {
