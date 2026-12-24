@@ -37,7 +37,7 @@ const ELSEWHERE_HIT = {
 }
 
 function search(view: ReturnType<typeof mountScreen>, text: string): void {
-  fireEvent.change(view.getByLabelText('Search series and movies'), {
+  fireEvent.change(view.getByLabelText('Search titles, people and episodes'), {
     target: { value: text },
   })
 }

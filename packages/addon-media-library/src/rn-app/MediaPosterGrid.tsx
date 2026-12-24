@@ -3,8 +3,16 @@
  * Series and Movies sections and by search. A tap opens the item (a series page,
  * or the player for a movie).
  */
-import React from 'react'
-import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import React, { useState } from 'react'
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native'
 import { cardMenuProps } from './media-card-menu.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
@@ -31,14 +39,39 @@ export interface MediaPosterGridProps {
   readonly bottomInset: number
   /** Drawn under the last row, inside the same scroll. */
   readonly footer?: React.ReactNode
+  /** Drawn above the first row, inside the same scroll. */
+  readonly header?: React.ReactNode
+  /** The list came near its end: the caller reads the next page. */
+  readonly onEndReached?: () => void
+  /**
+   * The width to lay out for before the grid measured itself, when it is not the whole window
+   * (a column beside it). The measured width replaces it: the shell's own rail is not ours to know.
+   */
+  readonly width?: number
+  /** The narrowest tile; the kit of a phone by default. */
+  readonly minTile?: number
+  /** Room kept free on the right of the rows (a letter rail over the list). */
+  readonly rightInset?: number
+  readonly testID?: string
 }
+
+/** How far from the end, in screens, the next page is asked for. */
+const END_REACHED_THRESHOLD = 1.5
 
 export function MediaPosterGrid({
   items,
   bottomInset,
   footer,
+  header,
+  onEndReached,
+  width: givenWidth,
+  minTile,
+  rightInset = 0,
+  testID,
 }: MediaPosterGridProps): React.JSX.Element {
-  const { width } = useWindowDimensions()
+  const window = useWindowDimensions()
+  const [measured, setMeasured] = useState<number | null>(null)
+  const width = (measured ?? givenWidth ?? window.width) - rightInset
   const { colors } = useKitTheme()
   const nav = useMediaNav()
   const urls = useMediaUrls()
@@ -51,10 +84,16 @@ export function MediaPosterGrid({
     return watchActions(item.progress?.watched === true ? 1 : 0, 1)
   }
   const bottomPadding = useBottomInset(bottomInset)
-  const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER)
+  const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER, minTile)
   const tileHeight = Math.round(tileWidth * 1.5)
   return (
-    <>
+    <View
+      style={styles.frame}
+      onLayout={(e: LayoutChangeEvent) => {
+        const next = Math.round(e.nativeEvent.layout.width)
+        if (next > 0) setMeasured(next)
+      }}
+    >
       {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
         key={columns}
@@ -62,7 +101,14 @@ export function MediaPosterGrid({
         numColumns={columns}
         keyExtractor={(item) => item.id}
         columnWrapperStyle={{ gap: GRID_GAP }}
-        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
+        testID={testID}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: bottomPadding, paddingRight: SCREEN_GUTTER + rightInset },
+        ]}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={END_REACHED_THRESHOLD}
+        ListHeaderComponent={header}
         renderItem={({ item }) => (
           <Pressable
             style={{ width: tileWidth, gap: SPACING.md }}
@@ -103,7 +149,7 @@ export function MediaPosterGrid({
         ListFooterComponent={footer}
       />
       {watchMenu.sheet}
-    </>
+    </View>
   )
 }
 
@@ -112,6 +158,7 @@ function Separator(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
+  frame: { flex: 1 },
   content: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg },
   separator: { height: SPACING.xl },
   name: { fontSize: 13, fontWeight: TYPOGRAPHY.weight.medium },

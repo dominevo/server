@@ -1,48 +1,403 @@
 /**
- * MediaBrowseScreen — the Series, Movies and Videos sections: the library's titles as a
- * poster grid, sorted by title as the hub lists them.
+ * MediaBrowseScreen — the Series, Movies and Videos sections, and the titles of one person: a
+ * poster grid the hub filters, counts, sorts and pages. A phone has the filters as pills and
+ * sheets and the letters down its edge; a wide window has them as a column with counts.
+ *
+ * Four states are never confused: not answered yet, failed, a section with nothing in it, and a
+ * section whose filters leave nothing. A hub without the browse method lists the section as it
+ * always did, without the controls.
  */
-import React from 'react'
-import { StyleSheet, View } from 'react-native'
-import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
+import React, { useEffect, useState } from 'react'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import {
+  EmptyState,
+  FilterChips,
+  Icon,
+  KIT_WIDE_BREAKPOINT,
+  SkeletonBox,
+  haptics,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
+import { FILTER_COLUMN_WIDTH, MediaFilterColumn } from './components/MediaFilterColumn.js'
+import { MediaFilterSheet } from './components/MediaFilterSheet.js'
+import { LETTER_RAIL_WIDTH, MediaLetterRail } from './components/MediaLetterRail.js'
+import { MediaSortSheet } from './components/MediaSortSheet.js'
+import { useBottomInset } from './media-bottom-inset.js'
+import {
+  WATCH_STATES,
+  decadeLabel,
+  mergedItems,
+  toggled,
+  withoutFilters,
+  type BrowseChoice,
+  type BrowsePage,
+  type MediaBrowseSection,
+  type MediaWatchState,
+} from './media-browse.js'
+import {
+  STATE_ID,
+  STATE_KEY,
+  activeFilters,
+  countLine,
+  keepFilters,
+  showLine,
+  sortLine,
+} from './media-browse-labels.js'
+import { GRID_MIN_TILE_WIDE } from './media-grid.js'
+import type { MediaPerson } from './media-model.js'
+import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
-import { useBrowse, type BrowseKind } from './use-media.js'
-import { EmptyState, SkeletonBox } from '@dominevo/viewer-kit'
+import { useBrowseChoice, useBrowsePages } from './use-media-browse.js'
 import { useMediaT } from './use-media-t.js'
 
 export interface MediaBrowseScreenProps {
-  readonly kind: BrowseKind
+  readonly section: MediaBrowseSection
+  /** With the `titles` section: whose titles. */
+  readonly personId?: number
+  /** Told who the list is about, once the hub named them. */
+  readonly onPerson?: (person: MediaPerson) => void
 }
 
-const EMPTY_KEY: Readonly<Record<BrowseKind, string>> = {
+const EMPTY_KEY: Readonly<Record<MediaBrowseSection, string>> = {
   series: 'media.browse.noSeries',
-  movie: 'media.browse.noMovies',
-  video: 'media.browse.noVideos',
+  movies: 'media.browse.noMovies',
+  videos: 'media.browse.noVideos',
+  titles: 'media.browse.noTitles',
 }
 
-export function MediaBrowseScreen({ kind }: MediaBrowseScreenProps): React.JSX.Element {
+const GENRE_PILL = 'genre'
+const YEAR_PILL = 'year'
+type OpenSheet = 'genre' | 'year' | 'sort' | null
+
+const SORT_ICON = 16
+
+function isStatePill(id: string): id is `state:${MediaWatchState}` {
+  return WATCH_STATES.some((state) => id === `${STATE_ID}${state}`)
+}
+
+export function MediaBrowseScreen({
+  section,
+  personId,
+  onPerson,
+}: MediaBrowseScreenProps): React.JSX.Element {
   const t = useMediaT()
-  const browse = useBrowse(kind)
-  if (browse.isError) {
-    return (
-      <MediaErrorState title={t('media.browse.loadFailed')} onRetry={() => void browse.refetch()} />
-    )
+  const { colors } = useKitTheme()
+  const { width } = useWindowDimensions()
+  const bottomInset = useBottomInset(SPACING['2xl'])
+  const wide = width >= KIT_WIDE_BREAKPOINT
+  const { choice, ready, setChoice } = useBrowseChoice(section)
+  const [from, setFrom] = useState<string | null>(null)
+  const [sheet, setSheet] = useState<OpenSheet>(null)
+  const pages = useBrowsePages({
+    section,
+    choice,
+    personId: personId ?? null,
+    from,
+    enabled: ready,
+  })
+  const first: BrowsePage | undefined = pages.data?.pages[0]
+  const person = first?.person ?? null
+  useEffect(() => {
+    if (person !== null) onPerson?.(person)
+    // `onPerson` is the caller's closure; the person is what changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [person?.id, person?.name])
+
+  /** A new choice is a new list: it starts at its top, not at the letter the old one was on. */
+  const change = (next: BrowseChoice): void => {
+    setFrom(null)
+    setChoice(next)
   }
-  if (browse.isPending) {
+
+  // A stored value the section no longer holds (a genre kept under another language, a decade
+  // whose titles left) would hide every title unseen: the hub leaves it out, and it is dropped.
+  const known = first !== undefined && !first.legacy ? first.facets : null
+  useEffect(() => {
+    if (known === null || pages.isPlaceholderData) return
+    const genres = choice.genres.filter((genre) => known.genres.some((e) => e.value === genre))
+    const decades = choice.decades.filter((decade) => known.decades.some((e) => e.value === decade))
+    if (genres.length !== choice.genres.length || decades.length !== choice.decades.length) {
+      change({ ...choice, genres, decades })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [known])
+
+  if (first === undefined) {
+    if (pages.isError) {
+      return (
+        <MediaErrorState
+          title={t('media.browse.loadFailed')}
+          onRetry={() => void pages.refetch()}
+        />
+      )
+    }
     return (
-      <View style={styles.skeletons}>
+      <View style={styles.skeletons} testID="media-browse-pending">
         <SkeletonBox style={styles.skeleton} />
       </View>
     )
   }
-  if (browse.data.items.length === 0) {
-    return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[kind])} />
+  if (first.sectionTotal === 0) {
+    return <EmptyState icon="clapperboard" title={t(EMPTY_KEY[section])} />
   }
-  return <MediaPosterGrid items={browse.data.items} bottomInset={SPACING['2xl']} />
+  const items = mergedItems(pages.data?.pages ?? [])
+  const more = (): void => {
+    if (pages.hasNextPage && !pages.isFetchingNextPage && !pages.isFetchNextPageError) {
+      void pages.fetchNextPage()
+    }
+  }
+  const footer = pages.isFetchNextPageError ? (
+    <View style={styles.moreFailed} testID="media-browse-more-failed">
+      <MediaErrorState
+        title={t('media.browse.moreFailed')}
+        onRetry={() => void pages.fetchNextPage()}
+      />
+    </View>
+  ) : pages.isFetchingNextPage ? (
+    <View style={styles.moreLoading}>
+      <SkeletonBox style={styles.moreSkeleton} />
+    </View>
+  ) : undefined
+  if (first.legacy) {
+    return <MediaPosterGrid items={items} bottomInset={SPACING['2xl']} testID="media-browse-list" />
+  }
+
+  const { facets } = first
+  const filters = activeFilters(t, choice)
+  const sortButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('media.browse.sort.open', { order: sortLine(t, choice.sort) })}
+      testID="media-browse-sort"
+      style={styles.sort}
+      onPress={() => {
+        haptics.tap()
+        setSheet('sort')
+      }}
+    >
+      <Icon name="arrow-up-down" size={SORT_ICON} color={colors.foregroundMuted} />
+      <Text style={[styles.sortText, { color: colors.foreground }]} numberOfLines={1}>
+        {sortLine(t, choice.sort)}
+      </Text>
+    </Pressable>
+  )
+  const summary = (
+    <Text
+      style={[styles.count, { color: colors.foregroundMuted }]}
+      testID="media-browse-count"
+      numberOfLines={1}
+    >
+      {countLine(t, section, first.total, first.sectionTotal)}
+    </Text>
+  )
+  const noMatch =
+    first.total === 0 ? (
+      <EmptyState
+        icon="search"
+        title={t('media.browse.noMatch')}
+        action={{
+          label: t('media.browse.filter.resetAll'),
+          onPress: () => change(withoutFilters(choice)),
+        }}
+      />
+    ) : null
+  const sortSheet = (
+    <MediaSortSheet
+      visible={sheet === 'sort'}
+      sort={choice.sort}
+      onChange={(sort) => change({ ...choice, sort })}
+      onClose={() => setSheet(null)}
+    />
+  )
+
+  if (wide) {
+    return (
+      <View style={styles.wide}>
+        <MediaFilterColumn
+          facets={facets}
+          choice={choice}
+          onChange={change}
+          bottomInset={bottomInset}
+        />
+        <View style={styles.main}>
+          <View style={styles.bar}>
+            {summary}
+            <View style={styles.active}>
+              {filters.length > 0 ? (
+                <FilterChips
+                  testID="media-browse-active"
+                  options={filters.map((filter) => ({
+                    id: filter.id,
+                    label: `${filter.label}  ×`,
+                  }))}
+                  selected={filters.map((filter) => filter.id)}
+                  onChange={(keep) => change(keepFilters(choice, keep))}
+                />
+              ) : null}
+            </View>
+            {sortButton}
+          </View>
+          {noMatch ?? (
+            <MediaPosterGrid
+              items={items}
+              bottomInset={SPACING['2xl']}
+              width={width - FILTER_COLUMN_WIDTH}
+              minTile={GRID_MIN_TILE_WIDE}
+              onEndReached={more}
+              footer={footer}
+              testID="media-browse-list"
+            />
+          )}
+        </View>
+        {sortSheet}
+      </View>
+    )
+  }
+
+  const pills = [
+    ...facets.states.map((entry) => ({
+      id: `${STATE_ID}${entry.value}`,
+      label: t(STATE_KEY[entry.value]),
+    })),
+    ...(facets.genres.length > 0
+      ? [
+          {
+            id: GENRE_PILL,
+            label:
+              choice.genres.length > 0
+                ? `${t('media.browse.filter.genre')} · ${choice.genres.length}`
+                : t('media.browse.filter.genre'),
+          },
+        ]
+      : []),
+    ...(facets.decades.length > 0
+      ? [
+          {
+            id: YEAR_PILL,
+            label:
+              choice.decades.length > 0
+                ? `${t('media.browse.filter.year')} · ${choice.decades.length}`
+                : t('media.browse.filter.year'),
+          },
+        ]
+      : []),
+  ]
+  const pillsOn = [
+    ...choice.states.map((state) => `${STATE_ID}${state}`),
+    ...(choice.genres.length > 0 ? [GENRE_PILL] : []),
+    ...(choice.decades.length > 0 ? [YEAR_PILL] : []),
+  ]
+  const pressPill = (next: readonly string[]): void => {
+    const pressed =
+      next.find((id) => !pillsOn.includes(id)) ?? pillsOn.find((id) => !next.includes(id))
+    if (pressed === undefined) return
+    if (pressed === GENRE_PILL || pressed === YEAR_PILL) {
+      setSheet(pressed)
+      return
+    }
+    if (!isStatePill(pressed)) return
+    const state = WATCH_STATES.find((entry) => pressed === `${STATE_ID}${entry}`)
+    if (state !== undefined) change({ ...choice, states: toggled(choice.states, state) })
+  }
+  const showRail = first.letters.length > 1
+  return (
+    <View style={styles.page}>
+      <View style={styles.pills}>
+        <FilterChips
+          testID="media-browse-pills"
+          options={pills}
+          selected={pillsOn}
+          onChange={pressPill}
+        />
+      </View>
+      <View style={styles.bar}>
+        {summary}
+        <View style={styles.active} />
+        {sortButton}
+      </View>
+      <View style={styles.list}>
+        {noMatch ?? (
+          <>
+            <MediaPosterGrid
+              items={items}
+              bottomInset={SPACING['2xl']}
+              rightInset={showRail ? LETTER_RAIL_WIDTH - SPACING.md : 0}
+              onEndReached={more}
+              footer={footer}
+              testID="media-browse-list"
+            />
+            {showRail ? (
+              <MediaLetterRail
+                letters={first.letters}
+                active={from}
+                onPick={(letter) => setFrom(letter.cursor)}
+              />
+            ) : null}
+          </>
+        )}
+      </View>
+      <MediaFilterSheet
+        testID="media-genre-sheet"
+        visible={sheet === 'genre'}
+        title={t('media.browse.filter.genre')}
+        hint={t('media.browse.filter.genreHint')}
+        options={facets.genres.map((entry) => ({
+          id: entry.value,
+          label: entry.value,
+          count: entry.count,
+        }))}
+        selected={choice.genres}
+        onChange={(genres) => change({ ...choice, genres })}
+        showLabel={showLine(t, section, first.total)}
+        onClose={() => setSheet(null)}
+      />
+      <MediaFilterSheet
+        testID="media-year-sheet"
+        visible={sheet === 'year'}
+        title={t('media.browse.filter.year')}
+        options={facets.decades.map((entry) => ({
+          id: String(entry.value),
+          label: decadeLabel(entry.value),
+          count: entry.count,
+        }))}
+        selected={choice.decades.map(String)}
+        onChange={(decades) => change({ ...choice, decades: decades.map(Number) })}
+        showLabel={showLine(t, section, first.total)}
+        onClose={() => setSheet(null)}
+      />
+      {sortSheet}
+    </View>
+  )
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  wide: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1 },
+  list: { flex: 1 },
   skeletons: { padding: SCREEN_GUTTER },
   skeleton: { height: 220 },
+  pills: { paddingLeft: SCREEN_GUTTER, paddingTop: SPACING.lg },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.lg,
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingTop: SPACING.lg,
+    minHeight: 44,
+  },
+  active: { flex: 1 },
+  count: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
+  sort: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 44,
+    flexShrink: 1,
+  },
+  sortText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium, flexShrink: 1 },
+  moreFailed: { paddingTop: SPACING.xl },
+  moreLoading: { paddingTop: SPACING.xl },
+  moreSkeleton: { height: 48 },
 })
