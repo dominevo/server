@@ -865,7 +865,7 @@
         "$extensions": {
           "mode": {
             "dark": "#0c0a09",
-            "light": "#ffffff"
+            "light": "#0c0a09"
           }
         }
       },
@@ -1009,6 +1009,16 @@
           }
         }
       },
+      "heat": {
+        "$value": "#f06ac0",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#f06ac0",
+            "light": "#c01a78"
+          }
+        }
+      },
       "successFill": {
         "$value": "#4ade80",
         "$type": "color",
@@ -1089,13 +1099,33 @@
           }
         }
       },
+      "heatFill": {
+        "$value": "#f06ac0",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#f06ac0",
+            "light": "#c01a78"
+          }
+        }
+      },
+      "heatOn": {
+        "$value": "#0c0a09",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#0c0a09",
+            "light": "#ffffff"
+          }
+        }
+      },
       "primaryFill": {
         "$value": "#f59e42",
         "$type": "color",
         "$extensions": {
           "mode": {
             "dark": "#f59e42",
-            "light": "#c2410c"
+            "light": "#e67e22"
           }
         }
       },
@@ -1105,7 +1135,7 @@
         "$extensions": {
           "mode": {
             "dark": "#0c0a09",
-            "light": "#ffffff"
+            "light": "#0c0a09"
           }
         }
       },
@@ -1821,6 +1851,17 @@
           "twin": "{mobile.color.info}"
         }
       },
+      "heat": {
+        "$value": "{web.color.heat}",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "{web.color.heat}",
+            "light": "{web.color.heat}"
+          },
+          "twin": "{mobile.color.heat}"
+        }
+      },
       "scrim": {
         "$value": "{web.color.scrim}",
         "$type": "color",
@@ -1918,6 +1959,28 @@
             "light": "{web.color.info-on}"
           },
           "twin": "{mobile.color.infoOn}"
+        }
+      },
+      "heat-fill": {
+        "$value": "{web.color.heat-fill}",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "{web.color.heat-fill}",
+            "light": "{web.color.heat-fill}"
+          },
+          "twin": "{mobile.color.heatFill}"
+        }
+      },
+      "heat-on": {
+        "$value": "{web.color.heat-on}",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "{web.color.heat-on}",
+            "light": "{web.color.heat-on}"
+          },
+          "twin": "{mobile.color.heatOn}"
         }
       },
       "category-a": {

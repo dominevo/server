@@ -11790,10 +11790,10 @@
           "doc": "0..100; null when the gateway does not report it (the fan stands still)."
         },
         {
-          "name": "cold",
-          "type": "boolean",
+          "name": "tone",
+          "type": "CardTone",
           "optional": false,
-          "doc": "The fan's colour: warm (heat) or cold (info: cooling, defrost)."
+          "doc": "The turning fan's colour: the tone of what the pump does."
         },
         {
           "name": "className",
@@ -26397,7 +26397,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/water-heater/WaterHeaterCard.tsx",
-      "summary": ""
+      "summary": "\"At temperature\" is said only when both temperatures are known; otherwise the heater is just on."
     },
     {
       "name": "waterHeaterToneOf",
