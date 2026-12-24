@@ -4195,6 +4195,13 @@
       "summary": "One short reading in a side column."
     },
     {
+      "name": "COMMAND_MUTATION_DEFAULTS",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/command-mutation-defaults.ts",
+      "summary": "How React Query treats a COMMAND (a mutation) while the hub is unreachable."
+    },
+    {
       "name": "CommandSlider",
       "kind": "component",
       "area": "composites",

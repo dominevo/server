@@ -376,6 +376,21 @@ capability schemas as `import type` — `scripts/check-cap-status-type-imports.t
 fails the build on a value import, because that would pull a Zod schema into the
 client bundle.
 
+### A command never waits for the hub to come back
+
+A query asked while the hub socket is down waits and is answered later. A command must not: "unlock"
+would run whenever the hub returned. The SDK (`packages/sdk/src/command-delivery.ts`) sends a
+mutation within 5 s or rejects it for good
+([D1248](../decisions/adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md)):
+
+| Error | Guard | Meaning | What the UI may offer |
+| --- | --- | --- | --- |
+| `HubNotConnectedError` | `isHubNotConnectedError` | never sent, will not run | try again |
+| `CommandOutcomeUnknownError` | `isCommandOutcomeUnknownError` | sent, the connection dropped before the answer | check the state first |
+
+React Query has its own offline queue for mutations, so every `QueryClient` that carries hub commands
+takes `COMMAND_MUTATION_DEFAULTS` from `@dominevo/ui-library` as `defaultOptions.mutations`.
+
 ### An unanswered query is not an empty answer
 
 A panel gated on a component being installed has THREE things to say and a

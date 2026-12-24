@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device lists: names stay readable beside devices with long controls (dimmers, fans, thermostats), on a phone too
 - Customize tab: a device that can fire events has a Controls section listing what it commands, where you add, edit, switch off and remove those links
 - Customize tab: saving a linked trigger that someone else changed while you were editing it is refused with a message, instead of overwriting their change
+### Fixed
+
+- A command started while the hub is unreachable (unlock, open, arm) fails with an error and no longer runs when the hub returns
 
 ## [0.1.168] - 2026-12-24
 

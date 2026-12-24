@@ -17,6 +17,7 @@ npm install @dominevo/sdk @dominevo/types @trpc/client
 
 `@dominevo/types` and `@trpc/client` are not bundled: the published build imports
 both at runtime, so they must be installed alongside.
+`@trpc/client` must be 11.9 or later.
 
 ## Quickstart
 
@@ -56,6 +57,25 @@ system.close()
 If `login` returns `requiresTotp`, the returned `token` is a challenge — pass it
 to `system.loginVerifyTotp(challengeToken, code)` to exchange it for a session
 token. Passkeys have an equivalent pair of methods.
+
+## Commands while the hub is unreachable
+
+Over the WebSocket, a query waits for the hub to come back. A mutation does not: it is sent within
+`commandSendLimitMs` (default 5000) or rejected, and it never runs afterwards.
+
+```ts
+import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
+
+try {
+  await system.trpcClient.lockControl.unlock.mutate({ deviceId: 42 })
+} catch (error) {
+  if (isHubNotConnectedError(error)) {
+    // Never sent. Safe to ask again.
+  } else if (isCommandOutcomeUnknownError(error)) {
+    // Sent, but the connection dropped before the answer: read the state first.
+  }
+}
+```
 
 ## What's exported
 

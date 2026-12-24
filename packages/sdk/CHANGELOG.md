@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A command sent while the hub is unreachable (unlock, open, arm) is given up after 5 seconds with a clear error and never runs later; a command cut off before its answer is reported as unknown and never repeated
+
 ## [0.1.3] - 2026-12-08
 
 ### Changed
