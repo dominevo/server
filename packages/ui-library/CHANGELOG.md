@@ -7,16 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters
+- In the light theme a primary button is a lighter orange with dark text; every solid colour now carries its own readable text colour
+- The climate and air conditioner controls and the plug-in heater page use the same mode colours as the device cards: heat, blue for cooling, amber for automatic modes
+- The music tile of a media player is readable in the light theme
+- A water heater at temperature or in away mode is amber, and reads On instead of At temperature while a temperature is not known
+- A heat pump that runs without saying whether it heats or cools shows Running in amber, and the device page picture takes the colour of what the heat pump or heater does
+
 ## [0.1.102] - 2026-12-24
 
 ### Changed
 
 - The cards of a running humidifier and pet fountain are amber instead of blue.
 - The climate card is amber in auto and heat/cool mode, whatever the device is doing
-- Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters
-- In the light theme a primary button is a lighter orange with dark text; every solid colour now carries its own readable text colour
-- The climate and air conditioner controls and the plug-in heater page use the same mode colours as the device cards: heat, blue for cooling, amber for automatic modes
-- The music tile of a media player is readable in the light theme
 
 ## [0.1.101] - 2026-12-24
 

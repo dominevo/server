@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Badges and check marks on the primary colour are readable in the light theme
+- The new heat pump state Running and water heater state On are translated
+
 ## [0.1.168] - 2026-12-24
 
 ### Changed
@@ -18,10 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
-
-### Fixed
-
-- Badges and check marks on the primary colour are readable in the light theme
 
 ## [0.1.166] - 2026-12-24
 

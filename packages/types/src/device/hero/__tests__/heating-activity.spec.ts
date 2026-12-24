@@ -3,7 +3,8 @@
  * tile share (planning#1422): magenta only while it really heats, blue while it cools.
  *
  * Disarm (each makes a case below fail): read a missing temperature as 0; count "away" or "at
- * temperature" as heating; ignore `compressorRunning`; take the tile tone from the table alone; let
+ * temperature" as heating; ignore `compressorRunning`; take the tile tone from the table alone; fall
+ * back to heating when a running pump names no active circuit; read `heatCool` as heating; let
  * a thermostat cap bound next to a heat pump colour it.
  */
 import { describe, expect, it } from 'vitest'
@@ -27,9 +28,9 @@ const WATER: WaterHeaterStatus = {
   lastChangedAt: 1,
 }
 
-const circuit = (
-  kind: HeatPumpStatus['circuits'][number]['kind'],
-): HeatPumpStatus['circuits'][number] => ({
+type Circuit = HeatPumpStatus['circuits'][number]
+
+const circuit = (kind: Circuit['kind'], over: Partial<Circuit> = {}): Circuit => ({
   id: kind,
   kind,
   label: kind,
@@ -53,7 +54,19 @@ const circuit = (
   maxCylinderTemp: null,
   yieldKwh: null,
   deviceId: null,
+  ...over,
 })
+
+/** A circuit as a gateway that does not say which one it serves reports it. */
+const listed = (kind: Circuit['kind'], over: Partial<Circuit> = {}): Circuit =>
+  circuit(kind, { active: null, ...over })
+
+/** A room circuit whose heat/cool setting reads `value` (null: the read had no value). */
+const room = (value: string | null, over: Partial<Circuit> = {}): Circuit =>
+  listed('heating', {
+    heatCoolMode: { value, allowed: ['heat', 'cool', 'heatCool'] },
+    ...over,
+  })
 
 const PUMP: HeatPumpStatus = {
   circuits: [circuit('heating')],
@@ -148,6 +161,61 @@ describe('heat pump', () => {
     }
     expect(heatPumpActivityOf(silent)).toBe('idle')
     expect(pump(silent)).toEqual(all('muted', 'running'))
+  })
+
+  it.each<[string, readonly Circuit[], string, HeroTone]>([
+    ['heating circuits', [listed('heating'), listed('dhw')], 'heat', 'heat'],
+    ['a circuit set to heat', [room('heat')], 'heat', 'heat'],
+    ['a cooling circuit', [listed('cooling')], 'cool', 'info'],
+    ['cooling beside hot water', [listed('dhw'), listed('cooling')], 'cool', 'info'],
+    ['only hot water', [listed('dhw')], 'dhw', 'heat'],
+    ['heating and cooling', [listed('heating'), listed('cooling')], 'running', 'primary'],
+    ['an automatic heat/cool circuit', [room('heatCool'), listed('dhw')], 'running', 'primary'],
+    ['a heat/cool setting with no value', [room(null)], 'running', 'primary'],
+    ['automatic beside cooling', [room('heatCool'), listed('cooling')], 'running', 'primary'],
+    ['no circuit', [], 'running', 'primary'],
+    ['only solar', [listed('solar')], 'running', 'primary'],
+    ['a circuit known at rest', [listed('heating', { active: false })], 'running', 'primary'],
+    [
+      'cooling while the heating circuit rests',
+      [listed('heating', { active: false }), listed('cooling')],
+      'cool',
+      'info',
+    ],
+  ])('runs with no circuit known active: %s', (_, circuits, activity, tone) => {
+    expect(heatPumpActivityOf({ ...PUMP, circuits: [...circuits] })).toBe(activity)
+    expect(pump({ circuits: [...circuits] })).toEqual(all(tone, 'running'))
+  })
+
+  it('a demand for hot water says what the pump does; no other demand claims heating', () => {
+    const mixed = { ...PUMP, circuits: [room('heatCool'), listed('dhw')] }
+    expect(heatPumpActivityOf({ ...mixed, heatDemand: 'dhw' })).toBe('dhw')
+    expect(heatPumpActivityOf({ ...mixed, heatDemand: 'ch' })).toBe('running')
+    expect(heatPumpActivityOf({ ...mixed, heatDemand: 'frost' })).toBe('running')
+    expect(heatPumpActivityOf({ ...mixed, heatDemand: 'idle' })).toBe('running')
+    expect(heatPumpActivityOf({ ...PUMP, circuits: [circuit('cooling')], heatDemand: 'dhw' })).toBe(
+      'cool',
+    )
+    expect(heatPumpActivityOf({ ...mixed, heatDemand: 'dhw', compressorRunning: false })).toBe(
+      'idle',
+    )
+  })
+
+  it('a solar circuit that works is not the pump heating', () => {
+    expect(heatPumpActivityOf({ ...PUMP, circuits: [circuit('solar'), listed('cooling')] })).toBe(
+      'cool',
+    )
+  })
+
+  it('the hero caption says what the active circuit does, and nothing when the pump rests', () => {
+    const caption = (over: Partial<HeatPumpStatus>): string | undefined =>
+      buildDraft(DeviceType.HeatPump, ['heat-pump-status'], {
+        'heat-pump-status': { ...PUMP, ...over },
+      }).caption?.en
+    expect(caption({})).toBe('{label} · HEATING')
+    expect(caption({ circuits: [circuit('cooling')] })).toBe('{label} · COOLING')
+    expect(caption({ compressorRunning: false })).toBeUndefined()
+    expect(caption({ circuits: [listed('cooling')] })).toBeUndefined()
   })
 
   it('another cap that names a tile state first does not take its colour away', () => {

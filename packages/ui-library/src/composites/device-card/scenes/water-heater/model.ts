@@ -6,8 +6,8 @@ export type WaterHeaterActivity = ReportedActivity | 'unknown'
 
 const TONE: Readonly<Record<WaterHeaterActivity, CardTone>> = {
   heat: 'heat',
-  idle: 'success',
-  away: 'info',
+  idle: 'primary',
+  away: 'primary',
   off: 'muted',
   unknown: 'muted',
 }

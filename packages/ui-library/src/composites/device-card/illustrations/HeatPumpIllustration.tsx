@@ -1,12 +1,14 @@
 import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
+import { cardToneClass } from '../shell/Corner'
+import type { CardTone } from '../shell/model'
 import { speedBand } from './AmbientFx'
 
 export interface HeatPumpIllustrationProps {
   /** 0..100; null when the gateway does not report it (the fan stands still). */
   readonly compressorPct: number | null
-  /** The fan's colour: warm (heat) or cold (info: cooling, defrost). */
-  readonly cold: boolean
+  /** The turning fan's colour: the tone of what the pump does. */
+  readonly tone: CardTone
   readonly className?: string
 }
 
@@ -19,7 +21,7 @@ const BLADE = 'M44 44c-3-10 0-22 8-24 7 1 4 14-8 24z'
  */
 export function HeatPumpIllustration({
   compressorPct,
-  cold,
+  tone,
   className,
 }: HeatPumpIllustrationProps): ReactElement {
   const spinning = compressorPct !== null && compressorPct > 0
@@ -29,11 +31,7 @@ export function HeatPumpIllustration({
       aria-hidden
       data-spin={spinning}
       data-speed={spinning ? speedBand(compressorPct) : undefined}
-      className={cn(
-        'dc-hp',
-        spinning ? (cold ? 'text-info' : 'text-heat') : 'text-foreground-muted',
-        className,
-      )}
+      className={cn('dc-hp', spinning ? cardToneClass(tone) : 'text-foreground-muted', className)}
     >
       <rect
         x={4}

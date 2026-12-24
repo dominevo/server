@@ -11,12 +11,7 @@ import { rowSelector } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
 import { unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation } from '../../shell/model'
-import {
-  type WaterHeaterActivity,
-  type WaterHeaterCardActions,
-  type WaterHeaterCardModel,
-  waterHeaterToneOf,
-} from './model'
+import { type WaterHeaterCardActions, type WaterHeaterCardModel, waterHeaterToneOf } from './model'
 
 export interface WaterHeaterCardProps {
   readonly model: WaterHeaterCardModel
@@ -37,14 +32,20 @@ export function waterHeaterFill(current: number | null, max: number | null): num
   return Math.max(MIN_FILL, Math.min(1, (current - COLD_FLOOR) / (top - COLD_FLOOR)))
 }
 
-export function waterHeaterStateLabel(activity: WaterHeaterActivity, t: UiTextFn): string {
-  switch (activity) {
+/** "At temperature" is said only when both temperatures are known; otherwise the heater is just on. */
+export function waterHeaterStateLabel(
+  model: Pick<WaterHeaterCardModel, 'activity' | 'currentTemp' | 'targetTemp'>,
+  t: UiTextFn,
+): string {
+  switch (model.activity) {
     case 'unknown':
       return unknownStateLabel(t)
     case 'heat':
       return t('uiLibrary.deviceCard.waterHeater.heating', 'Heating')
     case 'idle':
-      return t('uiLibrary.deviceCard.waterHeater.ready', 'At temperature')
+      return model.currentTemp === null || model.targetTemp === null
+        ? t('uiLibrary.deviceCard.waterHeater.on', 'On')
+        : t('uiLibrary.deviceCard.waterHeater.ready', 'At temperature')
     case 'away':
       return t('uiLibrary.deviceCard.waterHeater.away', 'Away')
     case 'off':
@@ -163,7 +164,7 @@ export function WaterHeaterCard({
       showName={showName}
       activity={model.activity}
       state={{
-        label: waterHeaterStateLabel(model.activity, t),
+        label: waterHeaterStateLabel(model, t),
         since: model.since,
         tone: waterHeaterToneOf(model.activity),
       }}

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device that is heating has its own colour, heat, instead of the amber of any device that is on: thermostats, heaters, water heaters under their target and heat pumps; a heat pump that cools is blue
+- A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
+- A heat pump that runs without saying which circuit is working reads as running, in amber, instead of heating; the hero says cooling when it cools
+
 ## [0.1.140] - 2026-12-24
 
 ### Changed
@@ -31,8 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A thermostat or air conditioner in auto or heat/cool mode is shown in amber, as a device that is on, even while it rests
 - A media player in a small widget, on the Watch and in a device row keeps its volume and mute the longest, then play and pause, then previous and next
 - A jammed lock in a device row offers Lock and Unlock side by side instead of only Retry; Unlock still asks for a confirmation
-- A device that is heating has its own colour, heat, instead of the amber of any device that is on: thermostats, heaters, water heaters under their target and heat pumps; a heat pump that cools is blue
-- A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
 
 ## [0.1.138] - 2026-12-24
 

@@ -29,12 +29,14 @@ describe('which device heats', () => {
     expect(heatPumpToneOf('dhw')).toBe('heat')
     expect(heatPumpToneOf('cool')).toBe('info')
     expect(heatPumpToneOf('defrost')).toBe('info')
+    expect(heatPumpToneOf('running')).toBe('primary')
     expect(heatPumpToneOf('idle')).toBe('muted')
   })
 
   it('a water heater heats only while the water is below its target', () => {
     expect(waterHeaterToneOf('heat')).toBe('heat')
-    expect(waterHeaterToneOf('idle')).toBe('success')
+    expect(waterHeaterToneOf('idle')).toBe('primary')
+    expect(waterHeaterToneOf('away')).toBe('primary')
     expect(waterHeaterToneOf('off')).toBe('muted')
   })
 })
@@ -57,14 +59,21 @@ describe('how the heat tone is drawn', () => {
     )
   })
 
-  it('a heat pump fan is heat when it warms and info when it cools', () => {
+  it('a heat pump fan is heat when it warms and info when it cools, amber when neither is known', () => {
     const warm = classesIn(
-      render(<HeatPumpIllustration compressorPct={50} cold={false} />).container,
+      render(<HeatPumpIllustration compressorPct={50} tone="heat" />).container,
     )
-    const cold = classesIn(render(<HeatPumpIllustration compressorPct={50} cold />).container)
+    const cold = classesIn(
+      render(<HeatPumpIllustration compressorPct={50} tone="info" />).container,
+    )
     expect(warm).toContain('text-heat')
     expect(cold).toContain('text-info')
     expect(cold).not.toContain('text-heat')
+    const other = classesIn(
+      render(<HeatPumpIllustration compressorPct={50} tone="primary" />).container,
+    )
+    expect(other).toContain('text-primary-text')
+    expect(other).not.toMatch(/text-(heat|info)/)
   })
 
   it('the tank is warm at the top, and grey when off', () => {

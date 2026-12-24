@@ -351,10 +351,6 @@
           "en": "Good",
           "it": "Buona"
         },
-        "caption": {
-          "en": "CIRCUIT · HEATING",
-          "it": "CIRCUIT · IN RISCALDAMENTO"
-        },
         "badges": [],
         "remote": null,
         "historyLabel": {
@@ -10071,10 +10067,6 @@
           "en": "Heat pump",
           "it": "Pompa di calore"
         },
-        "caption": {
-          "en": "CIRCUIT · HEATING",
-          "it": "CIRCUIT · IN RISCALDAMENTO"
-        },
         "badges": [],
         "remote": null,
         "historyLabel": {
@@ -14713,8 +14705,7 @@
         "stateAssumed": false,
         "tileState": {
           "kind": "heat-pump",
-          "state": "running",
-          "activity": "heat"
+          "state": "running"
         },
         "look": {
           "icon": "wifi-off",

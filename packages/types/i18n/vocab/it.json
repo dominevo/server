@@ -702,6 +702,7 @@
   "hero.heatPump.copPill.text": "COP istantaneo {text}",
   "hero.heatPump.copPill.text.cop": "COP istantaneo —",
   "hero.heatPump.heatPump.caption.charging": "{label} · IN RISCALDAMENTO",
+  "hero.heatPump.heatPump.caption.cooling": "{label} · IN RAFFRESCAMENTO",
   "hero.heatPump.heatPump.consumption.slot.detail.label.else": "Termica",
   "hero.heatPump.heatPump.else": "Compressore {compressorPct} %",
   "hero.heatPump.heatPump.title": "Pompa di calore",

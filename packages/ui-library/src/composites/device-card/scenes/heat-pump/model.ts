@@ -9,6 +9,7 @@ const TONE: Readonly<Record<HeatPumpActivity, CardTone>> = {
   dhw: 'heat',
   cool: 'info',
   defrost: 'info',
+  running: 'primary',
   idle: 'muted',
 }
 

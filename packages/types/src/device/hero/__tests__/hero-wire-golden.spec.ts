@@ -30,6 +30,9 @@
  * that bind `water-heater` or `heat-pump-status` changed in `state` (the compressor status now
  * decides whether a pump runs), `look`, `background` and `tileState` only, and one sensor carries
  * the reading of its own kind instead of a media player's. Every other member was proved equal.
+ * The review of the same change moved 3 more cases, one member each: a pump at rest no longer has
+ * a "HEATING" caption (2), and a pump that runs for no known circuit no longer names `heat` as its
+ * tile activity (1).
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

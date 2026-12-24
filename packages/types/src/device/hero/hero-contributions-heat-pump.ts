@@ -15,7 +15,12 @@ import {
 } from '../../capabilities/heat-pump-status.cap.js'
 import { contribution, fact, reading, type HeroContribution } from './hero-contribution-kit.js'
 import type { TileHeatActivity } from '../tile/tile-vocabulary.js'
-import { heatPumpActivityOf, heatPumpRunningOf, type HeatPumpActivity } from './heating-activity.js'
+import {
+  heatPumpActiveCircuitOf,
+  heatPumpActivityOf,
+  heatPumpRunningOf,
+  type HeatPumpActivity,
+} from './heating-activity.js'
 import type { HeroFragment } from './hero-fragment.js'
 import type { HeroControl, HeroFact, HeroPill, HeroRow, HeroSideTile } from './hero-model.js'
 import { formatDegrees, thermalStatusText } from './climate-view.js'
@@ -308,12 +313,26 @@ function tilesOf(status: HeatPumpStatus): {
   return { left, right }
 }
 
-/** The tone the tile takes for what the pump does; heating water and heating a room look the same. */
-const TILE_ACTIVITY: Readonly<Record<HeatPumpActivity, TileHeatActivity>> = {
+/**
+ * The tone the tile takes for what the pump does; heating water and heating a room look the same.
+ * A pump that runs without saying which names no activity: it keeps the amber of a device that is on.
+ */
+const TILE_ACTIVITY: Readonly<Record<HeatPumpActivity, TileHeatActivity | undefined>> = {
   heat: 'heat',
   dhw: 'heat',
   cool: 'cool',
+  running: undefined,
   idle: 'idle',
+}
+
+/** What the active circuit does, in the caption's words; no line for a pump that rests. */
+function captionOf(status: HeatPumpStatus, activity: HeatPumpActivity): HeroPhrase | undefined {
+  const circuit = heatPumpActiveCircuitOf(status)
+  if (circuit === undefined || activity === 'idle') return undefined
+  const label = circuit.label.toUpperCase()
+  return activity === 'cool'
+    ? heroPhrase('heatPump.heatPump.caption.cooling', '{label} · COOLING', { label })
+    : heroPhrase('heatPump.heatPump.caption.charging', '{label} · HEATING', { label })
 }
 
 const heatPumpContribution = contribution(
@@ -337,7 +356,9 @@ const heatPumpContribution = contribution(
         ),
       )
     }
-    const charging = slice.circuits.find((c) => c.active === true)
+    const activity = heatPumpActivityOf(slice)
+    const tileActivity = TILE_ACTIVITY[activity]
+    const caption = captionOf(slice, activity)
     const tiles = tilesOf(slice)
     const pills = powerPills(slice)
     const rows: Draft<HeroRow>[] = [
@@ -363,16 +384,10 @@ const heatPumpContribution = contribution(
       tileState: {
         kind: 'heat-pump',
         state: running === false ? 'idle' : 'running',
-        activity: TILE_ACTIVITY[heatPumpActivityOf(slice)],
+        ...(tileActivity === undefined ? {} : { activity: tileActivity }),
       },
       title: heroPhrase('heatPump.heatPump.title', 'Heat pump'),
-      ...(charging === undefined
-        ? {}
-        : {
-            caption: heroPhrase('heatPump.heatPump.caption.charging', '{label} · HEATING', {
-              label: charging.label.toUpperCase(),
-            }),
-          }),
+      ...(caption === undefined ? {} : { caption }),
       facts,
       ...(tiles.left.length === 0 && tiles.right.length === 0 ? {} : { tiles }),
       ...(slice.power.electricalW === null

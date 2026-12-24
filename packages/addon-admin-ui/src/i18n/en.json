@@ -11606,7 +11606,8 @@
         "sceneOverview": "Overview",
         "sceneCircuits": "Circuits",
         "sceneSystem": "System",
-        "circuit": "Circuit"
+        "circuit": "Circuit",
+        "running": "Running"
       },
       "waterHeater": {
         "away": "Away",
@@ -11631,7 +11632,8 @@
         "off": "Off",
         "raise": "Raise target",
         "ready": "At temperature",
-        "target": "target"
+        "target": "target",
+        "on": "On"
       },
       "energy": {
         "grid": "Grid",

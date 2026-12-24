@@ -11628,7 +11628,8 @@
         "sceneOverview": "Panoramica",
         "sceneCircuits": "Circuiti",
         "sceneSystem": "Sistema",
-        "circuit": "Circuito"
+        "circuit": "Circuito",
+        "running": "In funzione"
       },
       "waterHeater": {
         "away": "Fuori casa",
@@ -11653,7 +11654,8 @@
         "off": "Spento",
         "raise": "Alza obiettivo",
         "ready": "In temperatura",
-        "target": "obiettivo"
+        "target": "obiettivo",
+        "on": "Acceso"
       },
       "energy": {
         "grid": "Rete",

@@ -759,6 +759,7 @@
   "hero.heatPump.copPill.text": "Instantaneous COP {text}",
   "hero.heatPump.copPill.text.cop": "Instantaneous COP —",
   "hero.heatPump.heatPump.caption.charging": "{label} · HEATING",
+  "hero.heatPump.heatPump.caption.cooling": "{label} · COOLING",
   "hero.heatPump.heatPump.consumption.slot.detail.label.else": "Thermal",
   "hero.heatPump.heatPump.else": "Compressor {compressorPct} %",
   "hero.heatPump.heatPump.title": "Heat pump",

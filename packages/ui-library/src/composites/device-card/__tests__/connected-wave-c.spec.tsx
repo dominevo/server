@@ -240,6 +240,20 @@ describe('a heat pump', () => {
     expect(screen.queryByRole('radio', { name: 'High' })).toBeNull()
   })
 
+  it('a running pump that may heat or cool is amber and says neither', () => {
+    const automatic = {
+      ...CIRCUIT,
+      active: null,
+      heatCoolMode: { value: 'heatCool', allowed: ['heat', 'cool', 'heatCool'] },
+    }
+    hub.hpSlice = { ...HEAT_PUMP, circuits: [automatic, { ...DHW, active: null }] }
+    const { container } = render(<ConnectedHeatPumpCard deviceId={1} />)
+    const word = screen.getByText('Running')
+    expect(word.closest('.text-primary-text')).not.toBeNull()
+    expect(container.innerHTML).not.toMatch(/text-heat|text-info/)
+    expect(screen.queryByText('Heating')).toBeNull()
+  })
+
   it('holds the hero frame, not the card until the status has answered', () => {
     const { container } = render(<ConnectedHeatPumpCard deviceId={1} />)
     expect(container.querySelector('[data-testid^="dc-state-"]')).not.toBeNull()
@@ -247,6 +261,19 @@ describe('a heat pump', () => {
 })
 
 describe('a water heater', () => {
+  it('is at temperature only when both temperatures are known, else it is only on', () => {
+    hub.whSlice = { ...WATER, currentTemp: 55, targetTemp: 55 }
+    render(<ConnectedWaterHeaterCard deviceId={1} />)
+    expect(screen.getByText('At temperature').closest('.text-primary-text')).not.toBeNull()
+    for (const unread of [{ currentTemp: null }, { targetTemp: null }]) {
+      cleanup()
+      hub.whSlice = { ...WATER, ...unread }
+      render(<ConnectedWaterHeaterCard deviceId={1} />)
+      expect(screen.queryByText('At temperature')).toBeNull()
+      expect(screen.getByText('On').closest('.text-primary-text')).not.toBeNull()
+    }
+  })
+
   it('steps the target and stops at its maximum', async () => {
     hub.whSlice = { ...WATER, targetTemp: 59 }
     render(<ConnectedWaterHeaterCard deviceId={1} />)
