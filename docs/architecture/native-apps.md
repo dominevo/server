@@ -220,7 +220,7 @@ numbers. Exports, grouped:
 | Hub addresses and media | `useHubUrl()`, `useAuthHeaders()`, `useKitMediaOrigin()`; an addon's own data-plane route is `useHubUrl()('/addon/<id>/<prefix>/<path>')` with `useAuthHeaders()` |
 | Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
 | Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
-| App structure (API 4) | `AppSections` (1 to 4 sections plus the Settings entry), `useAppSectionsHidden`, `useAppSectionsSettingsAction` |
+| App structure (API 4, 26) | `AppSections` (1 to 5 sections, `KIT_MAX_APP_SECTIONS`; 1 to 4 on a host before API 26; the bar has a Settings entry with two to four), `useAppSectionsHidden`, `useAppSectionsSettingsAction` (Settings as a toolbar action, with one section or five) |
 | Bottom bar inset (API 8, 13) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` for a list; `KitScreenScroll` (API 13), a ScrollView that adds the inset itself |
 | Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
 | Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
@@ -228,9 +228,12 @@ numbers. Exports, grouped:
 | Dialogs and feedback | `useConfirm`, `useNotice`, `haptics`, `Icon`, `logger` |
 | Devices | `DeviceControls`, `DeviceEvents` |
 | Platform | `kitOrientation` (guarded lock/unlock) |
+| Assistant (API 27) | `useKitAi()`: availability, consent, `generate`, `structured`, `stream`, `translate`, `chat`; an app reads where the text goes (`reach`), never an engine. Every requirement is `not-supported` while the viewer does not offer its Assistant page |
+| Desktop keys (API 28) | `useKitKeepKeys(keys, active)`, `KIT_KEEPABLE_KEYS`: keeps Ctrl plus a letter from the desktop window's menu while the surface has the keyboard |
+| Notification rules of the apps (API 29) | `AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`; `absent` (a hub without app rules) is not an empty list, and `useAppRules` with scope `'all'` behind a `RuleForm` needs `ownerUserId` |
 
 An app guards an export that arrived after its declared `hostApi` with
-`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except the API 5 to 8 rows (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
+`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except what is marked with a later API (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
 
 Net tools keeps `hostApi: 5` and picks its multi-host shell at runtime: `supportsMultiHost(kit)`
 (`packages/addon-net-tools/src/rn-app/net-gate.ts`) feature-detects the host API 9 pieces
@@ -322,7 +325,8 @@ runs that source. There is no second copy. Why each step exists:
   backwards compatible raises `HOST_API`; an addition that an old bundle does not need does not.
 - **Declare the lowest number that contains what you use.** The admin surfaces (`StatusPill`,
   `StatTile`, `KeyValueCard`, `SegmentedTabs`, `LogView`, `JobProgress`, `SecretField`, `FormSheet`)
-  need 5; `AppSections`, the toolbar's two-action
+  need 5; a fifth section in `AppSections` needs 26 (an app that also runs on an older host hands over
+  at most `KIT_MAX_APP_SECTIONS ?? 4`); `AppSections`, the toolbar's two-action
   rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the three lazy modules, `DataList`,
   `DeviceControls`, `SettingsSchemaForm` and `useKitIsAdmin` need 2. A bundle that declares higher
   than it needs locks out viewers it would have worked on.
@@ -344,7 +348,8 @@ runs that source. There is no second copy. Why each step exists:
 4. The app imports only host ids, relative files and pure-JS dependencies; `react-native` and the
    viewer-kit types come from an ambient declaration (`packages/addon-net-tools/src/rn-app/host-modules-ambient.ts`
    is the full one, the example has the small one).
-5. At most four sections plus Settings; every section has an icon and starts with `ScreenToolbar`;
+5. At most five sections (four on a host before API 26); with five, Settings is not in the bar but the
+   toolbar action of `useAppSectionsSettingsAction`; every section has an icon and starts with `ScreenToolbar`;
    lists are `DataList` / `DataListRow`; a pushed screen hides the selector and answers Back.
 6. Colours, spacing and text sizes come from `useKitTheme()`; no hex, no fixed palette.
 7. A hub read that failed is an error state with Retry; not-yet-known is a skeleton; empty is an

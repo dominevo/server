@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 25`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Type only: the host exports no such value. */
-export type HOST_API = 25
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 29`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
+export type HOST_API = 29
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -46,6 +46,10 @@ export interface ColorTokens {
   readonly dangerOn: string
   readonly infoFill: string
   readonly infoOn: string
+  /** A climate unit that is heating: a magenta, apart from the accent and from the alarm red. Added after host API 28 without a number of its own: always there from 29, `undefined` on an older host. */
+  readonly heat: string
+  readonly heatFill: string
+  readonly heatOn: string
   readonly primaryFill: string
   readonly primaryOn: string
   readonly neutralFill: string
@@ -395,7 +399,7 @@ export interface KitAppSettings {
   readonly render?: () => ReactElement
 }
 export interface AppSectionsProps {
-  /** 1..4, order = bar order. */
+  /** 1..5 (`KIT_MAX_APP_SECTIONS`), order = bar order. A host before API 26 takes four: a fifth throws there in development and is dropped in production. */
   readonly sections: readonly KitAppSection[]
   /** The section shown first when none was restored. */
   readonly initial?: string
@@ -410,7 +414,7 @@ export interface AppSectionsProps {
 export declare function AppSections(props: AppSectionsProps): ReactElement
 /** For a pushed screen (an editor, a detail): hide the selector while mounted with `hidden` true. */
 export declare function useAppSectionsHidden(hidden: boolean): void
-/** One-section apps: Settings as a toolbar action (`null` when there is nothing to open). */
+/** One-section apps, and from host API 26 five-section apps (the bar has no room for a Settings entry): Settings as a toolbar action, `null` when there is nothing to open. In every other app it is `null`: the bar has the entry. */
 export declare function useAppSectionsSettingsAction(): KitHeaderAction | null
 
 // --- tables ------------------------------------------------------------------------------------
@@ -1588,6 +1592,14 @@ export interface KitRowProps {
   readonly disabled?: boolean
   readonly action?: boolean
   readonly footnote?: string
+  /** The row is one option of a single choice: announced as a radio and trailed by a check when it is the chosen one, never by a chevron; `right` is not drawn. Added after host API 26 without a number of its own: always there from 27, ignored on an older host. */
+  readonly checked?: boolean
+  /** With `checked`: one of SEVERAL that may be chosen together, so announced as a checkbox. The look is the same. Added after host API 28 without a number of its own: always there from 29, ignored on an older host. */
+  readonly multiple?: boolean
+  /** With `checked`: a short mark before the check. Added with `multiple`. */
+  readonly badge?: string
+  /** The label wraps instead of ending in an ellipsis. Added with `checked`. */
+  readonly wrap?: boolean
   readonly testID?: string
 }
 /** Host API 21: the settings row of a `Section` card. Absent on an older viewer. */
@@ -1681,6 +1693,13 @@ export declare const KIT_FILE_NAME_MAX_BYTES: number | undefined
 export type SpeechOutputAvailability = 'available' | 'language-missing' | 'not-supported'
 export type SpeechAvailability = SpeechOutputAvailability | 'permission-denied'
 export type SpeechInputAvailability = SpeechAvailability | 'permission-needed'
+/** Said beside a status, never in place of one: the phone is not ready for this language now, and the system settings (dictation, the language's model) may change that. Word it as something to check, not a promise: iOS cannot tell it from a phone that will never recognise the language offline. */
+export type SpeechInputReason = 'not-ready'
+/** An availability with what the kit knows beyond the status. `reason` comes with `not-supported` on iOS and `language-missing` on Android. */
+export interface SpeechInputReadiness {
+  readonly status: SpeechInputAvailability
+  readonly reason?: SpeechInputReason
+}
 /** `done` it finished; `stopped` another speak, `stop()`, leaving the screen or a recognition ended it; `busy` the audio belongs to something else; `error` a bad text or voice, or an engine that failed. */
 export type SpeakStatus = 'done' | 'stopped' | 'busy' | 'error'
 export interface SpeechVoice {
@@ -1709,7 +1728,7 @@ export interface RecognizeInput {
 export type RecognizeResult =
   | { readonly status: 'heard'; readonly transcript: string; readonly alternatives: readonly string[] }
   | { readonly status: 'nothing-heard' | 'cancelled' | 'busy' | 'error' }
-  | { readonly status: SpeechInputAvailability }
+  | SpeechInputReadiness
 export interface KitSpeechOutput {
   /** Goes up each time the frame comes back to the screen; ask `availability` again then. */
   readonly revision: number
@@ -1723,6 +1742,8 @@ export interface KitSpeechInput {
   readonly revision: number
   /** Never asks for the microphone. */
   readonly availability: (language: string) => Promise<SpeechInputAvailability>
+  /** The same answer with its `reason`. Never asks for the microphone, and reads the phone on every call. Added after host API 26 without a number of its own: check `typeof input.availabilityDetail === 'function'`. */
+  readonly availabilityDetail?: (language: string) => Promise<SpeechInputReadiness>
   readonly recognizeOnce: (input: RecognizeInput) => Promise<RecognizeResult>
   /** Cancels only what this hook instance started. */
   readonly cancel: () => void
@@ -2012,3 +2033,439 @@ export declare const useKitCatalog: ((catalogs: KitCatalogs) => KitCatalogText) 
 export declare const useKitFeatureRetry: (() => () => void) | undefined
 /** Host API 25: the colours of both themes, whichever is active. Absent on an older viewer. */
 export declare const KIT_THEME: Readonly<Record<ThemeMode, ColorTokens>> | undefined
+
+// --- host API 26: five sections ------------------------------------------------------------------
+
+/** Host API 26: how many sections of its own an app may hand to `AppSections`. Absent on an older viewer, which takes four: check `(kit.KIT_MAX_APP_SECTIONS ?? 4) >= 5`. With five there is no Settings entry in the bar: put `useAppSectionsSettingsAction()` in each section's toolbar. */
+export declare const KIT_MAX_APP_SECTIONS: 5 | undefined
+
+// --- host API 27: the shell's assistant ----------------------------------------------------------
+// One assistant for every app, detected by presence (`typeof kit.useKitAi === 'function'`). Every outcome is a value:
+// nothing throws and no promise rejects. An app never names an engine or a model, it reads `reach`.
+
+/** Where the text of a run goes: stays on this device, to the hub, or to the hub and from there to an online service. */
+export type AiReach = 'device' | 'hub-local' | 'hub-cloud'
+/** What the calling app allows. An app narrows, it never widens. */
+export type AiReachLimit = 'any' | 'device-only'
+/** What the person picked in the shell: device first then hub, only this device, or the hub. */
+export type AiEngineChoice = 'automatic' | 'device' | 'hub'
+
+/** Why nothing can run. Each one has a different next step for the person. */
+export type AiUnavailableReason =
+  /** No engine serves this task here. Every requirement answers this while the shell does not offer its Assistant page. */
+  | 'not-supported'
+  /** The system has a model, this device cannot run it. */
+  | 'device-not-eligible'
+  /** The system model is switched off in the system settings. */
+  | 'system-setting-off'
+  /** No engine serves a language of the request. */
+  | 'language-not-supported'
+  /** Supported, and the system has not downloaded it. */
+  | 'language-missing'
+  /** The hub has no model for people. */
+  | 'hub-not-configured'
+  /** The person does not hold the feature on the hub. */
+  | 'hub-not-permitted'
+  /** The sign-in to the hub ran out during a `chat`. The shell renews it; the person asks again. Never an availability. */
+  | 'hub-session-renewing'
+  /** The hub is the engine and it is not connected. */
+  | 'hub-unreachable'
+  /** The chat has a photo and no engine that may answer it can look at photos. Without the photo it could run. */
+  | 'images-not-supported'
+  /** The person's engine choice and the app's reach limit leave nothing. */
+  | 'excluded-by-choice'
+  /** The person switched the assistant off. */
+  | 'switched-off'
+
+export interface AiLimits {
+  /** Tokens of prompt plus answer; `null` when the engine does not say. */
+  readonly contextTokens: number | null
+  readonly maxInputChars: number
+  readonly maxOutputChars: number
+  /** The most texts one `translate` takes. */
+  readonly maxBatch: number
+}
+/** What an engine takes of photos in a chat. */
+export interface AiImageAbility {
+  /** The most photos of one whole conversation. */
+  readonly maxPerRun: number
+  /** The most bytes of one photo, as it is sent. */
+  readonly maxBytes: number
+}
+export interface AiCapabilities {
+  /** `constrained`: the engine cannot emit anything outside the schema. `validated`: prompted, then checked. */
+  readonly structured: 'constrained' | 'validated'
+  /** `false`: `stream` delivers the whole text as one piece. */
+  readonly incremental: boolean
+  readonly offline: boolean
+  /** `null`: the engine cannot look at photos. */
+  readonly images: AiImageAbility | null
+}
+
+/**
+ * `consent-needed`: call `requestConsent` from a tap. `preparing`: a model or a language is being made ready; it resolves
+ * alone. `unknown`: an engine or the stored consent has not answered; draw a skeleton, then Retry, never "not available".
+ */
+export type AiAvailability =
+  | { readonly state: 'available'; readonly reach: AiReach; readonly limits: AiLimits; readonly capabilities: AiCapabilities }
+  | { readonly state: 'consent-needed'; readonly reach: AiReach }
+  | { readonly state: 'preparing'; readonly reach: AiReach }
+  | { readonly state: 'unavailable'; readonly reason: AiUnavailableReason }
+  | { readonly state: 'unknown' }
+
+/** `languages`: BCP 47 tags of every language of the text and of the wanted answer. */
+export type AiRequirement =
+  | { readonly task: 'generate'; readonly languages: readonly string[]; readonly reach?: AiReachLimit }
+  | { readonly task: 'translate'; readonly from: string; readonly to: string; readonly reach?: AiReachLimit }
+  | {
+      readonly task: 'chat'
+      readonly languages: readonly string[]
+      /** `true` when ANY turn of the conversation has a photo, however old: the whole conversation is sent. */
+      readonly images?: boolean
+      readonly reach?: AiReachLimit
+    }
+
+export interface AiGenerateInput {
+  readonly instructions?: string
+  readonly prompt: string
+  /** BCP 47 tags of every language in the prompt and of the wanted answer. */
+  readonly languages: readonly string[]
+  /** Reduced to the engine's own limit before the run. */
+  readonly maxOutputChars?: number
+  readonly reach?: AiReachLimit
+}
+export interface AiStructuredInput<TSchema> extends AiGenerateInput {
+  readonly schema: TSchema
+}
+export interface AiStreamInput extends AiGenerateInput {
+  /** The whole text so far, so a listener that misses one piece misses nothing. */
+  readonly onText: (textSoFar: string) => void
+}
+export interface AiTranslateInput {
+  readonly texts: readonly string[]
+  readonly from: string
+  readonly to: string
+  /** The sentence a single word came from; used by an engine that can. */
+  readonly context?: string
+  readonly reach?: AiReachLimit
+}
+export interface AiChatTurn {
+  readonly role: 'person' | 'assistant'
+  readonly text: string
+  /** Kit image ids, on a turn of the person only. Never bytes. */
+  readonly images?: readonly string[]
+}
+export interface AiChatProgress {
+  /** `thinking`: the run started and no word has come. `writing`: `text` is what has been written. */
+  readonly phase: 'thinking' | 'writing'
+  /** The whole text so far; empty while thinking. */
+  readonly text: string
+}
+export interface AiChatInput {
+  readonly instructions?: string
+  /** The conversation, oldest first. The last turn is the person's: the one to answer. */
+  readonly turns: readonly AiChatTurn[]
+  /** BCP 47 tags of every language of the conversation and of the wanted answer. */
+  readonly languages: readonly string[]
+  /** Reduced to the engine's own limit before the run. */
+  readonly maxOutputChars?: number
+  readonly reach?: AiReachLimit
+  readonly onProgress: (progress: AiChatProgress) => void
+}
+
+export type AiFailure =
+  /** `invalid-output`: a structured answer that does not fit its schema. `busy`: another run holds the one model. */
+  | { readonly status: 'cancelled' | 'busy' | 'error' | 'invalid-output' }
+  | { readonly status: 'refused'; readonly by: 'guardrail' | 'model' }
+  | { readonly status: 'too-long'; readonly limits: AiLimits }
+  | { readonly status: 'limit-reached'; readonly retryAfterMs: number | null }
+  | { readonly status: 'consent-needed'; readonly reach: AiReach }
+  | { readonly status: 'unavailable'; readonly reason: AiUnavailableReason }
+
+export interface AiTextResult {
+  readonly text: string
+  /** The answer was cut at the output limit. */
+  readonly truncated: boolean
+}
+export interface AiValueResult {
+  /** Checked against the schema by the shell; the app still parses it. */
+  readonly value: unknown
+}
+export interface AiTranslateResult {
+  /** One per input text, in the same order. All or nothing. */
+  readonly texts: readonly string[]
+  /** `model`: a language model translated, not a translation engine. An app labels the text accordingly. */
+  readonly engine: 'translator' | 'model'
+}
+export interface AiChatResult extends AiTextResult {
+  /** How many of the oldest turns the engine did not get, because the conversation did not fit. */
+  readonly droppedTurns: number
+}
+
+/** `reach`: where the text really went. */
+export type AiDone<T> = { readonly status: 'done'; readonly reach: AiReach } & T
+/** One run: its result, and the way to stop it. `cancel` after the end does nothing. */
+export interface AiRun<T> {
+  readonly result: Promise<AiDone<T> | AiFailure>
+  cancel(): void
+}
+export type AiConsentAnswer = 'granted' | 'declined'
+
+/** A value of a schema with no structure of its own. */
+export type KitAiSchemaLeaf =
+  | { readonly type: 'string'; readonly maxLength?: number }
+  | { readonly type: 'enum'; readonly values: readonly string[] }
+  | { readonly type: 'integer' | 'number'; readonly minimum: number; readonly maximum: number }
+  | { readonly type: 'boolean' }
+export interface KitAiSchemaLeafObject {
+  readonly type: 'object'
+  readonly properties: Readonly<Record<string, KitAiSchemaLeaf>>
+}
+export interface KitAiSchemaArray {
+  readonly type: 'array'
+  readonly items: KitAiSchemaLeaf | KitAiSchemaLeafObject
+  readonly maxItems?: number
+}
+/**
+ * The schema of a structured answer: the hub's closed subset (`AiSchema` of `@dominevo/types`), NOT free JSON Schema. An
+ * object declares 1 to 24 properties, every one is required, and an unknown keyword makes the run end with `error`.
+ */
+export interface KitAiSchema {
+  readonly type: 'object'
+  readonly properties: Readonly<Record<string, KitAiSchemaLeaf | KitAiSchemaArray | KitAiSchemaLeafObject>>
+}
+
+export interface KitAi<TSchema> {
+  /** Never asks for consent, never downloads, never sends text. Call it in render. */
+  availability(requirement: AiRequirement): AiAvailability
+  /** Rises when an answer of `availability` may have changed: read it again. */
+  readonly revision: number
+  /** Only from a tap. */
+  requestConsent(requirement: AiRequirement): Promise<AiConsentAnswer>
+  generate(input: AiGenerateInput): AiRun<AiTextResult>
+  structured(input: AiStructuredInput<TSchema>): AiRun<AiValueResult>
+  stream(input: AiStreamInput): AiRun<AiTextResult>
+  translate(input: AiTranslateInput): AiRun<AiTranslateResult>
+  /** One answer to a whole conversation. When it does not fit, the oldest exchanges are left out, never the last turn. Added after host API 28 without a number of its own: always there from 29, on 27 and 28 check `typeof ai.chat === 'function'`. */
+  chat(input: AiChatInput): AiRun<AiChatResult>
+  /** The shell's page where the person changes the assistant. Opens nothing while the shell does not offer that page: build no flow on it. */
+  openSettings(): void
+}
+/** Host API 27: the shell's assistant. A run is `cancelled` when the app is hidden, the shell goes to the background, the caller unmounts, or the person or the hub changes. Absent on an older viewer: guard with `typeof useKitAi === 'function'`. */
+export declare const useKitAi: (() => KitAi<KitAiSchema>) | undefined
+
+// --- host API 28: keys the desktop window's menu would take --------------------------------------
+
+/** Ctrl plus one letter. Ctrl+Q (quit) is not offered. */
+export type KitKeepableKey = 'ctrl+a' | 'ctrl+c' | 'ctrl+m' | 'ctrl+r' | 'ctrl+v' | 'ctrl+w' | 'ctrl+x' | 'ctrl+y' | 'ctrl+z'
+export interface KitKeptKeys {
+  /** The shell can keep keys for an app. `false` on a phone, in a browser and in an older desktop shell, where the hook does nothing. */
+  readonly supported: boolean
+  /** The caller's keys the shell said it holds. Empty until the shell answers, while not active, and on macOS. The last answer, not a live reading. */
+  readonly held: readonly KitKeepableKey[]
+}
+/** Host API 28: every key an app may keep, sorted. Absent on an older viewer. */
+export declare const KIT_KEEPABLE_KEYS: readonly KitKeepableKey[] | undefined
+/** Host API 28: keeps `keys` from the desktop window's menu while `active` is true, the caller is mounted and its app is on screen (a terminal needs Ctrl+R and Ctrl+W). Pass `active` from the surface's own focus. Absent on an older viewer: guard with `typeof useKitKeepKeys === 'function'`. */
+export declare const useKitKeepKeys: ((keys: readonly KitKeepableKey[], active: boolean) => KitKeptKeys) | undefined
+
+// --- host API 29: the notification rules of the apps ---------------------------------------------
+// The rules an app declares on the hub (its `app-rules` capability), as a page, a form and the calls behind them. Every
+// export is detected by presence (`typeof kit.AppRulesPage === 'function'`).
+
+export type RuleConfig = Readonly<Record<string, unknown>>
+export interface AppRuleKind {
+  readonly kindId: string
+  readonly label: string
+  readonly description?: string
+  readonly icon: string
+  /** `admin`: a house rule, which belongs to nobody. */
+  readonly level: 'personal' | 'admin'
+  readonly houseRules?: 'admin' | 'readable'
+  readonly cardinality: 'many' | 'one-per-person'
+  readonly feature?: string
+  /** The settings schema as the app declared it. */
+  readonly form: Readonly<Record<string, unknown>>
+  readonly defaults: RuleConfig
+  readonly deviceFields?: readonly string[]
+  readonly targetFields?: readonly string[]
+  readonly canTest: boolean
+  readonly canCreate: boolean
+}
+/** Where a rule sends. An empty `ids` means nobody: nothing is sent. `own-devices`: the devices of the rule's owner. `not-shown`: somewhere this person is not told. */
+export type AppRuleTargets =
+  | { readonly kind: 'own-devices' }
+  | { readonly kind: 'ids'; readonly ids: readonly string[] }
+  | { readonly kind: 'not-shown' }
+/** A rule as a change answers it: without the addon, which the caller named. */
+export interface SourceRule {
+  readonly id: string
+  readonly kindId: string
+  readonly name: string
+  readonly enabled: boolean
+  /** `null`: a house rule. */
+  readonly ownerUserId: string | null
+  readonly config: RuleConfig
+  readonly rev: number
+  readonly targets: AppRuleTargets
+  readonly summary?: string
+  readonly readOnly?: boolean
+  readonly lastSentAt?: number
+  readonly createdAt: number
+  readonly updatedAt: number
+}
+export interface AppRule extends SourceRule {
+  readonly addonId: string
+  /** Only for an administrator, when it is known. */
+  readonly ownerName?: string
+}
+/** `partial`: some kinds or rules were left out. `unavailable`: the app did not answer, so its rules are missing, not absent. */
+export type AppRuleStatus = 'ok' | 'partial' | 'unavailable'
+export interface AppRuleSourceView {
+  readonly addonId: string
+  readonly status: AppRuleStatus
+  /** With `partial`: how many were left out in all; `null` when that is not known. */
+  readonly skipped: number | null
+  /** For an administrator, the ids of the ones the hub left out. */
+  readonly skippedIds: readonly string[]
+  readonly kinds: readonly AppRuleKind[]
+}
+export interface AppRuleTargetOption {
+  readonly id: string
+  readonly label: string
+  readonly kindId?: string
+}
+
+/** The refusals a screen treats apart; every other one is `other`, with the hub's message. */
+export type RuleRefusalReason = 'target-not-allowed' | 'read-only' | 'rule-unreadable' | 'other'
+/** What came of a change. Only `saved` and `done` mean it was made. */
+export type RuleOutcome =
+  /** The hub holds this rule now. */
+  | { readonly kind: 'saved'; readonly rule: SourceRule }
+  /** Done, and there is no rule to show for it. */
+  | { readonly kind: 'done' }
+  /** Not saved. Messages by form field (dotted for a nested one). */
+  | { readonly kind: 'invalid'; readonly issues: ReadonlyMap<string, readonly string[]> }
+  /** Not saved: the rule changed meanwhile, and this is what the hub holds. */
+  | { readonly kind: 'conflict'; readonly rule: SourceRule }
+  | { readonly kind: 'not-found' }
+  | { readonly kind: 'refused'; readonly reason: 'device-not-visible'; readonly code: string; readonly message: string; readonly deviceIds: readonly number[] }
+  | { readonly kind: 'refused'; readonly reason: RuleRefusalReason; readonly code: string; readonly message: string }
+  /** The call failed, was not sent, or its answer cannot be read: whether the hub took the change is not known. Never sent again by itself. */
+  | { readonly kind: 'no-answer' }
+
+export interface AppRulesOptions {
+  /** Only this addon's rules and kinds. */
+  readonly addonId?: string
+  /** `mine`: the person's own rules. `all`: everything the hub shows them; for an administrator, every rule. */
+  readonly scope: 'mine' | 'all'
+  /** Administrators only: whom new rules are for, and whose destinations are offered (absent: the administrator's own). A person's own session ignores it. */
+  readonly ownerUserId?: string
+}
+export interface AppRulesData {
+  readonly status: 'ready'
+  readonly rules: readonly AppRule[]
+  /** Every addon the hub named, the ones that did not answer included. */
+  readonly sources: readonly AppRuleSourceView[]
+  /** What a destination field may choose from; `null`: could not be read. */
+  readonly targetOptions: readonly AppRuleTargetOption[] | null
+  /** Unreadable entries that name no addon. */
+  readonly unplaced: number
+  /** The last read failed: these are the values of the one before it. */
+  readonly refreshFailed: boolean
+}
+/** `pending`: not answered yet. `failed`: it did not, or cannot now. `absent`: this hub has no rules of apps, which is not an empty list: an empty list is `ready` with no `rules`. */
+export type AppRulesState = { readonly status: 'pending' | 'failed' | 'absent' } | AppRulesData
+export interface SaveAppRule {
+  readonly addonId: string
+  readonly kind: AppRuleKind
+  /** The rule as it was read; `null` makes a new one. */
+  readonly rule: AppRule | null
+  readonly name: string
+  readonly enabled: boolean
+  /** Only the settings that changed: the hub keeps the others. */
+  readonly config: RuleConfig
+}
+export interface TestAppRule {
+  readonly addonId: string
+  readonly kind: AppRuleKind
+  /** Every setting of the rule, not a patch: the hub fills what is missing from the kind's defaults, not from a stored rule. */
+  readonly config: RuleConfig
+}
+/** The changes never throw: each answers one `RuleOutcome`. */
+export interface AppRules {
+  readonly state: AppRulesState
+  /** Reads the hub again; the known values stay up meanwhile. */
+  readonly retry: () => void
+  readonly save: (change: SaveAppRule) => Promise<RuleOutcome>
+  readonly setEnabled: (rule: AppRule, enabled: boolean) => Promise<RuleOutcome>
+  readonly remove: (rule: AppRule) => Promise<RuleOutcome>
+  /** Sends once, now, what a rule with these settings would send. Nothing is stored. */
+  readonly test: (request: TestAppRule) => Promise<RuleOutcome>
+}
+/** Host API 29: the notification rules of one app or of all of them, and the changes a person makes to them. With scope `'all'` and a `RuleForm`, pass `ownerUserId`, the owner of the open rule: without it an administrator's form offers the administrator's own destinations and shows the owner's as no longer available. Absent on an older viewer. */
+export declare const useAppRules: ((options: AppRulesOptions) => AppRules) | undefined
+
+export interface TargetsText {
+  readonly text: string
+  readonly hint?: string
+  /** Chosen, and no longer among the choices. They stay chosen until the person removes them. */
+  readonly goneIds: readonly string[]
+  /** The rule reaches nobody: draw `text` as a warning on a rule that is on. */
+  readonly sendsNothing?: true
+}
+/** `options`: the `targetOptions` of `useAppRules`. `isMine`: the rule belongs to the person who reads it. */
+export type RuleTargetsText = (targets: AppRuleTargets, options: readonly AppRuleTargetOption[] | null, isMine: boolean) => TargetsText
+/** Host API 29: where a rule sends, in the shell's words, for an app that draws its own list of rules. Absent on an older viewer. */
+export declare const useRuleTargetsText: (() => RuleTargetsText) | undefined
+/** Host API 29: reads the hub's answer to a change, for an app that calls the `appRules` capability itself; an answer it cannot read is `no-answer`. Absent on an older viewer. */
+export declare const changeOutcome: ((raw: unknown) => RuleOutcome) | undefined
+
+/** What an app says about a field of its own kind: the form's schema cannot. */
+export interface RuleFieldHint {
+  /** What a multiple choice with nothing chosen means ("All"). Without it the form says that none is chosen. */
+  readonly emptyText?: string
+  /** The key of another field: this one rests while that one holds something. */
+  readonly restsWhile?: string
+}
+/** The app's own words in place of the general ones ("Edit digest"). */
+export interface RuleFormWords {
+  readonly newTitle?: string
+  readonly editTitle?: string
+  readonly name?: string
+  readonly delete?: string
+}
+export interface RuleDraft {
+  readonly name: string
+  readonly enabled: boolean
+  /** Only the settings that changed. */
+  readonly config: RuleConfig
+}
+export interface RuleFormProps {
+  readonly visible: boolean
+  readonly kind: AppRuleKind
+  /** The rule as it is stored NOW; `null` makes a new one. */
+  readonly rule: SourceRule | null
+  /** What a destination field offers; `null`: could not be read. They must be those of the rule's owner (`ownerUserId` of `useAppRules`). */
+  readonly targetOptions: readonly AppRuleTargetOption[] | null
+  readonly onSave: (draft: RuleDraft) => Promise<RuleOutcome>
+  /** Absent: no Delete. The form asks before it calls. */
+  readonly onDelete?: () => Promise<RuleOutcome>
+  /** Gets EVERY setting as the form holds it, not a patch. Offered only for a kind that can be tested. */
+  readonly onTest?: (config: RuleConfig) => Promise<RuleOutcome>
+  readonly onClose: () => void
+  readonly words?: RuleFormWords
+  /** By field key. A schema cannot say that an empty choice means "All": pass `emptyText` for such a field. */
+  readonly fieldHints?: Readonly<Record<string, RuleFieldHint>>
+}
+/** Host API 29: one notification rule, new or stored, in a sheet drawn from the form its kind declares. It keeps the draft on every outcome but `saved` and `done`. Absent on an older viewer. */
+export declare const RuleForm: ((props: RuleFormProps) => ReactElement | null) | undefined
+
+export interface AppRulesPageProps {
+  /** Only this app's rules. */
+  readonly addonId?: string
+  /** With `addonId`: the app's name, for the card that says it is not answering. */
+  readonly title?: string
+}
+/** Host API 29: the notification rules of one app or of all of them, as the body of a screen, without a header. Absent on an older viewer: guard with `typeof AppRulesPage === 'function'`. */
+export declare const AppRulesPage: ((props: AppRulesPageProps) => ReactElement) | undefined
