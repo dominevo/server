@@ -152,3 +152,63 @@ describe('HaBrokerRegistry — createEntry does not block on the connection', ()
     await registry.shutdown()
   })
 })
+
+/**
+ * `statesAreLive()` (planning#1452): the state cache says what Home Assistant has only between
+ * the first states of a connection and its loss. A reader that lists entities (the calendar
+ * source) must not take the purged cache of a lost connection for "no entities".
+ *
+ * Disarm: make `statesAreLive()` return `true`; the first and the last expectation fail.
+ */
+describe('HaIntegrationManager — statesAreLive', () => {
+  interface FakeConnection {
+    readonly listeners: Map<string, () => void>
+    readonly entityFeeds: ((update: unknown) => void)[]
+    readonly connection: unknown
+  }
+
+  function fakeConnection(): FakeConnection {
+    const listeners = new Map<string, () => void>()
+    const entityFeeds: ((update: unknown) => void)[] = []
+    const connection = {
+      haVersion: '2026.1.0',
+      addEventListener: (event: string, listener: () => void) => listeners.set(event, listener),
+      removeEventListener: () => {},
+      sendMessagePromise: async () => ({}),
+      subscribeMessage: async (onUpdate: (update: unknown) => void, message: { type: string }) => {
+        if (message.type === 'subscribe_entities') entityFeeds.push(onUpdate)
+        return async () => {}
+      },
+      close: () => {},
+    }
+    return { listeners, entityFeeds, connection }
+  }
+
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  }
+
+  it('false until the first states arrive, true after, false again once the connection is lost', async () => {
+    const mgr = buildManager()
+    await mgr.start()
+    expect(mgr.statesAreLive()).toBe(false)
+
+    const fake = fakeConnection()
+    connectControl.resolve?.(fake.connection)
+    await settle()
+    expect(mgr.getInfo().status).toBe('connected')
+    // Connected, but Home Assistant has not sent its entities yet.
+    expect(mgr.statesAreLive()).toBe(false)
+
+    fake.entityFeeds[0]?.({
+      a: { 'calendar.family': { s: 'off', a: {}, c: 'ctx', lc: 1, lu: 1 } },
+    })
+    expect(mgr.statesAreLive()).toBe(true)
+    expect(Object.keys(mgr.snapshotAllStates())).toEqual(['calendar.family'])
+
+    fake.listeners.get('disconnected')?.()
+    expect(Object.keys(mgr.snapshotAllStates())).toEqual([])
+    expect(mgr.statesAreLive()).toBe(false)
+    await mgr.stop()
+  })
+})

@@ -119,6 +119,7 @@ describe('createHaCalendarSource listEvents', () => {
           {
             brokerId: 'ha_001',
             manager: {
+              statesAreLive: () => true,
               snapshotAllStates: () => ({
                 'calendar.a': {
                   entity_id: 'calendar.a',
@@ -184,6 +185,7 @@ describe('createHaCalendarSource: the selection is per broker', () => {
     context: { id: 'x', parent_id: null, user_id: null },
   })
   const manager = (publish: ReturnType<typeof vi.fn>) => ({
+    statesAreLive: () => true,
     snapshotAllStates: () => ({ 'calendar.shared': state('calendar.shared') }),
     publish,
   })
@@ -219,7 +221,11 @@ describe('createHaCalendarSource: every calendar names the record that owns it',
     last_updated: '',
     context: { id: 'x', parent_id: null, user_id: null },
   }
-  const manager = { snapshotAllStates: () => ({ 'calendar.home': state }), publish: vi.fn() }
+  const manager = {
+    statesAreLive: () => true,
+    snapshotAllStates: () => ({ 'calendar.home': state }),
+    publish: vi.fn(),
+  }
 
   it('two connections that share an entity id answer it with their own record id', async () => {
     const source = createHaCalendarSource({
@@ -254,6 +260,7 @@ describe('createHaCalendarSource writes (planning#1393)', () => {
           {
             brokerId: 'ha_a',
             manager: {
+              statesAreLive: () => true,
               snapshotAllStates: () => ({
                 'calendar.family': state('calendar.family', 7),
                 'calendar.holidays': state('calendar.holidays', 0),
@@ -364,7 +371,11 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
         listManagers: () => [
           {
             brokerId: 'ha_001',
-            manager: { snapshotAllStates: () => ({ 'calendar.a': state('calendar.a') }), publish },
+            manager: {
+              statesAreLive: () => true,
+              snapshotAllStates: () => ({ 'calendar.a': state('calendar.a') }),
+              publish,
+            },
           },
         ],
       } as never,
@@ -398,7 +409,9 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
   })
 
   it('two identical uid-less events in one answer still get two ids', async () => {
-    const publish = vi.fn(async () => ({ response: { 'calendar.a': { events: [DENTIST, DENTIST] } } }))
+    const publish = vi.fn(async () => ({
+      response: { 'calendar.a': { events: [DENTIST, DENTIST] } },
+    }))
     const events = await sourceOf(publish).listEvents({
       startMs: Date.parse('2024-03-01T00:00:00Z'),
       endMs: Date.parse('2024-03-31T00:00:00Z'),
@@ -416,7 +429,10 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
       endMs: 1_000,
       calendarIds: ['calendar.a'],
     })
-    expect(out).toEqual({ events: [], unread: [{ calendarId: 'calendar.a', reason: 'unreachable' }] })
+    expect(out).toEqual({
+      events: [],
+      unread: [{ calendarId: 'calendar.a', reason: 'unreachable' }],
+    })
   })
 
   it('a calendar no connected Home Assistant lists is unread; a read one is not', async () => {
@@ -430,5 +446,80 @@ describe('createHaCalendarSource: a checked read and a stable event id (planning
       events: [],
       unread: [{ calendarId: 'calendar.gone', reason: 'unreachable' }],
     })
+  })
+})
+
+/**
+ * A Home Assistant that is not connected has no states at all (the cache is purged on
+ * disconnect). Its selected calendars must stay LISTED, as unreadable: a calendar missing from the
+ * list of a source that answered is read downstream as "removed", and its planned reminders go.
+ *
+ * Disarm: drop the `statesAreLive()` branch of `listCalendars`; the first case answers `[]`.
+ */
+describe('createHaCalendarSource: a Home Assistant that is not connected (planning#1452)', () => {
+  const state = (id: string) => ({
+    entity_id: id,
+    state: 'off',
+    attributes: { friendly_name: 'Family' },
+    last_changed: '',
+    last_updated: '',
+    context: { id: 'x', parent_id: null, user_id: null },
+  })
+
+  function sourceOf(live: boolean, publish = vi.fn()) {
+    return createHaCalendarSource({
+      brokers: {
+        listManagers: () => [
+          {
+            brokerId: 'ha_001',
+            manager: {
+              statesAreLive: () => live,
+              // The cache of a disconnected connection is empty.
+              snapshotAllStates: () => (live ? { 'calendar.kept': state('calendar.kept') } : {}),
+              publish,
+            },
+          },
+        ],
+      } as never,
+      selectedCalendarIds: () =>
+        new Map([
+          ['calendar.kept', 'cal_kept'],
+          ['calendar.removed', 'cal_removed'],
+        ]),
+      logger: { warn: vi.fn(), child: vi.fn() } as never,
+    })
+  }
+
+  it('lists every selected calendar as unreadable instead of answering an empty list', async () => {
+    const listed = await sourceOf(false).listCalendars()
+    expect(listed.map((c) => [c.id, c.instanceId, c.readBlocked?.reason, c.writes])).toEqual([
+      ['calendar.kept', 'cal_kept', 'unreachable', []],
+      ['calendar.removed', 'cal_removed', 'unreachable', []],
+    ])
+    expect(listed.every((c) => c.source === 'ha' && c.name.length > 0)).toBe(true)
+  })
+
+  it('its checked read names every requested calendar unread and asks Home Assistant nothing', async () => {
+    const publish = vi.fn()
+    const out = await sourceOf(false, publish).listEventsChecked?.({
+      startMs: 0,
+      endMs: 1_000,
+      calendarIds: ['calendar.kept', 'calendar.removed'],
+    })
+    expect(out).toEqual({
+      events: [],
+      unread: [
+        { calendarId: 'calendar.kept', reason: 'unreachable' },
+        { calendarId: 'calendar.removed', reason: 'unreachable' },
+      ],
+    })
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('connected: an entity Home Assistant no longer has is NOT listed, the others are readable', async () => {
+    const listed = await sourceOf(true).listCalendars()
+    expect(listed.map((c) => [c.id, c.name, c.readBlocked])).toEqual([
+      ['calendar.kept', 'Family', undefined],
+    ])
   })
 })

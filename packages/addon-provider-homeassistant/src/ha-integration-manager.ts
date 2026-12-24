@@ -171,6 +171,8 @@ export class HaIntegrationManager {
   private readonly stateCache: Record<string, HaEntityState> = {}
 
   private status: HaBrokerStatus = 'disconnected'
+  /** The entity states of THIS connection arrived: an empty cache then means "no entities". */
+  private statesReceived = false
   private lastCheckedAt: number | null = null
   private lastError: string | null = null
   private haInfo: Record<string, unknown> = {}
@@ -233,6 +235,7 @@ export class HaIntegrationManager {
           // on the next connect.
           this.busEventUnsubs = []
           this.setStatus('disconnected')
+          this.statesReceived = false
           // Purge cache — entities may have changed while disconnected.
           for (const key of Object.keys(this.stateCache)) {
             delete this.stateCache[key]
@@ -355,6 +358,15 @@ export class HaIntegrationManager {
    *  surface (Phase E3) which lists adopted+un-adopted entities. */
   snapshotAllStates(): Record<string, HaEntityState> {
     return { ...this.stateCache }
+  }
+
+  /**
+   * Whether {@link snapshotAllStates} says what Home Assistant has right now. `false` while not
+   * connected (the cache is purged on disconnect) and until the first states of a new connection
+   * arrive: an entity missing from the snapshot is then UNKNOWN, never "removed" (D49, D393).
+   */
+  statesAreLive(): boolean {
+    return this.status === 'connected' && this.statesReceived
   }
 
   // ── Raw WS messaging (for discovery service registry queries) ───────
@@ -525,6 +537,7 @@ export class HaIntegrationManager {
   }
 
   private handleUpstreamUpdate(update: HaCompactUpdate): void {
+    this.statesReceived = true
     const previous = { ...this.stateCache }
     const next = processEvent(previous, update)
     // Fold deltas back into the cache (mutate in place since we own it).

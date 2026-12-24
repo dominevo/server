@@ -79,11 +79,23 @@ export function haCreateEventData(
       }
 }
 
+/** The name of a calendar whose state is not known: its entity id, made readable. */
+function nameFromEntityId(entityId: string): string {
+  const name = entityId
+    .replace(/^calendar\./, '')
+    .replace(/_/g, ' ')
+    .trim()
+  return name.length > 0 ? name : entityId
+}
+
 function calendarName(state: HaEntityState): string {
   const friendly = state.attributes['friendly_name']
   if (typeof friendly === 'string' && friendly.trim().length > 0) return friendly.trim()
-  return state.entity_id.replace(/^calendar\./, '').replace(/_/g, ' ')
+  return nameFromEntityId(state.entity_id)
 }
+
+/** What a person reads on a calendar of a Home Assistant that is not connected. */
+const NOT_CONNECTED_DETAIL = 'Home Assistant is not connected; it is asked again on the next read.'
 
 /** HA errors from `sendMessagePromise` are plain objects, not `Error`. */
 export function formatHaError(err: unknown): string {
@@ -276,6 +288,8 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
     const failed = new Set<string>()
     for (const { brokerId, manager } of deps.brokers.listManagers()) {
       const selected = deps.selectedCalendarIds(brokerId)
+      // Not connected: nothing is read, so every requested calendar ends up unread below.
+      if (!manager.statesAreLive()) continue
       const states = manager.snapshotAllStates()
       const entityIds = Object.keys(states).filter((id) => {
         if (!isCalendarEntity(id)) return false
@@ -341,6 +355,23 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
       const out: CalendarInfo[] = []
       for (const { brokerId, manager } of deps.brokers.listManagers()) {
         const selected = deps.selectedCalendarIds(brokerId)
+        if (!manager.statesAreLive()) {
+          // No states to list from. The selected calendars are still this connection's: they are
+          // listed as unreadable, because a calendar missing from an answered list reads as
+          // "removed" and takes its planned reminders with it (planning#1452, D49).
+          for (const [entityId, instanceId] of selected) {
+            out.push({
+              id: entityId,
+              instanceId,
+              name: nameFromEntityId(entityId),
+              source: 'ha',
+              enabled: true,
+              writes: [],
+              readBlocked: { reason: 'unreachable', detail: NOT_CONNECTED_DETAIL },
+            })
+          }
+          continue
+        }
         const states = manager.snapshotAllStates()
         for (const [entityId, raw] of Object.entries(states)) {
           if (!isCalendarEntity(entityId)) continue
