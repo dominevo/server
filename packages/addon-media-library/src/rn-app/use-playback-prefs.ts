@@ -24,6 +24,7 @@ import {
   hubHeldValues,
   hubPlaybackPrefs,
   parsePlaybackPrefs,
+  shownValues,
   type PlaybackPrefsValues,
 } from './media-playback-prefs.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
@@ -32,7 +33,13 @@ import { useMyUserId } from './use-media-cast.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
 
-export const PLAYBACK_PREFS_KEY = [...MEDIA_KEY, 'playbackPrefs'] as const
+/**
+ * One cache entry per person: an answer read for one person is never shown to the next one signed
+ * in on this device. `null` (the hub does not say who is signed in) has its own entry.
+ */
+export function playbackPrefsKey(userId: string | null): readonly unknown[] {
+  return [...MEDIA_KEY, 'playbackPrefs', userId]
+}
 const HANDOVER_KEY = [...MEDIA_KEY, 'playbackPrefsHandover'] as const
 export const HANDOVER_NAMESPACE = 'media'
 export const HANDOVER_FLAG = 'playback-prefs-handed-over'
@@ -86,18 +93,18 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
     void hydrate()
   }, [hydrate])
   const deviceValues = useMemo(() => devicePlaybackPrefs(device, userId), [device, userId])
-  const me = useRef(userId)
-  me.current = userId
   const refused = useRef((): void => undefined)
   refused.current = () => notice({ title: t('media.settings.saveFailed') })
 
+  const prefsKey = useMemo(() => playbackPrefsKey(userId), [userId])
   const hub = useQuery({
-    queryKey: PLAYBACK_PREFS_KEY,
+    queryKey: prefsKey,
     staleTime: 60_000,
     queryFn: async (): Promise<HubPrefs> => {
       let known = parsePlaybackPrefs(await client.query(MEDIA_CAP, 'getPlaybackPrefs', {}))
-      // What the person changed meanwhile goes first, so the hub's answer already carries it.
-      while (known !== null && unsent !== null && unsent.userId === me.current) {
+      // What the person changed meanwhile goes first, so the hub's answer already carries it. Only
+      // this person's read sends it: a read still running for nobody, or somebody else, leaves it.
+      while (known !== null && unsent !== null && unsent.userId === userId) {
         const { patch } = unsent
         unsent = null
         try {
@@ -106,7 +113,9 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
               await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }),
             ) ?? known
         } catch {
-          // the hub answers reads and refused this write: its values are shown, and the person is told
+          // the hub answers reads and refused this write: its values are shown, the device's copy
+          // goes back to them (also where the hub holds nothing), and the person is told
+          useMediaPrefsStore.getState().setPlayback(shownValues(patch, known), userId)
           refused.current()
         }
       }
@@ -136,7 +145,7 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
     retry: false,
     queryFn: async (): Promise<true> => {
       if ((await storage.getItem(HANDOVER_FLAG)) !== null) return true
-      const known = queryClient.getQueryData<HubPrefs>(PLAYBACK_PREFS_KEY) ?? null
+      const known = queryClient.getQueryData<HubPrefs>(prefsKey) ?? null
       if (known === null) throw new Error('playback preferences not known')
       const values = handoverValues(
         devicePlaybackPrefs(useMediaPrefsStore.getState(), userId),
@@ -148,7 +157,7 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
         )
         // not answered: the flag stays unset and the next open asks again
         if (after === null) throw new Error('playback preferences hand-over not answered')
-        queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, after)
+        queryClient.setQueryData<HubPrefs>(prefsKey, after)
       }
       await storage.setItem(HANDOVER_FLAG, String(Date.now()))
       return true
@@ -167,7 +176,7 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
 
   const set = useCallback(
     (patch: MediaPlaybackPrefsPatch): void => {
-      const before = queryClient.getQueryData<HubPrefs>(PLAYBACK_PREFS_KEY)
+      const before = queryClient.getQueryData<HubPrefs>(prefsKey)
       if (before === null) {
         // a hub without the methods: this device is where these preferences live
         useMediaPrefsStore.getState().setPlayback(patch, userId)
@@ -180,18 +189,18 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
           userId,
           patch: { ...(unsent !== null && unsent.userId === userId ? unsent.patch : {}), ...patch },
         }
-        if (queryClient.getQueryState(PLAYBACK_PREFS_KEY)?.fetchStatus === 'idle') void refetch()
+        if (queryClient.getQueryState(prefsKey)?.fetchStatus === 'idle') void refetch()
         return
       }
       // shown at once; a refusal puts back only what this change touched
       writing += 1
-      queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, { ...before, ...patch })
+      queryClient.setQueryData<HubPrefs>(prefsKey, { ...before, ...patch })
       client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }).then(
         (raw) => {
           writing -= 1
           const answered = parsePlaybackPrefs(raw)
           if (answered === null) return
-          queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, (current) =>
+          queryClient.setQueryData<HubPrefs>(prefsKey, (current) =>
             current === null || current === undefined || writing === 0
               ? answered
               : afterAnsweredWrite(current, patch, answered),
@@ -199,16 +208,20 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
         },
         () => {
           writing -= 1
-          queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, (current) =>
+          queryClient.setQueryData<HubPrefs>(prefsKey, (current) =>
             current === null || current === undefined
               ? current
               : afterRefusedWrite(current, patch, before),
           )
+          // the device copied the refused value while it was shown: back to what is shown now
+          const shown = queryClient.getQueryData<HubPrefs>(prefsKey)
+          if (shown !== null && shown !== undefined)
+            useMediaPrefsStore.getState().setPlayback(shownValues(patch, shown), userId)
           refused.current()
         },
       )
     },
-    [userId, queryClient, client, refetch],
+    [userId, prefsKey, queryClient, client, refetch],
   )
   return { values, source, set, retry }
 }

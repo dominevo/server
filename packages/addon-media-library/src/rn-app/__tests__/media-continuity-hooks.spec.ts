@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
+import { resetCardMenuForTests } from '../media-card-menu.js'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { MediaSettingsScreen } from '../MediaSettingsScreen.js'
 import { isDeviceId, MEDIA_DEVICE_STORAGE_KEY } from '../media-continuity.js'
@@ -20,6 +21,7 @@ import { loadDeviceId, resetDeviceIdForTests, usePlaybackDeviceId } from '../use
 import {
   HANDOVER_FLAG,
   HANDOVER_NAMESPACE,
+  playbackPrefsKey,
   resetUnsentPlaybackPrefsForTests,
   usePlaybackPrefs,
 } from '../use-playback-prefs.js'
@@ -71,6 +73,7 @@ beforeEach(() => {
   resetAsyncStorage()
   resetDeviceIdForTests()
   resetUnsentPlaybackPrefsForTests()
+  resetCardMenuForTests()
   useMediaPrefsStore.setState({ ...DEFAULT_MEDIA_PREFS, hydrated: false })
 })
 afterEach(cleanup)
@@ -88,7 +91,12 @@ describe('a position is signed with this device', () => {
     expect(isDeviceId(id)).toBe(true)
     expect(await AsyncStorage.getItem(MEDIA_DEVICE_STORAGE_KEY)).toBe(id)
     await act(async () => {
-      await result.current.writer.write({ itemId: 'a', positionMs: 5, durationMs: 10 })
+      await result.current.writer.write({
+        itemId: 'a',
+        positionMs: 5,
+        durationMs: 10,
+        playing: true,
+      })
     })
     expect(mutationsOf('setProgress')[0]?.input).toMatchObject({
       itemId: 'a',
@@ -108,7 +116,12 @@ describe('a position is signed with this device', () => {
     )
     await waitFor(() => expect(result.current.id).not.toBeNull())
     await act(async () => {
-      await result.current.writer.write({ itemId: 'a', positionMs: 5, durationMs: 10 })
+      await result.current.writer.write({
+        itemId: 'a',
+        positionMs: 5,
+        durationMs: 10,
+        playing: true,
+      })
     })
     expect(mutationsOf('setProgress')[0]?.input).toMatchObject({
       device: { id: result.current.id, name: null },
@@ -176,6 +189,103 @@ describe("the person's playback preferences", () => {
     expect(result.current.values.audioLanguage).toBe('')
     // the refused value did not stay on this device either
     expect(useMediaPrefsStore.getState().audioLanguage).toBe('')
+  })
+
+  it('a refused change leaves nothing on this device: its copy goes back to what is shown, where the hub holds nothing too', async () => {
+    Object.assign(fakeHost.hub, ME, { 'mediaLibrary.getPlaybackPrefs': NO_PREFS })
+    fakeHost.kitStorage.set(flagKey, '1')
+    const write = deferred()
+    fakeHost.hub['mediaLibrary.setPlaybackPrefs'] = () => write.promise
+    const { result } = renderHook(() => usePlaybackPrefs(), { wrapper })
+    await waitFor(() => expect(result.current.source).toBe('hub'))
+    act(() => result.current.set({ audioLanguage: 'it' }))
+    // while the change is shown, this device copies it
+    await waitFor(() => expect(useMediaPrefsStore.getState().audioLanguage).toBe('it'))
+    await act(async () => {
+      write.reject(new Error('refused'))
+      await write.promise.catch(() => undefined)
+    })
+    await waitFor(() => expect(fakeHost.notices).toHaveLength(1))
+    expect(result.current.values.audioLanguage).toBe('')
+    expect(useMediaPrefsStore.getState().audioLanguage).toBe('')
+    await waitFor(async () =>
+      expect(
+        JSON.parse((await AsyncStorage.getItem('viewer-media-prefs-v1')) ?? '{}'),
+      ).toMatchObject({
+        audioLanguage: '',
+      }),
+    )
+  })
+
+  it("a change kept while the hub had not answered, then refused: this device's copy goes back to what is shown", async () => {
+    const read = deferred()
+    Object.assign(fakeHost.hub, ME, {
+      'mediaLibrary.getPlaybackPrefs': () => read.promise,
+      'mediaLibrary.setPlaybackPrefs': refuse,
+    })
+    fakeHost.kitStorage.set(flagKey, '1')
+    const { result } = renderHook(() => usePlaybackPrefs(), { wrapper })
+    await waitFor(() => expect(useMediaPrefsStore.getState().hydrated).toBe(true))
+    act(() => result.current.set({ audioLanguage: 'it', autoplayNext: false }))
+    expect(useMediaPrefsStore.getState().audioLanguage).toBe('it')
+    await act(async () => {
+      read.resolve({ ...NO_PREFS, autoplayNext: true })
+      await read.promise
+    })
+    await waitFor(() => expect(fakeHost.notices).toHaveLength(1))
+    expect(result.current.values).toMatchObject({ audioLanguage: '', autoplayNext: true })
+    // the hub holds nothing for the language, and a value for autoplay: the device follows both
+    expect(useMediaPrefsStore.getState()).toMatchObject({ audioLanguage: '', autoplayNext: true })
+  })
+
+  it('a change made before the stored values were read is stored on top of them, not over them', async () => {
+    await AsyncStorage.setItem(
+      'viewer-media-prefs-v1',
+      JSON.stringify({ subtitleLanguage: 'en', subtitleSize: 'large', stillWatching: true }),
+    )
+    expect(useMediaPrefsStore.getState().hydrated).toBe(false)
+    useMediaPrefsStore.getState().setPlayback({ autoplayNext: false }, 'u1')
+    // shown at once
+    expect(useMediaPrefsStore.getState().autoplayNext).toBe(false)
+    await waitFor(() => expect(useMediaPrefsStore.getState().hydrated).toBe(true))
+    await waitFor(async () =>
+      expect(
+        JSON.parse((await AsyncStorage.getItem('viewer-media-prefs-v1')) ?? '{}'),
+      ).toMatchObject({
+        autoplayNext: false,
+        subtitleLanguage: 'en',
+        subtitleSize: 'large',
+        stillWatching: true,
+      }),
+    )
+    expect(useMediaPrefsStore.getState()).toMatchObject({
+      autoplayNext: false,
+      subtitleLanguage: 'en',
+      subtitleSize: 'large',
+    })
+  })
+
+  it("one person's answer is never shown to the next person signed in on this device", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(playbackPrefsKey('u1'), { ...NO_PREFS, audioLanguage: 'it' })
+    const read = deferred()
+    Object.assign(fakeHost.hub, {
+      'auth.me': { id: 'u2' },
+      'mediaLibrary.getPlaybackPrefs': () => read.promise,
+    })
+    fakeHost.kitStorage.set(flagKey, '1')
+    const { result } = renderHook(() => usePlaybackPrefs(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    })
+    await waitFor(() => expect(client.getQueryState(playbackPrefsKey('u2'))).toBeDefined())
+    expect(result.current.source).toBe('pending')
+    expect(result.current.values.audioLanguage).toBe('')
+    await act(async () => {
+      read.resolve({ ...NO_PREFS, audioLanguage: 'fr' })
+      await read.promise
+    })
+    await waitFor(() => expect(result.current.values.audioLanguage).toBe('fr'))
   })
 
   it('a first change that fails late puts back only its own field, not a later change', async () => {

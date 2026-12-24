@@ -60,7 +60,8 @@ export interface PausedElsewhere {
   readonly updatedAt: number
   /**
    * The other device is still reporting, by the hub's clock (`MediaProgress.recent`): "Playing on".
-   * Otherwise "Paused on". A hub that does not say never claims a playback.
+   * Otherwise "Paused on". A hub that does not say never claims a playback, and neither does an
+   * answer too old to speak for now.
    */
   readonly playing: boolean
 }
@@ -73,6 +74,11 @@ export interface PausedElsewhereInput {
   readonly thisDeviceId: string | null
   /** The title runs on a TV right now: that banner speaks instead. */
   readonly onTv: boolean
+  /**
+   * The hub's answer is young enough to speak for now (`use-title-progress`). An old "playing" is
+   * not repeated: the other device may have stopped since.
+   */
+  readonly fresh: boolean
 }
 
 /** The position left on another device, or `null`: nothing to resume, left here, or not known where. */
@@ -81,6 +87,7 @@ export function pausedElsewhere({
   resumeMs,
   thisDeviceId,
   onTv,
+  fresh,
 }: PausedElsewhereInput): PausedElsewhere | null {
   if (onTv || thisDeviceId === null) return null
   if (progress === null || progress === undefined) return null
@@ -91,7 +98,7 @@ export function pausedElsewhere({
     deviceName: device.name,
     positionMs: resumeMs,
     updatedAt: progress.updatedAt,
-    playing: progress.recent === true,
+    playing: fresh && progress.recent === true,
   }
 }
 

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the next episode on a TV resumes where you left it, a finished episode no longer offers Continue here, the intro skip setting is per person, a retry resumes at the last position, and the series page on a computer has the same buttons as a movie
 - Media follows you between devices: playback preferences and the language chosen in a series are kept per person on the hub, a title can be removed from Continue watching, and a title page shows where you paused it with Continue here
 - Media settings always work: while the hub has not answered they show this device's values and say so, with a retry when the read failed; a title page says Playing on another device while it is still playing there; a card's menu also opens with the right click, the menu key and a screen reader
+- Media app: "Playing on" on a title page ends when the other device pauses or closes, is re-read while the page is open, and is dropped when the hub stops answering; a refused setting no longer stays on the device, and a long press on touch web opens one menu
 
 ## [0.1.46] - 2026-12-23
 

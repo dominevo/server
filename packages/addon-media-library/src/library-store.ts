@@ -1069,6 +1069,8 @@ export class LibraryStore {
       updatedAt: number
       /** The device writing; it is stored in the same row as the position, never apart from it. */
       device?: MediaProgressDevice
+      /** Whether playback goes on after this write; absent from an app that does not say. */
+      playing?: boolean
     },
   ): Promise<MediaProgress> {
     const item = await this.requirePlayable(userId, input.itemId)
@@ -1084,6 +1086,7 @@ export class LibraryStore {
         watched: isWatched(input.positionMs, input.durationMs),
         deviceId: input.device?.id ?? null,
         deviceName: input.device?.name ?? null,
+        playing: input.playing ?? null,
       },
       item.kind === 'episode' ? item.parentId : null,
     )
@@ -1415,7 +1418,8 @@ function continueLock(userId: string, key: string): string {
 
 /**
  * `now` is the hub's clock: a position a device signed is `recent` while the hub received it
- * within the time a playing device stays silent between two writes.
+ * within the time a playing device stays silent between two writes. A write that says the
+ * device stopped ends it at once; one that does not say (an older app) is judged by arrival alone.
  */
 function toProgress(row: ProgressRow, now: number): MediaProgress {
   return {
@@ -1431,6 +1435,8 @@ function toProgress(row: ProgressRow, now: number): MediaProgress {
     recent:
       !row.watched &&
       typeof row.deviceId === 'string' &&
+      // the device said it stopped (pause, exit, end): not playing, however fresh the write
+      row.playing !== false &&
       typeof row.receivedAt === 'number' &&
       now - row.receivedAt <= PROGRESS_PLAYING_WINDOW_MS,
   }

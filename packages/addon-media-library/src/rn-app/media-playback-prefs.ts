@@ -134,6 +134,28 @@ export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch 
   }
 }
 
+/**
+ * What the screen shows for the fields `patch` names, given what the hub holds: the hub's value,
+ * or the default where it holds nothing. After a refused write the device's copy is set to these,
+ * so it never keeps a value the person does not see.
+ */
+export function shownValues(
+  patch: MediaPlaybackPrefsPatch,
+  hub: MediaPlaybackPrefs,
+): MediaPlaybackPrefsPatch {
+  const shown = hubPlaybackPrefs(hub)
+  return {
+    ...(patch.autoplayNext === undefined ? {} : { autoplayNext: shown.autoplayNext }),
+    ...(patch.stillWatching === undefined ? {} : { stillWatching: shown.stillWatching }),
+    ...(patch.stillWatchingAfter === undefined
+      ? {}
+      : { stillWatchingAfter: shown.stillWatchingAfter }),
+    ...(patch.introSkip === undefined ? {} : { introSkip: shown.introSkip }),
+    ...(patch.audioLanguage === undefined ? {} : { audioLanguage: shown.audioLanguage }),
+    ...(patch.subtitleLanguage === undefined ? {} : { subtitleLanguage: shown.subtitleLanguage }),
+  }
+}
+
 /** One field after a write of `patch` failed: back to `before` only if it still shows what that write put. */
 function fieldAfterRefusal<K extends keyof MediaPlaybackPrefs>(
   field: K,

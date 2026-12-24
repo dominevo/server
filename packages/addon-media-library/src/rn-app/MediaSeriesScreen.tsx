@@ -79,6 +79,7 @@ import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
 import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
 import { pausedElsewhere } from './media-continuity.js'
+import { useTitleProgress } from './use-title-progress.js'
 import { usePlaybackDeviceId } from './use-playback-device.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { CAST_BAR_SPACE } from './media-bottom-inset.js'
@@ -245,13 +246,18 @@ export function MediaSeriesScreen({
       : null
   // The episode to resume was left on another device of this person: the page says where.
   const thisDeviceId = usePlaybackDeviceId()
+  // The episode's position is re-read while the page is looked at: the list's own copy is as old
+  // as the page. Until that answers the list's is shown, and it claims no playback.
+  const live = useTitleProgress(entry !== null && entry.resume ? entry.item.id : null)
+  const resumeProgress = live.data ?? entry?.item.progress ?? null
   const elsewhere =
     entry !== null && entry.resume
       ? pausedElsewhere({
-          progress: entry.item.progress,
-          resumeMs: resumePositionMs(entry.item.progress, entry.item.durationMs),
+          progress: resumeProgress,
+          resumeMs: resumePositionMs(resumeProgress, entry.item.durationMs),
           thisDeviceId,
           onTv: onTv !== null,
+          fresh: live.fresh,
         })
       : null
   // the bar is drawn over the foot of the page: the list's end and the jump button both clear it

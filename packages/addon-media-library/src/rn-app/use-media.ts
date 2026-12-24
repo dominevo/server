@@ -16,6 +16,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import * as ViewerKit from '@dominevo/viewer-kit'
+import { PROGRESS_REREAD_INTERVAL_MS } from '../progress-cadence.js'
 import {
   parseContinue,
   parseDetail,
@@ -320,16 +321,40 @@ export function useAlbumVideos(albumId: string): UseQueryResult<readonly MediaIt
   })
 }
 
-/** The caller's saved position in one item; the player resumes from it. */
-export function useProgress(itemId: string | null): UseQueryResult<MediaProgress | null> {
+/**
+ * The caller's saved position in one item. The player resumes from it and reads it once. A title
+ * page passes `watching` (it is focused, the app is in front): the position is then re-read on an
+ * interval, and at once when the page comes back with an answer older than that.
+ */
+export function useProgress(
+  itemId: string | null,
+  watching = false,
+): UseQueryResult<MediaProgress | null> {
   const { client, connected } = useClientRef()
-  return useQuery({
+  const query = useQuery({
     queryKey: [...MEDIA_KEY, 'progress', itemId],
     enabled: connected && itemId !== null,
     // The player owns the live position; the saved one is read once on open.
     staleTime: Number.POSITIVE_INFINITY,
+    refetchInterval: progressRereadMs(watching),
+    // whether anybody is looking is `watching`, decided by the page
+    refetchIntervalInBackground: true,
     queryFn: async () => parseProgress(await read(client(), 'getProgress', { itemId })),
   })
+  const answeredAt = query.dataUpdatedAt
+  const refetch = query.refetch
+  useEffect(() => {
+    if (!watching || answeredAt <= 0) return
+    if (Date.now() - answeredAt >= PROGRESS_REREAD_INTERVAL_MS) void refetch()
+    // only when the page comes back to the front: the interval covers the rest
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watching])
+  return query
+}
+
+/** How often a position is re-read: on the interval while somebody looks, else never. */
+export function progressRereadMs(watching: boolean): number | false {
+  return watching ? PROGRESS_REREAD_INTERVAL_MS : false
 }
 
 /** The series behind a set of episodes (their title and poster), keyed by series id. */
@@ -398,6 +423,8 @@ export interface ProgressWrite {
   readonly itemId: string
   readonly positionMs: number
   readonly durationMs: number
+  /** Whether playback goes on after this write (`false`: pause, exit, end). */
+  readonly playing: boolean
 }
 
 export interface MediaProgressWriter {

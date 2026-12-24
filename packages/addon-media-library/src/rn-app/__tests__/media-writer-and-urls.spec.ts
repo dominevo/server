@@ -39,14 +39,14 @@ describe('progress writer stamping', () => {
       fakeHost.hub['mediaLibrary.markWatched'] = null
       const { result } = renderHook(() => useMediaProgressWriter(), { wrapper })
       await act(async () => {
-        await result.current.write({ itemId: 'a', positionMs: 5, durationMs: 10 })
+        await result.current.write({ itemId: 'a', positionMs: 5, durationMs: 10, playing: true })
         await result.current.markWatched('a', true)
       })
       vi.useRealTimers()
       expect(fakeHost.mutations).toEqual([
         {
           method: 'setProgress',
-          input: { itemId: 'a', positionMs: 5, durationMs: 10, updatedAt: 7_000 },
+          input: { itemId: 'a', positionMs: 5, durationMs: 10, playing: true, updatedAt: 7_000 },
         },
         { method: 'markWatched', input: { itemId: 'a', watched: true, updatedAt: 7_000 } },
       ])

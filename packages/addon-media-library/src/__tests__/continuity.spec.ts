@@ -196,6 +196,43 @@ describe('Continuity between devices, over the real SQLite store', () => {
       expect((await store.getProgress('ann', MOVIE))?.recent).toBe(false)
     })
 
+    it('a write made on pause or exit says playback stopped: not recent at once, whatever the window', async () => {
+      await play('ann', MOVIE, 100, TABLET)
+      const stopped = await store.setProgress('ann', {
+        itemId: MOVIE,
+        positionMs: 300_000,
+        durationMs: 6_000_000,
+        updatedAt: 200,
+        device: TABLET,
+        playing: false,
+      })
+      expect(stopped).toMatchObject({ device: TABLET, recent: false })
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(false)
+      expect((await store.listContinue('ann'))[0]?.progress.recent).toBe(false)
+    })
+
+    it('a write that says playback goes on is recent, and so is one from an app that does not say', async () => {
+      const going = await store.setProgress('ann', {
+        itemId: MOVIE,
+        positionMs: 300_000,
+        durationMs: 6_000_000,
+        updatedAt: 100,
+        device: TABLET,
+        playing: true,
+      })
+      expect(going.recent).toBe(true)
+      // an older app sends no such field: the arrival time alone decides, as before
+      const silent = await store.setProgress('ann', {
+        itemId: MOVIE,
+        positionMs: 360_000,
+        durationMs: 6_000_000,
+        updatedAt: 200,
+        device: TABLET,
+      })
+      expect(silent.recent).toBe(true)
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(true)
+    })
+
     it('a write that lost to a newer one does not make the stored position recent', async () => {
       await play('ann', MOVIE, 200, TABLET)
       hubClock += PROGRESS_PLAYING_WINDOW_MS + 10

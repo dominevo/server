@@ -364,12 +364,15 @@ export function MediaPlayerScreen({
     [itemId, saved.data, seekTo, startAtMs, onAudioTracks, onTextTracks, reloadAt],
   )
 
+  // A progress event of a paused player (a seek) is a position, not a playback.
+  const running = useRef(true)
+  running.current = !paused && !ended
   const onProgress = useCallback(
     (data: OnProgressData): void => {
       const pos = Math.round(data.currentTime * 1000)
       latest.current = { ...latest.current, positionMs: pos }
       setPositionMs(pos)
-      reporter.tick(pos, latest.current.durationMs)
+      reporter.tick(pos, latest.current.durationMs, running.current)
     },
     [reporter],
   )

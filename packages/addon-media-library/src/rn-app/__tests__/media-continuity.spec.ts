@@ -74,7 +74,15 @@ describe('"Paused on <device>"', () => {
     onTv = false,
     thisDeviceId: string | null = HERE,
     resumeMs = 2_462_000,
-  ) => pausedElsewhere({ progress: parseProgress(progress(over)), resumeMs, thisDeviceId, onTv })
+    fresh = true,
+  ) =>
+    pausedElsewhere({
+      progress: parseProgress(progress(over)),
+      resumeMs,
+      thisDeviceId,
+      onTv,
+      fresh,
+    })
 
   it('is offered for a position left on another device', () => {
     expect(ask()).toEqual({
@@ -90,6 +98,9 @@ describe('"Paused on <device>"', () => {
     // a hub that does not say (an older one) never claims a playback
     expect(ask({ recent: 'yes' })?.playing).toBe(false)
     expect(parseProgress(progress())?.recent).toBeUndefined()
+  })
+  it('is not "playing on" from an answer too old to speak for the present', () => {
+    expect(ask({ recent: true }, false, HERE, 2_462_000, false)?.playing).toBe(false)
   })
   it('names no device when the hub knows no name for it', () => {
     expect(ask({ device: { id: THERE.id, name: null } })?.deviceName).toBeNull()

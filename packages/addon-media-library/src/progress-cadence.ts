@@ -14,3 +14,16 @@ export const PROGRESS_WRITE_INTERVAL_MS = 15_000
  * that is playing now: two write intervals, so one late or lost write does not read as a pause.
  */
 export const PROGRESS_PLAYING_WINDOW_MS = 2 * PROGRESS_WRITE_INTERVAL_MS
+
+/**
+ * How often an open title page asks the hub again where the title is, while the page is in front
+ * and the app in the foreground: "Playing on" and its time are otherwise as old as the page.
+ */
+export const PROGRESS_REREAD_INTERVAL_MS = 30_000
+
+/**
+ * How long the app believes an answer that said "playing": until the next re-read is due, plus one
+ * write interval for it to come back. Past that with no newer answer (out of focus, or the re-read
+ * failed) the page stops claiming a playback.
+ */
+export const PROGRESS_CLAIM_LIFETIME_MS = PROGRESS_REREAD_INTERVAL_MS + PROGRESS_WRITE_INTERVAL_MS

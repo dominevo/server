@@ -29,13 +29,53 @@ export interface CardMenuProps {
   readonly onAccessibilityAction: (event: CardMenuActionEvent) => void
 }
 
+/**
+ * A touch browser reports one long press twice: as the press itself and as its `contextmenu`,
+ * in either order. The other report this soon after an opening is that same gesture, not a second
+ * wish; two long presses, or two secondary clicks, are two wishes.
+ */
+export const CARD_MENU_REPEAT_MS = 1_000
+
+type CardMenuGesture = 'press' | 'contextmenu'
+
+interface CardMenuOpening {
+  readonly at: number
+  readonly by: CardMenuGesture
+}
+
+/** The last opening, whichever card: one finger opens one menu. */
+let last: CardMenuOpening | null = null
+
+/** Forget the last opening (specs only: each starts with no gesture behind it). */
+export function resetCardMenuForTests(): void {
+  last = null
+}
+
+/** True when `by` at `at` is the second report of the gesture that made the last opening. */
+function isEcho(by: CardMenuGesture, at: number): boolean {
+  if (last === null || last.by === by) return false
+  const since = at - last.at
+  return since >= 0 && since < CARD_MENU_REPEAT_MS
+}
+
 /** The props a card's pressable spreads; `label` is what a screen reader calls the action. */
-export function cardMenuProps(open: () => void, label: string): CardMenuProps {
+export function cardMenuProps(
+  open: () => void,
+  label: string,
+  now: () => number = Date.now,
+): CardMenuProps {
+  const ask = (by: CardMenuGesture): void => {
+    const at = now()
+    if (isEcho(by, at)) return
+    last = { at, by }
+    open()
+  }
   return {
-    onLongPress: open,
+    onLongPress: () => ask('press'),
     onContextMenu: (event) => {
+      // the browser's own menu is held back also when this is the echo of a long press
       event.preventDefault()
-      open()
+      ask('contextmenu')
     },
     accessibilityActions: [{ name: CARD_MENU_ACTION, label }],
     onAccessibilityAction: (event) => {

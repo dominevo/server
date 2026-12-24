@@ -137,6 +137,11 @@ export const ProgressRowSchema = z.object({
    * a row written before it was kept: such a row arrived before anything it is compared with.
    */
   receivedAt: z.number().int().nullish(),
+  /**
+   * What the device said of itself with this write: `false` when it stopped (pause, exit, end).
+   * Absent when the app did not say, and on a row no device wrote.
+   */
+  playing: z.boolean().nullish(),
 })
 export type ProgressRow = z.infer<typeof ProgressRowSchema>
 
@@ -351,6 +356,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('deviceId'),
       text('deviceName'),
       int('receivedAt'),
+      { name: 'playing', type: 'BOOLEAN' },
     ],
     indexes: [
       // Continue watching: userId = ? AND watched = 0 ORDER BY updatedAt DESC LIMIT n.

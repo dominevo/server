@@ -184,6 +184,30 @@ export function withPlaybackValues(
   return same ? prefs : next
 }
 
+/** The read of the stored values in flight, shared by everybody who asks meanwhile. */
+let hydrating: Promise<void> | null = null
+
+type PlaybackFields = Pick<
+  MediaPrefs,
+  | 'autoplayNext'
+  | 'stillWatching'
+  | 'stillWatchingAfter'
+  | 'audioLanguage'
+  | 'subtitleLanguage'
+  | 'introSkipByUser'
+>
+
+function playbackFields(prefs: MediaPrefs): PlaybackFields {
+  return {
+    autoplayNext: prefs.autoplayNext,
+    stillWatching: prefs.stillWatching,
+    stillWatchingAfter: prefs.stillWatchingAfter,
+    audioLanguage: prefs.audioLanguage,
+    subtitleLanguage: prefs.subtitleLanguage,
+    introSkipByUser: prefs.introSkipByUser,
+  }
+}
+
 function persist(prefs: MediaPrefs): void {
   const {
     autoplayNext,
@@ -211,12 +235,18 @@ function persist(prefs: MediaPrefs): void {
 export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
   ...DEFAULT_MEDIA_PREFS,
   hydrated: false,
-  hydrate: async () => {
-    if (get().hydrated) return
-    const storage = await loadStorage()
-    const raw =
-      storage === null ? null : await storage.getItem(MEDIA_PREFS_STORAGE_KEY).catch(() => null)
-    set({ ...parseMediaPrefs(raw), hydrated: true })
+  hydrate: () => {
+    if (get().hydrated) return Promise.resolve()
+    // one read however many ask: a second one landing late would undo what was set in between
+    hydrating ??= (async () => {
+      const storage = await loadStorage()
+      const raw =
+        storage === null ? null : await storage.getItem(MEDIA_PREFS_STORAGE_KEY).catch(() => null)
+      set({ ...parseMediaPrefs(raw), hydrated: true })
+    })().finally(() => {
+      hydrating = null
+    })
+    return hydrating
   },
   setAutoplayNext: (value) => {
     set({ autoplayNext: value })
@@ -247,17 +277,19 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
     persist(get())
   },
   setPlayback: (values, userId) => {
+    if (!get().hydrated) {
+      // What is stored is not read yet: writing now would store defaults over it. The change is
+      // shown at once and stored on top of the stored values as soon as they are read.
+      set(playbackFields(withPlaybackValues(get(), values, userId)))
+      void get()
+        .hydrate()
+        .then(() => get().setPlayback(values, userId))
+      return
+    }
     const current = get()
     const next = withPlaybackValues(current, values, userId)
     if (next === current) return
-    set({
-      autoplayNext: next.autoplayNext,
-      stillWatching: next.stillWatching,
-      stillWatchingAfter: next.stillWatchingAfter,
-      audioLanguage: next.audioLanguage,
-      subtitleLanguage: next.subtitleLanguage,
-      introSkipByUser: next.introSkipByUser,
-    })
+    set(playbackFields(next))
     persist(get())
   },
 }))

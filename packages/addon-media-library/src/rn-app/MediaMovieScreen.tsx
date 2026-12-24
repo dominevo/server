@@ -19,6 +19,7 @@ import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
 import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
 import { pausedElsewhere } from './media-continuity.js'
+import { useTitleProgress } from './use-title-progress.js'
 import { usePlaybackDeviceId } from './use-playback-device.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaCastBar } from './MediaCastBar.js'
@@ -30,13 +31,7 @@ import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { canWatchlist, detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
-import {
-  useItem,
-  useItemDetails,
-  useMediaUrls,
-  useProgress,
-  useSetWatchlisted,
-} from './use-media.js'
+import { useItem, useItemDetails, useMediaUrls, useSetWatchlisted } from './use-media.js'
 import { Icon, SkeletonBox, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
@@ -55,7 +50,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const bottomInset = useBottomInset(SPACING['3xl'])
   const urls = useMediaUrls()
   const item = useItem(movieId)
-  const saved = useProgress(movieId)
+  // re-read while this page is looked at: where another device is changes under it
+  const saved = useTitleProgress(movieId)
   const watchMenu = useWatchMenu()
   const details = useItemDetails(movieId)
   const setWatchlisted = useSetWatchlisted()
@@ -78,6 +74,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     resumeMs: entry.resume ? entry.positionMs : 0,
     thisDeviceId,
     onTv: onTv !== null,
+    fresh: saved.fresh,
   })
   const watched = progress?.watched === true
   const fraction = progressFraction(progress, durationMs)
