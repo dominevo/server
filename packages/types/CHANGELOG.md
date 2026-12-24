@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
 - A dashboard that names one long web address thousands of times is refused at once instead of holding up the hub
 - Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
+### Changed
+
+- Contract wording: a notification sent to a person, and a calendar reminder with no chosen destination, mean that person's own phones and tablets
 
 ## [0.1.140] - 2026-12-24
 
