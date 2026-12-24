@@ -30,12 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
-- Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
-- A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
-- Calendar reminders are planned on the hub and sent to each person who follows the calendar: at the times the event or the person chose, once, and cancelled when the event goes. A calendar that cannot be read keeps its planned reminders.
 
 ### Changed
 
+- Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
+- A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
+- Calendar reminders are planned on the hub and sent to each person who follows the calendar: at the times the event or the person chose, once, and cancelled when the event goes. A calendar that cannot be read keeps its planned reminders.
+- A tracked-event choice stored on a container follows the link to the container's main child instead of being dropped; the editor says that only that child is linked
+- Calendar reminders survive a calendar source that is not connected, are called back when their event goes while they are being handed over, respect a mute for the moment they are due, skip a destination that was removed, disabled or is not that person's, and read each calendar on its own so a slow one does not hold up the rest.
+- Calendar reminders: the reminder choice of an event is forgotten only after its calendar was read without it and its last known date is over a week old, a reminder cancelled while it was being handed over is called back, and write logs no longer name a calendar
+- A calendar that could not be read is reported as unread instead of empty.
 - A regular user creates, edits and deletes their own notification groups (own notifiers only, up to 50), with post, history, image and magic code open to the owner as well as administrators; a member that changed owner is skipped at delivery
 - An addon folder is replaced through one swap (build beside, two renames, a journal with its intent); an uninstall during an update in flight is refused
 - The nightly backup no longer stalls on a unix socket or pipe in an addon's data folder: such entries are skipped and logged, and a stall now names the entries still open.
@@ -269,9 +273,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- A tracked-event choice stored on a container follows the link to the container's main child instead of being dropped; the editor says that only that child is linked
-- Calendar reminders survive a calendar source that is not connected, are called back when their event goes while they are being handed over, respect a mute for the moment they are due, skip a destination that was removed, disabled or is not that person's, and read each calendar on its own so a slow one does not hold up the rest.
-- Calendar reminders: the reminder choice of an event is forgotten only after its calendar was read without it and its last known date is over a week old, a reminder cancelled while it was being handed over is called back, and write logs no longer name a calendar
 
 ### Removed
 
@@ -312,7 +313,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
-- A calendar that could not be read is reported as unread instead of empty.
 
 ## [1.2.537] - 2026-11-01
 

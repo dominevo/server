@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub serves the calendar reminder settings and the reminders of a calendar event to the apps
+
 ## [0.1.205] - 2026-12-24
 
 ### Changed

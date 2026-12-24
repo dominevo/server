@@ -7,17 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- While Home Assistant is not connected its calendars are listed as unreachable instead of disappearing, so planned calendar reminders are kept.
+- A calendar event without its own id keeps the same id from one read to the next, and a failed calendar read is reported as unread instead of empty.
+
 ## [0.1.15] - 2026-12-24
 
 ### Changed
 
 - A device restored late after a failed read is wired like one restored at boot
 - Home Assistant groups appear in the Devices list of the add-device dialog with their member count, and entities defined without a registry row (YAML without a unique id) are listed too; a group is never adopted automatically, and the old `group.*` domain entities are not covered
-- While Home Assistant is not connected its calendars are listed as unreachable instead of disappearing, so planned calendar reminders are kept.
-
-### Fixed
-
-- A calendar event without its own id keeps the same id from one read to the next, and a failed calendar read is reported as unread instead of empty.
 
 ## [0.1.14] - 2026-12-23
 

@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendar events carry reminders, and every person gets their own calendar reminder settings (which calendars to follow, default reminders, the all-day reminder time, mute, destinations).
+- ai-assist: a policy verdict can be blocked by secret-unavailable
+- A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
+- The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
+
 ## [0.1.136] - 2026-12-24
 
 ### Added
 
 - pipelineOrchestrator.getNodePlacementHealth: per-node open placement issues (null when the read failed)
-- Calendar events carry reminders, and every person gets their own calendar reminder settings (which calendars to follow, default reminders, the all-day reminder time, mute, destinations).
 
 ### Changed
 
@@ -51,9 +57,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer bridge API 4: holdKeys and DESKTOP_HOLDABLE_KEYS, the keys a page may keep from the desktop window's menu
 - Viewer bridge API 4: downloadHubFile (the desktop window saves a hub file with the page's Authorization header and answers a typed result), holdKeys and DESKTOP_HOLDABLE_KEYS (the keys a page may keep from the window's menu)
 - device-adoption candidates can say they are a group (member count, all members already here) and that their identity follows their name
-- ai-assist: a policy verdict can be blocked by secret-unavailable
-- A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
-- The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
 
 ### Fixed
 

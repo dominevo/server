@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An editable list keeps the row and its focus while its name field is typed in, and a secret field follows a stored value the host withdraws
+
 ## [0.1.99] - 2026-12-24
 
 ### Added
@@ -26,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The device card's brightness slider stays usable while the light is off (grey, with its level), and a muted slider is readable on the light theme
 - Device card: the value under a vertical slider fits "100%" instead of cutting it.
 - A device that is not a container is no longer named or suggested through one of its children, even with an old primary-child pick
-- An editable list keeps the row and its focus while its name field is typed in, and a secret field follows a stored value the host withdraws
 
 ## [0.1.98] - 2026-12-23
 

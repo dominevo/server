@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the calendar reminder settings and the reminders of a calendar event
+
 ## [0.1.76] - 2026-12-24
 
 ### Changed
