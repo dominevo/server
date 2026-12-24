@@ -14,12 +14,12 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**294 units · 11288 source files · 287 units claimed by at least one document (11268 files).**
+**294 units · 11289 source files · 287 units claimed by at least one document (11269 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
-| `scripts` | 817 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +175 more, 14 ADRs | 2026-12-23 |
+| `scripts` | 817 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +176 more, 14 ADRs | 2026-12-23 |
 | `packages/addon-admin-ui/src/components` | 804 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +95 more, 3 ADRs | 2026-12-23 |
 | `packages/ui-library/src/composites` | 783 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +71 more, 4 ADRs | 2026-12-23 |
 | `packages/system/src/builtins` | 757 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +270 more, 25 ADRs | 2026-12-23 |
@@ -57,7 +57,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-pipeline/src/session-decode` | 54 | `decode-and-data-planes` | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +15 more, 4 ADRs | 2026-08-29 |
 | `packages/develop` | 54 | — | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-0835-hub-credentials-and-tls-trust-live-in-develop-one-chain-pinned-ca-never-a-password.md`, `decisions/adr-0884-the-cli-session-is-the-logged-in-user.md`, +9 more | 2026-12-15 |
 | `packages/ui-library/src/hooks` | 53 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +8 more | 2026-12-23 |
-| `server/backend/src/auth` | 51 | `auth` | `architecture/authentication.md`, `decisions/adr-0858-the-native-app-signs-in-through-dedicated-hub-app-flows-never-the-admin-ui.md`, `decisions/adr-0782-an-oidc-identity-signs-in-only-the-user-who-linked-it-from-their-own-session.md`, +25 more, 1 ADR | 2026-10-21 |
+| `server/backend/src/auth` | 52 | `auth` | `architecture/authentication.md`, `decisions/adr-0858-the-native-app-signs-in-through-dedicated-hub-app-flows-never-the-admin-ui.md`, `decisions/adr-0782-an-oidc-identity-signs-in-only-the-user-who-linked-it-from-their-own-session.md`, +26 more, 1 ADR | 2026-10-21 |
 | `packages/addon-export-hap/src/mappers` | 48 | `ecosystem-exports` | `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-05-homekit-export-diagnosis-and-matter-plan.md`, +8 more, 9 ADRs | 2026-09-29 |
 | `server/backend/src/agent` | 48 | `update-and-release` | `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, `architecture/transport.md`, `decisions/adr-1031-a-paired-agent-adopts-an-announced-hub-address-only-after-the-pinned-ca-answers.md`, +18 more, 3 ADRs | 2026-10-16 |
 | `packages/addon-import-alexa` | 46 | `ecosystem-exports` | `addons/addon-import-alexa.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | — |
