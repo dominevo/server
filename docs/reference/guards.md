@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (280)
+## Enforced by CI checks (281)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -205,6 +205,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-node-stream-route-single-owner.ts` | Single-owner guard — a node stream's route and service name have ONE owner. |
 | `scripts/check-notification-tap-targets.ts` | A notification's tap URL lands on a page that PARSES it. |
 | `scripts/check-npm-orphan-packages.ts` | A published package whose source left the workspace must be DEPRECATED, not merely forgotten. |
+| `scripts/check-npm-spawn-sites.ts` | Code that runs on a node starts npm in two places only. |
 | `scripts/check-object-media-scope-required.ts` | an `object` media read MUST require NcEventMediaScope. |
 | `scripts/check-onboard-motion-emitters.ts` | GUARD: only the camera-sensors bridge, the device-activity source and the runner's analyzer emit `MotionOnMotionChanged` (D673), and only the orchestrator writes a camera's `motion` runtime slice (D696). The rules live in `onboard-motion… |
 | `scripts/check-onboarding-manifest.ts` | Onboarding-manifest guard (D1077). |
@@ -311,7 +312,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (11)
+## Available but not wired into CI (10)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -323,7 +324,6 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
 | `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1111). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
-| `scripts/check-npm-spawn-sites.ts` | Code that runs on a node starts npm in two places only. |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
