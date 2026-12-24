@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A command started while the hub is unreachable (unlock, open, arm) fails with an error and no longer runs when the hub returns
+- A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
+- Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
 
 ## [0.1.168] - 2026-12-24
 
