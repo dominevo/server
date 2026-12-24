@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { ScreenToolbar, useConfirm, useKitTheme, type KitHeaderAction } from '@dominevo/viewer-kit'
+import { ScreenToolbar, useConfirm, useKitTheme, useNotice, type KitHeaderAction } from '@dominevo/viewer-kit'
 import { useDateLocale, useKitBottomInset, useKitWideDetailLayout } from './kit-parts.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { CalendarBlockedLine } from './CalendarBlockedLine.js'
@@ -28,8 +28,10 @@ import { reminderPauseOf } from './calendar-notify-model.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
 import { useCalendarSections } from './calendar-sections-context.js'
 import { sheetForDay, sheetForEvent, sheetForNew } from './calendar-sheet-state.js'
-import type { CalendarEntry, CalendarView } from './calendar-types.js'
+import { eventLocalSpan } from './calendar-layout.js'
+import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-types.js'
 import { useCalendarColors } from './use-calendar-colors.js'
+import { useAgendaMore } from './use-agenda-more.js'
 import { useCalendarEvents, useCalendars, useEditFeature, useEventWriters, useShownEvents } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { useCalendarWrites } from './use-calendar-writes.js'
@@ -61,6 +63,7 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   const locale = useDateLocale()
   const wide = useKitWideDetailLayout()
   const confirm = useConfirm()
+  const tell = useNotice()
   const { prefs, setView, setMonthMode } = useCalendarPrefs()
   const view = prefs.view
   const edit = useEditFeature()
@@ -72,9 +75,13 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
     return () => clearInterval(timer)
   }, [])
   const todayMs = startOfDay(nowMs)
-  const range = useMemo(() => (agenda ? agendaRange(todayMs) : visibleRange(view, anchorMs)), [agenda, todayMs, view, anchorMs])
+  const firstRange = useMemo(() => (agenda ? agendaRange(todayMs) : visibleRange(view, anchorMs)), [agenda, todayMs, view, anchorMs])
   const calendarsRead = useCalendars()
-  const eventsRead = useCalendarEvents(useMemo(() => fetchWindow(range), [range]))
+  const firstRead = useCalendarEvents(useMemo(() => fetchWindow(firstRange), [firstRange]))
+  // The Agenda grows past its first window as the person reaches the end of its list.
+  const reading = useAgendaMore(agenda, todayMs, firstRead)
+  const range = agenda ? reading.range : firstRange
+  const eventsRead = agenda ? reading.eventsRead : firstRead
   const writers = useEventWriters(eventsRead.refetch)
   const calendars = useMemo(() => calendarsRead.data ?? [], [calendarsRead.data])
   const events = useShownEvents(eventsRead.data, prefs)
@@ -110,8 +117,28 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
     },
     [supersede, setAnchorMs, setSelectedMs],
   )
-  // A launch target is answered by the Calendar section; the mark of the launch it was applied for outlives the section.
-  useLandingTarget({ events: eventsRead.data, answers, goTo, requestEvent, applied: landingApplied, enabled: !agenda })
+  // A link is answered by the section that is showing, through the sheet's own rules: a write in flight is waited for
+  // and typed input is asked about before anything is closed. A day belongs to the Calendar, so the Agenda hands over.
+  const { open: openSection } = sections
+  const { requestLeave } = sheets
+  const onTargetDay = useCallback(
+    (dayMs: number): void =>
+      requestLeave(() => {
+        goTo(dayMs)
+        if (agenda) openSection('calendar')
+      }),
+    [requestLeave, goTo, agenda, openSection],
+  )
+  // The Agenda opens the event where it is; the Calendar also shows the event's day.
+  const onTargetEvent = useCallback(
+    (event: CalendarEvent): void => {
+      if (!agenda) goTo(startOfDay(eventLocalSpan(event).startMs))
+      requestEvent(event)
+    },
+    [agenda, goTo, requestEvent],
+  )
+  const onTargetMissing = useCallback((): void => tell({ title: t('v2.calendarApp.target.missing.title'), message: t('v2.calendarApp.target.missing.body') }), [tell, t])
+  useLandingTarget({ events: eventsRead.data, answers, todayMs, onDay: onTargetDay, onEvent: onTargetEvent, onMissing: onTargetMissing, applied: landingApplied })
   const changeView = (next: CalendarView): void => {
     supersede()
     setView(next)
@@ -138,8 +165,12 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
   const actions: readonly KitHeaderAction[] =
     writable.length > 0 && (agenda || !wide) ? [{ id: 'new', icon: 'plus', label: t('v2.calendarApp.newEvent'), onPress: openNew }] : []
   const showPanel = wide && !agenda
-  // The kit's time grid and the wide month grid do not clear the bottom bar themselves; the lists (`KitScreenScroll`) do.
-  const padsBody = !agenda && (view !== 'month' || wide)
+  // The line leads to where the calendars are listed: the Calendars section on a phone, the panel of the Calendar on a
+  // wide window. On the wide Calendar the panel is beside the line, so it is plain text.
+  const blockedLinePress = !wide ? () => sections.open('calendars') : agenda ? () => sections.open('calendar') : undefined
+  // The grids (week, day, the wide month, the expanded phone month) do not clear the bottom bar themselves; the two
+  // lists (the agenda and the compact phone month, both a `KitScreenScroll`) do.
+  const padsBody = !agenda && (view !== 'month' || wide || prefs.monthMode === 'expanded')
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
@@ -147,7 +178,7 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
       <View style={styles.split}>
         {showPanel && calendarsRead.data !== undefined && calendarsRead.data.length > 0 ? (
           <View style={[styles.panel, { borderRightColor: colors.border }]} testID="calendar-panel">
-            <ScrollView contentContainerStyle={styles.panelContent}>
+            <ScrollView contentContainerStyle={[styles.panelContent, { paddingBottom: SPACING.xl + bottomInset }]} testID="calendar-panel-scroll">
               <Text style={[styles.panelLabel, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.hubCalendars')}</Text>
               <CalendarsList calendars={calendarsRead.data} />
             </ScrollView>
@@ -172,7 +203,7 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
             onNew={openNew}
           />
           )}
-          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={wide ? undefined : () => sections.open('calendars')} />}
+          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={blockedLinePress} />}
           <View style={[styles.body, agenda ? styles.agendaBody : null, padsBody ? { paddingBottom: bottomInset } : null]} testID="calendar-body">
             <CalendarBody
               wide={wide}
@@ -186,6 +217,7 @@ export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): Reac
               locale={locale}
               calendarsRead={calendarsRead}
               eventsRead={eventsRead}
+              agendaMore={agenda ? reading.more : undefined}
               events={events}
               blocked={notice !== null}
               colorOf={colorOf}

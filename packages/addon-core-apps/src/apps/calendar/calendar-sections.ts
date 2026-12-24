@@ -3,8 +3,8 @@
  * window and this hub, which one is shown, what the host's Back does, and the key the kit's bar is mounted under.
  *
  * The kit's `AppSections` keeps the active section itself and offers no way to set it later; its memory per `stateKey`
- * wins over `initial`. So the app moves the bar the way the Media app does: it mounts the bar again under a key that
- * remembers nothing yet, with the wanted section as `initial`.
+ * wins over `initial`. So the app moves the bar by mounting it again under a key that remembers nothing yet, with the
+ * wanted section as `initial`.
  */
 export type CalendarSectionId = 'calendar' | 'agenda' | 'calendars' | 'notify'
 
@@ -28,10 +28,6 @@ export function shownSection(wanted: CalendarSectionId, ids: readonly CalendarSe
   return ids.includes(wanted) ? wanted : FIRST_SECTION
 }
 
-export function isSectionId(value: string): value is CalendarSectionId {
-  return ALL_SECTIONS.some((id) => id === value)
-}
-
 export type BackStep = 'pop' | 'first' | 'leave'
 
 export interface BackInput {
@@ -46,9 +42,21 @@ export function backStep({ canPop, active }: BackInput): BackStep {
   return active === FIRST_SECTION ? 'leave' : 'first'
 }
 
-/** The first mount resumes the section the person last used; every later request gets a key that remembers nothing. */
-export const RESUME_STATE_KEY = 'calendar'
+export interface StateKeyInput {
+  /** One hub and one person on this device (`calendar-sections-context`): a section never shows up for someone else. */
+  readonly scope: string
+  /** One evaluation of the bundle. The viewer evaluates it again at every frame mount while the kit's memory lives on. */
+  readonly evaluation: string
+  /** How many times the app asked for a section in this evaluation. */
+  readonly request: number
+}
 
-export function sectionsStateKey(request: number): string {
-  return request === 0 ? RESUME_STATE_KEY : `${RESUME_STATE_KEY}-request-${request}`
+/**
+ * The key the kit's bar is mounted under. Before the app asks for anything it is the same at every evaluation, so the
+ * kit restores the section the person last chose there; a request gets a key no evaluation used before, so the kit
+ * remembers nothing under it and shows the section asked for.
+ */
+export function sectionsStateKey({ scope, evaluation, request }: StateKeyInput): string {
+  const resume = `calendar:${scope}`
+  return request === 0 ? resume : `${resume}:${evaluation}-${request}`
 }
