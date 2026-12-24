@@ -14,6 +14,10 @@
  *    drops silently leaves the socket looking open for up to ~16 s: what is
  *    written then may still reach the hub when the path heals (D1248, open gap).
  *
+ *
+ * The abort signal of the call follows the same line: before the write it takes
+ * the command back, after it the caller only stops waiting.
+ *
  * Queries and subscriptions pass through untouched.
  */
 import {
@@ -134,6 +138,11 @@ export class CommandDelivery {
 
   private deliver(op: Operation, send: () => LinkResult): LinkResult {
     return observable((observer) => {
+      const signal = op.signal
+      if (signal?.aborted === true) {
+        observer.error(new HubNotConnectedError(abortCause(signal)))
+        return () => undefined
+      }
       const id = String(op.id)
       let settled = false
       let dequeue = (): void => undefined
@@ -142,6 +151,7 @@ export class CommandDelivery {
       const finish = (): void => {
         settled = true
         clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
         if (this.commands.get(id) === command) this.commands.delete(id)
       }
       const command: Command = {
@@ -155,7 +165,18 @@ export class CommandDelivery {
           observer.error(error)
         },
       }
+      // The socket client does not look at the signal. `finish` takes this
+      // listener away, so an abort after the answer never gets here.
+      const onAbort = (): void => {
+        const cause = signal ? abortCause(signal) : undefined
+        command.giveUp(
+          command.stage === 'queued'
+            ? new HubNotConnectedError(cause)
+            : new CommandOutcomeUnknownError(cause),
+        )
+      }
       this.commands.set(id, command)
+      signal?.addEventListener('abort', onAbort)
 
       const upstream = send().subscribe({
         next: (value) => {
@@ -224,6 +245,12 @@ export class CommandDelivery {
     const command = this.commands.get(String(field(message, 'id')))
     if (command !== undefined) command.stage = 'answered'
   }
+}
+
+/** Why the caller aborted, when it gave an error as the reason. */
+function abortCause(signal: AbortSignal): Error | undefined {
+  const reason: unknown = signal.reason
+  return reason instanceof Error ? reason : undefined
 }
 
 /** What the caller of `command` is told when the link below failed with `error`. */

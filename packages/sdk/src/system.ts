@@ -36,7 +36,7 @@ import type { BackendAppRouter } from './backend-router.js'
 import { CommandDelivery, DEFAULT_COMMAND_SEND_LIMIT_MS } from './command-delivery.js'
 import type { BackendConnectionState } from './types.js'
 import { jwtExpiresAt } from './session-keeper.js'
-import { wsReconnectDelayMs } from './ws-reconnect-delay.js'
+import { ReconnectPace } from './ws-reconnect-delay.js'
 
 /**
  * Second-factor kinds reported by `auth.login`. Kept in the SDK (not
@@ -1200,8 +1200,7 @@ export class System {
 
     if (this.useWs) {
       const wsUrl = this._serverUrl.replace(/^http/, 'ws') + '/trpc'
-      const baseRetryMs = this.baseRetryMs
-      const maxRetryMs = this.maxRetryMs
+      const pace = new ReconnectPace(this.baseRetryMs, this.maxRetryMs)
       const epoch = this._wsEpoch
       // One per socket client: a rebuilt client starts with no command to replay.
       const commands = new CommandDelivery(this.commandSendLimitMs)
@@ -1217,19 +1216,20 @@ export class System {
             ...(lang ? { lang } : {}),
           }
         },
-        retryDelayMs: (attemptIndex: number) =>
-          wsReconnectDelayMs(attemptIndex, baseRetryMs, maxRetryMs),
+        retryDelayMs: (attemptIndex: number) => pace.delayMs(attemptIndex),
         keepAlive: {
           enabled: true,
           intervalMs: WS_KEEP_ALIVE_INTERVAL_MS,
           pongTimeoutMs: WS_KEEP_ALIVE_PONG_TIMEOUT_MS,
         },
         onOpen: () => {
+          pace.opened()
           if (epoch !== this._wsEpoch) return
           this._connectionVersion += 1
           this.emitConnectionEvent('connected')
         },
         onClose: (cause) => {
+          pace.closed()
           if (epoch !== this._wsEpoch) return
           // The hub refused this socket's credential: the next handshake must
           // not carry the same token (it refreshes over HTTP first).

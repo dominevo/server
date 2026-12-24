@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**294 units · 11291 source files · 287 units claimed by at least one document (11271 files).**
+**294 units · 11292 source files · 287 units claimed by at least one document (11272 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -144,12 +144,12 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-mqtt-broker` | 12 | `ecosystem-exports` | `decisions/adr-0831-mqtt-ha-discovery-import-is-its-own-provider.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0797-no-secret-reaches-a-node-through-its-environment-the-hub-keeps-its-own-in-the-keychain.md` | — |
 | `packages/addon-pipeline-orchestrator/src/camera-sensors` | 12 | `pipeline-orchestration` | `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0673-a-camera-sensor-has-a-mode-and-one-bridge-emits-the-cameras-effective-onboard-motion.md`, +2 more, 1 ADR | 2026-12-22 |
 | `packages/addon-tailscale` | 12 | `remote-access` | `architecture/network.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0783-secrets-are-declared-by-schema-type-and-never-travel-on-argv-env-or-logs.md` | — |
+| `packages/sdk` | 12 | `tooling` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md`, `architecture/authentication.md`, +1 more | 2026-10-21 |
 | `packages/types/src/expression` | 12 | `automations` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-08-automation-scripts-custom-devices.md`, `design/2026-08-09-automation-recipe-phase6-design.md`, +4 more | — |
 | `packages/addon-ai/src/assist` | 11 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +2 more | 2026-12-23 |
 | `packages/addon-pipeline-orchestrator/src/widgets` | 11 | `pipeline-orchestration` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0931-a-packages-rule-can-open-a-candidate-from-a-scene-difference-and-confirm-it-with-the-llm.md`, 1 ADR | — |
 | `packages/addon-provider-chromecast` | 11 | `device-providers` | `architecture/device-model.md` _(covers)_, `architecture/media-cast.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +1 more | 2026-12-24 |
 | `packages/addon-training/src/providers` | 11 | `cloud-training` | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0828-training-provider-entries-are-edited-via-updateentry-not-settings-array.md`, +3 more | 2026-10-14 |
-| `packages/sdk` | 11 | `tooling` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md`, `architecture/authentication.md`, +1 more | 2026-10-21 |
 | `packages/types/src/auth` | 11 | `auth` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1114-a-web-viewer-signs-in-on-the-hub-origin-and-returns-a-handoff-code.md`, `decisions/adr-1132-a-feature-is-declared-by-its-cap-and-named-by-each-method.md`, +11 more, 1 ADR | 2026-10-21 |
 | `packages/types/src/deps` | 11 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ffmpeg.md`, `architecture/windows-agent.md`, +3 more | 2026-12-22 |
 | `packages/types/src/ir` | 11 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0963-infrared-control-is-two-caps-a-transport-on-the-board-and-a-remote-on-the-appliance-and-its-state-is-assumed-never-reported.md` | — |

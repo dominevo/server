@@ -58,8 +58,14 @@ describe('nextReconnectAction', () => {
 describe('hubAwayReconnectAction', () => {
   it('waits the longest delay with the same ±20% jitter, and always retries', () => {
     const { maxDelayMs } = RECONNECT_POLICY
-    expect(hubAwayReconnectAction(() => 0.5)).toEqual({ kind: 'retry', delayMs: maxDelayMs })
-    expect(hubAwayReconnectAction(() => 0)).toEqual({ kind: 'retry', delayMs: maxDelayMs * 0.8 })
-    expect(hubAwayReconnectAction(() => 1)).toEqual({ kind: 'retry', delayMs: maxDelayMs * 1.2 })
+    expect(hubAwayReconnectAction(false, () => 0.5)).toEqual({ kind: 'retry', delayMs: maxDelayMs })
+    expect(hubAwayReconnectAction(false, () => 0)).toEqual({
+      kind: 'retry',
+      delayMs: maxDelayMs * 0.8,
+    })
+    expect(hubAwayReconnectAction(false, () => 1)).toEqual({
+      kind: 'retry',
+      delayMs: maxDelayMs * 1.2,
+    })
   })
 })

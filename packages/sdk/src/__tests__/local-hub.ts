@@ -51,6 +51,10 @@ export class LocalHub {
   queries = 0
   /** Live `live.onEvent` subscriptions opened, across restarts. */
   subscriptions = 0
+  /** Every socket the hub accepted, across restarts. */
+  connections = 0
+  /** When true, a socket is closed as soon as it is accepted. */
+  closesOnArrival = false
   /** When set, `unlock` runs (it is counted) but answers only once this opens. */
   answerGate: Gate | null = null
   /** When set, `unlock` runs and then fails with this message. */
@@ -101,6 +105,8 @@ export class LocalHub {
   async start(): Promise<void> {
     const wss = new WebSocketServer({ host: HOST, port: this.port })
     wss.on('connection', (socket) => {
+      this.connections += 1
+      if (this.closesOnArrival) socket.close()
       socket.on('message', (raw) => {
         if (String(raw).includes('live.onEvent')) this.subscriptions += 1
       })

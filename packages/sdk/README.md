@@ -78,6 +78,10 @@ try {
 }
 ```
 
+A mutation honours the `signal` of its call: `mutate(input, { signal })`. Aborted before it was sent, it
+is rejected as not connected and never runs. Aborted after, it is rejected at once as outcome unknown and
+never sent again. An abort after the answer does nothing.
+
 ## What's exported
 
 `packages/sdk/src/index.ts` is the authoritative list. In broad strokes:

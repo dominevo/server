@@ -640,6 +640,8 @@ export function CameraStreamPlayer({
   /** The pending reconnect waits for the hub, not for the stream: its last offer
    *  was never sent because the hub was not connected. */
   const waitingForHubRef = useRef(false)
+  /** The hub socket is up, as far as its own events have said. */
+  const hubSocketUpRef = useRef(false)
   const mountedRef = useRef(true)
   /** Stable handle to the latest `onControlChannel` so `connectClientOffer`
    *  (and its reconnects) always opens the control channel with the current
@@ -1979,7 +1981,9 @@ export function CameraStreamPlayer({
     // Pure decision (backoff shape + exhaustion pinned by tests); this layer
     // only executes it. Reading `connect` through `connectRef` avoids the
     // stale-closure WHEP trap documented above.
-    const action = hubAway ? hubAwayReconnectAction() : nextReconnectAction(attempt)
+    const action = hubAway
+      ? hubAwayReconnectAction(hubSocketUpRef.current)
+      : nextReconnectAction(attempt)
     // Every attempt (and the exhaustion edge) is observable: the host wires
     // this to its log pipeline, tagged with the camera. A retry loop nobody
     // can see is how a camera stays dark while looking busy.
@@ -2006,8 +2010,10 @@ export function CameraStreamPlayer({
   // instead of at its next timer. One waiting on its stream, or with an offer
   // on its way, is left alone.
   useEffect(() => {
+    hubSocketUpRef.current = false
     if (system === null) return
     return system.subscribeConnectionEvents((state) => {
+      hubSocketUpRef.current = state === 'connected'
       if (state !== 'connected') return
       if (!waitingForHubRef.current || reconnectTimerRef.current === null) return
       clearTimeout(reconnectTimerRef.current)
