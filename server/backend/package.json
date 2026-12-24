@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.206",
+  "version": "0.1.207",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,14 +68,10 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.165",
-        "@dominevo/addon-agent-ui": ">=0.1.97",
-        "@dominevo/addon-ai": ">=0.1.7",
-        "@dominevo/addon-export-hap": ">=0.1.17",
-        "@dominevo/addon-google-services": ">=0.1.10",
-        "@dominevo/addon-provider-homeassistant": ">=0.1.16",
-        "@dominevo/addon-provider-homematic": ">=0.1.26",
-        "@dominevo/addon-waste-collections": ">=0.1.6"
+        "@dominevo/addon-admin-ui": ">=0.1.166",
+        "@dominevo/addon-agent-ui": ">=0.1.98",
+        "@dominevo/addon-media-library": ">=0.1.48",
+        "@dominevo/addon-pipeline": ">=0.1.33"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

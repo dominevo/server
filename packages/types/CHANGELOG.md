@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.138] - 2026-12-24
+
 ### Changed
 
 - Added readUsableMemory (types/node): the memory the process may use, the smaller of the machine total and the container limit; an unreadable limit is reported as unknown and logged once.

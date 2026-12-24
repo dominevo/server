@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-24
+
 ### Changed
 
 - The decode memory budget a node derives for itself now follows the container memory limit when one is set (the smaller of the machine's memory and the limit), so a limited container no longer admits decode workers for memory it cannot use. A budget set by the operator still wins. The 'node decode limits in force' log line names the machine total, the limit and which one decided.

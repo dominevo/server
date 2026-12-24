@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.101] - 2026-12-24
+
 ### Changed
 
 - Fan card: the moving air lines stay behind the drawn fan and no longer run across the speed slider, the buttons or the oscillation controls.
