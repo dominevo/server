@@ -24,6 +24,16 @@ covers:
   - packages/addon-media-library/src/language-text.ts
   - packages/addon-media-library/src/rn-app/media-browse.ts
   - packages/addon-media-library/src/rn-app/use-media-browse.ts
+  - packages/addon-media-library/src/rn-app/media-home.ts
+  - packages/addon-media-library/src/rn-app/use-media-home.ts
+  - packages/addon-media-library/src/rn-app/media-frame.tsx
+  - packages/addon-media-library/src/rn-app/media-absent.ts
+  - packages/addon-media-library/src/rn-app/use-absent-episodes.ts
+  - packages/addon-media-library/src/rn-app/media-file-facts.ts
+  - packages/addon-media-library/src/rn-app/use-title-facts.ts
+  - packages/addon-media-library/src/rn-app/media-start-tracks.ts
+  - packages/addon-media-library/src/rn-app/use-start-tracks.ts
+  - packages/addon-media-library/src/rn-app/use-kept-scroll.ts
   - packages/types/src/capabilities/media-cast.cap.ts
 last-verified: 2026-12-24
 ---
@@ -326,3 +336,34 @@ The app never holds the library: it sends the section, the filters, the sort and
 Measured with 5,000 titles and 50,000 episodes on a desktop machine: the build takes about
 half a second and about 31 MB, a page 3 to 5 ms, a search 3 to 6 ms. Every write to an item
 costs one rebuild on the next question.
+
+## Home and title pages
+
+- **Shelves.** Continue watching, My list and Recently added have their own methods; the films
+  and comedies not watched and the series to finish are `mediaLibrary.browse` with a filter, so
+  they hold only what the library has and only what the person may see. A shelf is drawn when its
+  answer arrives and has titles; the home says it is empty only when every shelf has answered.
+  The comedy genre is the one the hub's own facets name (`comedyGenre`).
+- **"See all"** opens the browse list with the shelf's filters (`listPreset`), without touching
+  the choice kept for the section. My list has a page of its own, read 60 at a time through
+  `LibraryBrowser.viewFor` like every other list. Its green mark reads `watchState`, sent on the
+  rows of `browse` and `listWatchlist`; a row without it is not marked.
+- **On a computer** (`media-frame.tsx`) the sections stand in a column and the home opens with
+  what is being watched, else what was added last. It is chosen only after Continue watching has
+  answered, so it never swaps under the pointer.
+- **File data** (resolution, audio and subtitle languages) is what the scan stored for the file;
+  a page never probes a disk. A file whose probe failed or has not run shows no data. On a series
+  page it is the data of the episode the main button opens.
+- **Audio and subtitles before the start.** The choice is held in memory for that title and is
+  what the player opens with. A browser cannot select a track inside the file, so there only
+  subtitle files are offered; subtitles that are pictures are left to the player. A cast does not
+  take the choice.
+- **Absent episodes.** `mediaLibrary.listAbsentEpisodes` answers `null` when it is not known what
+  a series should hold. Only an answer puts a "Missing" or "Out on" row in the list; a failure,
+  a `null` and an older hub all show the episodes the library has and nothing more. A number the
+  library holds is never listed as absent.
+- **Trailer** opens the link outside the app; nothing plays in the page.
+- **Back.** A browser forgets the scroll of a page the stack covers; `useKeptScroll` puts the home
+  back where it was.
+- **Older hub.** Without `browse` the home has the three shelves it had and "See all" on My list
+  only.
