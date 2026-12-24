@@ -7,13 +7,18 @@
  * the TLS handshake completes, the peer leaf's SHA-256 is compared with the
  * ticket's `hubCertSha256`, and ONLY THEN is anything written. A mismatch
  * destroys the socket before one HTTP byte (and so before the bearer) leaves.
- * The verified socket is then handed to `ws` (`createConnection`), which sends
- * the upgrade request on it.
+ * The upgrade request is created FIRST and owns the socket while it is still
+ * connecting, but is held open (`ws`'s `finishRequest`): its headers leave only
+ * after the pin and the proof. Handing `ws` a socket that is already connected is
+ * not an option: signing a proof takes a round trip in a forked addon, the hub's
+ * TLS 1.3 session tickets arrive meanwhile, and Node 24.24 destroys a request
+ * given a socket with unread bytes ("socket hang up", planning#1456).
  *
  * The bearer travels in a header, never in the URL. The proof of possession is
  * signed with the mesh key through the injected prover; the fingerprint it names
  * is the one actually seen on the socket.
  */
+import type { ClientRequest } from 'node:http'
 import { isIP } from 'node:net'
 import { type TLSSocket, connect as tlsConnect } from 'node:tls'
 import type {
@@ -72,31 +77,20 @@ export function hubCertMatchesPins(seen: string | undefined, pins: readonly stri
   return pins.some((pin) => normalise(pin) === wanted)
 }
 
-/** TLS connect, no HTTP: resolves once the handshake is done. */
-function connectTls(host: string, port: number, timeoutMs: number): Promise<TLSSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = tlsConnect({
-      host,
-      port,
-      // Chain validation is off ON PURPOSE: the pin below is the check.
-      rejectUnauthorized: false,
-      ...(isIP(host) === 0 ? { servername: host } : {}),
-      ALPNProtocols: ['http/1.1'],
-    })
-    const timer = setTimeout(() => {
-      socket.destroy()
-      reject(new Error(`no TLS handshake within ${timeoutMs} ms`))
-    }, timeoutMs)
-    socket.once('secureConnect', () => {
-      clearTimeout(timer)
-      socket.removeAllListeners('error')
-      resolve(socket)
-    })
-    socket.once('error', (err) => {
-      clearTimeout(timer)
-      reject(err)
-    })
+/** Start the TLS connection to the hub; nothing is written on it but the handshake. */
+function startTls(host: string, port: number): TLSSocket {
+  const socket = tlsConnect({
+    host,
+    port,
+    // Chain validation is off ON PURPOSE: the pin is the check.
+    rejectUnauthorized: false,
+    ...(isIP(host) === 0 ? { servername: host } : {}),
+    ALPNProtocols: ['http/1.1'],
   })
+  // The request reports a socket error once it has adopted the socket, one tick from now; an
+  // error before that must not be an uncaught exception.
+  socket.on('error', () => undefined)
+  return socket
 }
 
 export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubDialResult> {
@@ -113,77 +107,115 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
   const host = target.hostname.replace(/^\[|\]$/g, '')
   const port = target.port === '' ? 443 : Number(target.port)
 
-  let socket: TLSSocket
-  try {
-    socket = await connectTls(host, port, timeoutMs)
-  } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause)
-    args.logger.warn('node stream dial: the hub did not answer', {
-      tags,
-      meta: { ...meta, reason },
-    })
-    return refused('dial-failed', `the hub did not answer on ${host}:${port}: ${reason}`)
-  }
-
-  const seen = socket.getPeerX509Certificate()?.fingerprint256
-  if (seen === undefined || !hubCertMatchesPins(seen, ticket.hubCertSha256)) {
-    socket.destroy()
-    args.logger.warn('node stream dial: the peer is not the pinned hub, nothing was sent', {
-      tags,
-      meta,
-    })
-    return refused('hub-identity-mismatch', `the peer at ${host}:${port} is not the pinned hub`)
-  }
-
-  let proof: NodeStreamDialProof
-  try {
-    proof = await args.prove({
-      sessionId: ticket.sessionId,
-      role,
-      hubCertSha256: seen,
-      timestampMs: (args.now ?? Date.now)(),
-    })
-  } catch (cause) {
-    socket.destroy()
-    const reason = cause instanceof Error ? cause.message : String(cause)
-    args.logger.warn('node stream dial: no proof could be signed, nothing was sent', {
-      tags,
-      meta: { ...meta, reason },
-    })
-    // A parent's refusal keeps its own code (rate limit, unknown ticket, wrong runner, or
-    // `no-mesh-identity` when it holds no key); `no-mesh-identity` is never a guess for a prover
-    // that merely failed (a broken parent link, a bad key): that is a failed dial.
-    if (cause instanceof NodeStreamSignRefusedError) {
-      return refused(cause.code, `no proof could be signed: ${reason}`)
-    }
-    return refused('dial-failed', `no proof could be signed: ${reason}`)
-  }
-  const hello = Buffer.from(JSON.stringify({ role, proof })).toString('base64url')
+  const socket = startTls(host, port)
+  let request: ClientRequest | null = null
   const ws = new WebSocket(ticket.url, {
     ...NODE_STREAM_WS_CLIENT_OPTIONS,
     createConnection: () => socket,
     handshakeTimeout: timeoutMs,
-    headers: { authorization: `Bearer ${ticket.token}`, [NODE_STREAM_HELLO_HEADER]: hello },
+    // Held: `sendUpgrade` below ends it, and until then not one HTTP byte is written.
+    finishRequest: (req) => {
+      request = req
+    },
   })
+
   return new Promise<PinnedHubDialResult>((resolve) => {
+    let secured = false
+    let settled = false
+    const settle = (result: PinnedHubDialResult): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(tlsTimer)
+      resolve(result)
+    }
+    /** Give the dial up. Settles first: tearing the socket down makes `ws` report an error too. */
+    const abandon = (
+      code: NodeStreamRefusalCode,
+      detail: string,
+      message: string,
+      extra: Readonly<Record<string, unknown>> = {},
+    ): void => {
+      if (settled) return
+      args.logger.warn(message, { tags, meta: { ...meta, ...extra } })
+      settle(refused(code, detail))
+      socket.destroy()
+      ws.terminate()
+    }
+    const noAnswer = (reason: string): void =>
+      abandon(
+        'dial-failed',
+        `the hub did not answer on ${host}:${port}: ${reason}`,
+        'node stream dial: the hub did not answer',
+        { reason },
+      )
+    const tlsTimer = setTimeout(
+      () => noAnswer(`no TLS handshake within ${timeoutMs} ms`),
+      timeoutMs,
+    )
+
+    const sendUpgrade = async (): Promise<void> => {
+      const seen = socket.getPeerX509Certificate()?.fingerprint256
+      if (seen === undefined || !hubCertMatchesPins(seen, ticket.hubCertSha256)) {
+        abandon(
+          'hub-identity-mismatch',
+          `the peer at ${host}:${port} is not the pinned hub`,
+          'node stream dial: the peer is not the pinned hub, nothing was sent',
+        )
+        return
+      }
+      let proof: NodeStreamDialProof
+      try {
+        proof = await args.prove({
+          sessionId: ticket.sessionId,
+          role,
+          hubCertSha256: seen,
+          timestampMs: (args.now ?? Date.now)(),
+        })
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : String(cause)
+        // A parent's refusal keeps its own code (rate limit, unknown ticket, wrong runner, or
+        // `no-mesh-identity` when it holds no key); `no-mesh-identity` is never a guess for a prover
+        // that merely failed (a broken parent link, a bad key): that is a failed dial.
+        abandon(
+          cause instanceof NodeStreamSignRefusedError ? cause.code : 'dial-failed',
+          `no proof could be signed: ${reason}`,
+          'node stream dial: no proof could be signed, nothing was sent',
+          { reason },
+        )
+        return
+      }
+      // The hub may have gone, or the handshake timed out, while the proof was being signed.
+      if (settled || request === null) return
+      const hello = Buffer.from(JSON.stringify({ role, proof })).toString('base64url')
+      request.setHeader('authorization', `Bearer ${ticket.token}`)
+      request.setHeader(NODE_STREAM_HELLO_HEADER, hello)
+      request.end()
+    }
+
+    socket.once('secureConnect', () => {
+      secured = true
+      clearTimeout(tlsTimer)
+      void sendUpgrade()
+    })
     ws.once('open', () => {
-      ws.removeAllListeners('error')
-      resolve({ kind: 'connected', ws })
+      ws.off('error', onError)
+      settle({ kind: 'connected', ws })
     })
     ws.once('unexpected-response', (_req, res) => {
       const status = res.statusCode ?? 0
       res.resume()
-      ws.terminate()
-      args.logger.warn('node stream dial: the hub refused', { tags, meta: { ...meta, status } })
-      resolve(refused(STATUS_CODES[status] ?? 'dial-failed', `the hub answered ${status}`))
+      abandon(
+        STATUS_CODES[status] ?? 'dial-failed',
+        `the hub answered ${status}`,
+        'node stream dial: the hub refused',
+        { status },
+      )
     })
-    ws.once('error', (err) => {
-      ws.terminate()
-      args.logger.warn('node stream dial failed', {
-        tags,
-        meta: { ...meta, reason: err.message },
-      })
-      resolve(refused('dial-failed', err.message))
-    })
+    // Stays attached until the socket opens: an abandoned dial makes `ws` emit one more error.
+    const onError = (err: Error): void => {
+      if (!secured) noAnswer(err.message)
+      else abandon('dial-failed', err.message, 'node stream dial failed', { reason: err.message })
+    }
+    ws.on('error', onError)
   })
 }
