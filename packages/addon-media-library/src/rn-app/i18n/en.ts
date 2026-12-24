@@ -49,7 +49,7 @@ export const EN: MediaCatalog = {
       'When an episode ends, the next one starts after a short countdown.',
     'media.settings.audioLanguage': 'Preferred audio language',
     'media.settings.subtitleLanguage': 'Preferred subtitle language',
-    'media.settings.noPreference': 'No preference',
+    'media.settings.noPreference': 'None',
     'media.settings.stillWatching': 'Ask “Still watching?”',
     'media.settings.stillWatchingHint':
       'After several episodes in a row with no touch, ask before playing the next one.',
@@ -177,7 +177,7 @@ export const EN: MediaCatalog = {
     'media.player.sleep60': 'In 60 minutes',
     'media.player.sleepLeft_one': 'Playback stops in {{count}} minute',
     'media.player.sleepLeft_other': 'Playback stops in {{count}} minutes',
-    'media.settings.introSkip': 'During a series intro',
+    'media.settings.introSkip': 'Series intros',
     'media.settings.introSkipOff': 'Do nothing',
     'media.settings.introSkipButton': 'Show “Skip intro”',
     'media.settings.introSkipAuto': 'Skip it automatically',

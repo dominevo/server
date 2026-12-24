@@ -49,7 +49,7 @@ export const IT: MediaCatalog = {
       'Quando un episodio finisce, il successivo parte dopo un breve conto alla rovescia.',
     'media.settings.audioLanguage': 'Lingua audio preferita',
     'media.settings.subtitleLanguage': 'Lingua sottotitoli preferita',
-    'media.settings.noPreference': 'Nessuna preferenza',
+    'media.settings.noPreference': 'Nessuna',
     'media.settings.stillWatching': 'Chiedi “Stai ancora guardando?”',
     'media.settings.stillWatchingHint':
       'Dopo più episodi di fila senza toccare lo schermo, chiede prima del successivo.',
@@ -177,7 +177,7 @@ export const IT: MediaCatalog = {
     'media.player.sleep60': 'Tra 60 minuti',
     'media.player.sleepLeft_one': 'La riproduzione si ferma tra {{count}} minuto',
     'media.player.sleepLeft_other': 'La riproduzione si ferma tra {{count}} minuti',
-    'media.settings.introSkip': 'Durante la sigla di una serie',
+    'media.settings.introSkip': 'Sigla delle serie',
     'media.settings.introSkipOff': 'Non fare niente',
     'media.settings.introSkipButton': 'Mostra «Salta intro»',
     'media.settings.introSkipAuto': 'Saltala in automatico',
