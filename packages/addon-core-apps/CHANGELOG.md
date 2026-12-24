@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendar: a chosen device that is switched off is marked in the list and counts as not receiving; a chosen device that cannot be checked right now is not called unavailable, and one an administrator chose for you is shown by its name
 - The Calendar notification settings are saved as one of the hub's notification rules: a change made at the same time elsewhere is no longer overwritten, and devices that cannot be read are said to be unreadable
 - Calendar: a bottom bar with Calendar, Agenda, Calendars and Notifications (on a wide window the calendars stay in the side panel); the Agenda is its own page with New event, and Back returns to the Calendar before leaving the app
-- Calendar: the Agenda loads the following days when you reach the end of its list, a link to a day or an event opens from any section (and says so when the event is not found), and the app reopens on the section you last picked in its bar, kept apart per hub and person
+- Calendar: the Agenda loads the following days when you reach the end of its list, a link to a day or an event opens from any section (and says so when the event is not found); the section the app reopens on is kept apart per hub and person
 
 ## [0.1.3] - 2026-12-24
 

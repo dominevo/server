@@ -21,7 +21,7 @@
   "v2.calendarApp.emptyDay.title": "Nessun impegno",
   "v2.calendarApp.emptyDay.body": "Nessun evento in questo giorno.",
   "v2.calendarApp.emptyAgenda.title": "Niente in programma",
-  "v2.calendarApp.emptyAgenda.body": "Nessun evento nei prossimi due mesi.",
+  "v2.calendarApp.emptyAgenda.body": "Nessun evento nei prossimi mesi.",
   "v2.calendarApp.blocked.rowSignIn": "Serve accedere di nuovo sull'hub",
   "v2.calendarApp.blocked.rowUnreachable": "Non si può leggere ora",
   "v2.calendarApp.blocked.lineSignIn_one": "Per il calendario {{name}} serve accedere di nuovo sull'hub. I suoi eventi non sono mostrati.",
