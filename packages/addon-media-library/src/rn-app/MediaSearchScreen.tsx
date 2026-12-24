@@ -1,7 +1,8 @@
 /**
  * MediaSearchScreen — search over the library: titles, the people of their cast and crew, and
- * single episodes, in groups. A query of one character or more asks the hub; the previous answer
- * stays on screen while the next one loads, so typing does not flash an empty page.
+ * single episodes, in groups. The text asks the hub once it has been still for a moment; the
+ * previous answer stays on screen while the next one loads, so typing does not flash an empty
+ * page. A group shows its first hits and offers the rest: everything the hub answers, after a tap.
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import React, { useState } from 'react'
@@ -10,27 +11,72 @@ import { useBottomInset } from './media-bottom-inset.js'
 import { RADIUS, SCREEN_GUTTER, SPACING } from './media-tokens.js'
 import { MediaElsewhereSection } from './MediaElsewhereSection.js'
 import { MediaPosterGrid } from './MediaPosterGrid.js'
-import { resultCount } from './media-browse.js'
-import { MediaSearchGroups, SearchHeading } from './MediaSearchGroups.js'
+import {
+  SEARCH_ALL_SIZE,
+  SEARCH_QUERY_MAX,
+  resultCount,
+  type SearchGroup,
+  type SearchResults,
+} from './media-browse.js'
+import { MediaSearchGroups, SearchHeading, type SearchGroupView } from './MediaSearchGroups.js'
 import { useLibrarySearch } from './use-media-browse.js'
+import { useDebounced } from './use-debounced.js'
 import { EmptyState, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader } from './use-media-nav.js'
+
+/** How long the text must be still before the hub is asked: a word typed is one question, not one per letter. */
+const SEARCH_DEBOUNCE_MS = 250
+
+const GROUPS = ['titles', 'people', 'episodes'] as const
+type GroupName = (typeof GROUPS)[number]
+
+/** The groups a person opened whole, for the text they opened them under. */
+interface OpenedGroups {
+  readonly query: string
+  readonly groups: readonly GroupName[]
+}
 
 export function MediaSearchScreen(): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
   const bottomInset = useBottomInset(SPACING['2xl'])
   useMediaHeader({ form: 'inner', title: t('media.search.title') })
-  const [query, setQuery] = useState('')
+  const [text, setText] = useState('')
+  const query = useDebounced(text, SEARCH_DEBOUNCE_MS).trim()
+  const [opened, setOpened] = useState<OpenedGroups>({ query: '', groups: [] })
+  // Opening a group belongs to the text it was opened under: another text starts short again.
+  const open = opened.query === query ? opened.groups : []
   const results = useLibrarySearch(query)
-  const asked = query.trim().length > 0
+  const whole = useLibrarySearch(query, SEARCH_ALL_SIZE, open.length > 0)
+  const asked = query.length > 0
+  const all = whole.data !== undefined && !whole.isPlaceholderData ? whole.data : null
+  const view = <T,>(
+    name: GroupName,
+    pick: (from: SearchResults) => SearchGroup<T>,
+    short: SearchResults,
+  ): SearchGroupView<T> => {
+    const wanted = open.includes(name)
+    const showAll = (): void => {
+      if (wanted) void whole.refetch()
+      else setOpened({ query, groups: [...open, name] })
+    }
+    if (wanted && all !== null) return { ...pick(all), state: 'all', onShowAll: showAll }
+    return {
+      ...pick(short),
+      state: !wanted ? 'short' : whole.isError ? 'failed' : 'loading',
+      onShowAll: showAll,
+    }
+  }
+  const short = results.data
+  const titles = short === undefined ? null : view('titles', (from) => from.titles, short)
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <View style={styles.inputRow}>
         <TextInput
-          value={query}
-          onChangeText={setQuery}
+          value={text}
+          onChangeText={setText}
+          maxLength={SEARCH_QUERY_MAX}
           placeholder={t('media.search.placeholder')}
           placeholderTextColor={colors.foregroundSubtle}
           accessibilityLabel={t('media.search.placeholder')}
@@ -51,35 +97,41 @@ export function MediaSearchScreen(): React.JSX.Element {
         <EmptyState icon="search" title={t('media.search.hint')} />
       ) : results.isError ? (
         <MediaErrorState title={t('media.search.failed')} onRetry={() => void results.refetch()} />
-      ) : results.data === undefined ? null : resultCount(results.data) === 0 ? (
+      ) : short === undefined || titles === null ? null : resultCount(short) === 0 ? (
         // scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area)
         <ScrollView
           contentContainerStyle={{
             paddingBottom: bottomInset,
           }}
         >
-          <EmptyState icon="search" title={t('media.search.none', { query: query.trim() })} />
+          <EmptyState icon="search" title={t('media.search.none', { query })} />
           <MediaElsewhereSection query={query} />
         </ScrollView>
       ) : (
         <MediaPosterGrid
           testID="media-search-titles"
-          items={results.data.titles.items}
+          items={titles.items}
           bottomInset={SPACING['2xl']}
           header={
-            results.data.titles.items.length > 0 ? (
+            titles.items.length > 0 ? (
               <View style={styles.titlesHeading}>
                 <SearchHeading
                   title={t('media.search.group.titles')}
-                  shown={results.data.titles.items.length}
-                  total={results.data.titles.total}
+                  shown={titles.items.length}
+                  total={titles.total}
+                  state={titles.state}
+                  onShowAll={titles.onShowAll}
+                  testID="media-search-titles-all"
                 />
               </View>
             ) : undefined
           }
           footer={
             <View style={styles.footer}>
-              <MediaSearchGroups people={results.data.people} episodes={results.data.episodes} />
+              <MediaSearchGroups
+                people={view('people', (from) => from.people, short)}
+                episodes={view('episodes', (from) => from.episodes, short)}
+              />
               <MediaElsewhereSection query={query} />
             </View>
           }

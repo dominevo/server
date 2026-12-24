@@ -169,6 +169,7 @@ declare module 'react-native' {
     readonly autoFocus?: boolean
     readonly autoCorrect?: boolean
     readonly returnKeyType?: 'search' | 'done'
+    readonly maxLength?: number
   }
   export interface FlatListProps<TItem> {
     readonly data: readonly TItem[]

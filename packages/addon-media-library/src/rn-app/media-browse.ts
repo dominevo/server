@@ -47,8 +47,21 @@ export type SortDirection = MediaBrowseSort['direction']
 
 /** How many titles one page asks for; the hub bounds it anyway. */
 export const BROWSE_PAGE_SIZE = 60
-/** How many hits of each group the search asks for. */
+/** How many hits of each group the search asks for first. */
 export const SEARCH_GROUP_SIZE = 12
+/** How many it asks for once a group is opened whole: the most the hub answers. */
+export const SEARCH_ALL_SIZE = 60
+/** The longest text the search asks about: what the hub accepts. */
+export const SEARCH_QUERY_MAX = 200
+/** The rail's entry for titles that sort before the alphabet (digits, signs) and the one for those after it. */
+export const LETTER_BEFORE = '#'
+export const LETTER_AFTER = '…'
+
+/** Where a list starts when a letter was picked. */
+export interface BrowseStart {
+  readonly letter: string
+  readonly cursor: string
+}
 
 /** What a person chose in one section: the order and the filters. */
 export interface BrowseChoice {
@@ -306,15 +319,33 @@ export function decadeLabel(decade: number): string {
   return `${decade} – ${decade + 9}`
 }
 
-/** "The hub has no such method": told apart from a call that failed, so an older hub still lists. */
+const MISSING_METHOD = [/No procedure found/, /method '[^']+' not found on provider/] as const
+
+/**
+ * "The hub has no such method", by the two answers that say exactly that: the router that does not
+ * know the path, and the addon that does not implement it. Anything else — a deadline, a refusal,
+ * a title or a person that is not there — is a call that failed, and never an older hub.
+ */
 export function isMissingMethod(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
-  const data: unknown = Reflect.get(error, 'data')
-  if (typeof data === 'object' && data !== null && Reflect.get(data, 'code') === 'NOT_FOUND') {
-    return true
-  }
   const message: unknown = Reflect.get(error, 'message')
-  return typeof message === 'string' && message.includes('No procedure found')
+  return typeof message === 'string' && MISSING_METHOD.some((shape) => shape.test(message))
+}
+
+/** `pages` with the progress of one title replaced, and every other page and title as it was. */
+export function withProgress(
+  pages: readonly BrowsePage[],
+  itemId: string,
+  progress: MediaItemSummary['progress'],
+): readonly BrowsePage[] {
+  return pages.map((page) =>
+    page.items.some((item) => item.id === itemId)
+      ? {
+          ...page,
+          items: page.items.map((item) => (item.id === itemId ? { ...item, progress } : item)),
+        }
+      : page,
+  )
 }
 
 /** Every title of the pages read so far, once each: a title that moved between two reads is not drawn twice. */

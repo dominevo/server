@@ -3,7 +3,7 @@
  * Series and Movies sections and by search. A tap opens the item (a series page,
  * or the player for a movie).
  */
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   FlatList,
   Pressable,
@@ -11,6 +11,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type FlatListHandle,
   type LayoutChangeEvent,
 } from 'react-native'
 import { cardMenuProps } from './media-card-menu.js'
@@ -52,6 +53,12 @@ export interface MediaPosterGridProps {
   readonly minTile?: number
   /** Room kept free on the right of the rows (a letter rail over the list). */
   readonly rightInset?: number
+  /**
+   * Names the list being shown. When it changes the list is another one (a new order, filter or
+   * starting letter) and is put at its top; while it stays the same — a next page, a refresh, a
+   * return from a title — the list is left where the person scrolled it.
+   */
+  readonly listKey?: string
   readonly testID?: string
 }
 
@@ -67,8 +74,16 @@ export function MediaPosterGrid({
   width: givenWidth,
   minTile,
   rightInset = 0,
+  listKey,
   testID,
 }: MediaPosterGridProps): React.JSX.Element {
+  const listRef = useRef<FlatListHandle>(null)
+  const shownKey = useRef(listKey)
+  useEffect(() => {
+    if (shownKey.current === listKey) return
+    shownKey.current = listKey
+    listRef.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [listKey])
   const window = useWindowDimensions()
   const [measured, setMeasured] = useState<number | null>(null)
   const width = (measured ?? givenWidth ?? window.width) - rightInset
@@ -96,6 +111,7 @@ export function MediaPosterGrid({
     >
       {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
       <FlatList
+        ref={listRef}
         key={columns}
         data={items}
         numColumns={columns}

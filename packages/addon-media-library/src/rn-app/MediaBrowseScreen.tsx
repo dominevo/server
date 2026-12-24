@@ -27,9 +27,11 @@ import {
   WATCH_STATES,
   decadeLabel,
   mergedItems,
+  serializeChoice,
   toggled,
   withoutFilters,
   type BrowseChoice,
+  type BrowseStart,
   type BrowsePage,
   type MediaBrowseSection,
   type MediaWatchState,
@@ -39,6 +41,7 @@ import {
   STATE_KEY,
   activeFilters,
   countLine,
+  fromLetterLine,
   keepFilters,
   showLine,
   sortLine,
@@ -68,6 +71,7 @@ const EMPTY_KEY: Readonly<Record<MediaBrowseSection, string>> = {
 
 const GENRE_PILL = 'genre'
 const YEAR_PILL = 'year'
+const LETTER_PILL = 'letter'
 type OpenSheet = 'genre' | 'year' | 'sort' | null
 
 const SORT_ICON = 16
@@ -86,14 +90,17 @@ export function MediaBrowseScreen({
   const { width } = useWindowDimensions()
   const bottomInset = useBottomInset(SPACING['2xl'])
   const wide = width >= KIT_WIDE_BREAKPOINT
-  const { choice, ready, setChoice } = useBrowseChoice(section)
-  const [from, setFrom] = useState<string | null>(null)
+  // The titles of one person are not a section: what is chosen there lasts as long as the screen.
+  const { choice, ready, setChoice } = useBrowseChoice(section, personId === undefined)
+  const [picked, setFrom] = useState<BrowseStart | null>(null)
+  // The letters are a phone's: a wide window has no rail, and no letter to be stuck behind.
+  const from = wide ? null : picked
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const pages = useBrowsePages({
     section,
     choice,
     personId: personId ?? null,
-    from,
+    from: from?.cursor ?? null,
     enabled: ready,
   })
   const first: BrowsePage | undefined = pages.data?.pages[0]
@@ -159,6 +166,8 @@ export function MediaBrowseScreen({
       <SkeletonBox style={styles.moreSkeleton} />
     </View>
   ) : undefined
+  // The list this is: another order, filter or starting letter is another list, shown from its top.
+  const listKey = `${serializeChoice(choice)}|${from?.cursor ?? ''}`
   if (first.legacy) {
     return <MediaPosterGrid items={items} bottomInset={SPACING['2xl']} testID="media-browse-list" />
   }
@@ -246,6 +255,7 @@ export function MediaBrowseScreen({
               minTile={GRID_MIN_TILE_WIDE}
               onEndReached={more}
               footer={footer}
+              listKey={listKey}
               testID="media-browse-list"
             />
           )}
@@ -256,6 +266,8 @@ export function MediaBrowseScreen({
   }
 
   const pills = [
+    // A list started at a letter hides the titles before it: the chip says so, and takes it back.
+    ...(from !== null ? [{ id: LETTER_PILL, label: `${fromLetterLine(t, from.letter)}  ×` }] : []),
     ...facets.states.map((entry) => ({
       id: `${STATE_ID}${entry.value}`,
       label: t(STATE_KEY[entry.value]),
@@ -284,6 +296,7 @@ export function MediaBrowseScreen({
       : []),
   ]
   const pillsOn = [
+    ...(from !== null ? [LETTER_PILL] : []),
     ...choice.states.map((state) => `${STATE_ID}${state}`),
     ...(choice.genres.length > 0 ? [GENRE_PILL] : []),
     ...(choice.decades.length > 0 ? [YEAR_PILL] : []),
@@ -292,6 +305,10 @@ export function MediaBrowseScreen({
     const pressed =
       next.find((id) => !pillsOn.includes(id)) ?? pillsOn.find((id) => !next.includes(id))
     if (pressed === undefined) return
+    if (pressed === LETTER_PILL) {
+      setFrom(null)
+      return
+    }
     if (pressed === GENRE_PILL || pressed === YEAR_PILL) {
       setSheet(pressed)
       return
@@ -325,13 +342,14 @@ export function MediaBrowseScreen({
               rightInset={showRail ? LETTER_RAIL_WIDTH - SPACING.md : 0}
               onEndReached={more}
               footer={footer}
+              listKey={listKey}
               testID="media-browse-list"
             />
             {showRail ? (
               <MediaLetterRail
                 letters={first.letters}
-                active={from}
-                onPick={(letter) => setFrom(letter.cursor)}
+                active={from?.cursor ?? null}
+                onPick={(letter) => setFrom({ letter: letter.letter, cursor: letter.cursor })}
               />
             ) : null}
           </>

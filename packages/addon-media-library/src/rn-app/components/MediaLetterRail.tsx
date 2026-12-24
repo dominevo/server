@@ -1,11 +1,13 @@
 /**
  * MediaLetterRail — the letters a list sorted by title holds, down the right edge of a phone: a
- * tap starts the list at that letter. Only letters that have titles are drawn.
+ * tap starts the list at that letter. Only letters that have titles are drawn, with `#` first for
+ * the titles before the alphabet and `…` last for those after it.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import type { MediaBrowseLetter } from '../media-browse.js'
+import { letterJumpLabel } from '../media-browse-labels.js'
 import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaT } from '../use-media-t.js'
 
@@ -40,7 +42,7 @@ export function MediaLetterRail({
           <Pressable
             key={entry.letter}
             accessibilityRole="button"
-            accessibilityLabel={t('media.browse.letter', { letter: entry.letter })}
+            accessibilityLabel={letterJumpLabel(t, entry.letter)}
             accessibilityState={{ selected: on }}
             testID={`media-letter-${entry.letter}`}
             hitSlop={LETTER_HIT_SLOP}

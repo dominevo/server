@@ -2,12 +2,14 @@
  * media-browse-labels — the catalog keys of the list controls, as literals (the catalog census
  * reads them) and the few lines built from more than one of them.
  */
-import type {
-  BrowseChoice,
-  MediaBrowseSection,
-  MediaBrowseSort,
-  MediaBrowseSortBy,
-  MediaWatchState,
+import {
+  LETTER_AFTER,
+  LETTER_BEFORE,
+  type BrowseChoice,
+  type MediaBrowseSection,
+  type MediaBrowseSort,
+  type MediaBrowseSortBy,
+  type MediaWatchState,
 } from './media-browse.js'
 import type { Translate } from './i18n/index.js'
 
@@ -122,4 +124,18 @@ export function keepFilters(choice: BrowseChoice, keep: readonly string[]): Brow
     genres: choice.genres.filter((genre) => keep.includes(`${GENRE_ID}${genre}`)),
     decades: choice.decades.filter((decade) => keep.includes(`${DECADE_ID}${decade}`)),
   }
+}
+
+/** What a rail entry is called aloud: a letter, the titles before the alphabet, or those after it. */
+export function letterJumpLabel(t: Translate, letter: string): string {
+  if (letter === LETTER_BEFORE) return t('media.browse.letterBefore')
+  if (letter === LETTER_AFTER) return t('media.browse.letterAfter')
+  return t('media.browse.letter', { letter })
+}
+
+/** The chip of a list that starts at a letter: "From N", "From 0–9", "Other scripts". */
+export function fromLetterLine(t: Translate, letter: string): string {
+  if (letter === LETTER_BEFORE) return t('media.browse.from.before')
+  if (letter === LETTER_AFTER) return t('media.browse.from.after')
+  return t('media.browse.from.letter', { letter })
 }

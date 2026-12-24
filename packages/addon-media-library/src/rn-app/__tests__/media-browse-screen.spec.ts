@@ -9,8 +9,11 @@ import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaBrowseScreen } from '../MediaBrowseScreen.js'
 import { MediaPersonScreen } from '../MediaPersonScreen.js'
+import { DEFAULT_CHOICE } from '../media-browse.js'
+import { useBrowsePages } from '../use-media-browse.js'
+import { useMediaProgressWriter } from '../use-media.js'
 import { fakeHost } from './host-stubs/fake-host.js'
-import { windowSize } from './host-stubs/react-native.js'
+import { listScrolls, windowSize } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
 type Input = Readonly<Record<string, unknown>>
@@ -71,6 +74,7 @@ const movies = createElement(MediaBrowseScreen, { section: 'movies' })
 
 beforeEach(() => {
   windowSize.width = 390
+  listScrolls.length = 0
 })
 afterEach(cleanup)
 
@@ -319,5 +323,184 @@ describe('the titles of a person', () => {
     await view.findByText('Amber Road')
     expect(hub.asked[0]).toMatchObject({ section: 'titles', filters: { personId: 7 } })
     await waitFor(() => expect(fakeHost.header?.title).toBe('Nora Castellan'))
+  })
+
+  it('keeps what is chosen there for the screen only: nothing is stored, nothing stored is read', async () => {
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')]))
+    const view = mountScreen(
+      createElement(MediaPersonScreen, { personId: 7 }),
+      hub.answers,
+      (host) => {
+        // What another person's list would have left under the shared name.
+        host.kitStorage.set(
+          'media-browse/titles',
+          JSON.stringify({ sort: { by: 'year', direction: 'desc' }, states: ['watched'] }),
+        )
+      },
+    )
+    await view.findByText('Amber Road')
+    expect(hub.asked[0]).toMatchObject({ sort: { by: 'title', direction: 'asc' } })
+    expect(hub.asked[0]?.filters).toEqual({ personId: 7 })
+    const stored = fakeHost.kitStorage.get('media-browse/titles')
+    fireEvent.click(view.getByText('Watched'))
+    await waitFor(() =>
+      expect(hub.asked.at(-1)?.filters).toEqual({ states: ['watched'], personId: 7 }),
+    )
+    expect(fakeHost.kitStorage.get('media-browse/titles')).toBe(stored)
+  })
+})
+
+describe('where the list stands', () => {
+  const letters = [
+    { letter: 'A', cursor: 'ca' },
+    { letter: 'C', cursor: 'cc' },
+  ]
+  const toTop = { list: 'media-browse-list', offset: 0, animated: false }
+  const paged = (): Hub =>
+    hubWith((input) =>
+      input.cursor === 'c2'
+        ? pageOf([title('z', 'Zinc')], { letters, total: 3 })
+        : input.cursor === 'cc'
+          ? pageOf([title('c', 'Cedar')], { letters, total: 3 })
+          : pageOf([title('a', 'Amber Road')], { letters, total: 3, nextCursor: 'c2' }),
+    )
+
+  it('a letter, a filter and a new order each put the list at its top', async () => {
+    const hub = paged()
+    const view = mountScreen(movies, hub.answers)
+    await view.findByText('Amber Road')
+    expect(listScrolls).toEqual([])
+    fireEvent.click(view.getByLabelText('Jump to C'))
+    await view.findByText('Cedar')
+    expect(listScrolls).toEqual([toTop])
+    fireEvent.click(view.getByText('Watched'))
+    await waitFor(() => expect(hub.asked.at(-1)?.filters).toEqual({ states: ['watched'] }))
+    await waitFor(() => expect(listScrolls).toEqual([toTop, toTop]))
+    fireEvent.click(view.getByTestId('media-browse-sort'))
+    fireEvent.click(await view.findByText('Release year'))
+    await waitFor(() => expect(hub.asked.at(-1)?.sort).toMatchObject({ by: 'year' }))
+    await waitFor(() => expect(listScrolls).toEqual([toTop, toTop, toTop]))
+  })
+
+  it('a next page, a read again and a return to the screen leave it where it was', async () => {
+    const hub = paged()
+    const view = mountScreen(movies, hub.answers)
+    await view.findByText('Amber Road')
+    fireEvent.click(view.getByTestId('media-browse-list-end'))
+    await view.findByText('Zinc')
+    view.again()
+    await view.findByText('Zinc')
+    expect(listScrolls).toEqual([])
+  })
+
+  it('a list started at a letter says so in a chip, and the chip goes back to the start', async () => {
+    const hub = paged()
+    const view = mountScreen(movies, hub.answers)
+    await view.findByText('Amber Road')
+    expect(view.queryByText(/^From C/)).toBeNull()
+    fireEvent.click(view.getByLabelText('Jump to C'))
+    await view.findByText('Cedar')
+    fireEvent.click(view.getByText(/^From C/))
+    await view.findByText('Amber Road')
+    expect(hub.asked.at(-1)?.cursor).toBeUndefined()
+    expect(view.queryByText(/^From C/)).toBeNull()
+    expect(listScrolls).toEqual([toTop, toTop])
+  })
+
+  it('the entries before and after the alphabet are named for what they hold', async () => {
+    const outside = [
+      { letter: '#', cursor: 'c0' },
+      { letter: 'A', cursor: 'ca' },
+      { letter: '…', cursor: 'cz' },
+    ]
+    const hub = hubWith(() => pageOf([title('a', 'Amber Road')], { letters: outside }))
+    const view = mountScreen(movies, hub.answers)
+    await view.findByText('Amber Road')
+    fireEvent.click(view.getByLabelText('Jump to the titles that start with a digit or a sign'))
+    await view.findByText(/^From 0–9/)
+    fireEvent.click(view.getByLabelText('Jump to the titles in other scripts'))
+    await view.findByText(/^Other scripts/)
+  })
+})
+
+describe('a hub that fails is not an older hub', () => {
+  it('a refusal or a missing thing is an error on screen; the older method is not asked', async () => {
+    const older: unknown[] = []
+    const view = mountScreen(movies, {
+      'mediaLibrary.browse': () => {
+        throw Object.assign(new Error('provider not available'), { data: { code: 'NOT_FOUND' } })
+      },
+      'mediaLibrary.listMovies': (input: Input) => {
+        older.push(input)
+        return { items: [title('a', 'Amber Road')], total: 1 }
+      },
+    })
+    await view.findByText('Could not load the list')
+    expect(older).toEqual([])
+  })
+
+  it('the answer that the method is not there is the only one that lists the older way', async () => {
+    const view = mountScreen(movies, {
+      'mediaLibrary.browse': () => {
+        throw new Error('No procedure found on path "mediaLibrary.browse"')
+      },
+      'mediaLibrary.listMovies': { items: [title('a', 'Amber Road')], total: 1 },
+    })
+    await view.findByText('Amber Road')
+    expect(view.queryByTestId('media-browse-sort')).toBeNull()
+  })
+})
+
+describe('a watched mark', () => {
+  function Marked(): ReturnType<typeof createElement> {
+    const pages = useBrowsePages({
+      section: 'movies',
+      choice: DEFAULT_CHOICE,
+      personId: null,
+      from: null,
+      enabled: true,
+    })
+    const writer = useMediaProgressWriter()
+    const items = pages.data?.pages.flatMap((page) => page.items) ?? []
+    return createElement(
+      'div',
+      null,
+      ...items.map((item) =>
+        createElement(
+          'p',
+          { key: item.id },
+          `${item.title}: ${item.progress?.watched === true ? 'seen' : 'new'}`,
+        ),
+      ),
+      createElement('button', { onClick: () => void pages.fetchNextPage() }, 'more'),
+      createElement('button', { onClick: () => void writer.markWatched('z', true) }, 'mark'),
+    )
+  }
+
+  it('changes its tile where it stands: the pages already read are not read again', async () => {
+    const hub = hubWith((input) =>
+      input.cursor === 'c2'
+        ? pageOf([title('z', 'Zinc')])
+        : pageOf([title('a', 'Amber Road')], { nextCursor: 'c2' }),
+    )
+    const view = mountScreen(createElement(Marked), {
+      ...hub.answers,
+      'mediaLibrary.markWatched': {
+        itemId: 'z',
+        positionMs: 0,
+        durationMs: 9,
+        updatedAt: 5,
+        watched: true,
+      },
+    })
+    await view.findByText('Amber Road: new')
+    fireEvent.click(view.getByText('more'))
+    await view.findByText('Zinc: new')
+    expect(hub.asked).toHaveLength(2)
+    fireEvent.click(view.getByText('mark'))
+    await view.findByText('Zinc: seen')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(hub.asked).toHaveLength(2)
+    expect(view.getByText('Amber Road: new')).toBeTruthy()
   })
 })

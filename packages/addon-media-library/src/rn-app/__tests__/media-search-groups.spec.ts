@@ -108,4 +108,98 @@ describe('grouped search', () => {
     await failed.findByText('Could not search')
     expect(failed.queryByText(/Nothing found/)).toBeNull()
   })
+
+  it('a group shows its first hits and reads all of them after a tap, alone', async () => {
+    const asked: Readonly<Record<string, unknown>>[] = []
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.searchLibrary': (input: Readonly<Record<string, unknown>>) => {
+        asked.push(input)
+        return input.limit === 60
+          ? {
+              ...ANSWER,
+              titles: {
+                items: [
+                  summary('s1', 'series', 'Harbor Lights'),
+                  summary('s2', 'series', 'Castle'),
+                ],
+                total: 14,
+              },
+              people: { items: [...ANSWER.people.items, ...ANSWER.people.items], total: 9 },
+            }
+          : { ...ANSWER, people: { ...ANSWER.people, total: 9 } }
+      },
+    })
+    type(view, 'castle')
+    await view.findByText('Show all 14')
+    expect(view.queryByText('Castle')).toBeNull()
+    expect(asked.map((input) => input.limit)).toEqual([12])
+    fireEvent.click(view.getByTestId('media-search-titles-all'))
+    await view.findByText('Castle')
+    expect(asked.map((input) => input.limit)).toEqual([12, 60])
+    // The hub answers 2 of the 14: said, with what to do about it, and no button that would do nothing.
+    expect(view.getByText('2 of 14, refine the search')).toBeTruthy()
+    expect(view.queryByText('Show all 14')).toBeNull()
+    // The group that was not opened still shows its first hits.
+    expect(view.getByText('Show all 9')).toBeTruthy()
+    expect(view.getAllByText('Nora Castellan')).toHaveLength(1)
+  })
+
+  it('reading all that fails says so on the button, keeps the first hits and can be asked again', async () => {
+    let fail = true
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.searchLibrary': (input: Readonly<Record<string, unknown>>) => {
+        if (input.limit !== 60) return ANSWER
+        if (fail) throw new Error('down')
+        return { ...ANSWER, titles: { items: [summary('s2', 'series', 'Castle')], total: 1 } }
+      },
+    })
+    type(view, 'castle')
+    fireEvent.click(await view.findByTestId('media-search-titles-all'))
+    await view.findByText('Could not load. Try again')
+    expect(view.getByText('Harbor Lights')).toBeTruthy()
+    fail = false
+    fireEvent.click(view.getByTestId('media-search-titles-all'))
+    await view.findByText('Castle')
+  })
+
+  it('asks once the typing stopped, not once per letter, and no longer than the hub takes', async () => {
+    const asked: unknown[] = []
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.searchLibrary': (input: Readonly<Record<string, unknown>>) => {
+        asked.push(input.query)
+        return ANSWER
+      },
+    })
+    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 40))
+    type(view, 'c')
+    await pause()
+    type(view, 'ca')
+    await pause()
+    type(view, 'cas')
+    await view.findByText('Titles')
+    expect(asked).toEqual(['cas'])
+    expect(
+      view.getByLabelText('Search titles, people and episodes').getAttribute('maxlength'),
+    ).toBe('200')
+  })
+
+  it('an answer that arrives late never replaces the one of a newer text', async () => {
+    let late: (answer: unknown) => void = () => undefined
+    const view = mountScreen(createElement(MediaSearchScreen), {
+      'mediaLibrary.searchLibrary': (input: Readonly<Record<string, unknown>>) =>
+        input.query === 'cas'
+          ? new Promise((resolve) => {
+              late = resolve
+            })
+          : { ...ANSWER, titles: { items: [summary('s9', 'series', 'Newer')], total: 1 } },
+    })
+    type(view, 'cas')
+    await new Promise((resolve) => setTimeout(resolve, 320))
+    type(view, 'castle')
+    await view.findByText('Newer')
+    late(ANSWER)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(view.getByText('Newer')).toBeTruthy()
+    expect(view.queryByText('Harbor Lights')).toBeNull()
+  })
 })

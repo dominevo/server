@@ -3,6 +3,7 @@ import {
   DEFAULT_CHOICE,
   browseInput,
   isMissingMethod,
+  withProgress,
   legacyPage,
   mergedItems,
   parseBrowsePage,
@@ -149,13 +150,32 @@ describe('what the hub answered', () => {
     expect(parseSearchResults({ titles: { items: [], total: 0 } })).toBeNull()
   })
 
-  it('tells "no such method" from a call that failed', () => {
-    expect(isMissingMethod({ data: { code: 'NOT_FOUND' } })).toBe(true)
+  it('takes a hub for an older one only on the two answers that say the method is not there', () => {
     expect(isMissingMethod(new Error('No procedure found on path "mediaLibrary.browse"'))).toBe(
       true,
     )
+    expect(
+      isMissingMethod(
+        new Error("child-cap-dispatch: method 'browse' not found on provider 'media-library'"),
+      ),
+    ).toBe(true)
+    // A thing that is not there, a refusal, a deadline: calls that failed, on a hub that has the method.
+    expect(isMissingMethod({ data: { code: 'NOT_FOUND' }, message: 'person not found' })).toBe(
+      false,
+    )
     expect(isMissingMethod(new Error('deadline'))).toBe(false)
     expect(isMissingMethod({ data: { code: 'FORBIDDEN' } })).toBe(false)
+  })
+
+  it('a mark changes the one title it is about, and no other page or title', () => {
+    const progress = { itemId: 'b', positionMs: 0, durationMs: 9, updatedAt: 5, watched: true }
+    const first = parseBrowsePage({ items: [title('a'), title('b')], total: 3, sectionTotal: 3 })
+    const second = parseBrowsePage({ items: [title('c')], total: 3, sectionTotal: 3 })
+    if (first === null || second === null) throw new Error('fixture')
+    const next = withProgress([first, second], 'b', { ...progress, device: null })
+    expect(next[0]?.items.map((item) => item.progress?.watched ?? false)).toEqual([false, true])
+    expect(next[0]?.items[0]).toBe(first.items[0])
+    expect(next[1]).toBe(second)
   })
 })
 

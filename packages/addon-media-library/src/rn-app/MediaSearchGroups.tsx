@@ -18,25 +18,81 @@ const PHOTO = 48
 const CHEVRON = 18
 const ROW_MIN_HEIGHT = 56
 
+/** How much of a group is on screen: its first hits, all of them being read, that read failed, or all. */
+export type SearchGroupState = 'short' | 'loading' | 'failed' | 'all'
+
+/** A group as the screen draws it: its hits, how many exist, and how to ask for the rest. */
+export interface SearchGroupView<T> extends SearchGroup<T> {
+  readonly state: SearchGroupState
+  readonly onShowAll: () => void
+}
+
 export interface SearchHeadingProps {
   readonly title: string
   readonly shown: number
   readonly total: number
+  readonly state: SearchGroupState
+  readonly onShowAll: () => void
+  readonly testID?: string
 }
 
-/** A group's name, with "12 of 34" when the group holds more than it shows. */
-export function SearchHeading({ title, shown, total }: SearchHeadingProps): React.JSX.Element {
+const SHOW_ALL_HIT_SLOP = 12
+
+/**
+ * A group's name. When the group holds more than it shows: "12 of 34" and the way to the rest;
+ * once everything the hub answers is shown and there is still more, that is said, with what to do.
+ */
+export function SearchHeading({
+  title,
+  shown,
+  total,
+  state,
+  onShowAll,
+  testID,
+}: SearchHeadingProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
+  const partial = total > shown
   return (
     <View style={styles.headingRow}>
       <Text style={[styles.heading, { color: colors.foreground }]} accessibilityRole="header">
         {title}
       </Text>
-      {total > shown ? (
-        <Text style={[styles.partial, { color: colors.foregroundMuted }]}>
-          {t('media.search.group.partial', { shown, total })}
-        </Text>
+      {partial ? (
+        <View style={styles.more}>
+          <Text style={[styles.partial, { color: colors.foregroundMuted }]} numberOfLines={1}>
+            {state === 'all'
+              ? t('media.search.group.capped', { shown, total })
+              : t('media.search.group.partial', { shown, total })}
+          </Text>
+          {state === 'all' ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: state === 'loading' }}
+              disabled={state === 'loading'}
+              hitSlop={SHOW_ALL_HIT_SLOP}
+              testID={testID}
+              onPress={() => {
+                haptics.tap()
+                onShowAll()
+              }}
+            >
+              <Text
+                style={[
+                  styles.showAll,
+                  { color: state === 'loading' ? colors.foregroundMuted : colors.primary },
+                ]}
+                numberOfLines={1}
+              >
+                {state === 'loading'
+                  ? t('media.search.group.loadingAll')
+                  : state === 'failed'
+                    ? t('media.search.group.showAllFailed')
+                    : t('media.search.group.showAll', { total })}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       ) : null}
     </View>
   )
@@ -55,8 +111,8 @@ function episodeLine(hit: MediaEpisodeHit): string | null {
 }
 
 export interface MediaSearchGroupsProps {
-  readonly people: SearchGroup<MediaPersonHit>
-  readonly episodes: SearchGroup<MediaEpisodeHit>
+  readonly people: SearchGroupView<MediaPersonHit>
+  readonly episodes: SearchGroupView<MediaEpisodeHit>
 }
 
 export function MediaSearchGroups({
@@ -77,6 +133,9 @@ export function MediaSearchGroups({
             title={t('media.search.group.people')}
             shown={people.items.length}
             total={people.total}
+            state={people.state}
+            onShowAll={people.onShowAll}
+            testID="media-search-people-all"
           />
           {people.items.map((person) => {
             const titles =
@@ -121,6 +180,9 @@ export function MediaSearchGroups({
             title={t('media.search.group.episodes')}
             shown={episodes.items.length}
             total={episodes.total}
+            state={episodes.state}
+            onShowAll={episodes.onShowAll}
+            testID="media-search-episodes-all"
           />
           {episodes.items.map((episode) => {
             const line = episodeLine(episode)
@@ -170,7 +232,9 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   heading: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
-  partial: { fontSize: TYPOGRAPHY.size.sm },
+  more: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.lg, flexShrink: 1 },
+  partial: { fontSize: TYPOGRAPHY.size.sm, flexShrink: 1 },
+  showAll: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },
   row: { minHeight: ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   text: { flex: 1, gap: SPACING.xs },
   name: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
