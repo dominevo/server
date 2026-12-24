@@ -5929,8 +5929,9 @@ the frozen content, never from the phone.
 Refusals of the route, in order: 405; 401 `no-caller`; 404 `unknown` (a bad reference, a
 stranger, a delivery with no content, a content with no `ask`, a row no addon raised: the log
 line `answers refused` names the real reason); 404 `expired`; 503 `unavailable`; 413; 400
-`malformed`. The rate limit comes before the body is read: 429 with `retry-after`, 60 posts and
-120 reads a minute per person, each its own budget. **Every 404 names `unknown`
+`malformed`. The rate limit comes right after the caller check, before any read and before the
+body: 429 with `retry-after`, 60 posts and 120 reads a minute per person, each its own budget,
+and an unknown reference counts. **Every 404 names `unknown`
 or `expired`, and only when the hub knows**: the phone deletes the answers it kept on those two
 and keeps them on anything else. So 503 covers a node with no answers store, a failed read of
 the content, the raised row (`NcOutbox.readEntry`, which throws where `getEntry` answers
@@ -5944,9 +5945,13 @@ a delivery the index dropped for its size cap before it aged (`lookup` answers `
 
 A delivery that carries an `ask` is registered with `asks: true` and its content row is frozen
 with the same mark: neither `DELIVERY_INDEX_MAX` (2000) nor `CONTENT_SET_MAX` (500) drops them
-before their 24 h. The push of such a delivery waits for `NcDeliveryIndex.settled()`
-(`storedBeforeSend` in `dispatcher.ts`), so a hub that restarts right after the send still
-knows the reference; no other delivery waits.
+before their 24 h. The push of such a delivery waits for the index write
+(`NcDeliveryIndex.settledWithin`, `storedBeforeSend` in `dispatcher.ts`), at most
+`ASK_INDEX_WRITE_WAIT_MS` (5 s): a write that does not end is said once per delivery (`a
+notification that asks is sent before its delivery was stored`) and no later push waits on it.
+No other delivery waits. `NcOutbox.readEntry` throws for a stored row that does not parse (503);
+only a missing row and a tombstone are 404 `unknown`. A key raised again logs the steps of the
+earlier raise it drops, and a late outcome of that raise is refused.
 
 The ledger row records `raisedAt`, the creation time of the outbox row it was first answered
 through. A raise of the same key at least 7 days later (`ANSWERS_NEW_RAISE_AFTER_MS`, the time
@@ -5961,9 +5966,11 @@ occurrenceKey, userId, stepId, choiceId, correct?, answeredAt, attempt }`; `answ
 same on every attempt and the addon applies it once. `accepted` and `ignored` are final. A call
 that throws is tried again after 5 s, 30 s, 2 min, then every 10 min, until 24 h after the hub
 saved the answer (`savedAt`, not the tap: an answer may be posted a day late) and never before
-one attempt; then the step is `dead`, reason `not-taken-in-time`. An addon whose removal the roster
-confirmed (`raise/addon-state.ts`, only for an addon listed when it raised) ends its steps
-`dead`, `source-unavailable`, without a call. Each gives ONE error line, `an answer was never
+one attempt; then the step is `dead`, reason `not-taken-in-time`. An addon that is missing from
+the hub is no special case: its answers wait out the same bound. A read of the ledger leaves out
+the addons whose queue runs (`due(now, busy)`), so their rows cannot fill it, and serves the
+addon with the oldest waiting answer first. A call that timed out is not cancelled, so the addon
+may see the same `answerId` twice and answers in any order. It gives ONE error line, `an answer was never
 taken by its addon: it is given up`, with `addonId`, `occurrenceKey`, `stepId`. No line of the
 route or of the hand-over carries a choice or a word.
 

@@ -49,7 +49,6 @@ function handoverOf(world: AskWorld, deliver: () => Promise<{ status: 'accepted'
       logger: makeRecordingLogger(world.logs),
     }),
     deliver,
-    sourceGone: async () => false,
     logger: makeRecordingLogger(world.logs),
     now: () => world.clock.now,
   })

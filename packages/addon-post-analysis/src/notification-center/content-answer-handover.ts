@@ -9,12 +9,15 @@
  * after 5 s, 30 s, 2 min, then every 10 min, until 24 h after the hub SAVED the answer (not
  * after the tap: a phone may post an answer a day late, and it was told `saved`); then the
  * answer is `dead`, with ONE error line that names the addon, the occurrence and the step. An
- * answer is never given up for its age before it was tried once. An addon that was removed ends
- * its answers the same way at once.
+ * answer is never given up for its age before it was tried once. An addon
+ * that is missing from the hub is not a special case: its answers wait out the same bound.
  *
  * Each addon has its own queue: its answers go one call at a time, a few addons at once, and a
  * call that does not come back within `ANSWER_HANDOVER_CALL_TIMEOUT_MS` is a failed attempt. So
- * one addon that hangs holds neither the others nor its own queue for long.
+ * one addon that hangs holds neither the others nor its own queue for long, and its rows are
+ * left out of the ledger read while its queue runs, so they cannot fill it. Addons are served
+ * in the order of their oldest waiting answer (by save time). A call that timed out is not
+ * cancelled: the addon may still run it beside a later one, so order is not promised to it.
  *
  * The addon dedups by `answerId`, which is the same for every attempt. No line logged here
  * carries the choice.
@@ -31,7 +34,7 @@ import {
   type AnswerLedgerStep,
   answerIdOf,
 } from './content-answers.js'
-import type { NcContentAnswersStore } from './content-answers-store.js'
+import { ANSWERS_DUE_SCAN_LIMIT, type NcContentAnswersStore } from './content-answers-store.js'
 
 /** The waits before the second, third and fourth attempt; every later one waits the last. */
 export const ANSWER_HANDOVER_BACKOFF_MS: readonly number[] = [5_000, 30_000, 120_000]
@@ -55,12 +58,6 @@ export interface NcAnswerHandoverDeps {
     addonId: string,
     input: NotificationAnswerDeliverInput,
   ) => Promise<NotificationAnswerDeliverOutput>
-  /**
-   * Whether the addon was removed from the hub (confirmed, never a guess). `wasListed` is what
-   * the roster said when it raised: an addon the roster never listed cannot be told removed.
-   * Never throws.
-   */
-  readonly sourceGone: (addonId: string, wasListed: boolean | undefined) => Promise<boolean>
   readonly logger: IScopedLogger
   readonly now?: () => number
   /** Default `ANSWER_HANDOVER_CALL_TIMEOUT_MS`. */
@@ -116,29 +113,40 @@ export class NcAnswerHandover {
   }
 
   private async scan(): Promise<void> {
-    let rows: readonly AnswerLedgerRow[]
-    try {
-      rows = await this.deps.store.due(this.now())
-    } catch (err) {
-      this.deps.logger.warn('answers not handed over this pass: the ledger could not be read', {
-        meta: { error: errMsg(err) },
-      })
-      return
-    }
-    const byAddon = new Map<string, AnswerLedgerRow[]>()
-    for (const row of rows) byAddon.set(row.addonId, [...(byAddon.get(row.addonId) ?? []), row])
-    for (const [addonId, queue] of byAddon) {
-      if (this.active.has(addonId) || this.active.size >= ANSWER_HANDOVER_PARALLEL) {
-        this.leftOut = true
-        continue
+    // A full read may hold nothing but the rows of a few addons: once their queues run, read
+    // again without them, until a read is not full or starts nothing.
+    for (;;) {
+      // A queue that runs may have more due by the time it ends: one more pass then.
+      if (this.active.size > 0) this.leftOut = true
+      let rows: readonly AnswerLedgerRow[]
+      try {
+        // The addons whose queue runs are left out of the read: their rows cannot fill it.
+        rows = await this.deps.store.due(this.now(), new Set(this.active.keys()))
+      } catch (err) {
+        this.deps.logger.warn('answers not handed over this pass: the ledger could not be read', {
+          meta: { error: errMsg(err) },
+        })
+        return
       }
-      const task = this.drain(queue).finally(() => {
-        this.active.delete(addonId)
-        if (!this.leftOut) return
-        this.leftOut = false
-        void this.run()
-      })
-      this.active.set(addonId, task)
+      // In the order of the read: the addon whose oldest answer was saved first goes first.
+      const byAddon = new Map<string, AnswerLedgerRow[]>()
+      for (const row of rows) byAddon.set(row.addonId, [...(byAddon.get(row.addonId) ?? []), row])
+      let started = 0
+      for (const [addonId, queue] of byAddon) {
+        if (this.active.has(addonId) || this.active.size >= ANSWER_HANDOVER_PARALLEL) {
+          this.leftOut = true
+          continue
+        }
+        const task = this.drain(queue).finally(() => {
+          this.active.delete(addonId)
+          if (!this.leftOut) return
+          this.leftOut = false
+          void this.run()
+        })
+        this.active.set(addonId, task)
+        started += 1
+      }
+      if (started === 0 || rows.length < ANSWERS_DUE_SCAN_LIMIT) return
     }
   }
 
@@ -166,7 +174,12 @@ export class NcAnswerHandover {
     }
   }
 
-  /** The call, given up as a failed attempt when it does not come back in time. */
+  /**
+   * The call, counted as a failed attempt when it does not come back in time. The call itself
+   * is NOT cancelled: the addon may still be running it when the next attempt, or the next
+   * answer of its queue, arrives, so the addon may see two calls at once and in any order. It
+   * applies an `answerId` once, whichever call brings it.
+   */
   private async deliverInTime(
     addonId: string,
     input: NotificationAnswerDeliverInput,
@@ -201,8 +214,6 @@ export class NcAnswerHandover {
       })
       return { handed: 'dead' }
     }
-    if (await this.deps.sourceGone(row.addonId, row.sourceListed))
-      return giveUp('source-unavailable')
     // From the save, and never before one attempt: the phone was told `saved`.
     if (step.attempts > 0 && now - step.savedAt >= ANSWER_HANDOVER_WINDOW_MS)
       return giveUp('not-taken-in-time')

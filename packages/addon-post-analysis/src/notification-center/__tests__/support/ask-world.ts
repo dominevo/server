@@ -157,6 +157,7 @@ const noFrames: ReviewSetBlobs = {
 export function makeAskWorld(
   records: InMemoryRecords = makeNcRecords(),
   clock: { now: number } = { now: ASK_T0 },
+  options: { readonly askIndexWriteWaitMs?: number } = {},
 ): AskWorld {
   const sends: NcSendInput[] = []
   const logs: LogLine[] = []
@@ -251,6 +252,9 @@ export function makeAskWorld(
     getMediaForOwner: async () => [],
     getDeviceName: async () => 'Hub',
     deliveryIndex: index,
+    ...(options.askIndexWriteWaitMs !== undefined
+      ? { askIndexWriteWaitMs: options.askIndexWriteWaitMs }
+      : {}),
     contents: { ensureContent: (row, bytes) => store.ensureContent(row, bytes) },
     releaseCooldown: () => undefined,
     now: () => clock.now,

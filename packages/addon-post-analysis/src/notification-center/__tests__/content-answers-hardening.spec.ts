@@ -10,7 +10,12 @@
  *  - one queue for every addon -> "an addon that hangs";
  *  - warn on every pass -> "warns once";
  *  - take the rate after the body -> "over its budget is told so before its body is read";
- *  - ignore `raisedAt` -> "a key raised again".
+ *  - ignore `raisedAt` -> "a key raised again";
+ *  - answer `null` for an outbox row that does not parse -> "an outbox row the hub cannot read";
+ *  - wait for the index write without a bound -> "a write that never ends";
+ *  - read the busy addons too -> "many rows of an addon that hangs";
+ *  - let an old raise's outcome through -> "an outcome of the earlier raise";
+ *  - take the rate after the reads -> "a reference the hub does not know counts".
  */
 import type { NotificationAnswerDeliverInput } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +27,7 @@ import {
   answerIdOf,
   NcAnswerRateLimiter,
 } from '../content-answers.js'
-import { NcContentAnswersStore } from '../content-answers-store.js'
+import { ANSWERS_DUE_SCAN_LIMIT, NcContentAnswersStore } from '../content-answers-store.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import type { DeliveryIndexStore } from '../delivery-index-store.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
@@ -165,7 +170,6 @@ describe('the hand-over, one queue per addon', () => {
           ? new Promise(() => undefined)
           : Promise.resolve({ status: 'accepted' })
       },
-      sourceGone: async () => false,
       logger: makeRecordingLogger(world.logs),
       now: () => world.clock.now,
       callTimeoutMs: 1_500,
@@ -240,5 +244,119 @@ describe('the answers of a key belong to one raise of it', () => {
     expect(stored?.steps.map((step) => step.handed)).toEqual(['pending'])
     expect(stored?.raisedAt).toBe(again.raisedAt)
     expect(answerIdOf(again, 'w:haus')).not.toBe(answerIdOf(first, 'w:haus'))
+  })
+})
+
+describe('the second review (planning#1504)', () => {
+  it('an outbox row the hub cannot read is 503; one its recipient deleted is 404 `unknown`', async () => {
+    const world = await asked()
+    const outbox = world.records.records.kind(ncDurableRecordKinds.outbox)
+    const [id, data] = [...ncTable(world.records, 'outbox')][0] ?? ['', {}]
+    await outbox.put({ id, data: { ...data, status: 'nonsense' } })
+    const plane = answersPlane(world)
+    expect(replyOf(await callPlane(plane, pathOf(world), 'ann'))).toEqual(unavailable)
+    await outbox.put({ id, data })
+    expect(await world.outbox.deleteEntry(id)).toBe(true)
+    expect(replyOf(await callPlane(plane, pathOf(world), 'ann'))).toEqual([
+      404,
+      { reason: 'unknown' },
+    ])
+  })
+
+  it('a write that never ends holds a push for the bound only, says so, and holds no later push', async () => {
+    const world = makeAskWorld(undefined, undefined, { askIndexWriteWaitMs: 300 })
+    world.index.attach(
+      {
+        load: async () => [],
+        hasAnswered: () => true,
+        settled: () => new Promise(() => undefined),
+        save: () => undefined,
+        remove: () => undefined,
+      },
+      makeRecordingLogger(world.logs),
+    )
+    const to = { recipients: [{ kind: 'target', targetId: 'phone-ann' }] }
+    const [first] = await world.raiseAndSend(to)
+    expect(world.sends).toHaveLength(1)
+    const started = Date.now()
+    await world.raiseAndSend({ ...to, occurrenceKey: 'practice:2' })
+    expect(world.sends).toHaveLength(2)
+    expect(Date.now() - started).toBeLessThan(300)
+    const said = world.logs.filter((line) =>
+      line.message.includes('before its delivery was stored'),
+    )
+    expect(said).toHaveLength(2)
+    expect(said[0]?.extras).toMatchObject({
+      meta: { cause: 'index-write-not-ended', deliveryId: first },
+    })
+  })
+
+  it('many rows of an addon that hangs do not keep another addon out of the read', async () => {
+    const world = makeAskWorld()
+    const ledger = ledgerOf(world)
+    const add = (addonId: string, key: string, savedAt: number) =>
+      ledger.change({ addonId, occurrenceKey: key, userId: 'ann' }, () => ({
+        steps: [{ ...pending('w:haus', world.clock.now), savedAt }],
+        value: undefined,
+      }))
+    for (let n = 0; n < ANSWERS_DUE_SCAN_LIMIT + 20; n += 1) await add('slow', `k${n}`, 1_000 + n)
+    await add('fast', 'k', 900_000)
+    // Without the busy addon the read reaches the other one, oldest saved first.
+    const free = await ledger.due(world.clock.now, new Set(['slow']))
+    expect(free.map((row) => row.addonId)).toEqual(['fast'])
+    const all = await ledger.due(world.clock.now)
+    expect(all).toHaveLength(ANSWERS_DUE_SCAN_LIMIT)
+    const calls: string[] = []
+    const handover = new NcAnswerHandover({
+      store: ledger,
+      deliver: (addonId: string) => {
+        calls.push(addonId)
+        return addonId === 'slow'
+          ? new Promise(() => undefined)
+          : Promise.resolve({ status: 'accepted' })
+      },
+      logger: makeRecordingLogger(world.logs),
+      now: () => world.clock.now,
+      callTimeoutMs: 60_000,
+    })
+    void handover.run()
+    await vi.waitFor(() => expect(calls).toContain('fast'))
+  })
+
+  it('an outcome of the earlier raise does not land on the answers of the later one, and the take-over says what it dropped', async () => {
+    const world = makeAskWorld()
+    const ledger = ledgerOf(world)
+    const first = { addonId: 'words', occurrenceKey: 'practice:1', userId: 'ann', raisedAt: 1_000 }
+    const again = { ...first, raisedAt: 1_000 + ANSWERS_NEW_RAISE_AFTER_MS }
+    const waiting = () => ({ steps: [pending('w:haus', world.clock.now)], value: undefined })
+    await ledger.change(first, waiting)
+    await ledger.change(again, waiting)
+    const said = world.logs.filter((line) => line.message.includes('raised again'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.extras).toMatchObject({
+      meta: { addonId: 'words', occurrenceKey: 'practice:1', neverHandedOver: ['w:haus'] },
+    })
+    await expect(
+      ledger.change(first, (held) => ({
+        steps: held.map((step) => ({ ...step, handed: 'accepted' as const })),
+        value: undefined,
+      })),
+    ).rejects.toThrow('raised again')
+    expect((await ledger.read(again))?.steps.map((step) => step.handed)).toEqual(['pending'])
+  })
+
+  it('a reference the hub does not know counts against the budget, before any read', async () => {
+    const world = await asked()
+    const plane = answersPlane(world, {
+      readRate: new NcAnswerRateLimiter(() => world.clock.now, 1),
+      indexRead: async () => {
+        throw new Error('no read is made for a caller over its budget')
+      },
+    })
+    const stranger = pathOf(world).replace(/.(?=\/answers$)/, (last) => (last === 'A' ? 'B' : 'A'))
+    const read = (path: string) => callPlane(plane, path, 'ann')
+    expect((await read(pathOf(world))).status).toBe(200)
+    const over = await read(stranger)
+    expect([over.status, JSON.parse(over.text).reason]).toEqual([429, 'rate-limited'])
   })
 })

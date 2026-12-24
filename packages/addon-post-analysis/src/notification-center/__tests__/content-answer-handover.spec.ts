@@ -41,20 +41,18 @@ interface Rig {
   readonly path: string
   readonly calls: NotificationAnswerDeliverInput[]
   readonly handover: NcAnswerHandover
-  gone: boolean
   answer(step: string, choice: string): Promise<number>
   /** The hand-over state of each stored step. */
   handed(): readonly unknown[]
 }
 
-function handoverOver(world: AskWorld, deliver: Deliver, rig: { gone: boolean }): NcAnswerHandover {
+function handoverOver(world: AskWorld, deliver: Deliver): NcAnswerHandover {
   return new NcAnswerHandover({
     store: new NcContentAnswersStore({
       records: world.records.records,
       logger: makeRecordingLogger(world.logs),
     }),
     deliver: (_addonId, input) => deliver(input),
-    sourceGone: async () => rig.gone,
     logger: makeRecordingLogger(world.logs),
     now: () => world.clock.now,
   })
@@ -65,15 +63,10 @@ async function rigged(respond: Deliver, kick = false): Promise<Rig> {
   await world.raiseAndSend({ recipients: [{ kind: 'target', targetId: 'phone-ann' }] })
   world.clock.now = AT
   const calls: NotificationAnswerDeliverInput[] = []
-  const state = { gone: false }
-  const handover = handoverOver(
-    world,
-    (input) => {
-      calls.push(input)
-      return respond(input)
-    },
-    state,
-  )
+  const handover = handoverOver(world, (input) => {
+    calls.push(input)
+    return respond(input)
+  })
   const path = `/${(world.sends[0]?.notification.content ?? '').slice('content/'.length)}/answers`
   const plane = answersPlane(world, {
     ports: { ...answersPorts(world), ...(kick ? { saved: () => void handover.run() } : {}) },
@@ -83,12 +76,6 @@ async function rigged(respond: Deliver, kick = false): Promise<Rig> {
     path,
     calls,
     handover,
-    get gone() {
-      return state.gone
-    },
-    set gone(value: boolean) {
-      state.gone = value
-    },
     answer: async (step, choice) =>
       (
         await callPlane(plane, path, 'ann', {
@@ -169,14 +156,10 @@ describe('the hand-over of an answer to its addon (planning#1504)', () => {
     await rig.answer('p:warten-auf', 'a')
     expect(rig.calls).toEqual([])
     const after: NotificationAnswerDeliverInput[] = []
-    const restarted = handoverOver(
-      rig.world,
-      async (input) => {
-        after.push(input)
-        return { status: 'accepted' }
-      },
-      rig,
-    )
+    const restarted = handoverOver(rig.world, async (input) => {
+      after.push(input)
+      return { status: 'accepted' }
+    })
     await restarted.run()
     expect(after.map((call) => [call.stepId, call.choiceId, call.correct])).toEqual([
       ['w:haus', 'a', false],
@@ -226,18 +209,6 @@ describe('the hand-over of an answer to its addon (planning#1504)', () => {
     })
   })
 
-  it('an addon that was removed ends its answers at once, without a call', async () => {
-    const rig = await rigged(accepted)
-    await rig.answer('w:haus', 'a')
-    rig.gone = true
-    await rig.handover.run()
-    expect(rig.calls).toEqual([])
-    expect(rig.handed()).toEqual(['dead'])
-    expect(errorsOf(rig.world)[0]?.extras).toMatchObject({
-      meta: { reason: 'source-unavailable' },
-    })
-  })
-
   it('two requests answering one step at once give one hand-over, and a pass asked for during a pass never calls twice', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((open) => {
@@ -270,7 +241,6 @@ describe('the hand-over of an answer to its addon (planning#1504)', () => {
         },
       },
       deliver: async () => ({ status: 'accepted' }),
-      sourceGone: async () => false,
       logger: makeRecordingLogger(rig.world.logs),
       now: () => rig.world.clock.now,
     })

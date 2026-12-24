@@ -1639,12 +1639,11 @@ export class NotificationCenter implements NcEventConsumer {
         : new NcContentAnswersStore({ ...durableStore, logger: this.logger.child('answers') }))
     const deliverAnswer = deps.raise?.deliverAnswer
     this.answerHandover =
-      contentAnswers === null || raiseAddonState === null || deliverAnswer === undefined
+      contentAnswers === null || deliverAnswer === undefined
         ? null
         : new NcAnswerHandover({
             store: contentAnswers,
             deliver: deliverAnswer,
-            sourceGone: (addonId, wasListed) => raiseAddonState.isGone(addonId, wasListed),
             logger: this.logger.child('answers'),
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })

@@ -99,7 +99,7 @@ function wire(options: WireOptions = {}): Wired {
   return wired
 }
 
-const owner = { addonId: 'words', occurrenceKey: 'practice:1', userId: 'ann', sourceListed: true }
+const owner = { addonId: 'words', occurrenceKey: 'practice:1', userId: 'ann' }
 const pending = (now: number): AnswerLedgerStep => ({
   step: 'w:haus',
   choice: 'a',
@@ -139,7 +139,6 @@ describe('the centre keeps and hands over the answers of a raised notification',
     expect(await ports?.raiseOf(id ?? '')).toEqual({
       addonId: 'words',
       occurrenceKey: 'practice:1',
-      sourceListed: true,
       raisedAt: expect.any(Number),
     })
     expect(await ports?.raiseOf('nope')).toBeNull()

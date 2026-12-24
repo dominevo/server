@@ -14,8 +14,10 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * call input.
  *
  * The hand-over is AT LEAST ONCE: the centre keeps the answer in a durable ledger and calls
- * again, with the same `answerId`, until the provider answers. A provider applies an `answerId`
- * once. `ignored` is final too (already reviewed elsewhere, a person the notification was not
+ * again, with the same `answerId`, until the provider answers. A provider MUST deduplicate on
+ * `answerId` and apply each one once. A call that takes more than 30 s counts as failed and is
+ * not cancelled, so the same answer can arrive again while the first call still runs, and two
+ * answers can arrive in any order. `ignored` is final too (already reviewed elsewhere, a person the notification was not
  * raised for): it is never called again.
  *
  * WHO hands over is the transport's `callerAddonId` stamp (the cap is in

@@ -877,6 +877,8 @@ export interface NcDispatcherDeps {
    * sleeps.
    */
   readonly sleep?: (ms: number) => Promise<void>
+  /** Default {@link ASK_INDEX_WRITE_WAIT_MS}. */
+  readonly askIndexWriteWaitMs?: number
   /**
    * A frame of a camera at a PAST instant, cut from its clip ring (D691): the
    * picture of a parcel delivery when no stored frame lies near the delivery.
@@ -1291,6 +1293,9 @@ export class NcDispatcher {
   private targetCacheGeneration = 0
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
+  private get askIndexWriteWaitMs(): number {
+    return this.deps.askIndexWriteWaitMs ?? ASK_INDEX_WRITE_WAIT_MS
+  }
   private readonly targetCacheTtlMs: number
   /** The ONE render stage of every notification picture (D897). */
   private readonly imageStage: NcNotificationImageStage
@@ -2808,7 +2813,7 @@ export class NcDispatcher {
         })
         memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
       }
-      await storedBeforeSend(entry, index)
+      await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
       return { ...notification, memberAttachments }
     }
     if (target.liveGrant !== true || target.ownerUserId === undefined) return notification
@@ -2822,7 +2827,7 @@ export class NcDispatcher {
       index,
       onLeftOut: leftOut(target.id),
     })
-    await storedBeforeSend(entry, index)
+    await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
     return named
   }
 
@@ -5003,11 +5008,25 @@ function askingContentField(
 /**
  * A push that asks does not leave before its delivery was handed to the store (planning#1504):
  * a hub that restarts right after the send must still know the reference the phone answers on.
- * Only such a row waits; every other delivery is written behind the send as before.
+ * Only such a row waits; every other delivery is written behind the send as before. The wait is
+ * bounded: a write that does not end in `waitMs` is said once per delivery and the push leaves.
  */
-async function storedBeforeSend(entry: NcOutboxEntry, index: NcDeliveryIndex): Promise<void> {
-  if (entry.payload.content?.ask !== undefined) await index.settled()
+async function storedBeforeSend(
+  entry: NcOutboxEntry,
+  index: NcDeliveryIndex,
+  logger: IScopedLogger,
+  waitMs: number,
+): Promise<void> {
+  if (entry.payload.content?.ask === undefined) return
+  if (await index.settledWithin(waitMs)) return
+  logger.warn('a notification that asks is sent before its delivery was stored', {
+    tags: { deviceId: entry.deviceId },
+    meta: { cause: 'index-write-not-ended', deliveryId: entry.id, waitMs },
+  })
 }
+
+/** How long the push of a notification that asks waits for the delivery index write. */
+export const ASK_INDEX_WRITE_WAIT_MS = 5_000
 
 /** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */
 interface ParcelRingState {

@@ -51,11 +51,16 @@ answer is then handed to the addon that raised the notification through the coll
 capability `notification-answers` (`deliver`, routed by `addonId`, caller-stamped), from the
 ledger: a call that throws, or does not come back in 30 s, is tried again after 5 s, 30 s,
 2 min, then every 10 min, until 24 h after the hub SAVED the answer; `accepted` and `ignored`
-are final; after those 24 h, or once the addon's removal is confirmed, the answer is `dead`
+are final; after those 24 h the answer is `dead`
 with one error line that names the addon, the occurrence and the step. The bound runs from the
 save, not from the tap, and never ends an answer that was not tried once: a phone may post an
 answer a day after the tap, and it was told `saved`. Each addon has its own queue (one call at
-a time per addon, four addons at once), so one addon that hangs does not hold the others. The
+a time per addon, four addons at once, the addon with the oldest waiting answer first), and the
+rows of an addon whose queue runs are left out of the ledger read, so one addon that hangs
+neither holds the others nor fills the read. A call that timed out is not cancelled: the addon
+may still run it beside a later one, and order is not promised. An addon that is missing from
+the hub is no special case: two absent roster reads do not prove it was never listed in
+between, so its answers wait out the same bound. The
 addon applies an `answerId` once: it is the same on every attempt.
 
 Every 404 of the route carries `reason: "unknown"` or `"expired"`, and the hub answers one only
@@ -67,14 +72,23 @@ before its 24 h were over are 503 `unavailable`.
 A delivery that carries an `ask`, and its content row, are exempt from the size caps of the
 delivery index (2000) and of the content rows (500) for their 24 h: the raise limits already
 bound how many exist. The push of such a delivery leaves only after its index row was handed to
-the store; every other delivery is written behind its send as before.
+the store, or after 5 s when that write does not end (one warning names the delivery, and no
+later push waits on the same write); every other delivery is written behind its send as before.
 
 The answers belong to one raise of the key. The ledger row records when its notification was
 raised; a raise of the same key at least 7 days later (the outbox cannot take one sooner: it
-keeps the first row that long) starts with no answers and gets new answer ids.
+keeps the first row that long) starts with no answers and gets new answer ids. The take-over
+logs the steps of the earlier raise that were never handed over, and an outcome of the earlier
+raise that arrives afterwards is refused.
 
-The rate limit is taken before the body is read: 60 posts and 120 reads a minute per person,
-each its own budget, 429 with `retry-after`.
+The raised row is read through `NcOutbox.readEntry`: a missing row and a tombstone (the
+recipient deleted the delivery) are 404 `unknown`, a stored row that does not parse is 503. A
+delivery to a group is one row for all its members, and a member cannot delete it: the delete
+action is taken only from the owner of the row's target, and a group target has none.
+
+The rate limit is taken as soon as the caller is known, before any read and before the body:
+60 posts and 120 reads a minute per person, each its own budget, 429 with `retry-after`. A
+reference the hub does not know counts too.
 
 Only the notification centre hands over. The routing path does not enforce it: the caller stamp
 is written in five places of the transport and read by each provider, and the generated
@@ -91,8 +105,6 @@ the notification is raised (`content-refused`).
 - An answer is never changed. A wrong tap stays; the addon decides what it means.
 - The correct choice travels to the phone, so a question whose answer must stay secret cannot
   use this block.
-- A step of an addon whose removal is confirmed is `dead` without an attempt: that one end does
-  not wait for a call.
 - The wait for the index write cannot see a write that failed: the store logs it and goes on,
   and the next registration of the delivery writes it again.
 - The ledger row is kept 7 days after its last write. The route itself ends with the delivery

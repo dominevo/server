@@ -3,11 +3,12 @@
  * `POST` saves one to ten answers, `GET` reads back what stands for this person, so a phone that
  * opens the notification again shows it.
  *
- * The checks, in this order: `no-caller` 401; a reference that is not one, a stranger, a delivery
+ * The checks, in this order: `no-caller` 401; `rate-limited` 429 with `retry-after`, before any
+ * read and before the body, for `GET` on a budget of its own; a reference that is not one, a
+ * stranger, a delivery
  * with no content, a content with no answer block or a delivery no addon raised: 404 `unknown`
- * (the real reason is logged); `expired` 404; `unavailable` 503; `rate-limited` 429 with
- * `retry-after`, before the body is read and for `GET` on a budget of its own; `too-large` 413;
- * `malformed` 400.
+ * (the real reason is logged); `expired` 404; `unavailable` 503; `too-large` 413; `malformed`
+ * 400.
  *
  * A phone DROPS its queued answers on a 404 and keeps them on 503, 429 and a network error. So a
  * 404 is answered only from a read that ANSWERED: a store that is not loaded, an index not read
@@ -45,7 +46,6 @@ export const CONTENT_ANSWERS_SEGMENT = 'answers'
 export interface NcAnswersRaise {
   readonly addonId: string
   readonly occurrenceKey: string
-  readonly sourceListed?: boolean
   readonly raisedAt?: number
 }
 
@@ -54,7 +54,6 @@ export function answersRaiseOf(raise: NcOutboxRaise, raisedAt?: number): NcAnswe
   return {
     addonId: raise.addonId,
     occurrenceKey: raise.occurrenceKey,
-    ...(raise.sourceListed !== undefined ? { sourceListed: raise.sourceListed } : {}),
     ...(raisedAt !== undefined ? { raisedAt } : {}),
   }
 }
@@ -176,6 +175,14 @@ export async function handleContentAnswers(
       return answerJson(res, 405, { reason: 'method-not-allowed' })
     }
     if (caller === null) return refuse('no-caller', 'no-caller')
+    // First, as soon as the caller is known: one over its budget costs no read and no parse,
+    // and a reference the hub does not know counts like any other. Each method its own.
+    const rate = (req.method === 'GET' ? deps.readRate : deps.rate)?.take(caller.userId)
+    if (rate !== undefined && !rate.ok) {
+      res.setHeader('retry-after', String(rate.retryAfterSec))
+      if (req.method === 'POST') req.resume()
+      return refuse('rate-limited', 'over-rate', { retryAfterSec: rate.retryAfterSec })
+    }
     if (!isDeliveryRef(ref)) return refuse('unknown', 'not-a-reference')
     let found = deps.index.lookup(ref, caller.userId)
     if (!found.ok && found.reason === 'unknown') {
@@ -213,13 +220,6 @@ export async function handleContentAnswers(
     }
     if (raise === null) return refuse('unknown', 'not-raised')
     const owner = { ...raise, userId: caller.userId }
-    // Before the body is read: a caller over its budget costs no parse. Each method its own.
-    const rate = (req.method === 'GET' ? deps.readRate : deps.rate)?.take(caller.userId)
-    if (rate !== undefined && !rate.ok) {
-      res.setHeader('retry-after', String(rate.retryAfterSec))
-      if (req.method === 'POST') req.resume()
-      return refuse('rate-limited', 'over-rate', { retryAfterSec: rate.retryAfterSec })
-    }
     if (req.method === 'GET') {
       let held: AnswerLedgerRow | null
       try {

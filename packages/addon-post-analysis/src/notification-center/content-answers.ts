@@ -66,8 +66,6 @@ export interface AnswerLedgerRow {
   readonly addonId: string
   readonly occurrenceKey: string
   readonly userId: string
-  /** Whether the hub's roster listed the addon when it raised: only then can its removal be told. */
-  readonly sourceListed?: boolean
   /**
    * When the raise these answers belong to was queued. A key raised again once its outbox row
    * is gone ({@link ANSWERS_NEW_RAISE_AFTER_MS} later at the earliest) starts with no answers.

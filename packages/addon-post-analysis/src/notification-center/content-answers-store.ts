@@ -11,10 +11,14 @@
  *   write="a person answered a step of a notification for the first time, or the hand-over of an answer to its addon moved (accepted, ignored, retried, given up)"
  *   retention="7 days after the last write of the row, swept by the records engine"
  */
-import type { IScopedLogger, RecordKindHandle } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  RECORD_QUERY_MAX,
+  type RecordKindHandle,
+  type RecordRow,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
-import { collectRecordPages } from '../durable/query-pages.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import {
   type AnswerLedgerRow,
@@ -40,13 +44,22 @@ const StoredRowSchema = z.object({
   addonId: z.string().min(1),
   occurrenceKey: z.string().min(1),
   userId: z.string().min(1),
-  sourceListed: z.boolean().optional(),
   raisedAt: z.number().optional(),
   steps: z.array(StoredStepSchema),
 })
 
 /** The most rows one hand-over pass reads. */
-const DUE_SCAN_LIMIT = 500
+export const ANSWERS_DUE_SCAN_LIMIT = 500
+/** How many due rows one read walks at most, the rows of busy addons included. */
+const DUE_WALK_LIMIT = 10 * ANSWERS_DUE_SCAN_LIMIT
+
+/** When the oldest answer of a row that still waits for its addon was saved. */
+function oldestWaiting(row: AnswerLedgerRow): number {
+  return Math.min(
+    ...row.steps.filter((step) => step.handed === 'pending').map((step) => step.savedAt),
+    Number.MAX_SAFE_INTEGER,
+  )
+}
 
 export interface NcContentAnswersStoreDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
@@ -61,12 +74,11 @@ export interface AnswerLedgerChange<T> {
 type StoredRow = z.infer<typeof StoredRowSchema>
 
 function rowOf(stored: StoredRow): AnswerLedgerRow {
-  const { addonId, occurrenceKey, userId, sourceListed, raisedAt } = stored
+  const { addonId, occurrenceKey, userId, raisedAt } = stored
   return {
     addonId,
     occurrenceKey,
     userId,
-    ...(sourceListed !== undefined ? { sourceListed } : {}),
     ...(raisedAt !== undefined ? { raisedAt } : {}),
     steps: stored.steps.map(strip),
   }
@@ -134,21 +146,35 @@ export class NcContentAnswersStore {
       .catch(() => undefined)
       .then(async () => {
         const stored = await this.readById(id)
+        // An outcome of an EARLIER raise of the key must not land on the answers of this one.
+        if (stored !== null && isLaterRaise(owner, stored)) {
+          throw new Error('the key was raised again: this change belongs to its earlier raise')
+        }
         // A later raise of the key starts empty and takes the row over.
         const kept = stored === null || isLaterRaise(stored, owner) ? null : stored
+        if (stored !== null && kept === null) {
+          const dropped = stored.steps.filter((step) => step.handed === 'pending')
+          this.logger.warn('a key was raised again: the answers of its earlier raise are dropped', {
+            meta: {
+              addonId: owner.addonId,
+              occurrenceKey: owner.occurrenceKey,
+              steps: stored.steps.length,
+              neverHandedOver: dropped.map((step) => step.step),
+            },
+          })
+        }
         const held = kept?.steps ?? []
         const change = decide(held)
         if (change.steps !== held) {
           const steps = change.steps.map(strip)
           // The row's facts are the first writer's: a second device of the same raise keeps them.
-          const { sourceListed, raisedAt } = kept ?? owner
+          const { raisedAt } = kept ?? owner
           await this.rows.put({
             id,
             data: {
               addonId: owner.addonId,
               occurrenceKey: owner.occurrenceKey,
               userId: owner.userId,
-              ...(sourceListed !== undefined ? { sourceListed } : {}),
               ...(raisedAt !== undefined ? { raisedAt } : {}),
               steps,
               dueAt: ledgerDueAt(steps),
@@ -165,20 +191,38 @@ export class NcContentAnswersStore {
     }
   }
 
-  /** The rows with a hand-over due at `now`. Throws on a failed read. */
-  async due(now: number): Promise<readonly AnswerLedgerRow[]> {
-    const { rows, truncated } = await collectRecordPages(
-      this.rows,
-      { where: { dueAt: { gte: 1, lte: now } } },
-      DUE_SCAN_LIMIT,
-    )
+  /**
+   * The rows with a hand-over due at `now`, at most `ANSWERS_DUE_SCAN_LIMIT`, the one whose
+   * oldest waiting answer was saved first at the head. The rows of the addons in `busy` are
+   * walked past and do not count, so an addon with many rows waiting cannot fill the read and
+   * keep the others out. Throws on a failed read.
+   */
+  async due(
+    now: number,
+    busy: ReadonlySet<string> = new Set(),
+  ): Promise<readonly AnswerLedgerRow[]> {
+    const rows: RecordRow<DurableLedgerBody>[] = []
+    let cursor: string | undefined
+    let truncated = false
+    for (let walked = 0; ; ) {
+      const page = await this.rows.query({
+        where: { dueAt: { gte: 1, lte: now } },
+        limit: RECORD_QUERY_MAX,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      walked += page.records.length
+      rows.push(...page.records.filter((row) => !busy.has(String(row.data['addonId']))))
+      truncated = rows.length >= ANSWERS_DUE_SCAN_LIMIT || walked >= DUE_WALK_LIMIT
+      if (truncated || page.nextCursor === null) break
+      cursor = page.nextCursor
+    }
     if (truncated) {
       this.logger.warn('more answers wait for their addon than one pass reads: the rest is next', {
         meta: { read: rows.length },
       })
     }
     const due: AnswerLedgerRow[] = []
-    for (const row of rows) {
+    for (const row of rows.slice(0, ANSWERS_DUE_SCAN_LIMIT)) {
       const parsed = StoredRowSchema.safeParse(row.data)
       if (!parsed.success) {
         // Once per row: the pass runs on every drain tick.
@@ -192,6 +236,6 @@ export class NcContentAnswersStore {
       }
       due.push(rowOf(parsed.data))
     }
-    return due
+    return due.sort((a, b) => oldestWaiting(a) - oldestWaiting(b))
   }
 }

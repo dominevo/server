@@ -1296,13 +1296,18 @@ export class NcOutbox {
 
   /**
    * {@link getEntry} for a caller that must tell "no such row" from "the read failed": the
-   * failure is thrown, so nobody is told `unknown` because a store did not answer.
+   * failure is thrown, so nobody is told `unknown` because a store did not answer. A stored row
+   * that does not parse is thrown too: only a missing row and a tombstone (the recipient deleted
+   * the delivery) are `null`.
    */
   async readEntry(id: string): Promise<NcOutboxEntry | null> {
     const pending = this.pending.get(id)
     if (pending !== undefined) return pending
     const row = await this.rows.get(id)
-    return row === null ? null : rowToEntry(id, row.data)
+    if (row === null || row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) return null
+    const entry = rowToEntry(id, row.data)
+    if (entry === null) throw new Error(`outbox row ${id} does not parse`)
+    return entry
   }
 
   getPending(id: string): NcOutboxEntry | undefined {

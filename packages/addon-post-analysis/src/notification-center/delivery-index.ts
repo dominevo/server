@@ -211,6 +211,32 @@ export class NcDeliveryIndex {
     })
   }
 
+  /** The write a bounded wait gave up on, while it is still in flight. */
+  private hungWrite: Promise<void> | null = null
+
+  /**
+   * {@link settled}, for at most `ms`: `false` when the store did not take the registrations in
+   * time. While that write is still in flight no later caller waits again, so one write that
+   * hangs costs one wait, not one per push.
+   */
+  async settledWithin(ms: number): Promise<boolean> {
+    if (this.hungWrite !== null) return false
+    const write = this.settled()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), ms)
+    })
+    const done = await Promise.race([write.then((): true => true), late])
+    clearTimeout(timer)
+    if (!done) {
+      this.hungWrite = write
+      void write.then(() => {
+        this.hungWrite = null
+      })
+    }
+    return done
+  }
+
   /**
    * Whether the deliveries of before a restart are in: only once a store is attached, it
    * answered a read, and a hydrate ran to its end. An index with no store yet, or whose hydrate
