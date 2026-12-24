@@ -21,7 +21,8 @@
     "connectionsSection": "Connections",
     "systemSection": "System",
     "home": "Home",
-    "places": "Places"
+    "places": "Places",
+    "dashboards": "Dashboards"
   },
   "system": {
     "title": "Administration",
@@ -16182,6 +16183,105 @@
       "moveSection": "Move the section {{title}}",
       "sectionHint": "The arrow keys move the section. Shift with the left or right arrow changes its width.",
       "moveSectionNumber": "Move section {{number}}"
+    },
+    "back": "Back",
+    "loading": "Loading the dashboards",
+    "pages": "Pages",
+    "retry": "Try again",
+    "stale": "The states could not be read again: what you see may be old.",
+    "notReadyTitle": "The dashboards are not ready yet",
+    "notReady": "The hub is still getting its devices ready. Try again in a moment.",
+    "readFailedTitle": "The dashboards could not be read",
+    "readFailed": "The hub did not answer. Nothing was changed.",
+    "empty": {
+      "title": "No dashboards yet",
+      "description": "Put the devices you use most on one page, for this phone, a tablet or a computer."
+    },
+    "emptyPage": {
+      "title": "This page is empty",
+      "description": "Nothing was added to it yet."
+    },
+    "notFound": {
+      "title": "This dashboard is not available",
+      "description": "It was deleted, or it is not shared with you.",
+      "showAll": "Open my dashboards"
+    },
+    "list": {
+      "title": "My dashboards",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "personal": "Personal",
+      "someoneElses": "Someone else's",
+      "shared": "Shared with you",
+      "canEdit": "can edit",
+      "viewOnly": "view only"
+    },
+    "new": {
+      "title": "New dashboard",
+      "name": "Name",
+      "create": "Create",
+      "firstPage": "Home",
+      "nameLength": "Write a name of 1 to {{max}} characters.",
+      "failed": "The dashboard was not created",
+      "refused": "The hub refused it.",
+      "noAnswer": "The hub did not answer. Look at the list before you try again."
+    },
+    "camera": {
+      "noStill": "No picture",
+      "openLive": "{{name}}, open the live view",
+      "still": "Latest picture of {{name}}"
+    },
+    "chart": {
+      "title": "{{name}}, 24 hours",
+      "failed": "The history could not be read.",
+      "none": "No history is kept for this reading."
+    },
+    "fact": {
+      "temperature": "Temperature",
+      "humidity": "Humidity",
+      "power": "Power",
+      "lights": "Lights on",
+      "presence": "Presence"
+    },
+    "widget": {
+      "unknown": "Widget",
+      "needsUpdate": "Needs an update to be shown",
+      "notDrawn": "Cannot be shown here",
+      "crashed": "Something went wrong here",
+      "device-tile": "Device",
+      "camera": "Camera",
+      "sensor-chart": "Chart",
+      "scene-button": "Scene",
+      "media-player": "Media player"
+    },
+    "tile": {
+      "device": "Device",
+      "unknown": "State unknown",
+      "offline": "Not reachable",
+      "unavailable": "Not available",
+      "readFailed": "Not read, try again",
+      "remote": "Remote control",
+      "commandFailed": "No answer from the hub",
+      "kind": {
+        "scene": "Scene",
+        "script": "Script",
+        "button": "Button"
+      },
+      "confirm": {
+        "now": "State now: {{state}}.",
+        "unlock": "Unlock {{name}}?",
+        "disarm": "Disarm {{name}}?",
+        "garageOpen": "Open {{name}}?",
+        "garageClose": "Close {{name}}?",
+        "siren": "Sound {{name}}?"
+      },
+      "refused": {
+        "noAccess": "You cannot do this",
+        "phoneLocked": "Unlock the phone first",
+        "stale": "The state has changed, try again",
+        "invalidValue": "Value not accepted",
+        "unavailable": "Not possible now"
+      }
     }
   }
 }

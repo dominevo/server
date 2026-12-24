@@ -1,0 +1,142 @@
+/** A device as a tile. It draws what the hub says and never asks what type the device is. */
+import type { DeviceTile } from '@dominevo/types'
+import { Skeleton } from '@dominevo/ui-library'
+import { CircleHelp, CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
+import { TileControls } from './TileControls'
+import { IconTile, TileFrame, type TileFrameProps, TONE_FILL, useIcon } from './TileFrame'
+import { shownControls } from './tile-controls'
+import { useElementSize } from './use-element-size'
+import { useTileCommands } from './use-tile-commands'
+
+const PADDING_PX = 24
+
+const UNKNOWN_ICON = 'border border-dashed border-foreground-subtle text-foreground-subtle'
+
+export interface MissingTileProps {
+  readonly icon?: LucideIcon
+  readonly name: string
+  readonly line: ReactNode
+  readonly look?: TileFrameProps['look']
+}
+
+/** Nothing to show in this cell: it keeps its place, so nothing else on the page moves. */
+export function MissingTile(props: MissingTileProps): ReactNode {
+  const { icon = CircleSlash, look = 'missing', name, line } = props
+  return (
+    <TileFrame
+      look={look}
+      icon={<IconTile icon={icon} className={UNKNOWN_ICON} />}
+      name={name}
+      line={line}
+    />
+  )
+}
+
+export interface TileCardProps {
+  readonly deviceId: number
+  readonly tile: DeviceTile
+  /** The name the widget was given on the dashboard. */
+  readonly title?: string | undefined
+  /** What the line says instead of a state nobody knows, for what has no state (a scene). */
+  readonly restingLine?: string | undefined
+}
+
+/** "On · 60%": the state and the value, once each. */
+function knownLine({ stateText, value }: DeviceTile): string {
+  const texts = [stateText.text, value?.text ?? '']
+  return [...new Set(texts.filter((text) => text !== '' && text !== '—'))].join(' · ')
+}
+
+export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps): ReactNode {
+  const { t } = useTranslation()
+  const commands = useTileCommands(deviceId, tile)
+  const { ref, size } = useElementSize<HTMLDivElement>()
+  const icon = useIcon(tile.icon)
+  const name = title ?? tile.name
+  if (tile.state === 'offline') {
+    return (
+      <MissingTile look="offline" icon={CloudOff} name={name} line={t('dashboards.tile.offline')} />
+    )
+  }
+  const unknown = tile.state === 'unknown' && restingLine === undefined
+  const lit = !unknown && tile.lit === true && tile.tone !== 'muted'
+  const line =
+    tile.state === 'unknown'
+      ? (restingLine ?? t('dashboards.tile.unknown'))
+      : knownLine(tile) || restingLine
+  const shown = shownControls(
+    tile,
+    size ? size.width - PADDING_PX : Number.POSITIVE_INFINITY,
+    size?.height ?? 0,
+  )
+  return (
+    <TileFrame
+      ref={ref}
+      look={unknown ? 'unknown' : lit ? 'lit' : 'plain'}
+      icon={
+        // The icon of a lock or a door shows a state: an unknown one is a question mark.
+        <IconTile
+          icon={unknown ? CircleHelp : icon}
+          className={unknown ? UNKNOWN_ICON : TONE_FILL[lit ? tile.tone : 'muted']}
+        />
+      }
+      name={name}
+      line={
+        commands.problem === null ? (
+          line
+        ) : (
+          <span role="status" className="text-danger">
+            {commands.problem}
+          </span>
+        )
+      }
+    >
+      <TileControls tile={tile} commands={commands} shown={shown} />
+    </TileFrame>
+  )
+}
+
+export interface TileOfDeviceProps {
+  readonly deviceId: number | undefined
+  readonly title?: string | undefined
+  readonly children: (tile: DeviceTile, deviceId: number) => ReactNode
+}
+
+function Waiting(): ReactNode {
+  return <Skeleton className="h-full w-full rounded-2xl" />
+}
+
+type WithoutTile = Exclude<TileRead['status'], 'ok'>
+
+/** What a widget draws while it has no tile; `children` draws the tile. */
+export function TileOfDevice({ deviceId, title, children }: TileOfDeviceProps): ReactNode {
+  const { t } = useTranslation()
+  const { reload } = usePageTilesContext()
+  const read = useTile(deviceId)
+  if (read.status === 'ok' && deviceId !== undefined) return children(read.tile, deviceId)
+  const drawn: Readonly<Record<WithoutTile, ReactNode>> = {
+    pending: <Waiting />,
+    failed: (
+      <MissingTile
+        icon={RefreshCw}
+        name={title ?? t('dashboards.tile.device')}
+        line={
+          // ui-check-ok: a text link inside the line of a tile
+          <button type="button" className="cursor-pointer underline" onClick={reload}>
+            {t('dashboards.tile.readFailed')}
+          </button>
+        }
+      />
+    ),
+    gone: (
+      <MissingTile
+        name={title ?? t('dashboards.tile.device')}
+        line={t('dashboards.tile.unavailable')}
+      />
+    ),
+  }
+  return read.status === 'ok' ? null : drawn[read.status]
+}

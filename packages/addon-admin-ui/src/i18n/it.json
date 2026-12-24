@@ -21,7 +21,8 @@
     "connectionsSection": "Connessioni",
     "systemSection": "Sistema",
     "home": "Home",
-    "places": "Luoghi"
+    "places": "Luoghi",
+    "dashboards": "Dashboard"
   },
   "system": {
     "title": "Amministrazione",
@@ -16204,6 +16205,105 @@
       "moveSection": "Sposta la sezione {{title}}",
       "sectionHint": "Le frecce spostano la sezione. Maiusc con la freccia sinistra o destra ne cambia la larghezza.",
       "moveSectionNumber": "Sposta la sezione {{number}}"
+    },
+    "back": "Indietro",
+    "loading": "Caricamento delle dashboard",
+    "pages": "Pagine",
+    "retry": "Riprova",
+    "stale": "Non è stato possibile rileggere gli stati: quello che vedi potrebbe non essere aggiornato.",
+    "notReadyTitle": "Le dashboard non sono ancora pronte",
+    "notReady": "L'hub sta ancora preparando i dispositivi. Riprova tra poco.",
+    "readFailedTitle": "Non è stato possibile leggere le dashboard",
+    "readFailed": "L'hub non ha risposto. Non è cambiato nulla.",
+    "empty": {
+      "title": "Nessuna dashboard",
+      "description": "Metti i dispositivi che usi di più in una pagina, per il telefono, un tablet o il computer."
+    },
+    "emptyPage": {
+      "title": "Questa pagina è vuota",
+      "description": "Non è ancora stato aggiunto nulla."
+    },
+    "notFound": {
+      "title": "Questa dashboard non è disponibile",
+      "description": "È stata eliminata, oppure non è condivisa con te.",
+      "showAll": "Apri le mie dashboard"
+    },
+    "list": {
+      "title": "Le mie dashboard",
+      "pages_one": "{{count}} pagina",
+      "pages_other": "{{count}} pagine",
+      "personal": "Personale",
+      "someoneElses": "Di un'altra persona",
+      "shared": "Condivisa con te",
+      "canEdit": "puoi modificarla",
+      "viewOnly": "sola lettura"
+    },
+    "new": {
+      "title": "Nuova dashboard",
+      "name": "Nome",
+      "create": "Crea",
+      "firstPage": "Casa",
+      "nameLength": "Scrivi un nome da 1 a {{max}} caratteri.",
+      "failed": "La dashboard non è stata creata",
+      "refused": "L'hub l'ha rifiutata.",
+      "noAnswer": "L'hub non ha risposto. Controlla l'elenco prima di riprovare."
+    },
+    "camera": {
+      "noStill": "Nessuna immagine",
+      "openLive": "{{name}}, apri la diretta",
+      "still": "Ultima immagine di {{name}}"
+    },
+    "chart": {
+      "title": "{{name}}, 24 ore",
+      "failed": "Non è stato possibile leggere lo storico.",
+      "none": "Per questa lettura non si conserva uno storico."
+    },
+    "fact": {
+      "temperature": "Temperatura",
+      "humidity": "Umidità",
+      "power": "Potenza",
+      "lights": "Luci accese",
+      "presence": "Presenza"
+    },
+    "widget": {
+      "unknown": "Widget",
+      "needsUpdate": "Serve un aggiornamento per mostrarlo",
+      "notDrawn": "Non si può mostrare qui",
+      "crashed": "Qui qualcosa è andato storto",
+      "device-tile": "Dispositivo",
+      "camera": "Telecamera",
+      "sensor-chart": "Grafico",
+      "scene-button": "Scena",
+      "media-player": "Lettore multimediale"
+    },
+    "tile": {
+      "device": "Dispositivo",
+      "unknown": "Stato sconosciuto",
+      "offline": "Non raggiungibile",
+      "unavailable": "Non disponibile",
+      "readFailed": "Non letto, riprova",
+      "remote": "Telecomando",
+      "commandFailed": "Nessuna risposta dall'hub",
+      "kind": {
+        "scene": "Scena",
+        "script": "Script",
+        "button": "Pulsante"
+      },
+      "confirm": {
+        "now": "Stato attuale: {{state}}.",
+        "unlock": "Sbloccare {{name}}?",
+        "disarm": "Disinserire {{name}}?",
+        "garageOpen": "Aprire {{name}}?",
+        "garageClose": "Chiudere {{name}}?",
+        "siren": "Far suonare {{name}}?"
+      },
+      "refused": {
+        "noAccess": "Non puoi farlo",
+        "phoneLocked": "Sblocca prima il telefono",
+        "stale": "Lo stato è cambiato, riprova",
+        "invalidValue": "Valore non accettato",
+        "unavailable": "Ora non è possibile"
+      }
     }
   }
 }
