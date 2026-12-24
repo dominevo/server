@@ -12,6 +12,7 @@ export interface LanguageText {
   readonly fallback: string
   /** Compare two ordering keys as this language orders them. */
   readonly compareKeys: (a: string, b: string) => number
+  /** The ordering key of a title: bounded ({@link boundOrderKey}), so a cursor can always carry it. */
   shown(title: IndexedTitle): string
   key(title: IndexedTitle): string
   fold(title: IndexedTitle): string
@@ -40,6 +41,19 @@ export function shownTitleOf(
   return entry.title
 }
 
+/**
+ * The most UTF-16 units of a title that order it. A cursor carries this key, and the capability
+ * bounds a cursor at 600 characters: 40 units are at most 240 bytes however they are escaped,
+ * which with an item id and the rest stays under it. Titles equal up to here are ordered by id,
+ * in the list and in the cursor alike, so the two can never disagree.
+ */
+export const ORDER_KEY_UNITS = 40
+
+/** `key` cut at {@link ORDER_KEY_UNITS}. A pair cut in half still orders: keys are compared, never shown. */
+export function boundOrderKey(key: string): string {
+  return key.slice(0, ORDER_KEY_UNITS)
+}
+
 export function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
@@ -58,7 +72,7 @@ export function buildLanguageText(
     const shown = shownTitleOf(title, requested, fallback)
     texts.set(title.id, {
       shown,
-      key: sortKey(shown),
+      key: boundOrderKey(sortKey(shown)),
       fold: shown === title.title ? title.fold : foldTitle(shown),
     })
   }

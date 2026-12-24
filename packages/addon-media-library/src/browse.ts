@@ -122,10 +122,26 @@ function bump<K>(counts: Map<K, number>, key: K): void {
   counts.set(key, (counts.get(key) ?? 0) + 1)
 }
 
-/** The letter a title is filed under: its first, or `#` when it starts with none. */
-export function letterOf(key: string): string {
-  const first = key.charAt(0)
-  return first >= 'a' && first <= 'z' ? first.toUpperCase() : '#'
+/** Titles that start before the alphabet: digits and signs. */
+export const LETTER_BEFORE = '#'
+/** Titles that start after it: another script. */
+export const LETTER_AFTER = '…'
+
+/**
+ * The entry of the letter rail a title is filed under: its first letter without its accent,
+ * {@link LETTER_BEFORE} when it starts with a digit or a sign, {@link LETTER_AFTER} when it starts
+ * in another script. `null` for a Latin letter outside A–Z (it sits among its neighbours and is
+ * reached through them): an entry of its own would land in the middle of the alphabet.
+ */
+export function letterOf(
+  key: string,
+  compareKeys: (a: string, b: string) => number,
+): string | null {
+  const first = [...key][0] ?? ''
+  const plain = first.normalize('NFD').charAt(0).toLowerCase()
+  if (plain >= 'a' && plain <= 'z') return plain.toUpperCase()
+  if (first === '' || compareKeys(first, 'a') < 0) return LETTER_BEFORE
+  return compareKeys(first, 'z') > 0 ? LETTER_AFTER : null
 }
 
 export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOutcome {
@@ -181,15 +197,12 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
     if (inState && inGenre && fact.decade !== null) bump(decadeCounts, fact.decade)
     if (inState && inGenre && inDecade) kept.push(fact)
   }
-  // A chosen value the other filters emptied stays listed, at zero: it can still be unticked.
-  // One this person's section never holds is left out, so the app drops it instead of showing
-  // a tick nobody can explain (a genre stored under another language, a title since removed).
-  for (const genre of genres) {
-    if (heldGenres.has(genre) && !genreCounts.has(genre)) genreCounts.set(genre, 0)
-  }
-  for (const decade of decades) {
-    if (heldDecades.has(decade) && !decadeCounts.has(decade)) decadeCounts.set(decade, 0)
-  }
+  // A group lists every value this person's section holds, at zero when the other filters
+  // leave it nothing: a group never vanishes because of another one, and a chosen value can
+  // always be unticked. A chosen value the section never holds is left out, so the app drops it
+  // instead of showing a tick nobody can explain (a genre stored under another language).
+  for (const genre of heldGenres) if (!genreCounts.has(genre)) genreCounts.set(genre, 0)
+  for (const decade of heldDecades) if (!decadeCounts.has(decade)) decadeCounts.set(decade, 0)
 
   kept.sort(
     (a, b) =>
@@ -233,8 +246,8 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
     const seen = new Set<string>()
     for (const fact of kept) {
       const key = text.key(fact.title)
-      const letter = letterOf(key)
-      if (seen.has(letter)) continue
+      const letter = letterOf(key, text.compareKeys)
+      if (letter === null || seen.has(letter)) continue
       seen.add(letter)
       letters.push({
         letter,
@@ -260,7 +273,8 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
       states: MEDIA_WATCH_STATES.map((value) => ({ value, count: stateCounts.get(value) ?? 0 })),
       genres: [...genreCounts]
         .map(([value, count]) => ({ value, count }))
-        .toSorted((a, b) => b.count - a.count || text.compareKeys(a.value, b.value)),
+        // By name, not by count: a row must not move under the pointer when another is ticked.
+        .toSorted((a, b) => text.compareKeys(a.value, b.value)),
       decades: [...decadeCounts]
         .map(([value, count]) => ({ value, count }))
         .toSorted((a, b) => b.value - a.value),

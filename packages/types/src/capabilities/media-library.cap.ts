@@ -668,7 +668,10 @@ export type MediaBrowseFacets = z.infer<typeof MediaBrowseFacetsSchema>
 
 /** Where a letter starts in a list ordered by title: `cursor` opens the list on its first title. */
 export const MediaBrowseLetterSchema = z.object({
-  /** An upper-case letter, or `#` for titles that start with none. */
+  /**
+   * An upper-case letter; `#` for titles that start with a digit or a sign (before the letters);
+   * `…` for titles in another script (after them).
+   */
   letter: z.string(),
   cursor: z.string(),
 })
@@ -837,7 +840,7 @@ export const mediaLibraryCapability = {
     searchLibrary: method(
       z.object({
         query: z.string().min(1).max(200),
-        limit: z.number().int().positive().max(50).optional(),
+        limit: z.number().int().positive().max(60).optional(),
         language: LanguageInputSchema,
       }),
       MediaSearchResultsSchema,

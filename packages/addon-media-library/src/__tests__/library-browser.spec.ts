@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrowseCursorError } from '../browse.js'
-import type { LibraryDb } from '../db.js'
+import { READ_ALL_PAGE, type LibraryDb } from '../db.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { BLOCKS, ITEMS, PROGRESS, type ItemRow } from '../rows.js'
@@ -242,6 +242,94 @@ describe('browse and search of the library', () => {
     })
   })
 
+  describe('titles outside the alphabet', () => {
+    beforeEach(async () => {
+      await seed([
+        movie('m-digit', '12 Lanterns'),
+        movie('m-sign', '...And Then'),
+        movie('m-accent', 'Élan'),
+        movie('m-kana', 'かぜのうた'),
+        movie('m-cyr', 'Берег'),
+      ])
+    })
+
+    it('digits and signs get one entry before the letters, other scripts one after them', async () => {
+      const page = await browser.browse('ann', { section: 'movies' })
+      expect(page.letters.map((entry) => entry.letter)).toEqual(['#', 'A', 'B', 'C', 'E', 'S', '…'])
+      const before = page.letters.find((entry) => entry.letter === '#')
+      const after = page.letters.find((entry) => entry.letter === '…')
+      const all = await movieIds('ann')
+      expect(await movieIds('ann', { cursor: before?.cursor })).toEqual(all)
+      const tail = await movieIds('ann', { cursor: after?.cursor })
+      expect(tail.toSorted()).toEqual(['m-cyr', 'm-kana'])
+      expect(all.slice(-2)).toEqual(tail)
+    })
+
+    it('going from Z the same entries come in the other order', async () => {
+      const page = await browser.browse('ann', {
+        section: 'movies',
+        sort: { by: 'title', direction: 'desc' },
+      })
+      expect(page.letters.map((entry) => entry.letter)).toEqual(['…', 'S', 'E', 'C', 'B', 'A', '#'])
+    })
+  })
+
+  describe('a cursor the hub emits is one it accepts', () => {
+    const LONG = `${'Meridian '.repeat(34)}end`
+    const KANJI = '風'.repeat(260)
+    const walk = async (sort: { by: 'title' | 'added'; direction: 'asc' | 'desc' }) => {
+      const ids: string[] = []
+      let cursor: string | undefined
+      for (let guard = 0; guard < 40; guard += 1) {
+        const page = await browser.browse('ann', {
+          section: 'movies',
+          limit: 1,
+          sort,
+          ...(cursor === undefined ? {} : { cursor }),
+        })
+        ids.push(...page.items.map((item) => item.id))
+        for (const entry of page.letters) expect(entry.cursor.length).toBeLessThanOrEqual(600)
+        if (page.nextCursor === null) return ids
+        expect(page.nextCursor.length).toBeLessThanOrEqual(600)
+        cursor = page.nextCursor
+      }
+      throw new Error('the walk did not end')
+    }
+
+    beforeEach(async () => {
+      expect(LONG.length).toBeGreaterThan(300)
+      await seed([
+        // Three titles equal for longer than any ordering key: only the id tells them apart.
+        movie('m-long-b', `${LONG} B`, { addedAt: 5 }),
+        movie('m-long-a', `${LONG} A`, { addedAt: 5 }),
+        movie('m-long-c', `${LONG} C`, { addedAt: 5 }),
+        movie('m-kanji-2', `${KANJI}二`, { addedAt: 5 }),
+        movie('m-kanji-1', `${KANJI}一`, { addedAt: 5 }),
+        movie('m-pair', `${'a'.repeat(39)}😀😀 tail`),
+      ])
+    })
+
+    it('with a 300-character title and a long CJK one: every title once, both ways', async () => {
+      const up = await walk({ by: 'title', direction: 'asc' })
+      expect(up).toHaveLength(10)
+      expect(new Set(up).size).toBe(10)
+      expect(up.filter((id) => id.startsWith('m-long'))).toEqual([
+        'm-long-a',
+        'm-long-b',
+        'm-long-c',
+      ])
+      expect(up.filter((id) => id.startsWith('m-kanji'))).toEqual(['m-kanji-1', 'm-kanji-2'])
+      const down = await walk({ by: 'title', direction: 'desc' })
+      expect(down).toEqual(up.toReversed())
+    })
+
+    it('under another order too, where the title only breaks ties', async () => {
+      const ids = await walk({ by: 'added', direction: 'desc' })
+      expect(ids).toHaveLength(10)
+      expect(new Set(ids).size).toBe(10)
+    })
+  })
+
   describe('filters and their counts', () => {
     it('each field counts what ticking a value would show, under the other fields', async () => {
       const page = await browser.browse('ann', {
@@ -253,14 +341,31 @@ describe('browse and search of the library', () => {
       expect(page.sectionTotal).toBe(4)
       // Genres ignore their own choice: Comedy still says 1, though the list shows dramas.
       expect(page.facets.genres).toEqual([
-        { value: 'Drama', count: 2 },
         { value: 'Comedy', count: 1 },
         { value: 'Crime', count: 1 },
+        { value: 'Drama', count: 2 },
       ])
       // Decades honour the genre choice: 2010 holds one drama, not the comedy.
       expect(page.facets.decades).toEqual([
         { value: 2010, count: 1 },
         { value: 1990, count: 1 },
+      ])
+    })
+
+    it('a group never loses a value to the other groups: what the section holds is listed, at zero', async () => {
+      const page = await browser.browse('ann', {
+        section: 'movies',
+        filters: { genres: ['Comedy'], decades: [1990] },
+      })
+      expect(page.total).toBe(0)
+      expect(page.facets.genres).toEqual([
+        { value: 'Comedy', count: 0 },
+        { value: 'Crime', count: 1 },
+        { value: 'Drama', count: 1 },
+      ])
+      expect(page.facets.decades).toEqual([
+        { value: 2010, count: 1 },
+        { value: 1990, count: 0 },
       ])
     })
 
@@ -504,6 +609,48 @@ describe('browse and search of the library', () => {
       expect(afterFirst).toBe(2)
       await shared.browse('ann', { section: 'movies', sort: { by: 'year', direction: 'asc' } })
       expect(door.reads()).toBe(afterFirst)
+    })
+
+    it('a write that lands during a build: that build serves its caller and is never kept over a newer one', async () => {
+      // The first read of items answers only when released, with what it read BEFORE the write.
+      let release: () => void = () => undefined
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let reads = 0
+      const door: LibraryDb = {
+        ...real.db,
+        query: async (collection, filter, columns) => {
+          const rows = await real.db.query(collection, filter, columns)
+          if (collection === ITEMS && columns !== undefined) {
+            reads += 1
+            if (reads === 1) await released
+          }
+          return rows
+        },
+      }
+      const shared = new LibraryBrowser(new LibraryStore(door, logger, () => 'en'))
+      const early = shared.browse('ann', { section: 'movies' })
+      await vi.waitFor(() => expect(reads).toBe(1))
+      await seed([movie('m-late', 'Late Arrival')])
+      // A caller that arrives after the write does not wait for the old build, and sees the row.
+      expect((await shared.browse('ann', { section: 'movies' })).total).toBe(5)
+      release()
+      expect((await early).total).toBe(4)
+      const settled = reads
+      expect((await shared.browse('ann', { section: 'movies' })).total).toBe(5)
+      expect(reads).toBe(settled)
+    })
+
+    it('a library longer than one page of the walk is read whole', async () => {
+      const many = Array.from({ length: READ_ALL_PAGE * 2 + 7 }, (_, n) =>
+        movie(`m-bulk-${String(n).padStart(5, '0')}`, `Bulk ${n}`),
+      )
+      for (let from = 0; from < many.length; from += 500) await seed(many.slice(from, from + 500))
+      const page = await browser.browse('ann', { section: 'movies', limit: 1 })
+      expect(page.sectionTotal).toBe(many.length + 4)
+      const found = await browser.search('ann', 'bulk', 1, undefined)
+      expect(found.titles.total).toBe(many.length)
     })
 
     it('a library that cannot be read is an error, never an empty library, and is read again', async () => {
