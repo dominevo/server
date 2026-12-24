@@ -13,7 +13,12 @@
  * No `set` handler is touched: the controller owns it, and a second one would
  * replace or break it.
  */
-import { Characteristic, type Accessory, Service } from '@homebridge/hap-nodejs'
+import {
+  Characteristic,
+  type Accessory,
+  type CharacteristicChange,
+  Service,
+} from '@homebridge/hap-nodejs'
 import type { BuilderContext, BuilderHandle } from '../types.js'
 
 /** The Television's controls: what the Home app wrote, whatever the handler then decided. */
@@ -83,13 +88,16 @@ export function buildHapWireProbe(bctx: BuilderContext, accessory: Accessory): B
     for (const watched of WATCHED_TELEVISION_WRITES) {
       const characteristic = service.characteristics.find((c) => c.UUID === watched.uuid)
       if (characteristic === undefined) continue
-      const onChange = (change: { readonly newValue?: unknown }): void => {
+      const onChange = (change: CharacteristicChange): void => {
+        // `change` also fires when the accessory pushes its own state; only a controller's write
+        // carries the connection it came from.
+        if (change.originator === undefined || change.reason !== 'write') return
         log.info('export-hap: HomeKit wrote a television control', {
           meta: {
             aid: accessory.aid ?? null,
             iid: characteristic.iid ?? null,
             characteristic: watched.name,
-            value: change.newValue ?? null,
+            value: change.newValue,
           },
         })
       }
