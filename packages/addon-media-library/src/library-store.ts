@@ -92,6 +92,8 @@ export const RECENT_EPISODE_BATCH_MS = 24 * 60 * 60 * 1000
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
 const CONTINUE_OVERFETCH = 3
+/** How many positions are read at a time for the whole list. */
+const CONTINUE_ALL_WINDOW = 200
 /** The finished-episode stream of Continue reads at most this many rows: a long history is not scanned whole. */
 export const CONTINUE_FINISHED_MAX_ROWS = 200
 
@@ -155,6 +157,14 @@ export interface SubtitleLookup {
 }
 
 const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.map((row) => row.id)
+
+/** One entry of continue watching: the item to play, and the position that put it there. */
+interface ContinueRow {
+  readonly item: ItemRow
+  /** The caller's own position in `item`; for an up-next, in the episode finished before it. */
+  readonly row: ProgressRow
+  readonly upNext: boolean
+}
 
 export class LibraryStore {
   private readonly locks = new Map<string, Promise<unknown>>()
@@ -408,6 +418,13 @@ export class LibraryStore {
       userId,
       language,
     )
+  }
+
+  /** Those of `ids` that are a title of the library (a series, movie, album or loose video). */
+  async titleIdsAmong(ids: readonly string[]): Promise<ReadonlySet<string>> {
+    if (ids.length === 0) return new Set()
+    const rows = await this.queryAllItems({ where: { topLevel: true }, whereIn: { id: [...ids] } })
+    return new Set(rows.map((row) => row.id))
   }
 
   private pageOf = async (
@@ -1149,17 +1166,55 @@ export class LibraryStore {
     language?: string,
   ): Promise<MediaContinueEntry[]> {
     const wanted = limit ?? CONTINUE_DEFAULT_LIMIT
-    const window = wanted * CONTINUE_OVERFETCH
     const entries: MediaContinueEntry[] = []
+    for await (const { item, row, upNext } of this.continueRows(
+      userId,
+      wanted * CONTINUE_OVERFETCH,
+    )) {
+      const [summary] = await this.summaries([item], userId, language)
+      if (summary === undefined) continue
+      entries.push({
+        item: summary,
+        progress: upNext
+          ? {
+              itemId: item.id,
+              positionMs: 0,
+              durationMs: 0,
+              updatedAt: row.updatedAt,
+              watched: false,
+            }
+          : toProgress(row, this.now()),
+        upNext,
+      })
+      if (entries.length >= wanted) break
+    }
+    return entries
+  }
+
+  /**
+   * Every title {@link listContinue} draws from, past any limit: a series for its episodes, an album
+   * for its videos, each with when it was last watched there.
+   */
+  async continueTitles(userId: string): Promise<ReadonlyMap<string, number>> {
+    const out = new Map<string, number>()
+    for await (const { item, row } of this.continueRows(userId, CONTINUE_ALL_WINDOW)) {
+      const titleId = item.parentId ?? item.id
+      if (!out.has(titleId)) out.set(titleId, row.updatedAt)
+    }
+    return out
+  }
+
+  /** The one rule of continue watching, latest first; `window` is how many positions are read at a time. */
+  private async *continueRows(userId: string, window: number): AsyncGenerator<ContinueRow> {
     /** Series whose latest row was already seen: only that row decides whether the series offers an up-next. */
     const decided = new Set<string>()
     const hidden = await this.continueHidden(userId)
-    // Two reads of the continue index (started, finished), merged latest first and paged until `wanted` are found.
+    // Two reads of the continue index (started, finished), merged latest first and paged for as long as they are asked for.
     const started = this.progressStream(userId, false, window)
     const finished = this.progressStream(userId, true, window)
     let nextStarted = await started.next()
     let nextFinished = await finished.next()
-    while (entries.length < wanted && (!nextStarted.done || !nextFinished.done)) {
+    while (!nextStarted.done || !nextFinished.done) {
       const takeStarted =
         !nextStarted.done &&
         (nextFinished.done || nextStarted.value.row.updatedAt >= nextFinished.value.row.updatedAt)
@@ -1177,33 +1232,12 @@ export class LibraryStore {
       const hiddenAt = hidden.get(seriesId ?? item.id)
       if (hiddenAt !== undefined && (row.receivedAt ?? 0) <= hiddenAt) continue
       if (!row.watched) {
-        const [summary] = row.positionMs > 0 ? await this.summaries([item], userId, language) : []
-        if (summary !== undefined) {
-          entries.push({
-            item: summary,
-            progress: toProgress(row, this.now()),
-            upNext: false,
-          })
-        }
+        if (row.positionMs > 0) yield { item, row, upNext: false }
       } else if (first && seriesId !== null) {
         const next = await this.upNextAfter(userId, seriesId, item)
-        const [nextSummary] = next === null ? [] : await this.summaries([next], userId, language)
-        if (next !== null && nextSummary !== undefined) {
-          entries.push({
-            item: nextSummary,
-            progress: {
-              itemId: next.id,
-              positionMs: 0,
-              durationMs: 0,
-              updatedAt: row.updatedAt,
-              watched: false,
-            },
-            upNext: true,
-          })
-        }
+        if (next !== null) yield { item: next, row, upNext: true }
       }
     }
-    return entries
   }
 
   /** What `userId` took out of continue watching: when, on the hub's clock, per key (a series id, else an item id). */

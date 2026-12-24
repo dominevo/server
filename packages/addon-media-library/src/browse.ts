@@ -39,8 +39,20 @@ export interface BrowseView {
   readonly text: LanguageText
 }
 
+/** The whole of a shelf of the home, in place of a section. */
+export type BrowseShelf =
+  | { readonly id: 'recent' }
+  | {
+      readonly id: 'continue'
+      /** The titles the shelf draws from, with when each was last watched. */
+      readonly watchedAt: ReadonlyMap<string, number>
+    }
+
 export interface BrowseRequest {
   readonly section: MediaBrowseSection
+  readonly shelf?: BrowseShelf
+  /** Only titles with something to play. */
+  readonly playable?: boolean
   readonly sort?: MediaBrowseSort
   readonly filters?: MediaBrowseFilters
   readonly limit?: number
@@ -144,11 +156,19 @@ export function letterOf(
   return compareKeys(first, 'z') > 0 ? LETTER_AFTER : null
 }
 
+/** Whether the list is about this title at all, before any filter: what its counts are over. */
+function inScope(title: IndexedTitle, request: BrowseRequest): boolean {
+  const { shelf } = request
+  if (request.playable === true && !title.playable) return false
+  if (shelf === undefined) return SECTION_KINDS[request.section].includes(title.kind)
+  return shelf.id === 'recent' ? title.playable : shelf.watchedAt.has(title.id)
+}
+
 export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOutcome {
   const sort = request.sort ?? DEFAULT_BROWSE_SORT
   const filters = request.filters ?? {}
   const { text, watch } = view
-  const kinds = SECTION_KINDS[request.section]
+  const continued = request.shelf?.id === 'continue' ? request.shelf.watchedAt : undefined
   const withGenres = GENRE_SECTIONS.has(request.section)
   const personId = filters.personId
   const direction = sort.direction === 'asc' ? 1 : -1
@@ -157,12 +177,13 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
 
   const facts: Facts[] = []
   for (const title of view.titles) {
-    if (!kinds.includes(title.kind)) continue
+    if (!inScope(title, request)) continue
     if (personId !== undefined && !title.personIds.includes(personId)) continue
     const mine = watch.get(title.id) ?? UNWATCHED
     facts.push({
       title,
-      state: mine.state,
+      // Listed as one to go on with, whatever the marks of its other episodes add up to.
+      state: continued === undefined ? mine.state : 'inProgress',
       genres: withGenres ? genresIn(title.genres, text.requested, text.fallback) : [],
       decade: decadeOf(title.year),
       primary:
@@ -171,7 +192,7 @@ export function browseTitles(view: BrowseView, request: BrowseRequest): BrowseOu
           : sort.by === 'year'
             ? title.year
             : sort.by === 'watched'
-              ? mine.lastWatchedAt
+              ? (continued?.get(title.id) ?? mine.lastWatchedAt)
               : null,
     })
   }

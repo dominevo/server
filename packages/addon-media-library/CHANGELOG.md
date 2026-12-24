@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media lists: a filter group keeps every value the section holds, titles that start with a digit or a non-Latin letter have their own entries in the letter rail, very long titles page correctly
 - Media lists go back to the top after a new order, filter or letter, and a chip takes a letter back; search shows the first 12 per group with Show all
 - Playing on a TV with none set up now says where a Chromecast is added, or to ask an administrator
+- Media home: Continue watching and Recently added open the same titles as their shelf, and shelves leave out what has no file to play yet
+- A series whose available episodes are all watched counts as watched, even while other episodes are missing
+- Playing on a TV from the home starts where you left off, and a film nobody started can be sent to a TV
+- A library scan keeps a title's poster and plot when the metadata service does not answer
 
 ## [0.1.48] - 2026-12-24
 

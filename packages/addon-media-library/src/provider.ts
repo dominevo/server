@@ -96,12 +96,14 @@ export function createMediaLibraryProvider(
       store.search(caller.userId, query, limit, language),
     // The person a list is read for is the session's, never a field of the request; the request's
     // own fields are named one by one, so nothing else it carried reaches the list.
-    browse: ({ section, language, limit, cursor, sort, filters, caller }) =>
+    browse: ({ section, language, limit, cursor, sort, filters, shelf, playable, caller }) =>
       browser.browse(caller.userId, {
         section,
         language,
         limit,
         cursor,
+        shelf,
+        playable,
         sort: sort === undefined ? undefined : { by: sort.by, direction: sort.direction },
         filters:
           filters === undefined

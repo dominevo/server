@@ -32,6 +32,7 @@ import {
   toggled,
   withoutFilters,
   type BrowseChoice,
+  type BrowseScope,
   type BrowseStart,
   type BrowsePage,
   type MediaBrowseSection,
@@ -61,6 +62,8 @@ export interface MediaBrowseScreenProps {
   readonly personId?: number
   /** The order and filters to open on (the list behind a shelf), instead of the section's own. */
   readonly preset?: BrowseChoice
+  /** With `preset`: the shelf the list is behind. */
+  readonly scope?: BrowseScope
   /** Told who the list is about, once the hub named them. */
   readonly onPerson?: (person: MediaPerson) => void
 }
@@ -87,6 +90,7 @@ export function MediaBrowseScreen({
   section,
   personId,
   preset,
+  scope,
   onPerson,
 }: MediaBrowseScreenProps): React.JSX.Element {
   const t = useMediaT()
@@ -109,6 +113,7 @@ export function MediaBrowseScreen({
     section,
     choice,
     personId: personId ?? null,
+    ...(scope !== undefined ? { scope } : {}),
     from: from?.cursor ?? null,
     enabled: ready,
   })

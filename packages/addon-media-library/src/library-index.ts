@@ -9,8 +9,8 @@ import { ITEMS, ItemRowSchema } from './rows.js'
  * The library as browse and search read it: one slim entry per item, held in the addon's memory.
  * It is built once from the items collection, by bounded pages, and thrown away the moment the
  * collection is written (`db.versions`): every writer of items goes through the one database door,
- * so none can leave it stale. No overview, no picture, no file: what a list filters, orders and
- * matches on, nothing a row shows beyond its title.
+ * so none can leave it stale. No overview, no picture, and of a file only whether there is one:
+ * what a list filters, orders and matches on, nothing a row shows beyond its title.
  */
 
 const TITLE_COLUMNS = [
@@ -22,6 +22,7 @@ const TITLE_COLUMNS = [
   'details',
   'addedAt',
   'recentAt',
+  'filePath',
 ] as const
 
 const CHILD_COLUMNS = [
@@ -32,6 +33,7 @@ const CHILD_COLUMNS = [
   'seasonNumber',
   'episodeNumber',
   'translations',
+  'filePath',
 ] as const
 
 const TitleRowSchema = ItemRowSchema.pick({
@@ -44,6 +46,7 @@ const TitleRowSchema = ItemRowSchema.pick({
   details: true,
   addedAt: true,
   recentAt: true,
+  filePath: true,
 })
 
 const ChildRowSchema = ItemRowSchema.pick({
@@ -55,6 +58,7 @@ const ChildRowSchema = ItemRowSchema.pick({
   seasonNumber: true,
   episodeNumber: true,
   translations: true,
+  filePath: true,
 })
 
 /** A title in other languages, by language key. */
@@ -76,6 +80,10 @@ export interface IndexedTitle {
   readonly personIds: readonly number[]
   /** What is watched under it: its episodes or videos; empty for a title that is watched itself. */
   readonly childIds: readonly string[]
+  /** Those of `childIds` that have a file. */
+  readonly playableChildIds: readonly string[]
+  /** It has a file, or something under it has: a monitored title with none cannot be played. */
+  readonly playable: boolean
 }
 
 /** An episode of a series or a video of an album. */
@@ -124,6 +132,12 @@ function titlesOf(translations: TranslationMap | null | undefined): TranslatedTi
   return out
 }
 
+function listUnder(lists: Map<string, string[]>, parentId: string, id: string): void {
+  const held = lists.get(parentId)
+  if (held === undefined) lists.set(parentId, [id])
+  else held.push(id)
+}
+
 /** Read the whole items collection, by key pages, into a {@link LibraryIndex}. Throws when a read fails. */
 export async function buildLibraryIndex(
   db: LibraryDb,
@@ -141,6 +155,7 @@ export async function buildLibraryIndex(
     onInvalid,
   )
   const childIds = new Map<string, string[]>()
+  const playableChildIds = new Map<string, string[]>()
   const children: IndexedChild[] = []
   for (const row of childRows) {
     if (row.parentId === null) continue
@@ -154,9 +169,8 @@ export async function buildLibraryIndex(
       seasonNumber: row.seasonNumber,
       episodeNumber: row.episodeNumber,
     })
-    const held = childIds.get(row.parentId)
-    if (held === undefined) childIds.set(row.parentId, [row.id])
-    else held.push(row.id)
+    listUnder(childIds, row.parentId, row.id)
+    if (row.filePath !== null) listUnder(playableChildIds, row.parentId, row.id)
   }
   const drafts = new Map<number, PersonDraft>()
   const titles: IndexedTitle[] = []
@@ -182,6 +196,7 @@ export async function buildLibraryIndex(
       if (person.photo !== null && isPersonPhotoUrl(person.photo)) draft.photoTitleIds.push(row.id)
       drafts.set(person.id, draft)
     }
+    const playableUnder = playableChildIds.get(row.id) ?? []
     titles.push({
       id: row.id,
       kind: row.kind,
@@ -193,10 +208,13 @@ export async function buildLibraryIndex(
       genres: details?.genres ?? {},
       personIds: [...credited.keys()],
       childIds: childIds.get(row.id) ?? [],
+      playableChildIds: playableUnder,
+      playable: row.filePath !== null || playableUnder.length > 0,
     })
   }
   const people = new Map<number, IndexedPerson>()
-  for (const draft of drafts.values()) people.set(draft.id, { ...draft, fold: foldTitle(draft.name) })
+  for (const draft of drafts.values())
+    people.set(draft.id, { ...draft, fold: foldTitle(draft.name) })
   return {
     version,
     titles,
@@ -226,6 +244,11 @@ export class LibraryIndexCache {
     private readonly logger: IScopedLogger,
     private readonly now: () => number = Date.now,
   ) {}
+
+  /** The index if it is in memory and nothing was written since; never builds one. */
+  ready(): LibraryIndex | null {
+    return this.held?.version === this.db.versions.of(ITEMS) ? this.held : null
+  }
 
   async current(): Promise<LibraryIndex> {
     const version = this.db.versions.of(ITEMS)

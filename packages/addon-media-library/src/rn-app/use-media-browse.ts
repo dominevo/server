@@ -28,6 +28,7 @@ import {
   serializeChoice,
   type BrowseChoice,
   type BrowsePage,
+  type BrowseScope,
   type MediaBrowseSection,
   type SearchResults,
 } from './media-browse.js'
@@ -124,6 +125,8 @@ export interface BrowsePagesAsk {
   readonly section: MediaBrowseSection
   readonly choice: BrowseChoice
   readonly personId: number | null
+  /** The shelf whose full list this is; absent for a section. */
+  readonly scope?: BrowseScope
   /** Where the first page starts: a letter's cursor, or `null` for the top. */
   readonly from: string | null
   readonly enabled: boolean
@@ -135,9 +138,9 @@ export type BrowsePagesResult = UseInfiniteQueryResult<InfiniteData<BrowsePage>>
 export function useBrowsePages(request: BrowsePagesAsk): BrowsePagesResult {
   const client = useCapClient()
   const language = useMediaLanguage()
-  const { section, choice, personId, from } = request
+  const { section, choice, personId, from, scope = {} } = request
   return useInfiniteQuery({
-    queryKey: [...BROWSE_KEY, section, personId, language, serializeChoice(choice), from],
+    queryKey: [...BROWSE_KEY, section, personId, language, serializeChoice(choice), from, scope],
     enabled: request.enabled,
     placeholderData: keepPreviousData,
     initialPageParam: from,
@@ -146,7 +149,10 @@ export function useBrowsePages(request: BrowsePagesAsk): BrowsePagesResult {
       const raw = await askLibrary(
         client,
         'browse',
-        withMediaLanguage(browseInput({ section, choice, personId, cursor: pageParam }), language),
+        withMediaLanguage(
+          browseInput({ section, choice, personId, scope, cursor: pageParam }),
+          language,
+        ),
       )
       if (raw !== null) {
         const page = parseBrowsePage(raw)

@@ -221,31 +221,68 @@ describe('what the library lacks, on the page', () => {
     expect(rowTexts(view)).toHaveLength(2)
   })
 
-  it('choosing a season lands on the row of the first unwatched one, absent rows counted', async () => {
-    viewLayout.height = 400
+  it('an absent episode without a name is read by its number alone', async () => {
+    const nameless = { title: null }
     const view = mount({
-      'mediaLibrary.listSeasons': [season(1, 2, 1), season(2, 2, 1)],
-      'mediaLibrary.listEpisodes': (input: Wire) =>
-        input.seasonNumber === 2
-          ? [episode(2, 1, { progress: watched }), episode(2, 4)]
-          : [episode(1, 1)],
-      // it answers after the episodes: the rows it adds are above the one to land on
-      'mediaLibrary.listAbsentEpisodes': async (input: Wire) => {
-        await new Promise((done) => setTimeout(done, 80))
-        const two = { seasonNumber: 2 }
-        return {
-          episodes:
-            input.seasonNumber === 2
-              ? [lacking(2, 'missing', two), lacking(3, 'missing', two)]
-              : [],
-          seasons: [{ seasonNumber: 2, missing: 2, upcoming: 0 }],
-        }
+      'mediaLibrary.listAbsentEpisodes': {
+        episodes: [lacking(2, 'missing', nameless), lacking(5, 'upcoming', nameless)],
+        seasons: [{ seasonNumber: 1, missing: 1, upcoming: 1 }],
       },
     })
-    await view.findByText('S01E01 · Part 1')
-    fireEvent.click(view.getByTestId('media-season-2'))
-    await view.findByText('S02E04 · Part 4')
-    await waitFor(() => expect(listIndexScrolls).toEqual([{ list: 'media-series-list', index: 3 }]))
+    const missing = await view.findByTestId('media-episode-absent-1-2')
+    expect(missing.getAttribute('aria-label')).toBe('S01E02. Missing from the library')
+    expect(view.getByTestId('media-episode-absent-1-5').getAttribute('aria-label')).toBe(
+      'S01E05. Airs on Jan 7, 2099',
+    )
+  })
+
+  describe('choosing a season', () => {
+    const two = { seasonNumber: 2 }
+    const absent = (input: Wire): Wire => ({
+      episodes:
+        input.seasonNumber === 2 ? [lacking(2, 'missing', two), lacking(3, 'missing', two)] : [],
+      seasons: [{ seasonNumber: 2, missing: 2, upcoming: 0 }],
+    })
+    const seasons = {
+      'mediaLibrary.listSeasons': [season(1, 2, 1), season(2, 2, 1)],
+      'mediaLibrary.listEpisodes': async (input: Wire) => {
+        await new Promise((done) => setTimeout(done, 40))
+        return input.seasonNumber === 2
+          ? [episode(2, 1, { progress: watched }), episode(2, 4)]
+          : [episode(1, 1)]
+      },
+    }
+
+    it('lands on the row of the first unwatched one, absent rows counted when they are known', async () => {
+      viewLayout.height = 400
+      const view = mount({ ...seasons, 'mediaLibrary.listAbsentEpisodes': absent })
+      await view.findByText('S01E01 · Part 1')
+      fireEvent.click(view.getByTestId('media-season-2'))
+      await waitFor(() =>
+        expect(listIndexScrolls).toEqual([{ list: 'media-series-list', index: 3 }]),
+      )
+    })
+
+    it('does not wait for the absent ones, and does not scroll again when they arrive', async () => {
+      viewLayout.height = 400
+      let answer: () => void = () => undefined
+      const view = mount({
+        ...seasons,
+        'mediaLibrary.listAbsentEpisodes': (input: Wire) =>
+          input.seasonNumber === 2
+            ? new Promise((done) => {
+                answer = () => done(absent(input))
+              })
+            : absent(input),
+      })
+      await view.findByText('S01E01 · Part 1')
+      fireEvent.click(view.getByTestId('media-season-2'))
+      const landed = [{ list: 'media-series-list', index: 1 }]
+      await waitFor(() => expect(listIndexScrolls).toEqual(landed))
+      answer()
+      await view.findByTestId('media-episode-absent-2-3')
+      expect(listIndexScrolls).toEqual(landed)
+    })
   })
 })
 

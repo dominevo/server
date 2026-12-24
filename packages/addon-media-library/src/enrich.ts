@@ -171,8 +171,12 @@ class Enricher {
     private readonly deps: EnrichDeps,
   ) {}
 
+  /** Too many failures this scan: it is asked nothing more, and what it said before still stands. */
+  private paused(id: string): boolean {
+    return (this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT
+  }
+
   private provider(id: string): MetadataProvider | null {
-    if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
     return this.deps.providers.find((entry) => entry.id === id) ?? null
   }
 
@@ -188,7 +192,6 @@ class Enricher {
   }
 
   private imageProvider(id: string): ImageProvider | null {
-    if ((this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT) return null
     return this.deps.images?.find((entry) => entry.id === id) ?? null
   }
 
@@ -217,6 +220,7 @@ class Enricher {
           }
         : NO_LOCAL
     }
+    if (this.paused(provider.id)) return NO_LOCAL
     try {
       const found = await provider.images(kind, ids)
       this.deps.cache.putMatch(
@@ -290,7 +294,7 @@ class Enricher {
   private failed(id: string, itemId: string, error: unknown): void {
     if (error instanceof ProviderAuthError) {
       // The credential is refused: say so once, and leave the provider alone for the rest of the scan.
-      if ((this.failures.get(id) ?? 0) < PROVIDER_FAILURE_LIMIT) {
+      if (!this.paused(id)) {
         this.failures.set(id, PROVIDER_FAILURE_LIMIT)
         this.deps.logger.warn(error.message, {
           meta: { provider: id, pausedForThisScan: true },
@@ -311,27 +315,57 @@ class Enricher {
   }
 
   /**
-   * The cached answer for `key`, unless it predates translations: a match a translating provider
-   * cached before it carried them is asked again, so a rollout does not wait out the cache lifetime.
+   * Whether a match was cached before this provider's answers carried what they carry today: it is
+   * asked again, so a rollout does not wait out the cache lifetime. Until that ask is answered the
+   * match is still the best answer there is.
    */
-  private cachedMatch(provider: MetadataProvider, key: string): MatchEntry | null {
-    const known = this.deps.cache.getMatch(key)
-    if (known === null) return null
-    if (!known.found) return known
-    const predatesTranslations =
-      provider.translates === true && known.match.translations === undefined
-    const predatesDetails = provider.providesDetails === true && known.match.details === undefined
-    const predatesSeasons =
-      provider.providesSeasonPosters === true &&
-      key.includes(':series:') &&
-      known.match.seasonPosters === undefined
-    const predatesTrailers =
-      provider.providesTrailers === true &&
-      key.includes(':movie:') &&
-      known.match.details?.trailer === undefined
-    return predatesTranslations || predatesDetails || predatesSeasons || predatesTrailers
-      ? null
-      : known
+  private predatesAnswers(provider: MetadataProvider, key: string, known: MatchEntry): boolean {
+    if (!known.found) return false
+    const { match } = known
+    return (
+      (provider.translates === true && match.translations === undefined) ||
+      (provider.providesDetails === true && match.details === undefined) ||
+      (provider.providesSeasonPosters === true &&
+        key.includes(':series:') &&
+        match.seasonPosters === undefined) ||
+      (provider.providesTrailers === true &&
+        key.includes(':movie:') &&
+        match.details?.trailer === undefined)
+    )
+  }
+
+  /**
+   * The match under `key`: the cached one, else what `ask` answers, once per scan. An ask that fails,
+   * or that a paused provider is spared, gives the match already known, and the cache keeps it as it
+   * was: the next scan asks again.
+   */
+  private async matchOf(
+    provider: MetadataProvider,
+    item: NewItem,
+    key: string,
+    mode: 'pinned-id' | 'title',
+    ask: () => Promise<ProviderMatch | null>,
+  ): Promise<ProviderMatch | null> {
+    const entry = this.deps.cache.getMatch(key)
+    const known = entry !== null && entry.found ? entry.match : null
+    if (entry !== null && !this.predatesAnswers(provider, key, entry)) return known
+    const pending = this.matches.get(key)
+    if (pending !== undefined) return pending
+    if (this.paused(provider.id)) return known
+    const run = (async (): Promise<ProviderMatch | null> => {
+      try {
+        const match = await ask()
+        this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
+        this.noteIdentify(item, provider.id, mode, match)
+        return match
+      } catch (error) {
+        this.failed(provider.id, item.id, error)
+        this.noteIdentifyFailed(item, provider.id, mode, error)
+        return known
+      }
+    })()
+    this.matches.set(key, run)
+    return run
   }
 
   /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
@@ -343,24 +377,7 @@ class Enricher {
     pin: LookupIds,
   ): Promise<ProviderMatch | null> {
     const key = `${this.keyOf(provider)}:lookup:${kind}:${pin.tvdbId ?? ''}:${pin.imdbId ?? ''}:${pin.tmdbId ?? ''}`
-    const known = this.cachedMatch(provider, key)
-    if (known !== null) return known.found ? known.match : null
-    const pending = this.matches.get(key)
-    if (pending !== undefined) return pending
-    const run = (async (): Promise<ProviderMatch | null> => {
-      try {
-        const match = await ask(kind, pin)
-        this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
-        this.noteIdentify(item, provider.id, 'pinned-id', match)
-        return match
-      } catch (error) {
-        this.failed(provider.id, item.id, error)
-        this.noteIdentifyFailed(item, provider.id, 'pinned-id', error)
-        return null
-      }
-    })()
-    this.matches.set(key, run)
-    return run
+    return this.matchOf(provider, item, key, 'pinned-id', () => ask(kind, pin))
   }
 
   /**
@@ -408,24 +425,7 @@ class Enricher {
       }
     }
     const key = `${this.keyOf(provider)}:id2:${kind}:${foldTitle(title)}:${year ?? 0}`
-    const known = this.cachedMatch(provider, key)
-    if (known !== null) return known.found ? known.match : null
-    const pending = this.matches.get(key)
-    if (pending !== undefined) return pending
-    const run = (async (): Promise<ProviderMatch | null> => {
-      try {
-        const match = await provider.identify(kind, title, year)
-        this.deps.cache.putMatch(key, match === null ? { found: false } : { found: true, match })
-        this.noteIdentify(item, provider.id, 'title', match)
-        return match
-      } catch (error) {
-        this.failed(provider.id, item.id, error)
-        this.noteIdentifyFailed(item, provider.id, 'title', error)
-        return null
-      }
-    })()
-    this.matches.set(key, run)
-    return run
+    return this.matchOf(provider, item, key, 'title', () => provider.identify(kind, title, year))
   }
 
   private async episodesOf(
@@ -441,6 +441,7 @@ class Enricher {
       known !== null &&
       known.episodes.some((entry) => entry.details === undefined)
     if (known !== null && !predatesDetails) return known.episodes
+    if (this.paused(provider.id)) return known?.episodes ?? []
     try {
       const episodes = await provider.episodes(match)
       this.deps.cache.putEpisodes(key, { episodes: [...episodes] })

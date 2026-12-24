@@ -34,7 +34,7 @@ export function MediaListScreen({ list, genre }: MediaListScreenProps): React.JS
       {preset === null ? (
         <MyList />
       ) : (
-        <MediaBrowseScreen section={preset.section} preset={preset.choice} />
+        <MediaBrowseScreen section={preset.section} preset={preset.choice} scope={preset.scope} />
       )}
     </View>
   )

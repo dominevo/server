@@ -18,6 +18,8 @@ interface MediaFrame {
   readonly section: MediaSection
   /** The kit's section bar moved to this one: the column opens on it when the window widens. */
   readonly noteSection: (section: MediaSection) => void
+  /** The sections are on top: whatever title a link opened over them was left. */
+  readonly noteRoot: () => void
   readonly setImmersive: (on: boolean) => void
   /** How wide a page is; `null` outside a frame, where a page has the window. */
   readonly width: number | null
@@ -27,6 +29,7 @@ const NO_FRAME: MediaFrame = {
   framed: false,
   section: 'home',
   noteSection: () => undefined,
+  noteRoot: () => undefined,
   setImmersive: () => undefined,
   width: null,
 }
@@ -43,6 +46,8 @@ export function forgetSection(): void {
 export interface MediaFrameProviderProps {
   /** The section a link asked for; Home is "none", and resumes the last one. */
   readonly initial: MediaSection
+  /** The section of the title a link opened: marked until that title is left, never opened itself. */
+  readonly linked?: MediaSection | null
   /** Leave whatever page is above the sections. */
   readonly onRoot: () => void
   readonly onSettings: () => void
@@ -51,6 +56,7 @@ export interface MediaFrameProviderProps {
 
 export function MediaFrameProvider({
   initial,
+  linked = null,
   onRoot,
   onSettings,
   children,
@@ -60,6 +66,7 @@ export function MediaFrameProvider({
   const [section, setSection] = useState<MediaSection>(
     initial === 'home' ? memory.section : initial,
   )
+  const [marked, setMarked] = useState<MediaSection | null>(linked)
   const [immersive, setImmersive] = useState(false)
   const [measured, setMeasured] = useState<number | null>(null)
   const framed = computer && window.width >= KIT_WIDE_BREAKPOINT
@@ -72,6 +79,7 @@ export function MediaFrameProvider({
         memory.section = next
         setSection(next)
       },
+      noteRoot: () => setMarked(null),
       setImmersive,
       width,
     }),
@@ -82,8 +90,9 @@ export function MediaFrameProvider({
       <View style={styles.row}>
         {framed && !immersive ? (
           <MediaSideColumn
-            active={section}
+            active={marked ?? section}
             onPick={(next) => {
+              setMarked(null)
               onRoot()
               value.noteSection(next)
             }}

@@ -139,14 +139,16 @@ export const AbsentEpisodeRow = React.memo(function AbsentEpisodeRow({
     ? t('media.series.airsToday')
     : t('media.series.airs', { date: airs.date })
   const title = absent.title ?? ''
+  // read aloud: an episode nobody named yet is its number alone
+  const episode = title === '' ? code : `${code}, ${title}`
   return (
     <View
       style={{ height: size.height, paddingLeft: size.left, paddingRight: size.right }}
       accessible
       accessibilityLabel={
         missing
-          ? t('media.series.missingLabel', { code, title })
-          : t('media.series.upcomingLabel', { code, title, when })
+          ? t('media.series.missingLabel', { episode })
+          : t('media.series.upcomingLabel', { episode, when })
       }
       testID={`media-episode-absent-${absent.seasonNumber}-${absent.episodeNumber}`}
     >

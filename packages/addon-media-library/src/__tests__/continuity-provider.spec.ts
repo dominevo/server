@@ -152,5 +152,7 @@ describe('mediaLibrary continuity through the provider: a person, admins include
     await store.setItemBlocks(SERIES, [VIEWER.userId])
     expect(await ask(VIEWER)).toBeNull()
     expect(await ask(ADMIN)).not.toBeNull()
+    const unknown = { seriesId: 'no-such-series', seasonNumber: 1, caller: ADMIN }
+    expect(await provider.listAbsentEpisodes(unknown)).toBeNull()
   })
 })

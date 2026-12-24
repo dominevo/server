@@ -7,6 +7,7 @@
 import { MediaCastBar } from './MediaCastBar.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useIsFocused } from '@react-navigation/native'
 import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
 import { MediaHomeScreen } from './MediaHomeScreen.js'
@@ -145,7 +146,12 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
 
 export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {
   const { colors } = useKitTheme()
-  const { framed, section } = useMediaFrame()
+  const { framed, section, noteRoot } = useMediaFrame()
+  const onTop = useIsFocused()
+  useEffect(() => {
+    if (onTop) noteRoot()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onTop])
   // A window made narrow keeps the section the column was on.
   const [wasFramed, setWasFramed] = useState(framed)
   useEffect(() => {

@@ -31,6 +31,7 @@ export function MediaSameGenre({ itemId, genre }: MediaSameGenreProps): React.JS
             sort: { by: 'added', direction: 'desc' },
             genres: [genre],
           },
+          scope: { playable: true },
         },
     // one more than shown: the film itself may be among them
     SHOWN + 1,

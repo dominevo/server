@@ -604,7 +604,10 @@ export class FollowService {
     }
     for (const follow of await this.seriesRows()) {
       const catalog = await this.catalogRows(follow.id)
-      const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
+      const onDisk = this.filedEpisodes(
+        await this.libraryEpisodes(await this.libraryOf(follow)),
+        catalog,
+      )
       const absolutes = absoluteNumbers(catalog)
       for (const row of catalog) {
         if (!isWantedSeason(row, follow) || row.airDate === null || row.airDate > today) continue
@@ -630,7 +633,10 @@ export class FollowService {
   async followEpisodes(followId: string): Promise<FollowEpisode[]> {
     const follow = await this.seriesFollow(followId)
     const catalog = await this.catalogRows(follow.id)
-    const onDisk = await this.filedEpisodes(await this.libraryOf(follow), catalog)
+    const onDisk = this.filedEpisodes(
+      await this.libraryEpisodes(await this.libraryOf(follow)),
+      catalog,
+    )
     const absolutes = absoluteNumbers(catalog)
     return catalog
       .filter((row) => row.season >= 1)
@@ -667,7 +673,8 @@ export class FollowService {
     )
     const onDisk = new Set<string>()
     for (const copy of [series, ...twins]) {
-      const stray = (await this.libraryEpisodes(copy)).find(
+      const held = await this.libraryEpisodes(copy)
+      const stray = held.find(
         (entry) =>
           entry.filePath !== null &&
           entry.season >= 1 &&
@@ -680,7 +687,7 @@ export class FollowService {
         )
         return null
       }
-      for (const key of await this.filedEpisodes(copy, catalog)) onDisk.add(key)
+      for (const key of this.filedEpisodes(held, catalog)) onDisk.add(key)
     }
     const today = dayOf(this.deps.now())
     const absent = catalog
@@ -899,7 +906,7 @@ export class FollowService {
     for (const follow of rows) {
       const library = await this.libraryOf(follow)
       const catalog = await this.catalogRows(follow.id)
-      const onDisk = await this.filedEpisodes(library, catalog)
+      const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
       const wanted = catalog.filter((row) => isWantedSeason(row, follow))
       const next = wanted
         .flatMap((row) => (row.airDate !== null && row.airDate > today ? [row.airDate] : []))
@@ -1036,12 +1043,12 @@ export class FollowService {
    * multi-episode file (`S01E01E02`, `S01E01-E02`, `S01E01-02`) is stored once, under its first episode,
    * and covers its whole range here.
    */
-  private async filedEpisodes(
-    series: ItemRow | undefined,
+  private filedEpisodes(
+    held: readonly LibraryEpisode[],
     catalog: readonly FollowedEpisodeRow[],
-  ): Promise<ReadonlySet<string>> {
+  ): ReadonlySet<string> {
     const out = new Set<string>()
-    const filed = (await this.libraryEpisodes(series)).filter((entry) => entry.filePath !== null)
+    const filed = held.filter((entry) => entry.filePath !== null)
     const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
     const longest = new Map<number, number>()
     for (const entry of filed) {

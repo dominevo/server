@@ -1,11 +1,12 @@
 import type {
   MediaBrowsePage,
+  MediaBrowseShelf,
   MediaItemPage,
   MediaItemSummary,
   MediaPerson,
   MediaSearchResults,
 } from '@dominevo/types'
-import { type BrowseRequest, browseTitles } from './browse.js'
+import { type BrowseRequest, type BrowseShelf, browseTitles } from './browse.js'
 import { personImageKey } from './item-details.js'
 import { type LanguageText, LanguageTexts } from './language-text.js'
 import {
@@ -30,7 +31,8 @@ export interface PersonView {
   readonly text: LanguageText
 }
 
-export interface BrowseInput extends BrowseRequest {
+export interface BrowseInput extends Omit<BrowseRequest, 'shelf'> {
+  readonly shelf?: MediaBrowseShelf
   readonly language?: string
 }
 
@@ -59,19 +61,30 @@ export class LibraryBrowser {
   }
 
   /**
-   * THE place that decides what `userId` may see: every list, count and search result is cut from
-   * its answer. A rule about who sees what (an item hidden from a person today) belongs here and
-   * nowhere after it.
+   * THE rule of what `userId` may see, of the titles the library holds: every list, count and search
+   * result is cut by it, with the index ({@link viewFor}) or without ({@link seenAmong}). A rule
+   * about who sees what (an item hidden from a person today) belongs here and nowhere after it.
    */
+  private async mayShow(userId: string): Promise<(titleId: string) => boolean> {
+    const blocked = await this.store.blockedItemIds(userId)
+    return (titleId) => !blocked.has(titleId)
+  }
+
+  /** Those of `ids` that `userId` may see, in that order, from the rows of those ids alone. */
+  private async seenAmong(userId: string, ids: readonly string[]): Promise<readonly string[]> {
+    const held = await this.store.titleIdsAmong(ids)
+    const mayShow = await this.mayShow(userId)
+    return ids.filter((id) => held.has(id) && mayShow(id))
+  }
+
+  /** The whole library as `userId` may see it: the index, cut by the rule. */
   async viewFor(userId: string, language: string | undefined): Promise<PersonView> {
     const index = await this.indexes.current()
-    const blocked = await this.store.blockedItemIds(userId)
-    const titles =
-      blocked.size === 0 ? index.titles : index.titles.filter((title) => !blocked.has(title.id))
+    const mayShow = await this.mayShow(userId)
     return {
       index,
-      titles,
-      sees: (titleId) => index.titleById.has(titleId) && !blocked.has(titleId),
+      titles: index.titles.filter((title) => mayShow(title.id)),
+      sees: (titleId) => index.titleById.has(titleId) && mayShow(titleId),
       watch: await this.watch.of(userId, index),
       text: this.texts.of(index, language),
     }
@@ -87,18 +100,46 @@ export class LibraryBrowser {
     }
   }
 
-  /** The rows of these titles, each with the state the same view holds for the caller. */
+  /**
+   * Where the caller stands with every title, when the index is already in memory; `null` when it is
+   * not, or their marks cannot be read. A list that only decorates its rows with it does without.
+   */
+  private async watchIfReady(userId: string): Promise<TitleWatchMap | null> {
+    const index = this.indexes.ready()
+    if (index === null) return null
+    try {
+      return await this.watch.of(userId, index)
+    } catch (error) {
+      this.store.logger.warn('a list is answered without its watched state', {
+        tags: { reason: error instanceof Error ? error.message : String(error) },
+      })
+      return null
+    }
+  }
+
+  /** The rows of these titles, each with where the caller stands with it, unless that is not known. */
   private async titleRows(
-    view: PersonView,
+    watch: TitleWatchMap | null,
     ids: readonly string[],
     userId: string,
     language: string | undefined,
   ): Promise<readonly MediaItemSummary[]> {
     const rows = await this.store.summariesOf(ids, userId, language)
+    if (watch === null) return rows
     return rows.map((row) => ({
       ...row,
-      watchState: (view.watch.get(row.id) ?? UNWATCHED).state,
+      watchState: (watch.get(row.id) ?? UNWATCHED).state,
     }))
+  }
+
+  private async shelfOf(
+    userId: string,
+    shelf: MediaBrowseShelf | undefined,
+  ): Promise<BrowseShelf | undefined> {
+    if (shelf === undefined) return undefined
+    return shelf === 'recent'
+      ? { id: 'recent' }
+      : { id: 'continue', watchedAt: await this.store.continueTitles(userId) }
   }
 
   async browse(userId: string, input: BrowseInput): Promise<MediaBrowsePage> {
@@ -109,11 +150,13 @@ export class LibraryBrowser {
       filters: input.filters,
       limit: input.limit,
       cursor: input.cursor,
+      playable: input.playable,
+      shelf: await this.shelfOf(userId, input.shelf),
     })
     const personId = input.filters?.personId
     const person = personId === undefined ? undefined : view.index.people.get(personId)
     return {
-      items: await this.titleRows(view, outcome.ids, userId, input.language),
+      items: await this.titleRows(view.watch, outcome.ids, userId, input.language),
       nextCursor: outcome.nextCursor,
       total: outcome.total,
       sectionTotal: outcome.sectionTotal,
@@ -126,14 +169,16 @@ export class LibraryBrowser {
     }
   }
 
-  /** What the caller put on their list and may still see, the latest added first. */
+  /**
+   * What the caller put on their list and may still see, the latest added first. Read from the
+   * list's own rows: it neither builds the index of the library nor fails with it.
+   */
   async listWatchlist(userId: string, input: WatchlistInput): Promise<MediaItemPage> {
-    const view = await this.viewFor(userId, input.language)
-    const seen = (await this.store.watchlistIds(userId)).filter((id) => view.sees(id))
+    const seen = await this.seenAmong(userId, await this.store.watchlistIds(userId))
     const start = input.offset ?? 0
     return {
       items: await this.titleRows(
-        view,
+        await this.watchIfReady(userId),
         seen.slice(start, start + (input.limit ?? DEFAULT_PAGE_SIZE)),
         userId,
         input.language,
@@ -144,7 +189,7 @@ export class LibraryBrowser {
 
   /** Whether the caller may see this title: the same answer every list is cut from. */
   async sees(userId: string, titleId: string): Promise<boolean> {
-    return (await this.viewFor(userId, undefined)).sees(titleId)
+    return (await this.seenAmong(userId, [titleId])).length > 0
   }
 
   async search(

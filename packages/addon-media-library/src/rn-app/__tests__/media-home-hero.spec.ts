@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The title at the top of a computer's home: which one it is, and what its buttons do. */
 import { createElement } from 'react'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
 import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
@@ -146,5 +146,81 @@ describe('the title at the top of the home', () => {
     })
     await view.findByTestId('media-rail-continue')
     expect(view.queryByTestId('media-home-hero')).toBeNull()
+  })
+
+  const casting = {
+    'auth.me': { id: 'u1' },
+    'mediaCast.listTargets': [
+      { deviceId: 1, name: 'Living room TV', state: 'idle', busy: false, sessionId: null },
+    ],
+    'mediaCast.start': { ok: false, reason: 'receiver-unavailable' },
+  }
+  const sent = async (hub: Record<string, HubAnswer>, settled: boolean): Promise<unknown> => {
+    const view = mount({ ...casting, ...hub })
+    await view.findByTestId('media-hero-cast')
+    // nothing on the page says the position answered: give the fake hub the time to
+    if (settled) await act(() => new Promise((done) => setTimeout(done, 50)))
+    fireEvent.click(view.getByTestId('media-hero-cast'))
+    fireEvent.click(await view.findByText('Play on Living room TV'))
+    const start = () => fakeHost.mutations.find((m) => m.method === 'start')
+    await waitFor(() => expect(start()).toBeDefined())
+    return start()?.input
+  }
+  const latest = { 'mediaLibrary.listRecentlyAdded': [{ ...row('r1'), reason: 'new' }] }
+  const next = {
+    'mediaLibrary.listContinue': [
+      { item: part(), progress: left('e4', { positionMs: 0 }), upNext: true },
+    ],
+  }
+
+  it.each([
+    ['the last added', latest, 'r1'],
+    ['the next episode', next, 'e4'],
+  ])('%s, begun elsewhere, is cast from its saved position', async (_name, hub, itemId) => {
+    expect(await sent(hub, true)).toMatchObject({ itemId, positionMs: 2_467_000 })
+  })
+
+  it.each([
+    ['has not answered', () => new Promise(() => undefined)],
+    ['failed', () => Promise.reject(new Error('down'))],
+  ])('a position that %s is said to be not known, never sent as the start', async (_name, answer) => {
+    const watching = {
+      'mediaLibrary.listContinue': [{ item: row('m1'), progress: left('m1'), upNext: false }],
+    }
+    for (const hub of [latest, watching]) {
+      const view = mount({ ...casting, ...hub, 'mediaLibrary.getProgress': answer })
+      fireEvent.click(await view.findByTestId('media-hero-cast'))
+      expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+      fireEvent.click(view.getByTestId('media-cast-start'))
+      await act(() => new Promise((done) => setTimeout(done, 20)))
+      expect(fakeHost.mutations).toEqual([])
+      cleanup()
+    }
+  })
+
+  it('a sheet opened before the position answered starts from it once it does', async () => {
+    let answer: () => void = () => undefined
+    const view = mount({
+      ...casting,
+      ...latest,
+      'mediaLibrary.getProgress': () =>
+        new Promise((done) => {
+          answer = () => done(left('r1'))
+        }),
+    })
+    fireEvent.click(await view.findByTestId('media-hero-cast'))
+    await view.findByTestId('media-cast-position-unknown')
+    answer()
+    await waitFor(() => expect(view.queryByTestId('media-cast-position-unknown')).toBeNull())
+    fireEvent.click(view.getByTestId('media-cast-start'))
+    await waitFor(() =>
+      expect(fakeHost.mutations[0]?.input).toMatchObject({ positionMs: 2_467_000 }),
+    )
+  })
+
+  it('a title nobody began is cast from the start once the hub said so', async () => {
+    expect(await sent({ ...latest, 'mediaLibrary.getProgress': null }, true)).toMatchObject({
+      positionMs: 0,
+    })
   })
 })

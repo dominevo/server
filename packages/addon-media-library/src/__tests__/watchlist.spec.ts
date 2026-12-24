@@ -147,6 +147,8 @@ describe('the watchlist over the real SQLite store', () => {
     await store.setWatchlisted('ann', SERIES, true)
     await store.setWatchlisted('ann', MOVIE, true)
     await store.setWatchlisted('bob', SERIES, true)
+    // The state comes with the index of the library, which any browsed list builds.
+    await browser.browse('ann', { section: 'series' })
     const states = async (userId: string): Promise<Record<string, string | undefined>> =>
       Object.fromEntries(
         (await browser.listWatchlist(userId, {})).items.map((item) => [item.id, item.watchState]),

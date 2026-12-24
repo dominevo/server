@@ -40,6 +40,7 @@ export function useShelf(
       'shelf',
       preset?.section ?? null,
       preset === null ? null : serializeChoice(preset.choice),
+      preset?.scope ?? null,
       limit,
       language,
     ],

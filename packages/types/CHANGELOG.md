@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A thermostat or air conditioner in auto or heat/cool mode is shown in amber, as a device that is on, even while it rests
 - A media player in a small widget, on the Watch and in a device row keeps its volume and mute the longest, then play and pause, then previous and next
 - A jammed lock in a device row offers Lock and Unlock side by side instead of only Retry; Unlock still asks for a confirmation
+- mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
 
 ## [0.1.138] - 2026-12-24
 

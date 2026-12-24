@@ -47,9 +47,9 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
   const { play, item } = hero
   const detail = useItem(hero.titleId).data ?? null
   const details = useItemDetails(hero.titleId).data
-  const live = useTitleProgress(hero.begun && play !== null ? play.id : null)
+  // Asked for every title the hero can play: one that was not begun here may have been elsewhere.
+  const live = useTitleProgress(play?.id ?? null)
   const thisDeviceId = usePlaybackDeviceId()
-  const cast = useCastSheet()
   const picture = useAuthedSource(
     urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? item.posterPath ?? null),
     urls.headersFor,
@@ -58,8 +58,12 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
   const episode = play?.kind === 'episode' ? play : null
   const durationMs = play?.durationMs ?? null
   // The row's own copy until the title's position answers.
-  const progress = live.data ?? play?.progress ?? null
+  const progress = (hero.begun ? live.data : null) ?? play?.progress ?? null
   const entry = movieEntry(hero.begun ? progress : null, durationMs)
+  // Where the TV starts: the saved position once it answered - not zero while it has not.
+  const cast = useCastSheet({
+    positionMs: live.isSuccess ? movieEntry(live.data ?? null, durationMs).positionMs : null,
+  })
   const elsewhere = pausedElsewhere({
     progress,
     resumeMs: entry.resume ? entry.positionMs : 0,
@@ -169,7 +173,6 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
                 cast.open({
                   itemId: play.id,
                   title: code === null ? title : `${title} · ${code}`,
-                  positionMs: entry.resume ? entry.positionMs : 0,
                 })
               }
             />

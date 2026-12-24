@@ -167,8 +167,9 @@ export function MediaSeriesScreen({
     () => (episodes.data === undefined ? [] : seriesRows(episodes.data, lacking.absent, season)),
     [episodes.data, lacking.absent, season],
   )
-  // The rows move when the absent ones arrive: nothing is scrolled to before that is settled.
-  const landable = episodes.data !== undefined && lacking.settled ? rows : undefined
+  // The library's own episodes are enough to land on: what is absent may take long to be known, and
+  // the list is not scrolled again when it is.
+  const landable = episodes.data !== undefined ? rows : undefined
   const choices = useMemo(
     () => seasonChoices(seasons.data ?? [], lackingSeasons),
     [seasons.data, lackingSeasons],

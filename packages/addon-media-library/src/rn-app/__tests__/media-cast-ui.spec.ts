@@ -408,6 +408,20 @@ describe('the movie page', () => {
     expect(starts()[0]?.input).toEqual({ itemId: 'm1', deviceId: 1, positionMs: 600_000 })
   })
 
+  it('a film nobody began is started from the top: "no position" is an answer', async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV')],
+      'mediaCast.start': { ok: true, session: session() },
+      'mediaLibrary.getProgress': null,
+    })
+    await waitFor(() => expect(castAction()).toBeDefined())
+    await view.findByText('Play')
+    act(() => castAction()?.onPress())
+    fireEvent.click(await view.findByText('Play on Living room TV'))
+    await waitFor(() => expect(starts().length).toBe(1))
+    expect(starts()[0]?.input).toEqual({ itemId: 'm1', deviceId: 1, positionMs: 0 })
+  })
+
   it('while the saved position has not answered, the sheet does not start at zero', async () => {
     const view = mount({
       'mediaCast.listTargets': [tv(1, 'Living room TV')],

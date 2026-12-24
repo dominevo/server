@@ -129,8 +129,8 @@ export const IT: MediaCatalog = {
     'media.series.missing': 'Mancante',
     'media.series.airs': 'Esce il {{date}}',
     'media.series.airsToday': 'Esce oggi',
-    'media.series.missingLabel': '{{code}}, {{title}}. Manca dalla libreria',
-    'media.series.upcomingLabel': '{{code}}, {{title}}. {{when}}',
+    'media.series.missingLabel': '{{episode}}. Manca dalla libreria',
+    'media.series.upcomingLabel': '{{episode}}. {{when}}',
     'media.player.unsupported':
       "Questo player non può aprire la libreria da questo indirizzo web. Usa l'app o la pagina web dell'hub.",
     'media.player.failed': 'Impossibile riprodurre',

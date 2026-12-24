@@ -5,6 +5,7 @@
 import {
   DEFAULT_CHOICE,
   type BrowseChoice,
+  type BrowseScope,
   type MediaBrowseFacets,
   type MediaBrowseSection,
 } from './media-browse.js'
@@ -39,14 +40,17 @@ export const LIST_TITLE_KEY: Readonly<Record<MediaListId, string>> = {
   'series-to-finish': 'media.home.seriesToFinish',
 }
 
-/** What the browse list is asked for: the section, and the order and filters it opens with. */
+/** What the browse list is asked for: the section, the order and filters it opens with, and its shelf. */
 export interface ListPreset {
   readonly section: MediaBrowseSection
   readonly choice: BrowseChoice
+  readonly scope: BrowseScope
 }
 
 const ADDED: BrowseChoice['sort'] = { by: 'added', direction: 'desc' }
 const WATCHED: BrowseChoice['sort'] = { by: 'watched', direction: 'desc' }
+/** A shelf offers what can be played now: a film that is only wanted has no file yet. */
+const PLAYABLE: BrowseScope = { playable: true }
 
 /** The browse behind a list; `null` for My list, which is the person's own order and not a filter. */
 export function listPreset({ id, genre }: MediaListParams): ListPreset | null {
@@ -57,13 +61,19 @@ export function listPreset({ id, genre }: MediaListParams): ListPreset | null {
       return {
         section: 'titles',
         choice: { ...DEFAULT_CHOICE, sort: WATCHED, states: ['inProgress'] },
+        scope: { shelf: 'continue' },
       }
     case 'recent':
-      return { section: 'titles', choice: { ...DEFAULT_CHOICE, sort: ADDED } }
+      return {
+        section: 'titles',
+        choice: { ...DEFAULT_CHOICE, sort: ADDED },
+        scope: { shelf: 'recent' },
+      }
     case 'unwatched-movies':
       return {
         section: 'movies',
         choice: { ...DEFAULT_CHOICE, sort: ADDED, states: ['unwatched'] },
+        scope: PLAYABLE,
       }
     case 'comedies':
       return {
@@ -74,11 +84,13 @@ export function listPreset({ id, genre }: MediaListParams): ListPreset | null {
           states: ['unwatched'],
           genres: genre === undefined ? [] : [genre],
         },
+        scope: PLAYABLE,
       }
     case 'series-to-finish':
       return {
         section: 'series',
         choice: { ...DEFAULT_CHOICE, sort: WATCHED, states: ['inProgress'] },
+        scope: PLAYABLE,
       }
   }
 }

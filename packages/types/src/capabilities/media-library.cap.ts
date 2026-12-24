@@ -663,6 +663,15 @@ export const MEDIA_BROWSE_SECTIONS = ['series', 'movies', 'videos', 'titles'] as
 export const MediaBrowseSectionSchema = z.enum(MEDIA_BROWSE_SECTIONS)
 export type MediaBrowseSection = z.infer<typeof MediaBrowseSectionSchema>
 
+/**
+ * The whole of a shelf of the home, whatever its kinds: `continue` is everything `listContinue`
+ * draws from (a series by its title, a title the caller removed left out), `recent` everything
+ * `listRecentlyAdded` does. The section is not applied.
+ */
+export const MEDIA_BROWSE_SHELVES = ['continue', 'recent'] as const
+export const MediaBrowseShelfSchema = z.enum(MEDIA_BROWSE_SHELVES)
+export type MediaBrowseShelf = z.infer<typeof MediaBrowseShelfSchema>
+
 /** How a browsed list is ordered. `watched` is the caller's own: what they watched last comes first. */
 export const MEDIA_BROWSE_SORTS = ['title', 'added', 'year', 'watched'] as const
 export const MediaBrowseSortBySchema = z.enum(MEDIA_BROWSE_SORTS)
@@ -881,6 +890,13 @@ export const mediaLibraryCapability = {
         /** Absent: by title, A first. */
         sort: MediaBrowseSortSchema.optional(),
         filters: MediaBrowseFiltersSchema.optional(),
+        /**
+         * The list behind a shelf instead of a section. An older hub ignores it and lists the
+         * section, so a caller sends the section and filters that come closest.
+         */
+        shelf: MediaBrowseShelfSchema.optional(),
+        /** Only titles with something to play: a file of their own, or an episode or video with one. */
+        playable: z.boolean().optional(),
       }),
       MediaBrowsePageSchema,
       { caller: 'required' },

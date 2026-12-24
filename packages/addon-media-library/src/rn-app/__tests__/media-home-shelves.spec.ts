@@ -4,12 +4,16 @@
  * drawn, what "See all" opens, and the whole of My list.
  */
 import { createElement } from 'react'
-import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { MediaSameGenre } from '../components/MediaSameGenre.js'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
 import { MediaListScreen } from '../MediaListScreen.js'
+import type { ContinueRef } from '../media-continuity.js'
 import { comedyGenre } from '../media-home.js'
-import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
+import { useDismissContinue } from '../use-continue-dismiss.js'
+import { fakeHost, resetFakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { longPress } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
@@ -102,6 +106,15 @@ describe('the shelves of the home', () => {
     expect(asked.find((input) => input.section === 'series')).toMatchObject({
       filters: { states: ['inProgress'] },
     })
+    // a title without a file cannot be played: no shelf offers one
+    expect(asked.map((input) => input.playable)).toEqual([true, true, true])
+  })
+
+  it('"same genre" under a film offers only what can be played', async () => {
+    const { asked, answers } = hub()
+    mountScreen(createElement(MediaSameGenre, { itemId: 'm9', genre: 'Dramma' }), answers)
+    await waitFor(() => expect(asked).toHaveLength(1))
+    expect(asked[0]).toMatchObject({ section: 'movies', playable: true })
   })
 
   it('does not draw an empty shelf, nor comedies of a library that has none', async () => {
@@ -259,5 +272,60 @@ describe('the list behind the other shelves', () => {
     expect([...fakeHost.kitStorage.keys()].filter((key) => key.startsWith('media-browse'))).toEqual(
       [],
     )
+  })
+
+  it.each([
+    ['continue', { section: 'titles', shelf: 'continue' }],
+    ['recent', { section: 'titles', shelf: 'recent' }],
+    ['unwatched-movies', { section: 'movies', playable: true }],
+    ['comedies', { section: 'movies', playable: true }],
+    ['series-to-finish', { section: 'series', playable: true }],
+  ] as const)('%s asks the hub for the list of its own shelf, page after page', async (id, ask) => {
+    const asked: Input[] = []
+    const view = mountScreen(createElement(MediaListScreen, { list: id }), {
+      'mediaLibrary.browse': (input: Input) => {
+        asked.push(input)
+        return input.cursor === undefined
+          ? page([row('p1')], { nextCursor: 'next', total: 2 })
+          : page([row('p2')], { total: 2 })
+      },
+    })
+    await view.findByText('Title p1')
+    fireEvent.click(view.getByTestId('media-browse-list-end'))
+    await view.findByText('Title p2')
+    expect(asked).toHaveLength(2)
+    for (const input of asked) expect(input).toMatchObject(ask)
+  })
+
+  it('a title taken off Continue watching is gone from its full list when that is opened again', async () => {
+    let dismiss: (removed: ContinueRef) => void = () => undefined
+    let gone = false
+    const Opened = ({ open }: { readonly open: boolean }) => {
+      dismiss = useDismissContinue()
+      return open ? createElement(MediaListScreen, { list: 'continue' }) : null
+    }
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
+    })
+    resetFakeHost()
+    Object.assign(fakeHost.hub, {
+      'mediaLibrary.browse': () => page(gone ? [row('b')] : [row('a'), row('b')]),
+      'mediaLibrary.dismissContinue': () => {
+        gone = true
+        return { ok: true }
+      },
+    })
+    const tree = (open: boolean) =>
+      createElement(QueryClientProvider, { client }, createElement(Opened, { open }))
+    const view = render(tree(true))
+    await view.findByText('Title a')
+    view.rerender(tree(false))
+    await act(async () => {
+      dismiss({ id: 'a', seriesId: null })
+      await Promise.resolve()
+    })
+    view.rerender(tree(true))
+    await waitFor(() => expect(view.queryByText('Title a')).toBeNull())
+    expect(view.getByText('Title b')).toBeTruthy()
   })
 })

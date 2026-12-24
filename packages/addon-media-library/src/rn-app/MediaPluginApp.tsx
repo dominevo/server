@@ -25,6 +25,7 @@ import { MediaFrameProvider } from './media-frame.js'
 import {
   MEDIA_SETTINGS,
   initialStateFor,
+  linkedSection,
   openingSection,
   parseMediaPath,
   type BrowseParams,
@@ -119,6 +120,7 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
   return (
     <MediaFrameProvider
       initial={openingSection(initialPath)}
+      linked={linkedSection(initialPath)}
       onRoot={() => popToRoot(navRef.current)}
       onSettings={openSettings}
     >

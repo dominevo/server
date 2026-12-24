@@ -319,7 +319,16 @@ export function useProgress(
     refetchInterval: progressRereadMs(watching),
     // whether anybody is looking is `watching`, decided by the page
     refetchIntervalInBackground: true,
-    queryFn: async () => parseProgress(await read(client(), 'getProgress', { itemId })),
+    // `null` is an answer here: nobody began this title. Only a call that throws is a failure.
+    queryFn: async () =>
+      parseProgress(
+        await client().query(
+          MEDIA_CAP,
+          'getProgress',
+          { itemId },
+          { deadlineMs: BULK_QUERY_DEADLINE_MS },
+        ),
+      ),
   })
   const answeredAt = query.dataUpdatedAt
   const refetch = query.refetch

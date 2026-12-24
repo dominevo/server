@@ -129,8 +129,8 @@ export const EN: MediaCatalog = {
     'media.series.missing': 'Missing',
     'media.series.airs': 'Airs on {{date}}',
     'media.series.airsToday': 'Airs today',
-    'media.series.missingLabel': '{{code}}, {{title}}. Missing from the library',
-    'media.series.upcomingLabel': '{{code}}, {{title}}. {{when}}',
+    'media.series.missingLabel': '{{episode}}. Missing from the library',
+    'media.series.upcomingLabel': '{{episode}}. {{when}}',
     'media.player.unsupported':
       "This player cannot open the library from this web address. Use the app or the hub's own web page.",
     'media.player.failed': 'Could not play this',

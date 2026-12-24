@@ -4,6 +4,7 @@ import {
   activeMediaSection,
   initialStateFor,
   itemPath,
+  linkedSection,
   openPath,
   albumPath,
   parseMediaPath,
@@ -61,6 +62,20 @@ describe('initialStateFor — every path of the host contract', () => {
   it('opens Home for a list it does not know, and for comedies without their genre', () => {
     expect(parseMediaPath('/list/anything')).toBeNull()
     expect(parseMediaPath('/list/comedies')).toBeNull()
+  })
+
+  it('a title opened by a link belongs to a section, and still has Home underneath', () => {
+    const cases = [
+      ['/series/s1?season=2', 'series'],
+      ['/movie/m1', 'movies'],
+      ['/album/a1', 'videos'],
+    ] as const
+    for (const [path, section] of cases) {
+      expect(linkedSection(path)).toBe(section)
+      expect(initialStateFor(path).routes[0]).toEqual(HOME)
+    }
+    for (const path of ['/', '/movies', '/search', '/play/m1', '/nope'])
+      expect(linkedSection(path)).toBeNull()
   })
 
   it('opens Home for an unknown path', () => {

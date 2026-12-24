@@ -242,6 +242,12 @@ export function openingSection(path: string): MediaSection {
   return target?.name === 'Browse' ? target.params.section : 'home'
 }
 
+/** The section a title opened by a link belongs to; `null` for a link to anything else. */
+export function linkedSection(path: string): MediaSection | null {
+  const name = parseMediaPath(path)?.name
+  return name === 'Series' || name === 'Movie' || name === 'Album' ? activeMediaSection(path) : null
+}
+
 /** The stack a deep link opens on: Home underneath a screen, so Back from a deep link lands on Home. */
 export function initialStateFor(path: string): MediaStackState {
   const target = parseMediaPath(path)

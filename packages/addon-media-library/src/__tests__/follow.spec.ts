@@ -364,6 +364,25 @@ describe('followed series', () => {
       })
     })
 
+    it('reads the episodes of each copy of the series once', async () => {
+      const twin = '00000000-0000-4000-8000-0000000000aa'
+      await library([
+        seriesRow(SERIES, 'Alpha', 1399, 2011),
+        seriesRow(twin, 'Alpha again', 1399, 2011),
+        episodeRow(SERIES, 1, 1, `${TV_ROOT}/Alpha/Season 01/e1.mkv`),
+        episodeRow(twin, 1, 2, `${TV_ROOT}/Alpha again/Season 01/e2.mkv`),
+      ])
+      world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(1, 2, day(-40)), ep(1, 3, day(-30))])
+      await service.follow({ seriesId: SERIES })
+      const read = vi.spyOn(real.db, 'query')
+      expect((await absent(1))?.episodes).toEqual(['1x3:missing'])
+      const parents = read.mock.calls.flatMap(([, options]) => {
+        const parent = options?.where?.['parentId']
+        return parent === undefined ? [] : [parent]
+      })
+      expect(parents.toSorted()).toEqual([SERIES, twin].toSorted())
+    })
+
     it('a season the household does not follow is not listed as missing', async () => {
       await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
       world.tmdbEpisodes.set(1399, [ep(1, 1, day(-50)), ep(2, 1, day(-20))])

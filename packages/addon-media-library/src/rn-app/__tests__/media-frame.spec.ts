@@ -74,6 +74,33 @@ describe('the side column of the media app', () => {
     await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Movies' }))
   })
 
+  it('a title opened by a link marks its section, and Back lands on Home', async () => {
+    const Linked = () =>
+      createElement(MediaFrameProvider, {
+        initial: 'home',
+        linked: 'movies',
+        onRoot,
+        onSettings,
+        children: createElement(MediaBrowseRoot, { route: { params: { section: 'home' } } }),
+      })
+    const marked = (view: ReturnType<typeof mountScreen>) =>
+      [...view.getByTestId('media-side-column').querySelectorAll('[data-selected="true"]')].map(
+        (tab) => tab.textContent,
+      )
+    // the title is on top: the sections under it are not looked at
+    const view = mountScreen(createElement(Linked), {}, (host) => {
+      host.focused = false
+    })
+    await view.findByTestId('media-side-column')
+    expect(marked(view)).toEqual(['Movies'])
+    // the page under the title is Home, not the section that is marked
+    expect(view.queryByTestId('media-browse-pending')).toBeNull()
+    fakeHost.focused = true
+    act(() => view.again())
+    await waitFor(() => expect(marked(view)).toEqual(['Home']))
+    expect(fakeHost.header).toMatchObject({ title: 'Home' })
+  })
+
   it('a phone, and a narrow browser window, keep the section bar', async () => {
     Platform.OS = 'ios'
     windowSize.width = 390
