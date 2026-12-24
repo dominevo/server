@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A running humidifier or pet fountain is amber, like every other device that is on.
+- Media: mediaLibrary.browse (filters, counts, sort, cursor pages) and mediaLibrary.searchLibrary (titles, people and episodes in groups)
+- Media search answers up to 60 results per group
+
 ## [0.1.138] - 2026-12-24
 
 ### Changed
@@ -15,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
 - media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
 - media-library: a progress write can say whether playback goes on, so a paused or closed player is not reported as playing
-- A running humidifier or pet fountain is amber, like every other device that is on.
 
 ## [0.1.137] - 2026-12-24
 
@@ -25,8 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist: a policy verdict can be blocked by secret-unavailable
 - A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
-- Media: mediaLibrary.browse (filters, counts, sort, cursor pages) and mediaLibrary.searchLibrary (titles, people and episodes in groups)
-- Media search answers up to 60 results per group
 
 ## [0.1.136] - 2026-12-24
 

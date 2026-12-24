@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The cards of a running humidifier and pet fountain are amber instead of blue.
+
 ## [0.1.101] - 2026-12-24
 
 ### Changed
 
 - Fan card: the moving air lines stay behind the drawn fan and no longer run across the speed slider, the buttons or the oscillation controls.
-- The cards of a running humidifier and pet fountain are amber instead of blue.
 
 ## [0.1.100] - 2026-12-24
 

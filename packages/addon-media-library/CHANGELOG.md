@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media app: the series, movies and videos lists filter by state, genre and decade with counts, sort four ways and load while you scroll; search also finds people and single episodes, in groups, and a person opens their titles
+- Media lists: a filter group keeps every value the section holds, titles that start with a digit or a non-Latin letter have their own entries in the letter rail, very long titles page correctly
+- Media lists go back to the top after a new order, filter or letter, and a chip takes a letter back; search shows the first 12 per group with Show all
+
 ## [0.1.48] - 2026-12-24
 
 ### Changed
@@ -14,11 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media follows you between devices: playback preferences and the language chosen in a series are kept per person on the hub, a title can be removed from Continue watching, and a title page shows where you paused it with Continue here
 - Media settings always work: while the hub has not answered they show this device's values and say so, with a retry when the read failed; a title page says Playing on another device while it is still playing there; a card's menu also opens with the right click, the menu key and a screen reader
 - Media app: "Playing on" on a title page ends when the other device pauses or closes, is re-read while the page is open, and is dropped when the hub stops answering; a refused setting no longer stays on the device, and a long press on touch web opens one menu
-### Changed
-
-- Media app: the series, movies and videos lists filter by state, genre and decade with counts, sort four ways and load while you scroll; search also finds people and single episodes, in groups, and a person opens their titles
-- Media lists: a filter group keeps every value the section holds, titles that start with a digit or a non-Latin letter have their own entries in the letter rail, very long titles page correctly
-- Media lists go back to the top after a new order, filter or letter, and a chip takes a letter back; search shows the first 12 per group with Show all
 
 ## [0.1.47] - 2026-12-24
 
