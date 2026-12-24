@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Calendar: Where to receive says that with none chosen the reminders go to your own phones and tablets, and no longer marks every listed target as included
+- Calendar: reminders go only to the devices you choose under Where to receive. With none chosen, or none available, nothing is sent and the Notifications page shows a warning that opens the choice
 
 ## [0.1.3] - 2026-12-24
 

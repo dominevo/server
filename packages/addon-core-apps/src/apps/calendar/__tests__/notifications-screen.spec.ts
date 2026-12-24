@@ -11,43 +11,17 @@ import { NotificationsScreen } from '../NotificationsScreen.js'
 import { NotifyCalendarScreen } from '../NotifyCalendarScreen.js'
 import { CalendarNotifyProvider, useCalendarNotify } from '../calendar-notify-context.js'
 import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
-import type {
-  CalendarEntry,
-  CalendarNotificationsAnswer,
-  CalendarNotificationsPatch,
-  MyCalendarNotifications,
-} from '../calendar-types.js'
+import type { CalendarEntry, CalendarNotificationsAnswer, CalendarNotificationsPatch, MyCalendarNotifications } from '../calendar-types.js'
 import { CELL, HubError, STRIP, host, resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
-vi.mock(
-  'react-native-safe-area-context',
-  async () => (await import('./host-stubs/fake-host.js')).safeArea,
-)
-vi.mock(
-  '@react-navigation/native',
-  async () => (await import('./host-stubs/fake-host.js')).navigation,
-)
+vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
+vi.mock('@react-navigation/native', async () => (await import('./host-stubs/fake-host.js')).navigation)
 vi.mock('@dominevo/viewer-kit', async () => (await import('./host-stubs/fake-host.js')).kit)
 
-const calendar = (id: string, name: string): CalendarEntry => ({
-  id,
-  name,
-  source: 'addon',
-  enabled: true,
-  writes: ['create', 'update', 'delete'],
-  color: '#336699',
-  defaultColor: '#000000',
-  visible: true,
-})
-const CALENDARS = [
-  calendar('family', 'Family'),
-  calendar('work', 'Work'),
-  calendar('waste', 'Waste'),
-  calendar('birthdays', 'Birthdays'),
-]
-const minutes = (...values: number[]): { minutesBefore: number }[] =>
-  values.map((minutesBefore) => ({ minutesBefore }))
+const calendar = (id: string, name: string): CalendarEntry => ({ id, name, source: 'addon', enabled: true, writes: ['create', 'update', 'delete'], color: '#336699', defaultColor: '#000000', visible: true })
+const CALENDARS = [calendar('family', 'Family'), calendar('work', 'Work'), calendar('waste', 'Waste'), calendar('birthdays', 'Birthdays')]
+const minutes = (...values: number[]): { minutesBefore: number }[] => values.map((minutesBefore) => ({ minutesBefore }))
 
 const SETTINGS: MyCalendarNotifications = {
   remindersEnabled: true,
@@ -60,10 +34,7 @@ const SETTINGS: MyCalendarNotifications = {
   mute: null,
   destinationIds: [],
 }
-const answerOf = (
-  settings: MyCalendarNotifications,
-  destinationOptions = [{ id: 'phone', label: "Alice's phone", kind: 'push' }],
-): CalendarNotificationsAnswer => ({
+const answerOf = (settings: MyCalendarNotifications, destinationOptions = [{ id: 'phone', label: "Alice's phone", kind: 'push' }]): CalendarNotificationsAnswer => ({
   settings,
   destinationOptions,
   suggestedReminders: minutes(30),
@@ -97,8 +68,7 @@ function hubWith(settings: MyCalendarNotifications = SETTINGS): FakeHub {
 }
 
 const NEVER = new Promise<never>(() => undefined)
-const wrap = (child: ReturnType<typeof createElement>): ReturnType<typeof createElement> =>
-  createElement(CalendarPrefsProvider, null, createElement(CalendarNotifyProvider, null, child))
+const wrap = (child: ReturnType<typeof createElement>): ReturnType<typeof createElement> => createElement(CalendarPrefsProvider, null, createElement(CalendarNotifyProvider, null, child))
 const page = (): ReturnType<typeof render> => render(wrap(createElement(NotificationsScreen)))
 
 function OpenCalendar({ id }: { readonly id: string }): ReturnType<typeof createElement> {
@@ -106,8 +76,7 @@ function OpenCalendar({ id }: { readonly id: string }): ReturnType<typeof create
   useEffect(() => openCalendar(id), [id, openCalendar])
   return createElement(NotifyCalendarScreen)
 }
-const calendarPage = (id: string): ReturnType<typeof render> =>
-  render(wrap(createElement(OpenCalendar, { id })))
+const calendarPage = (id: string): ReturnType<typeof render> => render(wrap(createElement(OpenCalendar, { id })))
 
 const checked = (el: HTMLElement): boolean => el.getAttribute('aria-checked') === 'true'
 const disabled = (el: HTMLElement): boolean => el.closest('[aria-disabled="true"]') !== null
@@ -152,20 +121,12 @@ describe('the Notifications page: what it knows', () => {
     const view = page()
     expect(checked(await view.findByTestId('calendar-notify-reminders'))).toBe(true)
     expect(view.getByTestId('calendar-notify-allday').textContent).toContain('Evening before, ')
-    const where = view.getByTestId('calendar-notify-destinations').textContent
-    expect(where).toContain('My phones and tablets')
-    expect(where).toContain('With none chosen: your own phones and tablets')
+    expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('None chosen')
     expect(view.getByTestId('calendar-notify-mute').textContent).toContain('No')
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-summary-family').textContent).toBe(
-        '1 day and 1 hour before',
-      ),
-    )
+    await waitFor(() => expect(view.getByTestId('calendar-notify-summary-family').textContent).toBe('1 day and 1 hour before'))
     expect(view.getByTestId('calendar-notify-summary-work').textContent).toBe('Does not notify me')
     expect(view.getByTestId('calendar-notify-summary-waste').textContent).toBe('Does not notify me')
-    expect(view.getByTestId('calendar-notify-summary-birthdays').textContent).toBe(
-      'All-day events only',
-    )
+    expect(view.getByTestId('calendar-notify-summary-birthdays').textContent).toBe('All-day events only')
     expect(checked(view.getByTestId('calendar-notify-follow-family'))).toBe(true)
     expect(checked(view.getByTestId('calendar-notify-follow-work'))).toBe(false)
   })
@@ -198,10 +159,7 @@ describe('the Notifications page: what it knows', () => {
   })
 
   it('a calendar that no longer exists does not break the page', async () => {
-    hubWith({
-      ...SETTINGS,
-      followed: { ...SETTINGS.followed, ghost: { enabled: true, reminders: minutes(5) } },
-    })
+    hubWith({ ...SETTINGS, followed: { ...SETTINGS.followed, ghost: { enabled: true, reminders: minutes(5) } } })
     const view = page()
     await view.findByTestId('calendar-notify-summary-family')
     expect(view.queryByTestId('calendar-notify-summary-ghost')).toBeNull()
@@ -212,7 +170,7 @@ describe('the Notifications page: what it knows', () => {
     const view = page()
     const row = await view.findByTestId('calendar-notify-destinations')
     expect(row.textContent).toContain('1')
-    expect(row.textContent).not.toContain('My phones and tablets')
+    expect(row.textContent).not.toContain('None chosen')
   })
 
   it('a hub that does not have the procedure is a hub without the feature, not a failure', async () => {
@@ -228,10 +186,7 @@ describe('the Notifications page: what it knows', () => {
   it('any other refusal stays a failure to retry, whatever its words say', async () => {
     hubWith()
     host.hub['calendarNotifications.getMine'] = () => {
-      throw new HubError(
-        'PRECONDITION_FAILED',
-        'No procedure found on path "calendarNotifications.getMine"',
-      )
+      throw new HubError('PRECONDITION_FAILED', 'No procedure found on path "calendarNotifications.getMine"')
     }
     const view = page()
     await view.findByText('Notifications not available')
@@ -240,26 +195,15 @@ describe('the Notifications page: what it knows', () => {
 })
 
 describe('opening a page reads the hub again', () => {
-  function Reopening({
-    child,
-  }: {
-    readonly child: () => ReturnType<typeof createElement>
-  }): ReturnType<typeof createElement> {
+  function Reopening({ child }: { readonly child: () => ReturnType<typeof createElement> }): ReturnType<typeof createElement> {
     const [open, setOpen] = useState(true)
-    return createElement(
-      'div',
-      null,
-      createElement('button', { 'data-testid': 'toggle', onClick: () => setOpen(!open) }),
-      open ? child() : null,
-    )
+    return createElement('div', null, createElement('button', { 'data-testid': 'toggle', onClick: () => setOpen(!open) }), open ? child() : null)
   }
   const off = { ...SETTINGS, remindersEnabled: false }
 
   it('the Notifications page shows what changed elsewhere, with the known values up meanwhile', async () => {
     const hub = hubWith()
-    const view = render(
-      wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })),
-    )
+    const view = render(wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })))
     expect(checked(await view.findByTestId('calendar-notify-reminders'))).toBe(true)
     fireEvent.click(view.getByTestId('toggle'))
     hub.settings = off
@@ -272,21 +216,13 @@ describe('opening a page reads the hub again', () => {
 
   it('a calendar page does too', async () => {
     const hub = hubWith()
-    const view = render(
-      wrap(
-        createElement(Reopening, { child: () => createElement(OpenCalendar, { id: 'family' }) }),
-      ),
-    )
+    const view = render(wrap(createElement(Reopening, { child: () => createElement(OpenCalendar, { id: 'family' }) })))
     await view.findByText('1 day before')
     fireEvent.click(view.getByTestId('toggle'))
-    hub.settings = {
-      ...SETTINGS,
-      followed: { ...SETTINGS.followed, family: { enabled: true, reminders: minutes(5) } },
-    }
+    hub.settings = { ...SETTINGS, followed: { ...SETTINGS.followed, family: { enabled: true, reminders: minutes(5) } } }
     const read = host.hub['calendarNotifications.getMine']
     let land: () => void = () => undefined
-    host.hub['calendarNotifications.getMine'] = () =>
-      new Promise((resolve) => (land = () => resolve(typeof read === 'function' ? read() : read)))
+    host.hub['calendarNotifications.getMine'] = () => new Promise((resolve) => (land = () => resolve(typeof read === 'function' ? read() : read)))
     fireEvent.click(view.getByTestId('toggle'))
     // While the hub is asked, the list known so far is up.
     await view.findByText('1 day before')
@@ -296,9 +232,7 @@ describe('opening a page reads the hub again', () => {
 
   it('a read that fails on opening keeps the known values', async () => {
     hubWith()
-    const view = render(
-      wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })),
-    )
+    const view = render(wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })))
     await view.findByTestId('calendar-notify-reminders')
     fireEvent.click(view.getByTestId('toggle'))
     const failed = vi.fn(() => {
@@ -313,14 +247,11 @@ describe('opening a page reads the hub again', () => {
 
   it('a read begun before a change does not undo it', async () => {
     hubWith()
-    const view = render(
-      wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })),
-    )
+    const view = render(wrap(createElement(Reopening, { child: () => createElement(NotificationsScreen) })))
     await view.findByTestId('calendar-notify-reminders')
     fireEvent.click(view.getByTestId('toggle'))
     let land: (answer: CalendarNotificationsAnswer) => void = () => undefined
-    host.hub['calendarNotifications.getMine'] = () =>
-      new Promise<CalendarNotificationsAnswer>((resolve) => (land = resolve))
+    host.hub['calendarNotifications.getMine'] = () => new Promise<CalendarNotificationsAnswer>((resolve) => (land = resolve))
     fireEvent.click(view.getByTestId('toggle'))
     fireEvent.click(view.getByTestId('calendar-notify-reminders'))
     await waitFor(() => expect(checked(view.getByTestId('calendar-notify-reminders'))).toBe(false))
@@ -342,14 +273,8 @@ describe('the Notifications page: changes', () => {
     const hub = hubWith()
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-follow-waste'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-summary-waste').textContent).toBe(
-        '30 minutes before',
-      ),
-    )
-    expect(hub.patches).toEqual([
-      { followed: { waste: { enabled: true, reminders: minutes(30) } } },
-    ])
+    await waitFor(() => expect(view.getByTestId('calendar-notify-summary-waste').textContent).toBe('30 minutes before'))
+    expect(hub.patches).toEqual([{ followed: { waste: { enabled: true, reminders: minutes(30) } } }])
     expect(host.navigated).toEqual([])
   })
 
@@ -357,33 +282,19 @@ describe('the Notifications page: changes', () => {
     const hub = hubWith()
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-follow-family'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-summary-family').textContent).toBe(
-        'Does not notify me',
-      ),
-    )
-    expect(hub.patches).toEqual([
-      { followed: { family: { enabled: false, reminders: minutes(1440, 60) } } },
-    ])
+    await waitFor(() => expect(view.getByTestId('calendar-notify-summary-family').textContent).toBe('Does not notify me'))
+    expect(hub.patches).toEqual([{ followed: { family: { enabled: false, reminders: minutes(1440, 60) } } }])
   })
 
   it('a switch moves only once the hub has confirmed', async () => {
     hubWith()
     let confirm: (answer: CalendarNotificationsAnswer) => void = () => undefined
-    host.hub['calendarNotifications.setMine'] = () =>
-      new Promise<CalendarNotificationsAnswer>((resolve) => (confirm = resolve))
+    host.hub['calendarNotifications.setMine'] = () => new Promise<CalendarNotificationsAnswer>((resolve) => (confirm = resolve))
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-follow-waste'))
     await act(async () => undefined)
     expect(checked(view.getByTestId('calendar-notify-follow-waste'))).toBe(false)
-    await act(async () =>
-      confirm(
-        answerOf({
-          ...SETTINGS,
-          followed: { ...SETTINGS.followed, waste: { enabled: true, reminders: minutes(30) } },
-        }),
-      ),
-    )
+    await act(async () => confirm(answerOf({ ...SETTINGS, followed: { ...SETTINGS.followed, waste: { enabled: true, reminders: minutes(30) } } })))
     expect(checked(view.getByTestId('calendar-notify-follow-waste'))).toBe(true)
   })
 
@@ -436,11 +347,7 @@ describe('the Notifications page: changes', () => {
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-mute'))
     fireEvent.click(view.getByText('Until I turn it back on'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-mute').textContent).toContain(
-        'Until I turn it back on',
-      ),
-    )
+    await waitFor(() => expect(view.getByTestId('calendar-notify-mute').textContent).toContain('Until I turn it back on'))
     expect(hub.patches).toEqual([{ mute: { untilMs: null } }])
   })
 
@@ -452,9 +359,7 @@ describe('the Notifications page: changes', () => {
     fireEvent.click(view.getByText('08'))
     expect(hub.patches).toEqual([])
     fireEvent.click(view.getByTestId('calendar-notify-allday-done'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-allday').textContent).toContain('Same day, '),
-    )
+    await waitFor(() => expect(view.getByTestId('calendar-notify-allday').textContent).toContain('Same day, '))
     expect(hub.patches).toEqual([{ allDayTime: { daysBefore: 0, minuteOfDay: 480 } }])
   })
 
@@ -465,48 +370,68 @@ describe('the Notifications page: changes', () => {
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-phone'))
     expect(hub.patches).toEqual([])
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-done'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('1'),
-    )
+    await waitFor(() => expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('1'))
     expect(hub.patches).toEqual([{ destinationIds: ['phone'] }])
   })
 
-  it('with none chosen, no listed target is said to receive: a speaker is reached only when ticked', async () => {
-    hubWith()
-    host.hub['calendarNotifications.getMine'] = () =>
-      answerOf(SETTINGS, [
-        { id: 'phone', label: "Alice's phone", kind: 'dominevo-app' },
-        { id: 'speaker', label: 'A speaker', kind: 'speaker' },
-      ])
+  it('with none chosen, a warning says nothing is sent and opens the picker, where no device is said to receive', async () => {
+    const hub = hubWith()
     const view = page()
-    fireEvent.click(await view.findByTestId('calendar-notify-destinations'))
-    expect(view.getByTestId('calendar-notify-destinations-sheet-speaker').textContent).toBe(
-      'A speaker',
-    )
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('No reminder is sent')
+    fireEvent.click(warning)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-phone').textContent).toBe("Alice's phone")
+    fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-phone'))
+    fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-done'))
+    await waitFor(() => expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull())
+    expect(hub.patches).toEqual([{ destinationIds: ['phone'] }])
+  })
+
+  it('with every chosen device unavailable, the warning says so and opens the picker', async () => {
+    hubWith({ ...SETTINGS, destinationIds: ['gone'] })
+    const view = page()
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('not available')
+    fireEvent.click(warning)
+    expect(view.queryByTestId('calendar-notify-destinations-sheet-gone')).not.toBeNull()
+  })
+
+  it('one chosen device still available, or reminders switched off: no warning', async () => {
+    hubWith({ ...SETTINGS, destinationIds: ['phone', 'gone'] })
+    const some = page()
+    await some.findByTestId('calendar-notify-destinations')
+    expect(some.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    cleanup()
+    hubWith({ ...SETTINGS, remindersEnabled: false })
+    const off = page()
+    await off.findByTestId('calendar-notify-destinations')
+    expect(off.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+  })
+
+  it('with nothing to choose from, the warning still says nothing is sent, and is not a button', async () => {
+    hubWith()
+    host.hub['calendarNotifications.getMine'] = () => answerOf(SETTINGS, [])
+    const view = page()
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('No reminder is sent')
+    expect(warning.getAttribute('role')).not.toBe('button')
+    fireEvent.click(warning)
+    expect(view.queryByTestId('calendar-notify-destinations-sheet')).toBeNull()
   })
 
   it('a device the hub no longer offers travels with a change of the others, and can be removed', async () => {
     const hub = hubWith({ ...SETTINGS, destinationIds: ['gone'] })
     const view = page()
     fireEvent.click(await view.findByTestId('calendar-notify-destinations'))
-    expect(view.getByTestId('calendar-notify-destinations-sheet-gone').textContent).toContain(
-      'Unavailable device',
-    )
+    expect(view.getByTestId('calendar-notify-destinations-sheet-gone').textContent).toContain('Unavailable device')
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-phone'))
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-done'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('2'),
-    )
+    await waitFor(() => expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('2'))
     fireEvent.click(view.getByTestId('calendar-notify-destinations'))
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-gone'))
     fireEvent.click(view.getByTestId('calendar-notify-destinations-sheet-done'))
-    await waitFor(() =>
-      expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('1'),
-    )
-    expect(hub.patches).toEqual([
-      { destinationIds: ['gone', 'phone'] },
-      { destinationIds: ['phone'] },
-    ])
+    await waitFor(() => expect(view.getByTestId('calendar-notify-destinations').textContent).toContain('1'))
+    expect(hub.patches).toEqual([{ destinationIds: ['gone', 'phone'] }, { destinationIds: ['phone'] }])
   })
 
   it('a saved device can be removed even when the hub offers none', async () => {
@@ -571,9 +496,7 @@ describe('the page of one calendar', () => {
     expect(view.queryByText('1 hour before')).not.toBeNull()
     fireEvent.click(view.getByTestId('calendar-notify-reminder-remove-1440'))
     await waitFor(() => expect(view.queryByText('1 day before')).toBeNull())
-    expect(hub.patches).toEqual([
-      { followed: { family: { enabled: true, reminders: minutes(60) } } },
-    ])
+    expect(hub.patches).toEqual([{ followed: { family: { enabled: true, reminders: minutes(60) } } }])
   })
 
   it('a switch tapped while a removal is on its way does not bring the removed reminder back', async () => {
@@ -601,9 +524,7 @@ describe('the page of one calendar', () => {
     expect(menu.textContent).not.toContain('1 hour before')
     fireEvent.click(view.getByText('2 hours before'))
     await view.findByTestId('calendar-notify-reminder-120')
-    expect(hub.patches).toEqual([
-      { followed: { family: { enabled: true, reminders: minutes(1440, 120, 60) } } },
-    ])
+    expect(hub.patches).toEqual([{ followed: { family: { enabled: true, reminders: minutes(1440, 120, 60) } } }])
   })
 
   it('a calendar never followed shows the switch only, and switching on starts from the hub suggestion', async () => {
@@ -613,9 +534,7 @@ describe('the page of one calendar', () => {
     expect(view.queryByTestId('calendar-notify-reminder-add')).toBeNull()
     fireEvent.click(view.getByTestId('calendar-notify-calendar-follow'))
     await view.findByText('30 minutes before')
-    expect(hub.patches).toEqual([
-      { followed: { waste: { enabled: true, reminders: minutes(30) } } },
-    ])
+    expect(hub.patches).toEqual([{ followed: { waste: { enabled: true, reminders: minutes(30) } } }])
   })
 
   it('a calendar switched off still shows the reminders it kept', async () => {

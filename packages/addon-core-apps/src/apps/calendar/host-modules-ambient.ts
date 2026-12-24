@@ -27,6 +27,7 @@ declare module 'react-native' {
     readonly paddingHorizontal?: number
     readonly paddingVertical?: number
     readonly marginTop?: number
+    readonly marginBottom?: number
     readonly gap?: number
     readonly backgroundColor?: string
     readonly borderRadius?: number

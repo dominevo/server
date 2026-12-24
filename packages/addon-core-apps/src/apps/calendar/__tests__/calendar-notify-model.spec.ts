@@ -8,6 +8,7 @@ import {
   calendarSummary,
   destinationsPatch,
   destinationsShown,
+  nothingSentOf,
   followPatch,
   muteChoices,
   mutePatch,
@@ -154,13 +155,22 @@ describe('where reminders go', () => {
     { id: 'phone', label: "Alice's phone", kind: 'push' },
     { id: 'tablet', label: 'Tablet', kind: 'push' },
   ]
-  it('no choice means every own device', () => {
-    expect(destinationsShown([], options)).toEqual({ all: true, chosen: [], unavailable: [] })
+  it('no choice is nobody', () => {
+    expect(destinationsShown([], options)).toEqual({ chosen: [], unavailable: [] })
+  })
+  it('says why nothing is sent, only while reminders are on', () => {
+    const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
+    expect(nothingSentOf(held(), options)).toBe('none-chosen')
+    expect(nothingSentOf(held('gone'), options)).toBe('all-unavailable')
+    expect(nothingSentOf(held('gone'), [])).toBe('no-device')
+    expect(nothingSentOf(held(), [])).toBe('no-device')
+    expect(nothingSentOf(held('gone', 'phone'), options)).toBeNull()
+    expect(nothingSentOf({ ...held(), remindersEnabled: false }, options)).toBeNull()
   })
   it('counts the whole choice and names the devices the hub no longer offers', () => {
-    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ all: false, chosen: ['phone', 'tablet'], unavailable: [] })
-    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ all: false, chosen: ['phone', 'gone'], unavailable: ['gone'] })
-    expect(destinationsShown(['gone'], options)).toEqual({ all: false, chosen: ['gone'], unavailable: ['gone'] })
+    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ chosen: ['phone', 'tablet'], unavailable: [] })
+    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ chosen: ['phone', 'gone'], unavailable: ['gone'] })
+    expect(destinationsShown(['gone'], options)).toEqual({ chosen: ['gone'], unavailable: ['gone'] })
   })
   it('sends what was ticked and unticked, applied to the choice the hub holds now', () => {
     const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
@@ -168,11 +178,15 @@ describe('where reminders go', () => {
     expect(destinationsPatch(held('phone', 'other'), ['phone'], ['phone', 'tablet'])).toEqual({ destinationIds: ['phone', 'other', 'tablet'] })
     expect(destinationsPatch(held('phone'), ['phone'], ['phone'])).toBeNull()
   })
-  it('sends "all" only when the person chose it', () => {
+  it('an empty choice is a choice like any other: it takes away only what was unticked', () => {
     const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
     expect(destinationsPatch(held('phone'), ['phone'], [])).toEqual({ destinationIds: [] })
-    expect(destinationsPatch(held('phone'), ['phone', 'tablet'], ['tablet'])).toEqual({ destinationIds: ['tablet'] })
-    expect(destinationsPatch(held(), ['phone'], ['phone', 'tablet'])).toEqual({ destinationIds: ['phone', 'tablet'] })
+    expect(destinationsPatch(held('phone', 'other'), ['phone'], [])).toEqual({ destinationIds: ['other'] })
+    expect(destinationsPatch(held('tablet'), [], ['phone'])).toEqual({ destinationIds: ['tablet', 'phone'] })
+    // Taken away elsewhere meanwhile: it does not come back because it was still ticked here.
+    expect(destinationsPatch(held('phone'), ['phone', 'tablet'], ['tablet'])).toEqual({ destinationIds: [] })
+    expect(destinationsPatch(held(), ['phone'], ['phone', 'tablet'])).toEqual({ destinationIds: ['tablet'] })
+    expect(destinationsPatch(held(), ['phone'], [])).toBeNull()
   })
 })
 

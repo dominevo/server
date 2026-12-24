@@ -196,10 +196,8 @@ export function mutePatch(choice: MuteChoice, nowMs: number): CalendarNotificati
   }
 }
 
-/** Where reminders go, as the page shows it. */
+/** Where reminders go, as the page shows it. Nobody chosen is nobody told. */
 export interface DestinationsShown {
-  /** Every device of the person: only when the saved choice says so, by being empty. */
-  readonly all: boolean
   /** The saved choice, whether the hub still offers each device or not. */
   readonly chosen: readonly string[]
   /** The saved devices the hub does not offer now: shown as unavailable, kept until the person removes them. */
@@ -208,10 +206,20 @@ export interface DestinationsShown {
 
 export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[]): DestinationsShown {
   return {
-    all: destinationIds.length === 0,
     chosen: destinationIds,
     unavailable: destinationIds.filter((id) => !options.some((option) => option.id === id)),
   }
+}
+
+/** Why reminders that are switched on still reach nobody; `no-device` = there is nothing to choose from either. */
+export type NothingSent = 'none-chosen' | 'all-unavailable' | 'no-device'
+
+export function nothingSentOf(settings: MyCalendarNotifications, options: readonly CalendarNotificationDestination[]): NothingSent | null {
+  if (!settings.remindersEnabled) return null
+  const { chosen, unavailable } = destinationsShown(settings.destinationIds, options)
+  if (unavailable.length < chosen.length) return null
+  if (options.length === 0) return 'no-device'
+  return chosen.length === 0 ? 'none-chosen' : 'all-unavailable'
 }
 
 /** The same choice, whatever the order it was ticked in. */
@@ -221,18 +229,16 @@ export function sameIds(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The change the destinations sheet sends: what the person ticked and unticked since it `opened`, applied to the choice
- * the hub holds now. Empty means "all" to the hub, so it is sent only when the person chose that; where the two cannot be
- * put together (one of them is "all", or nothing would be left) the person's own choice goes as they see it.
+ * the hub holds now.
  */
 export function destinationsPatch(
   settings: MyCalendarNotifications,
   opened: readonly string[],
   chosen: readonly string[],
 ): CalendarNotificationsPatch | null {
-  if (sameIds(opened, chosen)) return null
   const held = settings.destinationIds
-  const merged = [...held.filter((id) => chosen.includes(id) || !opened.includes(id)), ...chosen.filter((id) => !opened.includes(id) && !held.includes(id))]
-  const apart = held.length === 0 || opened.length === 0 || chosen.length === 0 || merged.length === 0
-  const destinationIds = apart ? [...chosen] : merged
+  const kept = held.filter((id) => chosen.includes(id) || !opened.includes(id))
+  const added = chosen.filter((id) => !opened.includes(id) && !held.includes(id))
+  const destinationIds = [...kept, ...added]
   return sameIds(held, destinationIds) ? null : { destinationIds }
 }
