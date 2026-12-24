@@ -201,7 +201,6 @@ describe('the centre keeps and hands over the tapped choice of a raised notifica
       raise: {
         addonId: 'words',
         occurrenceKey: 'practice:1',
-        sourceListed: true,
         raisedAt: wired.now,
         choiceIds: ['h1', 'tomorrow'],
       },
