@@ -304,6 +304,7 @@ export function toDeviceInfo(
     ...(metaRow?.integrationId !== undefined ? { integrationId: metaRow.integrationId } : {}),
     ...(metaRow?.linkDeviceId !== undefined ? { linkDeviceId: metaRow.linkDeviceId } : {}),
     ...(metaRow?.ownerUserId !== undefined ? { ownerUserId: metaRow.ownerUserId } : {}),
+    ...(metaRow?.ownerSince !== undefined ? { ownerSince: metaRow.ownerSince } : {}),
     ...(metaRow?.primaryChildEntityId !== undefined
       ? { primaryChildEntityId: metaRow.primaryChildEntityId }
       : {}),

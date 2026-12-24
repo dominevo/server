@@ -61,9 +61,11 @@ function harness() {
     logger,
     now: () => NOW,
     ownerOf: async (deviceId) => (deviceId === 5 ? 'alice' : null),
+    ownerSinceOf: async () => null,
     saved: { first: async () => null, last: async () => null, overlapping: async () => [] },
     readCoordinate: async (_deviceId, key) => ({
       held: null,
+      heldAtMs: null,
       points: [
         { atMs: NOW - 10 * HOUR, value: key === STAY_LATITUDE_KEY ? 45 : 9 },
         { atMs: NOW - 2 * HOUR, value: key === STAY_LATITUDE_KEY ? 45 : 9 },

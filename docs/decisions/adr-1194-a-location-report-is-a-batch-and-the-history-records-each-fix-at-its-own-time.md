@@ -32,7 +32,7 @@ The 10 s report spacing still bounds calls, not fixes. A trail finer than the ca
 thinned like live data. The call order matters: the live event is stamped now, so recording the
 trail after it would refuse the whole trail.
 
-**Amended (planning#1317): a trail the history cannot take NOW is not lost.** At first a history
+**Amended (planning#1317): a trail the history cannot take NOW is sent again, for a bounded time.** At first a history
 failure cost the trail: the live position moved anyway, so the same fixes were stale on the next
 report, and the phone, told `accepted`, had already dropped them. Now a call that fails, a newest
 stored point that cannot be read (`unverifiable`) and a device type the history has not learnt yet
@@ -40,6 +40,13 @@ answer `accepted: false, reason: 'trail-not-recorded'`: the live position stays,
 and readings are applied, and the phone sends the fixes again. A refusal that will not change
 (`opted-out`, `out-of-order`, no history field) is `accepted: true`, or the phone would resend it
 for days. The 10 s spacing applies to the retry and is the longest it can wait.
+
+The live position waits for the history three minutes at most (`TRAIL_FAILURE_GRACE_MS`, counted from
+the first failed trail of the device). Past that a report moves it and is `accepted: true`, so the
+phone drops those fixes: until the history takes a trail again, its points are lost. A position that
+stays wrong on every screen for as long as the history is down is worse than a hole in the trail. One
+warning tagged with the device says that the trail is losing points; a trail that is taken ends the
+count.
 
 ## Enforcement
 

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The stays of a personal device can be read for up to 31 days at once
+- A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 
 ## [0.1.140] - 2026-12-24
 

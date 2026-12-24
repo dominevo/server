@@ -302,3 +302,39 @@ describe('listSeries', () => {
     expect(info?.unit).toBe('B')
   })
 })
+
+describe('a read that may not reach before a moment', () => {
+  it('drops the older raw points and the value held from before', async () => {
+    const s = await seed()
+    const cut = T0 - HOUR_MS / 2
+    await h.runtime.store.upsertRaw(
+      [T0 - 2 * HOUR_MS, cut - 1, cut + 1].map((ts, i) => ({ seriesId: s.id, ts, value: i })),
+    )
+    const cutRead = await query({ notBefore: cut })
+    expect(cutRead.series[0]?.points.map((p) => p.t)).toEqual([cut + 1])
+    expect(cutRead.series[0]?.before).toBeNull()
+    // The window opens after the moment: the value held into it may still be older.
+    const later = await query({ from: cut + 1, notBefore: cut })
+    expect(later.series[0]?.before).toBeNull()
+    const own = await query({ from: cut + 2, notBefore: cut })
+    expect(own.series[0]?.before?.t).toBe(cut + 1)
+  })
+
+  it('drops a rollup bucket that opened before it', async () => {
+    const s = await seed()
+    await fill(s.id, '1h', HOUR_MS, T0 - 6 * HOUR_MS, T0)
+    const out = await query({
+      from: T0 - 6 * HOUR_MS,
+      resolution: '1h',
+      notBefore: T0 - 2.5 * HOUR_MS,
+    })
+    expect(out.series[0]?.points.map((p) => p.t)).toEqual([T0 - 2 * HOUR_MS, T0 - HOUR_MS])
+    expect(out.series[0]?.before).toBeNull()
+  })
+
+  it('answers nothing for a window that ended before it', async () => {
+    const s = await seed()
+    await h.runtime.store.upsertRaw([{ seriesId: s.id, ts: T0 - HOUR_MS, value: 1 }])
+    expect(await query({ notBefore: T0 + 1 })).toMatchObject({ series: [], truncated: false })
+  })
+})

@@ -279,7 +279,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- The stays of a phone are saved with their address for a year, also when the phone delivers its trail hours late; an address that could not be found is tried again
+- The stays of a phone are saved with their address for a year, also when the phone delivers its trail hours late; an address that could not be found is tried again. To do so the hub now sends the position of every finished stay of every user's phone, tablet or watch to the configured address search service without being asked (by default the public OpenStreetMap Nominatim); clear the address search URL to stop it
 
 ### Removed
 
@@ -320,7 +320,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
-- A phone's position trail is no longer lost when the device history cannot take it at that moment: the hub asks the phone to send it again, and the phone's page says whether it may report its position in the background
+- A phone's position trail is no longer lost when the device history cannot take it at that moment: the hub asks the phone to send it again, for up to three minutes, then moves the live position anyway and logs that the trail is losing points; the phone's page says whether it may report its position in the background
+- A device that passes to another user no longer shows the new owner where it was before: its stays, its movement and its position history start at the change for everyone but administrators
+- Two records of one phone are merged only when they belong to the same user now, and a merge interrupted by a restart no longer lists the same stay twice
+- Removing a phone deletes its saved stays also when its push registration cannot be revoked at that moment
 
 ## [1.2.537] - 2026-11-01
 

@@ -2560,6 +2560,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `integrationId?`: `string`
 - `linkDeviceId?`: `number \| null`
 - `ownerUserId?`: `string`
+- `ownerSince?`: `number`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`
@@ -2587,6 +2588,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `integrationId?`: `string`
 - `linkDeviceId?`: `number \| null`
 - `ownerUserId?`: `string`
+- `ownerSince?`: `number`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`

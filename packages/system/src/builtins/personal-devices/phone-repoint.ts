@@ -22,10 +22,18 @@ import type { WalkieDndStore } from './walkie/walkie-dnd-store.js'
 
 const OWNER = 'provider-personal-devices'
 
+/** Who owns a record now, and since when it is not its former owner's (null = it had no other). */
+export interface RecordOwnership {
+  readonly userId: string | null
+  readonly since: number | null
+}
+
 export interface PhoneRepointDeps {
   readonly logger: IScopedLogger
   handles(): readonly PersonalDeviceHandle[]
   handle(deviceId: number): PersonalDeviceHandle | null
+  /** As device-manager holds it now; throws when it cannot be read. */
+  ownership(deviceId: number): Promise<RecordOwnership>
   readonly mutes: Pick<PhoneMuteStore, 'merge'>
   readonly dnd: Pick<WalkieDndStore, 'moveTo'>
   readonly callLists: Pick<DoorbellCallSettingsStore, 'repointRecipient'>
@@ -39,6 +47,7 @@ const errorText = (error: unknown): string =>
 function refusalOf(
   source: PersonalDeviceHandle,
   target: PersonalDeviceHandle | null,
+  owners: { readonly source: string | null; readonly target: string | null },
 ): string | null {
   if (target === null) return 'the target is not a personal device'
   const a = source.snapshot()
@@ -46,7 +55,11 @@ function refusalOf(
   if (a.kind === 'watch' || b.kind === 'watch') return 'a watch is never folded into a phone'
   if (a.pairedWith !== null || b.pairedWith !== null) return 'a paired device is never folded'
   if (a.kind !== b.kind) return 'the two records are not the same kind of device'
-  if (a.userId !== b.userId) return 'the two records belong to different users'
+  // The owner now, not who registered the record: it may have been given to someone else since.
+  if (owners.source !== owners.target) return 'the two records belong to different users'
+  if (owners.source === null && a.userId !== b.userId) {
+    return 'the two records have no owner and were registered by different users'
+  }
   return null
 }
 
@@ -80,7 +93,22 @@ export function withPhoneRepoint(
       }
       const moved = (outcome: 'repointed' | 'merged'): 'would-repoint' | 'repointed' | 'merged' =>
         dryRun ? 'would-repoint' : outcome
-      const refusal = refusalOf(source, deps.handle(toDeviceId))
+      let from: RecordOwnership
+      let to: RecordOwnership
+      try {
+        from = await deps.ownership(fromDeviceId)
+        to = await deps.ownership(toDeviceId)
+      } catch (error: unknown) {
+        deps.logger.warn('personal device not folded: the owner is not readable', {
+          tags: { deviceId: fromDeviceId },
+          meta: { to: toDeviceId, error: errorText(error) },
+        })
+        return { read: 'failed', error: errorText(error), references }
+      }
+      const refusal = refusalOf(source, deps.handle(toDeviceId), {
+        source: from.userId,
+        target: to.userId,
+      })
       if (refusal !== null) {
         deps.logger.warn('personal device not folded', {
           tags: { deviceId: fromDeviceId },
@@ -110,7 +138,7 @@ export function withPhoneRepoint(
             `${fromDeviceId} -> ${toDeviceId}`,
           )
         }
-        const stays = await deps.stays.moveTo(fromDeviceId, toDeviceId, dryRun)
+        const stays = await deps.stays.moveTo(fromDeviceId, toDeviceId, dryRun, from.since)
         if (stays !== 'none') {
           ref(
             'device-link',

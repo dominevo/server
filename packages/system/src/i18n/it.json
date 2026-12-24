@@ -679,7 +679,7 @@
   "globalSettings.s_geocoder.title": "Ricerca indirizzi",
   "globalSettings.s_geocoder.description": "Trasforma una posizione in un indirizzo e un indirizzo in una posizione. Le posizioni sono inviate al servizio indicato, arrotondate a circa 11 metri.",
   "globalSettings.s_geocoder.url.label": "Indirizzo del servizio di ricerca",
-  "globalSettings.s_geocoder.url.description": "Indirizzo di un endpoint di ricerca compatibile con Nominatim (che termina con /search). Lascia vuoto per disattivare la ricerca indirizzi: non viene inviato nulla.",
+  "globalSettings.s_geocoder.url.description": "Indirizzo di ricerca compatibile con Nominatim (che termina con /search). Il valore predefinito è il servizio pubblico Nominatim di OpenStreetMap. L'hub invia a questo servizio, senza che nessuno lo chieda, la posizione di ogni luogo in cui un telefono, un tablet o un orologio di qualsiasi utente si è fermato per almeno cinque minuti, per salvarne l'indirizzo; invia anche ogni indirizzo che cerchi. Lascia vuoto per disattivare la ricerca indirizzi: non viene inviato nulla.",
   "globalSettings.s_map-provider.title": "Mappa",
   "globalSettings.s_map-provider.description": "Le tessere di mappa che l'hub serve alle sue app e le immagini che ne ricava.",
   "globalSettings.s_map-provider.tileUrl.label": "Indirizzo delle tessere",

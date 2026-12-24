@@ -679,7 +679,7 @@
   "globalSettings.s_geocoder.title": "Address lookup",
   "globalSettings.s_geocoder.description": "Turns a position into an address and an address into a position. Positions are sent to the service named here, rounded to about 11 metres.",
   "globalSettings.s_geocoder.url.label": "Search service address",
-  "globalSettings.s_geocoder.url.description": "Address of a Nominatim-compatible search endpoint (ending in /search). Leave empty to switch address lookup off: nothing is sent anywhere.",
+  "globalSettings.s_geocoder.url.description": "A Nominatim-compatible search address (ending in /search). Defaults to the public OpenStreetMap Nominatim. The hub sends this service, without being asked, the position of every place where a phone, tablet or watch of any user has stayed for at least five minutes, to save its address; it also sends each address you search for. Clear the field to turn address lookups off: nothing is sent.",
   "globalSettings.s_map-provider.title": "Map",
   "globalSettings.s_map-provider.description": "The map tiles the hub serves to its apps and the pictures it renders from them.",
   "globalSettings.s_map-provider.tileUrl.label": "Tile address",

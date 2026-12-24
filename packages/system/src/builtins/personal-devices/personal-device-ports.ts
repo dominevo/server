@@ -35,7 +35,8 @@ export interface LocationsIgnored {
  * What the device history did with the trail of a report:
  *  - `none`: the report brought no fix to record;
  *  - `recorded`: it took the fixes (a fix the capture rules skip counts as taken);
- *  - `refused`: it will never take them (recording off for the device, older than the stored ones);
+ *  - `refused`: it will never take them (recording off for the device, older than the stored ones),
+ *    or it has not answered for longer than the bound: the live position moved and they are lost;
  *  - `not-recorded`: it cannot take them NOW; the live position was not moved, so the same fixes
  *    can come again.
  */

@@ -55,7 +55,9 @@ twenty seconds after a report whose trail the history took, the recorder (`stays
 computes again from the start of the last saved stay and replaces that row, so a stay that goes on
 stays one row and a batch sent twice adds nothing. A history that did not answer or cut the trail
 replaces nothing. A run asks for the address of the stays never asked; one that did not answer is
-asked again by the hourly pass, for seven days. When two records of one phone are merged, the stays
+asked again by the hourly pass, for seven days. So the position of every closed stay of every personal
+device goes to the configured address service without anyone asking (default: the public OpenStreetMap
+Nominatim); clearing the service address stops it. When two records of one phone are merged, the stays
 of the duplicate move to the survivor and are never computed again. The readers (`stays/stay-reader.ts`) serve the rows, compute the open stay from the trail
 after the last row, and compute the time before the first row from the trail alone.
 
@@ -69,7 +71,8 @@ last stay before the window start is clipped to it (`startsBeforeWindow`), and o
 has `endMs: null`; one the window cut short has `endsAfterWindow`. The accuracy is not part of the recorded series, so the radius is 75 m until the
 history keeps it. The address of a stay that has none saved, or is asked in another language, comes from `geocoder.reverse` (`addressState` is the
 geocoder's `found | none | off | failed`, never an empty string, plus `pending` for stays the 15 s address pass did not reach: the lookups continue and a later call reads them from the geocoder cache) and `placeIds` from the places
-whose circle holds the centre. The owner of the device or an admin may ask.
+whose circle holds the centre. The owner of the device or an admin may ask; an owner who got the device
+from someone else reads only from the change of owner on (D1250).
 
 ## In the UI
 

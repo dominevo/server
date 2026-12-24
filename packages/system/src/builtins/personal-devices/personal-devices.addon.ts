@@ -802,6 +802,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       saved,
       ownerOf: async (deviceId) =>
         (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      ownerSinceOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerSince ?? null,
     })
   }
 
@@ -822,10 +824,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         })
         const series = result.series[0]
         const held = series?.before?.value ?? null
+        const heldAtMs = series?.before?.t ?? null
         const points = (series?.points ?? []).flatMap((point) =>
           point.last === null ? [] : [{ atMs: point.t, value: point.last }],
         )
-        return { held, points, truncated: result.truncated }
+        return { held, heldAtMs, points, truncated: result.truncated }
       },
       places: () => api.places.list.query({}),
       reverse: async (deviceId, latitude, longitude, locale) => {
@@ -858,6 +861,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         logger: this.ctx.logger,
         handles: ports.handles,
         handle: ports.handle,
+        ownership: async (deviceId) => {
+          const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+          return { userId: info?.ownerUserId ?? null, since: info?.ownerSince ?? null }
+        },
         mutes,
         dnd,
         callLists,

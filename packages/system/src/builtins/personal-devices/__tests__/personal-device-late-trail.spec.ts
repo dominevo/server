@@ -121,6 +121,7 @@ async function readCoordinate(
   const series = answer.series[0]
   return {
     held: series?.before?.value ?? null,
+    heldAtMs: series?.before?.t ?? null,
     points: (series?.points ?? []).flatMap((p) =>
       p.last === null ? [] : [{ atMs: p.t, value: p.last }],
     ),
@@ -170,6 +171,7 @@ describe('a trail delivered hours late', () => {
       logger: silent as unknown as ConstructorParameters<typeof StayService>[0]['logger'],
       now: () => h.now(),
       ownerOf: async () => 'u1',
+      ownerSinceOf: async () => null,
       readCoordinate: (_id, key, from, to) => readCoordinate(h, key, from, to),
       saved: { first: async () => null, last: async () => null, overlapping: async () => [] },
       places: async () => [],

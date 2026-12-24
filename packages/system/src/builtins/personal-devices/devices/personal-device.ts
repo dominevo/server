@@ -48,6 +48,12 @@ const NETWORK_CAP = networkLinkCapability.name
  */
 const TEMPORARY_REFUSALS: ReadonlySet<string> = new Set(['unverifiable', 'not-a-real-device'])
 
+/**
+ * How long a history that cannot take the trail holds the live position back. Past it the phone
+ * moves on the map without its trail: a position hours old is worse than a gap in the past.
+ */
+export const TRAIL_FAILURE_GRACE_MS: number = 3 * 60_000
+
 const BATTERY_UNKNOWN: BatteryStatus = {
   level: null,
   charging: 'unknown',
@@ -79,6 +85,9 @@ export class PersonalDevice
   implements PersonalDeviceHandle
 {
   readonly features: readonly DeviceFeature[] = []
+  /** Since when the history takes no trail of this phone; null = it took the last one. */
+  private trailFailingSince: number | null = null
+  private trailLossLogged = false
 
   constructor(ctx: DeviceContext) {
     const cfg = personalDeviceSchema.parse(ctx.persistedConfig ?? {})
@@ -188,7 +197,8 @@ export class PersonalDevice
    * moves once, to the newest fix. In the other order the live change (stamped at report time)
    * would be the newest point of the series and the older fixes would be refused as out of order.
    * A history that cannot take the trail NOW stops the live position too: moved, it would make the
-   * same fixes stale and the phone's next report could not bring them back (planning#1317).
+   * same fixes stale and the phone's next report could not bring them back (planning#1317). That
+   * holds for {@link TRAIL_FAILURE_GRACE_MS}; past it the position moves and those fixes are lost.
    */
   private async applyLocations(
     locations: PersonalDeviceReportInput['locations'],
@@ -208,7 +218,10 @@ export class PersonalDevice
       now,
     )
     const newest = plan.applied[plan.applied.length - 1]
-    const trail = newest === undefined ? 'none' : await this.recordTrail(plan.applied, now)
+    const trail =
+      newest === undefined
+        ? 'none'
+        : this.boundedOutcome(await this.recordTrail(plan.applied, now), now)
     if (newest !== undefined && trail !== 'not-recorded') {
       this.runtimeState.setCapState(LOCATION_CAP, { ...newest, lastFetchedAt: now })
     }
@@ -219,6 +232,26 @@ export class PersonalDevice
       locationsApplied: trail === 'not-recorded' ? 0 : plan.applied.length,
       locationsSorted: plan.sorted,
     }
+  }
+
+  /** `not-recorded` for a bounded time only: after it the fixes are given up, and that is said once. */
+  private boundedOutcome(trail: TrailOutcome, now: number): TrailOutcome {
+    if (trail !== 'not-recorded') {
+      this.trailFailingSince = null
+      this.trailLossLogged = false
+      return trail
+    }
+    const since = this.trailFailingSince ?? now
+    this.trailFailingSince = since
+    if (now - since < TRAIL_FAILURE_GRACE_MS) return trail
+    if (!this.trailLossLogged) {
+      this.trailLossLogged = true
+      this.ctx.logger.warn(
+        'personal device location trail is losing points: the history takes none, the live position moves without it',
+        { tags: { deviceId: this.id }, meta: { failingForMs: now - since } },
+      )
+    }
+    return 'refused'
   }
 
   private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<TrailOutcome> {

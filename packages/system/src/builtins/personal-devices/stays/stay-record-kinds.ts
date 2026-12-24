@@ -19,7 +19,7 @@ export type SavedStayAddressWork = (typeof SAVED_STAY_ADDRESS_WORK)[number]
 
 /**
  * `own`: computed from the trail of its own device. `moved`: it came from another record of the same
- * phone, whose trail this device does not have, so nothing here can compute it again. An indexed field.
+ * phone, whose trail this device does not have, so nothing here can compute it again.
  */
 export const SAVED_STAY_ORIGINS = ['own', 'moved'] as const
 export type SavedStayOrigin = (typeof SAVED_STAY_ORIGINS)[number]
@@ -33,6 +33,10 @@ export type SavedStayBody = {
   /** The stay began before the first run could see: the row starts where that run did. */
   readonly startClipped: boolean
   readonly origin: SavedStayOrigin
+  /** On a `moved` row only: the device it is on now, so an index can bind the moved rows to it. */
+  readonly movedTo?: number | undefined
+  /** On a `moved` row only: the record it came from had another owner then; administrators only. */
+  readonly formerOwner?: boolean | undefined
   /** The places the centre was in when the stay was saved; null = the places did not answer. */
   readonly placeIds: string[] | null
   readonly address?: z.infer<typeof GeoAddressSchema> | undefined
@@ -52,6 +56,8 @@ export const SavedStayBodySchema: z.ZodType<SavedStayBody> = z.object({
   fixCount: z.number().int().positive(),
   startClipped: z.boolean(),
   origin: z.enum(SAVED_STAY_ORIGINS),
+  movedTo: z.number().int().optional(),
+  formerOwner: z.boolean().optional(),
   placeIds: z.array(z.string()).nullable(),
   address: GeoAddressSchema.optional(),
   addressLanguage: z.string().optional(),
@@ -76,7 +82,7 @@ export const personalDeviceStayRecordKinds: PersonalDeviceStayRecordKindsMap = d
     at: 'required',
     indexes: [
       { name: 'address_work', fields: ['addressWork'] },
-      { name: 'origin', fields: ['origin'] },
+      { name: 'moved', fields: ['movedTo', 'endMs'] },
     ],
     retention: { ttlMs: SAVED_STAY_TTL_MS, from: 'at' },
     deviceRemoval: 'delete',

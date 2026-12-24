@@ -46,6 +46,8 @@ async function world() {
     history: 'ok' as 'ok' | 'down',
     maxPoints: 5000,
     language: 'en',
+    owner: 'alice',
+    ownerSince: null as number | null,
     places: [HOME] as Place[] | null,
     reverse: (lat: number, locale: string): GeocoderReverseResult => ({
       state: 'found',
@@ -83,8 +85,10 @@ async function world() {
         value: key === STAY_LATITUDE_KEY ? fix.lat : fix.lon,
       }))
       const inside = all.filter((p) => p.atMs >= from && p.atMs <= to)
+      const held = all.filter((p) => p.atMs < from).at(-1)
       return {
-        held: all.filter((p) => p.atMs < from).at(-1)?.value ?? null,
+        held: held?.value ?? null,
+        heldAtMs: held?.atMs ?? null,
         points: inside.slice(-state.maxPoints),
         truncated: inside.length > state.maxPoints,
       }
@@ -98,28 +102,44 @@ async function world() {
       return state.reverse(lat, locale)
     },
   }
-  const recorder = new StayRecorder({
-    ...ports,
-    store,
-    language: async () => state.language,
-    devices: () => [...trails.keys()],
-    schedule: (ms, run) => {
-      const timer = { ms, run, cancelled: false }
-      timers.push(timer)
-      return () => {
-        timer.cancelled = true
-      }
-    },
-  })
+  const newRecorder = () =>
+    new StayRecorder({
+      ...ports,
+      store,
+      language: async () => state.language,
+      devices: () => [...trails.keys()],
+      schedule: (ms, run) => {
+        const timer = { ms, run, cancelled: false }
+        timers.push(timer)
+        return () => {
+          timer.cancelled = true
+        }
+      },
+    })
+  const recorder = newRecorder()
   const service = new StayService({
     ...ports,
     saved: store,
-    ownerOf: async (id) => (id === PHONE || id === OTHER ? 'alice' : null),
+    ownerOf: async (id) => (id === PHONE || id === OTHER ? state.owner : null),
+    ownerSinceOf: async () => state.ownerSince,
   })
   const rows = (deviceId = PHONE) => store.overlapping(deviceId, 0, state.now + DAY)
   const list = (sinceMs: number, untilMs = state.now, locale = 'en', caller = owner) =>
     service.listStays({ deviceId: PHONE, sinceMs, untilMs, locale, caller })
-  return { records, store, trails, state, lookups, lines, timers, recorder, service, rows, list }
+  return {
+    records,
+    store,
+    trails,
+    state,
+    lookups,
+    lines,
+    timers,
+    recorder,
+    newRecorder,
+    service,
+    rows,
+    list,
+  }
 }
 
 /** 30 minutes at A, a drive, an hour at B, then C until now: a batch six hours old. */
@@ -302,14 +322,14 @@ describe('the stay recorder', () => {
     w.trails.set(PHONE, oldBatch())
     await w.recorder.run(PHONE)
     const own = await w.rows(PHONE)
-    expect(await w.recorder.moveTo(PHONE, OTHER, true)).toBe('repointed')
+    expect(await w.recorder.moveTo(PHONE, OTHER, true, null)).toBe('repointed')
     expect(await w.rows(PHONE)).toEqual(own)
-    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
+    expect(await w.recorder.moveTo(PHONE, OTHER, false, null)).toBe('repointed')
     expect(await w.rows(PHONE)).toEqual([])
     expect((await w.rows(OTHER)).map((r) => [r.startMs, r.body])).toEqual(
-      own.map((r) => [r.startMs, { ...r.body, origin: 'moved' }]),
+      own.map((r) => [r.startMs, { ...r.body, origin: 'moved', movedTo: OTHER }]),
     )
-    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('none')
+    expect(await w.recorder.moveTo(PHONE, OTHER, false, null)).toBe('none')
   })
 
   it.each([
@@ -521,7 +541,7 @@ describe('two records of one phone become one', () => {
     const kept = await w.rows(OTHER)
     w.state.language = 'it'
     await w.recorder.run(PHONE)
-    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('merged')
+    expect(await w.recorder.moveTo(PHONE, OTHER, false, null)).toBe('merged')
     expect(await w.rows(OTHER)).toEqual(kept)
     expect(await w.rows(PHONE)).toEqual([])
   })
@@ -530,7 +550,7 @@ describe('two records of one phone become one', () => {
     const w = await world()
     w.trails.set(PHONE, oldBatch())
     await w.recorder.run(PHONE)
-    await w.recorder.moveTo(PHONE, OTHER, false)
+    await w.recorder.moveTo(PHONE, OTHER, false, null)
     w.trails.set(OTHER, oldBatch())
     const { stays } = await w.service.listStays({
       deviceId: OTHER,
@@ -562,7 +582,7 @@ describe('two records of one phone become one', () => {
       { at: T0 - DAY, ...B },
       { at: T0 - HOUR, ...ROAD },
     ])
-    await w.recorder.moveTo(PHONE, OTHER, false)
+    await w.recorder.moveTo(PHONE, OTHER, false, null)
     w.state.now += MINUTE
     await w.recorder.run(OTHER)
     const spansNow = rowSpans(await w.rows(OTHER))
@@ -579,7 +599,7 @@ describe('two records of one phone become one', () => {
     const own = [{ at: T0 - 5 * HOUR, ...A }]
     w.trails.set(OTHER, own)
     await w.recorder.run(PHONE)
-    await w.recorder.moveTo(PHONE, OTHER, false)
+    await w.recorder.moveTo(PHONE, OTHER, false, null)
     const list = async () =>
       spans(
         (
@@ -623,14 +643,14 @@ describe('two records of one phone become one', () => {
     const w = await world()
     w.trails.set(PHONE, oldBatch())
     w.recorder.trailRecorded(PHONE)
-    expect(await w.recorder.moveTo(PHONE, OTHER, true)).toBe('none')
+    expect(await w.recorder.moveTo(PHONE, OTHER, true, null)).toBe('none')
     expect(await w.rows(PHONE)).toEqual([])
-    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
+    expect(await w.recorder.moveTo(PHONE, OTHER, false, null)).toBe('repointed')
     expect(await w.rows(OTHER)).toHaveLength(2)
     // The merge asks again before it removes the duplicate: a run in between must add nothing.
     expect(w.timers[0]?.cancelled).toBe(true)
     await w.recorder.pass()
-    expect(await w.recorder.moveTo(PHONE, OTHER, true)).toBe('none')
+    expect(await w.recorder.moveTo(PHONE, OTHER, true, null)).toBe('none')
     // A duplicate that was kept and reports again is computed again.
     w.recorder.trailRecorded(PHONE)
     await w.recorder.run(PHONE)
@@ -645,11 +665,11 @@ describe('two records of one phone become one', () => {
     w.trails.set(PHONE, oldBatch())
     if (how === 'down') w.state.history = 'down'
     else w.state.maxPoints = 0
-    await expect(w.recorder.moveTo(PHONE, OTHER, false)).rejects.toThrow()
+    await expect(w.recorder.moveTo(PHONE, OTHER, false, null)).rejects.toThrow()
     expect(await w.rows(OTHER)).toEqual([])
     w.state.history = 'ok'
     w.state.maxPoints = 5000
-    expect(await w.recorder.moveTo(PHONE, OTHER, false)).toBe('repointed')
+    expect(await w.recorder.moveTo(PHONE, OTHER, false, null)).toBe('repointed')
     expect(await w.rows(OTHER)).toHaveLength(2)
   })
 })
@@ -676,5 +696,136 @@ describe('saved stays that do not answer', () => {
     w.state.history = 'down'
     await expect(w.list(T0 - DAY)).rejects.toThrow('history down')
     expect(w.lines.some((l) => l.message.includes('the saved stays did not answer'))).toBe(false)
+  })
+})
+
+describe('a phone that changed owner', () => {
+  const bob: CapCaller = { userId: 'bob', isAdmin: false }
+  const admin: CapCaller = { userId: 'root', isAdmin: true }
+  const movement = (w: Awaited<ReturnType<typeof world>>, caller: CapCaller) =>
+    w.service.getMovement({ deviceId: PHONE, locale: 'en', caller })
+
+  /** Alice's day, saved, then the phone is Bob's from `ownerSince`. */
+  async function handedOver() {
+    const w = await world()
+    w.trails.set(PHONE, oldBatch())
+    await w.recorder.run(PHONE)
+    w.state.owner = 'bob'
+    w.state.ownerSince = T0 - HOUR
+    return w
+  }
+
+  it('shows the new owner nothing from before, the place it was held at included', async () => {
+    const w = await handedOver()
+    expect(await w.list(T0 - DAY, T0, 'en', bob)).toEqual({ stays: [], truncated: false })
+    // A window that opens after the change: the held position is still the old owner's.
+    expect((await w.list(T0 - HOUR / 2, T0, 'en', bob)).stays).toEqual([])
+    expect(await movement(w, bob)).toEqual({ state: 'unknown' })
+  })
+
+  it('shows the new owner their own stays, saved and open', async () => {
+    const w = await handedOver()
+    w.state.now = T0 + 3 * HOUR
+    w.trails.get(PHONE)?.push({ at: T0, ...A }, { at: T0 + HOUR, ...B })
+    await w.recorder.run(PHONE)
+    expect(spans((await w.list(T0 - DAY, w.state.now, 'en', bob)).stays)).toEqual([
+      [T0, T0 + HOUR],
+      [T0 + HOUR, null],
+    ])
+    expect(await movement(w, bob)).toMatchObject({ state: 'at-stay' })
+  })
+
+  it('an administrator keeps reading everything, and nothing is deleted', async () => {
+    const w = await handedOver()
+    expect(spans((await w.list(T0 - DAY, T0, 'en', admin)).stays)).toEqual([
+      [T0 - 6 * HOUR, T0 - 5.5 * HOUR],
+      [T0 - 5.5 * HOUR + MINUTE, T0 - 4 * HOUR],
+      [T0 - 4 * HOUR, null],
+    ])
+    expect(await movement(w, admin)).toMatchObject({ state: 'at-stay' })
+  })
+
+  it("a merge keeps the former owner's stays of the duplicate from the owner", async () => {
+    const w = await world()
+    w.trails.set(OTHER, oldBatch())
+    w.state.owner = 'bob'
+    await w.recorder.moveTo(OTHER, PHONE, false, T0 - 5 * HOUR)
+    expect(await w.rows()).toHaveLength(2)
+    expect((await w.list(T0 - DAY, T0, 'en', bob)).stays).toEqual([])
+    expect((await w.list(T0 - DAY, T0, 'en', admin)).stays).toHaveLength(2)
+  })
+})
+
+describe('a merge cut short by a restart', () => {
+  it('does not save the last days of the duplicate twice, a clipped start included', async () => {
+    const w = await world()
+    // At A since long before the first run looks back: the start of the first row is clipped.
+    w.trails.set(OTHER, [
+      { at: T0 - 30 * DAY, ...A },
+      { at: T0 - 5 * HOUR, ...B },
+      { at: T0 - 3 * HOUR, ...C },
+    ])
+    await w.recorder.moveTo(OTHER, PHONE, false, null)
+    const once = await w.rows()
+    expect(once).toHaveLength(2)
+    // The hub restarts before the duplicate is removed: a new recorder knows of no move.
+    w.state.now = T0 + HOUR
+    const restarted = w.newRecorder()
+    await restarted.pass()
+    expect((await w.rows(OTHER)).length).toBeGreaterThan(0)
+    await restarted.moveTo(OTHER, PHONE, false, null)
+    expect(await w.rows(OTHER)).toEqual([])
+    expect(rowSpans(await w.rows())).toEqual(rowSpans(once))
+  })
+
+  it('a moved stay the duplicate prolonged meanwhile becomes one longer row', async () => {
+    const w = await world()
+    const body = (endMs: number) => ({
+      endMs,
+      ...A,
+      fixCount: 1,
+      startClipped: false,
+      origin: 'own' as const,
+      placeIds: [],
+      addressState: 'none' as const,
+      addressWork: 'done' as const,
+      attempts: 1,
+      savedAt: T0,
+    })
+    await w.store.rewrite(OTHER, [], [{ startMs: T0 - 5 * HOUR, body: body(T0 - 4 * HOUR) }])
+    await w.store.moveTo(OTHER, PHONE, false, null)
+    await w.store.rewrite(OTHER, [], [{ startMs: T0 - 4.5 * HOUR, body: body(T0 - 3 * HOUR) }])
+    await w.store.moveTo(OTHER, PHONE, false, null)
+    expect(rowSpans(await w.rows())).toEqual([[T0 - 5 * HOUR, T0 - 3 * HOUR]])
+  })
+})
+
+describe('the moved rows are read by device', () => {
+  it('asks only the rows of its own device', async () => {
+    const w = await world()
+    w.trails.set(OTHER, oldBatch())
+    await w.recorder.moveTo(OTHER, PHONE, false, null)
+    const seen: unknown[] = []
+    const store = new StayStore({
+      transact: (ops) => w.records.transact(ops),
+      kind: (kind) => {
+        const real = w.records.kind(kind)
+        return new Proxy(real, {
+          get: (target, key) => {
+            const value: unknown = Reflect.get(target, key)
+            if (key === 'query')
+              return (query: Parameters<typeof real.query>[0]) => {
+                seen.push(query.where)
+                return real.query(query)
+              }
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      },
+    })
+    expect(await store.overlapping(PHONE, T0 - 5 * HOUR, T0)).toHaveLength(1)
+    expect(seen.filter((where) => where !== undefined)).toEqual([
+      { movedTo: PHONE, endMs: { gt: T0 - 5 * HOUR } },
+    ])
   })
 })

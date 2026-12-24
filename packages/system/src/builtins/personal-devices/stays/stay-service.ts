@@ -10,8 +10,10 @@ import {
   type Place,
   type Stay,
 } from '@dominevo/types'
+import { positionPastCut } from '../../../auth/scope-access.js'
 import { personalDeviceError } from '../personal-device-errors.js'
 import { placeIdsAt, type StayWindow } from './stay-clustering.js'
+import { rowsFrom, trailFrom } from './stay-owner-cut.js'
 import { type ReadStay, readStays, type StayReading } from './stay-reader.js'
 import type { SavedStay, SavedStayReader } from './stay-store.js'
 import type { ReadCoordinate } from './stay-trail.js'
@@ -30,6 +32,8 @@ export interface StayPorts {
   now(): number
   /** The owner device-manager holds; null = no such device. */
   ownerOf(deviceId: number): Promise<string | null>
+  /** When the device last passed to another owner; null = never. Read after `ownerOf`. */
+  ownerSinceOf(deviceId: number): Promise<number | null>
   readonly readCoordinate: ReadCoordinate
   /** The saved stays (D1250); one that throws is logged and the trail alone answers. */
   readonly saved: SavedStayReader
@@ -48,6 +52,14 @@ interface Called {
   readonly caller: CapCaller
 }
 
+/** How much of the past of a device a caller may read. */
+interface PastView {
+  /** An administrator: every row, a former owner's included. */
+  readonly whole: boolean
+  /** Nothing older than this; null = the owner never changed, or an administrator asks. */
+  readonly cutMs: number | null
+}
+
 /** The saved rows did not answer; told apart from a history that did not. */
 class SavedRowsError extends Error {}
 
@@ -61,7 +73,7 @@ function named(rows: SavedStayReader): SavedStayReader {
     }
   }
   return {
-    first: (deviceId) => guard(rows.first(deviceId)),
+    first: (deviceId, fromMs) => guard(rows.first(deviceId, fromMs)),
     last: (deviceId) => guard(rows.last(deviceId)),
     overlapping: (deviceId, sinceMs, untilMs) =>
       guard(rows.overlapping(deviceId, sinceMs, untilMs)),
@@ -106,17 +118,27 @@ export class StayService {
   async listStays(
     input: PersonalDeviceListStaysInput & Called,
   ): Promise<PersonalDeviceListStaysResult> {
-    await this.gate(input.deviceId, input.caller)
-    const { stays, truncated } = await this.compute(input.deviceId, input.sinceMs, input.untilMs)
+    const view = await this.gate(input.deviceId, input.caller)
+    const { stays, truncated } = await this.compute(
+      input.deviceId,
+      view,
+      input.sinceMs,
+      input.untilMs,
+    )
     return { stays: await this.decorate(input.deviceId, stays, input.locale), truncated }
   }
 
   async getMovement(
     input: PersonalDeviceGetMovementInput & Called,
   ): Promise<PersonalDeviceMovement> {
-    await this.gate(input.deviceId, input.caller)
+    const view = await this.gate(input.deviceId, input.caller)
     const now = this.ports.now()
-    const { stays, lastFix } = await this.compute(input.deviceId, now - MOVEMENT_LOOKBACK_MS, now)
+    const { stays, lastFix } = await this.compute(
+      input.deviceId,
+      view,
+      now - MOVEMENT_LOOKBACK_MS,
+      now,
+    )
     if (lastFix === null) return { state: 'unknown' }
     // Not always the last of the list: a stay moved from another record can begin after it.
     const open = stays.find(({ stay }) => stay.endMs === null)
@@ -137,15 +159,28 @@ export class StayService {
     }
   }
 
-  private async gate(deviceId: number, caller: CapCaller): Promise<void> {
+  /** Refuses who may not read the device, and says how much of its past the others may. */
+  private async gate(deviceId: number, caller: CapCaller): Promise<PastView> {
     const owner = await this.ports.ownerOf(deviceId)
     if (owner === null) throw personalDeviceError('not-found', deviceId)
     if (!caller.isAdmin && owner !== caller.userId) throw personalDeviceError('not-owner', deviceId)
+    if (caller.isAdmin) return { whole: true, cutMs: null }
+    return {
+      whole: false,
+      cutMs: positionPastCut(caller, await this.ports.ownerSinceOf(deviceId)),
+    }
   }
 
-  private async compute(deviceId: number, sinceMs: number, untilMs: number): Promise<StayReading> {
+  private async compute(
+    deviceId: number,
+    view: PastView,
+    askedMs: number,
+    untilMs: number,
+  ): Promise<StayReading> {
+    const sinceMs = Math.max(askedMs, view.cutMs ?? askedMs)
+    if (untilMs <= sinceMs) return { stays: [], lastFix: null, truncated: false }
     const window = { sinceMs, untilMs, nowMs: this.ports.now() }
-    const reading = await this.read(deviceId, window)
+    const reading = await this.read(deviceId, view, window)
     if (reading.truncated) {
       this.ports.logger.warn(
         'personal device stays: the history cut the trail to its newest points',
@@ -156,16 +191,19 @@ export class StayService {
   }
 
   /** With the saved rows, or without them when any read of them fails: the trail alone still tells the stays. */
-  private async read(deviceId: number, window: StayWindow): Promise<StayReading> {
+  private async read(deviceId: number, view: PastView, window: StayWindow): Promise<StayReading> {
+    const { readCoordinate, saved } = this.ports
+    const trail = view.cutMs === null ? readCoordinate : trailFrom(readCoordinate, view.cutMs)
+    const rows = view.whole ? saved : rowsFrom(saved, view.cutMs)
     try {
-      return await readStays(this.ports.readCoordinate, named(this.ports.saved), deviceId, window)
+      return await readStays(trail, named(rows), deviceId, window)
     } catch (err: unknown) {
       if (!(err instanceof SavedRowsError)) throw err
       this.ports.logger.warn('personal device stays: the saved stays did not answer', {
         tags: { deviceId },
         meta: { error: err.message },
       })
-      return readStays(this.ports.readCoordinate, NO_ROWS, deviceId, window)
+      return readStays(trail, NO_ROWS, deviceId, window)
     }
   }
 

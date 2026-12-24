@@ -261,6 +261,11 @@ export const DeviceInfoSchema = z.object({
   linkDeviceId: z.number().nullable().optional(),
   /** The user who owns the device (planning#946). Absent = unowned. */
   ownerUserId: z.string().optional(),
+  /**
+   * When (ms) the device last passed from one owner to another: a non-administrator reads its
+   * position history from here on (D1250). Absent = it never changed owner.
+   */
+  ownerSince: z.number().optional(),
   /** Durable primary-child override for a CONTAINER device, keyed on the
    *  chosen child's re-sync/rename-stable `entityId`. Survives a re-sync
    *  that reallocates the child's numeric id. `null` clears the override. */
@@ -503,6 +508,11 @@ export const DeviceMetaSchema = z.object({
   linkDeviceId: z.number().nullable().optional(),
   /** The user who owns the device (planning#946). Absent = unowned. */
   ownerUserId: z.string().optional(),
+  /**
+   * When (ms) the device last passed from one owner to another: a non-administrator reads its
+   * position history from here on (D1250). Absent = it never changed owner.
+   */
+  ownerSince: z.number().optional(),
   /** Durable primary-child override for a CONTAINER device, keyed on the
    *  chosen child's re-sync/rename-stable `entityId`. See `DeviceMeta`. */
   primaryChildEntityId: z.string().nullable().optional(),

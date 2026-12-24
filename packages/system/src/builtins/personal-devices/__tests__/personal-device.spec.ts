@@ -7,7 +7,7 @@ import {
   type BatteryStatus,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PersonalDevice } from '../devices/personal-device.js'
+import { PersonalDevice, TRAIL_FAILURE_GRACE_MS } from '../devices/personal-device.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import type { PersonalReadingSink } from '../personal-device-registry.js'
 
@@ -348,6 +348,38 @@ describe('PersonalDevice', () => {
     expect(out).toMatchObject({ trail: 'recorded', locationsApplied: 2, locationsIgnored: null })
     expect(recordCapSamples.mock.calls[1]?.[0].samples.map((s) => s.at)).toEqual([100, 200])
     expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(200)
+  })
+
+  it('moves the live position after a bounded time of failure, and says once that the trail loses points', async () => {
+    const { device } = await phone()
+    recordCapSamples.mockRejectedValue(new Error('history is down'))
+    quiet.warn.mockClear()
+    const at = (now: number, fixAt: number) =>
+      device.applyReport(
+        { ...BASE, at: now, locations: [{ latitude: 45, longitude: 9, fixAt }] },
+        now,
+      )
+    const live = () => device.runtimeState.getCapState<LocationStatus>('location')?.fixAt
+    const lost = () => quiet.warn.mock.calls.filter(([m]) => String(m).includes('losing points'))
+    const start = 10_000_000
+    expect((await at(start, start)).trail).toBe('not-recorded')
+    expect((await at(start + TRAIL_FAILURE_GRACE_MS - 1, start + 1)).trail).toBe('not-recorded')
+    expect(live()).toBeNull()
+    expect(lost()).toEqual([])
+    // The bound: the phone is told not to send these again, they would be stale.
+    const late = start + TRAIL_FAILURE_GRACE_MS
+    expect(await at(late, late)).toMatchObject({ trail: 'refused', locationsApplied: 1 })
+    expect(live()).toBe(late)
+    await at(late + 60_000, late + 60_000)
+    expect(live()).toBe(late + 60_000)
+    expect(lost()).toEqual([
+      [expect.any(String), expect.objectContaining({ tags: { deviceId: 42 } })],
+    ])
+    // The history is back: the next failure is a new one, and gets its own bound.
+    recordCapSamples.mockResolvedValueOnce({ accepted: 1, refused: [] })
+    await at(late + 120_000, late + 120_000)
+    expect((await at(late + 180_000, late + 180_000)).trail).toBe('not-recorded')
+    expect(live()).toBe(late + 120_000)
   })
 
   it.each([

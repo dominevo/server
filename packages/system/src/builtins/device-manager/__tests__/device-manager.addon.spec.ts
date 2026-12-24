@@ -2064,6 +2064,44 @@ describe('DeviceManagerAddon', () => {
       expect((await provider.getDevice({ deviceId: id }))?.ownerUserId).toBeUndefined()
     })
 
+    it('dates a change of owner, and only a change', async () => {
+      const { provider } = await setup(null)
+      const { id } = await provider.allocateDeviceId({ addonId: 'rtsp', stableId: 'cam-cut' })
+      await provider.registerDevice({
+        addonId: 'rtsp',
+        stableId: 'cam-cut',
+        id,
+        type: 'camera',
+        name: 'Owned',
+        parentDeviceId: null,
+        config: {},
+      })
+      const since = async () => (await provider.getDevice({ deviceId: id }))?.ownerSince
+      const clock = vi.spyOn(Date, 'now')
+      try {
+        clock.mockReturnValue(1_000)
+        await provider.setOwner({ deviceId: id, userId: 'alice' })
+        expect(await since()).toBeUndefined()
+        clock.mockReturnValue(2_000)
+        await provider.setOwner({ deviceId: id, userId: 'alice' })
+        expect(await since()).toBeUndefined()
+        clock.mockReturnValue(3_000)
+        await provider.setOwner({ deviceId: id, userId: 'bob' })
+        expect(await since()).toBe(3_000)
+        const slim = await provider.listAll({ projection: 'slim', deviceIds: [id] })
+        expect(slim.find((d) => d.id === id)?.ownerSince).toBe(3_000)
+        // Through "no owner": cut when it is cleared, and again when someone else takes it.
+        clock.mockReturnValue(4_000)
+        await provider.setOwner({ deviceId: id, userId: null })
+        expect(await since()).toBe(4_000)
+        clock.mockReturnValue(5_000)
+        await provider.setOwner({ deviceId: id, userId: 'carol' })
+        expect(await since()).toBe(5_000)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+
     it('refuses an unknown device', async () => {
       const { provider } = await setup(null)
       await expect(provider.setOwner({ deviceId: 99999, userId: 'u' })).rejects.toThrow(

@@ -43,11 +43,32 @@ had in the hub's language. The open stay is never saved: it is computed on reque
   next registration. Then its rows move to the survivor and are marked `moved`. The survivor does
   not have the trail they came from, so they are never computed again, and its own runs start from
   its own last row. Stays of the two records can therefore overlap in time, and both are shown. A stay
-  that starts at the same time in both stays the survivor's.
+  that starts at the same time in both stays the survivor's. A merge cut short by a restart computes
+  the last days of the duplicate again: a row that overlaps one already moved, at the same place, is
+  the same stay. It is joined to the moved row (the longer of the two), never saved beside it. Two
+  records are merged only when their CURRENT owners are the same user; who registered them decides
+  only when neither has an owner.
 - **Reading.** `listStays` and `getMovement` serve the saved rows plus the trail after the last one;
   a window from before the first row is computed from the trail. An address in another language is
   asked of the geocoder, and the saved one is served when it does not answer. The window of a call is
   at most 31 days.
+- **A device that changed owner.** The positions from before the change stay the former owner's.
+  `deviceManager.setOwner` writes `ownerSince` in the same row write as `ownerUserId`, whenever the
+  device leaves an owner. The first owner ever sets no date. Clearing the owner counts as leaving, so
+  owner, nobody, other owner is a change too; giving the device to anyone while a date exists dates it
+  again, because the row no longer says who the last owner was (the same user coming back loses the
+  past as well). A caller who is not an administrator reads from that date on: in `listStays` and
+  `getMovement`, and in `deviceHistory.query` and `listSeries` for the `location` series of any
+  device. The value held from before the date, a stay that began before it and a rollup bucket that
+  opened before it are dropped, not clipped. Nothing is deleted, and administrators read everything.
+  A row a merge moves after a change of owner carries `formerOwner`, because the date goes with the
+  record it came from; only administrators read it.
+- **What leaves the hub.** The address of EVERY closed stay of EVERY personal device is asked of the
+  configured address service when the stay is saved, with no user asking. The default service is the
+  public OpenStreetMap Nominatim, so on a hub that never changed the setting the places where people
+  stay reach a third party. The setting says so; clearing it stops every lookup.
+- **Removal.** The rows of a removed device are deleted also when its push registration cannot be
+  revoked; the hook then fails and is retried. Its positions are not sent to the address service again.
 
 ## Consequences
 
@@ -65,4 +86,4 @@ No log line carries a coordinate or an address.
 
 `stay-recorder.spec.ts` runs the recorder and the readers over the real records engine,
 `personal-device-late-trail.spec.ts` over the real device history, and `stay-wiring.spec.ts` through
-the addon itself.
+the addon itself. `position-owner-cut.spec.ts` asks the device history as the new owner.

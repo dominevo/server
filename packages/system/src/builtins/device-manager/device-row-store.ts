@@ -158,6 +158,8 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'linkDeviceId', type: 'INTEGER' },
   // The owning user (planning#946): nullable TEXT, additive ALTER. Absent = unowned.
   { name: 'ownerUserId', type: 'TEXT' },
+  // When it last passed from one owner to another (D1250): nullable INTEGER, additive ALTER.
+  { name: 'ownerSince', type: 'INTEGER' },
   { name: 'primaryChildEntityId', type: 'TEXT' },
   { name: 'childLayout', type: 'JSON' },
   { name: 'primaryChildPreference', type: 'JSON' },
@@ -314,6 +316,7 @@ export interface DeviceRowPatch {
   readonly integrationId?: string | null
   readonly linkDeviceId?: number | null
   readonly ownerUserId?: string | null
+  readonly ownerSince?: number | null
   readonly primaryChildEntityId?: string | null
   readonly childLayout?: ChildLayout | null
   readonly primaryChildPreference?: readonly string[] | null
@@ -340,7 +343,7 @@ export interface DeviceRowPatch {
  * intercept the primary-key conflict. Every `NOT NULL` column is therefore
  * required here, and the type is what keeps it that way.
  *
- * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `primaryChildEntityId`,
+ * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `ownerSince`, `primaryChildEntityId`,
  * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `role`, `display`, `tileChoice`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
@@ -500,6 +503,7 @@ export function decodeDeviceRow(
   const integrationId = readString(data['integrationId'])
   const linkDeviceId = readNumber(data['linkDeviceId'])
   const ownerUserId = readString(data['ownerUserId'])
+  const ownerSince = readNumber(data['ownerSince'])
   const primaryChildEntityId = readString(data['primaryChildEntityId'])
   const role = readString(data['role'])
   const alias = readString(data['alias'])
@@ -543,6 +547,7 @@ export function decodeDeviceRow(
     ...(integrationId !== undefined ? { integrationId } : {}),
     ...(linkDeviceId !== undefined ? { linkDeviceId } : {}),
     ...(ownerUserId !== undefined ? { ownerUserId } : {}),
+    ...(ownerSince !== undefined ? { ownerSince } : {}),
     ...(primaryChildEntityId !== undefined ? { primaryChildEntityId } : {}),
     ...(isChildLayout(rawChildLayout) ? { childLayout: rawChildLayout } : {}),
     ...(primaryChildPreference !== undefined ? { primaryChildPreference } : {}),
@@ -611,6 +616,7 @@ export function encodeDeviceRow(
     integrationId: meta.integrationId ?? null,
     linkDeviceId: meta.linkDeviceId ?? null,
     ownerUserId: meta.ownerUserId ?? null,
+    ownerSince: meta.ownerSince ?? null,
     primaryChildEntityId: meta.primaryChildEntityId ?? null,
     childLayout: meta.childLayout ?? null,
     primaryChildPreference:

@@ -22,6 +22,8 @@ export const TRAIL_MIN_SLICE_MS: number = 60 * 60 * 1000
 export interface CoordinateRead {
   /** The value held into the window (the last point before it); null = none. */
   readonly held: number | null
+  /** When that point was; null = none. */
+  readonly heldAtMs: number | null
   readonly points: readonly CoordinatePoint[]
   /** The history cut the answer to its newest points. */
   readonly truncated: boolean
@@ -59,6 +61,7 @@ async function readWhole(
   )
   return {
     held: older.held,
+    heldAtMs: older.heldAtMs,
     points: [...byTime.values()].sort((a, b) => a.atMs - b.atMs),
     truncated: older.truncated || newer.truncated,
   }

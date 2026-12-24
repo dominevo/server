@@ -66,6 +66,7 @@ function harness(
         : key === STAY_LATITUDE_KEY
           ? options.held.lat
           : options.held.lon,
+    heldAtMs: options.held === undefined ? null : 0,
     points: trail.map((t) => ({ atMs: t.at, value: key === STAY_LATITUDE_KEY ? t.lat : t.lon })),
     truncated: options.truncated ?? false,
   })
@@ -73,6 +74,7 @@ function harness(
     logger: log,
     now: () => NOW,
     ownerOf: async (deviceId) => (deviceId === 7 ? 'alice' : null),
+    ownerSinceOf: async () => null,
     readCoordinate: async (_deviceId, key) =>
       key === STAY_LATITUDE_KEY || key === STAY_LONGITUDE_KEY ? read(key) : read(key),
     saved: { first: async () => null, last: async () => null, overlapping: async () => [] },

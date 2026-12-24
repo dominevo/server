@@ -73,6 +73,23 @@ describe('personal device removal hook', () => {
     expect(out.counts['saved-stays']).toBe(3)
   })
 
+  it('deletes the saved stays also when the revoke fails, and still throws to be retried', async () => {
+    const removed: number[] = []
+    const hook = buildPersonalDeviceRemovalHook(
+      quiet,
+      {
+        revokeForRemoval: async () => {
+          throw new Error('relay down')
+        },
+      },
+      noPairings,
+      noWalkie,
+      { removeDevice: async (id) => (removed.push(id), 1) },
+    )
+    await expect(hook.onDeviceRemoved(REMOVED)).rejects.toThrow('relay down')
+    expect(removed).toEqual([31])
+  })
+
   it('has no data to list for the cleanup', async () => {
     expect(
       await buildPersonalDeviceRemovalHook(

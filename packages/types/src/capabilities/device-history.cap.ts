@@ -348,6 +348,7 @@ export const deviceHistoryCapability = {
     listSeries: method(
       z.object({ deviceId: z.number().int() }),
       z.array(SeriesInfoSchema).readonly(),
+      { auth: 'protected', kind: 'query', caller: 'required', systemCaller: true },
     ),
     /**
      * A NODE's series. The subject is `forNodeId`, never `nodeId`: a top-level
@@ -367,8 +368,15 @@ export const deviceHistoryCapability = {
      * `maxPoints` points are returned and `truncated` is true. A series fed by
      * closed buckets has no raw rows, so `auto` never answers it from raw; nor
      * {@link DEVICE_HISTORY_ENERGY_KEY}, which is computed from rollups.
+     *
+     * The position of a device that changed owner answers a non-administrator only from that change
+     * on, the held value included (D1250). A call with no caller is an addon's own and reads all.
      */
-    query: method(z.object({ deviceId: z.number().int(), ...QueryWindowShape }), QueryResultSchema),
+    query: method(
+      z.object({ deviceId: z.number().int(), ...QueryWindowShape }),
+      QueryResultSchema,
+      { auth: 'protected', kind: 'query', caller: 'required', systemCaller: true },
+    ),
     /** Query the history stored on one node over a time window. */
     queryNode: method(
       z.object({ forNodeId: z.string().min(1), ...QueryWindowShape }),

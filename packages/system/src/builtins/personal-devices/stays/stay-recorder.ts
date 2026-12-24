@@ -73,7 +73,10 @@ export class StayRecorder {
   /** Devices the next pass computes again: their last run may have missed a trail. */
   private readonly unsettled = new Set<number>()
   private readonly gone = new Set<number>()
-  /** Duplicates whose rows went to the survivor: no run writes theirs again, until they report. */
+  /**
+   * Duplicates whose rows went to the survivor: no run writes theirs again, until they report. Lost
+   * at a restart; the store then joins what was saved twice when the merge is completed.
+   */
   private readonly movedAway = new Set<number>()
   private firstPass = true
   private disposed = false
@@ -141,18 +144,24 @@ export class StayRecorder {
   /**
    * The rows of a duplicate record go to the survivor. Its trail goes with it, so the closed stays
    * not saved yet are saved first; when that cannot be done it throws, and nothing is moved.
+   * `formerUntilMs`: until when the duplicate had another owner; null = always this one.
    */
-  moveTo(fromDeviceId: number, toDeviceId: number, dryRun: boolean): Promise<StayMove> {
+  moveTo(
+    fromDeviceId: number,
+    toDeviceId: number,
+    dryRun: boolean,
+    formerUntilMs: number | null,
+  ): Promise<StayMove> {
     const [first, second] =
       fromDeviceId < toDeviceId ? [fromDeviceId, toDeviceId] : [toDeviceId, fromDeviceId]
     return this.lane(first, () =>
       this.lane(second, async () => {
-        if (dryRun) return this.ports.store.moveTo(fromDeviceId, toDeviceId, true)
+        if (dryRun) return this.ports.store.moveTo(fromDeviceId, toDeviceId, true, formerUntilMs)
         if (this.disposed) throw new Error('the stay recorder is stopped')
         if (!(await this.saveStays(fromDeviceId))) {
           throw new Error('the history cut the trail of the duplicate: its stays are not saved')
         }
-        const move = await this.ports.store.moveTo(fromDeviceId, toDeviceId, false)
+        const move = await this.ports.store.moveTo(fromDeviceId, toDeviceId, false, formerUntilMs)
         this.movedAway.add(fromDeviceId)
         this.forgetWork(fromDeviceId)
         return move

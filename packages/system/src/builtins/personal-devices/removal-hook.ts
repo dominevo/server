@@ -56,7 +56,8 @@ export function buildPersonalDeviceRemovalHook(
       // its own credential (planning#1282), and a watch that goes has its credential revoked
       // by `revokeForRemoval` below, the same door every personal device's credential leaves by.
       const grants = pairings.cancelForPhone(input.deviceId)
-      let registrations: number
+      let registrations = 0
+      let refused: { readonly error: unknown } | null = null
       try {
         registrations = await push.revokeForRemoval(input.deviceId)
       } catch (err: unknown) {
@@ -64,10 +65,12 @@ export function buildPersonalDeviceRemovalHook(
           tags: { deviceId: input.deviceId },
           meta: { error: err instanceof Error ? err.message : String(err) },
         })
-        throw err
+        refused = { error: err }
       }
-      // After the credential, which must never wait for a row to go.
+      // After the credential, which must never wait for a row to go; and also when it was not
+      // revoked: the positions of a removed phone never go to the geocoder again.
       const savedStays = await stays.removeDevice(input.deviceId)
+      if (refused !== null) throw refused.error
       return {
         counts: {
           'live-handles': handles,
