@@ -8,7 +8,7 @@
  * barrel (`ALL_CAPABILITY_DEFINITIONS`), which would cost ~144MB RSS per
  * forked runner. See docs/decisions/adr-0028.md.
  *
- * Coverage: 37 collection caps, 59 array methods.
+ * Coverage: 37 collection caps, 58 array methods.
  */
 export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -38,7 +38,7 @@ export const COLLECTION_ARRAY_METHODS: Readonly<Record<string, readonly string[]
   "mqtt-broker": ["listBrokers"],
   "network-access": ["listEndpoints"],
   "notification-output": ["discoverTargets", "listTargetKinds"],
-  "notification-source": ["listKinds", "listRules"],
+  "notification-source": ["listKinds"],
   "recording": ["listSources"],
   "remote-layout-components": ["listComponents"],
   "retention-source": ["listRetentionKnobs"],

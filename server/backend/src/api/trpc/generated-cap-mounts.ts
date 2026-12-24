@@ -2006,9 +2006,6 @@ export function mountAllCaps(services: MountAllCapsServices) {
         listKinds: concatCollection(providers, 'listKinds') as InferProvider<
           typeof notificationSourceCapability
         >['listKinds'],
-        listRules: concatCollection(providers, 'listRules') as InferProvider<
-          typeof notificationSourceCapability
-        >['listRules'],
       }
     }, remoteCapProxy),
     notifier: createCapRouter_notifier(

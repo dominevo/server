@@ -17,17 +17,52 @@ import {
  * - A person sees and changes the rules they own, of `personal` kinds whose feature they hold.
  *   Somebody else's rule is answered `not-found`, exactly like one that does not exist.
  * - An administrator sees and changes all, and may name another `ownerUserId` for a new rule.
- * - A person may use only the notification targets they may use today.
+ * - A house rule (no owner) is changed by administrators only. A person sees it, read-only, when
+ *   its kind is `readable`, they may use the kind and they see every device the rule names.
+ * - A rule names only notification targets its owner may use, and devices its owner sees, now.
  * - A device credential, a share link and any token that is not a person or an administrator are
  *   refused with FORBIDDEN.
  *
  * Every refusal of a change is an answer (`RuleChangeResult`), so a form can show it.
  */
 
-/** `unavailable`: the addon did not answer in time or its answer was not readable. Never "no rules". */
+/**
+ * The `code` of every refusal the front door itself gives, each with a text in the asked language.
+ * An app shows `message` and needs a code only where it does something else with it.
+ */
+export const APP_RULE_REFUSAL_CODES = [
+  'unavailable',
+  'unknown-addon',
+  'unknown-kind',
+  'cannot-create',
+  'already-exists',
+  'cannot-test',
+  'read-only',
+  'owner-not-allowed',
+  'owner-fixed',
+  'owner-not-taken',
+  'unknown-owner',
+  'users-unreadable',
+  'target-not-allowed',
+  'targets-unreadable',
+  'device-not-visible',
+  'devices-unreadable',
+  'bad-answer',
+] as const
+export type AppRuleRefusalCode = (typeof APP_RULE_REFUSAL_CODES)[number]
+
+/**
+ * `partial`: the addon answered, and some of its kinds or rules could not be read; the others are
+ * there. `unavailable`: it did not answer in time, or nothing of its answer was readable. Neither
+ * is ever "no rules".
+ */
 export const AppRuleSourceStatusSchema = z.object({
   addonId: z.string(),
-  status: z.enum(['ok', 'unavailable']),
+  status: z.enum(['ok', 'partial', 'unavailable']),
+  /** With `partial`: how many were left out. */
+  skipped: z.number().int().positive().optional(),
+  /** For an administrator, the ids of the ones left out, as far as they have one. */
+  skippedIds: z.array(z.string()).optional(),
 })
 export type AppRuleSourceStatus = z.infer<typeof AppRuleSourceStatusSchema>
 
@@ -70,7 +105,14 @@ export const AppRuleListSchema = z.object({
 })
 export type AppRuleList = z.infer<typeof AppRuleListSchema>
 
-const RuleRefSchema = z.object({ addonId: z.string().min(1), id: z.string().min(1) })
+/** The language of the answer: its issues, its refusal and the rule's `summary`. */
+const ChangeLocale = LocaleSchema.optional()
+
+const RuleRefSchema = z.object({
+  addonId: z.string().min(1),
+  id: z.string().min(1),
+  locale: ChangeLocale,
+})
 
 const OwnerField = z
   .string()
@@ -94,6 +136,7 @@ export const SaveAppRuleInputSchema = z.object({
    * field therefore cannot erase it.
    */
   config: z.record(z.string(), z.unknown()),
+  locale: ChangeLocale,
 })
 export type SaveAppRuleInput = z.infer<typeof SaveAppRuleInputSchema>
 
@@ -112,11 +155,14 @@ export const appRulesCapability = {
         role: 'baseline',
       },
     ),
-    /** The caller's rules; every rule for an administrator. */
+    /**
+     * The caller's rules and the house rules they may read; every rule for an administrator.
+     * `sources` names exactly the addons `listSources` shows this caller.
+     */
     list: method(
       z.object({
         addonId: z.string().min(1).optional(),
-        /** Only the caller's own rules, for an administrator too (an app's own page). */
+        /** Only the rules the caller owns, for an administrator too (an app's own page). */
         mine: z.boolean().optional(),
         locale: LocaleSchema.optional(),
       }),
@@ -151,6 +197,7 @@ export const appRulesCapability = {
         kindId: z.string().min(1),
         ownerUserId: OwnerField,
         config: z.record(z.string(), z.unknown()),
+        locale: ChangeLocale,
       }),
       RuleChangeResultSchema,
       { kind: 'mutation', auth: 'protected', caller: 'required', role: 'baseline' },
