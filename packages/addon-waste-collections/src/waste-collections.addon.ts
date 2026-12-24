@@ -127,6 +127,7 @@ export class WasteCollectionsAddon extends BaseAddon<WasteConfig> {
       logger: this.ctx.logger,
       listConfigured: () => this.configuredSources(),
       getEntries: (id) => this.cache.get(id) ?? [],
+      hasEntries: (id) => this.cache.has(id),
     })
 
     this.ctx.logger.info('Initialized — waste calendar-source', {

@@ -2,6 +2,7 @@ import { createRecordsAccess, type ImportedCalendarRow } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import {
+  createImportedCalendarSource,
   ImportedCalendars,
   type ImportedCalendarsLogger,
   importedCalendarRecordKinds,
@@ -373,5 +374,29 @@ describe('ImportedCalendars writes (planning#1393)', () => {
     expect(first).toHaveLength(1)
     expect(second).toEqual(first)
     expect((await cals.rowsOf(id))[0]?.uid).toBeDefined()
+  })
+})
+
+describe('createImportedCalendarSource: a checked read (planning#1452)', () => {
+  it('a calendar whose rows cannot be read is unread, as is one that does not exist', async () => {
+    const source = createImportedCalendarSource({
+      listCalendars: async () => [
+        { id: 'cal_ok', name: 'Bins' },
+        { id: 'cal_bad', name: 'Broken' },
+      ],
+      rowsOf: async (instanceId) => {
+        if (instanceId === 'cal_bad') throw new Error('storage is busy')
+        return [{ uid: 'u1', date: '2026-10-20', title: 'Paper' }]
+      },
+    })
+    const out = await source.listEventsChecked?.({
+      ...WINDOW,
+      calendarIds: ['cal_ok', 'cal_bad', 'cal_none'],
+    })
+    expect(out?.events.map((e) => e.title)).toEqual(['Paper'])
+    expect(out?.unread).toEqual([
+      { calendarId: 'cal_bad', reason: 'unreachable' },
+      { calendarId: 'cal_none', reason: 'unreachable' },
+    ])
   })
 })

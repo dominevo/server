@@ -500,3 +500,57 @@ describe('createGoogleCalendarApi: answers are parsed, not cast', () => {
     ).rejects.toThrow()
   })
 })
+
+describe('createGoogleCalendarSource: a checked read (planning#1452)', () => {
+  const WINDOW = { startMs: Date.UTC(2026, 9, 1), endMs: Date.UTC(2026, 9, 31) }
+
+  function sourceOf(connected: boolean) {
+    const api: GoogleCalendarApi = {
+      ...NO_WRITES,
+      listCalendars: async () => [],
+      listEvents: async ({ calendarId }) => {
+        if (calendarId === 'broken@g') throw new GoogleApiError(500, 'backend error')
+        return [
+          { id: 'ev', summary: 'X', start: { date: '2026-10-20' }, end: { date: '2026-10-21' } },
+        ]
+      },
+    }
+    return createGoogleCalendarSource({
+      logger,
+      selectedCalendarIds: () =>
+        new Map([
+          ['google_001:ok@g', 'cal_ok'],
+          ['google_001:broken@g', 'cal_broken'],
+        ]),
+      accounts: () => [{ brokerId: 'google_001', connected, canWriteEvents: false, api }],
+    })
+  }
+
+  it('a calendar that answers 500 is named unread; the one that answered is read', async () => {
+    const out = await sourceOf(true).listEventsChecked?.({
+      ...WINDOW,
+      calendarIds: ['google_001:ok@g', 'google_001:broken@g'],
+    })
+    expect(out?.events.map((e) => e.calendarId)).toEqual(['google_001:ok@g'])
+    expect(out?.unread).toEqual([{ calendarId: 'google_001:broken@g', reason: 'unreachable' }])
+  })
+
+  it('an account that needs a sign-in, an unselected and an unknown calendar are all unread', async () => {
+    const signedOut = await sourceOf(false).listEventsChecked?.({
+      ...WINDOW,
+      calendarIds: ['google_001:ok@g'],
+    })
+    expect(signedOut).toEqual({
+      events: [],
+      unread: [{ calendarId: 'google_001:ok@g', reason: 'sign-in-required' }],
+    })
+    const strangers = await sourceOf(true).listEventsChecked?.({
+      ...WINDOW,
+      calendarIds: ['google_001:other@g', 'google_404:ok@g'],
+    })
+    expect(strangers?.unread).toEqual([
+      { calendarId: 'google_001:other@g', reason: 'unreachable' },
+      { calendarId: 'google_404:ok@g', reason: 'unreachable' },
+    ])
+  })
+})

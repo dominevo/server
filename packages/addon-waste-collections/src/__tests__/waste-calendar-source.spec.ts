@@ -112,3 +112,39 @@ describe('createWasteCalendarSource', () => {
     expect(hit[0]!.title).toBe('Bio')
   })
 })
+
+describe('createWasteCalendarSource: a checked read (planning#1452)', () => {
+  const configured: WasteSourceConfig[] = [
+    { id: 'a', label: 'Home', module: 'ics', args: {}, enabled: true },
+    { id: 'c', label: 'Cabin', module: 'ics', args: {}, enabled: true },
+  ]
+  const cache = new Map<string, readonly WasteCollectionEntry[]>([
+    ['a', [{ date: '2026-10-20', type: 'Bio' }]],
+  ])
+  const window = { startMs: Date.UTC(2026, 9, 1), endMs: Date.UTC(2026, 9, 31) }
+
+  it('a source whose collections were never fetched is unread, not empty', async () => {
+    const provider = createWasteCalendarSource({
+      logger,
+      listConfigured: () => configured,
+      getEntries: (id) => cache.get(id) ?? [],
+      hasEntries: (id) => cache.has(id),
+    })
+    const out = await provider.listEventsChecked?.({ ...window, calendarIds: ['a', 'c', 'zzz'] })
+    expect(out?.events.map((e) => e.title)).toEqual(['Bio'])
+    expect(out?.unread).toEqual([
+      { calendarId: 'c', reason: 'unreachable' },
+      { calendarId: 'zzz', reason: 'unreachable' },
+    ])
+  })
+
+  it('without a way to tell fetched from empty, every calendar is unread', async () => {
+    const provider = createWasteCalendarSource({
+      logger,
+      listConfigured: () => configured,
+      getEntries: (id) => cache.get(id) ?? [],
+    })
+    const out = await provider.listEventsChecked?.({ ...window, calendarIds: ['a'] })
+    expect(out?.unread).toEqual([{ calendarId: 'a', reason: 'unreachable' }])
+  })
+})

@@ -347,3 +347,88 @@ describe('createHaCalendarSource writes (planning#1393)', () => {
     expect(source.deleteEvent).toBeUndefined()
   })
 })
+
+describe('createHaCalendarSource: a checked read and a stable event id (planning#1452)', () => {
+  const state = (id: string) => ({
+    entity_id: id,
+    state: 'off',
+    attributes: {},
+    last_changed: '',
+    last_updated: '',
+    context: { id: 'x', parent_id: null, user_id: null },
+  })
+
+  function sourceOf(publish: ReturnType<typeof vi.fn>) {
+    return createHaCalendarSource({
+      brokers: {
+        listManagers: () => [
+          {
+            brokerId: 'ha_001',
+            manager: { snapshotAllStates: () => ({ 'calendar.a': state('calendar.a') }), publish },
+          },
+        ],
+      } as never,
+      selectedCalendarIds: () =>
+        new Map([
+          ['calendar.a', 'cal_a'],
+          ['calendar.gone', 'cal_gone'],
+        ]),
+      logger: { warn: vi.fn(), child: vi.fn() } as never,
+    })
+  }
+
+  const DENTIST = { summary: 'Dentist', start: '2024-03-10T09:00:00Z', end: '2024-03-10T10:00:00Z' }
+  const LUNCH = { summary: 'Lunch', start: '2024-03-09T12:00:00Z', end: '2024-03-09T13:00:00Z' }
+
+  it('an event without a uid keeps its id when the window around it changes', async () => {
+    const wide = vi.fn(async () => ({ response: { 'calendar.a': { events: [LUNCH, DENTIST] } } }))
+    const narrow = vi.fn(async () => ({ response: { 'calendar.a': { events: [DENTIST] } } }))
+    const inWide = await sourceOf(wide).listEvents({
+      startMs: Date.parse('2024-03-01T00:00:00Z'),
+      endMs: Date.parse('2024-03-31T00:00:00Z'),
+    })
+    const inNarrow = await sourceOf(narrow).listEvents({
+      startMs: Date.parse('2024-03-10T00:00:00Z'),
+      endMs: Date.parse('2024-03-11T00:00:00Z'),
+    })
+    const idOf = (events: readonly { title: string; id: string }[]): string | undefined =>
+      events.find((e) => e.title === 'Dentist')?.id
+    expect(idOf(inWide)).toBeDefined()
+    expect(idOf(inNarrow)).toBe(idOf(inWide))
+  })
+
+  it('two identical uid-less events in one answer still get two ids', async () => {
+    const publish = vi.fn(async () => ({ response: { 'calendar.a': { events: [DENTIST, DENTIST] } } }))
+    const events = await sourceOf(publish).listEvents({
+      startMs: Date.parse('2024-03-01T00:00:00Z'),
+      endMs: Date.parse('2024-03-31T00:00:00Z'),
+    })
+    expect(new Set(events.map((e) => e.id)).size).toBe(2)
+  })
+
+  it('a failed get_events names the calendar unread instead of answering "no events"', async () => {
+    const publish = vi.fn(async () => {
+      throw new Error('timeout')
+    })
+    const source = sourceOf(publish)
+    const out = await source.listEventsChecked?.({
+      startMs: 0,
+      endMs: 1_000,
+      calendarIds: ['calendar.a'],
+    })
+    expect(out).toEqual({ events: [], unread: [{ calendarId: 'calendar.a', reason: 'unreachable' }] })
+  })
+
+  it('a calendar no connected Home Assistant lists is unread; a read one is not', async () => {
+    const publish = vi.fn(async () => ({ response: { 'calendar.a': { events: [] } } }))
+    const out = await sourceOf(publish).listEventsChecked?.({
+      startMs: 0,
+      endMs: 1_000,
+      calendarIds: ['calendar.a', 'calendar.gone'],
+    })
+    expect(out).toEqual({
+      events: [],
+      unread: [{ calendarId: 'calendar.gone', reason: 'unreachable' }],
+    })
+  })
+})

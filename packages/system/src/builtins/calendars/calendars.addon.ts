@@ -27,6 +27,7 @@ import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
 import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
+import { localCalendarIdOf, stampCalendarId } from './calendars-checked-read.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
@@ -36,16 +37,6 @@ import { calendarsRecordKinds } from './record-kinds.js'
 
 /** Listing calendars is a cache walk; listing events hits HA once per broker. */
 const PER_SOURCE_TIMEOUT_MS = 8_000
-
-function stampId(providerAddonId: string, localId: string): string {
-  return `${providerAddonId}:${localId}`
-}
-
-function localIdOf(stamped: string, providerAddonId: string): string | null {
-  const prefix = `${providerAddonId}:`
-  if (!stamped.startsWith(prefix)) return null
-  return stamped.slice(prefix.length)
-}
 
 function withSystemColors(
   entry: Omit<CalendarEntry, 'defaultColor' | 'color' | 'visible'>,
@@ -161,7 +152,7 @@ export class CalendarsAddon extends BaseAddon {
               return list.map((cal) =>
                 withSystemColors({
                   ...cal,
-                  id: stampId(s.id, cal.id),
+                  id: stampCalendarId(s.id, cal.id),
                   providerAddonId: s.id,
                 }),
               )
@@ -191,7 +182,7 @@ export class CalendarsAddon extends BaseAddon {
         const localIds: readonly string[] | undefined =
           wanted === null
             ? undefined
-            : [...wanted].map((id) => localIdOf(id, s.id)).filter((id): id is string => id !== null)
+            : [...wanted].map((id) => localCalendarIdOf(id, s.id)).filter((id): id is string => id !== null)
         return [
           s.id,
           async (): Promise<readonly CalendarEvent[]> => {
@@ -206,9 +197,9 @@ export class CalendarsAddon extends BaseAddon {
             return events.map(
               (ev): CalendarEvent => ({
                 ...ev,
-                calendarId: stampId(s.id, ev.calendarId),
-                id: stampId(s.id, ev.id),
-                ...(ev.seriesId !== undefined ? { seriesId: stampId(s.id, ev.seriesId) } : {}),
+                calendarId: stampCalendarId(s.id, ev.calendarId),
+                id: stampCalendarId(s.id, ev.id),
+                ...(ev.seriesId !== undefined ? { seriesId: stampCalendarId(s.id, ev.seriesId) } : {}),
               }),
             )
           },

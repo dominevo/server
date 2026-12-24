@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A calendar that could not be read is reported as unread instead of empty.
+
 ## [0.1.5] - 2026-12-20
 
 ### Changed

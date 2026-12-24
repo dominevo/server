@@ -4,7 +4,9 @@
 import type {
   CalendarEvent,
   CalendarInfo,
+  CalendarListEventsCheckedResult,
   CalendarListEventsInput,
+  CalendarUnread,
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
@@ -15,6 +17,11 @@ export interface WasteCalendarSourceDeps {
   readonly listConfigured: () => readonly WasteSourceConfig[]
   /** Cached entries keyed by source config id. */
   readonly getEntries: (sourceId: string) => readonly WasteCollectionEntry[]
+  /**
+   * Whether the entries of a source were ever fetched. Absent = unknown: a checked read then
+   * calls every calendar unread, so an empty cache never reads as "no collections".
+   */
+  readonly hasEntries?: (sourceId: string) => boolean
 }
 
 function startOfUtcDayMs(isoDate: string): number {
@@ -51,6 +58,35 @@ export function collectionsToEvents(
 }
 
 export function createWasteCalendarSource(deps: WasteCalendarSourceDeps): ICalendarSourceProvider {
+  /**
+   * The cached collections of the requested sources, and every requested calendar that was NOT
+   * read: it is not a configured, enabled source, or its entries were never fetched.
+   */
+  function readEvents(input: CalendarListEventsInput): CalendarListEventsCheckedResult {
+    const wanted = input.calendarIds !== undefined ? new Set(input.calendarIds) : null
+    const configured = deps.listConfigured().filter((s) => s.enabled)
+    const events: CalendarEvent[] = []
+    const read = new Set<string>()
+    const unread: CalendarUnread[] = []
+    for (const s of configured) {
+      if (wanted !== null && !wanted.has(s.id)) continue
+      events.push(
+        ...collectionsToEvents(s.id, deps.getEntries(s.id), {
+          startMs: input.startMs,
+          endMs: input.endMs,
+        }),
+      )
+      if (deps.hasEntries?.(s.id) === true) read.add(s.id)
+      else unread.push({ calendarId: s.id, reason: 'unreachable' })
+    }
+    for (const id of wanted ?? []) {
+      if (!read.has(id) && !unread.some((u) => u.calendarId === id)) {
+        unread.push({ calendarId: id, reason: 'unreachable' })
+      }
+    }
+    return { events, unread }
+  }
+
   return {
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       return deps
@@ -68,21 +104,10 @@ export function createWasteCalendarSource(deps: WasteCalendarSourceDeps): ICalen
           }),
         )
     },
-    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> => {
-      const wanted = input.calendarIds !== undefined ? new Set(input.calendarIds) : null
-      const configured = deps.listConfigured().filter((s) => s.enabled)
-      const out: CalendarEvent[] = []
-      for (const s of configured) {
-        if (wanted !== null && !wanted.has(s.id)) continue
-        const entries = deps.getEntries(s.id)
-        out.push(
-          ...collectionsToEvents(s.id, entries, {
-            startMs: input.startMs,
-            endMs: input.endMs,
-          }),
-        )
-      }
-      return out
-    },
+    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> =>
+      readEvents(input).events,
+    listEventsChecked: async (
+      input: CalendarListEventsInput,
+    ): Promise<CalendarListEventsCheckedResult> => readEvents(input),
   }
 }

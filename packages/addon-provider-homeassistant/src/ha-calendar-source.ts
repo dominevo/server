@@ -7,11 +7,14 @@
  * and left the admin Calendars page empty.
  */
 
+import { createHash } from 'node:crypto'
 import type {
   CalendarCreateEventInput,
   CalendarEvent,
   CalendarInfo,
+  CalendarListEventsCheckedResult,
   CalendarListEventsInput,
+  CalendarUnread,
   CalendarWriteResult,
   ICalendarSourceProvider,
   IScopedLogger,
@@ -154,10 +157,29 @@ export function extractEvents(
   return []
 }
 
+/**
+ * The id of an event Home Assistant gave no uid: built from what the event IS (its start, end and
+ * title), never from its position in the answer, which changes with the window that was read. A
+ * reminder planned for the event must find the same id on the next read (planning#1452).
+ * `ordinal` tells truly identical events apart; they are always read together.
+ */
+function uidLessEventId(
+  entityId: string,
+  startMs: number,
+  endMs: number,
+  title: string,
+  ordinal: number,
+): string {
+  const digest = createHash('sha256').update(`${String(endMs)}\u0000${title}`).digest('hex')
+  const base = `${entityId}:${String(startMs)}:${digest.slice(0, 12)}`
+  return ordinal === 0 ? base : `${base}:${String(ordinal)}`
+}
+
+/** `ordinal`: how many events with the same start, end and title came before this one. */
 export function mapEvent(
   entityId: string,
   raw: Record<string, unknown>,
-  index: number,
+  ordinal: number,
 ): CalendarEvent | null {
   const startRaw = raw['start']
   const endRaw = raw['end']
@@ -179,7 +201,7 @@ export function mapEvent(
   const id =
     typeof uid === 'string' && uid.length > 0
       ? `${entityId}:${uid}`
-      : `${entityId}:${String(startMs)}:${String(index)}`
+      : uidLessEventId(entityId, startMs, endMs, title, ordinal)
   const description = raw['description']
   const location = raw['location']
   const allDay =
@@ -219,16 +241,66 @@ async function fetchEventsForEntities(
   })
   const out: CalendarEvent[] = []
   for (const entityId of entityIds) {
-    const rawEvents = extractEvents(result, entityId)
-    for (let i = 0; i < rawEvents.length; i += 1) {
-      const mapped = mapEvent(entityId, rawEvents[i]!, i)
-      if (mapped !== null) out.push(mapped)
+    const seen = new Map<string, number>()
+    for (const raw of extractEvents(result, entityId)) {
+      const first = mapEvent(entityId, raw, 0)
+      if (first === null) continue
+      const ordinal = seen.get(first.id) ?? 0
+      seen.set(first.id, ordinal + 1)
+      out.push(ordinal === 0 ? first : (mapEvent(entityId, raw, ordinal) ?? first))
     }
   }
   return out
 }
 
 export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSourceProvider {
+  /**
+   * The events of the requested calendars, and every requested calendar that was NOT read: the
+   * call failed, or no connected Home Assistant lists the entity right now (a disconnected one
+   * has no states at all). Its missing events are "unknown", not "none".
+   */
+  async function readEvents(input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> {
+    const startIso = new Date(input.startMs).toISOString()
+    const endIso = new Date(input.endMs).toISOString()
+    const wanted =
+      input.calendarIds !== undefined && input.calendarIds.length > 0
+        ? new Set(input.calendarIds)
+        : null
+
+    const out: CalendarEvent[] = []
+    const read = new Set<string>()
+    const failed = new Set<string>()
+    for (const { brokerId, manager } of deps.brokers.listManagers()) {
+      const selected = deps.selectedCalendarIds(brokerId)
+      const states = manager.snapshotAllStates()
+      const entityIds = Object.keys(states).filter((id) => {
+        if (!isCalendarEntity(id)) return false
+        if (!selected.has(id)) return false
+        return wanted === null || wanted.has(id)
+      })
+      if (entityIds.length === 0) continue
+      try {
+        const events = await fetchEventsForEntities(manager, entityIds, startIso, endIso)
+        for (const ev of events) out.push(ev)
+        for (const id of entityIds) read.add(id)
+      } catch (err) {
+        for (const id of entityIds) failed.add(id)
+        deps.logger.warn('HA calendar.get_events failed', {
+          meta: {
+            entityIds,
+            brokerId,
+            error: formatHaError(err),
+          },
+        })
+      }
+    }
+    const unread: CalendarUnread[] = [...failed, ...(wanted ?? [])]
+      .filter((id, index, all) => all.indexOf(id) === index)
+      .filter((id) => failed.has(id) || !read.has(id))
+      .map((calendarId) => ({ calendarId, reason: 'unreachable' as const }))
+    return { events: out.toSorted((a, b) => a.startMs - b.startMs), unread }
+  }
+
   return {
     /**
      * `calendar.create_event`. Home Assistant exposes no update or delete SERVICE (only its
@@ -285,39 +357,10 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
       return out
     },
 
-    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> => {
-      const startIso = new Date(input.startMs).toISOString()
-      const endIso = new Date(input.endMs).toISOString()
-      const wanted =
-        input.calendarIds !== undefined && input.calendarIds.length > 0
-          ? new Set(input.calendarIds)
-          : null
-
-      const out: CalendarEvent[] = []
-      for (const { brokerId, manager } of deps.brokers.listManagers()) {
-        const selected = deps.selectedCalendarIds(brokerId)
-        const states = manager.snapshotAllStates()
-        const entityIds = Object.keys(states).filter((id) => {
-          if (!isCalendarEntity(id)) return false
-          if (!selected.has(id)) return false
-          return wanted === null || wanted.has(id)
-        })
-        if (entityIds.length === 0) continue
-        try {
-          const events = await fetchEventsForEntities(manager, entityIds, startIso, endIso)
-          for (const ev of events) out.push(ev)
-        } catch (err) {
-          deps.logger.warn('HA calendar.get_events failed', {
-            meta: {
-              entityIds,
-              brokerId,
-              error: formatHaError(err),
-            },
-          })
-        }
-      }
-      return out.toSorted((a, b) => a.startMs - b.startMs)
-    },
+    listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> =>
+      (await readEvents(input)).events,
+    listEventsChecked: (input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> =>
+      readEvents(input),
   }
 }
 
