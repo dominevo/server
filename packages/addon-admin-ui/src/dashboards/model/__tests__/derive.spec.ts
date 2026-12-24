@@ -5,6 +5,7 @@ import {
   type DashboardSection,
   type GridItem,
   type PageLayout,
+  PageLayoutSchema,
   type SectionPos,
 } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
@@ -336,5 +337,77 @@ describe('reconcile', () => {
       expectSound(page)
       expectSound(withLayout(page, 'tablet', layoutFor(page, 'tablet').layout))
     }
+  })
+})
+
+describe('reconcile keeps what a newer version wrote', () => {
+  // Held in a variable: a literal with a key the types do not name would not compile.
+  const pinned = { ...at('widgaaaa', 0, 0, 3, 2), pinned: { by: 'Alice' } }
+
+  it('an unknown key of a grid item follows the widget to another section', () => {
+    const page = reconcile(
+      pageOf([section('sectaaaa'), section('sectbbbb', 'widgbbbb', 'widgaaaa')], {
+        desktop: {
+          sections: [
+            pos('sectaaaa', 0, 0, 6, pinned),
+            pos('sectbbbb', 6, 0, 6, at('widgbbbb', 0, 0, 2, 1)),
+          ],
+        },
+      }),
+    )
+    expect(sectionOf(page.layouts.desktop, 'sectbbbb').widgets).toContainEqual({ ...pinned, x: 2 })
+  })
+
+  const wall = {
+    dense: true,
+    sections: [
+      pos('sectaaaa', 0, 0, 10, pinned, at('widgbbbb', 3, 0, 2, 1)),
+      pos('sectbbbb', 10, 0, 6, at('widgcccc', 0, 0, 2, 1)),
+      pos('sectcccc', 0, 2, 10),
+    ],
+  }
+  const wallOf = (page: DashboardPage): PageLayout =>
+    PageLayoutSchema.parse(new Map(Object.entries(page.layouts)).get('wall'))
+  const withWall = (sections: DashboardSection[], stored: PageLayout = wall): DashboardPage => {
+    const layouts = { desktop, wall: stored }
+    return reconcile(pageOf(sections, layouts))
+  }
+
+  it('a breakpoint it does not know loses a deleted widget and a deleted section', () => {
+    const page = withWall([section('sectaaaa', 'widgbbbb'), section('sectcccc')])
+    expect(wallOf(page)).toEqual({
+      dense: true,
+      sections: [pos('sectaaaa', 0, 0, 10, at('widgbbbb', 3, 0, 2, 1)), pos('sectcccc', 0, 1, 10)],
+    })
+  })
+
+  it('a breakpoint it does not know follows a widget to its new section, wider than any it knows', () => {
+    const page = withWall([
+      section('sectaaaa', 'widgbbbb'),
+      section('sectbbbb', 'widgcccc', 'widgaaaa'),
+      section('sectcccc'),
+    ])
+    expect(sectionOf(wallOf(page), 'sectbbbb')).toEqual(
+      pos('sectbbbb', 10, 0, 6, at('widgcccc', 0, 0, 2, 1), { ...pinned, x: 2 }),
+    )
+  })
+
+  it('a breakpoint it does not know gains a widget added to a section it places', () => {
+    const page = withWall([
+      section('sectaaaa', 'widgaaaa', 'widgbbbb', 'widgnew1'),
+      section('sectbbbb', 'widgcccc'),
+      section('sectcccc'),
+    ])
+    expect(sectionOf(wallOf(page), 'sectaaaa').widgets.map((item) => item.id)).toContain('widgnew1')
+  })
+
+  it('leaves such a layout alone when it already agrees, gaps between sections included', () => {
+    const spaced = { sections: [pos('sectcccc', 0, 7, 16)] }
+    expect(wallOf(withWall([...home.sections, section('sectcccc')], spaced))).toEqual(spaced)
+  })
+
+  it('leaves alone what is not a layout this version can read', () => {
+    const layouts = { desktop, wall: { sections: 'auto' }, tv: 'mirror of desktop' }
+    expect(reconcile(pageOf(home.sections, layouts)).layouts).toEqual(layouts)
   })
 })
