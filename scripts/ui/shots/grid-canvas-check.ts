@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * npx tsx scripts/ui/shots/grid-canvas-check.ts [--only <text>] [--shots <dir>]
+ * npm run ui:shots:grid -- [--only <text>] [--shots <dir>]
  *
  * Drives the dashboard grid (`GridCanvas`) in a real browser on its fixture page
  * (`harness/grid-canvas-preview.tsx`): drags, resizes, touch, keyboard. jsdom has no layout and no

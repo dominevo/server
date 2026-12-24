@@ -46,6 +46,7 @@ export interface PxRect {
 
 export const toPx = (span: Span, canvasWidth: number): number => span.share * canvasWidth + span.px
 
+// i18n-ignore: a CSS length, not display text
 export const toCss = (span: Span): string => `calc(${span.share * 100}% + ${span.px}px)`
 
 export const toPxRect = (box: Box, canvasWidth: number): PxRect => ({

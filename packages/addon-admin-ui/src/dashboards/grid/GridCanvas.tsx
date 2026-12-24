@@ -5,6 +5,10 @@
  *
  * All widgets are children of one element, whatever their section, placed by their style: a widget
  * dragged to another section is the same element, with its React state, its focus and its video.
+ *
+ * Two things are left to the editor around it. The buttons of a widget still act while editing: the
+ * editor has to render its widgets inert. And nothing can be dropped in from outside, such as from a
+ * catalogue: only what is already on the canvas can be dragged.
  */
 import { DASHBOARD_COLUMNS, type DashboardBreakpoint, type SectionPos } from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
@@ -48,6 +52,10 @@ export interface GridCanvasProps {
   readonly onResizeWidget: (widgetId: string, rect: GridRect) => void
   readonly onMoveSection: (sectionId: string, rect: GridRect) => void
   readonly onResizeSection: (sectionId: string, rect: GridRect) => void
+  /** What a screen reader calls a widget: its title, or its kind when it has none. */
+  readonly widgetName: (widgetId: string) => string
+  /** Empty when the section has no title: its number is read then. */
+  readonly sectionTitle: (sectionId: string) => string
   readonly renderWidget: (widgetId: string) => ReactNode
   readonly renderSectionHeader: (sectionId: string) => ReactNode
 }
@@ -113,6 +121,7 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
   const { onMoveWidget, onResizeWidget, onMoveSection, onResizeSection } = props
   const { t } = useTranslation()
   const hintId = useId()
+  const sectionHintId = useId()
   const canvas = useRef<HTMLDivElement>(null)
   const layout = useMemo<GridLayout>(
     () => ({ sections: props.sections, breakpoint }),
@@ -172,12 +181,13 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
       onClick={editing ? () => onSelect(null) : undefined}
     >
       {editing && (
-        <p id={hintId} className="sr-only">
-          {t('dashboards.grid.hint')}
-        </p>
+        <div className="sr-only">
+          <p id={hintId}>{t('dashboards.grid.hint')}</p>
+          <p id={sectionHintId}>{t('dashboards.grid.sectionHint')}</p>
+        </div>
       )}
       {landing && <Landing {...placeOf(landing)} />}
-      {order.flatMap((pos) => {
+      {order.flatMap((pos, index) => {
         const box = drawing.boxes.get(pos.id)
         const lifted = held?.target === 'section' && held.id === pos.id && !held.corner
         const frame = lifted && drawing.ghost ? boxOf(drawing.ghost) : box
@@ -186,10 +196,12 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
             <SectionFrame
               key={`section:${pos.id}`}
               id={pos.id}
+              title={props.sectionTitle(pos.id)}
+              number={index + 1}
               {...placeOf(frame)}
               editing={editing}
               held={lifted}
-              hintId={hintId}
+              hintId={sectionHintId}
               render={props.renderSectionHeader}
               onPress={press}
               onArrow={onArrow}
@@ -202,6 +214,7 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
                 <WidgetFrame
                   key={`widget:${id}`}
                   id={id}
+                  name={props.widgetName(id)}
                   {...placeOf(place)}
                   editing={editing}
                   selected={editing && id === selectedId}

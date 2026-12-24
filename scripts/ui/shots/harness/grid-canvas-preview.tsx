@@ -169,6 +169,8 @@ function Preview(): ReactElement {
             onResizeSection={(id, rect) =>
               report('resizeSection', [id, rect], resizeSection(page, breakpoint, id, rect))
             }
+            widgetName={(id) => `Device ${id.slice(5)}`}
+            sectionTitle={(id) => TITLES[id] ?? ''}
             renderWidget={(id) => <Tile id={id} />}
             renderSectionHeader={(id) => (
               <div className="flex h-full items-center gap-2 text-foreground">

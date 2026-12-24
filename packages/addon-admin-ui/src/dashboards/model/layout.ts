@@ -1,5 +1,5 @@
 /**
- * Where grid items go. The grid library only reports gestures; every position is decided here.
+ * Where grid items go. The grid canvas only reports gestures; every position is decided here.
  * All functions return new items, in the order they were given.
  */
 import { DASHBOARD_BOUNDS, type GridItem } from '@dominevo/types/client'

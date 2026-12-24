@@ -87,6 +87,7 @@ function Corners({ id, onPress }: CornersProps): ReactNode {
 
 export interface WidgetFrameProps extends Place {
   readonly id: string
+  readonly name: string
   readonly editing: boolean
   readonly selected: boolean
   readonly held: boolean
@@ -130,6 +131,7 @@ export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): R
       {...(editing && {
         role: 'group',
         tabIndex: 0,
+        'aria-label': props.name,
         'aria-current': selected,
         'aria-describedby': hintId,
         ...handlers,
@@ -143,6 +145,9 @@ export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): R
 
 export interface SectionFrameProps extends Place {
   readonly id: string
+  /** Empty when the section has no title: it is called by its number then. */
+  readonly title: string
+  readonly number: number
   readonly editing: boolean
   readonly held: boolean
   readonly hintId: string
@@ -177,7 +182,11 @@ export const SectionFrame = memo(function SectionFrame(props: SectionFrameProps)
           // ui-check-ok: a drag handle owns its pointer and arrow keys, which Button does not pass through
           <button
             type="button"
-            aria-label={t('dashboards.grid.moveSection')}
+            aria-label={
+              props.title
+                ? t('dashboards.grid.moveSection', { title: props.title })
+                : t('dashboards.grid.moveSectionNumber', { number: props.number })
+            }
             aria-describedby={hintId}
             className={cn(
               'grid h-7 w-5 shrink-0 cursor-grab place-items-center rounded-md text-foreground-subtle',

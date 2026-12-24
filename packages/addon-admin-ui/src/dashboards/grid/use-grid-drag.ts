@@ -18,6 +18,8 @@ const MOUSE_SLOP_PX = 4
 const FINGER_SLOP_PX = 10
 /** Shorter than the long press of the system, which opens its own menu. */
 const LONG_PRESS_MS = 350
+/** A click that belongs to a drag comes right after the release; a later one is a tap of its own. */
+const CLICK_AFTER_MS = 50
 /** How near the top or bottom of the page a drag scrolls it, and how fast at most. */
 const SCROLL_EDGE_PX = 56
 const SCROLL_STEP_PX = 14
@@ -72,6 +74,56 @@ export function edgeScroll(y: number, top: number, bottom: number): number {
   return Math.max(-1, Math.min(1, into / SCROLL_EDGE_PX)) * SCROLL_STEP_PX
 }
 
+interface ClickSwallower {
+  /** Swallows the click of the gesture that just ended; `released` when its pointer is up already. */
+  readonly arm: (released: boolean) => void
+  readonly disarm: () => void
+  readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void
+}
+
+/** Often no click follows a drag, so waiting for one must end by itself or it eats the next tap. */
+function useClickSwallower(): ClickSwallower {
+  const armed = useRef<(() => void) | null>(null)
+
+  const disarm = useCallback((): void => {
+    armed.current?.()
+    armed.current = null
+  }, [])
+
+  const arm = useCallback(
+    (released: boolean): void => {
+      disarm()
+      let wait: number | undefined
+      const onRelease = (): void => {
+        window.clearTimeout(wait)
+        wait = window.setTimeout(disarm, CLICK_AFTER_MS)
+      }
+      window.addEventListener('pointerup', onRelease, true)
+      window.addEventListener('pointerdown', disarm, true)
+      armed.current = () => {
+        window.clearTimeout(wait)
+        window.removeEventListener('pointerup', onRelease, true)
+        window.removeEventListener('pointerdown', disarm, true)
+      }
+      if (released) onRelease()
+    },
+    [disarm],
+  )
+
+  const onClickCapture = useCallback(
+    (event: ReactMouseEvent<HTMLElement>): void => {
+      // A key press on a button is a click too, with no count.
+      if (!armed.current || event.detail === 0) return
+      disarm()
+      event.preventDefault()
+      event.stopPropagation()
+    },
+    [disarm],
+  )
+
+  return { arm, disarm, onClickCapture }
+}
+
 export function useGridDrag(options: GridDragOptions): GridDragHandlers {
   const { canvas, enabled } = options
   const { breakpoint } = options.layout
@@ -79,7 +131,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
   const latest = useRef(options)
   const session = useRef<Session | null>(null)
   const stop = useRef<() => void>(() => undefined)
-  const swallowClick = useRef(false)
+  const { arm, disarm, onClickCapture } = useClickSwallower()
 
   useEffect(() => {
     latest.current = options
@@ -108,10 +160,11 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
   const press = useCallback(
     (event: ReactPointerEvent<HTMLElement>, grab: Grab): void => {
       const element = canvas.current
-      swallowClick.current = false
+      // The press goes on to the document, where a popover closes on it. A corner is inside its
+      // widget: the session it started keeps the widget from starting another.
       if (!latest.current.enabled || !element || session.current) return
-      if (event.button !== 0 || !event.isPrimary) return
-      event.stopPropagation()
+      // With Ctrl a mouse may open the menu of the system, and its release is never told.
+      if (event.button !== 0 || !event.isPrimary || event.ctrlKey) return
       const box = element.getBoundingClientRect()
       const screen = { x: event.clientX, y: event.clientY }
       session.current = {
@@ -153,28 +206,31 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
       const onMove = (move: PointerEvent): void => {
         const held = session.current
         if (!held || move.pointerId !== held.pointerId) return
+        // It was released where the page could not see it.
+        if (move.buttons === 0) return end('cancel', true)
         const last = { x: move.clientX, y: move.clientY }
         const far = Math.hypot(last.x - held.screen.x, last.y - held.screen.y)
         const slop = held.byFinger ? FINGER_SLOP_PX : MOUSE_SLOP_PX
         session.current = { ...held, last, moved: held.moved || far > slop }
         if (held.phase === 'dragging') update()
         else if (far > slop) {
-          if (held.byFinger && !held.grab.corner) end(false)
+          if (held.byFinger && !held.grab.corner) end('cancel', false)
           else begin()
         }
       }
       const onUp = (up: PointerEvent): void => {
-        if (up.pointerId === session.current?.pointerId) end(true)
+        if (up.pointerId === session.current?.pointerId) end('keep', true)
       }
       const onCancel = (cancel: PointerEvent): void => {
-        if (cancel.pointerId === session.current?.pointerId) end(false)
+        if (cancel.pointerId === session.current?.pointerId) end('cancel', true)
       }
       const onKey = (key: KeyboardEvent): void => {
         if (key.key !== 'Escape' || session.current?.phase !== 'dragging') return
         key.preventDefault()
         key.stopPropagation()
-        end(false)
+        end('cancel', false)
       }
+      const onBlur = (): void => end('cancel', false)
       const onScroll = (): void => update()
       const onMenu = (menu: Event): void => {
         if (session.current?.byFinger) menu.preventDefault()
@@ -184,7 +240,8 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
           ? window.setTimeout(begin, LONG_PRESS_MS)
           : undefined
 
-      const end = (keep: boolean): void => {
+      /** `released`: whether the pointer is up; if not, its click is still to come. */
+      const end = (outcome: 'keep' | 'cancel', released: boolean): void => {
         const held = session.current
         session.current = null
         stop.current = () => undefined
@@ -196,26 +253,37 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
         window.removeEventListener('keydown', onKey, true)
         window.removeEventListener('scroll', onScroll, true)
         window.removeEventListener('contextmenu', onMenu, true)
+        window.removeEventListener('blur', onBlur)
         if (held?.phase !== 'dragging') return
-        swallowClick.current = true
+        arm(released)
         setDrag(null)
-        if (!keep) return
+        if (outcome === 'cancel') return
         if (!held.moved) latest.current.onHold(held.grab)
         else if (held.edit) latest.current.onEdit(held.edit)
       }
-      stop.current = () => end(false)
+      stop.current = () => end('cancel', false)
       window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', onUp)
       window.addEventListener('pointercancel', onCancel)
       window.addEventListener('keydown', onKey, true)
       window.addEventListener('scroll', onScroll, true)
       window.addEventListener('contextmenu', onMenu, true)
+      window.addEventListener('blur', onBlur)
     },
-    [canvas, update],
+    [canvas, update, arm],
   )
 
-  // Leaving the editor, or a page that became narrower, ends the gesture without an edit.
-  useEffect(() => () => stop.current(), [enabled, breakpoint])
+  // Leaving the editor, or a page that became narrower, ends the gesture without an edit. The click
+  // of an earlier one is not waited for any more; that of a gesture ended here still is.
+  useEffect(
+    () => () => {
+      disarm()
+      stop.current()
+    },
+    [enabled, breakpoint, disarm],
+  )
+  // After the one above: nothing listens once the canvas is gone.
+  useEffect(() => disarm, [disarm])
 
   // The browser asks at the first touch whether the page may stop a scroll, so this has to be there
   // before the finger is.
@@ -228,14 +296,6 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
     element.addEventListener('touchmove', holdStill, { passive: false })
     return () => element.removeEventListener('touchmove', holdStill)
   }, [canvas, enabled])
-
-  const onClickCapture = useCallback((event: ReactMouseEvent<HTMLElement>): void => {
-    // A key press on a button is a click too, with no count.
-    if (!swallowClick.current || event.detail === 0) return
-    swallowClick.current = false
-    event.preventDefault()
-    event.stopPropagation()
-  }, [])
 
   return { drag, press, onClickCapture }
 }

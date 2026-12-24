@@ -16178,8 +16178,10 @@
   },
   "dashboards": {
     "grid": {
-      "hint": "Drag to move. Arrow keys move it, Shift and the arrow keys resize it.",
-      "moveSection": "Move the section"
+      "hint": "Drag to move. Press Enter or Space to select it: then the arrow keys move it, and Shift with the arrow keys resizes it.",
+      "moveSection": "Move the section {{title}}",
+      "sectionHint": "The arrow keys move the section. Shift with the left or right arrow changes its width.",
+      "moveSectionNumber": "Move section {{number}}"
     }
   }
 }

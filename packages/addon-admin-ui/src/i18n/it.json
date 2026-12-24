@@ -16200,8 +16200,10 @@
   },
   "dashboards": {
     "grid": {
-      "hint": "Trascina per spostare. Le frecce lo spostano, Maiusc e le frecce lo ridimensionano.",
-      "moveSection": "Sposta la sezione"
+      "hint": "Trascina per spostare. Premi Invio o Spazio per selezionarlo: poi le frecce lo spostano, e Maiusc con le frecce lo ridimensiona.",
+      "moveSection": "Sposta la sezione {{title}}",
+      "sectionHint": "Le frecce spostano la sezione. Maiusc con la freccia sinistra o destra ne cambia la larghezza.",
+      "moveSectionNumber": "Sposta la sezione {{number}}"
     }
   }
 }

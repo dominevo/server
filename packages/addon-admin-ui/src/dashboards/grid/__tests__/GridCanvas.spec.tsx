@@ -1,94 +1,13 @@
 /**
  * What jsdom can tell: which callback a gesture ends in, and that a widget stays the same element.
- * Layout, scrolling and touch are proven in a browser by `scripts/ui/shots/grid-canvas-check.ts`.
+ * How a gesture ends is in `GridCanvas.pointer.spec.tsx`. Layout, scrolling and touch are proven in
+ * a browser by `npm run ui:shots:grid`.
  */
-import type { DashboardPage, GridItem, SectionPos } from '@dominevo/types/client'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { type ReactElement, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { layoutFor } from '../../model/derive'
-import { moveWidget } from '../../model/edit-layout'
-import { GridCanvas, type GridCanvasProps } from '../GridCanvas'
+import { drawCanvasAt1182, find, finger, frame, Host, mouse, spies } from './grid-host'
 
-const at = (id: string, x: number, y: number, w: number, h: number): GridItem => ({
-  id,
-  x,
-  y,
-  w,
-  h,
-})
-
-const SECTIONS: SectionPos[] = [
-  { id: 'kitchen1', x: 0, y: 0, w: 6, widgets: [at('tile0101', 0, 0, 3, 1), at('tile0102', 3, 0, 3, 1)] },
-  { id: 'hallway3', x: 0, y: 1, w: 6, widgets: [at('tile0103', 0, 0, 3, 1)] },
-]
-
-const PAGE: DashboardPage = {
-  id: 'pagehome',
-  title: 'Home',
-  sections: SECTIONS.map(({ id, widgets }) => ({
-    id,
-    title: id,
-    widgets: widgets.map((item) => ({
-      id: item.id,
-      source: 'core',
-      widgetId: 'device-tile',
-      devices: [101],
-      config: {},
-    })),
-  })),
-  layouts: { desktop: { sections: SECTIONS } },
-}
-
-function Counter({ id }: { readonly id: string }): ReactElement {
-  const [taps, setTaps] = useState(0)
-  return (
-    <button type="button" onClick={() => setTaps(taps + 1)}>
-      {id} {taps}
-    </button>
-  )
-}
-
-const spies = {
-  onSelect: vi.fn(),
-  onMoveWidget: vi.fn(),
-  onResizeWidget: vi.fn(),
-  onMoveSection: vi.fn(),
-  onResizeSection: vi.fn(),
-}
-
-function Host(props: Partial<GridCanvasProps>): ReactElement {
-  const [page, setPage] = useState(PAGE)
-  return (
-    <GridCanvas
-      sections={layoutFor(page, 'desktop').layout.sections}
-      breakpoint="desktop"
-      editing
-      selectedId="tile0101"
-      {...spies}
-      onMoveWidget={(id, sectionId, rect) => {
-        spies.onMoveWidget(id, sectionId, rect)
-        setPage(moveWidget(page, 'desktop', id, sectionId, rect))
-      }}
-      renderWidget={(id) => <Counter id={id} />}
-      renderSectionHeader={(id) => <span>{id}</span>}
-      {...props}
-    />
-  )
-}
-
-function frame(id: string): HTMLElement {
-  const found = document.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)
-  if (!found) throw new Error(`${id} is not drawn`)
-  return found
-}
-
-const mouse = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 }
-const finger = { ...mouse, pointerType: 'touch' }
-
-beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1182, 400))
-})
+beforeEach(drawCanvasAt1182)
 
 afterEach(() => {
   cleanup()
@@ -115,21 +34,13 @@ describe('GridCanvas', () => {
     expect(screen.getByText('tile0101 1')).toBeTruthy()
   })
 
-  it('reports nothing for a drag that ends where it began, nor for one cancelled with Escape', () => {
+  it('reports nothing for a drag that ends where it began', () => {
     render(<Host />)
     const start = { ...mouse, clientX: 60, clientY: 80 }
-    const away = { ...mouse, clientX: 60, clientY: 250 }
-
     fireEvent.pointerDown(frame('tile0101'), start)
-    fireEvent.pointerMove(window, away)
+    fireEvent.pointerMove(window, { ...mouse, clientX: 60, clientY: 250 })
     fireEvent.pointerMove(window, start)
     fireEvent.pointerUp(window, mouse)
-
-    fireEvent.pointerDown(frame('tile0101'), start)
-    fireEvent.pointerMove(window, away)
-    fireEvent.keyDown(window, { key: 'Escape' })
-    fireEvent.pointerUp(window, mouse)
-
     expect(spies.onMoveWidget).not.toHaveBeenCalled()
   })
 
@@ -152,6 +63,55 @@ describe('GridCanvas', () => {
     expect(spies.onMoveWidget).toHaveBeenCalledTimes(1)
   })
 
+  it('selects the widget a finger held without moving', () => {
+    vi.useFakeTimers()
+    render(<Host />)
+    fireEvent.pointerDown(frame('tile0102'), { ...finger, clientX: 400, clientY: 80 })
+    act(() => vi.advanceTimersByTime(400))
+    fireEvent.pointerUp(window, finger)
+    expect(spies.onSelect.mock.calls).toEqual([['tile0102']])
+    expect(spies.onMoveWidget).not.toHaveBeenCalled()
+  })
+
+  it('resizes a widget by its corner, without moving it', () => {
+    render(<Host />)
+    fireEvent.pointerDown(find('[data-widget-id="tile0101"] [data-corner="se"]'), {
+      ...mouse,
+      clientX: 290,
+      clientY: 100,
+    })
+    fireEvent.pointerMove(window, { ...mouse, clientX: 390, clientY: 100 })
+    fireEvent.pointerUp(window, mouse)
+    expect(spies.onResizeWidget.mock.calls).toEqual([['tile0101', { x: 0, y: 0, w: 4, h: 1 }]])
+    expect(spies.onMoveWidget).not.toHaveBeenCalled()
+  })
+
+  it('moves a section by its header and resizes it by its corner', () => {
+    render(<Host />)
+    fireEvent.pointerDown(screen.getByText('hallway3'), { ...mouse, clientX: 60, clientY: 180 })
+    fireEvent.pointerMove(window, { ...mouse, clientX: 660, clientY: 20 })
+    fireEvent.pointerUp(window, mouse)
+    expect(spies.onMoveSection).toHaveBeenCalledTimes(1)
+    expect(spies.onMoveSection).toHaveBeenCalledWith(
+      'hallway3',
+      expect.objectContaining({ x: 6, y: 0, w: 6 }),
+    )
+
+    fireEvent.pointerDown(find('[data-section-box="kitchen1"] [data-corner="se"]'), {
+      ...mouse,
+      clientX: 590,
+      clientY: 150,
+    })
+    fireEvent.pointerMove(window, { ...mouse, clientX: 790, clientY: 150 })
+    fireEvent.pointerUp(window, mouse)
+    expect(spies.onResizeSection).toHaveBeenCalledTimes(1)
+    expect(spies.onResizeSection).toHaveBeenCalledWith(
+      'kitchen1',
+      expect.objectContaining({ x: 0, w: 8 }),
+    )
+    expect(spies.onMoveSection).toHaveBeenCalledTimes(1)
+  })
+
   it('moves the selected widget with the arrows and resizes it with Shift', () => {
     render(<Host />)
     fireEvent.keyDown(frame('tile0101'), { key: 'ArrowRight', shiftKey: true })
@@ -163,14 +123,43 @@ describe('GridCanvas', () => {
     expect(spies.onMoveWidget).toHaveBeenCalledTimes(1)
   })
 
+  it('moves a section with the arrows on its handle and changes its width with Shift', () => {
+    render(<Host />)
+    const handle = screen.getByRole('button', { name: 'Move the section Kitchen' })
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(spies.onMoveSection).toHaveBeenCalledTimes(1)
+    expect(spies.onMoveSection.mock.calls[0]?.[0]).toBe('kitchen1')
+    fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true })
+    expect(spies.onResizeSection).toHaveBeenCalledTimes(1)
+    expect(spies.onResizeSection).toHaveBeenCalledWith(
+      'kitchen1',
+      expect.objectContaining({ x: 0, w: 7 }),
+    )
+  })
+
   it('selects a widget, and nothing when the background is pressed', () => {
-    const { container } = render(<Host />)
+    render(<Host />)
     fireEvent.click(frame('tile0102'))
-    expect(spies.onSelect).toHaveBeenLastCalledWith('tile0102')
-    const canvas = container.querySelector('[data-grid-canvas]')
-    if (!canvas) throw new Error('no canvas')
-    fireEvent.click(canvas)
+    expect(spies.onSelect.mock.calls).toEqual([['tile0102']])
+    fireEvent.click(find('[data-grid-canvas]'))
     expect(spies.onSelect).toHaveBeenLastCalledWith(null)
+  })
+
+  it.each(['Enter', ' '])('selects the focused widget with the key "%s"', (key) => {
+    render(<Host />)
+    fireEvent.keyDown(frame('tile0102'), { key })
+    expect(spies.onSelect.mock.calls).toEqual([['tile0102']])
+    // On a button of the widget the key is the button's.
+    fireEvent.keyDown(screen.getByText('tile0102 0'), { key })
+    expect(spies.onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('names every widget, and a section by its title or else its number', () => {
+    render(<Host />)
+    expect(screen.getByRole('group', { name: 'Name of tile0101' })).toBe(frame('tile0101'))
+    expect(screen.getByRole('group', { name: 'Name of tile0103' })).toBe(frame('tile0103'))
+    expect(screen.getByRole('button', { name: 'Move the section Kitchen' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Move section 2' })).toBeTruthy()
   })
 
   it('has nothing to hold when it is only shown', () => {
