@@ -35,6 +35,12 @@ export interface FakeHost {
   measured: boolean
   /** Every `scrollTo` a scroller was given, in order. */
   scrolled: number[]
+  /** The handler the app gave the host for Back; a spec presses Back by calling it. */
+  back: (() => boolean) | null
+  /** What the bottom bar covers of the app body. */
+  bottomInset: number
+  /** The section each `AppSections` state key was left on, as the kit remembers it. */
+  sectionMemory: Map<string, string>
 }
 
 /** The made-up sizes of a measured host: one child of a row, and the width a scroller shows. */
@@ -44,11 +50,11 @@ export const STRIP = 200
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] }
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map() }
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] })
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map() })
   platform.OS = 'ios'
   bump()
 }
@@ -111,6 +117,13 @@ function backgroundOf(style: Style): string | undefined {
   return typeof style.backgroundColor === 'string' ? style.backgroundColor : undefined
 }
 
+/** The bottom padding a style sets, so a spec can read whether a body clears the bottom bar. */
+function padBottomOf(style: Style): number | undefined {
+  if (Array.isArray(style)) return style.map(padBottomOf).findLast((pad) => pad !== undefined)
+  if (typeof style !== 'object' || style === null || !('paddingBottom' in style)) return undefined
+  return typeof style.paddingBottom === 'number' ? style.paddingBottom : undefined
+}
+
 /** The width a style fixes, so a spec can read how far a press zone reaches. */
 function widthOf(style: Style): number | undefined {
   if (Array.isArray(style)) return style.map(widthOf).findLast((width) => width !== undefined)
@@ -142,7 +155,7 @@ function useLayoutOnce(onLayout: ViewLike['onLayout'], layoutOf: (element: HTMLE
 
 function View({ children, testID, accessibilityLabel, style, onLayout }: ViewLike): ReactNode {
   const ref = useLayoutOnce(onLayout, (element) => ({ x: [...(element.parentElement?.children ?? [])].indexOf(element) * CELL, width: CELL }))
-  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
+  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style), 'data-pad-bottom': padBottomOf(style) }, children)
 }
 
 interface ScrollHandle {
@@ -346,6 +359,39 @@ const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
 
 const DISMISS_MS = 450
 
+interface SectionLike {
+  readonly id: string
+  readonly label: string
+  readonly render: () => ReactNode
+}
+interface AppSectionsLike {
+  readonly sections: readonly SectionLike[]
+  readonly initial?: string
+  readonly stateKey?: string
+  readonly onChange?: (id: string) => void
+}
+
+/**
+ * The kit's bottom bar, as the host behaves: the active section is its own state, set once at mount from what the
+ * state key remembers, else `initial`, else the first section; only the active section is rendered; a press on a tab
+ * reports through `onChange`; a section that is no longer listed falls back WITHOUT reporting.
+ */
+function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSectionsLike): ReactNode {
+  const [chosen, setChosen] = useState<string | undefined>(() => host.sectionMemory.get(stateKey) ?? initial)
+  const active = sections.find((section) => section.id === chosen) ?? sections.find((section) => section.id === initial) ?? sections[0]
+  const choose = (id: string): void => {
+    host.sectionMemory.set(stateKey, id)
+    setChosen(id)
+    onChange?.(id)
+  }
+  return createElement(
+    'div',
+    { 'data-testid': 'app-sections', 'data-active': active?.id },
+    createElement('div', { key: active?.id }, active?.render()),
+    sections.map((section) => createElement(Pressable, { key: section.id, onPress: () => choose(section.id), testID: `section-tab-${section.id}`, accessibilityLabel: section.label })),
+  )
+}
+
 export const kit = {
   logger,
   useKitTheme: () => THEME,
@@ -369,7 +415,14 @@ export const kit = {
     useHostVersion()
     return host.wide
   },
-  useHostBack: noop,
+  useHostBack: (handler: () => boolean): void => {
+    host.back = handler
+  },
+  AppSections,
+  useKitBottomInset: (): number => {
+    useHostVersion()
+    return host.bottomInset
+  },
   useConfirm: () => async (options: { readonly title: string; readonly message?: string }): Promise<boolean> => {
     host.asked.push(options.title)
     host.askedMessages.push(options.message ?? '')

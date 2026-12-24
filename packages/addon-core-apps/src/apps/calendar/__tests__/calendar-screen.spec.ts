@@ -237,7 +237,7 @@ describe('CalendarScreen', () => {
     it('has no toggle outside the month view', async () => {
       const view = mount()
       await view.findByLabelText(/^Meeting,/)
-      fireEvent.click(view.getByText('Agenda'))
+      fireEvent.click(view.getByText('Week'))
       expect(view.queryByTestId('calendar-month-mode')).toBeNull()
     })
 

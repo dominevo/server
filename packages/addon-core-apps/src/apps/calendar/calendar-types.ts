@@ -77,6 +77,6 @@ export type MoveInput = Omit<CalendarMoveEventInput, 'accept'> & { readonly acce
 /** Why a write was refused. */
 export type CalendarWriteRefusal = CalendarWriteRefusalReason
 
-/** The four ways the app shows time. */
-export type CalendarView = 'month' | 'week' | 'agenda' | 'day'
-export const CALENDAR_VIEWS: readonly CalendarView[] = ['month', 'week', 'agenda', 'day']
+/** The three ways the Calendar section shows time; the coming events as a list are a section of their own (Agenda). */
+export type CalendarView = 'month' | 'week' | 'day'
+export const CALENDAR_VIEWS: readonly CalendarView[] = ['month', 'week', 'day']

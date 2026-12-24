@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENDA_DAYS, fetchWindow, stepAnchor, visibleRange } from '../calendar-nav.js'
+import { AGENDA_DAYS, agendaRange, fetchWindow, stepAnchor, visibleRange } from '../calendar-nav.js'
 
 const local = (y: number, m: number, d: number): number => new Date(y, m - 1, d).getTime()
 
@@ -9,8 +9,8 @@ describe('visibleRange', () => {
     expect(visibleRange('week', local(2026, 12, 20))).toEqual({ firstDayMs: local(2026, 12, 14), endDayMs: local(2026, 12, 21) })
     expect(visibleRange('day', local(2026, 12, 20))).toEqual({ firstDayMs: local(2026, 12, 20), endDayMs: local(2026, 12, 21) })
   })
-  it('reads the agenda from the anchor day on', () => {
-    const range = visibleRange('agenda', local(2026, 12, 20))
+  it('reads the agenda from the given day on, whatever its hour', () => {
+    const range = agendaRange(new Date(2026, 11, 20, 15, 30).getTime())
     expect(range.firstDayMs).toBe(local(2026, 12, 20))
     expect(range.endDayMs).toBe(local(2027, 2, 18))
     expect(AGENDA_DAYS).toBe(60)

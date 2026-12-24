@@ -18,14 +18,27 @@ export interface LandingTargetDeps {
   readonly answers: AnswerState
   readonly goTo: (dayMs: number) => void
   readonly requestEvent: (event: CalendarEvent) => void
+  /**
+   * Where "applied for these params" is kept. The Calendar section is unmounted while another section shows, so the
+   * mark lives above the sections: coming back to the Calendar must not apply the same launch again.
+   */
+  readonly applied?: LandingApplied
+  /** `false` for a screen that does not answer launch targets (the Agenda). */
+  readonly enabled?: boolean
 }
 
-export function useLandingTarget({ events, answers, goTo, requestEvent }: LandingTargetDeps): void {
+/** The launch params object a target was last applied for. */
+export interface LandingApplied {
+  current: object | null
+}
+
+export function useLandingTarget({ events, answers, goTo, requestEvent, applied, enabled = true }: LandingTargetDeps): void {
   const params = useKitLaunchParams()
   const rawTarget = params['target']
-  const appliedFor = useRef<object | null>(null)
+  const own = useRef<object | null>(null)
+  const appliedFor = applied ?? own
   useEffect(() => {
-    if (rawTarget === undefined || appliedFor.current === params) return
+    if (!enabled || rawTarget === undefined || appliedFor.current === params) return
     const target = parseCalendarTarget(rawTarget)
     if (target === null) {
       appliedFor.current = params
@@ -46,5 +59,5 @@ export function useLandingTarget({ events, answers, goTo, requestEvent }: Landin
         requestEvent(event)
       }
     }
-  }, [params, rawTarget, events, answers, goTo, requestEvent])
+  }, [params, rawTarget, events, answers, goTo, requestEvent, appliedFor, enabled])
 }

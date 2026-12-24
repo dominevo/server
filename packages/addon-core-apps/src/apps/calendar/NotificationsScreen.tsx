@@ -1,7 +1,7 @@
 /**
  * NotificationsScreen — the person's own calendar notifications: whether event reminders arrive, when the reminder of
- * an all-day event arrives, on which devices, a mute, and the calendars they follow. Opened from the "Notifications"
- * row above the list of calendars; a calendar's row opens that calendar's own page (`NotifyCalendarScreen`).
+ * an all-day event arrives, on which devices, a mute, and the calendars they follow. The "Notifications"
+ * section of the bottom bar; a calendar's row opens that calendar's own page (`NotifyCalendarScreen`).
  *
  * Every value on the page is the hub's confirmed one (`calendar-notify-context`). An answer that has not come draws
  * placeholders, a failed read says so and offers to try again, and a failed change is said in a line at the top.
@@ -45,7 +45,7 @@ export function NotificationsScreen(): React.JSX.Element {
   const notify = useCalendarNotifyPage()
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenToolbar title={t('v2.calendarApp.notify.title')} onBack={() => navigation.goBack()} />
+      <ScreenToolbar title={t('v2.calendarApp.notify.title')} />
       {notify.answer !== null ? (
         <KitScreenScroll contentContainerStyle={styles.content}>
           <View style={styles.column}>

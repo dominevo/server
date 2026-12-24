@@ -43,7 +43,10 @@ describe('calendar prefs', () => {
   it('keeps a known view, falls back from an unknown one, and keeps the view when a calendar changes', () => {
     expect(parseCalendarPrefs({ calendars: {}, view: 'week' }).view).toBe('week')
     expect(parseCalendarPrefs({ calendars: {}, view: 'year' }).view).toBe('month')
-    expect(withHidden(withView(CALENDAR_PREFS_DEFAULTS, 'agenda'), 'a', true).view).toBe('agenda')
+    expect(withHidden(withView(CALENDAR_PREFS_DEFAULTS, 'day'), 'a', true).view).toBe('day')
+  })
+  it('reads a stored agenda view as the month: the agenda is a section of the bottom bar, no longer a view', () => {
+    expect(parseCalendarPrefs({ calendars: {}, view: 'agenda' }).view).toBe('month')
   })
   it('the month mode defaults to compact, survives a calendar change, and reads a document stored before it existed', () => {
     expect(CALENDAR_PREFS_DEFAULTS.monthMode).toBe('compact')
