@@ -59,6 +59,26 @@ export const stepper = (
   plus: { label: text('More'), icon: 'plus' },
 })
 
+/** The mute of a player: a switch the hub addresses by the name of its control. */
+export const mute = (on: boolean): TileRowPart => ({
+  type: 'toggle',
+  on,
+  turnOn: {
+    command: { via: 'control', control: 'volume.mute', operand: 'on' },
+    label: text('Mute'),
+    icon: 'volume-x',
+    confirm: null,
+    needsInput: false,
+  },
+  turnOff: {
+    command: { via: 'control', control: 'volume.mute', operand: 'off' },
+    label: text('Unmute'),
+    icon: 'volume-x',
+    confirm: null,
+    needsInput: false,
+  },
+})
+
 export const tile = (deviceId: number, over: Partial<DeviceTile>): DeviceTile => ({
   v: 1,
   ref: { kind: 'device', deviceId },
@@ -86,7 +106,7 @@ export const tile = (deviceId: number, over: Partial<DeviceTile>): DeviceTile =>
   ...over,
 })
 
-const level = (value: number | null): TileRowPart =>
+export const level = (value: number | null): TileRowPart =>
   stepper('setLevel', value, '%', 10, { min: 0, max: 100 })
 
 export const lampOn = (deviceId: number, name = 'Lamp'): DeviceTile =>

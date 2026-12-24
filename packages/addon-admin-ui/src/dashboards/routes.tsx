@@ -34,14 +34,16 @@ function StandaloneFrame(): ReactNode {
   useApplyUiLanguage()
   useAppShell()
   return (
-    <main className="relative h-dvh overflow-auto overscroll-contain bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-      <ConnectionBanner />
-      <DisplayPaletteGate>
-        <ShellContentBoundary resetKey="dashboards">
-          <Outlet />
-        </ShellContentBoundary>
-      </DisplayPaletteGate>
-    </main>
+    <div className="flex h-dvh flex-col bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <ConnectionBanner ownRow />
+      <main className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
+        <DisplayPaletteGate>
+          <ShellContentBoundary resetKey="dashboards">
+            <Outlet />
+          </ShellContentBoundary>
+        </DisplayPaletteGate>
+      </main>
+    </div>
   )
 }
 

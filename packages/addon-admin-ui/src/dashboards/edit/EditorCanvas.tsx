@@ -46,6 +46,7 @@ function EditedHeader({ section, onRename, onDelete }: EditedHeaderProps): React
       <SectionTitle section={section} />
       <span {...STILL} className="shrink-0 cursor-default">
         <KebabMenu
+          dots="horizontal"
           title={
             section.title === ''
               ? t('dashboards.edit.sectionMenuUntitled')

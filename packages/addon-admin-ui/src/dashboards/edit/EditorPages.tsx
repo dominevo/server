@@ -48,6 +48,7 @@ export function EditorPages(props: EditorPagesProps): ReactNode {
             </Button>
             {current && (
               <KebabMenu
+                dots="horizontal"
                 title={t('dashboards.edit.pageMenu', { title: page.title })}
                 triggerClassName="mr-0.5 p-1.5"
                 items={[

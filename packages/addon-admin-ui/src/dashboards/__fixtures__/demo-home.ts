@@ -176,7 +176,11 @@ const tv = tiles.tile(114, {
   name: 'TV',
   primary: tiles.action('turnOn', 'Turn on'),
   remote: true,
-  rowActions: [{ id: 'turnOn', parts: [tiles.button('turnOn', 'Turn on')] }],
+  // In the order of the hub: the volume with its mute, then the power.
+  rowActions: [
+    { id: 'setLevel', parts: [tiles.level(null), tiles.mute(false)] },
+    { id: 'turnOn', parts: [tiles.button('turnOn', 'Turn on')] },
+  ],
 })
 
 const oven = tiles.tile(118, {

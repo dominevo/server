@@ -3,8 +3,10 @@ import {
   action,
   button,
   lampOn,
+  level,
   lockLocked,
   lockUnknown,
+  mute,
   offline,
   tile,
 } from '../../__fixtures__/tiles'
@@ -50,6 +52,20 @@ describe('the controls of a tile', () => {
   it('leave room for the remote', () => {
     const remote = { ...lampOn(101), remote: true as const }
     expect(idsOf(shownControls(remote, 140, 94).units)).toEqual(['turnOn'])
+  })
+
+  it('of a player on a narrow tile keep mute and power, without the volume', () => {
+    const player = tile(101, {
+      remote: true,
+      rowActions: [
+        { id: 'setLevel', parts: [level(40), mute(false)] },
+        { id: 'turnOn', parts: [button('turnOff', 'Turn off')] },
+      ],
+    })
+    const partsAt = (width: number): readonly (readonly string[])[] =>
+      shownControls(player, width, 94).units.map(({ parts }) => parts.map(({ type }) => type))
+    expect(partsAt(150)).toEqual([['toggle'], ['action']])
+    expect(partsAt(260)).toEqual([['stepper', 'toggle'], ['action']])
   })
 
   it('are spelled out on a lock, where they fit', () => {

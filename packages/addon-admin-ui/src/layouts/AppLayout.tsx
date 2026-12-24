@@ -22,7 +22,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, LogOut, Menu, ShieldCheck } from 'lucide-react'
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { GlobalSearch } from '../components/search/GlobalSearch'
 import { SettingsDeepLink } from '../components/settings/SettingsDeepLink'
 import { ConnectionBanner } from '../components/system/ConnectionBanner'
@@ -587,7 +587,8 @@ export function AppLayout() {
         )}
 
         <div className="flex flex-1 flex-col min-w-0">
-          <ConnectionBanner />
+          {/* A dashboard has its controls at the top: the banner must not lie over them. */}
+          <ConnectionBanner ownRow={matchPath('/dashboards/*', location.pathname) !== null} />
 
           {/* Post-login passkey adoption nudge — renders only for users
             with ZERO enrolled passkeys (and an installed user-passkeys

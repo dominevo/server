@@ -43,6 +43,7 @@ import {
   type SectionBox,
   type SectionBoxes,
   sectionBoxes,
+  sectionNearest,
   widgetBox,
 } from './geometry'
 import {
@@ -65,6 +66,8 @@ export type NewWidgetOffer = Pick<NewWidgetGrab, 'offer' | 'label' | 'size'>
 export interface GridCanvasHandle {
   /** Takes a widget that is not on the page yet, at the press of what offers it. */
   readonly grabNew: (event: PointerEvent<HTMLElement>, offer: NewWidgetOffer) => void
+  /** The section nearest to the middle of the window, so to what the person is looking at. */
+  readonly sectionInView: () => string | null
 }
 
 /** What an editor can add. With it the grid draws its free places. */
@@ -260,13 +263,6 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
     onEdit: report,
     onHold,
   })
-  useImperativeHandle(
-    ref,
-    () => ({
-      grabNew: (event, offer) => press(event, { target: 'new', id: NEW_WIDGET_ID, ...offer }),
-    }),
-    [press],
-  )
   const drawing = useDrawing(layout, drag, editing)
   const newSection = useMemo(
     () =>
@@ -278,7 +274,18 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
   const held = drag?.pull.grab
   const landing = held && landingOf(drawing, held)
   // In the order of the stored layout: a gesture never reorders the elements it is moving.
-  const order = useMemo(() => layout.sections.toSorted(readingOrder), [layout])
+  const order = layout.sections
+  useImperativeHandle(
+    ref,
+    () => ({
+      grabNew: (event, offer) => press(event, { target: 'new', id: NEW_WIDGET_ID, ...offer }),
+      sectionInView: () => {
+        const top = canvas.current?.getBoundingClientRect().top ?? 0
+        return sectionNearest(drawing.boxes, order, window.innerHeight / 2 - top)
+      },
+    }),
+    [press, drawing.boxes, order],
+  )
 
   return (
     <div

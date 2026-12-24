@@ -1,7 +1,7 @@
 /**
  * The dashboards port of the screenshots: the fake port, holding the demo home. The address says
  * which answer to show: `?dashboards=empty`, `?dashboards=failed`, `?dashboards=not-ready`; and for
- * the first save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`.
+ * the first save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`, `save-slow` (no answer).
  */
 import { DEMO_HOME, DEMO_TABLET, DEMO_USAGE } from '@admin/dashboards/__fixtures__/demo-home'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
@@ -56,6 +56,8 @@ async function ready(): Promise<void> {
 
 async function save(update: DashboardUpdate): Promise<DashboardUpdateAnswer> {
   switch (wanted) {
+    case 'save-slow':
+      return new Promise(() => undefined)
     case 'save-not-ready':
       throw notReady()
     case 'invalid':

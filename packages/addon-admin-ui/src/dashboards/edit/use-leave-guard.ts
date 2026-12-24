@@ -1,5 +1,6 @@
 /**
- * Asks before unsaved changes are left behind: a link, the back button, a closed tab.
+ * Asks before unsaved changes, or a save under way, are left behind: a link, the back button, a closed
+ * tab. A save that left goes on without its editor, so the question says that and not that it is lost.
  *
  * The app runs under `BrowserRouter`, which has no `useBlocker`. So while there is something to lose,
  * the two calls every link and every `navigate()` end in are held until the person answers, and a step
@@ -18,30 +19,54 @@ function placeOf(state: unknown): number | undefined {
 }
 
 export interface LeaveGuard {
-  /** Whether what was changed may be lost; asks only if there is something to lose. */
+  /** Whether the person agrees to leave; asks only if there is something to lose or a save runs. */
   readonly mayLeave: () => Promise<boolean>
   /** A navigation that was agreed on. */
   readonly leaving: (go: () => void) => void
 }
 
-export function useLeaveGuard(dirty: boolean): LeaveGuard {
+export interface UnsavedWork {
+  readonly dirty: boolean
+  readonly saving: boolean
+}
+
+const NOTHING_OPEN: UnsavedWork = { dirty: false, saving: false }
+
+export function useLeaveGuard({ dirty, saving }: UnsavedWork): LeaveGuard {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const { navigator } = useContext(UNSAFE_NavigationContext)
   const agreed = useRef(false)
+  const guarded = dirty || saving
+  const now = useRef<UnsavedWork>(NOTHING_OPEN)
+  useEffect(() => {
+    now.current = { dirty, saving }
+    return () => {
+      now.current = NOTHING_OPEN
+    }
+  }, [dirty, saving])
 
-  const mayLeave = useCallback(
-    async () =>
-      !dirty ||
-      confirm({
-        title: t('dashboards.edit.leave.title'),
-        message: t('dashboards.edit.leave.message'),
+  const mayLeave = useCallback(async (): Promise<boolean> => {
+    if (now.current.saving) {
+      const sure = await confirm({
+        title: t('dashboards.edit.leaveSaving.title'),
+        message: t('dashboards.edit.leaveSaving.message'),
         confirmLabel: t('dashboards.edit.leave.confirm'),
-        cancelLabel: t('dashboards.edit.leave.stay'),
-        variant: 'danger',
-      }),
-    [dirty, confirm, t],
-  )
+        cancelLabel: t('dashboards.edit.leaveSaving.stay'),
+      })
+      if (!sure) return false
+      if (now.current.saving) return true
+      // It ended while the question was open: what it did not store is lost now.
+    }
+    if (!now.current.dirty) return true
+    return confirm({
+      title: t('dashboards.edit.leave.title'),
+      message: t('dashboards.edit.leave.message'),
+      confirmLabel: t('dashboards.edit.leave.confirm'),
+      cancelLabel: t('dashboards.edit.leave.stay'),
+      variant: 'danger',
+    })
+  }, [confirm, t])
   const leaving = useCallback((go: () => void) => {
     agreed.current = true
     go()
@@ -53,16 +78,16 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
   }, [mayLeave])
 
   useEffect(() => {
-    if (!dirty) return
+    if (!guarded) return
     const warn = (event: BeforeUnloadEvent): void => {
       if (!agreed.current) event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [guarded])
 
   useEffect(() => {
-    if (!dirty) return
+    if (!guarded) return
     const { push, replace } = navigator
     const held =
       (go: typeof push): typeof push =>
@@ -76,10 +101,10 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
     return () => {
       Object.assign(navigator, { push, replace })
     }
-  }, [dirty, navigator, leaving])
+  }, [guarded, navigator, leaving])
 
   useEffect(() => {
-    if (!dirty) return
+    if (!guarded) return
     const here = placeOf(window.history.state)
     let undoing = false
     let pending = 0
@@ -102,7 +127,7 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
     }
     window.addEventListener('popstate', onStep, { capture: true })
     return () => window.removeEventListener('popstate', onStep, { capture: true })
-  }, [dirty, leaving])
+  }, [guarded, leaving])
 
   return { mayLeave, leaving }
 }

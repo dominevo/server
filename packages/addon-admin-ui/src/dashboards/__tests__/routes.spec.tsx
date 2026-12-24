@@ -93,6 +93,10 @@ describe('the dashboards routes, over the one port above the router', () => {
     expect(screen.queryByRole('status')).toBeNull()
     act(() => reportSdkConnectionState('disconnected'))
     expect(await screen.findByText(/Server unreachable/)).toBeTruthy()
+    // In a row of its own: over the page it would lie on Cancel and Save.
+    const banner = screen.getByRole('status')
+    expect(banner.className).not.toContain('fixed')
+    expect(banner.closest('main')).toBeNull()
     act(() => reportSdkConnectionState('connected'))
     expect(screen.queryByRole('status')).toBeNull()
     vi.unstubAllGlobals()

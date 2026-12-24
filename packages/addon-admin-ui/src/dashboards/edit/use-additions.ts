@@ -1,6 +1,11 @@
 /** Adding to the page: what is being asked for, where it goes, and the edits it ends in. */
 import type { TileLocation, TileSections } from '@dominevo/types'
-import type { DashboardBreakpoint, DashboardSection, DashboardWidget } from '@dominevo/types/client'
+import type {
+  DashboardBreakpoint,
+  DashboardPage,
+  DashboardSection,
+  DashboardWidget,
+} from '@dominevo/types/client'
 import { useCallback, useState } from 'react'
 import type { DropPlace } from '../model/draft'
 import type { GridRect, GridSize } from '../model/layout'
@@ -41,24 +46,30 @@ export interface Additions {
   readonly addSection: (label: SectionLabel) => void
 }
 
-/** The section asked for, else the one of the selected widget, else the last. */
-function targetOf(editor: Editor, sectionId: string | null): DashboardSection | undefined {
-  const { sections } = editor.page
-  return (
-    sections.find(({ id }) => id === sectionId) ??
-    sections.find(({ widgets }) => widgets.some(({ id }) => id === editor.selectedId)) ??
-    sections.at(-1)
-  )
-}
+/** The section asked for, else the last: the one asked for may be gone since. */
+const targetOf = (page: DashboardPage, sectionId: string | null): DashboardSection | undefined =>
+  page.sections.find(({ id }) => id === sectionId) ?? page.sections.at(-1)
 
-export function useAdditions(editor: Editor, breakpoint: DashboardBreakpoint): Additions {
-  const { page, edit, select } = editor
+/** `sectionInView` is asked when a person adds without saying where, and no widget is selected. */
+export function useAdditions(
+  editor: Editor,
+  breakpoint: DashboardBreakpoint,
+  sectionInView: () => string | null,
+): Additions {
+  const { page, edit, select, selectedId } = editor
   const [step, setStep] = useState<AddStep | null>(null)
   const cancel = useCallback(() => setStep(null), [])
-  const target = targetOf(editor, step?.kind === 'catalogue' ? step.sectionId : null)
+  const target = targetOf(page, step?.kind === 'catalogue' ? step.sectionId : null)
+  // Fixed when the question opens: the page under it may scroll.
+  const here = useCallback(
+    (): string | null =>
+      page.sections.find(({ widgets }) => widgets.some(({ id }) => id === selectedId))?.id ??
+      sectionInView(),
+    [page, selectedId, sectionInView],
+  )
 
   const pickOffer = (offer: WidgetOffer): void => {
-    const sectionId = step?.kind === 'catalogue' ? step.sectionId : null
+    const sectionId = step?.kind === 'catalogue' ? step.sectionId : here()
     setStep({ kind: 'device', offer, place: { sectionId } })
   }
   const drop = useCallback(
@@ -80,7 +91,7 @@ export function useAdditions(editor: Editor, breakpoint: DashboardBreakpoint): A
       devices: [deviceId],
       config: {},
     }
-    let sectionId = targetOf(editor, place.sectionId)?.id
+    let sectionId = targetOf(page, place.sectionId)?.id
     if (sectionId === undefined) {
       sectionId = newId()
       edit({
@@ -114,8 +125,8 @@ export function useAdditions(editor: Editor, breakpoint: DashboardBreakpoint): A
 
   const askSection = useCallback(() => setStep({ kind: 'section' }), [])
   const openCatalogue = useCallback(
-    (sectionId: string | null) => setStep({ kind: 'catalogue', sectionId }),
-    [],
+    (sectionId: string | null) => setStep({ kind: 'catalogue', sectionId: sectionId ?? here() }),
+    [here],
   )
   const askRoom = useCallback(() => setStep({ kind: 'room' }), [])
   const addSection = (label: SectionLabel): void => {

@@ -181,6 +181,25 @@ describe('usePageTiles', () => {
     expect(hub.getTiles.mock.calls.length - during).toBeLessThanOrEqual(1)
   })
 
+  it('reads once more, at once, for a change that no later one follows', async () => {
+    const { result } = await open([101])
+    hub.getTiles.mockImplementation(async (input: TilesInput) => {
+      const nth = hub.getTiles.mock.calls.length
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      // The second read left before the change; only the third knows of it.
+      return { ...answer(input), tiles: [nth < 3 ? lampOff(101) : lampOn(101)] }
+    })
+    act(() => result.current.reload())
+    await passes(1_000)
+    tell({ data: { deviceId: 101 }, source: { type: 'device', id: 101 } })
+    await passes(2_100)
+    expect(hub.getTiles).toHaveBeenCalledTimes(3)
+    await passes(3_000)
+    expect(result.current.tileOf(101)).toMatchObject({ tile: { state: 'on' } })
+    await passes(10_000)
+    expect(hub.getTiles).toHaveBeenCalledTimes(3)
+  })
+
   it('shows what a slow read brought while its devices keep changing', async () => {
     const { result } = await open([101])
     hub.getTiles.mockImplementation(async (input: TilesInput) => {

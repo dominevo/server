@@ -94,6 +94,13 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const sizes = offered.some((one) => sizeKey(one) === sizeKey(size)) ? offered : [size, ...offered]
   const offer = offerOf(widget.widgetId)
 
+  const pickDevice = (next: number): void => {
+    if (next === deviceId) return
+    setDeviceId(next)
+    // A reading belongs to its device: the new one may not have it.
+    setSeries('')
+  }
+
   const submit = (event: FormEvent): void => {
     event.preventDefault()
     const named = withSetting(widget.config, 'title', title.trim())
@@ -130,7 +137,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
                 pick="device"
                 clearable={false}
                 value={deviceId === undefined ? null : { deviceId }}
-                onChange={(next) => next !== null && setDeviceId(next.deviceId)}
+                onChange={(next) => next !== null && pickDevice(next.deviceId)}
                 {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
               />
             </FormField>

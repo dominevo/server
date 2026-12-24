@@ -16,7 +16,9 @@ import {
   insertItem,
   moveItem,
   pack,
+  readingOrder,
   resizeItem,
+  stack,
 } from './layout'
 
 function store(
@@ -115,6 +117,19 @@ export function resizeWidget(
   return store(page, breakpoint, layout, sections)
 }
 
+/** The list with the moved section after those above it and the one read before it; no other moves. */
+function relisted(sections: readonly SectionPos[], moved: SectionPos): readonly SectionPos[] {
+  const others = sections.filter((pos) => pos !== moved)
+  const before = others.filter((pos) => readingOrder(pos, moved) < 0)
+  const last = before.toSorted(readingOrder).at(-1)
+  const at = others.findLastIndex(
+    (pos) =>
+      pos === last ||
+      (before.includes(pos) && pos.x < moved.x + moved.w && moved.x < pos.x + pos.w),
+  )
+  return others.toSpliced(at + 1, 0, moved)
+}
+
 export function moveSection(
   page: DashboardPage,
   breakpoint: DashboardBreakpoint,
@@ -124,10 +139,14 @@ export function moveSection(
   const { layout } = layoutFor(page, breakpoint)
   const items = layout.sections.map(sectionItem)
   const moved = moveItem(items, sectionId, to, DASHBOARD_COLUMNS[breakpoint])
-  return store(page, breakpoint, layout, atItems(layout.sections, moved))
+  const sections = atItems(layout.sections, moved)
+  const before = layout.sections.find(({ id }) => id === sectionId)
+  const after = sections.find(({ id }) => id === sectionId)
+  const stayed = !before || !after || readingOrder(before, after) === 0
+  return store(page, breakpoint, layout, stayed ? sections : relisted(sections, after))
 }
 
-/** Only the sides move: a section is as tall as its content. */
+/** Only the sides move: a section is as tall as its content. What it now covers keeps its order. */
 export function resizeSection(
   page: DashboardPage,
   breakpoint: DashboardBreakpoint,
@@ -135,10 +154,12 @@ export function resizeSection(
   rect: GridRect,
 ): DashboardPage {
   const { layout } = layoutFor(page, breakpoint)
-  const items = layout.sections.map(sectionItem)
+  const items = layout.sections.toSorted(readingOrder).map(sectionItem)
   const item = items.find(({ id }) => id === sectionId)
   if (!item) return page
   const sides = { x: rect.x, w: rect.w, y: item.y, h: item.h }
-  const resized = resizeItem(items, sectionId, sides, DASHBOARD_COLUMNS[breakpoint])
-  return store(page, breakpoint, layout, atItems(layout.sections, resized))
+  const columns = DASHBOARD_COLUMNS[breakpoint]
+  const [{ x, w } = item] = resizeItem([item], sectionId, sides, columns)
+  const resized = items.map((other) => (other === item ? { ...item, x, w } : other))
+  return store(page, breakpoint, layout, atItems(layout.sections, stack(resized, columns)))
 }

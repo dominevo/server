@@ -1,6 +1,7 @@
 /**
- * Whether two dashboards say the same. The order of the widgets of a section and of the items of a
- * layout means nothing, since a grid places them, and neither does the order of an object's keys.
+ * Whether two dashboards say the same. The order of the widgets of a section means nothing, since a
+ * grid places them, and neither does the order of an object's keys. The order of the sections of a
+ * layout does: the other sizes show them in it (`derive.ts`).
  */
 import type {
   DashboardBreakpoint,
@@ -15,7 +16,7 @@ const byId = <T extends { readonly id: string }>(items: readonly T[]): readonly 
 
 function unorderedLayout(layout: PageLayout): PageLayout {
   const sections = layout.sections.map((pos) => ({ ...pos, widgets: [...byId(pos.widgets)] }))
-  return { ...layout, sections: [...byId(sections)] }
+  return { ...layout, sections }
 }
 
 function unorderedPage(page: DashboardPage): DashboardPage {

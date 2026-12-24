@@ -15,7 +15,7 @@ function First() {
 }
 
 function Editor() {
-  useLeaveGuard(true)
+  useLeaveGuard({ dirty: true, saving: false })
   return <p>Editor</p>
 }
 

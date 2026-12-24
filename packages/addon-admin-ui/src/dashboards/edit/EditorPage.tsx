@@ -125,17 +125,18 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const onSaved = useCallback((shown: string) => leaveTo.current(shown), [])
   const editor = useEditor({ callerId, dashboard, pageId, onSaved })
   const { draft, page, dirty, problem } = editor
-  const { mayLeave, leaving } = useLeaveGuard(dirty)
+  const { mayLeave, leaving } = useLeaveGuard({ dirty, saving: editor.saving })
   leaveTo.current = (shown) =>
     leaving(() => void navigate(dashboardPath(base, id, shown), { replace: true }))
 
-  const additions = useAdditions(editor, breakpoint)
+  const grid = useRef<GridCanvasHandle>(null)
+  const inView = useCallback(() => grid.current?.sectionInView() ?? null, [])
+  const additions = useAdditions(editor, breakpoint, inView)
   const questions = useQuestions(editor)
   const { question, ask } = questions
   const openSettings = useCallback((widgetId: string) => ask({ kind: 'settings', widgetId }), [ask])
   const deviceIds = useMemo(() => devicesOf(page), [page])
   const tiles = usePageTiles(callerId, deviceIds)
-  const grid = useRef<GridCanvasHandle>(null)
   const beside = width >= CATALOGUE_BESIDE_PX
 
   const cancel = async (): Promise<void> => {

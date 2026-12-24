@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A command that was not delivered within its time limit is taken back, instead of running late when the connection to the hub returns
+
 ## [0.1.3] - 2026-12-08
 
 ### Changed

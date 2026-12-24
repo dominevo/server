@@ -31,11 +31,11 @@ function see(visibility: DocumentVisibilityState): void {
   act(() => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
 }
 
-async function open(tile = camera(101)) {
+async function open(tile = camera(101), connected = true) {
   const tiles: PageTiles = {
     tileOf: () => ({ status: 'ok', tile }),
     stale: false,
-    connected: true,
+    connected,
     reload: nothing,
     replace: nothing,
     settle: nothing,
@@ -88,6 +88,18 @@ describe('CameraWidget', () => {
     expect(fetched.mock.lastCall?.[1].cache).toBe('no-cache')
     expect(screen.getByRole('img').getAttribute('src')).toBe('blob:3')
     expect(takenBack).toEqual(['blob:1', 'blob:2'])
+  })
+
+  it('does not claim to know how the camera is while the hub is away', async () => {
+    const dot = (view: Awaited<ReturnType<typeof open>>) =>
+      view.container.querySelector('[data-camera-state]')
+    const there = dot(await open())
+    expect(there?.getAttribute('data-camera-state')).not.toBe('unknown')
+    cleanup()
+    const away = dot(await open(camera(101), false))
+    expect(away?.getAttribute('data-camera-state')).toBe('unknown')
+    expect(away?.className).toContain('border-neutral-on')
+    expect(away?.className).not.toContain('bg-success')
   })
 
   it('keeps the picture that did not change', async () => {

@@ -78,12 +78,20 @@ export interface ShownControls {
   readonly labelled: boolean
 }
 
+/** A unit too wide for the tile without its stepper: the volume goes, its mute button stays. */
+function narrowed(unit: TileRowUnit, width: number): TileRowUnit {
+  if (unitWidth(unit, false) <= width) return unit
+  const buttons = unit.parts.filter(({ type }) => type !== 'stepper')
+  return buttons.length === 0 ? unit : { ...unit, parts: buttons }
+}
+
 /** Drops whole units from the end, in priority order, never a `keep` one. */
 function fitting(
-  units: readonly TileRowUnit[],
+  offered: readonly TileRowUnit[],
   width: number,
   rows: number,
 ): readonly TileRowUnit[] {
+  const units = offered.map((unit) => narrowed(unit, width))
   let row = 1
   let used = 0
   let full = false

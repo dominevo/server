@@ -16431,6 +16431,11 @@
         "notReady": "L'hub sta ancora preparando i dispositivi. Le modifiche sono qui: salva di nuovo tra poco.",
         "notFound": "La dashboard è stata eliminata, o non è più condivisa con te.",
         "noAnswer": "L'hub non ha risposto. Le modifiche sono qui: salva di nuovo."
+      },
+      "leaveSaving": {
+        "title": "La dashboard è in fase di salvataggio",
+        "message": "Se esci, il salvataggio continua, ma non vedrai se è riuscito. Le modifiche fatte dopo aver premuto Salva vanno perse.",
+        "stay": "Resta qui"
       }
     }
   }

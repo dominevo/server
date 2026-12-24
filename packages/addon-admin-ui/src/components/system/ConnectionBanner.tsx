@@ -1,10 +1,10 @@
 /**
- * What is wrong with the connection, over the top of the page; nothing while it is fine. Severity
+ * What is wrong with the connection, at the top of the page; nothing while it is fine. Severity
  * mirrors the verified condition: danger only when the hub itself failed the hub-only probe or the
  * session expired; warning when the hub is alive but the live socket dropped (typically a degraded
  * cluster node slowing the hub).
  */
-import { Button } from '@dominevo/ui-library'
+import { Button, cn } from '@dominevo/ui-library'
 import { Activity, Loader2, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +12,12 @@ import { useAuth } from '../../contexts/auth-context'
 import { useConnectionHealth } from '../../hooks/useConnectionHealth'
 import { describeConnectionHealth } from '../../lib/connection-health'
 
-export function ConnectionBanner(): ReactNode {
+export interface ConnectionBannerProps {
+  /** Takes its own row above the page, for one with controls at its top; else it lies over the page. */
+  readonly ownRow?: boolean
+}
+
+export function ConnectionBanner({ ownRow = false }: ConnectionBannerProps): ReactNode {
   const { t } = useTranslation()
   const { logout } = useAuth()
   const banner = describeConnectionHealth(useConnectionHealth())
@@ -22,7 +27,12 @@ export function ConnectionBanner(): ReactNode {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-50 flex justify-center"
+      className={cn(
+        'flex justify-center',
+        ownRow
+          ? 'shrink-0 bg-background'
+          : 'pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top)] z-50',
+      )}
     >
       <div
         className={`pointer-events-auto flex items-center justify-center gap-2 rounded-b-md px-3 py-2 text-label font-medium shadow-lg ${

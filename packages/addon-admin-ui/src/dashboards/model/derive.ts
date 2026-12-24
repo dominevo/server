@@ -1,6 +1,11 @@
 /**
  * The layouts of a page. A person's edit stores one breakpoint; the others are derived when read,
  * until edited themselves. A stored layout places every section and widget exactly once.
+ *
+ * The order of the sections IN THE LIST of a layout is the order they are read in, and the other sizes
+ * take it from there. Their places cannot tell it: a section that grows pushes down the ones under it,
+ * and then a section of other columns is higher than one that comes before it. Only moving a section
+ * changes the list; a new one goes last.
  */
 import {
   DASHBOARD_COLUMNS,
@@ -13,7 +18,17 @@ import {
   PageLayoutSchema,
   type SectionPos,
 } from '@dominevo/types/client'
-import { bottomOf, type GridSize, pack, placeNew, reflow, separate } from './layout'
+import {
+  bottomOf,
+  flow,
+  type GridSize,
+  pack,
+  placeNew,
+  readingOrder,
+  reflow,
+  separate,
+  stack,
+} from './layout'
 
 export interface PageLayoutView {
   readonly layout: PageLayout
@@ -40,24 +55,26 @@ export function sectionItem(pos: SectionPos): GridItem {
   return { id: pos.id, x: pos.x, y: pos.y, w: pos.w, h: Math.max(1, bottomOf(pos.widgets)) }
 }
 
-/** The sections where `items` put them; a section without an item is left out. */
+/** The sections where `items` put them, in their own order; one without an item is left out. */
 export function atItems(
   sections: readonly SectionPos[],
   items: readonly GridItem[],
 ): readonly SectionPos[] {
-  const byId = new Map(sections.map((pos) => [pos.id, pos]))
-  return items.flatMap((item) => {
-    const pos = byId.get(item.id)
-    return pos ? [{ ...pos, x: item.x, y: item.y, w: item.w }] : []
+  const byId = new Map(items.map((item) => [item.id, item]))
+  return sections.flatMap((pos) => {
+    const item = byId.get(pos.id)
+    return item ? [{ ...pos, x: item.x, y: item.y, w: item.w }] : []
   })
 }
 
 /**
  * Sections are always packed: a gap above one is closed, unlike a gap between widgets, which a
- * resize may have left on purpose. A section that grew pushes down the ones under it.
+ * resize may have left on purpose. A section that grew pushes down the ones under it, and none of
+ * them passes another.
  */
 function settleSections(sections: readonly SectionPos[], columns: number): readonly SectionPos[] {
-  return atItems(sections, pack(sections.map(sectionItem), columns))
+  const items = sections.toSorted(readingOrder).map(sectionItem)
+  return atItems(sections, stack(items, columns))
 }
 
 function deriveSection(pos: SectionPos, columns: number): SectionPos {
@@ -67,7 +84,7 @@ function deriveSection(pos: SectionPos, columns: number): SectionPos {
 
 function deriveLayout(source: PageLayout, columns: number): PageLayout {
   const sections = source.sections.map((pos) => deriveSection(pos, columns))
-  return { sections: [...atItems(sections, reflow(sections.map(sectionItem), columns))] }
+  return { sections: [...atItems(sections, flow(sections.map(sectionItem), columns))] }
 }
 
 /** How a widget no layout places yet starts: at a size, or as the widget it is a copy of. */

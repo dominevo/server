@@ -16409,6 +16409,11 @@
         "notReady": "The hub is still getting its devices ready. Your changes are here: save again in a moment.",
         "notFound": "The dashboard was deleted, or is no longer shared with you.",
         "noAnswer": "The hub did not answer. Your changes are here: save again."
+      },
+      "leaveSaving": {
+        "title": "The dashboard is being saved",
+        "message": "If you leave, the save goes on, but you will not see whether it worked. Changes made after you pressed Save are lost.",
+        "stay": "Stay here"
       }
     }
   }

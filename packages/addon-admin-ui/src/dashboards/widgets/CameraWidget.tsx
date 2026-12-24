@@ -12,7 +12,7 @@ import {
 import { CameraOff } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useTile } from '../data/page-tiles'
+import { usePageTilesContext, useTile } from '../data/page-tiles'
 import { MissingTile } from './TileCard'
 import { useElementSize } from './use-element-size'
 import { useOnScreen } from './use-on-screen'
@@ -87,7 +87,7 @@ function LiveDialog({ deviceId, name, onClose }: LiveDialogProps): ReactNode {
   )
 }
 
-/** Green only when the hub says the camera is there; a state nobody knows has a hollow dot. */
+/** Green only while the hub says the camera is there; a state nobody knows has a hollow dot. */
 function dotLook(state: string | undefined): string {
   if (state === undefined || state === 'unknown') return 'border border-neutral-on'
   return state === 'offline' ? 'bg-danger' : 'bg-success'
@@ -98,6 +98,7 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
   const [live, setLive] = useState(false)
   const deviceId = widget.devices[0]
   const read = useTile(deviceId)
+  const { connected } = usePageTilesContext()
   const title = textSetting(widget, 'title')
   if (deviceId === undefined || read.status === 'gone') {
     return (
@@ -110,6 +111,8 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
   }
   const tile = read.status === 'ok' ? read.tile : undefined
   const name = title ?? tile?.name ?? t('dashboards.widget.camera')
+  // Without the hub nobody knows how the camera is now.
+  const state = connected ? tile?.state : undefined
   return (
     <div className="relative h-full bg-surface">
       <Button
@@ -128,14 +131,11 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
         />
         <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
           <span
-            data-camera-state={tile?.state ?? 'unknown'}
-            className={cn(
-              'size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40',
-              dotLook(tile?.state),
-            )}
+            data-camera-state={state ?? 'unknown'}
+            className={cn('size-2 shrink-0 rounded-full ring-1 ring-neutral-on/40', dotLook(state))}
           />
           <span className="truncate text-sm font-semibold">{name}</span>
-          {tile?.state === 'offline' && (
+          {state === 'offline' && (
             <span className="shrink-0 text-xs">{t('dashboards.tile.offline')}</span>
           )}
         </span>

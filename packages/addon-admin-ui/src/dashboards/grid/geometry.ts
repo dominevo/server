@@ -197,3 +197,18 @@ export function pageRow(
   }
   return row
 }
+
+/** The section nearest to the height `y` of the canvas; the first of `order` among those level. */
+export function sectionNearest(
+  boxes: SectionBoxes,
+  order: readonly SectionPos[],
+  y: number,
+): string | null {
+  const away = ({ top, height }: Box): number => Math.max(top - y, y - (top + height), 0)
+  const near = order.flatMap(({ id }) => {
+    const box = boxes.get(id)
+    return box ? [{ id, distance: away(box) }] : []
+  })
+  const least = Math.min(...near.map(({ distance }) => distance))
+  return near.find(({ distance }) => distance === least)?.id ?? null
+}

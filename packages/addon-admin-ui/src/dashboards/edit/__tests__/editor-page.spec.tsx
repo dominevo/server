@@ -290,6 +290,53 @@ describe('leaving', () => {
     expect(await screen.findByText('Elsewhere')).toBeTruthy()
   })
 
+  it('during a save says it goes on, and it does', async () => {
+    let answer: () => void = () => undefined
+    const { port, update } = await openEditor()
+    const store = update.getMockImplementation()
+    update.mockImplementationOnce(async (input) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      if (!store) throw new Error('no port')
+      return store(input)
+    })
+    await copyLamp()
+    press('Save')
+    fireEvent.click(screen.getByRole('link', { name: 'Devices' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('The dashboard is being saved')).toBeTruthy()
+    expect(within(dialog).queryByText('The changes you made are lost.')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText('Elsewhere')).toBeTruthy()
+    answer()
+    await waitFor(async () => {
+      const read = await port.get('dash1')
+      expect(
+        read.status === 'ok' && read.dashboard.content.pages[0]?.sections[0]?.widgets,
+      ).toHaveLength(2)
+    })
+  })
+
+  it('asks again when the save fails while the question is open: now the changes are lost', async () => {
+    let fail: () => void = () => undefined
+    await openEditor(
+      () =>
+        new Promise((resolve) => {
+          fail = () => resolve({ status: 'refused', code: 'invalid', message: 'too many keys' })
+        }),
+    )
+    await copyLamp()
+    press('Save')
+    press('Cancel')
+    const saving = await screen.findByRole('dialog')
+    fail()
+    await screen.findByText('too many keys')
+    fireEvent.click(within(saving).getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText('The changes you made are lost.')).toBeTruthy()
+    expect(address()).toContain('?edit')
+  })
+
   it('by closing the tab warns only when there is something to lose', async () => {
     await openEditor()
     const closing = (): boolean => {
@@ -313,6 +360,35 @@ describe('adding', () => {
     // What was already read stays on the screen while the new one is read.
     expect(screen.getByRole('group', { name: 'Lamp' })).toBeTruthy()
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('without saying where goes in the section the person is looking at', async () => {
+    const tall: DashboardContent = {
+      ...HOME,
+      pages: HOME.pages.map((page) => ({
+        ...page,
+        sections: [...page.sections, { id: 'hallway1', title: 'Hall', widgets: [] }],
+        layouts: {
+          desktop: {
+            sections: [
+              pos('kitchen1', 0, 0, 12, at('tile0101', 0, 0, 3, 12)),
+              pos('hallway1', 0, 12, 12),
+            ],
+          },
+        },
+      })),
+    }
+    const port = newPort()
+    await port.create(tall)
+    openAt('/dashboard/dash1?edit', port)
+    fireEvent.click(await screen.findByRole('button', { name: /^Device/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    await screen.findByRole('button', { name: 'Delete Device 103' })
+    press('Save')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    const read = await port.get('dash1')
+    const sections = read.status === 'ok' ? read.dashboard.content.pages[0]?.sections : undefined
+    expect(sections?.map(({ widgets }) => widgets.length)).toEqual([2, 0])
   })
 
   it('a room becomes a section with a widget for each device', async () => {
