@@ -60,8 +60,8 @@ token. Passkeys have an equivalent pair of methods.
 
 ## Commands while the hub is unreachable
 
-Over the WebSocket, a query waits for the hub to come back. A mutation does not: it is sent within
-`commandSendLimitMs` (default 5000) or rejected, and it never runs afterwards.
+Over the WebSocket, a query waits for the hub to come back. A mutation does not: it is written to the
+socket within `commandSendLimitMs` (default 5000), or it is rejected and never runs.
 
 ```ts
 import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
@@ -72,7 +72,8 @@ try {
   if (isHubNotConnectedError(error)) {
     // Never sent. Safe to ask again.
   } else if (isCommandOutcomeUnknownError(error)) {
-    // Sent, but the connection dropped before the answer: read the state first.
+    // Sent, but the connection dropped before the answer. It may have run, or may
+    // still run when a network that dropped silently is back: read the state first.
   }
 }
 ```

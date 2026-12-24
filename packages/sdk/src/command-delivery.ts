@@ -10,7 +10,9 @@
  *  - not written within the limit is taken out of the queue and rejected with
  *    {@link HubNotConnectedError}; it never runs afterwards;
  *  - once written is never written again. If its socket goes before the answer,
- *    it is rejected with {@link CommandOutcomeUnknownError}.
+ *    it is rejected with {@link CommandOutcomeUnknownError}. A network that
+ *    drops silently leaves the socket looking open for up to ~16 s: what is
+ *    written then may still reach the hub when the path heals (D1248, open gap).
  *
  * Queries and subscriptions pass through untouched.
  */
