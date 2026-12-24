@@ -1,7 +1,13 @@
 import { useUiText } from '../contexts/ui-text'
 import { useEffect, useRef, useState, useCallback, type JSX, type ReactNode } from 'react'
+import { isHubNotConnectedError } from '@dominevo/sdk'
 import type { CamProfile, WebrtcSessionDebug } from '@dominevo/types'
-import { nextReconnectAction, type ReconnectAction } from './reconnect-schedule'
+import { useOptionalSystem } from '../contexts/system-context'
+import {
+  hubAwayReconnectAction,
+  nextReconnectAction,
+  type ReconnectAction,
+} from './reconnect-schedule'
 import { hubOrigin } from '../lib/hub-mount'
 import {
   adaptiveHintsKey,
@@ -620,6 +626,8 @@ export function CameraStreamPlayer({
   onPeerConnection,
 }: CameraStreamPlayerProps): JSX.Element {
   const t = useUiText()
+  /** Absent in an embed or a page without a `<SystemProvider>`. */
+  const system = useOptionalSystem()
   const videoRef = useRef<HTMLVideoElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const pcRef = useRef<RTCPeerConnection | null>(null)
@@ -629,6 +637,11 @@ export function CameraStreamPlayer({
   const connectAbortRef = useRef<AbortController | null>(null)
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reconnectAttemptsRef = useRef(0)
+  /** The pending reconnect waits for the hub, not for the stream: its last offer
+   *  was never sent because the hub was not connected. */
+  const waitingForHubRef = useRef(false)
+  /** The hub socket is up, as far as its own events have said. */
+  const hubSocketUpRef = useRef(false)
   const mountedRef = useRef(true)
   /** Stable handle to the latest `onControlChannel` so `connectClientOffer`
    *  (and its reconnects) always opens the control channel with the current
@@ -1158,12 +1171,13 @@ export function CameraStreamPlayer({
         setTimeout(checkMedia, 3000)
         setTimeout(checkMedia, 8000)
       } catch (err) {
-        if (!mountedRef.current) return
+        // A newer connect replaced this attempt: its failure is not that one's.
+        if (!mountedRef.current || abort.signal.aborted) return
         const msg = err instanceof Error ? err.message : String(err)
         setErrorMessage(msg)
         updateState('error')
         onError?.(msg)
-        scheduleReconnect()
+        scheduleReconnect(err)
       }
     },
     [
@@ -1589,12 +1603,13 @@ export function CameraStreamPlayer({
         // in client-offer mode (the re-offer uses `reoffer`/`handleOffer`).
         startSessionStatePoll(sid)
       } catch (err) {
-        if (!mountedRef.current) return
+        // A newer connect replaced this attempt: its failure is not that one's.
+        if (!mountedRef.current || abort.signal.aborted) return
         const msg = err instanceof Error ? err.message : String(err)
         setErrorMessage(msg)
         updateState('error')
         onError?.(msg)
-        scheduleReconnect()
+        scheduleReconnect(err)
       }
     },
     [
@@ -1957,13 +1972,18 @@ export function CameraStreamPlayer({
   }
   connectRef.current = connect
 
-  const scheduleReconnect = useCallback(() => {
+  const scheduleReconnect = useCallback((cause?: unknown) => {
     if (!mountedRef.current) return
+    // An offer refused because the hub is not connected was never sent. It is
+    // no evidence against the stream, so it leaves the budget alone.
+    const hubAway = isHubNotConnectedError(cause)
     const attempt = reconnectAttemptsRef.current
     // Pure decision (backoff shape + exhaustion pinned by tests); this layer
     // only executes it. Reading `connect` through `connectRef` avoids the
     // stale-closure WHEP trap documented above.
-    const action = nextReconnectAction(attempt)
+    const action = hubAway
+      ? hubAwayReconnectAction(hubSocketUpRef.current)
+      : nextReconnectAction(attempt)
     // Every attempt (and the exhaustion edge) is observable: the host wires
     // this to its log pipeline, tagged with the camera. A retry loop nobody
     // can see is how a camera stays dark while looking busy.
@@ -1976,12 +1996,32 @@ export function CameraStreamPlayer({
       reportHardErrorRef.current(`reconnect attempts exhausted (${action.attempts})`)
       return
     }
-    reconnectAttemptsRef.current += 1
+    if (!hubAway) reconnectAttemptsRef.current += 1
+    waitingForHubRef.current = hubAway
+    if (reconnectTimerRef.current !== null) clearTimeout(reconnectTimerRef.current)
     reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null
       if (mountedRef.current) void connectRef.current()
     }, action.delayMs)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs + stable setters
   }, [])
+
+  // The hub socket is back: a player that only waited for it reconnects now
+  // instead of at its next timer. One waiting on its stream, or with an offer
+  // on its way, is left alone.
+  useEffect(() => {
+    hubSocketUpRef.current = false
+    if (system === null) return
+    return system.subscribeConnectionEvents((state) => {
+      hubSocketUpRef.current = state === 'connected'
+      if (state !== 'connected') return
+      if (!waitingForHubRef.current || reconnectTimerRef.current === null) return
+      clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+      waitingForHubRef.current = false
+      void connectRef.current()
+    })
+  }, [system])
 
   // Mount-once: connect and tear down at unmount ONLY. `serverUrl`/`streamKey`
   // changes are handled by the dedicated switch effect below (seamless

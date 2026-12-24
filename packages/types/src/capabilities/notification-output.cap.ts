@@ -246,6 +246,12 @@ export const NotificationActionSchema = z.object({
    * answers it through the hub's push-action route (the URL then does not travel).
    */
   typed: TypedPushActionSchema.optional(),
+  /**
+   * A button with no link: a code the app posts to the hub's action route with its device
+   * credential (a choice of a raised notification, planning#1504). Only the app's push reads it;
+   * a notifier that renders links has nothing to render for such a button.
+   */
+  code: z.string().min(1).max(128).optional(),
 })
 export type NotificationAction = z.infer<typeof NotificationActionSchema>
 

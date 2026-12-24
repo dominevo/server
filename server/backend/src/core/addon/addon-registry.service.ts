@@ -4110,6 +4110,15 @@ export class AddonRegistryService {
         // over filtering the whole-cluster flat view.
         listClusterNativeCapsForDevice: (deviceId: number) =>
           this.moleculer.listClusterNativeCapsForDevice(deviceId),
+        // What each register frame of a hub child changed in its device-scoped caps: a
+        // direct call, so a device's stored features do not hang on an event (planning#1510).
+        onChildNativeCapsChanged: (listener) => this.moleculer.onChildNativeCapsChanged(listener),
+        // Which connection a hub child is on now: a retraction is believed only
+        // while the process that made it is still the one connected (planning#1510).
+        childConnectionOf: (nodeId: string) => this.moleculer.childConnectionOf(nodeId),
+        // What a hub child lists for a device on that connection: whether a
+        // switched-off wrapper has a native behind it is read here, not guessed.
+        childDeviceCaps: (deviceId: number) => this.moleculer.childDeviceCaps(deviceId),
         // Registry membership, the liveness cap dispatch trusts — device
         // features derive only from a provider on an online node (#459).
         isNodeRegistered: (nodeId: string) => this.moleculer.isNodeRegistered(nodeId),

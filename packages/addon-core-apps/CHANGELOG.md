@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
+### Changed
+
+- Calendar: a Notifications page for each person - event reminders on or off, the time for all-day events, where to receive them, mute, and the reminders of each calendar they follow; the event form shows and edits the event's reminders
+
 ## [0.1.2] - 2026-12-24
 
 ### Changed

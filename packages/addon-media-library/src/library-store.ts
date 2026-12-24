@@ -50,7 +50,6 @@ import {
   EMPTY_DETAILS,
   isPersonPhotoUrl,
   type ImageKind,
-  type ItemDetails,
   personIdOf,
   seasonImageKey,
   seasonOfImageKey,
@@ -71,7 +70,7 @@ import { fileFingerprintOf, type MarkerStore } from './marker-store.js'
 import { NO_MARKERS } from './markers.js'
 import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.js'
 import type { TrickplayService, TrickplaySource } from './trickplay.js'
-import { languageKey, resolveItemText, sortByShownTitle } from './item-text.js'
+import { genresIn, resolveItemText, sortByShownTitle } from './item-text.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -167,9 +166,9 @@ export class LibraryStore {
 
   constructor(
     readonly db: LibraryDb,
-    private readonly logger: IScopedLogger,
+    readonly logger: IScopedLogger,
     /** The server's default language, held in memory (never a read of the system on the hot path). */
-    private readonly serverLanguage: () => string = () => 'en',
+    readonly serverLanguage: () => string = () => 'en',
     private readonly now: () => number = Date.now,
     /** One folder's listing, read fresh: a subtitle dropped next to a video shows without a rescan. */
     private readonly listDir: (dir: string) => Promise<DirListing> = defaultListDir,
@@ -387,6 +386,29 @@ export class LibraryStore {
         row.kind === 'episode' ? undefined : watchlisted.has(row.id),
       )
     })
+  }
+
+  /**
+   * The wire summaries of the items of `ids`, in that order, for one caller. The ids come from
+   * what the caller may see (`LibraryBrowser.viewFor`); an id whose row has gone meanwhile is left out.
+   */
+  async summariesOf(
+    ids: readonly string[],
+    userId: string,
+    language?: string,
+  ): Promise<MediaItemSummary[]> {
+    if (ids.length === 0) return []
+    const rows = new Map(
+      (await this.queryItems({ whereIn: { id: [...ids] }, limit: ids.length })).map((row) => [
+        row.id,
+        row,
+      ]),
+    )
+    return this.summaries(
+      ids.flatMap((id) => rows.get(id) ?? []),
+      userId,
+      language,
+    )
   }
 
   private pageOf = async (
@@ -941,7 +963,7 @@ export class LibraryStore {
     })
     return {
       itemId: row.id,
-      genres: genresOf(details, language, this.serverLanguage()),
+      genres: [...genresIn(details.genres, language, this.serverLanguage())],
       runtimeMinutes: details.runtimeMinutes,
       certification: details.certification,
       creators: details.creators.map(person),
@@ -1396,19 +1418,6 @@ async function defaultListDir(dir: string): Promise<DirListing> {
   } catch {
     return new Map()
   }
-}
-
-/** Genre names: the language asked for, else the server's, else whichever language the source answered. */
-function genresOf(
-  details: ItemDetails,
-  requested: string | undefined,
-  serverDefault: string,
-): string[] {
-  for (const key of [languageKey(requested), languageKey(serverDefault)]) {
-    const found = key === undefined ? undefined : details.genres[key]
-    if (found !== undefined) return found
-  }
-  return Object.values(details.genres)[0] ?? []
 }
 
 /** The lock a removal from continue watching and the deletion of its mark share. */

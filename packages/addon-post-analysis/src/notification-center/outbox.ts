@@ -128,6 +128,12 @@ export type NcOutboxStatus = 'pending' | 'sent' | 'dead'
 /** The status a deleted delivery's tombstone row carries; never an {@link NcOutboxStatus}. */
 const NC_OUTBOX_TOMBSTONE_STATUS = 'deleted'
 
+/** What the outbox holds under one id. `deleted`: its recipient deleted the delivery. */
+export type NcOutboxRowState =
+  | { readonly state: 'held'; readonly entry: NcOutboxEntry }
+  | { readonly state: 'deleted' }
+  | { readonly state: 'missing' }
+
 /** The evaluated record kind an outbox row descends from (one per trigger).
  *  `audio-event` is an INTERNAL engine kind (classified-audio, immediate
  *  delivery) — the durable row records it faithfully; the cap-facing history
@@ -1161,6 +1167,8 @@ export class NcOutbox {
   private readonly deliveryDeadlineMs: number
   /** Attempts started and not yet finished, awaited by {@link idle}. */
   private readonly running = new Set<Promise<void>>()
+  /** The frozen size of a waiting row's content, measured once per row. */
+  private readonly contentBytes = new WeakMap<object, number>()
   private inFlightCapWarnedAt: number | null = null
   /** When `prepareDrain` failures were last warned, and how many have failed since. */
   private prepareWarnedAt: number | null = null
@@ -1290,6 +1298,32 @@ export class NcOutbox {
   /** Pending rows the group window reloads after a restart. The in-memory map, not a fresh read. */
   pendingEntries(): readonly NcOutboxEntry[] {
     return [...this.pending.values()]
+  }
+
+  /**
+   * {@link getEntry} for a caller that must tell "no such row" from "the read failed": the
+   * failure is thrown, so nobody is told `unknown` because a store did not answer. A stored row
+   * that does not parse is thrown too: only a missing row and a tombstone (the recipient deleted
+   * the delivery) are `null`.
+   */
+  async readEntry(id: string): Promise<NcOutboxEntry | null> {
+    const read = await this.readRowState(id)
+    return read.state === 'held' ? read.entry : null
+  }
+
+  /**
+   * {@link readEntry} for a caller that must also tell a delivery its recipient deleted (a
+   * tombstone, a fact the hub holds) from a row that is not there. Throws as `readEntry` does.
+   */
+  async readRowState(id: string): Promise<NcOutboxRowState> {
+    const pending = this.pending.get(id)
+    if (pending !== undefined) return { state: 'held', entry: pending }
+    const row = await this.rows.get(id)
+    if (row === null) return { state: 'missing' }
+    if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) return { state: 'deleted' }
+    const entry = rowToEntry(id, row.data)
+    if (entry === null) throw new Error(`outbox row ${id} does not parse`)
+    return { state: 'held', entry }
   }
 
   getPending(id: string): NcOutboxEntry | undefined {
@@ -2072,6 +2106,25 @@ export class NcOutbox {
       if (entry.ruleId === ruleId && raiseOf(entry) !== undefined) count += 1
     }
     return count
+  }
+
+  /**
+   * Bytes of notification content in the rows one addon raised that still wait, as each is
+   * frozen. A row that left no longer counts: its content is a file of its own by then.
+   */
+  raisedPendingContentBytes(ruleId: string): number {
+    let bytes = 0
+    for (const entry of this.pending.values()) {
+      const { content } = entry.payload
+      if (entry.ruleId !== ruleId || content === undefined || raiseOf(entry) === undefined) continue
+      let size = this.contentBytes.get(content)
+      if (size === undefined) {
+        size = Buffer.byteLength(JSON.stringify(content), 'utf8')
+        this.contentBytes.set(content, size)
+      }
+      bytes += size
+    }
+    return bytes
   }
 
   /** Resolves when every attempt started so far has finished (tests, shutdown). */

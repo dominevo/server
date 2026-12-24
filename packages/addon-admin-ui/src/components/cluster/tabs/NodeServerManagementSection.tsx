@@ -21,6 +21,7 @@
  * the unpinned default provider (`routingInput = undefined`), agents are
  * `nodeId`-pinned. The status query is gated on `node.isOnline`.
  */
+import { isHubNotConnectedError } from '@dominevo/sdk'
 import type { ServerUpdateActionResult } from '@dominevo/types'
 import {
   Button,
@@ -154,8 +155,16 @@ type Translate = (key: string, fallback: string) => string
  * node was wedged, are the same rejection here. Claiming either is the mistake
  * the cluster-wide loop made; per node the operator can simply re-read the
  * card, so the honest sentence is enough.
+ *
+ * A command the SDK never sent is the exception: that one certainly did not run.
  */
 function describeDroppedCall(t: Translate, err: unknown): string {
+  if (isHubNotConnectedError(err)) {
+    return t(
+      'serverManagement.outcomeNotSent',
+      'The hub is not connected, so the command was not sent and will not run. Try again when the connection is back.',
+    )
+  }
   const detail = err instanceof Error ? err.message : String(err)
   // The transport's own words are APPENDED rather than interpolated into the
   // translated sentence: the error text is the diagnostic half, and it must

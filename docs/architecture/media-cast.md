@@ -16,6 +16,14 @@ covers:
   - packages/addon-media-library/src/rn-app/media-foreground.ts
   - packages/addon-media-library/src/rn-app/use-series-language.ts
   - packages/addon-media-library/src/rn-app/use-continue-dismiss.ts
+  - packages/addon-media-library/src/library-index.ts
+  - packages/addon-media-library/src/library-browser.ts
+  - packages/addon-media-library/src/browse.ts
+  - packages/addon-media-library/src/library-search.ts
+  - packages/addon-media-library/src/watch-state.ts
+  - packages/addon-media-library/src/language-text.ts
+  - packages/addon-media-library/src/rn-app/media-browse.ts
+  - packages/addon-media-library/src/rn-app/use-media-browse.ts
   - packages/types/src/capabilities/media-cast.cap.ts
 last-verified: 2026-12-24
 ---
@@ -259,3 +267,62 @@ administrator reads and writes their own rows like anyone else.
 field is optional. Against a hub without the new methods the app keeps the device's values in
 use and says so on the settings screen, remembers no series language, and answers a removal
 with a notice; `useCapClient().query` returning `null` is that signal.
+
+## Browse and search
+
+The Series, Movies and Videos lists and the search are answered by the hub, a page at a time.
+The app never holds the library: it sends the section, the filters, the sort and a cursor
+(`mediaLibrary.browse`), or a text (`mediaLibrary.searchLibrary`), and shows what comes back.
+
+- **One index, one door.** `LibraryIndexCache` keeps one slim copy of the items in memory
+  (ids, kind, folded titles per language, year, genres, people, added time). It is built on the
+  first question, by bounded keyset pages, and one build is shared by everyone who asks during
+  it. Every write to the items passes through `LibraryDb`, which counts writes per collection;
+  an index built at another count is thrown away and rebuilt on the next question. A build
+  that was overtaken by a write serves the caller who started it and is not kept over a newer
+  one. A build that fails is an error for the caller and is not kept: a library that could not
+  be read never looks empty.
+- **What a person may see** is one function, `LibraryBrowser.viewFor(userId, language)`. Both
+  methods, the facet counts and the person pages go through it, so a later rule (an age limit)
+  has one place to land. The user is the caller's; the provider picks named fields from the
+  input and never spreads it.
+- **Watched state** (not watched, in progress, watched) is computed from that person's progress
+  rows only and cached per person (`WatchStates`); a progress write or a new index drops it.
+- **Filters**: state, genre (series and movies) and decade of release. The counts beside each
+  value are the hub's and are disjunctive: a group's counts ignore that group's own choice, so
+  the other values stay reachable. A group lists every value the section holds, at zero when
+  the other filters exclude it: a group never disappears because of another one. `total` is
+  what matches, `sectionTotal` what the section
+  holds; the app tells "nothing here yet" from "nothing with these filters" by the two.
+  **The age rating filter is not built**: the library has no per-person age limit yet.
+- **Sort**: title, date added, release year, last watched. Titles are ordered with an
+  `Intl.Collator` of the asked language, cached per language (`LanguageTexts`).
+- **The cursor** is the sort key plus the id of the last item sent, never an offset, so a page
+  stays correct while items are added or removed. A page is at most 100 items. The title key
+  is cut to `ORDER_KEY_UNITS` where it is built, and titles equal up to there are ordered by
+  id, in the list and in the cursor alike: every cursor the hub sends is one it accepts,
+  however long the title. With the title sort the answer also names the letters present and a
+  cursor for each: the letter rail on a phone restarts the list at that letter. Titles that
+  sort before the alphabet (digits, signs) are the entry `#`, first; those after it (other
+  scripts) are the entry `…`, last. A list started at a letter shows a chip that takes it back
+  to the start, and any new order, filter or letter puts the list at its top; a next page, a
+  refresh and a return from a title leave it where it was.
+- **Search** folds case and accents on both sides and matches plain text only (no pattern
+  operator reaches a store), word starts first. The answer has three groups, titles, people
+  and episodes, each bounded (60 at most) and with its total. The app asks for 12 of each once
+  the text has been still for a moment, and offers "Show all" per group, which asks for 60;
+  when a group holds more than that it says so and asks to refine the text. A person opens the
+  list of their titles (`section: 'titles'` with `personId`); what is chosen there lasts as
+  long as the screen and is not stored.
+- **Old and new together.** A hub without these methods answers "no such method"; the app then
+  falls back to the earlier lists and the earlier search, without filters. Only that answer
+  does it (`isMissingMethod`): a deadline, a refusal or any other failure is an error on
+  screen with a retry, never the older list. The earlier methods remain for an older app.
+- **A watched mark** changes its tile in the pages already read and marks the list as old; it
+  does not read every loaded page again. The counts beside the filters follow at the next read.
+- **The choice per section** (filters and sort) is kept on the device, in the app's per-hub,
+  per-person storage; the list waits for it, so it does not load once unfiltered and again.
+
+Measured with 5,000 titles and 50,000 episodes on a desktop machine: the build takes about
+half a second and about 31 MB, a page 3 to 5 ms, a search 3 to 6 ms. Every write to an item
+costs one rebuild on the next question.

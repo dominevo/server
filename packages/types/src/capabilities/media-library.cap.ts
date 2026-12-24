@@ -611,6 +611,116 @@ export const StreamingTitleSchema = z.object({
 })
 export type StreamingTitle = z.infer<typeof StreamingTitleSchema>
 
+/** A section the library is browsed by. `titles` is series and movies together (a person's titles). */
+export const MEDIA_BROWSE_SECTIONS = ['series', 'movies', 'videos', 'titles'] as const
+export const MediaBrowseSectionSchema = z.enum(MEDIA_BROWSE_SECTIONS)
+export type MediaBrowseSection = z.infer<typeof MediaBrowseSectionSchema>
+
+/** How a browsed list is ordered. `watched` is the caller's own: what they watched last comes first. */
+export const MEDIA_BROWSE_SORTS = ['title', 'added', 'year', 'watched'] as const
+export const MediaBrowseSortBySchema = z.enum(MEDIA_BROWSE_SORTS)
+export type MediaBrowseSortBy = z.infer<typeof MediaBrowseSortBySchema>
+
+export const MediaBrowseSortSchema = z.object({
+  by: MediaBrowseSortBySchema,
+  direction: z.enum(['asc', 'desc']),
+})
+export type MediaBrowseSort = z.infer<typeof MediaBrowseSortSchema>
+
+/**
+ * Where the caller stands with a title. A series and an album are judged by what they hold:
+ * `watched` when every episode is, `inProgress` when some are watched or started.
+ */
+export const MEDIA_WATCH_STATES = ['unwatched', 'inProgress', 'watched'] as const
+export const MediaWatchStateSchema = z.enum(MEDIA_WATCH_STATES)
+export type MediaWatchState = z.infer<typeof MediaWatchStateSchema>
+
+/**
+ * What narrows a browsed list. Values of one field are alternatives (any of them matches), fields
+ * add up (all of them must match). An absent or empty field narrows nothing.
+ */
+export const MediaBrowseFiltersSchema = z.object({
+  states: z.array(MediaWatchStateSchema).max(MEDIA_WATCH_STATES.length).optional(),
+  /** Genre names as the facets of the answer spell them, in the language asked for. */
+  genres: z.array(z.string().min(1).max(80)).max(40).optional(),
+  /** First years of decades: `2010` is 2010 to 2019. */
+  decades: z.array(z.number().int().min(1800).max(2990)).max(30).optional(),
+  /** Only the titles this person is credited in (cast, directors, creators). */
+  personId: z.number().int().optional(),
+})
+export type MediaBrowseFilters = z.infer<typeof MediaBrowseFiltersSchema>
+
+const facetOf = <V extends z.ZodType>(value: V) =>
+  z.object({ value, count: z.number().int().nonnegative() })
+
+/**
+ * What each filter value would leave, counted over the whole section on the hub: a field's counts
+ * honour the OTHER fields' choices and not its own, so a number is what ticking that value shows.
+ */
+export const MediaBrowseFacetsSchema = z.object({
+  states: z.array(facetOf(MediaWatchStateSchema)).readonly(),
+  /** Most titles first. Empty for a section whose titles carry no genre (videos). */
+  genres: z.array(facetOf(z.string())).readonly(),
+  /** Newest decade first; a title without a year is in none. */
+  decades: z.array(facetOf(z.number().int())).readonly(),
+})
+export type MediaBrowseFacets = z.infer<typeof MediaBrowseFacetsSchema>
+
+/** Where a letter starts in a list ordered by title: `cursor` opens the list on its first title. */
+export const MediaBrowseLetterSchema = z.object({
+  /**
+   * An upper-case letter; `#` for titles that start with a digit or a sign (before the letters);
+   * `…` for titles in another script (after them).
+   */
+  letter: z.string(),
+  cursor: z.string(),
+})
+export type MediaBrowseLetter = z.infer<typeof MediaBrowseLetterSchema>
+
+export const MediaBrowsePageSchema = z.object({
+  items: z.array(MediaItemSummarySchema).readonly(),
+  /** Hand it back to read what follows; `null` at the end of the list. */
+  nextCursor: z.string().nullable(),
+  /** How many titles the filters leave. */
+  total: z.number().int().nonnegative(),
+  /** How many titles the section holds for the caller, filters aside. */
+  sectionTotal: z.number().int().nonnegative(),
+  facets: MediaBrowseFacetsSchema,
+  /** The letters the filtered list holds, in list order; empty unless it is ordered by title. */
+  letters: z.array(MediaBrowseLetterSchema).readonly(),
+  /** The person of `filters.personId`; `null` without one, or when nothing the caller may see credits them. */
+  person: MediaPersonSchema.nullable(),
+})
+export type MediaBrowsePage = z.infer<typeof MediaBrowsePageSchema>
+
+/** A person found by name, with how many titles the caller may see credit them. */
+export const MediaPersonHitSchema = MediaPersonSchema.extend({
+  titleCount: z.number().int().positive(),
+})
+export type MediaPersonHit = z.infer<typeof MediaPersonHitSchema>
+
+/** An episode found by its title, with the series it belongs to. */
+export const MediaEpisodeHitSchema = MediaItemSummarySchema.extend({
+  seriesTitle: z.string().nullable(),
+})
+export type MediaEpisodeHit = z.infer<typeof MediaEpisodeHitSchema>
+
+const groupOf = <V extends z.ZodType>(item: V) =>
+  z.object({
+    items: z.array(item).readonly(),
+    /** How many matched, of which `items` are the first. */
+    total: z.number().int().nonnegative(),
+  })
+
+/** What a search found, in groups; each group is cut to the limit and says how many matched. */
+export const MediaSearchResultsSchema = z.object({
+  /** Series, movies, albums and loose videos. */
+  titles: groupOf(MediaItemSummarySchema),
+  people: groupOf(MediaPersonHitSchema),
+  episodes: groupOf(MediaEpisodeHitSchema),
+})
+export type MediaSearchResults = z.infer<typeof MediaSearchResultsSchema>
+
 /**
  * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
  * regional form (`it-IT`) reads as its language. Absent means the server's default language. A language
@@ -701,6 +811,39 @@ export const mediaLibraryCapability = {
         language: LanguageInputSchema,
       }),
       z.array(MediaItemSummarySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /**
+     * One page of a section, filtered and ordered on the hub, with what every filter value would
+     * leave. A list of any length is read by handing `nextCursor` back: the cursor names the last
+     * title read, so a library that changes between two pages repeats none and skips none.
+     * An unreadable cursor is refused (`bad-cursor`).
+     */
+    browse: method(
+      z.object({
+        section: MediaBrowseSectionSchema,
+        language: LanguageInputSchema,
+        limit: z.number().int().positive().max(100).optional(),
+        cursor: z.string().min(1).max(600).optional(),
+        /** Absent: by title, A first. */
+        sort: MediaBrowseSortSchema.optional(),
+        filters: MediaBrowseFiltersSchema.optional(),
+      }),
+      MediaBrowsePageSchema,
+      { caller: 'required' },
+    ),
+    /**
+     * Titles, people (cast, directors, creators) and episodes whose name contains the query, case
+     * and accents ignored; a match at the start of a word comes before one inside. `limit` bounds
+     * each group.
+     */
+    searchLibrary: method(
+      z.object({
+        query: z.string().min(1).max(200),
+        limit: z.number().int().positive().max(60).optional(),
+        language: LanguageInputSchema,
+      }),
+      MediaSearchResultsSchema,
       { caller: 'required' },
     ),
     /**

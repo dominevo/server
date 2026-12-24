@@ -1,7 +1,13 @@
 import { z } from 'zod'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import {
+  NotificationContentRefusalSchema,
+  type NotificationContentDraft,
+} from '../schemas/notification-content.js'
+import { NotificationAskChoiceIdSchema } from '../schemas/notification-ask.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { NotificationActionIconSchema } from './notification-output.cap.js'
 
 /**
  * `notification-send` — the door an installed addon raises its own notification through
@@ -48,6 +54,41 @@ export const NotificationSendMediaSchema = z.object({
 /** `alarm` is not offered: it bypasses snooze. */
 export const NotificationSendCategorySchema = z.enum(['home', 'media', 'system'])
 
+/**
+ * The draft of the notification's content (tree, data, and the questions of an `ask` block). The
+ * cap only checks that it is an object: `judgeNotificationContent` must BOUND a draft before
+ * anything parses it whole, and it is the one judge. A draft it refuses refuses the raise.
+ */
+const NotificationRaiseContentSchema = z.custom<NotificationContentDraft>(
+  (value) => typeof value === 'object' && value !== null && !Array.isArray(value),
+  { message: 'content must be an object' },
+)
+
+/** The most choices one raised notification offers. */
+export const NOTIFICATION_RAISE_MAX_CHOICES = 3
+
+/**
+ * What a choice button carries in a push in place of a link: this prefix, then the choice id. The
+ * app posts it to the hub's action route with its device credential.
+ */
+export const NOTIFICATION_CHOICE_CODE_PREFIX = 'c.'
+
+/**
+ * One choice a raised notification offers as a button ("In 1 hour"). The label is the addon's own
+ * word, already in the person's language: `translations` does not cover it.
+ */
+export const NotificationRaiseChoiceSchema = z.object({
+  /** The addon's own id for the choice: what `notification-answers.deliver` names as `choiceId`. */
+  id: NotificationAskChoiceIdSchema,
+  label: z
+    .string()
+    .min(1)
+    .max(24)
+    .refine((value) => value.trim().length > 0, { message: 'blank' }),
+  icon: NotificationActionIconSchema.optional(),
+})
+export type NotificationRaiseChoice = z.infer<typeof NotificationRaiseChoiceSchema>
+
 export const NotificationRaiseInputSchema = z.object({
   /** The caller's own key for this occurrence: raising it again answers `duplicate`. */
   occurrenceKey: z.string().min(1).max(200),
@@ -66,6 +107,23 @@ export const NotificationRaiseInputSchema = z.object({
   notBefore: z.number().int().optional(),
   /** Epoch ms: a notification that would leave later is not sent. Absent = due time + 24 h. */
   notAfter: z.number().int().optional(),
+  /**
+   * What the expanded notification shows, frozen now. The words of `title` and `body` must stand
+   * on their own: a phone that cannot draw the content shows only those.
+   */
+  content: NotificationRaiseContentSchema.optional(),
+  /**
+   * Buttons under the notification, frozen now. Only the person's own app shows them; every other
+   * target, and a group, gets the notification without them, so `title` and `body` must stand
+   * alone here too. One choice per person and occurrence stands: the first one tapped. It reaches
+   * the addon through `notification-answers.deliver` with kind `choice`. Two choices with the same
+   * id refuse the raise (`bad-choices`).
+   */
+  choices: z
+    .array(NotificationRaiseChoiceSchema)
+    .min(1)
+    .max(NOTIFICATION_RAISE_MAX_CHOICES)
+    .optional(),
 })
 export type NotificationRaiseInput = z.infer<typeof NotificationRaiseInputSchema>
 
@@ -81,8 +139,19 @@ export const NotificationRaiseRefusedReasonSchema = z.enum([
   'media-not-yours',
   'media-not-readable',
   'rate-limited',
+  /** The content draft was refused by the judge; nothing was stored. See `contentRefusal`. */
+  'content-refused',
+  /** Two choices share an id; nothing was stored. */
+  'bad-choices',
 ])
 export type NotificationRaiseRefusedReason = z.infer<typeof NotificationRaiseRefusedReasonSchema>
+
+/** Why the judge refused a content draft: its word, and where (a path or a word, never a value). */
+export const NotificationRaiseContentRefusalSchema = z.object({
+  reason: NotificationContentRefusalSchema,
+  detail: z.string().optional(),
+})
+export type NotificationRaiseContentRefusal = z.infer<typeof NotificationRaiseContentRefusalSchema>
 
 /**
  * The answers, in the input's order (`recipient` is the index of the recipient answered). A
@@ -108,6 +177,8 @@ export const NotificationRaiseResultSchema = z.discriminatedUnion('status', [
     status: z.literal('refused'),
     reason: NotificationRaiseRefusedReasonSchema,
     retryAfterMs: z.number().int().nonnegative().optional(),
+    /** Present with `content-refused`. */
+    contentRefusal: NotificationRaiseContentRefusalSchema.optional(),
   }),
   /** Not stored: raise again. */
   z.object({

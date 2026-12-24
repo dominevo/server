@@ -48,6 +48,10 @@ export interface PlayParams extends ItemParams {
   /** Where to start, in ms: 0 is "from the beginning", a position is "continue here". Absent = the saved position. */
   readonly at?: number
 }
+/** A person of the cast or crew: `id` is the number the hub knows them by. */
+export interface PersonParams {
+  readonly id: number
+}
 export type NoParams = Readonly<Record<string, never>>
 
 export type MediaRoute =
@@ -57,6 +61,7 @@ export type MediaRoute =
   | { readonly name: 'Album'; readonly params: ItemParams }
   | { readonly name: 'Play'; readonly params: PlayParams }
   | { readonly name: 'Cast'; readonly params: ItemParams }
+  | { readonly name: 'Person'; readonly params: PersonParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
 
@@ -101,6 +106,11 @@ export function playPath(itemId: string, atMs?: number): string {
 /** The remote of a playback on a TV (`id` is the playback's, not the title's). */
 export function castPath(sessionId: string): string {
   return `/cast/${encodeURIComponent(sessionId)}`
+}
+
+/** The titles of a person of the cast or crew. */
+export function personPath(personId: number): string {
+  return `/person/${personId}`
 }
 
 function parseStartAt(query: string): number | null {
@@ -157,6 +167,8 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === '/settings') return { name: 'Settings', params: {} }
+  const person = /^\/person\/(\d{1,15})$/.exec(clean)
+  if (person !== null) return { name: 'Person', params: { id: Number(person[1]) } }
   const m = /^\/(series|movie|album|play|cast)\/([^/]+)$/.exec(clean)
   if (m === null) return null
   const id = decodeId(m[2])

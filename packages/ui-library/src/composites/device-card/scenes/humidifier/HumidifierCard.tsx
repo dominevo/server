@@ -22,7 +22,7 @@ export interface HumidifierCardProps {
 export const HUMIDITY_STEP = 1
 
 const TONE: Readonly<Record<HumidifierActivity, CardTone>> = {
-  humidify: 'info',
+  humidify: 'primary',
   dry: 'warning',
   idle: 'success',
   off: 'muted',

@@ -9,10 +9,14 @@
  * selected (planning#1465, D1224): on and off, lock and unlock, open stop and close, start and
  * dock, the alarm's modes. `offline` is muted with no action, for every kind.
  *
+ * One tone is not in the table: a climate device in an automatic mode is amber whatever it is doing
+ * (`tileToneOf`, planning#1422).
+ *
  * `tile-contract-vectors.json` is the operator-approved table as DATA; a spec
  * holds this one to it row for row, and the viewer's glyph generator imports the
  * same vectors.
  */
+import type { HeroSceneMode } from '../hero/hero-scene.js'
 import type { HeroTone } from '../hero/hero-state.js'
 import type {
   TileActionId,
@@ -31,8 +35,10 @@ export interface TileStateLook {
   readonly primary: TileActionId | null
   readonly confirm: TileConfirm | null
   /**
-   * The directions an UNKNOWN state offers side by side, none selected (planning#1465). Only an
-   * `unknown` row carries one; the projection keeps the ones the device supports.
+   * The directions a state offers side by side, none selected; the projection keeps the ones the
+   * device supports. An `unknown` row carries one (planning#1465), and so does a jammed lock
+   * (planning#1540), whose list row then offers both ways instead of its primary. Only an `unknown`
+   * tile sends it as `tile.pair`: a jammed one keeps its primary there.
    */
   readonly pair?: readonly TileActionId[]
 }
@@ -218,7 +224,7 @@ export const TILE_LOOK: TileLookTable = {
     lock: {
       locked: look('success', 'unlock', { confirm: 'unlock' }),
       unlocked: look('warning', 'lock'),
-      jammed: look('danger', 'retry'),
+      jammed: look('danger', 'retry', { pair: ['lock', 'unlock'] }),
       moving: look('primary', null, pulse),
       unknown: unknownOf('lock', 'unlock'),
       offline: MUTED,
@@ -377,7 +383,7 @@ export const TILE_LOOK: TileLookTable = {
     humidifier: {
       off: look('muted', 'turnOn'),
       on: look('primary', 'turnOff'),
-      active: look('info', 'turnOff'),
+      active: look('primary', 'turnOff'),
       idle: look('muted', 'turnOff'),
       unknown: UNKNOWN_POWER,
       offline: MUTED,
@@ -398,7 +404,7 @@ export const TILE_LOOK: TileLookTable = {
   'pet-fountain': {
     fountain: {
       off: look('muted', 'turnOn'),
-      running: look('info', 'turnOff'),
+      running: look('primary', 'turnOff'),
       error: look('danger'),
       unknown: UNKNOWN_POWER,
       offline: MUTED,
@@ -547,6 +553,24 @@ const COMMANDABLE_KINDS: ReadonlySet<TileKind> = new Set(
     .map((row) => row.kind),
 )
 
+/** The states of a thermostat that runs: each one is amber while the device is in an automatic mode. */
+const CLIMATE_RUNNING_STATES: ReadonlySet<string> = new Set(['heat', 'cool', 'idle'])
+
+/**
+ * The tone a tile, its hero card and its row are drawn in (planning#1422): the table's tone, except
+ * for a climate device in an automatic mode (auto, heat/cool), which is amber whether it heats,
+ * cools or rests. Its state word does not change. Off, unknown and offline keep the table's tone.
+ */
+export function tileToneOf(
+  kind: TileKind,
+  state: string,
+  tableTone: HeroTone,
+  mode: HeroSceneMode | null,
+): HeroTone {
+  const automatic = kind === 'climate' && mode === 'auto' && CLIMATE_RUNNING_STATES.has(state)
+  return automatic ? 'primary' : tableTone
+}
+
 const LIT_TONES: ReadonlySet<HeroTone> = new Set(['primary', 'success', 'warning', 'danger'])
 
 /**
@@ -560,6 +584,9 @@ export function tileLitOf(kind: TileKind, tone: HeroTone, primary: TileActionId 
   if (tone === 'info') return primary === 'turnOff'
   return LIT_TONES.has(tone)
 }
+
+/** The mode words of a thermostat that chooses by itself between heating and cooling. */
+const CLIMATE_AUTOMATIC_MODES: ReadonlySet<string> = new Set(['auto', 'heat_cool'])
 
 /** The tile state a thermostat's mode word reads the table by; any other running mode is `idle`. */
 const CLIMATE_MODE_TILE_STATE: Readonly<Record<string, string>> = {
@@ -584,6 +611,9 @@ export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
   const { family, state } = input
   if (family === 'button') return tileLookOf('action', 'button', 'ready')?.tone ?? 'muted'
   if (state === null) return 'muted'
+  if (family === 'climate' && CLIMATE_AUTOMATIC_MODES.has(state)) {
+    return tileToneOf('climate', 'idle', 'muted', 'auto')
+  }
   const row = ((): readonly [string, string, string] | null => {
     switch (family) {
       case 'switch':
@@ -595,7 +625,7 @@ export function cameraControlToneOf(input: CameraControlToneInput): HeroTone {
       case 'siren':
         return ['siren', 'siren', state === 'active' ? 'sounding' : 'silent']
       // The entry's word is the device's MODE (planning#1524). The tile table speaks of what the
-      // device does: a mode with no colour of its own (auto, dry, fan) is running, the idle row.
+      // device does: a mode with no colour of its own (dry, fan) is running, the idle row.
       case 'climate':
         return ['climate', 'climate', CLIMATE_MODE_TILE_STATE[state] ?? 'idle']
       case 'water-heater':

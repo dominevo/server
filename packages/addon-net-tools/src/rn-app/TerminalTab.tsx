@@ -227,7 +227,7 @@ export function TerminalTab({
       }),
     [hubUrl, authHeaders, host.id, deviceName],
   )
-  // Set when this page is off the hub's origin and no ticket could be minted for the socket.
+  // Set when this page is off the hub's origin and the hub gave no ticket for the socket.
   const [crossOrigin, setCrossOrigin] = useState(false)
 
   const theme = useMemo(
@@ -282,6 +282,7 @@ export function TerminalTab({
           })
         },
         onCrossOrigin: setCrossOrigin,
+        onEvent: (event) => dispatchRef.current(shellEventOf(event)),
       }),
     [capClient, post],
   )

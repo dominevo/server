@@ -26,6 +26,7 @@ import type { UseThemeModeReturn } from '../theme/types'
 import { trpc as trpcReact } from '../trpc-react'
 import { SystemProvider } from '../contexts/system-context'
 import { useUiText } from '../contexts/ui-text'
+import { COMMAND_MUTATION_DEFAULTS } from '../lib/command-mutation-defaults'
 import { applyFleetQueryDefaults } from '../lib/fleet-query-defaults'
 import { LoginForm } from './login-form'
 
@@ -162,7 +163,7 @@ function DevShellInner({
   }, [system])
 
   const queryClient = useMemo(() => {
-    const client = new QueryClient()
+    const client = new QueryClient({ defaultOptions: { mutations: COMMAND_MUTATION_DEFAULTS } })
     applyFleetQueryDefaults(client)
     return client
   }, [])

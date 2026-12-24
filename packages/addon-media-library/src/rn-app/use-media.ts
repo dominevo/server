@@ -13,6 +13,7 @@ import {
   useQueries,
   useQuery,
   useQueryClient,
+  type InfiniteData,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import * as ViewerKit from '@dominevo/viewer-kit'
@@ -43,6 +44,7 @@ import { selectNextEpisode, stampedWrite } from './media-progress.js'
 import { usePlaybackDevice } from './use-playback-device.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
+import { withProgress, type BrowsePage } from './media-browse.js'
 import { withMediaLanguage } from './media-language.js'
 import {
   parseFetchedSubtitle,
@@ -70,7 +72,9 @@ export const MEDIA_METHODS = [
   'listRecentlyAdded',
   'listSeries',
   'listMovies',
+  'browse',
   'search',
+  'searchLibrary',
   'searchElsewhere',
   'getItem',
   'getPlaybackLinks',
@@ -93,6 +97,9 @@ export const MEDIA_METHODS = [
 ] as const
 /** The plugin's own cache namespace: the host's QueryClient is shared with the viewer's own screens. */
 export const MEDIA_KEY = ['plugin', 'media'] as const
+/** The paged lists of the sections: a watched mark changes one tile of them, in place. */
+const BROWSE_SEGMENT = 'browse'
+export const BROWSE_KEY = [...MEDIA_KEY, BROWSE_SEGMENT] as const
 export const HOME_ROW_LIMIT = 20
 export const BROWSE_PAGE_LIMIT = 500
 
@@ -170,34 +177,6 @@ export function useRecentlyAdded(): UseQueryResult<readonly MediaRecentEntry[]> 
           withMediaLanguage({ limit: HOME_ROW_LIMIT }, language),
         ),
       ),
-  })
-}
-
-export type BrowseKind = 'series' | 'movie' | 'video'
-
-const BROWSE_METHOD: Readonly<Record<BrowseKind, string>> = {
-  series: 'listSeries',
-  movie: 'listMovies',
-  video: 'listVideos',
-}
-
-export function useBrowse(kind: BrowseKind): UseQueryResult<MediaItemPage> {
-  const { client, connected } = useClientRef()
-  const language = useMediaLanguage()
-  return useQuery({
-    queryKey: [...MEDIA_KEY, 'browse', kind, language],
-    enabled: connected,
-    queryFn: async () => {
-      const page = parsePage(
-        await read(
-          client(),
-          BROWSE_METHOD[kind],
-          withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language),
-        ),
-      )
-      if (page === null) throw new Error('unreadable page')
-      return page
-    },
   })
 }
 
@@ -465,8 +444,23 @@ export function useMediaProgressWriter(): MediaProgressWriter {
         }),
       )
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
+    onSuccess: (progress, input) => {
+      if (progress === null) {
+        void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
+        return
+      }
+      // A paged list is not read again page after page for one mark: its tile takes the new
+      // progress where it stands, and the list is only noted as old, to be read when next opened.
+      queryClient.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: BROWSE_KEY }, (data) =>
+        data === undefined
+          ? data
+          : { ...data, pages: [...withProgress(data.pages, input.itemId, progress)] },
+      )
+      void queryClient.invalidateQueries({ queryKey: BROWSE_KEY, refetchType: 'none' })
+      void queryClient.invalidateQueries({
+        queryKey: MEDIA_KEY,
+        predicate: (query) => query.queryKey[MEDIA_KEY.length] !== BROWSE_SEGMENT,
+      })
     },
   })
   return useMemo(

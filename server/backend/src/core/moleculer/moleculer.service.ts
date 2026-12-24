@@ -60,7 +60,11 @@ import {
   type DeviceCallRedirectHook,
 } from '@dominevo/server/system'
 import type {
+  IScopedLogger,
   CapabilityDefinition,
+  ChildDeviceCaps,
+  ChildNativeCapsChange,
+  ChildNativeCapsListener,
   ListedAddonEventKind,
   StatusOverlayAnswer,
 } from '@dominevo/types'
@@ -165,6 +169,8 @@ export class MoleculerService {
    * See `docs/decisions/adr-0188-an-unregister-carries-proof-of-ownership.md`.
    */
   private readonly nodeOwners = new Map<string, ProviderOwnerToken>()
+  /** Who is told when a hub child's register frame changes its device-scoped caps (planning#1510). */
+  private readonly nativeCapsListeners = new Set<ChildNativeCapsListener>()
 
   /**
    * Skips the manifest rebuild for a child re-register that carries nothing new
@@ -743,81 +749,7 @@ export class MoleculerService {
           this.runnerIdResolver?.(addonId) ?? addonId,
       })
       await registry.start()
-      // E1: apply child manifest + cleanup from the UDS lifecycle (hub-local children).
-      // When a runner connects over UDS, apply its cap descriptors to the
-      // CapabilityRegistry — same effect as the `$hub.registerNode` RPC for
-      // `hub/<runner>` nodes. This runs in PARALLEL with the RPC path until
-      // Phase F removes the child broker; `onRegisterNode`'s diff logic ensures
-      // double-apply is idempotent (same nodeId + same caps → no-op on the second call).
-      registry.onChildRegistered((child) => {
-        const hubNodeId = this.broker.nodeID
-        const childNodeId = `${hubNodeId}/${child.childId}`
-        // The catalogs first, and unconditionally: the manifest gate below
-        // judges CAPS, and a frame whose caps are unchanged may still be the
-        // one frame that describes the catalogs. An absent field is a pre-init
-        // register and says nothing about actions — it is not forwarded.
-        if (child.customActions !== undefined) {
-          try {
-            this.childCustomActionsHandler?.(child)
-          } catch (err) {
-            logger.warn('UDS child custom-action catalogs could not be applied', {
-              meta: { nodeId: childNodeId, incarnation: child.incarnation, error: errMsg(err) },
-            })
-          }
-        }
-        const params = buildChildUdsManifest(
-          childNodeId,
-          child.childId,
-          child.caps,
-          child.eventKinds,
-        )
-        // `updateCaps()` re-sends the whole register frame on the same socket,
-        // so this fires far more often than a runner starts: 246 rebuilds in 30
-        // minutes with zero respawns, measured live. A re-register that carries
-        // the same incarnation AND the same manifest has nothing to apply — see
-        // ChildManifestGate for why it takes both, and why skipping on either
-        // one alone is wrong.
-        if (!this.childManifestGate.shouldApply(child.childId, child.incarnation, params)) {
-          if (this.childManifestGate.sampleDue()) {
-            // INFO, not debug: the count IS the deliverable. A gate whose only
-            // evidence sits below the production log level is a gate nobody can
-            // tell apart from a child that stopped registering, and at one line
-            // per CHILD_MANIFEST_SKIP_SAMPLE this is ~8 lines an hour at the
-            // rate measured before the gate existed.
-            logger.info('UDS child re-registered with an unchanged manifest — skipped', {
-              meta: {
-                nodeId: childNodeId,
-                incarnation: child.incarnation,
-                skipped: this.childManifestGate.skippedSince(),
-                sampleEvery: CHILD_MANIFEST_SKIP_SAMPLE,
-              },
-            })
-          }
-          return
-        }
-        // The UDS connection is the only thing that can tell two generations of
-        // the same runner apart — carry its incarnation into the registry as
-        // the owner of every registration this manifest makes.
-        this.onRegisterNode(params, childOwnerToken(childNodeId, child.incarnation))
-        logger.info('UDS child registered — manifest applied', {
-          meta: { nodeId: childNodeId, incarnation: child.incarnation },
-        })
-      })
-      // E1: cleanup on child disconnect — same effect as `$node.disconnected`
-      // for hub-local children. The Moleculer path stays for AGENT nodes.
-      registry.onChildGone((childId, incarnation) => {
-        const hubNodeId = this.broker.nodeID
-        const childNodeId = `${hubNodeId}/${childId}`
-        // The successor's first register must be a FIRST register: leaving the
-        // record behind would let a same-incarnation reconnect (mixed-version
-        // child, or a socket that came back) be skipped against a manifest the
-        // registry no longer holds.
-        this.childManifestGate.forget(childId)
-        logger.info('UDS child gone — removing from registry', {
-          meta: { childId, incarnation },
-        })
-        this.removeNodeFromRegistry(childNodeId, childOwnerToken(childNodeId, incarnation))
-      })
+      this.wireChildRegistry(registry, logger)
       // B2: ingest UDS child logs into the hub's LoggingService so they appear
       // in the LogManager / admin-UI log stream alongside broker-forwarded logs.
       // This runs in PARALLEL with the existing $hub.log / onLog broker path —
@@ -1294,6 +1226,99 @@ export class MoleculerService {
   }
 
   /**
+   * Hub-local children reach the registries through these two handlers: every
+   * register frame, and every exit. Without the first, neither a child's
+   * manifest nor what its frame changed in its device caps is ever applied.
+   */
+  private wireChildRegistry(registry: LocalChildRegistry, logger: IScopedLogger): void {
+    // E1: apply child manifest + cleanup from the UDS lifecycle (hub-local children).
+    // When a runner connects over UDS, apply its cap descriptors to the
+    // CapabilityRegistry — same effect as the `$hub.registerNode` RPC for
+    // `hub/<runner>` nodes. This runs in PARALLEL with the RPC path until
+    // Phase F removes the child broker; `onRegisterNode`'s diff logic ensures
+    // double-apply is idempotent (same nodeId + same caps → no-op on the second call).
+    registry.onChildRegistered((child) => this.onUdsChildRegistered(this.broker.nodeID, child))
+    // E1: cleanup on child disconnect — same effect as `$node.disconnected`
+    // for hub-local children. The Moleculer path stays for AGENT nodes.
+    registry.onChildGone((childId, incarnation) => {
+      const hubNodeId = this.broker.nodeID
+      const childNodeId = `${hubNodeId}/${childId}`
+      // The successor's first register must be a FIRST register: leaving the
+      // record behind would let a same-incarnation reconnect (mixed-version
+      // child, or a socket that came back) be skipped against a manifest the
+      // registry no longer holds.
+      this.childManifestGate.forget(childId)
+      logger.info('UDS child gone — removing from registry', {
+        meta: { childId, incarnation },
+      })
+      this.removeNodeFromRegistry(childNodeId, childOwnerToken(childNodeId, incarnation))
+    })
+  }
+
+  /**
+   * A hub child's `register` / `updateCaps` frame, as `LocalChildRegistry`
+   * hands it over. Its device-scoped caps are told to whoever keeps per-device
+   * state FIRST, before the manifest gate: the manifest carries no device cap
+   * (the node registry must not, see `native-caps-routing-pin.spec.ts`), so a
+   * frame that only adds or drops a native cap is "unchanged" to the gate.
+   */
+  private onUdsChildRegistered(hubNodeId: string, child: RegisteredChild): void {
+    const childNodeId = `${hubNodeId}/${child.childId}`
+    if (child.nativeCapsDelta !== undefined) {
+      this.announceNativeCapsChange({
+        nodeId: childNodeId,
+        connection: childOwnerToken(childNodeId, child.incarnation),
+        ...child.nativeCapsDelta,
+      })
+    }
+    // The catalogs first, and unconditionally: the manifest gate below
+    // judges CAPS, and a frame whose caps are unchanged may still be the
+    // one frame that describes the catalogs. An absent field is a pre-init
+    // register and says nothing about actions — it is not forwarded.
+    if (child.customActions !== undefined) {
+      try {
+        this.childCustomActionsHandler?.(child)
+      } catch (err) {
+        this.logger.warn('UDS child custom-action catalogs could not be applied', {
+          meta: { nodeId: childNodeId, incarnation: child.incarnation, error: errMsg(err) },
+        })
+      }
+    }
+    const params = buildChildUdsManifest(childNodeId, child.childId, child.caps, child.eventKinds)
+    // `updateCaps()` re-sends the whole register frame on the same socket,
+    // so this fires far more often than a runner starts: 246 rebuilds in 30
+    // minutes with zero respawns, measured live. A re-register that carries
+    // the same incarnation AND the same manifest has nothing to apply — see
+    // ChildManifestGate for why it takes both, and why skipping on either
+    // one alone is wrong.
+    if (!this.childManifestGate.shouldApply(child.childId, child.incarnation, params)) {
+      if (this.childManifestGate.sampleDue()) {
+        // INFO, not debug: the count IS the deliverable. A gate whose only
+        // evidence sits below the production log level is a gate nobody can
+        // tell apart from a child that stopped registering, and at one line
+        // per CHILD_MANIFEST_SKIP_SAMPLE this is ~8 lines an hour at the
+        // rate measured before the gate existed.
+        this.logger.info('UDS child re-registered with an unchanged manifest — skipped', {
+          meta: {
+            nodeId: childNodeId,
+            incarnation: child.incarnation,
+            skipped: this.childManifestGate.skippedSince(),
+            sampleEvery: CHILD_MANIFEST_SKIP_SAMPLE,
+          },
+        })
+      }
+      return
+    }
+    // The UDS connection is the only thing that can tell two generations of
+    // the same runner apart — carry its incarnation into the registry as
+    // the owner of every registration this manifest makes.
+    this.onRegisterNode(params, childOwnerToken(childNodeId, child.incarnation))
+    this.logger.info('UDS child registered — manifest applied', {
+      meta: { nodeId: childNodeId, incarnation: child.incarnation },
+    })
+  }
+
+  /**
    * D3 registration-handshake entrypoint — invoked by the `$hub.registerNode`
    * Moleculer action (wired through `hubDeps.onRegisterNode`).
    *
@@ -1561,6 +1586,72 @@ export class MoleculerService {
       // Store callFn so `callCapabilityOnNode` and `createCapabilityProxy`
       // can reach manifest-registered nodes.
       this.nodeCallFns.set(`${nodeId}::${capName}`, callFn)
+    }
+  }
+
+  /**
+   * Told what every register frame of a hub child changed in its device-scoped
+   * native caps (planning#1510), from the frame itself. A direct call: whoever
+   * keeps per-device state from the native caps (device-manager's stored
+   * features) must not depend on a bus event that may be dropped. Hub children
+   * only: an agent's native caps reach the hub by event alone. A child going
+   * away is deliberately not announced: a process that left has not said its
+   * devices lost anything.
+   */
+  onChildNativeCapsChanged(listener: ChildNativeCapsListener): () => void {
+    this.nativeCapsListeners.add(listener)
+    return () => {
+      this.nativeCapsListeners.delete(listener)
+    }
+  }
+
+  /**
+   * The identity of the connection a hub child is on right now, the same value
+   * {@link onChildNativeCapsChanged} names as a frame's `connection`; `null`
+   * when that child is not connected, and for any node that is not a hub
+   * child. Whoever heard a child drop a cap asks this later to learn whether
+   * the same process is still there to mean it (planning#1510).
+   */
+  childConnectionOf(nodeId: string): string | null {
+    const prefix = `${this.broker.nodeID}/`
+    if (!nodeId.startsWith(prefix)) return null
+    const childId = nodeId.slice(prefix.length)
+    const child = this.childRegistry?.listChildren().find((c) => c.childId === childId)
+    return child === undefined ? null : childOwnerToken(nodeId, child.incarnation)
+  }
+
+  /**
+   * What each connected hub child lists for `deviceId` in its latest register
+   * frame, read from the child registry (no copy is kept here); a child that
+   * lists nothing for the device is left out (planning#1510).
+   */
+  childDeviceCaps(deviceId: number): readonly ChildDeviceCaps[] {
+    const listed: ChildDeviceCaps[] = []
+    for (const child of this.childRegistry?.listChildren() ?? []) {
+      const caps = child.caps
+        .filter((cap) => cap.deviceId === deviceId)
+        .map((cap) => ({
+          deviceId,
+          capName: cap.capName,
+          addonId: cap.addonId ?? child.childId,
+        }))
+      if (caps.length === 0) continue
+      const nodeId = `${this.broker.nodeID}/${child.childId}`
+      listed.push({ nodeId, connection: childOwnerToken(nodeId, child.incarnation), caps })
+    }
+    return listed
+  }
+
+  private announceNativeCapsChange(change: ChildNativeCapsChange): void {
+    if (change.added.length === 0 && change.removed.length === 0) return
+    for (const listener of this.nativeCapsListeners) {
+      try {
+        listener(change)
+      } catch (err) {
+        this.logger.warn('a native-caps change listener failed', {
+          meta: { nodeId: change.nodeId, error: err instanceof Error ? err.message : String(err) },
+        })
+      }
     }
   }
 

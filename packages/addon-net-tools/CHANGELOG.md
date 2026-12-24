@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- While the hub is away, a terminal opened from a page that is not served by the hub reconnects, or offers Reconnect when it had not opened yet, instead of saying the page has no permission
+
 ## [0.1.16] - 2026-12-24
 
 ### Changed

@@ -349,7 +349,7 @@ describe('climate looks by mode', () => {
     ['cool', 'snowflake', 'info', 'Cooling'],
     ['dry', 'droplets', 'muted', 'Drying'],
     ['fan_only', 'fan', 'muted', 'Fan only'],
-    ['auto', 'thermometer', 'muted', 'Auto'],
+    ['auto', 'thermometer', 'primary', 'Auto'],
   ]
   for (const [mode, icon, tone, title] of modes) {
     it(`${mode}: ${icon}, ${tone}, "${title}"`, () => {

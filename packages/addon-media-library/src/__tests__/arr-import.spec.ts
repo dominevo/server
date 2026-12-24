@@ -6,6 +6,7 @@ import { ArrImportController } from '../arr-import-controller.js'
 import { runArrImport, type ArrImportDeps } from '../arr-import-run.js'
 import { arrSourcesOn } from '../arr-import.js'
 import type { LibraryDb } from '../db.js'
+import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { onlineSubtitleFolderName } from '../online-subtitles.js'
 import {
@@ -19,6 +20,7 @@ import {
   type MarkerRow,
   type PinRow,
 } from '../rows.js'
+import { LibraryIndexCache } from '../library-index.js'
 import { folderOf } from '../trickplay.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 import { asDb, itemRow } from './plex-fixtures.js'
@@ -510,5 +512,65 @@ describe('Sonarr/Radarr import', () => {
     })
     expect(logger.lines.some((line) => line.message.includes('already running'))).toBe(true)
     release()
+  })
+
+  it('the browsed lists follow the import: a linked row leaves them, its target stays', async () => {
+    const browser = new LibraryBrowser(store)
+    const listed = async (): Promise<string[]> =>
+      (await browser.browse('u5', { section: 'movies' })).items.map((item) => item.id)
+    expect(await listed()).toContain('arr-movies:m:1')
+    await runArrImport(deps(), 'run')
+    const after = await listed()
+    expect(after).not.toContain('arr-movies:m:1')
+    expect(after).toContain('folder:m:a')
+  })
+
+  describe('each write to the items reaches the lists already read once', () => {
+    const episodesNamed = async (browser: LibraryBrowser, name: string) =>
+      (await browser.search('u5', name, undefined, undefined)).episodes.items.map((episode) => ({
+        id: episode.id,
+        seriesId: episode.seriesId,
+      }))
+
+    it('an empty episode kept for its history is found under the folder series', async () => {
+      const browser = new LibraryBrowser(store)
+      expect(await episodesNamed(browser, 'E6')).toEqual([
+        { id: 'arr-series:e:6', seriesId: 'arr-series:s:1' },
+      ])
+      await runArrImport(deps(), 'run')
+      expect(await episodesNamed(browser, 'E6')).toEqual([
+        { id: 'arr-series:e:6', seriesId: 'folder:s:show' },
+      ])
+    })
+
+    it('an empty episode with no history leaves the index', async () => {
+      const cache = new LibraryIndexCache(real.db, logger, () => clock)
+      const held = async (): Promise<boolean> =>
+        (await cache.current()).children.some((child) => child.id === 'arr-series:e:3')
+      expect(await held()).toBe(true)
+      await runArrImport(deps(), 'run')
+      expect(await held()).toBe(false)
+    })
+
+    it('the target takes the later arrival: the list by date added moves it', async () => {
+      await real.db.upsertMany(
+        ITEMS,
+        ['id'],
+        [asDb(folder({ id: 'folder:m:mid', kind: 'movie', title: 'Mid', addedAt: 700 }))],
+      )
+      const browser = new LibraryBrowser(store)
+      const byDate = async (): Promise<string[]> =>
+        (
+          await browser.browse('u5', {
+            section: 'movies',
+            sort: { by: 'added', direction: 'asc' },
+          })
+        ).items
+          .map((item) => item.id)
+          .filter((id) => id === 'folder:m:a' || id === 'folder:m:mid')
+      expect(await byDate()).toEqual(['folder:m:a', 'folder:m:mid'])
+      await runArrImport(deps(), 'run')
+      expect(await byDate()).toEqual(['folder:m:mid', 'folder:m:a'])
+    })
   })
 })

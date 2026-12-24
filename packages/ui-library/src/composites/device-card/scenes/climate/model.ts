@@ -2,7 +2,7 @@ import type { ClimateAction } from '@dominevo/types'
 import type { ClimateAmbientActivity } from '../../illustrations/AmbientFx'
 import type { ClimateRole } from '../../illustrations/ClimateRoleGlyph'
 import type { MenuOption } from '../../parts/MenuButton'
-import type { CardCommon, CardCommonActions } from '../../shell/model'
+import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
 /** What a climate device is doing: the ambient layer's activity. */
 export type ClimateActivity = ClimateAmbientActivity
@@ -59,6 +59,8 @@ export interface ClimateCardModel {
   readonly range: ClimateRange | null
   readonly valve: ClimateValve | null
   readonly mode: ClimateChoice | null
+  /** The device is on in a mode where it chooses by itself between heating and cooling. */
+  readonly automatic?: boolean
   readonly fan: ClimateChoice | null
   readonly swing: boolean | null
   readonly swingHorizontal: boolean | null
@@ -108,6 +110,28 @@ export function climateActivityOf(input: {
     default:
       return 'unknown'
   }
+}
+
+export type ClimateTone = Exclude<CardTone, 'success' | 'danger'>
+
+const TONE: Readonly<Record<ClimateActivity, ClimateTone>> = {
+  off: 'muted',
+  idle: 'muted',
+  unknown: 'muted',
+  cool: 'info',
+  heat: 'primary',
+  window: 'warning',
+}
+
+/**
+ * The card's tone: what the device is doing, except in an automatic mode, where it is amber
+ * whatever it is doing, like its tile. An open window keeps its warning.
+ */
+export function climateToneOf(
+  model: Pick<ClimateCardModel, 'on' | 'activity' | 'automatic' | 'unknown'>,
+): ClimateTone {
+  const automatic = model.on && model.automatic === true && model.unknown !== true
+  return automatic && model.activity !== 'window' ? 'primary' : TONE[model.activity]
 }
 
 /** The dial's extras: the hollow marker at the room and, while working, the band to the target. */

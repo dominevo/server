@@ -53,7 +53,12 @@ export async function openRealDb(): Promise<RealDb> {
   await backend.initialize()
   const db = createLibraryDb({
     declareCollection: (declaration) => backend.declareCollection(declaration),
-    query: (collection, filter) => backend.query({ collection, ...(filter ? { filter } : {}) }),
+    query: (collection, filter, columns) =>
+      backend.query({
+        collection,
+        ...(filter ? { filter } : {}),
+        ...(columns ? { columns } : {}),
+      }),
     count: (collection, filter) => backend.count({ collection, ...(filter ? { filter } : {}) }),
     upsertMany: async (collection, conflict, records) => {
       await backend.upsertMany({

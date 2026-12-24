@@ -54,6 +54,9 @@ const MODE_GLYPH: Readonly<Partial<Record<HvacMode, CardGlyph>>> = {
   dry: 'dry',
 }
 
+/** The modes where the device chooses by itself between heating and cooling. */
+const AUTOMATIC_MODES: ReadonlySet<HvacMode> = new Set<HvacMode>(['auto', 'heat_cool'])
+
 const DEFAULT_MIN = 16
 const DEFAULT_MAX = 30
 const DEFAULT_STEP = 0.5
@@ -205,6 +208,7 @@ export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | nu
               return glyph === undefined ? { id: m, label } : { id: m, label, glyph }
             }),
           },
+    automatic: on && AUTOMATIC_MODES.has(climate.mode),
     fan:
       !commands.fanMode || climate.availableFanModes.length === 0
         ? null

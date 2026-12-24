@@ -78,7 +78,9 @@ import * as aliasActions from './device-alias-actions.js'
 import {
   type BindingsDeps,
   getAllBindings,
+  getAllBindingsVerdicts,
   getBindings,
+  getBindingsVerdict,
   getBindingsBatch,
   hasFunctionCapOf,
   type ListDeviceIdsByCapsInput,
@@ -136,12 +138,17 @@ import { getDeviceUse } from './device-use.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
-import { FeatureDeriver, subscribeFeatureDeriver } from './feature-deriver.js'
+import {
+  FeatureDeriver,
+  IN_PROCESS_CONNECTION,
+  subscribeFeatureDeriver,
+} from './feature-deriver.js'
 import { FieldClaimsIndex } from './field-claims-index.js'
 import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import { runLocationBackfillAtBoot } from './location-alignment.js'
+import { applyChildNativeCapsChange, ownerCapListing } from './child-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
@@ -1097,6 +1104,9 @@ export class DeviceManagerAddon extends BaseAddon {
       get foldAutopilot(): FoldAutopilot {
         return foldAutopilot
       },
+      get featureDeriver(): FeatureDeriver {
+        return featureDeriver
+      },
     }
 
     // A container fold the provider declared applies by itself (planning#1204): on the
@@ -1604,20 +1614,60 @@ export class DeviceManagerAddon extends BaseAddon {
     // Device features follow the bindings (#459): every binding change settles
     // the device, and a boot pass settles the fleet for the events that were
     // dropped or fired before this subscription existed.
+    const localNodeId = this.ctx.kernel.localNodeId ?? 'hub'
     const featureDeriver = new FeatureDeriver({
-      bindingsOf: async (deviceId) => (await getBindings(this.bindingsDeps, { deviceId })).entries,
-      allBindings: () => getAllBindings(this.bindingsDeps),
-      apply: (deviceId, entries) => metaActions.applyDerivedFeatures(pctx, deviceId, entries),
-      wouldChange: (deviceId, entries) =>
-        metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries),
+      bindingsOf: (deviceId) => getBindingsVerdict(this.bindingsDeps, { deviceId }),
+      allBindings: () => getAllBindingsVerdicts(this.bindingsDeps),
+      apply: (deviceId, entries, retractedCaps) =>
+        metaActions.applyDerivedFeatures(pctx, deviceId, entries, retractedCaps),
+      wouldChange: (deviceId, entries, retractedCaps) =>
+        metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries, retractedCaps),
       ownerAddonId: (deviceId) => syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
       nodeOnline: (nodeId) =>
-        nodeId === (this.ctx.kernel.localNodeId ?? 'hub') ||
-        (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
+        nodeId === localNodeId || (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
+      connectionOf: (nodeId) =>
+        nodeId === localNodeId
+          ? IN_PROCESS_CONNECTION
+          : (this.ctx.kernel.childConnectionOf?.(nodeId) ?? null),
+      ownerListing: (deviceId) =>
+        ownerCapListing(
+          {
+            local: this.bindingsDeps.capabilityRegistry ?? null,
+            localNodeId,
+            childDeviceCaps: this.ctx.kernel.childDeviceCaps,
+          },
+          deviceId,
+          syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
+        ),
       claimsKnown: () => fieldClaims.load(settings),
       logger: this.ctx.logger.child('features'),
     })
-    this.unsubscribeFeatureDeriver = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
+    const unsubscribeBindingEvents = subscribeFeatureDeriver(
+      this.ctx.eventBus,
+      featureDeriver,
+      localNodeId,
+    )
+    // A hub child's register frame says what changed in its device caps over a
+    // channel that does not drop (planning#1510): the push cache is brought in
+    // line with it and every device it touched is settled, with or without the
+    // event that announced the change. What the frame's connection stopped
+    // listing is a retraction candidate of that connection.
+    const childFrameLogger = this.ctx.logger.child('features')
+    const unsubscribeChildFrames = this.ctx.kernel.onChildNativeCapsChanged?.((change) => {
+      for (const { deviceId, served, retractions } of applyChildNativeCapsChange(
+        this.remoteNativeCaps,
+        change,
+        childFrameLogger,
+      )) {
+        featureDeriver.capsServed(deviceId, served)
+        void featureDeriver.onBindingsChanged(deviceId, retractions, 'child-frame')
+      }
+    })
+    this.unsubscribeFeatureDeriver = () => {
+      unsubscribeBindingEvents()
+      unsubscribeChildFrames?.()
+      featureDeriver.dispose()
+    }
     // A claims index that could not load at boot loads later (on demand, or with the
     // next claim write): the settles it deferred run again then, from the same event.
     fieldClaims.onLoaded(() => void featureDeriver.reconcileAll())

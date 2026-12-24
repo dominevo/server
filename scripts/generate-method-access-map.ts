@@ -32,6 +32,7 @@ import * as path from 'node:path'
 import {
   expandCapMethods,
   type MethodRole,
+  procedureAuthKey,
   resolveMethodAuth,
   resolveMethodRole,
 } from '../packages/types/src/index.js'
@@ -63,6 +64,8 @@ interface MethodEntry {
   readonly role: MethodRole
   /** The feature a `feature` role needs; `null` for every other role. */
   readonly featureId: string | null
+  /** Is the route mounted on `adminProcedure`? Never derived from `role`. */
+  readonly adminGate: boolean
 }
 
 /** A feature declaration with the cap that declares it. */
@@ -118,11 +121,12 @@ async function loadCaps(): Promise<LoadedCaps> {
     for (const [methodName, m] of Object.entries(methods)) {
       // An `internal` method is not on the router: nothing to scope-check.
       if (m.internal === true) continue
+      const auth = resolveMethodAuth(capDef, m)
       const resolved = resolveMethodRole({
         capScope,
         capRole: capDef.role,
         methodRole: m.role,
-        auth: resolveMethodAuth(capDef, m),
+        auth,
       })
       out.push({
         path: `${routerKey}.${methodName}`,
@@ -132,6 +136,8 @@ async function loadCaps(): Promise<LoadedCaps> {
         access: deriveAccess(methodName, m),
         role: resolved.role,
         featureId: resolved.featureId ?? null,
+        // The call both router builders make to pick the procedure.
+        adminGate: procedureAuthKey(auth) === 'admin',
       })
     }
   }
@@ -200,13 +206,19 @@ export interface MethodAccessRecord {
   readonly role: MethodRole
   /** The feature a \`feature\` role needs (planning#921); null for every other role. */
   readonly featureId: string | null
+  /**
+   * Is the route mounted behind the admin gate (D1240)? \`role: 'admin'\` alone does NOT say so: a
+   * \`protected\` system method without a declared role reads \`admin\` for a person, yet a token
+   * holding its capability passes. Read this before skipping an admin method.
+   */
+  readonly adminGate: boolean
 }
 
 export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = Object.freeze({
 ${entries
   .map(
     (e) =>
-      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)}, featureId: ${quote(e.featureId)} } as const,`,
+      `  '${e.path}': { capName: ${quote(e.capName)}, capScope: ${quote(e.capScope)}, addonId: ${quote(e.addonId)}, access: ${quote(e.access)}, role: ${quote(e.role)}, featureId: ${quote(e.featureId)}, adminGate: ${e.adminGate} } as const,`,
   )
   .join('\n')}
 } as const)

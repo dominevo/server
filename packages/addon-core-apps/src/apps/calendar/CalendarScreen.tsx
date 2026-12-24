@@ -13,6 +13,7 @@ import { CalendarBlockedLine } from './CalendarBlockedLine.js'
 import { CalendarBody } from './CalendarBody.js'
 import { CalendarNavBar } from './CalendarNavBar.js'
 import { CalendarsList } from './CalendarsList.js'
+import { NotifyEntryRow } from './NotifyEntryRow.js'
 import { DayEventsSheet } from './DayEventsSheet.js'
 import { EventDetailSheet, type ReadOnlyReason } from './EventDetailSheet.js'
 import { isSeries, moveTargets as moveTargetsOf } from './calendar-move-model.js'
@@ -22,6 +23,8 @@ import { answerOf, combineAnswers, type AnswerState } from './calendar-answers.j
 import { startOfDay } from './calendar-dates.js'
 import { canWrite, newEventState, writableCalendars } from './calendar-form-model.js'
 import { fetchWindow, stepAnchor, visibleRange } from './calendar-nav.js'
+import { useCalendarNotify } from './calendar-notify-context.js'
+import { reminderPauseOf } from './calendar-notify-model.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
 import { sheetForDay, sheetForEvent, sheetForNew } from './calendar-sheet-state.js'
 import type { CalendarEntry, CalendarView } from './calendar-types.js'
@@ -37,7 +40,7 @@ const PANEL_WIDTH = 272
 
 /** The routes of the app's own stack this screen leads to. */
 export interface CalendarNavigation {
-  readonly navigate: (route: 'Calendars') => void
+  readonly navigate: (route: 'Calendars' | 'Notifications' | 'NotifyCalendar') => void
   readonly goBack: () => void
 }
 
@@ -51,6 +54,7 @@ export function CalendarScreen(): React.JSX.Element {
   const { prefs, setView, setMonthMode } = useCalendarPrefs()
   const view = prefs.view
   const edit = useEditFeature()
+  const notify = useCalendarNotify()
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [anchorMs, setAnchorMs] = useState(() => startOfDay(Date.now()))
   const [selectedMs, setSelectedMs] = useState(() => startOfDay(Date.now()))
@@ -130,6 +134,7 @@ export function CalendarScreen(): React.JSX.Element {
         {wide && calendarsRead.data !== undefined && calendarsRead.data.length > 0 ? (
           <View style={[styles.panel, { borderRightColor: colors.border }]} testID="calendar-panel">
             <ScrollView contentContainerStyle={styles.panelContent}>
+              <NotifyEntryRow onPress={() => navigation.navigate('Notifications')} />
               <Text style={[styles.panelLabel, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.hubCalendars')}</Text>
               <CalendarsList calendars={calendarsRead.data} />
             </ScrollView>
@@ -201,6 +206,8 @@ export function CalendarScreen(): React.JSX.Element {
         moveTargets={moveTargets}
         colorOf={colorOf}
         series={sheet.kind === 'form' && sheet.editing !== null && isSeries(sheet.editing)}
+        followed={notify.answer?.settings.followed}
+        reminderPause={notify.answer === null ? null : reminderPauseOf(notify.answer.settings, nowMs)}
         locale={locale}
         saving={writers.saving}
         deleting={writers.deleting}

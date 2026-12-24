@@ -41,16 +41,19 @@
     "superjson": "^2.2.6"
   },
   "peerDependencies": {
-    "@dominevo/types": ">=0.1.0"
+    "@dominevo/types": ">=0.1.0",
+    "@trpc/client": ">=11.9.0"
   },
   "devDependencies": {
     "@dominevo/types": "*",
     "@trpc/client": "^11.16.0",
     "@trpc/server": "^11.16.0",
     "@types/node": "^24",
+    "@types/ws": "^8.18.1",
     "typescript": "~6.0.3",
     "vite": "^8.0.11",
     "vitest": "^3.2.4",
+    "ws": "^8.20.0",
     "zod": "^4.3.6"
   },
   "nx": {

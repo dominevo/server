@@ -9,6 +9,9 @@
  * Refusals: `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` | `expired` | `unknown-action` 404,
  * `already-used` 409, `expired` 410 (the grant's own window), `refused` 409 with the reason the
  * action gave, `failed` 500. As with the signed link the grant is spent BEFORE it runs.
+ *
+ * A code that names a choice of a raised notification (`c.<id>`, planning#1504) is no grant: it
+ * is answered by `raise-choice-plane.ts`, from the row and the answers ledger.
  */
 import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
 import {
@@ -18,6 +21,8 @@ import {
 } from './action-token.js'
 import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
+import { choiceIdOfCode } from './raise/raise-choices.js'
+import { handleRaiseChoice, type NcRaiseChoiceDeps } from './raise-choice-plane.js'
 
 export const RULE_ACTION_PREFIX = 'action'
 
@@ -26,6 +31,8 @@ export function createRuleActionHandler(deps: {
   readonly registry: NcActionTokenRegistry
   readonly run: (grant: NcActionGrant) => Promise<void>
   readonly logger: IScopedLogger
+  /** Answers the choice codes of raised notifications; absent, such a code is an unknown action. */
+  readonly choices?: NcRaiseChoiceDeps
 }): DataPlaneHandler {
   return async (req, res) => {
     try {
@@ -45,11 +52,7 @@ export function createRuleActionHandler(deps: {
         })
         return answerJson(res, 404, { reason: 'unknown-action' })
       }
-      const refuse = (
-        status: number,
-        reason: string,
-        cameraDeviceId?: number,
-      ): void => {
+      const refuse = (status: number, reason: string, cameraDeviceId?: number): void => {
         deps.logger.info('rule action refused', {
           ...(cameraDeviceId === undefined ? {} : { tags: { deviceId: cameraDeviceId } }),
           meta: {
@@ -62,6 +65,18 @@ export function createRuleActionHandler(deps: {
         // A stranger is told what an unknown id is told: the distinct reason stays in the log.
         answerJson(res, reason === 'not-owner' ? 404 : status, {
           reason: reason === 'not-owner' ? 'unknown' : reason,
+        })
+      }
+      const choiceId = choiceIdOfCode(code)
+      if (choiceId !== null && deps.choices !== undefined) {
+        return await handleRaiseChoice(deps.choices, {
+          index: deps.index,
+          logger: deps.logger,
+          res,
+          ref,
+          choiceId,
+          caller,
+          refuse,
         })
       }
       const found = deps.index.lookup(ref, caller.userId)

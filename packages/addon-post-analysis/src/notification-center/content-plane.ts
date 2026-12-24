@@ -9,8 +9,15 @@
  * logged); `expired` 404 (the delivery or the content is gone); `unavailable` 503 (a read failed, or
  * the store is not loaded on this node); `no-access` 403 (the delivery is about a camera the person
  * may no longer see).
+ *
+ * `content/<dlv>/answers` is answered by `content-answers-plane.ts`.
  */
 import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
+import {
+  CONTENT_ANSWERS_SEGMENT,
+  handleContentAnswers,
+  type NcContentAnswersDeps,
+} from './content-answers-plane.js'
 import type { ContentSetRow } from './content-set.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
@@ -34,13 +41,31 @@ export interface NcContentPlaneDeps {
   /** May this person still be told about the camera? Throws when the read failed. */
   readonly mayAccess: (deviceId: number, userId: string) => Promise<boolean>
   readonly logger: IScopedLogger
+  /**
+   * `content/<dlv>/answers` (planning#1504). Absent on a node that takes no answers: the path
+   * is then an extra segment like any other.
+   */
+  readonly answers?: Omit<NcContentAnswersDeps, 'index' | 'logger'>
 }
 
 export function createContentHandler(deps: NcContentPlaneDeps): DataPlaneHandler {
   return async (req, res) => {
     try {
+      const [ref, extra, more] = segmentsOf(req.url)
+      if (
+        deps.answers !== undefined &&
+        ref !== undefined &&
+        extra === CONTENT_ANSWERS_SEGMENT &&
+        more === undefined
+      ) {
+        return await handleContentAnswers(
+          { ...deps.answers, index: deps.index, logger: deps.logger },
+          req,
+          res,
+          ref,
+        )
+      }
       if (req.method !== 'GET') return answerJson(res, 405, { reason: 'method-not-allowed' })
-      const [ref, extra] = segmentsOf(req.url)
       // A delivery about no device has no camera to judge access by. The caller is still a live
       // person: the hub's credential verifier reads the directory on every request and
       // authenticates nobody for a disabled or deleted account (`credential-verifier.ts`), so such

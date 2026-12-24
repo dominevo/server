@@ -80,6 +80,22 @@ function labelOf(surface: DeviceTokenSurface, deviceId: number): string {
     : `push device ${deviceId}`;
 }
 
+/** The surface a row's label was written for, or `null` when no mint here wrote it. */
+export function surfaceOfLabel(
+  label: string,
+  deviceId: number,
+): DeviceTokenSurface | null {
+  if (label === labelOf("watch", deviceId)) return "watch";
+  return label === labelOf("phone", deviceId) ? "phone" : null;
+}
+
+/** The grants a surface asks for, before they are cut to the owner's. */
+export function deviceCredentialGrants(
+  surface: DeviceTokenSurface,
+): readonly TokenScope[] {
+  return surface === "watch" ? WATCH_EXTENSION_GRANTS : DEVICE_EXTENSION_GRANTS;
+}
+
 /** What the mint reads of the owner: `null` when the user is gone or disabled. */
 export interface DeviceOwnerFacts {
   readonly isAdmin: boolean;
@@ -133,8 +149,7 @@ export function deviceCredentialScopes(
   owner: DeviceOwnerFacts,
   surface: DeviceTokenSurface = "phone",
 ): readonly CredentialScope[] {
-  const wanted =
-    surface === "watch" ? WATCH_EXTENSION_GRANTS : DEVICE_EXTENSION_GRANTS;
+  const wanted = deviceCredentialGrants(surface);
   const grants = owner.isAdmin
     ? [...wanted]
     : intersectScopes(wanted, owner.scopes);
@@ -155,7 +170,7 @@ function scopeKey(scope: CredentialScope): string {
 }
 
 /** True when two scope lists hold the same scopes, whatever their order. */
-function sameScopes(
+export function sameScopes(
   a: readonly CredentialScope[],
   b: readonly CredentialScope[],
 ): boolean {

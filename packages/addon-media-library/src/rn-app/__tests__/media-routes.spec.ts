@@ -29,6 +29,7 @@ describe('initialStateFor — every path of the host contract', () => {
     const cases: readonly [string, unknown][] = [
       ['/search', { name: 'Search', params: {} }],
       ['/settings', { name: 'Settings', params: {} }],
+      ['/person/42', { name: 'Person', params: { id: 42 } }],
       ['/movie/m1', { name: 'Movie', params: { id: 'm1' } }],
       ['/play/e9', { name: 'Play', params: { id: 'e9' } }],
       ['/series/s1', { name: 'Series', params: { id: 's1', season: null } }],

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-24
+
+### Changed
+
+- Media app: the series, movies and videos lists filter by state, genre and decade with counts, sort four ways and load while you scroll; search also finds people and single episodes, in groups, and a person opens their titles
+- Media lists: a filter group keeps every value the section holds, titles that start with a digit or a non-Latin letter have their own entries in the letter rail, very long titles page correctly
+- Media lists go back to the top after a new order, filter or letter, and a chip takes a letter back; search shows the first 12 per group with Show all
+
 ## [0.1.48] - 2026-12-24
 
 ### Changed

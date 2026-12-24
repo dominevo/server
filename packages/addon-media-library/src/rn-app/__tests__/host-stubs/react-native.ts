@@ -2,7 +2,7 @@
  * The slice of react-native the plugin's specs read: `Platform` for the pure modules, and plain DOM
  * stand-ins for the components so a screen can be mounted under jsdom (the host provides the real one).
  */
-import { createElement, type ReactNode } from 'react'
+import { createElement, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { fakeHost, type PanConfig } from './fake-host.js'
 
 export const Platform = { OS: 'ios' as string }
@@ -128,12 +128,14 @@ export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
 interface TextInputProps extends BoxProps {
   readonly value?: string
   readonly onChangeText?: (text: string) => void
+  readonly maxLength?: number
 }
 export function TextInput(p: TextInputProps): ReturnType<typeof createElement> {
   return createElement('input', {
     'data-testid': p.testID,
     'aria-label': p.accessibilityLabel,
     value: p.value ?? '',
+    maxLength: p.maxLength,
     onChange: (e: { target: { value: string } }) => p.onChangeText?.(e.target.value),
   })
 }
@@ -145,9 +147,29 @@ interface FlatListProps<T> {
   readonly ListHeaderComponent?: ReactNode
   readonly ListFooterComponent?: ReactNode
   readonly ListEmptyComponent?: ReactNode
+  readonly onEndReached?: () => void
   readonly testID?: string
   readonly style?: unknown
+  readonly ref?: Ref<FlatListScroller>
 }
+
+interface FlatListScroller {
+  readonly scrollToOffset: (options: {
+    readonly offset: number
+    readonly animated?: boolean
+  }) => void
+  readonly scrollToIndex: (options: { readonly index: number }) => void
+}
+
+/** One call a screen made to move a list, by the list's testID. */
+export interface ListScroll {
+  readonly list: string | undefined
+  readonly offset: number
+  readonly animated: boolean | undefined
+}
+
+/** Every `scrollToOffset` the screens asked of a list, in order; a spec empties it before it looks. */
+export const listScrolls: ListScroll[] = []
 
 /** What the list leaves free under itself, so a spec can read what it does not scroll beneath. */
 function marginBottomOf(style: unknown): number | undefined {
@@ -157,10 +179,29 @@ function marginBottomOf(style: unknown): number | undefined {
 }
 export function FlatList<T>(p: FlatListProps<T>): ReturnType<typeof createElement> {
   const items = p.data ?? []
+  useImperativeHandle(
+    p.ref,
+    () => ({
+      scrollToOffset: ({ offset, animated }) => {
+        listScrolls.push({ list: p.testID, offset, animated })
+      },
+      scrollToIndex: () => undefined,
+    }),
+    [p.testID],
+  )
   return createElement(
     'div',
     { 'data-testid': p.testID, 'data-margin-bottom': marginBottomOf(p.style) },
     p.ListHeaderComponent,
+    // The stand-in scrolls nothing: a spec reaches the end of the list by pressing this.
+    p.onEndReached !== undefined
+      ? createElement('button', {
+          key: 'end',
+          type: 'button',
+          'data-testid': `${p.testID ?? 'list'}-end`,
+          onClick: p.onEndReached,
+        })
+      : null,
     items.length === 0
       ? p.ListEmptyComponent
       : items.map((item, index) =>

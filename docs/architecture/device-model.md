@@ -480,6 +480,52 @@ Two properties are not optional, and both are [D49](../decisions/adr-0049.md):
   agrees; a read that throws keeps the previous value. One bad `getBindings`
   looks exactly like an unbind.
 
+## A device's stored features: added on presence, removed on a retraction ([D1238](../decisions/adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md))
+
+The `derived` features on a device row (PTZ, audio, reboot ...) follow its
+bindings, through `FeatureDeriver`. A feature the bindings imply is stored at
+once. A stored one they do not imply is removed only on one of these grounds:
+
+- **a provider retraction confirmed by a second look.** A provider that stops
+  serving a cap makes a candidate that records the connection it spoke on. A
+  bindings read started at least 30 s later (`RETRACTION_CONFIRM_AFTER_MS`)
+  confirms it only if the read answered without the cap and the provider is
+  still on that same connection. A connection that closed or was replaced
+  ends its candidates, so a provider that stops, restarts or crashes removes
+  nothing. A cap served again ends its candidate at once, so the wait counts
+  from the last withdrawal. A failed read decides nothing and the candidate waits for the next
+  look. For a provider in a hub child runner the candidate comes from its
+  register frame (`kernel.onChildNativeCapsChanged`, which names the frame's
+  connection; `kernel.childConnectionOf` answers the live one); for one in the
+  hub's own process, from its `native-unregistered` event;
+- **the operator's switch-off of a wrapper cap that has no native.** The
+  persisted `null` says "no wrapper", not "function off", so it counts only
+  when the device's owner is connected and lists the device without the cap on
+  that connection (`ownerCapListing`, over `kernel.childDeviceCaps`). Known when
+  the operator switches off: removed at once. Learned later (the provider was
+  away, the hub restarted): a candidate, with the same second look. A `null` on
+  a cap that is not a wrapper (`doorbell`) is ignored;
+- **a companion's removal**: a wrapper cap that binds through a companion
+  (`timed-run` through `switch`) goes when the companion is gone by one of the
+  two grounds above;
+- **a bound provider that lacks the feature's methods.**
+
+A cap that is only not bound removes nothing. The deriver logs
+`stored feature kept` once per device and cap, and
+`provider retraction confirmed by a second look` when it removes.
+
+Limits: a provider on an agent never makes a candidate (the hub cannot name an
+agent runner's connection), so nothing it retracts removes a feature. A
+switch-off removes nothing either on a device hosted by an agent or owned by
+the composer: the hub cannot tell that no native is on its way. A block deleted
+across a composer restart keeps the feature it gave. A cap
+that disappears across a provider restart keeps its feature, and so does a
+wrapper whose addon was uninstalled or whose device type stopped admitting it.
+A builtin in the hub's own process has one fixed identity: a cap it does not
+register again within the wait is removed until it does. The node registry
+carries no native cap of a hub child, and must not while its readers match on
+cap name and node only (`native-caps-routing-pin.spec.ts`).
+
 ## Extensions: what a device is extended with by OTHER devices
 
 A camera's linked devices are "this device, extended by those devices", and

@@ -9,6 +9,7 @@ import {
   type ClimateCardActions,
   type ClimateCardModel,
   climateGauge,
+  climateToneOf,
 } from '../scenes/climate/model'
 
 afterEach(cleanup)
@@ -118,6 +119,34 @@ describe('climate activity comes from the device action, never from target vs ro
     const band = { mode: 'heat_cool' as const, target: null, targetLow: 19, targetHigh: 24 }
     expect(modelOf({ ...band, currentTemp: 15 }).activity).toBe('unknown')
     expect(modelOf({ ...band, currentTemp: 15, action: 'idle' }).activity).toBe('idle')
+  })
+})
+
+describe('climateToneOf: a device in auto is amber whatever it is doing (planning#1422)', () => {
+  it('idle, heating, cooling or not saying, in auto and in heat/cool', () => {
+    for (const mode of ['auto', 'heat_cool'] as const)
+      for (const action of ['idle', 'heating', 'cooling', 'off', null] as const)
+        expect(climateToneOf(modelOf({ mode, action })), `${mode} ${action}`).toBe('primary')
+  })
+
+  it('needs no list of modes: the mode the device is in is enough', () => {
+    expect(climateToneOf(modelOf({ mode: 'auto', availableModes: [], action: 'idle' }))).toBe(
+      'primary',
+    )
+  })
+
+  it('every other mode keeps the tone of its activity', () => {
+    expect(climateToneOf(modelOf({ mode: 'heat', action: 'heating' }))).toBe('primary')
+    expect(climateToneOf(modelOf({ mode: 'heat', action: 'idle' }))).toBe('muted')
+    expect(climateToneOf(modelOf({ mode: 'cool', action: 'cooling' }))).toBe('info')
+    expect(climateToneOf(modelOf({ mode: 'dry', action: 'drying' }))).toBe('muted')
+    expect(climateToneOf(modelOf({ mode: 'off' }))).toBe('muted')
+  })
+
+  it('an open window keeps its warning and an unknown device stays muted', () => {
+    const auto = modelOf({ mode: 'auto', action: 'idle' })
+    expect(climateToneOf({ ...auto, activity: 'window' })).toBe('warning')
+    expect(climateToneOf({ ...auto, unknown: true })).toBe('muted')
   })
 })
 

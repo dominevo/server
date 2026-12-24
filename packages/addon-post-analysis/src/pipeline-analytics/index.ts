@@ -206,6 +206,10 @@ import {
 } from '../notification-center/live-exchange-plane.js'
 import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
 import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
+import {
+  ANSWERS_READ_RATE_MAX,
+  NcAnswerRateLimiter,
+} from '../notification-center/content-answers.js'
 import { createContentHandler, CONTENT_PREFIX } from '../notification-center/content-plane.js'
 import {
   PRUNE_SETTING_KEYS,
@@ -1798,6 +1802,8 @@ export default class PipelineAnalyticsAddon
   private ncArtifactIndex: NcArtifactIndex | null = null
   /** What a phone's device credential may open of each app delivery: 24 h, persisted (planning#1384). */
   private readonly ncDeliveryIndex = new NcDeliveryIndex()
+  /** One limiter for the answers route and the choice buttons: a person's requests share a minute. */
+  private readonly ncAnswerRate = new NcAnswerRateLimiter()
   /** Tracking tapes (D681) — hub only; null on a node that does not own the
    *  `artifacts` location or does not post-process. */
   private tapeShelf: TapeShelf | null = null
@@ -2050,6 +2056,24 @@ export default class PipelineAnalyticsAddon
   )
 
   /**
+   * Whether the delivery index holds what the store holds. The store swallows a failed read, so
+   * the first hydrate can end with an empty index: it is then read again here, and until a read
+   * is answered an unknown delivery is "cannot know yet" (503), never `unknown` (404), which
+   * would make a phone drop the answers it kept (planning#1504). Never throws.
+   */
+  private async ncDeliveryIndexRead(): Promise<boolean> {
+    if (this.ncDeliveryIndex.isRead()) return true
+    try {
+      await this.ncDeliveryIndex.hydrate()
+    } catch (err) {
+      this.ctx.logger.warn('delivery index could not be read again', {
+        meta: { error: errMsg(err) },
+      })
+    }
+    return this.ncDeliveryIndex.isRead()
+  }
+
+  /**
    * The routes a phone's device credential reaches (planning#1285 S3): the live view and the linked
    * devices its push named (both `GET`), and the rule buttons it carries as codes. Both answer through the delivery index.
    */
@@ -2099,6 +2123,11 @@ export default class PipelineAnalyticsAddon
         registry: center.actionTokenRegistry,
         run: (grant) => center.runGrantedAction(grant),
         logger: this.ctx.logger.child('nc-rule-action'),
+        choices: {
+          choices: () => center.raiseChoicePorts(),
+          rate: this.ncAnswerRate,
+          indexRead: () => this.ncDeliveryIndexRead(),
+        },
       }),
     )
     const api = this.ctx.api
@@ -2133,6 +2162,12 @@ export default class PipelineAnalyticsAddon
         content: () => center.contentPlanePorts(),
         mayAccess: (deviceId, userId) => mayAnswerReview(accessReads, deviceId, userId),
         logger: this.ctx.logger.child('nc-content'),
+        answers: {
+          answers: () => center.contentAnswersPorts(),
+          rate: this.ncAnswerRate,
+          readRate: new NcAnswerRateLimiter(Date.now, ANSWERS_READ_RATE_MAX),
+          indexRead: () => this.ncDeliveryIndexRead(),
+        },
       }),
     )
     this.ncDeviceCredentialPlanes = [live, controls, action, review, content].flatMap((plane) =>

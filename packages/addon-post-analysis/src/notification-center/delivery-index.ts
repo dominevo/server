@@ -87,6 +87,14 @@ export interface DeliveryRegistration {
    * sent; a later registration of the delivery keeps it.
    */
   readonly contentId?: string
+  /**
+   * The content carries a question (planning#1504): the phone keeps the answers it could not
+   * send and deletes them when told `expired`, so this delivery is never trimmed by the cap
+   * during its 24 h. How many exist is bounded by the raise limits. A later registration keeps it.
+   * Also set for a delivery that offers choice buttons: a tap on one is answered on it, and
+   * must not be refused because a cap dropped it.
+   */
+  readonly asks?: boolean
 }
 
 /** A held delivery: its registration and the one opaque reference the phone names it by. */
@@ -104,7 +112,17 @@ export type DeliveryLookup =
       /** How long ago the delivery was first registered. */
       readonly ageMs: number
     }
-  | { readonly ok: false; readonly reason: DeliveryRefusal; readonly cameraDeviceId?: number }
+  | {
+      readonly ok: false
+      readonly reason: DeliveryRefusal
+      readonly cameraDeviceId?: number
+      /**
+       * Only beside `expired`: the delivery was dropped by the cap BEFORE its day was over, so
+       * the hub no longer knows what it carried. A plane whose `expired` makes a client delete
+       * something answers "cannot know" for it.
+       */
+      readonly lost?: true
+    }
 
 /** The internal delivery id a reference names, or why it names none (no ownership check). */
 export type DeliveryIdResolution =
@@ -122,6 +140,8 @@ export interface DeliveryHydration {
 interface GoneDelivery {
   readonly owners: ReadonlySet<string>
   readonly cameraDeviceId: number | undefined
+  /** Set for one the cap dropped: until this instant it had not aged, it was lost. */
+  readonly lostUntil?: number
 }
 
 interface Held {
@@ -149,6 +169,10 @@ function contentFieldOf(record: DeliveryRegistration): Pick<DeliveryRecord, 'con
   return record.contentId === undefined ? {} : { contentId: record.contentId }
 }
 
+function asksFieldOf(...records: readonly DeliveryRegistration[]): Pick<DeliveryRecord, 'asks'> {
+  return records.some((record) => record.asks === true) ? { asks: true } : {}
+}
+
 export class NcDeliveryIndex {
   /** The held deliveries, by internal delivery id. */
   private readonly entries = new Map<string, Held>()
@@ -160,6 +184,8 @@ export class NcDeliveryIndex {
    * line can name the camera. A stranger is judged first and never learns that a reference existed.
    */
   private readonly gone = new Map<string, GoneDelivery>()
+  /** Whether a hydrate ran to its end over a store that answered. */
+  private hydrated = false
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -187,6 +213,51 @@ export class NcDeliveryIndex {
     })
   }
 
+  /** The write a bounded wait gave up on, while it is still in flight. */
+  private hungWrite: Promise<void> | null = null
+
+  /**
+   * {@link settled}, for at most `ms`: `false` when the store did not take the registrations in
+   * time. While that write is still in flight no later caller waits again, so one write that
+   * hangs costs one wait, not one per push.
+   */
+  async settledWithin(ms: number): Promise<boolean> {
+    if (this.hungWrite !== null) return false
+    const write = this.settled()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), ms)
+    })
+    const done = await Promise.race([write.then((): true => true), late])
+    clearTimeout(timer)
+    if (!done) {
+      this.hungWrite = write
+      void write.then(() => {
+        this.hungWrite = null
+      })
+    }
+    return done
+  }
+
+  /**
+   * Whether the deliveries of before a restart are in: only once a store is attached, it
+   * answered a read, and a hydrate ran to its end. An index with no store yet, or whose hydrate
+   * threw, has read nothing. While false, a reference this index does not know may be one it
+   * has not read yet, and must not be answered `unknown`.
+   */
+  isRead(): boolean {
+    return this.store?.hasAnswered() === true && this.hydrated
+  }
+
+  /**
+   * Resolves once every registration made so far has been handed to the store (a failed write
+   * is logged by the store and still resolves). A sender that must not let a push leave before
+   * its delivery is stored waits here. Never rejects.
+   */
+  settled(): Promise<void> {
+    return this.store?.settled() ?? Promise.resolve()
+  }
+
   /**
    * Re-read the stored deliveries after a restart. Expired rows are dropped (and remembered as
    * `expired`), the newest {@link DELIVERY_INDEX_MAX} are kept, and anything registered while the
@@ -208,13 +279,15 @@ export class NcDeliveryIndex {
       live.push(row)
     }
     live.sort((a, b) => a.registeredAt - b.registeredAt)
-    let evicted = 0
-    for (const row of live.slice(0, Math.max(0, live.length - DELIVERY_INDEX_MAX))) {
-      evicted += 1
-      this.forget(row.record.ref, new Set(row.owners), row.record.cameraDeviceId)
+    // One that asks is never evicted by the cap (see `trim`).
+    const evictable = live.filter((row) => row.record.asks !== true)
+    const out = new Set(evictable.slice(0, Math.max(0, live.length - DELIVERY_INDEX_MAX)))
+    for (const row of out) {
+      this.forget(row.record.ref, new Set(row.owners), row.record.cameraDeviceId, row.expiresAt)
       this.store.remove(row.record.deliveryId)
     }
-    const kept = live.slice(Math.max(0, live.length - DELIVERY_INDEX_MAX))
+    const evicted = out.size
+    const kept = live.filter((row) => !out.has(row))
     const fresh = new Map(this.entries)
     this.entries.clear()
     this.byRef.clear()
@@ -233,6 +306,7 @@ export class NcDeliveryIndex {
       this.byRef.set(held.record.ref, id)
     }
     this.trim()
+    this.hydrated = this.store.hasAnswered()
     this.logger?.info('delivery index loaded', {
       meta: { loaded: this.entries.size, expired, evicted },
     })
@@ -267,6 +341,7 @@ export class NcDeliveryIndex {
               ...liveFieldsOf(record.liveTransport === undefined ? earlier.record : record),
               ...reviewFieldOf(record.reviewSetId === undefined ? earlier.record : record),
               ...contentFieldOf(record.contentId === undefined ? earlier.record : record),
+              ...asksFieldOf(earlier.record, record),
             },
       owners: new Set([...(earlier?.owners ?? []), record.ownerUserId]),
       registeredAt: earlier?.registeredAt ?? at,
@@ -310,10 +385,14 @@ export class NcDeliveryIndex {
       const gone = this.gone.get(ref)
       if (gone === undefined) return { ok: false, reason: 'unknown' }
       // Ownership is judged before expiry: a stranger is told `not-owner` (404 unknown on the wire).
+      const owner = gone.owners.has(userId)
       return {
         ok: false,
-        reason: gone.owners.has(userId) ? 'expired' : 'not-owner',
+        reason: owner ? 'expired' : 'not-owner',
         ...(gone.cameraDeviceId === undefined ? {} : { cameraDeviceId: gone.cameraDeviceId }),
+        ...(owner && gone.lostUntil !== undefined && gone.lostUntil > this.now()
+          ? { lost: true as const }
+          : {}),
       }
     }
     const cameraDeviceId = held.record.cameraDeviceId
@@ -346,19 +425,26 @@ export class NcDeliveryIndex {
     }
   }
 
-  /** The oldest goes first past {@link DELIVERY_INDEX_MAX}. */
+  /**
+   * The oldest goes first past {@link DELIVERY_INDEX_MAX}, but never one that asks: it stays for
+   * its 24 h and leaves by age only.
+   */
   private trim(): void {
-    while (this.entries.size > DELIVERY_INDEX_MAX) {
-      const oldest = this.entries.entries().next().value
-      if (oldest === undefined) break
-      this.drop(oldest[0], oldest[1])
+    if (this.entries.size <= DELIVERY_INDEX_MAX) return
+    let over = this.entries.size - DELIVERY_INDEX_MAX
+    for (const [id, held] of [...this.entries]) {
+      if (over <= 0) break
+      if (held.record.asks === true) continue
+      this.drop(id, held, held.expiresAt)
+      over -= 1
     }
   }
 
-  private drop(id: string, held: Held): void {
+  /** `lostUntil`: set when the cap drops a delivery that has not aged. */
+  private drop(id: string, held: Held, lostUntil?: number): void {
     this.entries.delete(id)
     this.byRef.delete(held.record.ref)
-    this.forget(held.record.ref, held.owners, held.record.cameraDeviceId)
+    this.forget(held.record.ref, held.owners, held.record.cameraDeviceId, lostUntil)
     this.store?.remove(id)
   }
 
@@ -366,9 +452,14 @@ export class NcDeliveryIndex {
     ref: string,
     owners: ReadonlySet<string>,
     cameraDeviceId: number | undefined,
+    lostUntil?: number,
   ): void {
     this.byRef.delete(ref)
-    this.gone.set(ref, { owners, cameraDeviceId })
+    this.gone.set(ref, {
+      owners,
+      cameraDeviceId,
+      ...(lostUntil === undefined ? {} : { lostUntil }),
+    })
     if (this.gone.size > DELIVERY_INDEX_MAX) {
       const oldest = this.gone.keys().next().value
       if (oldest !== undefined) this.gone.delete(oldest)

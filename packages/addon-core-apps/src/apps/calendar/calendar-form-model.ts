@@ -3,12 +3,17 @@
  *
  * Fields of the hub's event today: title, start / end, all-day, location, notes (`description`). The form
  * keeps an all-day span as local DATES (the end is the LAST day, inclusive) and converts to the hub's
- * UTC-midnight, exclusive-end contract only in {@link toDraft}. Reminders, repeat and link have no hub
- * field yet; they join this state when the hub grows them.
+ * UTC-midnight, exclusive-end contract only in {@link toDraft}. Repeat and link have no hub field yet; they
+ * join this state when the hub grows them.
+ *
+ * Reminders: a timed event either says nothing (`reminders: null`, each person's own reminder for the calendar
+ * applies) or carries its own list, which then applies to everybody who follows the calendar. An all-day event has
+ * one reminder, at each person's own time, and can only switch it off for everybody (`allDayReminder`). Both stay in
+ * the state across the all-day switch; a draft carries only the one that fits the event.
  */
 import { addDays, startOfDay } from './calendar-dates.js'
 import { eventLocalSpan, lastDayOf } from './calendar-layout.js'
-import type { CalendarEntry, CalendarEvent, CalendarEventDraft } from './calendar-types.js'
+import type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarEventUpdateDraft, CalendarReminder, FollowedCalendar } from './calendar-types.js'
 
 export interface EventFormState {
   readonly title: string
@@ -20,6 +25,15 @@ export interface EventFormState {
   readonly endMs: number
   readonly location: string
   readonly notes: string
+  /** A timed event's own reminders, in minutes before the start; `null` = the event says nothing of its own. */
+  readonly reminders: readonly number[] | null
+  /** An all-day event's switch; `null` = the event says nothing (it reminds whoever follows the calendar). */
+  readonly allDayReminder: boolean | null
+}
+
+function sameReminders(a: readonly number[] | null, b: readonly number[] | null): boolean {
+  if (a === null || b === null) return a === b
+  return a.length === b.length && a.every((minutes) => b.includes(minutes))
 }
 
 /** Whether the person has typed or changed anything since the form opened from `initial`. */
@@ -31,7 +45,9 @@ export function isFormDirty(initial: EventFormState, state: EventFormState): boo
     initial.startMs !== state.startMs ||
     initial.endMs !== state.endMs ||
     initial.location !== state.location ||
-    initial.notes !== state.notes
+    initial.notes !== state.notes ||
+    !sameReminders(initial.reminders, state.reminders) ||
+    initial.allDayReminder !== state.allDayReminder
   )
 }
 
@@ -53,11 +69,18 @@ export function newEventState(dayMs: number, nowMs: number, calendarId: string |
   const sameDay = startOfDay(nowMs) === day
   const startHour = sameDay ? Math.min(now.getHours() + 1, 23) : DEFAULT_START_HOUR
   const start = atHour(day, startHour)
-  return { title: '', calendarId, allDay: false, startMs: start, endMs: start + HOUR_MS, location: '', notes: '' }
+  return { title: '', calendarId, allDay: false, startMs: start, endMs: start + HOUR_MS, location: '', notes: '', reminders: null, allDayReminder: null }
 }
 
 export function stateFromEvent(ev: CalendarEvent): EventFormState {
-  const base = { title: ev.title, calendarId: ev.calendarId, location: ev.location ?? '', notes: ev.description ?? '' }
+  const base = {
+    title: ev.title,
+    calendarId: ev.calendarId,
+    location: ev.location ?? '',
+    notes: ev.description ?? '',
+    reminders: ev.reminders?.map((reminder) => reminder.minutesBefore) ?? null,
+    allDayReminder: ev.allDayReminder ?? null,
+  }
   if (ev.allDay === true) {
     return { ...base, allDay: true, startMs: eventLocalSpan(ev).startMs, endMs: lastDayOf(ev) }
   }
@@ -69,8 +92,49 @@ function utcMidnightOfLocalDate(localMs: number): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
 }
 
-/** The hub's draft: all-day dates as UTC midnights with an exclusive end; empty optional text left out. */
+/** The reminders a timed event of this state carries as its own; `null` for an all-day one, which takes no minutes. */
+function ownReminders(state: EventFormState): readonly number[] | null {
+  return state.allDay ? null : state.reminders
+}
+
+/** The all-day switch this state carries; `null` for a timed event, which has none. */
+function ownAllDayReminder(state: EventFormState): boolean | null {
+  return state.allDay ? state.allDayReminder : null
+}
+
+const asReminders = (minutes: readonly number[]): CalendarReminder[] => minutes.map((minutesBefore) => ({ minutesBefore }))
+
+/**
+ * The hub's draft: all-day dates as UTC midnights with an exclusive end; empty optional text left out; the event's own
+ * reminders (timed) or its all-day switch only when it has one.
+ */
 export function toDraft(state: EventFormState): CalendarEventDraft {
+  const reminders = ownReminders(state)
+  const allDayReminder = ownAllDayReminder(state)
+  return { ...baseDraft(state), ...(reminders !== null ? { reminders: asReminders(reminders) } : {}), ...(allDayReminder !== null ? { allDayReminder } : {}) }
+}
+
+/**
+ * The draft of a change to an existing event: the two reminder fields are sent only when they differ from what the
+ * event opened with, and `null` takes the event back to "says nothing of its own".
+ */
+export function toUpdateDraft(initial: EventFormState, state: EventFormState): CalendarEventUpdateDraft {
+  const reminders = ownReminders(state)
+  const allDayReminder = ownAllDayReminder(state)
+  return {
+    ...baseDraft(state),
+    ...(sameReminders(initial.reminders, reminders) ? {} : { reminders: reminders === null ? null : asReminders(reminders) }),
+    ...(initial.allDayReminder === allDayReminder ? {} : { allDayReminder }),
+  }
+}
+
+/** What a timed event with no reminders of its own shows: the person's own list for its calendar, empty when they do not follow it. */
+export function personalReminders(followed: FollowedCalendar | undefined): readonly number[] {
+  if (followed === undefined || !followed.enabled) return []
+  return followed.reminders.map((reminder) => reminder.minutesBefore)
+}
+
+function baseDraft(state: EventFormState): CalendarEventDraft {
   const location = state.location.trim()
   const notes = state.notes.trim()
   const times = state.allDay

@@ -235,6 +235,45 @@ export interface AddonInitResult<TCatalog extends CustomActionsSpec = CustomActi
 }
 
 // ── Kernel services ─────────────────────────────────────────────────────
+
+/** One device-scoped native cap as a hub child lists it in a register frame. */
+export interface ChildNativeCapRef {
+  readonly deviceId: number
+  readonly capName: string
+  readonly addonId: string
+}
+
+/**
+ * What one register frame of a hub child changed in its device-scoped native
+ * caps, against the previous frame of the SAME connection.
+ *
+ * `removed` is therefore one live process that listed the cap and then stopped
+ * listing it. The first frames of a new connection remove nothing, whatever
+ * the process before it had listed. A process that is stopping sheds its caps
+ * the same way, so a consumer that would destroy something on `removed` checks
+ * later that `connection` is still the child's live one
+ * (`IKernelServices.childConnectionOf`, D49, D1238).
+ */
+export interface ChildNativeCapsChange {
+  /** The child's composite node id, `hub/<runner>`. */
+  readonly nodeId: string
+  /** The connection that sent the frame, as `childConnectionOf(nodeId)` named it then. */
+  readonly connection: string
+  readonly added: readonly ChildNativeCapRef[]
+  readonly removed: readonly ChildNativeCapRef[]
+}
+
+export type ChildNativeCapsListener = (change: ChildNativeCapsChange) => void
+
+/** The native caps a hub child lists for one device in its latest register frame. */
+export interface ChildDeviceCaps {
+  /** The child's composite node id, `hub/<runner>`. */
+  readonly nodeId: string
+  /** The connection that sent the frame, as `childConnectionOf(nodeId)` names it. */
+  readonly connection: string
+  readonly caps: readonly ChildNativeCapRef[]
+}
+
 /**
  * Infrastructure services injected by the kernel at boot time.
  * Grouped under `ctx.kernel` to separate kernel plumbing from
@@ -413,6 +452,33 @@ export interface IKernelServices {
     readonly capName: string
     readonly deviceId: number
   }>
+  /**
+   * Told every time a register frame of a hub child changed the device-scoped
+   * native caps that child lists (hub only; a direct call, not a bus event, so
+   * it cannot be dropped). Fed from the frame itself, before any manifest gate.
+   * Agents are NOT covered: their native caps reach the hub by event only. A
+   * child going away is not announced: a process that left has not said its
+   * devices lost anything. Returns the unsubscribe. Absent on forked workers
+   * and remote agents.
+   */
+  readonly onChildNativeCapsChanged?: (listener: ChildNativeCapsListener) => () => void
+  /**
+   * The identity of the connection a hub child (`hub/<runner>`) is on right
+   * now (hub only): a value no other connection of that child, earlier or
+   * later, ever has. `null` when the child is not connected, and for any node
+   * that is not a hub child: the hub cannot tell two processes of an agent's
+   * runner apart. A lookup of what is connected now, never a wait for a node
+   * to register (D3).
+   */
+  readonly childConnectionOf?: (nodeId: string) => string | null
+  /**
+   * What each connected hub child lists for `deviceId` right now (hub only),
+   * with the connection it is on; a child that lists nothing for the device is
+   * left out. The register frame is the child's complete cap set, so a cap
+   * missing here is one that child does not serve AT THIS MOMENT: it may still
+   * register it later. An agent's children are not covered.
+   */
+  readonly childDeviceCaps?: (deviceId: number) => readonly ChildDeviceCaps[]
   /**
    * Is `nodeId` online in the cluster registry (hub only)? The same
    * membership cap dispatch's `nodeOnline` reads: a node is removed on

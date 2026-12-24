@@ -15,6 +15,7 @@ import { MediaCastBar } from './MediaCastBar.js'
 import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
+import { MediaPersonScreen } from './MediaPersonScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
@@ -24,6 +25,7 @@ import {
   type BrowseParams,
   type ItemParams,
   type NoParams,
+  type PersonParams,
   type PlayParams,
   type SeriesParams,
 } from './media-routes.js'
@@ -77,6 +79,10 @@ function SearchRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaSearchScreen />)
 }
 
+function PersonRoute({ route }: RouteProps<PersonParams>): React.JSX.Element {
+  return withCastBar(<MediaPersonScreen personId={route.params.id} />)
+}
+
 function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaSettingsScreen />)
 }
@@ -111,6 +117,7 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
         <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
         <Stack.Screen name="Cast" component={CastRoute} />
         <Stack.Screen name="Search" component={SearchRoute} />
+        <Stack.Screen name="Person" component={PersonRoute} />
         <Stack.Screen name="Settings" component={SettingsRoute} />
       </Stack.Navigator>
     </NavigationContainer>

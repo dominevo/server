@@ -45,6 +45,7 @@ import type {
   RegisteredChild,
   SetLogLevelMessage,
 } from './child-cap-protocol.js'
+import { childNativeCapsDelta } from './child-cap-protocol.js'
 import { ADDON_KEYED_CAPS, ActingAddonRefusedError } from './acting-addon.js'
 import { unpackPayload } from './frame-codec.js'
 import type { LocalChannel, LocalTransportServer } from './local-transport.js'
@@ -449,6 +450,8 @@ export class LocalChildRegistry {
   private readonly lifecycleEvents?: ChildLifecycleEvents
   /** Per childId: the incarnation `WorkerOnline` was last said for. */
   private readonly announcedIncarnation = new Map<string, number>()
+  /** Per childId: the newest incarnation that sent a `register` frame. */
+  private readonly newestIncarnation = new Map<string, number>()
   private readonly getActiveSingletonAddonId?: (capName: string) => string | null
   private readonly resolveChildIdForAddon?: (addonId: string) => string
   /** This node's own Moleculer nodeId (see {@link LocalChildRegistryOptions.ownNodeId}). */
@@ -1232,6 +1235,8 @@ export class LocalChildRegistry {
   private onConnection(channel: LocalChannel): void {
     let childId: string | null = null
     const incarnation = this.nextIncarnation++
+    // The caps this connection listed in its previous `register` frame.
+    let ownCaps: readonly ChildCapDescriptor[] | null = null
 
     // The per-action census, wired before anything can be served. `childId` is
     // read at RECORD time, not captured: a connection has no id until its
@@ -1300,6 +1305,16 @@ export class LocalChildRegistry {
             incarnation,
           })
         }
+        // Against the previous frame of THIS connection only: what another
+        // connection listed is a restart's leftover, never a retraction. A
+        // connection a newer one has replaced says nothing at all: its late
+        // frame is the old process shedding caps the successor now serves, and
+        // it must not reset what the successor's next frame is compared with.
+        const newest = Math.max(this.newestIncarnation.get(msg.childId) ?? incarnation, incarnation)
+        this.newestIncarnation.set(msg.childId, newest)
+        const nativeCapsDelta =
+          incarnation < newest ? undefined : childNativeCapsDelta(msg.childId, ownCaps, msg.caps)
+        ownCaps = msg.caps
         this.children.set(msg.childId, {
           childId: msg.childId,
           channel,
@@ -1340,6 +1355,7 @@ export class LocalChildRegistry {
           childId: msg.childId,
           caps: msg.caps,
           incarnation,
+          nativeCapsDelta,
           // Passed through as declared: absent stays absent ("not described
           // yet"), so the consumer can tell a pre-init register from a child
           // that described an empty catalog.

@@ -30,7 +30,11 @@ import type { BindingsStoreMemo } from './bindings-store-memo.js'
 import type { DeviceBindingsStore } from './device-meta-types.js'
 import type { DeviceRow, DeviceRowStore } from './device-row-store.js'
 import type { StaleWrapperActivations } from './stale-wrapper-activations.js'
-import { isDeclaredCollectionCap, isRetiredWrapperActivation } from './stale-wrapper-activations.js'
+import {
+  isDeclaredCollectionCap,
+  isDeclaredNonWrapperCap,
+  isRetiredWrapperActivation,
+} from './stale-wrapper-activations.js'
 import type { WriteLock } from './write-lock.js'
 
 /** Push-fed remote native-cap cache shape (numeric deviceId → capName → owner). */
@@ -394,6 +398,34 @@ export async function resolveDevicePresence(
 export type LedgerNonEmpty = () => Promise<boolean>
 
 /**
+ * A default-active wrapper cap that binds through a companion cap
+ * (`bindsWhenDeviceHas`) and found none of `companions` on the device. Whether
+ * that is an absence or only a "not yet" is the companion's own question;
+ * nothing emits an event when such a wrapper stops binding (planning#1510, D1238).
+ */
+export interface UnboundCompanionWrapper {
+  readonly capName: string
+  readonly companions: readonly string[]
+}
+
+/**
+ * One device's bindings, and what the same resolution knows about the caps it
+ * did NOT bind:
+ *
+ * - `switchedOff`: the WRAPPER caps whose persisted activation is the
+ *   operator's explicit `null` and that no native serves at this read. The
+ *   `null` says "no wrapper", not "function off": a native that has not
+ *   registered yet would serve the cap, so this alone removes nothing.
+ * - `unboundCompanionWrappers`: see {@link UnboundCompanionWrapper}.
+ */
+export interface DeviceBindingsVerdict {
+  readonly deviceId: number
+  readonly entries: DeviceBindingEntry[]
+  readonly switchedOff: readonly string[]
+  readonly unboundCompanionWrappers: readonly UnboundCompanionWrapper[]
+}
+
+/**
  * The fleet-wide inputs of a binding resolution, read ONCE for the whole pass.
  *
  * Everything here answers the same question for every device in the pass, so a
@@ -529,6 +561,20 @@ export async function getBindings(
     deviceId: number
   },
 ): Promise<{ deviceId: number; entries: DeviceBindingEntry[] }> {
+  const { deviceId, entries } = await getBindingsVerdict(deps, input)
+  return { deviceId, entries }
+}
+
+/**
+ * `getBindings` with what the resolution knows about the caps it did not bind.
+ * The cap answers `getBindings`; this is for the hub's own feature settle.
+ */
+export async function getBindingsVerdict(
+  deps: BindingsDeps,
+  input: {
+    deviceId: number
+  },
+): Promise<DeviceBindingsVerdict> {
   // Two settings-store round trips, and they answer INDEPENDENT questions —
   // this device's ledger row, and the fleet-wide wrapper-activation blob.
   // Awaited in series they add up: measured on the live hub 2026-08-30,
@@ -677,7 +723,7 @@ async function resolveBindingsForDevice(
   deviceId: number,
   row: DeviceRow | null,
   pass: BindingsPass,
-): Promise<{ deviceId: number; entries: DeviceBindingEntry[] }> {
+): Promise<DeviceBindingsVerdict> {
   // Every map (bindings store, native-cap registry, remoteNativeCaps) is
   // keyed by numeric deviceId now that Phase 2 finished the migration.
   const storeKey = String(deviceId)
@@ -695,6 +741,10 @@ async function resolveBindingsForDevice(
 
   const entries: DeviceBindingEntry[] = []
   const seenCaps = new Set<string>()
+  // Wrapper caps under a persisted `null` ("no wrapper") with no native bound at this read.
+  const switchedOff: string[] = []
+  // Default-active wrapper caps step 2 refused for want of a companion cap.
+  const unboundCompanionWrappers: UnboundCompanionWrapper[] = []
 
   // ── 0. COLLECTION caps, and they are owned here end to end
   //
@@ -750,17 +800,23 @@ async function resolveBindingsForDevice(
       deps.staleWrapperActivations.report(deviceId, capName, wrapperAddonId)
       continue
     }
+    // A `null` ("no wrapper") on a cap that has no wrapper says nothing: the
+    // recovery call for a retired activation leaves one (`doorbell`). The cap
+    // resolves as if the row were absent (planning#1510).
+    if (wrapperAddonId === null && isDeclaredNonWrapperCap(capName)) continue
     const hubLocalNative = deps.capabilityRegistry?.getNativeAddonId(capName, deviceId) ?? null
     const remoteNative = resolveRemote(capName)
     const nativeAddonId = hubLocalNative ?? remoteNative?.addonId ?? ''
     const nativeNodeId = hubLocalNative
       ? (deps.ctx.kernel.localNodeId ?? 'hub')
       : (remoteNative?.nodeId ?? deps.ctx.kernel.localNodeId ?? 'hub')
-    // Operator explicitly disabled the wrapper AND no native is available
-    // → cap is genuinely off for this device. Mark it seen so step 2's
-    // defaultActive auto-bind doesn't silently re-bind the wrapper.
+    // Operator explicitly disabled the wrapper AND no native is bound at this
+    // read → nothing serves the cap now. Mark it seen so step 2's
+    // defaultActive auto-bind doesn't silently re-bind the wrapper. Whether a
+    // native is absent or only not registered yet is the deriver's question.
     if (wrapperAddonId === null && !nativeAddonId) {
       seenCaps.add(capName)
+      switchedOff.push(capName)
       continue
     }
     entries.push({
@@ -831,6 +887,8 @@ async function resolveBindingsForDevice(
       }
       if (!capAdmitsDevice(definition, deviceType, deviceRole, hasBound)) {
         skippedForType.push(capName)
+        const companions = definition?.bindsWhenDeviceHas ?? []
+        if (companions.length > 0) unboundCompanionWrappers.push({ capName, companions })
         continue
       }
       const defaultWrapperAddonId = deps.capabilityRegistry.getDefaultWrapperForCap(capName)
@@ -921,7 +979,15 @@ async function resolveBindingsForDevice(
     }
   }
 
-  return { deviceId, entries }
+  return {
+    deviceId,
+    entries,
+    switchedOff,
+    // A cap refused in step 2 that a native or a composer claim bound after all is bound.
+    unboundCompanionWrappers: unboundCompanionWrappers.filter(
+      ({ capName }) => !entries.some((entry) => entry.capName === capName),
+    ),
+  }
 }
 
 /**
@@ -965,7 +1031,8 @@ export async function getBindingsBatch(
   const pass: BindingsPass = { store, ledgerNonEmpty: onceLedgerNonEmpty(deps) }
   const out: Array<{ deviceId: number; entries: DeviceBindingEntry[] }> = []
   for (const deviceId of ids) {
-    out.push(await resolveBindingsForDevice(deps, deviceId, rows.get(deviceId) ?? null, pass))
+    const verdict = await resolveBindingsForDevice(deps, deviceId, rows.get(deviceId) ?? null, pass)
+    out.push({ deviceId: verdict.deviceId, entries: verdict.entries })
   }
   return out
 }
@@ -993,6 +1060,12 @@ export async function getBindingsBatch(
 export async function getAllBindings(
   deps: BindingsDeps,
 ): Promise<Array<{ deviceId: number; entries: DeviceBindingEntry[] }>> {
+  const verdicts = await getAllBindingsVerdicts(deps)
+  return verdicts.map(({ deviceId, entries }) => ({ deviceId, entries }))
+}
+
+/** `getAllBindings` as verdicts, for the boot feature reconcile. */
+export async function getAllBindingsVerdicts(deps: BindingsDeps): Promise<DeviceBindingsVerdict[]> {
   // The PERSISTED ledger is the device index — it is what `getBindings` itself
   // reads, and it is present wherever this provider runs. The registry is not:
   // `ctx.kernel.deviceRegistry` is hub-only, and this returned `[]` on the live
@@ -1026,7 +1099,7 @@ export async function getAllBindings(
   // `resolveBindingsForDevice` already treats `null` as "not in the ledger"
   // via `resolveDevicePresence`'s registry-first check.
   const pass: BindingsPass = { store, ledgerNonEmpty: onceLedgerNonEmpty(deps) }
-  const out: Array<{ deviceId: number; entries: DeviceBindingEntry[] }> = []
+  const out: DeviceBindingsVerdict[] = []
   for (const deviceId of [...ids].sort((a, b) => a - b)) {
     out.push(await resolveBindingsForDevice(deps, deviceId, rowById.get(deviceId) ?? null, pass))
   }

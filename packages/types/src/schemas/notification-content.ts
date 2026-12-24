@@ -10,8 +10,17 @@
  *
  * The card (surface, corners, clipping) is the host's, the same for every app: the root node draws
  * no fill, outline, shape or background.
+ *
+ * The tree only draws. What the person ANSWERS is a typed block beside it, `ask`
+ * (`notification-ask.ts`, planning#1504), drawn from content renderer 2 on.
  */
 import { z } from 'zod'
+import {
+  NOTIFICATION_ASK_SINCE,
+  NotificationAskSchema,
+  judgeNotificationAsk,
+  type NotificationAsk,
+} from './notification-ask.js'
 import {
   WIDGET_MAX_DEPTH,
   WIDGET_MAX_GRID_COLS,
@@ -41,9 +50,10 @@ import {
 export const NOTIFICATION_CONTENT_VERSION = 1
 /**
  * The newest CONTENT renderer the hub writes for. It counts content renderers, not widget ones:
- * renderer 1 draws every node of this file, `divider` and `divided` included.
+ * renderer 1 draws every node of this file, `divider` and `divided` included; renderer 2 also
+ * draws the answer block. A content names 2 only when it carries a block.
  */
-export const NOTIFICATION_CONTENT_RENDERER_VERSION = 1
+export const NOTIFICATION_CONTENT_RENDERER_VERSION = 2
 /** The whole answer, as JSON bytes. The hub refuses a larger one when the notification is made. */
 export const NOTIFICATION_CONTENT_MAX_BYTES = 64 * 1024
 /** The head a design binds its own name and icon under: no record or collection may take it. */
@@ -336,20 +346,28 @@ export const NotificationContentDataSchema = z.strictObject({
 })
 export type NotificationContentData = z.infer<typeof NotificationContentDataSchema>
 
-/** What an addon hands the hub with its notification: the tree and the data it binds. */
+/** What an addon hands the hub with its notification: the tree, the data it binds, the questions. */
 export const NotificationContentDraftSchema = z.strictObject({
   tree: NotificationContentNodeSchema,
   data: NotificationContentDataSchema,
+  ask: NotificationAskSchema.optional(),
 })
 export type NotificationContentDraft = z.infer<typeof NotificationContentDraftSchema>
 
 /** The answer of `GET content/<dlv>`: the draft, frozen, with the versions the phone checks first. */
-export const NotificationContentSchema = z.strictObject({
-  v: z.literal(NOTIFICATION_CONTENT_VERSION),
-  minRenderer: z.number().int().min(1).max(NOTIFICATION_CONTENT_RENDERER_VERSION),
-  tree: NotificationContentNodeSchema,
-  data: NotificationContentDataSchema,
-})
+export const NotificationContentSchema = z
+  .strictObject({
+    v: z.literal(NOTIFICATION_CONTENT_VERSION),
+    minRenderer: z.number().int().min(1).max(NOTIFICATION_CONTENT_RENDERER_VERSION),
+    tree: NotificationContentNodeSchema,
+    data: NotificationContentDataSchema,
+    ask: NotificationAskSchema.optional(),
+  })
+  // An older renderer ignores a key it does not know: it would draw the tree without the questions.
+  .refine((content) => content.ask === undefined || content.minRenderer >= NOTIFICATION_ASK_SINCE, {
+    path: ['minRenderer'],
+    message: 'a content with an answer block needs the renderer that draws it',
+  })
 export type NotificationContent = z.infer<typeof NotificationContentSchema>
 
 // ── Validation ───────────────────────────────────────────────────────────────
@@ -365,6 +383,7 @@ export const NOTIFICATION_CONTENT_REFUSALS = [
   'unknown-field-type',
   'bad-field',
   'reserved-head',
+  'bad-ask',
   'too-large',
 ] as const
 export const NotificationContentRefusalSchema = z.enum(NOTIFICATION_CONTENT_REFUSALS)
@@ -584,13 +603,20 @@ function nodesOf(node: NotificationContentNode): readonly NotificationContentNod
   }
 }
 
-/** The oldest content renderer that draws every node of `tree`. */
-export function notificationContentMinRenderer(tree: NotificationContentNode): number {
-  return nodesOf(tree).reduce<number>(
+/** The oldest content renderer that draws every node of `tree`, and the answer block if there is one. */
+export function notificationContentMinRenderer(
+  tree: NotificationContentNode,
+  ask?: NotificationAsk,
+): number {
+  const drawn = nodesOf(tree).reduce<number>(
     (min, child) => Math.max(min, notificationContentMinRenderer(child)),
     NOTIFICATION_CONTENT_NODE_SINCE[tree.kind],
   )
+  return ask === undefined ? drawn : Math.max(drawn, NOTIFICATION_ASK_SINCE)
 }
+
+/** The words a draft may hold at its top. */
+const DRAFT_KEYS: ReadonlySet<string> = new Set(['tree', 'data', 'ask'])
 
 const pathOf = (issue: z.core.$ZodIssue | undefined): string =>
   issue === undefined ? '' : issue.path.map(String).join('.')
@@ -625,13 +651,20 @@ export function judgeNotificationContent(draft: unknown): NotificationContentVer
       detail: `data.${pathOf(issue)}`,
     }
   }
-  const extra = Object.keys(draft).find((key) => key !== 'tree' && key !== 'data')
+  const extra = Object.keys(draft).find((key) => !DRAFT_KEYS.has(key))
   if (extra !== undefined) return { ok: false, reason: 'bad-shape', detail: extra }
+  const asked = draft['ask'] === undefined ? undefined : judgeNotificationAsk(draft['ask'])
+  if (asked !== undefined && !asked.ok) {
+    return { ok: false, reason: 'bad-ask', detail: asked.detail }
+  }
+  const ask = asked?.ask
+  // A content without a block has no `ask` key at all: its bytes are those of renderer 1.
   const content: NotificationContent = {
     v: NOTIFICATION_CONTENT_VERSION,
-    minRenderer: notificationContentMinRenderer(tree.data),
+    minRenderer: notificationContentMinRenderer(tree.data, ask),
     tree: tree.data,
     data: data.data,
+    ...(ask === undefined ? {} : { ask }),
   }
   const json = JSON.stringify(content)
   const bytes = new TextEncoder().encode(json).byteLength

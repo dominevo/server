@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The menu folds to its icons while a dashboard is edited, and goes back as it was afterwards
+### Fixed
+
+- A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
+- Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
+
+## [0.1.168] - 2026-12-24
+
+### Changed
+
+- Rebuilt against updated dependencies.
+
+## [0.1.167] - 2026-12-24
+
+### Changed
+
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 
 ## [0.1.166] - 2026-12-24
 

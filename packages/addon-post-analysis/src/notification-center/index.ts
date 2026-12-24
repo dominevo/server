@@ -443,10 +443,14 @@ import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
 import { answerBox, answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
 import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
+import { NcAnswerHandover } from './content-answer-handover.js'
+import { answersRaiseOf, type NcContentAnswersPorts } from './content-answers-plane.js'
+import { NcContentAnswersStore } from './content-answers-store.js'
 import type { NcContentPlanePorts } from './content-plane.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
+import { choiceRowOf, type NcRaiseChoicePorts } from './raise-choice-plane.js'
 
 /** How often expired review sets are swept. */
 const REVIEW_SWEEP_INTERVAL_MS = 3600_000
@@ -838,6 +842,9 @@ export class NotificationCenter implements NcEventConsumer {
   private evalChain: Promise<void> = Promise.resolve()
   /** The roster the send door judges a raising addon by; `null` when the door is not wired. */
   private readonly raiseAddonState: NcRaiseAddonState | null
+  /** The answers to raised notifications and their hand-over; `null` when the door is not wired. */
+  private readonly contentAnswers: NcContentAnswersStore | null
+  private readonly answerHandover: NcAnswerHandover | null
   private drainTimer: ReturnType<typeof setInterval> | null = null
   private reloadTimer: ReturnType<typeof setInterval> | null = null
   private drainTicks = 0
@@ -925,6 +932,43 @@ export class NotificationCenter implements NcEventConsumer {
     const sets = this.reviewSets
     if (sets === null || this.deps.contentBlobs === undefined) return null
     return { get: (id) => sets.getContent(id), read: (row) => sets.readContent(row) }
+  }
+
+  /**
+   * What `content/<dlv>/answers` reads and writes (planning#1504), or `null` on a node that keeps
+   * no notification content or serves no raise door: the route then answers 503.
+   */
+  contentAnswersPorts(): NcContentAnswersPorts | null {
+    const content = this.contentPlanePorts()
+    const ledger = this.contentAnswers
+    const sets = this.reviewSets
+    if (content === null || ledger === null || sets === null) return null
+    return {
+      contentState: (id) => sets.contentState(id),
+      readContent: content.read,
+      raiseOf: async (deliveryId) => {
+        const entry = await this.outbox.readEntry(deliveryId)
+        const raise = entry === null ? undefined : raiseOf(entry)
+        return raise === undefined || entry === null ? null : answersRaiseOf(raise, entry.createdAt)
+      },
+      read: (owner) => ledger.read(owner),
+      change: (owner, decide) => ledger.change(owner, decide),
+      saved: () => void this.answerHandover?.run(),
+    }
+  }
+
+  /**
+   * What a tapped choice of a raised notification reads and writes (planning#1504), or `null`
+   * on a node that serves no raise door: the route then answers 503. It needs no content store.
+   */
+  raiseChoicePorts(): NcRaiseChoicePorts | null {
+    const ledger = this.contentAnswers
+    if (ledger === null) return null
+    return {
+      raiseOf: async (deliveryId) => choiceRowOf(await this.outbox.readRowState(deliveryId)),
+      changeRow: (owner, decide) => ledger.changeRow(owner, decide),
+      saved: () => void this.answerHandover?.run(),
+    }
   }
 
   /** What the review answers need, or `null` on a node that has no review sets or no retrain flow. */
@@ -1602,6 +1646,20 @@ export class NotificationCenter implements NcEventConsumer {
             describeArtifact: deps.raise.describeArtifact,
             addonState: raiseAddonState,
             ...(deps.raise.alert !== undefined ? { alert: deps.raise.alert } : {}),
+            ...(deps.now !== undefined ? { now: deps.now } : {}),
+          })
+    const contentAnswers = (this.contentAnswers =
+      deps.raise === undefined
+        ? null
+        : new NcContentAnswersStore({ ...durableStore, logger: this.logger.child('answers') }))
+    const deliverAnswer = deps.raise?.deliverAnswer
+    this.answerHandover =
+      contentAnswers === null || deliverAnswer === undefined
+        ? null
+        : new NcAnswerHandover({
+            store: contentAnswers,
+            deliver: deliverAnswer,
+            logger: this.logger.child('answers'),
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
     this.inboxCenter = new NcInboxCenter({
@@ -4275,6 +4333,8 @@ export class NotificationCenter implements NcEventConsumer {
   }
   private drainTick(): Promise<void> {
     this.watchRaiseRoster()
+    // Not awaited: the drain does not wait for an addon to take its answers. Never throws.
+    void this.answerHandover?.run()
     return this.groupWindow.flushDue().then(() => runDrainTick(this.drainSnoozeHost()))
   }
 

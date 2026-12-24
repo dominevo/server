@@ -56,6 +56,8 @@ export function nameMediaByDelivery<
   readonly reviewSetId?: string
   /** The frozen content this delivery's app area is drawn from; absent = none. */
   readonly contentId?: string
+  /** The content asks: the delivery is kept for its whole day (see `DeliveryRegistration.asks`). */
+  readonly asks?: boolean
   readonly notification: N
   readonly index: NcDeliveryIndex
   readonly onLeftOut: (kind: DeliveryMediaKind) => void
@@ -89,6 +91,7 @@ export function nameMediaByDelivery<
     media,
     ...(input.reviewSetId === undefined ? {} : { reviewSetId: input.reviewSetId }),
     ...(input.contentId === undefined ? {} : { contentId: input.contentId }),
+    ...(input.asks === true ? { asks: true } : {}),
     actionCodes: (input.notification.actions ?? []).flatMap((action) => {
       const url = action.unlock?.url ?? action.url
       const code = url === undefined ? null : actionCodeOfUrl(url)

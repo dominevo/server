@@ -24,6 +24,7 @@ import type {
   IDevice,
   IDeviceManagerProvider,
   IEventBus,
+  IKernelServices,
   IScopedLogger,
   ProviderRegistration,
   SecretsAccess,
@@ -195,6 +196,11 @@ interface ReloadCall {
 export interface SetupOptions {
   /** The cluster registry's node membership (`kernel.isNodeRegistered`); omitted ⇒ absent. */
   readonly isNodeRegistered?: (nodeId: string) => boolean
+  /** The kernel's view of the hub's child runners (frame hook, live connection); omitted ⇒ absent. */
+  readonly childNativeCaps?: Pick<
+    IKernelServices,
+    'onChildNativeCapsChanged' | 'childConnectionOf' | 'childDeviceCaps'
+  >
   /**
    * Addon ids for which the fake capability registry serves a
    * device-provider implementing `reloadDevice`. Omitted entirely ⇒ no
@@ -525,6 +531,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       deviceRegistry: registry,
       ...(opts.localNodeId !== undefined ? { localNodeId: opts.localNodeId } : {}),
       ...(opts.isNodeRegistered !== undefined ? { isNodeRegistered: opts.isNodeRegistered } : {}),
+      ...(opts.childNativeCaps ?? {}),
       ...(opts.capabilityRegistry !== undefined
         ? { capabilityRegistry: opts.capabilityRegistry }
         : opts.reloadableProviders !== undefined

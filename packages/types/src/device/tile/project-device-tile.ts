@@ -18,7 +18,13 @@ import { phraseText, type Phrase } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
 import { tileIdentityOf, tileStateOf, type TileIdentity } from './tile-identity.js'
 import { projectRowActions, confirmOfAction } from './tile-row-actions.js'
-import { tileLitOf, tileLookOf, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.js'
+import {
+  tileLitOf,
+  tileLookOf,
+  tileToneOf,
+  TILE_SECONDARY,
+  type TileSecondarySpec,
+} from './tile-look.js'
 import {
   controlValueKey,
   measurementValueKey,
@@ -575,7 +581,7 @@ export function projectDeviceTile(
     live || state === 'unknown' ? projectRowActions({ model, identity, state, look, choice }) : []
   const pair = unknownPairOf(model, identity, state, look?.pair, choice, parts)
   const oscillation = live && identity.kind === 'fan' ? tileOscillationOf(model) : undefined
-  const tone = look?.tone ?? 'muted'
+  const tone = tileToneOf(identity.kind, state, look?.tone ?? 'muted', model.scene.mode)
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
   const remote = heroRemoteOpen(model) !== null

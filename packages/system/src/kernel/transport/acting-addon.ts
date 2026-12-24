@@ -12,12 +12,14 @@
  * `integrations`: `adoptInstanceRows` lets an addon state rows of its OWN instances only, so a
  * grouped addon stamped with its group was refused its own rows and its migration blocked it.
  * `notification-send`: an occurrence key and a rate limit belong to one addon, never to the group.
+ * `notification-answers`: the owner checks that the notification centre hands over, by its addon id.
  */
 export const ADDON_KEYED_CAPS: readonly string[] = [
   'records',
   'migrations',
   'integrations',
   'notification-send',
+  'notification-answers',
 ]
 
 /** A child claimed an addon its runner does not host. Typed so a caller can tell it from a crash. */

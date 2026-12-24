@@ -22,7 +22,7 @@ import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 /**
  * @durable class=ledger owner=notification-center
  *   write="one app delivery registered with the index (its owners, camera and media), upserted on every registration"
- *   retention="24 h after the last registration and the oldest past 2000 rows, dropped by the index; deleted with the camera by the device-removal hook"
+ *   retention="24 h after the last registration and the oldest past 2000 rows (never one whose content asks), dropped by the index; deleted with the camera by the device-removal hook"
  */
 const NC_DELIVERY_INDEX_COLLECTION = 'notification-center:delivery-index'
 
@@ -51,6 +51,7 @@ export const PersistedDeliverySchema = z.object({
     liveProfile: CamProfileSchema.optional(),
     reviewSetId: z.string().min(1).optional(),
     contentId: z.string().min(1).optional(),
+    asks: z.boolean().optional(),
   }),
   owners: z.array(z.string().min(1)).min(1),
   registeredAt: z.number(),
@@ -86,6 +87,13 @@ export interface NcDeliveryIndexStoreDeps extends DurableKindDeps {
 export interface DeliveryIndexStore {
   /** Every stored entry; a failed read answers what is already held (the ledger contract). */
   load(): Promise<readonly PersistedDelivery[]>
+  /**
+   * Whether a {@link load} has been answered by the store. `load` swallows a failed read, so
+   * before this is true an empty index is "not read yet", never "no such delivery".
+   */
+  hasAnswered(): boolean
+  /** Resolves once every save and remove asked so far has run. Never rejects. */
+  settled(): Promise<void>
   save(row: PersistedDelivery): void
   remove(deliveryId: string): void
 }
@@ -104,6 +112,14 @@ export class NcDeliveryIndexStore implements DeliveryIndexStore {
 
   load(): Promise<readonly PersistedDelivery[]> {
     return this.ledger.load()
+  }
+
+  hasAnswered(): boolean {
+    return this.ledger.hasAnswered()
+  }
+
+  settled(): Promise<void> {
+    return this.tail
   }
 
   save(row: PersistedDelivery): void {

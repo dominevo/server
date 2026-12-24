@@ -5,6 +5,7 @@ import {
   MAX_ROUNDS,
   fieldsChanged,
   isMoving,
+  moveConflictKey,
   moveInput,
   moveTargets,
   negotiateMove,
@@ -172,5 +173,27 @@ describe('negotiateMove', () => {
     const send = vi.fn((): Promise<MoveAnswer> => Promise.resolve(wouldLose([`loss-${(n += 1)}`])))
     expect((await negotiateMove({ send, ask: yes, current: always })).kind).toBe('gave-up')
     expect(send).toHaveBeenCalledTimes(MAX_ROUNDS)
+  })
+})
+
+describe('moveConflictKey', () => {
+  const own = stateFromEvent({ ...DENTIST, reminders: [{ minutesBefore: 15 }] })
+  const moved = { ...own, calendarId: 'hub:work' }
+  const RESET = 'v2.calendarApp.move.reminderReset'
+  it('refuses a move that takes the event own reminders away', () => {
+    expect(moveConflictKey(false, own, { ...moved, reminders: null })).toBe(RESET)
+    expect(moveConflictKey(false, own, { ...moved, allDay: true })).toBe(RESET)
+  })
+  it('refuses a move that gives up the all-day switch', () => {
+    const off = stateFromEvent({ ...DENTIST, allDay: true, allDayReminder: false })
+    expect(moveConflictKey(false, off, { ...off, calendarId: 'hub:work', allDayReminder: null })).toBe(RESET)
+  })
+  it('lets the same reset through without a move, and a move with a list or none removed', () => {
+    expect(moveConflictKey(false, own, { ...own, reminders: null })).toBeNull()
+    expect(moveConflictKey(false, own, { ...moved, reminders: [] })).toBeNull()
+    expect(moveConflictKey(false, own, moved)).toBeNull()
+  })
+  it('a series says its own reason first', () => {
+    expect(moveConflictKey(true, own, { ...moved, reminders: null })).toBe('v2.calendarApp.move.seriesEdits')
   })
 })

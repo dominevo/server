@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A command that was not delivered within its time limit is taken back, instead of running late when the connection to the hub returns
+### Changed
+
+- `@trpc/client` 11.9 or later is declared as a peer dependency
+- Aborting a command that was not sent yet takes it back, so it never runs; aborting one already sent ends the wait at once with the outcome reported as unknown
+- A hub that accepts a connection and closes it at once is asked less and less often, instead of about once a second
+
+### Fixed
+
+- A command (unlock, open, arm) that cannot be sent within 5 seconds because the hub is not connected is given up with a clear error instead of running when the hub returns
+- A command cut off before its answer is reported as unknown and never sent again. When the network drops without notice the connection looks open for up to about 16 seconds: a command given then may still run once the network is back
+- A hub that was away for up to about 4 seconds is found again within 5 seconds: the first reconnect attempts are closer together
 
 ## [0.1.3] - 2026-12-08
 

@@ -17,14 +17,20 @@ import { useMediaT } from '../use-media-t.js'
 const PHOTO = 64
 const PHOTO_LIST = 48
 
-interface PhotoProps {
-  readonly member: MediaCastMember
+export interface MediaPersonPhotoProps {
+  /** Whose photo: the name gives the initials when there is none. */
+  readonly member: Pick<MediaCastMember, 'name' | 'photoPath'>
   readonly size: number
   readonly resolve: (path: string | null) => string | null
   readonly headersFor: MediaUrls['headersFor']
 }
 
-function CastPhoto({ member, size, resolve, headersFor }: PhotoProps): React.JSX.Element {
+export function MediaPersonPhoto({
+  member,
+  size,
+  resolve,
+  headersFor,
+}: MediaPersonPhotoProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const uri = resolve(member.photoPath)
   const box = { width: size, height: size, borderRadius: size / 2 }
@@ -84,7 +90,12 @@ export function MediaCastRow({
               setOpen(true)
             }}
           >
-            <CastPhoto member={member} size={PHOTO} resolve={resolve} headersFor={headersFor} />
+            <MediaPersonPhoto
+              member={member}
+              size={PHOTO}
+              resolve={resolve}
+              headersFor={headersFor}
+            />
             <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={1}>
               {member.name}
             </Text>
@@ -113,11 +124,20 @@ interface CastSheetProps extends MediaCastRowProps {
   readonly onClose: () => void
 }
 
-function CastLine({ member, resolve, headersFor }: Omit<PhotoProps, 'size'>): React.JSX.Element {
+interface CastLineProps extends Omit<MediaPersonPhotoProps, 'size' | 'member'> {
+  readonly member: MediaCastMember
+}
+
+function CastLine({ member, resolve, headersFor }: CastLineProps): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
     <View style={styles.line}>
-      <CastPhoto member={member} size={PHOTO_LIST} resolve={resolve} headersFor={headersFor} />
+      <MediaPersonPhoto
+        member={member}
+        size={PHOTO_LIST}
+        resolve={resolve}
+        headersFor={headersFor}
+      />
       <View style={styles.lineText}>
         <Text style={[styles.lineName, { color: colors.foreground }]} numberOfLines={1}>
           {member.name}

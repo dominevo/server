@@ -10,7 +10,7 @@ import { useCallback, useMemo } from 'react'
 import { answerOf, type AnswerState } from './calendar-answers.js'
 import { isHidden, type CalendarPrefs } from './calendar-prefs.js'
 import { useKitFeature } from './kit-parts.js'
-import type { CalendarEntry, CalendarEvent, CalendarEventDraft, MoveAnswer, MoveInput, CalendarWriteResult } from './calendar-types.js'
+import type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarEventUpdateDraft, MoveAnswer, MoveInput, CalendarWriteResult } from './calendar-types.js'
 
 const CALENDARS_STALE_MS = 30_000
 const EVENTS_STALE_MS = 15_000
@@ -80,8 +80,11 @@ export interface CreateInput {
   readonly calendarId: string
   readonly event: CalendarEventDraft
 }
-export interface UpdateInput extends CreateInput {
+export interface UpdateInput {
+  readonly calendarId: string
   readonly eventId: string
+  /** The reminder fields of an update: absent leaves them, `null` takes the event back to saying nothing of its own. */
+  readonly event: CalendarEventUpdateDraft
 }
 export interface RemoveInput {
   readonly calendarId: string

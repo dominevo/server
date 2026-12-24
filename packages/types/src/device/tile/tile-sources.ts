@@ -418,8 +418,11 @@ function steppedBy(
   return part === 'from' ? axis.from : part === 'to' ? axis.to : axis.fixed
 }
 
-/** The fan controls that also take `toggle`: never a lock or an alarm. */
-const TOGGLE_OPERAND_IDS: ReadonlySet<string> = new Set(['fan.oscillating'])
+/** The controls that also take `toggle`: a fan's sweep and a player's mute, never a lock or an alarm. */
+const TOGGLE_OPERAND_IDS: ReadonlySet<string> = new Set(['fan.oscillating', 'volume.mute'])
+
+/** The toggles a plain button may press with no value: installed apps drop the operand of a button. */
+const BARE_TOGGLE_IDS: ReadonlySet<string> = new Set(['volume.mute'])
 
 /**
  * The call a DETAIL control runs, from the model as it is NOW: the control is found among the
@@ -442,7 +445,9 @@ export function resolveControlCall(
         return { ok: true, call: control.action.call, confirm: control.action.confirm }
       case 'toggle': {
         if (control.id !== controlId) break
-        const flipped = value === 'toggle' && TOGGLE_OPERAND_IDS.has(control.id)
+        const flipped =
+          (value === 'toggle' && TOGGLE_OPERAND_IDS.has(control.id)) ||
+          (value === undefined && BARE_TOGGLE_IDS.has(control.id))
         if (value !== 'on' && value !== 'off' && !flipped) return bad
         const on = flipped ? control.on !== true : value === 'on'
         const action = on ? control.turnOn : control.turnOff

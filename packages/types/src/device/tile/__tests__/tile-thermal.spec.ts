@@ -7,6 +7,7 @@ import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js
 import { DeviceType } from '../../device-type.js'
 import { DeviceDetailSchema } from '../detail-schema.js'
 import { deviceTileThermal } from '../device-thermal.js'
+import { projectDeviceRow } from '../../hero/hero-row.js'
 import { projectDeviceDetail } from '../project-device-detail.js'
 import {
   projectDeviceTile,
@@ -175,6 +176,76 @@ describe('the value of a climate tile is the measured temperature', () => {
   })
 })
 
+describe('a climate device in auto is amber whatever it is doing (planning#1422)', () => {
+  const AUTO_MODES = ['auto', 'heat_cool'] as const
+  const look = (over: Record<string, unknown>, o: Partial<TileFixture> = {}) => {
+    const { state, tone, lit } = climateTile(over, o)
+    return { state, tone, lit }
+  }
+
+  it('idle, heating, cooling or not saying: the state word stays, the tone is amber, the tile is lit', () => {
+    for (const mode of AUTO_MODES) {
+      expect(look({ mode, action: 'idle' }), mode).toEqual({
+        state: 'idle',
+        tone: 'primary',
+        lit: true,
+      })
+      expect(look({ mode, action: 'heating' }), mode).toEqual({
+        state: 'heat',
+        tone: 'primary',
+        lit: true,
+      })
+      expect(look({ mode, action: 'cooling' }), mode).toEqual({
+        state: 'cool',
+        tone: 'primary',
+        lit: true,
+      })
+      expect(look({ mode }), mode).toEqual({ state: 'idle', tone: 'primary', lit: true })
+    }
+  })
+
+  it('every other mode keeps its tone', () => {
+    expect(look({ mode: 'heat' })).toEqual({ state: 'heat', tone: 'primary', lit: true })
+    expect(look({ mode: 'heat', action: 'idle' })).toEqual({
+      state: 'idle',
+      tone: 'muted',
+      lit: false,
+    })
+    expect(look({ mode: 'cool' })).toEqual({ state: 'cool', tone: 'info', lit: true })
+    expect(look({ mode: 'off' })).toEqual({ state: 'off', tone: 'muted', lit: false })
+    for (const mode of ['dry', 'fan_only'])
+      expect(look({ mode }), mode).toEqual({ state: 'idle', tone: 'muted', lit: false })
+  })
+
+  it('offline and a mode nobody reported stay muted', () => {
+    expect(look({ mode: 'auto' }, { online: false })).toMatchObject({ tone: 'muted', lit: false })
+    const unread = tileOf(fixture(DeviceType.Climate, ['climate-control'], {}))
+    expect(unread).toMatchObject({ state: 'unknown', tone: 'muted', lit: false })
+  })
+
+  it('the hero card and the row are drawn in the tone of the tile', () => {
+    for (const over of [
+      { mode: 'auto', action: 'idle' },
+      { mode: 'auto', action: 'cooling' },
+      { mode: 'heat_cool' },
+      { mode: 'cool' },
+      { mode: 'dry' },
+      { mode: 'off' },
+    ]) {
+      const model = buildFixture(fixture(DeviceType.Climate, ['climate-control'], climate(over)))
+      const tone = projectDeviceTile(model, ctx).tone
+      expect(model.look.tone, over.mode).toBe(tone)
+      expect(projectDeviceRow(model).look.tone, over.mode).toBe(tone)
+    }
+  })
+
+  it('a device of another kind with a climate cap keeps its own tone', () => {
+    const tone = (mode: string) =>
+      tileOf(fixture(DeviceType.HeatPump, ['climate-control'], climate({ mode }))).tone
+    expect(tone('auto')).toBe(tone('heat'))
+  })
+})
+
 describe('the detail does not say the measured temperature twice', () => {
   const detailOf = (f: TileFixture) => {
     const model = buildFixture(f)
@@ -254,7 +325,7 @@ describe('the detail does not say the measured temperature twice', () => {
  * Disarm: drop the offline gate, the kind gate or the rounding in `device-thermal.ts`, or read
  * the single target in a range mode, and a row below stops matching its tile.
  */
-describe('the thermal of a quick control is the tile\'s', () => {
+describe("the thermal of a quick control is the tile's", () => {
   const cases: readonly TileFixture[] = [
     fixture(DeviceType.Climate, ['climate-control'], climate()),
     fixture(DeviceType.Climate, ['climate-control'], climate({ mode: 'off' })),
@@ -278,19 +349,18 @@ describe('the thermal of a quick control is the tile\'s', () => {
     fixture(DeviceType.Switch, ['switch'], { switch: { on: true, lastChangedAt: 1 } }),
   ]
 
-  it.each(cases.map((f, i) => [`${i}: ${f.type} ${f.caps.join('+')}`, f] as const))(
-    '%s',
-    (_label, f) => {
-      const fromSlices = deviceTileThermal({
-        type: f.type,
-        role: f.role,
-        online: f.online ?? true,
-        caps: f.caps,
-        slices: f.slices,
-      })
-      expect(fromSlices).toEqual(tileOf(f).thermal)
-    },
-  )
+  it.each(
+    cases.map((f, i) => [`${i}: ${f.type} ${f.caps.join('+')}`, f] as const),
+  )('%s', (_label, f) => {
+    const fromSlices = deviceTileThermal({
+      type: f.type,
+      role: f.role,
+      online: f.online ?? true,
+      caps: f.caps,
+      slices: f.slices,
+    })
+    expect(fromSlices).toEqual(tileOf(f).thermal)
+  })
 
   it('covers a device that has temperatures and ones that have none', () => {
     const present = cases.filter((f) => tileOf(f).thermal !== undefined)

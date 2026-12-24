@@ -66,6 +66,7 @@ import type { netHostsCapability } from '../capabilities/net-hosts.cap.js'
 import type { networkAccessCapability } from '../capabilities/network-access.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
+import type { notificationAnswersCapability } from '../capabilities/notification-answers.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
@@ -164,7 +165,7 @@ export interface SystemProxy {
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
-  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
+  readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'browse' | 'searchLibrary' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
   readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
@@ -174,6 +175,7 @@ export interface SystemProxy {
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
+  readonly notificationAnswers: Pick<InferProvider<typeof notificationAnswersCapability>, 'deliver'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory' | 'getOwnUnread' | 'markOwnRead' | 'deleteOwn' | 'getOwnEntry' | 'getOwnTrackTexts'>
@@ -879,6 +881,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getItem: (input?: unknown) => dispatch('mediaLibrary', 'getItem', 'query', input),
     getPlaybackLinks: (input?: unknown) => dispatch('mediaLibrary', 'getPlaybackLinks', 'query', input),
     search: (input?: unknown) => dispatch('mediaLibrary', 'search', 'query', input),
+    browse: (input?: unknown) => dispatch('mediaLibrary', 'browse', 'query', input),
+    searchLibrary: (input?: unknown) => dispatch('mediaLibrary', 'searchLibrary', 'query', input),
     searchElsewhere: (input?: unknown) => dispatch('mediaLibrary', 'searchElsewhere', 'query', input),
     listRecentlyAdded: (input?: unknown) => dispatch('mediaLibrary', 'listRecentlyAdded', 'query', input),
     listWatchlist: (input?: unknown) => dispatch('mediaLibrary', 'listWatchlist', 'query', input),
@@ -1017,6 +1021,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     listAddonEventKinds: (input?: unknown) => dispatch('nodes', 'listAddonEventKinds', 'query', input),
     setProcessLogLevel: (input?: unknown) => dispatch('nodes', 'setProcessLogLevel', 'mutation', input),
     executeQuery: (input?: unknown) => dispatch('nodes', 'executeQuery', 'mutation', input),
+  }
+
+  const notificationAnswersInterface = {
+    deliver: (input?: unknown) => dispatch('notificationAnswers', 'deliver', 'mutation', input),
   }
 
   const notificationGroupsInterface = {
@@ -1622,6 +1630,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkAccess: networkAccessInterface,
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
+    notificationAnswers: notificationAnswersInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,

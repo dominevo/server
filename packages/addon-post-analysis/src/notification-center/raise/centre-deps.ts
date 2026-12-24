@@ -1,7 +1,12 @@
 /**
  * What the `notification-send` door reads from the hub, as the centre is handed it (planning#1504).
  */
-import type { Alert, ArtifactRow } from '@dominevo/types'
+import type {
+  Alert,
+  ArtifactRow,
+  NotificationAnswerDeliverInput,
+  NotificationAnswerDeliverOutput,
+} from '@dominevo/types'
 import type { NcAddonRosterEntry } from './addon-state.js'
 
 export interface NcRaiseCentreDeps {
@@ -11,4 +16,12 @@ export interface NcRaiseCentreDeps {
   readonly listAddons: () => Promise<readonly NcAddonRosterEntry[]>
   /** Raise an administrator alert (an addon over its allowance). */
   readonly alert?: (alert: Alert) => Promise<void>
+  /**
+   * `notification-answers.deliver` of one addon: hand it an answer to a notification it raised.
+   * Throws when the addon did not answer. Absent: answers are kept and handed to nobody.
+   */
+  readonly deliverAnswer?: (
+    addonId: string,
+    input: NotificationAnswerDeliverInput,
+  ) => Promise<NotificationAnswerDeliverOutput>
 }

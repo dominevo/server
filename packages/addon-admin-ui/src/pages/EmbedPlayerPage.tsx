@@ -23,6 +23,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { z } from 'zod'
 import {
   applyFleetQueryDefaults,
+  COMMAND_MUTATION_DEFAULTS,
   SystemProvider,
   trpc,
   CameraStreamPlayer,
@@ -304,7 +305,10 @@ export function EmbedPlayerPage() {
       token: configResult.config.token,
     })
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      defaultOptions: {
+        queries: { retry: false, refetchOnWindowFocus: false },
+        mutations: COMMAND_MUTATION_DEFAULTS,
+      },
     })
     applyFleetQueryDefaults(queryClient)
     return { system, queryClient }

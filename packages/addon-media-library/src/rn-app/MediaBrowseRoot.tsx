@@ -33,8 +33,6 @@ export function browseStateKey(section: MediaSection, requestId: number): string
   return section === 'home' ? RESUME_KEY : `${RESUME_KEY}-request-${requestId}`
 }
 
-const BROWSE_KIND = { series: 'series', movies: 'movie', videos: 'video' } as const
-
 export interface MediaBrowseRootProps {
   readonly route: { readonly params: BrowseParams }
 }
@@ -69,7 +67,7 @@ function MediaSectionPage({ id }: { readonly id: MediaSection }): React.JSX.Elem
     [searchLabel, settingsLabel],
   )
   useMediaHeader({ form: 'root', title, actions })
-  return id === 'home' ? <MediaHomeScreen /> : <MediaBrowseScreen kind={BROWSE_KIND[id]} />
+  return id === 'home' ? <MediaHomeScreen /> : <MediaBrowseScreen section={id} />
 }
 
 export function MediaBrowseRoot({ route }: MediaBrowseRootProps): React.JSX.Element {

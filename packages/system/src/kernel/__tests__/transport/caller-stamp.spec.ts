@@ -53,6 +53,23 @@ describe('stampCallerAddonId', () => {
     ).toEqual({ occurrenceKey: 'k' })
   })
 
+  it('notification-answers is a stamped cap: the owner sees who hands over, never a claim (planning#1504)', () => {
+    expect(
+      stampCallerForCap(
+        'notification-answers',
+        { answerId: 'a', callerAddonId: 'spoof' },
+        'pipeline-analytics',
+      ),
+    ).toEqual({ answerId: 'a', callerAddonId: 'pipeline-analytics' })
+    expect(
+      stampCallerForCap(
+        'notification-answers',
+        { answerId: 'a', callerAddonId: 'spoof' },
+        undefined,
+      ),
+    ).toEqual({ answerId: 'a' })
+  })
+
   it('leaves unclaimed args and non-objects alone', () => {
     const args = { ref: 'r' }
     expect(stampCallerAddonId(args, undefined)).toBe(args)

@@ -55,3 +55,16 @@ export function sortByShownTitle<T extends Pick<ItemRow, 'title' | 'overview' | 
   )
   return rows.toSorted((a, b) => collator.compare(keys.get(a) ?? '', keys.get(b) ?? ''))
 }
+
+/** Genre names: the language asked for, else the server's, else whichever language the source answered. */
+export function genresIn(
+  genres: Readonly<Record<string, readonly string[]>>,
+  requested: string | undefined,
+  serverDefault: string,
+): readonly string[] {
+  for (const key of [languageKey(requested), languageKey(serverDefault)]) {
+    const found = key === undefined ? undefined : genres[key]
+    if (found !== undefined) return found
+  }
+  return Object.values(genres)[0] ?? []
+}

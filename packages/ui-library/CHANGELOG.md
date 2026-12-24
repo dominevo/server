@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The actions menu can show its dots in a row as well as in a column
+### Changed
+
+- `@dominevo/sdk` 0.1.4 or later is required as the peer version
+
+### Fixed
+
+- A command started while the hub is known to be unreachable is no longer held and run when the hub returns
+- A live player that connects through the hub's own connection no longer gives up during a long hub outage: it keeps trying, and reconnects as soon as the hub is back. The older direct (WHEP) connection still stops after its 40 attempts
+
+## [0.1.102] - 2026-12-24
+
+### Changed
+
+- The cards of a running humidifier and pet fountain are amber instead of blue.
+- The climate card is amber in auto and heat/cool mode, whatever the device is doing
 
 ## [0.1.101] - 2026-12-24
 

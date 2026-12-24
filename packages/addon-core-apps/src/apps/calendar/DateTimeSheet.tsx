@@ -3,10 +3,11 @@
  * day is allowed (an event is planned ahead). The choice is staged: Done applies it, Close drops it.
  */
 import React, { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import { Button, FilterChip, SheetIconButton, weekdayInitials } from './kit-parts.js'
+import { ChipStrip } from './ChipStrip.js'
+import { Button, SheetIconButton, weekdayInitials } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY } from './tokens.js'
 import { addMonths, isSameDay, monthGrid, startOfDay } from './calendar-dates.js'
@@ -95,29 +96,9 @@ function OpenDateTimeSheet({ title, valueMs, withTime, locale, onConfirm, onClos
       {withTime ? (
         <>
           <Text style={[styles.label, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.hour')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {HOURS.map((hour) => (
-              <FilterChip
-                key={hour}
-                label={String(hour).padStart(2, '0')}
-                active={hour === stagedDate.getHours()}
-                onPress={() => setStaged(withClockOf(staged, hour, stagedDate.getMinutes()))}
-                raised
-              />
-            ))}
-          </ScrollView>
+          <ChipStrip choices={HOURS} chosen={stagedDate.getHours()} onPick={(hour) => setStaged(withClockOf(staged, hour, stagedDate.getMinutes()))} />
           <Text style={[styles.label, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.minute')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {minutes.map((minute) => (
-              <FilterChip
-                key={minute}
-                label={String(minute).padStart(2, '0')}
-                active={minute === stagedDate.getMinutes()}
-                onPress={() => setStaged(withClockOf(staged, stagedDate.getHours(), minute))}
-                raised
-              />
-            ))}
-          </ScrollView>
+          <ChipStrip choices={minutes} chosen={stagedDate.getMinutes()} onPick={(minute) => setStaged(withClockOf(staged, stagedDate.getHours(), minute))} />
         </>
       ) : null}
       <Button label={t('v2.common.done')} onPress={() => onConfirm(withTime ? staged : startOfDay(staged))} testID="calendar-datetime-done" />
@@ -135,5 +116,4 @@ const styles = StyleSheet.create({
   cell: { width: DAY_CELL, height: DAY_CELL, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   cellText: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   label: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold, textTransform: 'uppercase' },
-  chips: { gap: SPACING.md },
 })

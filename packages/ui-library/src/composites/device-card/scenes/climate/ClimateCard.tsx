@@ -15,12 +15,12 @@ import { type ColumnItem, columnButton, columnValue } from '../../shell/column-i
 import { DeviceCard, type DeviceCardView } from '../../shell/DeviceCard'
 import { cardToneClass } from '../../shell/Corner'
 import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
-import type { CardOrientation, CardTone } from '../../shell/model'
+import type { CardOrientation } from '../../shell/model'
 import {
-  type ClimateActivity,
   type ClimateCardActions,
   type ClimateCardModel,
   climateGauge,
+  climateToneOf,
   nextChoice,
 } from './model'
 
@@ -32,15 +32,6 @@ export interface ClimateCardProps {
   readonly showName?: boolean
   /** Opens on this view. The shot harness uses `history` so the list is on screen. */
   readonly initialView?: DeviceCardView
-}
-
-const TONE: Readonly<Record<ClimateActivity, Exclude<CardTone, 'success' | 'danger'>>> = {
-  off: 'muted',
-  idle: 'muted',
-  unknown: 'muted',
-  cool: 'info',
-  heat: 'primary',
-  window: 'warning',
 }
 
 const degrees = (value: number, precision: number | undefined): string =>
@@ -70,8 +61,8 @@ export function ClimateCard({
   const band = range === null ? null : (bandDraft ?? { low: range.low, high: range.high })
   /** A valve that only reports: its opening is the number of the card. */
   const valveOnly = valve !== null && target === null && range === null && model.current === null
-  const tone = TONE[activity]
-  const dialTone: DialTone = activity === 'off' ? 'off' : tone
+  const tone = climateToneOf(model)
+  const dialTone: DialTone = activity === 'off' && tone === 'muted' ? 'off' : tone
   /** A band is always drawn in a colour while the device is on: grey reads as no band. */
   const bandTone: DialTone = dialTone === 'muted' ? 'primary' : dialTone
   const shown = draft ?? target?.value ?? null

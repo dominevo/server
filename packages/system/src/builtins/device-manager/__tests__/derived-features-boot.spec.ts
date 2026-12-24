@@ -2,7 +2,8 @@
  * planning#754: the doorbell feature a composer claim carries must survive a
  * hub boot and a composer runner restart. A provider that is PENDING (claim
  * persisted, graft not registered) or UNKNOWN (the claims could not be read)
- * keeps its feature; only an ABSENT one (the claim is gone) loses it.
+ * keeps its feature. So does one that is merely not bound: a feature is
+ * removed on a retraction, never on absence (planning#1510, D1238).
  */
 import { CapabilityRegistry } from '@dominevo/server/system'
 import type {
@@ -164,13 +165,18 @@ const provisioned = (emitted: SystemEvent[]): number =>
   emitted.filter((e) => e.category === EventCategory.DeviceProvisioned).length
 
 describe('derived features and a composed provider that is pending or unknown (planning#754)', () => {
-  it('a persisted feature whose claim is gone is removed at boot (provider absent)', async () => {
+  it("a persisted feature whose claim is gone is kept at boot, and an agent runner's unregister event does not remove it", async () => {
     const { h: first, id } = await firstBoot(false)
     const { h, bus } = await reboot(first, { claimsUnreadable: false })
     bus.emit(bindingEvent(id, 'camera-info', 'native-registered', 'provider-hikvision'))
-    await vi.waitFor(async () => {
-      expect(await featuresOf(h, id)).toEqual([])
-    })
+    await settle()
+    expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
+
+    // The event comes from a runner on an agent: the hub cannot tell that
+    // runner's connection from its successor's, so it confirms nothing (D1238).
+    bus.emit(bindingEvent(id, 'doorbell', 'native-unregistered', COMPOSER_ADDON_ID))
+    await settle()
+    expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
   })
 
   it('a composer runner restart (graft down then up) drops nothing and announces nothing', async () => {
@@ -209,12 +215,12 @@ describe('derived features and a composed provider that is pending or unknown (p
 
   it('claims unreadable at boot, then readable: the deferred derive converges without a binding event', async () => {
     const { h: first, id: claimed } = await firstBoot(true)
-    const stale = await registerDoorbellCamera(first, 'cam-616')
+    const late = await registerDoorbellCamera(first, 'cam-616', [])
     const { h, bus, emitted } = await reboot(first, { claimsUnreadable: true })
-    // The stale camera's own provider is up; its settle is deferred while the claims are unknown.
-    bus.emit(bindingEvent(stale, 'camera-info', 'native-registered', 'provider-hikvision'))
+    // The late camera's own provider registers a cap; its settle is deferred while the claims are unknown.
+    bus.emit(bindingEvent(late, 'ptz', 'native-registered', 'provider-hikvision'))
     await settle()
-    expect(await featuresOf(h, stale)).toEqual([DeviceFeature.DoorbellButton])
+    expect(await featuresOf(h, late)).toEqual([])
     const before = provisioned(emitted)
     expect(await featuresOf(h, claimed)).toEqual([DeviceFeature.DoorbellButton])
 
@@ -224,10 +230,10 @@ describe('derived features and a composed provider that is pending or unknown (p
     const bound = await h.provider.getBindings({ deviceId: claimed })
     expect(bound.entries.map((e) => e.capName)).toContain('doorbell')
     await vi.waitFor(async () => {
-      expect(await featuresOf(h, stale)).toEqual([])
+      expect(await featuresOf(h, late)).toEqual([DeviceFeature.PanTiltZoom])
     })
     expect(await featuresOf(h, claimed)).toEqual([DeviceFeature.DoorbellButton])
-    // Only the stale camera changed.
+    // Only the late camera changed.
     expect(provisioned(emitted) - before).toBe(1)
   })
 
@@ -256,13 +262,12 @@ describe('a composer claim is not the device provider (planning#1509)', () => {
     expect(provisioned(emitted)).toBe(0)
   })
 
-  it('once the owner provider is online, a cap it does not serve still loses its feature while the claimed one stays', async () => {
+  it('once the owner provider is online, a cap it does not serve keeps its feature, and so does the claimed one', async () => {
     const both = [DeviceFeature.DoorbellButton, DeviceFeature.PtzAutotrack]
     const { h: first, id } = await firstBoot(true, both)
     const { h, bus } = await reboot(first, { claimsUnreadable: false })
     bus.emit(bindingEvent(id, 'camera-info', 'native-registered', 'provider-hikvision'))
-    await vi.waitFor(async () => {
-      expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
-    })
+    await settle()
+    expect(await featuresOf(h, id)).toEqual(both)
   })
 })

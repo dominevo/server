@@ -139,6 +139,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             name: item.manifest.name ?? item.manifest.id,
           })),
         alert: (alert) => api.alerts.emit.mutate(alert),
+        // An answer to a raised notification goes back to the addon that raised it.
+        deliverAnswer: (addonId, input) =>
+          api.notificationAnswers.deliver.mutate({ addonId, ...input }),
       },
       records,
       reviewBlobs: reviewSetBlobsOn(() => this.mediaLocationStorage),

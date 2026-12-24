@@ -29,8 +29,23 @@ export const ContentSetRowSchema = z.object({
   expiresAt: z.number(),
   /** False from the first write until the answer is stored: a reader treats it as absent. */
   ready: z.boolean(),
+  /**
+   * The content carries a question (planning#1504): it is not dropped by the cap, only by age,
+   * because a phone told `expired` deletes the answers it kept.
+   */
+  asks: z.boolean().optional(),
 })
 export type ContentSetRow = z.infer<typeof ContentSetRowSchema>
+
+/** What the store holds for a content id, with why it holds nothing usable. */
+export type ContentSetState =
+  | { readonly state: 'ready'; readonly row: ContentSetRow }
+  /** Its 24 h are over. */
+  | { readonly state: 'expired' }
+  /** No row: never written, swept after its day, or dropped by the cap. */
+  | { readonly state: 'absent' }
+  /** A row the hub cannot use now: it does not parse, or its bytes are still being written. */
+  | { readonly state: 'unreadable'; readonly why: 'row-does-not-parse' | 'not-ready' }
 
 /** The content id of a delivery: derived, so a retry of the send finds the first. */
 export function contentSetIdOf(deliveryId: string): string {
@@ -52,6 +67,7 @@ export interface BuildContentSetInput {
   readonly deviceId: number
   readonly bytes: number
   readonly now: number
+  readonly asks?: boolean
 }
 
 export function buildContentSet(input: BuildContentSetInput): ContentSetRow {
@@ -64,5 +80,6 @@ export function buildContentSet(input: BuildContentSetInput): ContentSetRow {
     createdAt: input.now,
     expiresAt: input.now + REVIEW_SET_TTL_MS,
     ready: false,
+    ...(input.asks === true ? { asks: true } : {}),
   }
 }

@@ -32,6 +32,8 @@ import type { ClipDeviceRef } from '../clips/reolink-videoclips-provider.js'
 import { REOLINK_ADDON_ID } from '../schema.js'
 import { createRecordingLogger, type RecordingSink } from './clip-test-logger.js'
 
+/** The one camera of this file: the catalog is filled and prefetched under the SAME id. */
+const DEVICE_ID = 107
 const DAY = '2026-09-16'
 const SINCE = Date.parse(`${DAY}T00:00:00Z`)
 const UNTIL = Date.parse(`${DAY}T23:59:59Z`)
@@ -123,7 +125,7 @@ async function fixture(input: {
   }
   const logger = createRecordingLogger()
   const device: ClipDeviceRef = {
-    deviceId: 107,
+    deviceId: DEVICE_ID,
     channel: 0,
     uid: undefined,
     isHubChild: false,
@@ -145,7 +147,7 @@ async function fixture(input: {
   })
   await service.provider.listClips({
     provider: REOLINK_ADDON_ID,
-    deviceId: 107,
+    deviceId: DEVICE_ID,
     since: SINCE,
     until: UNTIL,
   })
@@ -158,11 +160,11 @@ describe('a prefetch pass budgets MINTS, so it can reach behind the live edge', 
     // makes the SECOND pass a no-op for ever — which is why 592 sat at 25.3 %.
     const { service, stills } = await fixture({ rows: 200 })
 
-    const first = await service.prefetchThumbnails(592, 100)
+    const first = await service.prefetchThumbnails(DEVICE_ID, 100)
     const firstCalls = stills.mock.calls.length
-    const second = await service.prefetchThumbnails(592, 60)
+    const second = await service.prefetchThumbnails(DEVICE_ID, 60)
     const secondCalls = stills.mock.calls.length - firstCalls
-    const third = await service.prefetchThumbnails(592, 60)
+    const third = await service.prefetchThumbnails(DEVICE_ID, 60)
     const thirdCalls = stills.mock.calls.length - firstCalls - secondCalls
 
     // The sequence, not any one value: each pass spends its whole budget on
@@ -171,7 +173,7 @@ describe('a prefetch pass budgets MINTS, so it can reach behind the live edge', 
     expect([firstCalls, secondCalls, thirdCalls]).toEqual([100, 60, 40])
     expect([first.stop, second.stop, third.stop]).toEqual(['budget', 'budget', 'rows-exhausted'])
     // And a fourth pass mints nothing at all: every row is held.
-    const fourth = await service.prefetchThumbnails(592, 60)
+    const fourth = await service.prefetchThumbnails(DEVICE_ID, 60)
     expect(fourth.minted).toBe(0)
     expect(fourth.alreadyHeld).toBe(200)
     expect(stills.mock.calls.length).toBe(200)
@@ -180,14 +182,14 @@ describe('a prefetch pass budgets MINTS, so it can reach behind the live edge', 
   it('takes the NEWEST rows first, whatever order the camera listed them in', async () => {
     const { service } = await fixture({ rows: 30 })
 
-    const pass = await service.prefetchThumbnails(592, 10)
+    const pass = await service.prefetchThumbnails(DEVICE_ID, 10)
 
     // The catalog rows the provider now vouches a still for are the ten newest
     // by start time — read back through the provider, not through a private
     // field.
     const clips = await service.provider.listClips({
       provider: REOLINK_ADDON_ID,
-      deviceId: 107,
+      deviceId: DEVICE_ID,
       since: SINCE,
       until: UNTIL,
     })
@@ -216,7 +218,7 @@ describe('a prefetch pass stops on the first refusal', () => {
     // `400 rejected`, so nothing arms the queue's host backoff.
     const { service, stills, logger } = await fixture({ rows: 200, failFromCall: 3 })
 
-    const pass = await service.prefetchThumbnails(592, 60)
+    const pass = await service.prefetchThumbnails(DEVICE_ID, 60)
 
     // Two landed, the third refused, and the pass stopped THERE — not at 60.
     expect(pass.minted).toBe(2)
@@ -226,16 +228,16 @@ describe('a prefetch pass stops on the first refusal', () => {
     expect(pass.refusal?.disposition).toBe('final')
     // The branch that dropped the work says so, per camera (D391).
     const line = logger.warns.find((w) => w.message.includes('thumbnail mint refused'))
-    expect(line?.extras.tags).toEqual({ deviceId: 107 })
+    expect(line?.extras.tags).toEqual({ deviceId: DEVICE_ID })
   })
 
   it('stays stopped across repeated passes instead of paying the wall again', async () => {
     const { service, stills } = await fixture({ rows: 200, failFromCall: 1 })
 
     const passes = [
-      await service.prefetchThumbnails(592, 60),
-      await service.prefetchThumbnails(592, 60),
-      await service.prefetchThumbnails(592, 60),
+      await service.prefetchThumbnails(DEVICE_ID, 60),
+      await service.prefetchThumbnails(DEVICE_ID, 60),
+      await service.prefetchThumbnails(DEVICE_ID, 60),
     ]
 
     // One attempt per pass, never a budget's worth. The pass itself is
@@ -252,13 +254,13 @@ describe('a prefetch never evicts what the operator is about to open', () => {
     const { service, stills, dataDir } = await fixture({ rows: 50 })
     // Real files under the store's real path: 6 × 10 MiB against a 64 MiB
     // bound leaves 6.25 % free, inside the 10 % a prefetch must keep.
-    const dir = join(dataDir, 'clip-thumbs', '592')
+    const dir = join(dataDir, 'clip-thumbs', String(DEVICE_ID))
     await mkdir(dir, { recursive: true })
     const ballast = Buffer.alloc(10 * 1024 * 1024, 1)
     const names = Array.from({ length: 6 }, (_unused, i) => `ballast${String(i)}.jpg`)
     for (const name of names) await writeFile(join(dir, name), ballast)
 
-    const pass = await service.prefetchThumbnails(592, 60)
+    const pass = await service.prefetchThumbnails(DEVICE_ID, 60)
 
     expect(pass.stop).toBe('no-headroom')
     expect(pass.minted).toBe(0)

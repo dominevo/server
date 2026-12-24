@@ -18,6 +18,7 @@ import {
   CONTENT_SET_MAX,
   type ContentSetRow,
   ContentSetRowSchema,
+  type ContentSetState,
   isContentSetId,
 } from './content-set.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
@@ -59,7 +60,7 @@ function kindOfId(id: string): StoredKind {
 }
 
 /** The one word of a row the trim reads, whichever kind the row is. */
-const ReadyMarkSchema = z.object({ ready: z.boolean() })
+const ReadyMarkSchema = z.object({ ready: z.boolean(), asks: z.boolean().optional() })
 
 /** The most rows one sweep reads. */
 const SWEEP_SCAN_LIMIT = 5000
@@ -179,6 +180,20 @@ export class NcReviewSetStore {
     return row === null || !row.ready || row.expiresAt <= this.now() ? null : row
   }
 
+  /**
+   * The content row with WHY there is none, for a reader that must tell "its life is over" from
+   * "the hub does not hold it" (planning#1504). A failed read THROWS.
+   */
+  async contentState(id: string): Promise<ContentSetState> {
+    const stored = await this.rows.get(id)
+    if (stored === null) return { state: 'absent' }
+    const parsed = ContentSetRowSchema.safeParse(stored.data['row'])
+    if (!parsed.success) return { state: 'unreadable', why: 'row-does-not-parse' }
+    if (parsed.data.expiresAt <= this.now()) return { state: 'expired' }
+    if (!parsed.data.ready) return { state: 'unreadable', why: 'not-ready' }
+    return { state: 'ready', row: parsed.data }
+  }
+
   /** The stored answer of a content. */
   readContent(row: ContentSetRow): Promise<Buffer> {
     const blobs = this.contentBlobs
@@ -252,10 +267,12 @@ export class NcReviewSetStore {
     if (ofKind.length <= cap) return
     // A not-ready row is one being written (or a crash's leftover the sweep takes): it counts
     // above but is never the one dropped, whichever kind it is.
+    // A content that asks leaves by age only (the sweep), never by the cap.
     const oldest = ofKind
-      .filter(
-        (r) => r.id !== keepId && ReadyMarkSchema.safeParse(r.data['row']).data?.ready !== false,
-      )
+      .filter((r) => {
+        const mark = ReadyMarkSchema.safeParse(r.data['row']).data
+        return r.id !== keepId && mark?.ready !== false && mark?.asks !== true
+      })
       .slice(0, ofKind.length - cap)
     let dropped = 0
     for (const row of oldest) {

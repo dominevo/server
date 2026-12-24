@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**259 capabilities · 1943 methods.**
+**260 capabilities · 1946 methods.**
 
 ## Method index
 
@@ -875,6 +875,8 @@
 | `mediaLibrary.getItem` | query | protected | media-library |
 | `mediaLibrary.getPlaybackLinks` | query | protected | media-library |
 | `mediaLibrary.search` | query | protected | media-library |
+| `mediaLibrary.browse` | query | protected | media-library |
+| `mediaLibrary.searchLibrary` | query | protected | media-library |
 | `mediaLibrary.searchElsewhere` | query | protected | media-library |
 | `mediaLibrary.listRecentlyAdded` | query | protected | media-library |
 | `mediaLibrary.listWatchlist` | query | protected | media-library |
@@ -1087,6 +1089,7 @@
 | `nodes.listAddonEventKinds` | query | protected | nodes |
 | `nodes.setProcessLogLevel` | mutation | admin | nodes |
 | `nodes.executeQuery` | mutation | admin | nodes |
+| `notificationAnswers.deliver` | mutation | admin | notification-answers |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
 | `notificationGroups.revealMagicCode` | query | protected | notification-groups |
@@ -4245,7 +4248,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:627`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:737`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4261,6 +4264,8 @@
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
 | search | `mediaLibrary.search` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaItemSummarySchema[]` |
+| browse | `mediaLibrary.browse` | query | protected | `{ section: MediaBrowseSectionSchema; language?: string; limit?: number; cursor?: string; sort?: MediaBrowseSortSchema; filters?: MediaBrowseFiltersSchema }` | `MediaBrowsePageSchema` |
+| searchLibrary | `mediaLibrary.searchLibrary` | query | protected | `{ query: string; limit?: number; language?: string }` | `MediaSearchResultsSchema` |
 | searchElsewhere | `mediaLibrary.searchElsewhere` | query | protected | `{ query: string; limit?: number; language?: string }` | `StreamingTitleSchema[]` |
 | listRecentlyAdded | `mediaLibrary.listRecentlyAdded` | query | protected | `{ limit?: number; language?: string }` | `MediaRecentEntrySchema[]` |
 | listWatchlist | `mediaLibrary.listWatchlist` | query | protected | `{ language?: string; limit?: number; offset?: number }` | `MediaItemPageSchema` |
@@ -4738,6 +4743,17 @@
 | setProcessLogLevel | `nodes.setProcessLogLevel` | mutation | admin | `{ nodeId: string; level: string }` | `{ success: boolean }` |
 | executeQuery | `nodes.executeQuery` | mutation | admin | `{ nodeId: string; addonId: string; queryName: string; params?: Record<string, unknown> }` | `unknown` |
 
+### `notification-answers` → `notificationAnswers.*`
+
+- **Source:** `packages/types/src/capabilities/notification-answers.cap.ts:94`
+- **Meta:** scope: `system` · mode: `collection` · mount: `collection`
+- **Archetypes:** —
+- **Provider interface:** `INotificationAnswersProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| deliver | `notificationAnswers.deliver` | mutation | admin | `NotificationAnswerDeliverInputSchema` | `NotificationAnswerDeliverOutputSchema` |
+
 ### `notification-groups` → `notificationGroups.*`
 
 - **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
@@ -4761,7 +4777,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:651`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:657`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4834,7 +4850,7 @@
 
 ### `notification-send` → `notificationSend.*`
 
-- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:154`
+- **Source:** `packages/types/src/capabilities/notification-send.cap.ts:225`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationSendProvider`

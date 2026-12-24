@@ -235,6 +235,55 @@ export function settleDeviceFeatures(
   return ALL_FEATURES.filter((feature) => settled.has(feature))
 }
 
+/** A stored feature kept although its cap is not bound: nothing retracted the cap. */
+export interface KeptFeature {
+  readonly feature: DeviceFeature
+  readonly cap: string
+}
+
+/** What {@link settleStoredFeatures} decided. */
+export interface FeatureSettlement {
+  readonly features: DeviceFeature[]
+  readonly kept: readonly KeptFeature[]
+}
+
+/**
+ * The feature set to persist over the one already STORED (planning#1510).
+ *
+ * A feature the bindings imply is always added. A stored `derived` feature the
+ * bindings no longer imply is removed only on evidence, never on absence: a cap
+ * that is not bound may only not be bound YET (hub boot, a provider restoring
+ * one cap before the next, a cap its driver registers after it reached the
+ * device). The evidence is a retraction of that cap (`retractedCaps`), or the
+ * cap being bound by a provider that lacks the feature's methods, which is the
+ * provider's own statement. Everything else is kept and named in `kept`.
+ */
+export function settleStoredFeatures(
+  entries: readonly DeviceBindingEntry[],
+  stored: readonly string[],
+  retractedCaps: ReadonlySet<string>,
+): FeatureSettlement {
+  const settled = new Set<DeviceFeature>()
+  const kept: KeptFeature[] = []
+  for (const item of deriveFeatureProvenance(entries)) {
+    if (item.authority !== 'derived') continue
+    if (item.present) {
+      settled.add(item.feature)
+      continue
+    }
+    if (!stored.includes(item.feature)) continue
+    const missing = item.missing
+    if (missing === undefined || missing.reason !== 'cap-not-bound') continue
+    if (retractedCaps.has(missing.cap)) continue
+    settled.add(item.feature)
+    kept.push({ feature: item.feature, cap: missing.cap })
+  }
+  for (const value of stored) {
+    if (knownFeature(value) && !isDerivedAuthority(value)) settled.add(value)
+  }
+  return { features: ALL_FEATURES.filter((feature) => settled.has(feature)), kept }
+}
+
 /**
  * What `registerDevice` stores. A driver re-registers after every probe with
  * its own idea of the features; the `derived` ones are the kernel's, so a

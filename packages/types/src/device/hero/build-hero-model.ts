@@ -41,7 +41,7 @@ import {
 } from './hero-measurement.js'
 import { resolveOwnPower } from './own-power.js'
 import { tileIdentityOf, tileStateOf } from '../tile/tile-identity.js'
-import { tileLookOf } from '../tile/tile-look.js'
+import { tileLookOf, tileToneOf } from '../tile/tile-look.js'
 import { heroThermalOfDevice } from '../tile/device-thermal.js'
 import {
   heroEnglish,
@@ -293,13 +293,17 @@ function adoptTileLook(
   role: string | null,
   heroState: HeroState,
   reading: TileStateReading | undefined,
+  mode: HeroScene['mode'],
 ): StateLook {
   if (reading === undefined) return look
   const identity = tileIdentityOf(type, role)
   // A reading about another kind (an air-quality cap on a heat pump) is not this device's tile state.
   if (reading.kind !== identity.kind) return look
-  const tile = tileLookOf(identity.kind, identity.role, tileStateOf(identity, heroState, reading))
-  return tile === null ? look : { ...look, tone: tile.tone, animation: tile.animation }
+  const tileState = tileStateOf(identity, heroState, reading)
+  const tile = tileLookOf(identity.kind, identity.role, tileState)
+  if (tile === null) return look
+  const tone = tileToneOf(identity.kind, tileState, tile.tone, mode)
+  return { ...look, tone, animation: tile.animation }
 }
 
 /** Levels that mean nothing while their light is off: a light's brightness. */
@@ -372,6 +376,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     device.role,
     state,
     tileState,
+    scene.mode,
   )
 
   const artworkUrl = fragments.find((f) => f.artworkUrl !== undefined)?.artworkUrl

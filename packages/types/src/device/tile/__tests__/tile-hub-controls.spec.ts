@@ -295,6 +295,66 @@ describe('the row actions (planning#1422, D)', () => {
   })
 })
 
+describe('a jammed lock offers both directions in its row (planning#1540)', () => {
+  const lockTile = (state: string) => tileOf(DeviceType.Lock, ['lock-control'], lock(state))
+  const partsOf = (t: DeviceTileDraft) =>
+    (t.rowActions ?? []).map((u) =>
+      u.parts.map((p) =>
+        p.type === 'action' && p.command.via === 'run' ? [p.command.action, p.confirm] : [p.type],
+      ),
+    )
+
+  it('lock and unlock side by side in one unit, unlock asks first', () => {
+    expect(partsOf(lockTile('jammed'))).toEqual([
+      [
+        ['lock', null],
+        ['unlock', 'unlock'],
+      ],
+    ])
+    expect(unitIds(lockTile('jammed'))).toEqual(['lock'])
+  })
+
+  it('the compact tile stays as it was: retry is its primary and it carries no pair', () => {
+    const t = lockTile('jammed')
+    expect(t.primary).toMatchObject({ id: 'retry', confirm: null })
+    expect(t).not.toHaveProperty('pair')
+    expect(resolveDeviceTile(t, frameworkCatalogLookup('en'))).not.toHaveProperty('pair')
+  })
+
+  it('locked, unlocked, moving and unknown are unchanged', () => {
+    expect(partsOf(lockTile('locked'))).toEqual([[['unlock', 'unlock']]])
+    expect(partsOf(lockTile('unlocked'))).toEqual([[['lock', null]]])
+    expect(partsOf(lockTile('locking'))).toEqual([])
+    const unknown = lockTile('unknown')
+    expect(partsOf(unknown)).toEqual([
+      [
+        ['lock', null],
+        ['unlock', 'unlock'],
+      ],
+    ])
+    expect(unknown.pair?.map((a) => a.id)).toEqual(['lock', 'unlock'])
+  })
+
+  it('a lock that takes one direction only gives that one', () => {
+    const f = TILE_FIXTURES.find((x) => x.label === 'lock jammed')
+    if (f === undefined) throw new Error('fixture')
+    const model = buildFixture(f)
+    const without = (id: string) =>
+      projectDeviceTile(
+        {
+          ...model,
+          rows: model.rows.map((r) => ({
+            ...r,
+            controls: r.controls.filter((c) => c.kind !== 'action' || c.action.id !== id),
+          })),
+        },
+        ctx,
+      )
+    expect(partsOf(without('lock.lock'))).toEqual([[['unlock', 'unlock']]])
+    expect(partsOf(without('lock.unlock'))).toEqual([[['lock', null]]])
+  })
+})
+
 describe('the open-latch row action (planning#1422)', () => {
   it('asks for the same confirmation as unlock, in the row of a locked and an unlocked lock', () => {
     for (const state of ['locked', 'unlocked']) {
@@ -426,8 +486,12 @@ describe('the tone of a camera control (planning#1414)', () => {
     expect(tone('climate', 'off')).toBe('muted')
     expect(tone('climate', 'heat')).toBe('primary')
     expect(tone('climate', 'cool')).toBe('info')
+    // Auto and heat/cool are amber whatever the device is doing, like its tile (planning#1422).
+    expect(tone('climate', 'auto')).toBe('primary')
+    expect(tone('climate', 'heat_cool')).toBe('primary')
     // A mode the table has no colour of its own for is running, not off: the tile's idle row.
-    expect(tone('climate', 'heat_cool')).toBe('muted')
+    expect(tone('climate', 'dry')).toBe('muted')
+    expect(tone('climate', 'fan_only')).toBe('muted')
     expect(tone('climate', null)).toBe('muted')
     expect(tone('water-heater', 'off')).toBe('muted')
     expect(tone('water-heater', 'eco')).toBe('primary')

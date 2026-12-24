@@ -18,6 +18,12 @@ vi.mock('@dominevo/viewer-kit', () => ({
   useKitLanguage: () => ({ preference: h.language, resolved: h.language }),
   useKitMediaOrigin: () => ({ origin: null, ready: true }),
   useAuthHeaders: () => () => undefined,
+  useKitStorage: () => ({
+    ready: true,
+    getItem: async () => null,
+    setItem: async () => undefined,
+    removeItem: async () => undefined,
+  }),
   useCapClient: () => ({
     query: async (_cap: string, method: string, input: Record<string, unknown>) => {
       h.calls.push({ method, input })
@@ -27,7 +33,9 @@ vi.mock('@dominevo/viewer-kit', () => ({
   }),
 }))
 
-import { useBrowse, useItem } from '../use-media.js'
+import { DEFAULT_CHOICE } from '../media-browse.js'
+import { useItem } from '../use-media.js'
+import { useBrowsePages } from '../use-media-browse.js'
 
 function wrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -47,15 +55,28 @@ describe('media reads carry the language', () => {
     h.language = 'it'
   })
 
-  it('sends it on getItem and listSeries', async () => {
+  it('sends it on getItem and browse', async () => {
     const item = renderHook(() => useItem('x'), { wrapper: wrapper() })
-    const browse = renderHook(() => useBrowse('series'), { wrapper: wrapper() })
+    const browse = renderHook(
+      () =>
+        useBrowsePages({
+          section: 'series',
+          choice: DEFAULT_CHOICE,
+          personId: null,
+          from: null,
+          enabled: true,
+        }),
+      { wrapper: wrapper() },
+    )
     await waitFor(() => expect(h.calls.length).toBeGreaterThanOrEqual(2))
     expect(h.calls.find((c) => c.method === 'getItem')?.input).toMatchObject({
       itemId: 'x',
       language: 'it',
     })
-    expect(h.calls.find((c) => c.method === 'listSeries')?.input).toMatchObject({ language: 'it' })
+    expect(h.calls.find((c) => c.method === 'browse')?.input).toMatchObject({
+      section: 'series',
+      language: 'it',
+    })
     item.unmount()
     browse.unmount()
   })

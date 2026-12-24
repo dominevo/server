@@ -4,9 +4,13 @@
  * A capability scope `{type:'capability', target, access}` reaches every
  * `METHOD_ACCESS_MAP` entry of that cap whose access is listed. A person may
  * hand that reach to a token only when EVERY such method is one the person
- * already reaches — role baseline, or a feature they hold — and none is
- * `admin`. It is all or nothing: a token is never trimmed to the methods the
- * person happens to reach.
+ * already reaches (role baseline, or a feature they hold) or one the token
+ * cannot call at all: an admin method MOUNTED behind the admin gate
+ * (`adminGate`, D1240), which refuses every narrowed token, an
+ * administrator's included. An admin method mounted `protected` has no such
+ * gate and refuses the whole scope, and so does a map row that does not say.
+ * At least one method must be left to carry. The row itself is all or
+ * nothing: a token is never trimmed to the methods the person reaches.
  *
  * Methods of a DEVICE-scope cap (and role `device`) are refused outright: a
  * capability row is cross-device on a device-scope cap, so such a token would
@@ -16,7 +20,7 @@
  * `scopesWithin` asks it at mint time, `intersectScopes` on every verify, so
  * revoking a feature from the person empties the token.
  */
-import type { GrantItem, UserScope } from '@dominevo/types'
+import type { GrantItem, MethodAccessRecord, UserScope } from '@dominevo/types'
 import { grantsHoldRole, METHOD_ACCESS_MAP } from '@dominevo/types'
 import { effectiveFeaturesOfItems } from '@dominevo/server/system'
 
@@ -54,10 +58,18 @@ export type CapabilityReachVerdict =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: string }
 
+/** The facts of one method the verdict reads. An absent `adminGate` is read as "no gate". */
+export type MethodReachFacts = Pick<
+  MethodAccessRecord,
+  'capName' | 'capScope' | 'access' | 'role' | 'featureId'
+> &
+  Partial<Pick<MethodAccessRecord, 'adminGate'>>
+
 export function capabilityScopeReachableUnderGrants(
   scope: CapabilityScopeRow,
   items: readonly GrantItem[],
   mintable: ReadonlySet<string> = PERSON_MINTABLE_CAPABILITIES,
+  methods: Readonly<Record<string, MethodReachFacts>> = METHOD_ACCESS_MAP,
 ): CapabilityReachVerdict {
   if (!mintable.has(scope.target)) {
     return {
@@ -65,7 +77,7 @@ export function capabilityScopeReachableUnderGrants(
       reason: `capability '${scope.target}' is not one a person may narrow a token to`,
     }
   }
-  const reached = Object.entries(METHOD_ACCESS_MAP).filter(
+  const reached = Object.entries(methods).filter(
     ([, meta]) => meta.capName === scope.target && scope.access.includes(meta.access),
   )
   if (reached.length === 0) {
@@ -75,6 +87,7 @@ export function capabilityScopeReachableUnderGrants(
     }
   }
   const effective = effectiveFeaturesOfItems(items)
+  let carried = 0
   for (const [path, meta] of reached) {
     if (meta.capScope === 'device' || meta.role === 'device') {
       return {
@@ -82,6 +95,8 @@ export function capabilityScopeReachableUnderGrants(
         reason: `capability '${scope.target}' reaches device methods ('${path}'), which a token cannot limit to your devices — mint a share-view or device scope instead`,
       }
     }
+    // The gate on the route refuses the token by itself, so the scope hands nothing over here.
+    if (meta.role === 'admin' && meta.adminGate === true) continue
     if (!grantsHoldRole(meta.role, meta.featureId, effective)) {
       return {
         ok: false,
@@ -90,6 +105,13 @@ export function capabilityScopeReachableUnderGrants(
             ? `capability '${scope.target}' reaches '${path}', which needs the '${meta.featureId}' feature you do not have`
             : `capability '${scope.target}' reaches '${path}', which is for administrators`,
       }
+    }
+    carried += 1
+  }
+  if (carried === 0) {
+    return {
+      ok: false,
+      reason: `capability '${scope.target}' reaches only methods for administrators`,
     }
   }
   return { ok: true }

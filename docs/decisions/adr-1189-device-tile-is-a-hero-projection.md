@@ -27,6 +27,9 @@ decided by one table (`TILE_LOOK`: tone, animation, primary action and confirmat
 kind, role and state). Where the hero's eight states cannot say a fact (a jammed lock, a
 cover half open) the model carries `tileState`; the projection never guesses it. The admin
 hero takes its tone and animation from the same table whenever `tileState` is present.
+One tone is not in the table (planning#1422): a climate device in an automatic mode (auto,
+heat/cool) is amber (`primary`) and lit whether it heats, cools or rests. `tileToneOf` applies it
+to the tile, the hero and the row; only the tone changes, never the `state` word on the wire.
 
 `run` takes a tile reference and an action id, never a cap, a method or arguments. The hub
 rebuilds the model now, refuses an action the tile does not offer (`stale`), resolves the

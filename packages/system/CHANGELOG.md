@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
+- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
+- The app push carries a button that has a code and no link (a choice of a raised notification) as that code
 - An empty data directory variable no longer puts the node's npm cache in the working directory, and an npm command that cannot be marked as running is logged as a warning
 - The available memory the model picker budgets from is capped at the container memory limit when one is set.
 - Each node now keeps its npm download cache in its own data directory and empties it after an install when it is over 1 GB; the first install after this update downloads everything once

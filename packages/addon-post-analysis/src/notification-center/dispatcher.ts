@@ -139,6 +139,7 @@ import {
   type NcRaiseSuppressed,
   type NcRaiseSuppressedMark,
 } from './raise/raise-row.js'
+import { raisedChoiceActions } from './raise/raise-choices.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -877,6 +878,8 @@ export interface NcDispatcherDeps {
    * sleeps.
    */
   readonly sleep?: (ms: number) => Promise<void>
+  /** Default {@link ASK_INDEX_WRITE_WAIT_MS}. */
+  readonly askIndexWriteWaitMs?: number
   /**
    * A frame of a camera at a PAST instant, cut from its clip ring (D691): the
    * picture of a parcel delivery when no stored frame lies near the delivery.
@@ -1291,6 +1294,9 @@ export class NcDispatcher {
   private targetCacheGeneration = 0
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
+  private get askIndexWriteWaitMs(): number {
+    return this.deps.askIndexWriteWaitMs ?? ASK_INDEX_WRITE_WAIT_MS
+  }
   private readonly targetCacheTtlMs: number
   /** The ONE render stage of every notification picture (D897). */
   private readonly imageStage: NcNotificationImageStage
@@ -2792,7 +2798,7 @@ export class NcDispatcher {
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
-          ...contentField(await contentOf()),
+          ...askingContentField(entry, await contentOf()),
           notification:
             memberMedia === undefined
               ? groupNotification
@@ -2808,19 +2814,29 @@ export class NcDispatcher {
         })
         memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
       }
+      // A group is sent no choice button, so only a question makes its push wait.
+      if (asks(entry)) {
+        await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+      }
       return { ...notification, memberAttachments }
     }
     if (target.liveGrant !== true || target.ownerUserId === undefined) return notification
-    return nameMediaByDelivery({
+    const named = nameMediaByDelivery({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
       ...reviewField(await reviewSetOf()),
-      ...contentField(await contentOf()),
+      ...askingContentField(entry, await contentOf()),
+      // A person's own delivery of a row that offers choices: the tap is answered on it.
+      ...(offersChoices(entry) ? { asks: true } : {}),
       notification,
       index,
       onLeftOut: leftOut(target.id),
     })
+    if (asks(entry) || offersChoices(entry)) {
+      await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+    }
+    return named
   }
 
   private async mintActions(
@@ -3139,7 +3155,7 @@ export class NcDispatcher {
   ): Promise<NcBuiltNotification> {
     // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
     const raise = raiseOf(authored)
-    if (raise !== undefined) return this.buildRaised(authored, raise)
+    if (raise !== undefined) return this.buildRaised(authored, raise, target)
     const texts = await this.rowTexts(authored, cycleFacts)
     const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
     this.warnDeprecatedVars(entry)
@@ -3312,12 +3328,15 @@ export class NcDispatcher {
   /**
    * The notification of a row an addon raised (planning#1504): its frozen words, its own
    * destination and the media it named. Nothing is looked up about a device or a rule, no button
-   * is minted, and a media file that is gone by now is left out and logged.
+   * is minted, and a media file that is gone by now is left out and logged. Its choices become
+   * buttons for a person's own app alone.
    */
   private async buildRaised(
     entry: NcOutboxEntry,
     raise: NcOutboxRaise,
+    target: NcTargetRef,
   ): Promise<NcBuiltNotification> {
+    const actions = this.raisedChoiceButtons(entry, raise, target)
     const attachments: NcNotificationAttachment[] = []
     for (const attachment of this.frozenArtifactAttachments(entry)) {
       const id = attachment.artifactId
@@ -3346,6 +3365,7 @@ export class NcDispatcher {
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       metadata: contentMetadataOf(entry),
       ...(attachments.length > 0 ? { attachments } : {}),
+      ...(actions.length > 0 ? { actions } : {}),
     }
     return {
       notification,
@@ -3355,6 +3375,44 @@ export class NcDispatcher {
       grouped: null,
       withAiText: () => notification,
     }
+  }
+
+  /**
+   * The buttons of a raised row's choices, for the one kind of delivery that can answer them: a
+   * tap is the answer of the person the delivery is registered for, so only a delivery
+   * registered for one owner carries them (the condition of {@link byDeliveryId}). Every other
+   * target, and every group, gets the words alone, and a line says so.
+   */
+  private raisedChoiceButtons(
+    entry: NcOutboxEntry,
+    raise: NcOutboxRaise,
+    target: NcTargetRef,
+  ): readonly NotificationAction[] {
+    const choices = raise.choices ?? []
+    if (choices.length === 0) return []
+    const ownApp =
+      target.liveGrant === true &&
+      target.ownerUserId !== undefined &&
+      target.memberIds === undefined &&
+      this.deps.deliveryIndex !== undefined
+    if (ownApp) return raisedChoiceActions(choices)
+    this.deps.logger.info('raised choices left out', {
+      tags: { deviceId: entry.deviceId },
+      meta: {
+        id: entry.id,
+        ruleId: entry.ruleId,
+        targetId: target.id,
+        kind: target.kind,
+        choices: choices.length,
+        reason:
+          target.memberIds !== undefined
+            ? 'group'
+            : this.deps.deliveryIndex === undefined
+              ? 'no-delivery-index'
+              : 'not-a-personal-app',
+      },
+    })
+    return []
   }
 
   /**
@@ -4988,9 +5046,51 @@ function reviewField(id: string | undefined): { readonly reviewSetId?: string } 
   return id === undefined ? {} : { reviewSetId: id }
 }
 
-function contentField(id: string | undefined): { readonly contentId?: string } {
-  return id === undefined ? {} : { contentId: id }
+/** The frozen content of a delivery, and whether it asks (a content that was not kept asks nothing). */
+function askingContentField(
+  entry: NcOutboxEntry,
+  id: string | undefined,
+): { readonly contentId?: string; readonly asks?: boolean } {
+  if (id === undefined) return {}
+  return { contentId: id, ...(asks(entry) ? { asks: true } : {}) }
 }
+
+/**
+ * A push that asks, or carries choice buttons, does not leave before its delivery was handed to
+ * the store (planning#1504): a hub that restarts right after the send must still know the
+ * reference the phone answers on. The caller waits for such a push only; every other delivery is
+ * written behind the send as before. The wait is bounded: a write that does not end in `waitMs`
+ * is said once per delivery and the push leaves.
+ */
+async function storedBeforeSend(
+  entry: NcOutboxEntry,
+  index: NcDeliveryIndex,
+  logger: IScopedLogger,
+  waitMs: number,
+): Promise<void> {
+  if (await index.settledWithin(waitMs)) return
+  logger.warn('a notification that asks or offers choices is sent before its delivery was stored', {
+    tags: { deviceId: entry.deviceId },
+    meta: { cause: 'index-write-not-ended', deliveryId: entry.id, waitMs },
+  })
+}
+
+/** Whether the row's content carries a question. */
+function asks(entry: NcOutboxEntry): boolean {
+  return entry.payload.content?.ask !== undefined
+}
+
+/**
+ * Whether the row offers choice buttons. Their tap is answered on the delivery like an answer,
+ * so such a delivery is kept for its whole day and stored before the push leaves, as one that
+ * asks. Read from the row, which is what a tap is judged against.
+ */
+function offersChoices(entry: NcOutboxEntry): boolean {
+  return (raiseOf(entry)?.choices ?? []).length > 0
+}
+
+/** How long the push of a notification that asks waits for the delivery index write. */
+export const ASK_INDEX_WRITE_WAIT_MS = 5_000
 
 /** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */
 interface ParcelRingState {

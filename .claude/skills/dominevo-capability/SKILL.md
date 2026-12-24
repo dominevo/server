@@ -9,6 +9,8 @@ The canonical PUBLIC text of this skill is `packages/develop/skills/dominevo-cap
 
 ## Repo notes
 
+- **A `notification-answers` provider** (an addon that raises a notification with an `ask`) starts `deliver` with `if (!isNotificationAnswersCaller(input)) throw …` (`@dominevo/types`): the routing path does not check who calls. It deduplicates on `answerId`: the same answer can arrive twice, at once, and answers in any order (D1237).
+
 - The shipping chain after a cap change (publish `@dominevo/server/system` + `@dominevo/server`, `applyServerUpdate`, restarts) is `dominevo-server-change`; CI mechanics are `dominevo-publish-ci`.
 - The pre-commit hook runs `check-method-tiers` and `check-export-coverage` when a `*.cap.ts` is staged.
 - Router specs live in `server/backend/src/__tests__/cap-routers/`; the inventory regenerates into `docs/reference/capabilities.md` and `docs/reference/api.md`.

@@ -2342,6 +2342,12 @@ export const useMediaLibraryGetPlaybackLinks: typeof trpc.mediaLibrary.getPlayba
 /** Generated alias around `trpc.mediaLibrary.search.useQuery`. */
 export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.search.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.browse.useQuery`. */
+export const useMediaLibraryBrowse: typeof trpc.mediaLibrary.browse.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.browse.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.searchLibrary.useQuery`. */
+export const useMediaLibrarySearchLibrary: typeof trpc.mediaLibrary.searchLibrary.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchLibrary.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.searchElsewhere.useQuery`. */
 export const useMediaLibrarySearchElsewhere: typeof trpc.mediaLibrary.searchElsewhere.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchElsewhere.useQuery)
 
@@ -2836,6 +2842,9 @@ export const useNodesSetProcessLogLevel: typeof trpc.nodes.setProcessLogLevel.us
 
 /** Generated alias around `trpc.nodes.executeQuery.useMutation`. */
 export const useNodesExecuteQuery: typeof trpc.nodes.executeQuery.useMutation = /*#__PURE__*/ alias(() => trpc.nodes.executeQuery.useMutation)
+
+/** Generated alias around `trpc.notificationAnswers.deliver.useMutation`. */
+export const useNotificationAnswersDeliver: typeof trpc.notificationAnswers.deliver.useMutation = /*#__PURE__*/ alias(() => trpc.notificationAnswers.deliver.useMutation)
 
 /** Generated alias around `trpc.notificationGroups.post.useMutation`. */
 export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)

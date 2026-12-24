@@ -12,7 +12,7 @@
 import { DEVICE_EXTENSION_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
 import { authorize, type DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
-import { DEVICE_EXTENSION_GRANTS, WATCH_EXTENSION_GRANTS } from '../../../auth/device-credential.js'
+import { deviceCredentialScopes } from '../../../auth/device-credential.js'
 import { authorizeProcedureFor } from '../device-access.js'
 import type { AuthenticatedAgent } from '../trpc.context.js'
 
@@ -25,7 +25,8 @@ const lookup: DeviceScopeLookup = {
 }
 
 const ALL_DEVICES: readonly UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
-const WATCH_SCOPES: readonly CredentialScope[] = [DEVICE_EXTENSION_SCOPE, ...WATCH_EXTENSION_GRANTS]
+type Owner = NonNullable<AuthenticatedAgent['liveViewOwner']>
+const ADMIN_OWNER: Owner = { isAdmin: true, scopes: [] }
 
 function watch(owner: AuthenticatedAgent['liveViewOwner']): AuthenticatedAgent {
   return {
@@ -34,7 +35,8 @@ function watch(owner: AuthenticatedAgent['liveViewOwner']): AuthenticatedAgent {
     isAdmin: false,
     permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
     isApiKey: true,
-    scopes: WATCH_SCOPES,
+    // What the mint writes for this owner, never a hand-built list (planning#1544).
+    scopes: deviceCredentialScopes(owner ?? ADMIN_OWNER, 'watch'),
     interactive: false,
     userDelegated: false,
     deviceBinding: 6610,
@@ -71,7 +73,7 @@ describe('a watch token reaches its owner devices', () => {
   })
 
   it('the watch reads its owner own notification history, and no notification-rules read or write (planning#1344)', () => {
-    const user = watch({ isAdmin: false, scopes: [] })
+    const user = watch({ isAdmin: false, scopes: ALL_DEVICES })
     const own = authorizeProcedureFor(
       user,
       'notificationOwnHistory.getOwnHistory',
@@ -82,7 +84,7 @@ describe('a watch token reaches its owner devices', () => {
     // The admin tier is asked AFTER the procedure target: the all-users history read stays refused.
     const principal = {
       subjectId: 'alice',
-      scopes: WATCH_SCOPES,
+      scopes: user.scopes ?? [],
       isAdmin: false,
       interactive: false,
     }
@@ -132,7 +134,7 @@ describe('the owner reach is the device credential only (planning#1334 follow-up
       ...watch({ isAdmin: true, scopes: [] }),
       username: 'token:push device 6608',
       deviceBinding: 6608,
-      scopes: [DEVICE_EXTENSION_SCOPE, ...DEVICE_EXTENSION_GRANTS],
+      scopes: deviceCredentialScopes(ADMIN_OWNER, 'phone'),
     }
     expect(authorizeProcedureFor(phone, 'deviceTiles.getTiles', tiles([5, 7, 9]), lookup).ok).toBe(
       true,
@@ -143,7 +145,7 @@ describe('the owner reach is the device credential only (planning#1334 follow-up
     const phone: AuthenticatedAgent = {
       ...watch({ isAdmin: false, scopes: ALL_DEVICES }),
       deviceBinding: 6608,
-      scopes: [DEVICE_EXTENSION_SCOPE, ...DEVICE_EXTENSION_GRANTS],
+      scopes: deviceCredentialScopes({ isAdmin: false, scopes: ALL_DEVICES }, 'phone'),
     }
     const refused = authorizeProcedureFor(phone, 'deviceTiles.getTiles', tiles([5]), lookup)
     expect(refused.ok).toBe(false)

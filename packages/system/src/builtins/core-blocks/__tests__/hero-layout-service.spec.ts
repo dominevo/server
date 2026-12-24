@@ -458,14 +458,21 @@ describe('hero-layout tiles (planning#1282)', () => {
     ).toEqual({ status: 'refused', reason: 'stale' })
   })
 
-  it('an action the model carries but the tile does not offer is stale (a jammed lock says retry, not unlock)', async () => {
+  it('a jammed lock offers retry and both directions of its pair, the unlock still confirmed (planning#1540)', async () => {
     const svc = service({
       ...lockReader,
       slice: async () => ({ state: 'jammed', lastChangedAt: 1 }),
     })
-    expect(await svc.resolveTileCall({ deviceId: 7, action: 'unlock', locale: 'en' })).toEqual({
-      status: 'refused',
-      reason: 'stale',
+    expect(
+      await svc.resolveTileCall({ deviceId: 7, action: 'unlock', locale: 'en' }),
+    ).toMatchObject({
+      status: 'ok',
+      call: { cap: 'lock-control', method: 'unlock' },
+      confirm: 'unlock',
+    })
+    expect(await svc.resolveTileCall({ deviceId: 7, action: 'lock', locale: 'en' })).toMatchObject({
+      status: 'ok',
+      call: { cap: 'lock-control', method: 'lock' },
     })
     expect(await svc.resolveTileCall({ deviceId: 7, action: 'retry', locale: 'en' })).toMatchObject(
       {
