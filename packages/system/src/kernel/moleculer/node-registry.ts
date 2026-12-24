@@ -104,6 +104,37 @@ interface NodeNativeCapEntry {
   readonly deviceId: number
 }
 
+/** One (device, native cap) pair a manifest lists, with the addon that registered it. */
+interface NativeCapRef {
+  readonly deviceId: number
+  readonly capName: string
+  readonly addonId: string
+}
+
+/**
+ * What one `registerNode` changed in the node's device-scoped native caps,
+ * against the manifest it replaced. Both lists are empty for a re-register
+ * that carries the same native caps.
+ */
+interface NodeNativeCapsDelta {
+  readonly added: readonly NativeCapRef[]
+  readonly removed: readonly NativeCapRef[]
+}
+
+function nativeCapRefsOf(caps: readonly RegisteredNativeCap[]): Map<string, NativeCapRef> {
+  const refs = new Map<string, NativeCapRef>()
+  for (const cap of caps) {
+    for (const deviceId of cap.deviceIds) {
+      refs.set(`${deviceId}|${cap.capName}|${cap.addonId}`, {
+        deviceId,
+        capName: cap.capName,
+        addonId: cap.addonId,
+      })
+    }
+  }
+  return refs
+}
+
 class HubNodeRegistry {
   /**
    * @param onEventKindsRefused called once per addon whose handshake carried
@@ -161,8 +192,13 @@ class HubNodeRegistry {
    * caps. Idempotent: a reconnect, hot-update, or post-device-restore
    * re-handshake simply overwrites. Partial state is impossible because
    * the node sends its complete picture every time.
+   *
+   * Returns what the manifest changed in the node's native caps, so the one
+   * place that applies a manifest can tell whoever keeps per-device state
+   * (planning#1510) without a second read of the registry.
    */
-  registerNode(params: RegisterNodeParams): void {
+  registerNode(params: RegisterNodeParams): NodeNativeCapsDelta {
+    const before = nativeCapRefsOf(this.nativeCaps.get(params.nodeId) ?? [])
     // Drop this node's previous device-index rows BEFORE overwriting its
     // nativeCaps, so a re-handshake replaces (never duplicates) its entries.
     this.dropNodeFromDeviceIndex(params.nodeId)
@@ -201,6 +237,12 @@ class HubNodeRegistry {
         if (arr) arr.push(entry)
         else this.nativeCapsByDevice.set(deviceId, [entry])
       }
+    }
+
+    const after = nativeCapRefsOf(caps)
+    return {
+      added: [...after].filter(([key]) => !before.has(key)).map(([, ref]) => ref),
+      removed: [...before].filter(([key]) => !after.has(key)).map(([, ref]) => ref),
     }
   }
 
@@ -311,4 +353,5 @@ export type {
   RegisterNodeResult,
   NodeCapEntry,
   NodeNativeCapEntry,
+  NodeNativeCapsDelta,
 }

@@ -235,6 +235,31 @@ export interface AddonInitResult<TCatalog extends CustomActionsSpec = CustomActi
 }
 
 // ── Kernel services ─────────────────────────────────────────────────────
+
+/** One device-scoped native cap as a node's manifest lists it. */
+export interface ClusterNativeCapRef {
+  readonly deviceId: number
+  readonly capName: string
+  readonly addonId: string
+}
+
+/** What one applied node manifest changed in the cluster's native caps. */
+export interface ClusterNativeCapsChange {
+  /** The node whose manifest was applied (a runner's composite id, `hub/<runner>`). */
+  readonly nodeId: string
+  readonly added: readonly ClusterNativeCapRef[]
+  readonly removed: readonly ClusterNativeCapRef[]
+  /**
+   * True only when `removed` was retracted by the SAME live process that had
+   * registered it (one incarnation, two manifests). False when the previous
+   * manifest belonged to another incarnation, or the node carries no
+   * incarnation at all: a restart is not proof that a device lost a cap (D49).
+   */
+  readonly removalConfirmed: boolean
+}
+
+export type ClusterNativeCapsListener = (change: ClusterNativeCapsChange) => void
+
 /**
  * Infrastructure services injected by the kernel at boot time.
  * Grouped under `ctx.kernel` to separate kernel plumbing from
@@ -413,6 +438,15 @@ export interface IKernelServices {
     readonly capName: string
     readonly deviceId: number
   }>
+  /**
+   * Told every time an APPLIED node manifest changed the device-scoped native
+   * caps the cluster registry holds for a node (hub only; a direct call, not a
+   * bus event, so it cannot be dropped). The registry already holds the new
+   * manifest when the listener runs. A node going away is NOT announced here:
+   * a process that left has not said its devices lost anything. Returns the
+   * unsubscribe. Absent on forked workers and remote agents.
+   */
+  readonly onClusterNativeCapsChanged?: (listener: ClusterNativeCapsListener) => () => void
   /**
    * Is `nodeId` online in the cluster registry (hub only)? The same
    * membership cap dispatch's `nodeOnline` reads: a node is removed on
