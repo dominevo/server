@@ -72,9 +72,9 @@ export function minuteFromPointer(
 
 const MARKER_TONE: Readonly<Record<TimelineTone, string>> = {
   primary: 'border-primary bg-primary text-primary-foreground',
-  success: 'border-success bg-success text-primary-foreground',
-  warning: 'border-warning bg-warning text-primary-foreground',
-  info: 'border-info bg-info text-primary-foreground',
+  success: 'border-success bg-success text-success-on',
+  warning: 'border-warning bg-warning text-warning-on',
+  info: 'border-info bg-info text-info-on',
   neutral: 'border-border bg-surface-hover text-foreground',
 }
 

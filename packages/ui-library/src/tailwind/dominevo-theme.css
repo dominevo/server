@@ -228,7 +228,7 @@ option:checked {
 .light {
   color-scheme: light;
   --color-primary: #e67e22;
-  --color-primary-foreground: #ffffff;
+  --color-primary-foreground: #0c0a09;
   --color-primary-text: #c2410c;
   --color-background: #fafaf9;
   --color-background-elevated: #ffffff;
@@ -267,8 +267,8 @@ option:checked {
   --color-section-cluster: #0f766e;
   --color-section-admin: #475569;
   --color-section-addons: #4d7c0f;
-  --color-primary-fill: #c2410c;
-  --color-primary-on: #ffffff;
+  --color-primary-fill: #e67e22;
+  --color-primary-on: #0c0a09;
   --color-neutral-fill: #57534e;
   --color-neutral-on: #ffffff;
   --color-chart-series-a: #2a78d6;
@@ -294,7 +294,7 @@ option:checked {
   :root:not(.dark) {
     color-scheme: light;
     --color-primary: #e67e22;
-    --color-primary-foreground: #ffffff;
+    --color-primary-foreground: #0c0a09;
   --color-primary-text: #c2410c;
     --color-background: #fafaf9;
     --color-background-elevated: #ffffff;
@@ -333,8 +333,8 @@ option:checked {
     --color-section-cluster: #0f766e;
     --color-section-admin: #475569;
     --color-section-addons: #4d7c0f;
-    --color-primary-fill: #c2410c;
-    --color-primary-on: #ffffff;
+    --color-primary-fill: #e67e22;
+    --color-primary-on: #0c0a09;
     --color-neutral-fill: #57534e;
     --color-neutral-on: #ffffff;
     --color-chart-series-a: #2a78d6;

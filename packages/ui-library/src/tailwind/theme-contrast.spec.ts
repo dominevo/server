@@ -65,6 +65,16 @@ const THEMES: ReadonlyArray<readonly [string, Tokens]> = [
 const BACKGROUNDS = ['background', 'surface', 'surface-hover'] as const
 const TEXT = ['foreground', 'foreground-muted', 'foreground-subtle'] as const
 
+describe('the light primary (planning#1422)', () => {
+  it('is the lighter orange with a dark ink, on a fill and on a plain surface', () => {
+    const light = block('.light')
+    expect(light['primary-fill']).toBe('#e67e22')
+    expect(light['primary-on']).toBe('#0c0a09')
+    expect(light['primary-foreground']).toBe('#0c0a09')
+    expect(light['primary-text']).toBe('#c2410c')
+  })
+})
+
 describe.each(THEMES)('theme contrast: %s', (_name, t) => {
   const get = (token: string): string => {
     const v = t[token]
@@ -90,6 +100,20 @@ describe.each(THEMES)('theme contrast: %s', (_name, t) => {
   for (const name of ['primary-text', 'success', 'warning', 'danger', 'info', 'heat'] as const) {
     it(`${name} as text on surface is at least 4.5:1`, () => {
       expect(ratio(get(name), get('surface'))).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+
+  // The ink on every solid surface: the fills, and the plain tokens that carry text.
+  for (const [ink, fill] of [
+    ['primary-on', 'primary-fill'],
+    ['primary-foreground', 'primary'],
+    ['danger-on', 'danger'],
+    ['warning-on', 'warning'],
+    ['success-on', 'success'],
+    ['info-on', 'info'],
+  ] as const) {
+    it(`${ink} on ${fill} is at least 4.5:1`, () => {
+      expect(ratio(get(ink), get(fill))).toBeGreaterThanOrEqual(4.5)
     })
   }
 

@@ -411,7 +411,7 @@ export function OptionSelect(props: OptionSelectProps): JSX.Element | null {
                 <span
                   className={[
                     'flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border',
-                    checked ? 'border-primary bg-primary text-white' : 'border-border',
+                    checked ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
                   ].join(' ')}
                 >
                   {checked && <Check className="h-2.5 w-2.5" />}

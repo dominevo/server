@@ -17,7 +17,7 @@
       "name": "primary-foreground",
       "viewerKey": "primaryForeground",
       "dark": "#0c0a09",
-      "light": "#ffffff"
+      "light": "#0c0a09"
     },
     {
       "name": "primary-text",
@@ -239,13 +239,13 @@
       "name": "primary-fill",
       "viewerKey": "primaryFill",
       "dark": "#f59e42",
-      "light": "#c2410c"
+      "light": "#e67e22"
     },
     {
       "name": "primary-on",
       "viewerKey": "primaryOn",
       "dark": "#0c0a09",
-      "light": "#ffffff"
+      "light": "#0c0a09"
     },
     {
       "name": "neutral-fill",

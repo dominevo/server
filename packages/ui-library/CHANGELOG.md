@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The cards of a running humidifier and pet fountain are amber instead of blue.
 - The climate card is amber in auto and heat/cool mode, whatever the device is doing
 - Heating is drawn in its own colour on the device cards: thermostats, heaters, heat pumps and water heaters
+- In the light theme a primary button is a lighter orange with dark text; every solid colour now carries its own readable text colour
 
 ## [0.1.101] - 2026-12-24
 

@@ -99,7 +99,7 @@ export function CameraMultiSelect({ cameras, selected, onChange }: CameraMultiSe
               >
                 <span
                   className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border ${
-                    isSel ? 'border-primary bg-primary text-white' : 'border-border'
+                    isSel ? 'border-primary bg-primary text-primary-foreground' : 'border-border'
                   }`}
                 >
                   {isSel && <Check className="h-2.5 w-2.5" />}

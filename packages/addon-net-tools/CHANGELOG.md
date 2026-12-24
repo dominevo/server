@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The folder icon in the files list is easier to see in the light theme
+
 ## [0.1.16] - 2026-12-24
 
 ### Changed
