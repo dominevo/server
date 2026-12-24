@@ -1,7 +1,9 @@
 /**
- * Writes the pending edits of one side of a device's links. Each write names the
- * stamp it read and hands the next write on the same block the stamp it returned
- * (D1098): an edit followed by a toggle is two writes of one block.
+ * Writes the pending edits of one side of a device's links. The first write on a
+ * block names the stamp its draft was made from, never a newer read's: a change
+ * made elsewhere meanwhile is refused, not overwritten. The next write on the same
+ * block names the stamp the first returned (D1098): an edit followed by a toggle
+ * is two writes of one block.
  */
 import {
   builtinAutomationTemplate,
@@ -19,30 +21,18 @@ import {
 } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import { expandInstance } from '../../../../pages/build/templates/template-values'
-import type { DraftOp } from './trigger-draft'
+import type { DraftOp, LandedOp } from './trigger-draft'
 
 /** What an edit of a stored trigger writes: its code, nothing else. */
 interface TriggerCodePatch {
   readonly code: string | undefined
 }
 
-/** The stamp a write on `blockId` carries. A block this table did not read is refused, never written blind. */
-function stampOf(
-  stamps: ReadonlyMap<string, number>,
-  blockId: string,
-  notRead: string,
-): { readonly expectedUpdatedAt: number } {
-  const stamp = stamps.get(blockId)
-  if (stamp === undefined) throw new Error(notRead)
-  return { expectedUpdatedAt: stamp }
-}
-
 /** Runs the ops in order and stops at the first refusal, which it throws. */
 export type WriteLinks = (
   ops: readonly DraftOp[],
-  stored: readonly TemplateInstance[],
-  /** Told of every delete and create that landed: the draft must not repeat it after a refusal. */
-  onLanded: (op: DraftOp) => void,
+  /** Told of every write that landed: after a refusal the draft goes on from there. */
+  onLanded: (landed: LandedOp) => void,
 ) => Promise<void>
 
 export function useWriteLinks(): WriteLinks {
@@ -76,31 +66,36 @@ export function useWriteLinks(): WriteLinks {
     code: blockOf(instance).code,
   })
 
-  return async (ops, stored, onLanded) => {
-    const notRead = t('customize.triggers.notRead')
-    const stamps = new Map<string, number>(stored.map((i) => [i.blockId, i.updatedAt]))
+  return async (ops, onLanded) => {
+    // What our own writes returned; a block not written yet goes by its draft's stamp.
+    const written = new Map<string, number>()
+    const landed = (op: DraftOp, blockId: string, updatedAt: number): void => {
+      written.set(blockId, updatedAt)
+      onLanded({ op, updatedAt })
+    }
     for (const op of ops) {
       if (op.kind === 'delete') {
-        await remove.mutateAsync({ blockId: op.blockId, ...stampOf(stamps, op.blockId, notRead) })
-        onLanded(op)
+        const { blockId, expectedUpdatedAt } = op
+        await remove.mutateAsync({ blockId, expectedUpdatedAt })
+        onLanded({ op, updatedAt: null })
       } else if (op.kind === 'update') {
-        const { blockId } = op.instance
+        const { blockId, updatedAt } = op.instance
         const saved = await update.mutateAsync({
           blockId,
           block: codeOf(op.instance),
-          ...stampOf(stamps, blockId, notRead),
+          expectedUpdatedAt: written.get(blockId) ?? updatedAt,
         })
-        stamps.set(blockId, saved.block.updatedAt)
+        landed(op, blockId, saved.block.updatedAt)
       } else if (op.kind === 'enable') {
         const saved = await setEnabled.mutateAsync({
           blockId: op.blockId,
           enabled: op.enabled,
-          ...stampOf(stamps, op.blockId, notRead),
+          expectedUpdatedAt: written.get(op.blockId) ?? op.expectedUpdatedAt,
         })
-        stamps.set(op.blockId, saved.block.updatedAt)
+        landed(op, op.blockId, saved.block.updatedAt)
       } else {
         await create.mutateAsync({ block: blockOf(op.instance) })
-        onLanded(op)
+        onLanded({ op, updatedAt: null })
       }
     }
   }

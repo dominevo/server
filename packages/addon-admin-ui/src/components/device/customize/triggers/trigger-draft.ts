@@ -15,21 +15,37 @@ import type { RowRemoval } from './linked-triggers-model'
 const NEW_PREFIX = 'new:'
 
 export interface TriggerDraft {
-  /** Stored instances the operator changed, with the change applied. */
+  /**
+   * Stored instances the operator changed, with the change applied. Each keeps the `updatedAt`
+   * of the read it was made from: a newer read never moves it, so a change made elsewhere
+   * meanwhile is refused by the hub instead of overwritten.
+   */
   readonly edited: ReadonlyMap<string, TemplateInstance>
-  /** Stored instances the operator removed. */
-  readonly deleted: ReadonlySet<string>
+  /** Stored instances the operator removed, with the stamp each had when removed. */
+  readonly deleted: ReadonlyMap<string, number>
   /** Triggers the operator added; they have no stored block yet. */
   readonly added: readonly TemplateInstance[]
 }
 
-export const EMPTY_DRAFT: TriggerDraft = { edited: new Map(), deleted: new Set(), added: [] }
+export const EMPTY_DRAFT: TriggerDraft = { edited: new Map(), deleted: new Map(), added: [] }
 
+/** A write; one on a stored block carries the stamp its draft was made from. */
 export type DraftOp =
-  | { readonly kind: 'delete'; readonly blockId: string }
+  | { readonly kind: 'delete'; readonly blockId: string; readonly expectedUpdatedAt: number }
   | { readonly kind: 'update'; readonly instance: TemplateInstance }
-  | { readonly kind: 'enable'; readonly blockId: string; readonly enabled: boolean }
+  | {
+      readonly kind: 'enable'
+      readonly blockId: string
+      readonly enabled: boolean
+      readonly expectedUpdatedAt: number
+    }
   | { readonly kind: 'create'; readonly instance: TemplateInstance }
+
+/** A write that landed, and the stamp the block has after it; null when it leaves no stamp to use. */
+export interface LandedOp {
+  readonly op: DraftOp
+  readonly updatedAt: number | null
+}
 
 function isNew(blockId: string): boolean {
   return blockId.startsWith(NEW_PREFIX)
@@ -86,7 +102,11 @@ export function withRemoval(
   }
   const edited = new Map(draft.edited)
   edited.delete(instance.blockId)
-  return { ...draft, edited, deleted: new Set(draft.deleted).add(instance.blockId) }
+  return {
+    ...draft,
+    edited,
+    deleted: new Map(draft.deleted).set(instance.blockId, instance.updatedAt),
+  }
 }
 
 /** A trigger the operator added: no stored block until Save. */
@@ -103,7 +123,9 @@ export function draftOps(
   stored: readonly TemplateInstance[],
   draft: TriggerDraft,
 ): readonly DraftOp[] {
-  const ops: DraftOp[] = [...draft.deleted].map((blockId): DraftOp => ({ kind: 'delete', blockId }))
+  const ops: DraftOp[] = [...draft.deleted].map(
+    ([blockId, expectedUpdatedAt]): DraftOp => ({ kind: 'delete', blockId, expectedUpdatedAt }),
+  )
   for (const instance of stored) {
     const edit = draft.edited.get(instance.blockId)
     if (edit === undefined || draft.deleted.has(instance.blockId)) continue
@@ -111,22 +133,39 @@ export function draftOps(
       ops.push({ kind: 'update', instance: edit })
     }
     if (edit.enabled !== instance.enabled) {
-      ops.push({ kind: 'enable', blockId: instance.blockId, enabled: edit.enabled })
+      ops.push({
+        kind: 'enable',
+        blockId: instance.blockId,
+        enabled: edit.enabled,
+        expectedUpdatedAt: edit.updatedAt,
+      })
     }
   }
   for (const instance of draft.added) ops.push({ kind: 'create', instance })
   return ops
 }
 
-/** The draft without a delete or a creation that landed: a later refusal must not repeat it. */
-export function withoutLanded(draft: TriggerDraft, landed: readonly DraftOp[]): TriggerDraft {
-  const deleted = new Set(landed.flatMap((op) => (op.kind === 'delete' ? [op.blockId] : [])))
-  const created = new Set(
-    landed.flatMap((op) => (op.kind === 'create' ? [op.instance.blockId] : [])),
+/**
+ * The draft after a save that stopped half way: without the deletes and creations that landed,
+ * and with a changed block's remaining edits on the stamp our own write gave it. A block whose
+ * write was refused keeps its stamp, so pressing Save again is refused again.
+ */
+export function withoutLanded(draft: TriggerDraft, landed: readonly LandedOp[]): TriggerDraft {
+  const ops = landed.map(({ op }) => op)
+  const deleted = new Set(ops.flatMap((op) => (op.kind === 'delete' ? [op.blockId] : [])))
+  const created = new Set(ops.flatMap((op) => (op.kind === 'create' ? [op.instance.blockId] : [])))
+  const stamps = new Map(
+    landed.flatMap(({ op, updatedAt }): (readonly [string, number])[] => {
+      if (updatedAt === null || op.kind === 'create' || op.kind === 'delete') return []
+      return [[op.kind === 'update' ? op.instance.blockId : op.blockId, updatedAt]]
+    }),
   )
   return {
     ...draft,
-    deleted: new Set([...draft.deleted].filter((id) => !deleted.has(id))),
+    edited: new Map(
+      [...draft.edited].map(([id, i]) => [id, { ...i, updatedAt: stamps.get(id) ?? i.updatedAt }]),
+    ),
+    deleted: new Map([...draft.deleted].filter(([id]) => !deleted.has(id))),
     added: draft.added.filter((i) => !created.has(i.blockId)),
   }
 }

@@ -8,7 +8,12 @@
  * "Controls" (D1251). It owns a local draft and hands the result to the section on Save; it
  * writes nothing.
  */
-import type { AutomationWhen, DeviceInfo, TemplateActionValue } from '@dominevo/types'
+import type {
+  AutomationWhen,
+  DeviceInfo,
+  TemplateActionValue,
+  TemplateInstance,
+} from '@dominevo/types'
 import {
   Button,
   DeviceName,
@@ -23,6 +28,12 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AudioMatchFields } from '../../../../pages/build/automation/AudioMatchFields'
+import {
+  type AudioMatch,
+  audioMatchProblem,
+  DEFAULT_AUDIO_MATCH,
+} from '../../../../pages/build/automation/audio-match-model'
 import { useAutomationDevices } from '../../../../pages/build/automation/automation-data'
 import {
   ConditionEditor,
@@ -30,37 +41,33 @@ import {
   guardProblem,
   isEmptyCondition,
 } from '../../../../pages/build/automation/ConditionEditor'
-import { AudioMatchFields } from '../../../../pages/build/automation/AudioMatchFields'
-import {
-  type AudioMatch,
-  audioMatchProblem,
-  DEFAULT_AUDIO_MATCH,
-} from '../../../../pages/build/automation/audio-match-model'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
 import { LinkActionSection } from './LinkActionSection'
 import type { LinkSide } from './link-sides'
-import { ClassFields, FiredFields } from './TriggerConditionFields'
 import {
   type DetectionClass,
   defaultKindOf,
   dialogMissing,
   eventsNeed,
   FIRED_LIST_MAX,
-  savedFired,
   type FiredPick,
   replacesFilter,
+  savedFired,
   type TriggerConditions,
   type TriggerFilter,
   type TriggerSourceKind,
 } from './linked-triggers-model'
+import { ClassFields, FiredFields } from './TriggerConditionFields'
 import { type LinkTargetDevice, useLinkAction } from './use-link-action'
 
 export type { LinkTargetDevice } from './use-link-action'
 
 /** What an edit starts from: the stored source and its conditions. */
 export interface TriggerDialogInitial {
+  /** The automation the edited row belongs to. */
+  readonly instance: TemplateInstance
   readonly deviceId: number
   /** The device the stored link commands. */
   readonly targetDeviceId: number
@@ -104,7 +111,8 @@ export interface TriggerDialogProps {
   /** Null: a new trigger. */
   readonly initial: TriggerDialogInitial | null
   readonly busy: boolean
-  readonly onSave: (result: TriggerDialogResult) => void
+  /** `opened`: the automation as it was when the dialog opened, which the edit applies to; null: a new link. */
+  readonly onSave: (result: TriggerDialogResult, opened: TemplateInstance | null) => void
   readonly onClose: () => void
 }
 
@@ -126,6 +134,8 @@ export function TriggerDialog({
   onClose,
 }: TriggerDialogProps): ReactNode {
   const { t } = useTranslation()
+  // Held from the first render: a refetch under the open dialog must not give the edit a newer stamp.
+  const [opened] = useState<TemplateInstance | null>(initial?.instance ?? null)
   const [picked, setPicked] = useState<readonly number[]>(
     initial !== null ? [initial.deviceId] : side === 'source' ? [device.id] : [],
   )
@@ -332,17 +342,20 @@ export function TriggerDialog({
             disabled={busy || missing.length > 0}
             onClick={() => {
               if (deviceId === null || targetId === null || kind === null || action === null) return
-              onSave({
-                deviceId,
-                targetDeviceId: targetId,
-                kind,
-                fired: firedSaved,
-                classes,
-                audio,
-                condition: isEmptyCondition(condition) ? undefined : condition,
-                action,
-                onForSeconds: link.holdable ? link.hold : null,
-              })
+              onSave(
+                {
+                  deviceId,
+                  targetDeviceId: targetId,
+                  kind,
+                  fired: firedSaved,
+                  classes,
+                  audio,
+                  condition: isEmptyCondition(condition) ? undefined : condition,
+                  action,
+                  onForSeconds: link.holdable ? link.hold : null,
+                },
+                opened,
+              )
             }}
           >
             {t('common.save')}

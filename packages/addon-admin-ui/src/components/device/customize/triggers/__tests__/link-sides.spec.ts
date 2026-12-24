@@ -6,8 +6,8 @@ import {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
-  linkDialogValue,
   type LinkReads,
+  linkDialogValue,
   parseLinkDialogKey,
   sideOps,
   sideRows,
@@ -97,10 +97,10 @@ describe('what each side writes', () => {
 
   it('every change is written by exactly one side', () => {
     expect(sideOps(READS, draft, 'target')).toEqual([
-      { kind: 'enable', blockId: 'in', enabled: false },
+      { kind: 'enable', blockId: 'in', enabled: false, expectedUpdatedAt: 10 },
     ])
     expect(sideOps(READS, draft, 'source')).toEqual([
-      { kind: 'enable', blockId: 'out', enabled: false },
+      { kind: 'enable', blockId: 'out', enabled: false, expectedUpdatedAt: 10 },
     ])
   })
 
@@ -117,7 +117,9 @@ describe('what each side writes', () => {
     expect(sideOps(READS, added, 'source').map((op) => op.kind)).toEqual(['create'])
     const removed = withRemoval(EMPTY_DRAFT, FIRED_BY_ME, { kind: 'delete' })
     expect(sideOps(READS, removed, 'target')).toEqual([])
-    expect(sideOps(READS, removed, 'source')).toEqual([{ kind: 'delete', blockId: 'out' }])
+    expect(sideOps(READS, removed, 'source')).toEqual([
+      { kind: 'delete', blockId: 'out', expectedUpdatedAt: 10 },
+    ])
   })
 })
 

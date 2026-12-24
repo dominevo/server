@@ -65,8 +65,8 @@ import {
   type TriggerDialogResult,
 } from './TriggerDialog'
 import {
-  type DraftOp,
   EMPTY_DRAFT,
+  type LandedOp,
   type TriggerDraft,
   withAdded,
   withEnabled,
@@ -196,10 +196,10 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     if (busyOf[side]) return t('customize.saveInFlight')
     setBusyOf((prev) => ({ ...prev, [side]: true }))
     setRefusal(side, null)
-    const landed: DraftOp[] = []
+    const landed: LandedOp[] = []
     const refetch = () => Promise.all([commanding.refetch(), all.refetch()])
     try {
-      await writeLinks(sideOps(reads, draft, side), stored, (op) => landed.push(op))
+      await writeLinks(sideOps(reads, draft, side), (op) => landed.push(op))
       await refetch()
       setDraft((d) => withoutSide(reads, d, side))
       return null
@@ -259,9 +259,12 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
   }
 
   /** An edit: the device swapped when it changed, the conditions the operator touched, the limits. */
-  const editLink = (side: LinkSide, row: TriggerTableRow, result: TriggerDialogResult): void => {
-    const instance = instanceOf(row.blockId)
-    if (instance === undefined) return
+  const editLink = (
+    side: LinkSide,
+    row: TriggerTableRow,
+    instance: TemplateInstance,
+    result: TriggerDialogResult,
+  ): void => {
     const moved = withRowSource(
       instance,
       row.deviceId,
@@ -352,13 +355,14 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
   }
 
   /** What an edit of a row starts the dialog from: its source, conditions and limits as stored. */
-  const initialOf = (row: TriggerTableRow): TriggerDialogInitial => ({
+  const initialOf = (row: TriggerTableRow, instance: TemplateInstance): TriggerDialogInitial => ({
+    instance,
     deviceId: row.deviceId,
     targetDeviceId: paramsOf(row.blockId)?.targetDeviceId ?? device.id,
     otherSources: row.otherSources,
     kind: rowSourceKindOf(row.filter),
     filter: row.filter,
-    pick: editPickOf(instanceOf(row.blockId), row.deviceId),
+    pick: editPickOf(instance, row.deviceId),
     classes: row.filter.kind === 'detection' ? row.filter.classes : [],
     condition: row.condition,
     action: row.action,
@@ -384,13 +388,15 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       dialogKey.kind === 'edit'
         ? rowsOf[side].find((row) => row.key === dialogKey.rowKey)
         : undefined
-    if (dialogKey.kind === 'edit' && edited === undefined) return null
+    const editedInstance = edited === undefined ? undefined : instanceOf(edited.blockId)
+    if (dialogKey.kind === 'edit' && editedInstance === undefined) return null
     // The devices already linked stay out, except the one being edited: it may keep itself.
     const linked = new Set(
       rowsOf[side].filter((row) => row.key !== edited?.key).map((row) => row.otherDeviceId),
     )
     return (
       <TriggerDialog
+        key={linkDialogValue(dialogKey)}
         title={
           edited === undefined
             ? t(SIDE_TEXT[side].addTitle)
@@ -401,12 +407,16 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
         candidates={devices.candidatesFor(side, linked)}
         kindsOf={(id) => (id === device.id ? ownKinds : devices.kindsOf(id))}
         targetOf={targetOf}
-        initial={edited === undefined ? null : initialOf(edited)}
+        initial={
+          edited === undefined || editedInstance === undefined
+            ? null
+            : initialOf(edited, editedInstance)
+        }
         busy={busy}
-        onSave={(result) => {
+        onSave={(result, opened) => {
           dialogModal.close()
-          if (edited === undefined) addLink(side, result)
-          else editLink(side, edited, result)
+          if (edited === undefined || opened === null) addLink(side, result)
+          else editLink(side, edited, opened, result)
         }}
         onClose={() => dialogModal.close()}
       />

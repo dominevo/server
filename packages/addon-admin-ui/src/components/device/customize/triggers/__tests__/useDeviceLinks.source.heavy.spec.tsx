@@ -91,11 +91,15 @@ const hub = vi.hoisted(() => {
     refuse: string | null
     allError: string | null
     log: string[]
-  } = { stored: [], refuse: null, allError: null, log: [] }
+    /** Every write asked, refused ones included, as `<block>@<stamp it named>`. */
+    sent: string[]
+    refuseEnable: boolean
+  } = { stored: [], refuse: null, allError: null, log: [], sent: [], refuseEnable: false }
   return state
 })
 
 function checked(blockId: string, stamp: number): TemplateInstance {
+  hub.sent.push(`${blockId}@${String(stamp)}`)
   if (hub.refuse === blockId) throw new Error(`refused ${blockId}`)
   const found = hub.stored.find((i) => i.blockId === blockId)
   if (found === undefined) throw new Error(`gone ${blockId}`)
@@ -187,6 +191,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
         expectedUpdatedAt: number
       }) => {
         const found = checked(input.blockId, input.expectedUpdatedAt)
+        if (hub.refuseEnable) throw new Error('refused enable')
         hub.log.push(`enable ${input.blockId} ${String(input.enabled)}`)
         return put({ ...found, enabled: input.enabled, updatedAt: found.updatedAt + 1 })
       },
@@ -256,18 +261,22 @@ function Harness({ device }: { readonly device: DeviceInfo }): ReactNode {
   )
 }
 
-function show(device: DeviceInfo): void {
-  render(
+/** Renders the device's links; the returned function renders again, as a refetch does. */
+function show(device: DeviceInfo): () => void {
+  const client = new QueryClient()
+  const page = () => (
     <MemoryRouter>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <ConfirmDialogProvider>
           <CustomizeDraftProvider order={['triggers', 'controls']}>
             <Harness device={device} />
           </CustomizeDraftProvider>
         </ConfirmDialogProvider>
       </QueryClientProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  const { rerender } = render(page())
+  return () => rerender(page())
 }
 const side = (name: 'target' | 'source') => within(screen.getByTestId(name))
 const dialog = () => within(screen.getByRole('dialog'))
@@ -293,6 +302,8 @@ beforeEach(() => {
   hub.refuse = null
   hub.allError = null
   hub.log = []
+  hub.sent = []
+  hub.refuseEnable = false
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.open = true
@@ -476,5 +487,133 @@ describe('Controls: switch and remove', () => {
     )
     savePage()
     await waitFor(() => expect(hub.log).toEqual(['delete remote-stove', 'update shared']))
+  })
+})
+
+describe('a link someone else changed while this page held an edit of it', () => {
+  /** Someone else's save of the block: another action, a newer stamp. */
+  function changedElsewhere(blockId: string): void {
+    hub.stored = hub.stored.map((i) =>
+      i.blockId === blockId ? { ...link(blockId, { ...paramsIn(i), ...OTHER }), updatedAt: 20 } : i,
+    )
+  }
+  const OTHER = { onForSeconds: 60, action: { actionId: 'switch.on' } }
+  const paramsIn = (i: TemplateInstance): LinkedTriggerActionParams => {
+    const params = linkedTriggerActionParamsOf(i.values)
+    if (params === null) throw new Error('unreadable fixture')
+    return params
+  }
+  const saveEnabled = () =>
+    waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Save$/i })).toHaveProperty('disabled', false),
+    )
+
+  /** The refused Save: it named the stamp the edit started from, and their change is intact. */
+  async function expectRefused(blockId: string): Promise<void> {
+    const theirs = hub.stored
+    savePage()
+    expect(await screen.findByText(new RegExp(`stale ${blockId}`))).toBeTruthy()
+    expect(hub.sent).toEqual([`${blockId}@10`])
+    expect(hub.stored).toEqual(theirs)
+    // Pressing Save again does not turn the refusal into an overwrite.
+    await saveEnabled()
+    savePage()
+    await waitFor(() => expect(hub.sent).toEqual([`${blockId}@10`, `${blockId}@10`]))
+    await saveEnabled()
+    expect(hub.stored).toEqual(theirs)
+    expect(hub.log).toEqual([])
+  }
+
+  it.each([
+    ['Triggered by', DIMMER, 'target'],
+    ['Controls', REMOTE, 'source'],
+  ] as const)('%s: a switch is refused with the stamp it was made from', async (_n, device, at) => {
+    hub.stored = [link('l', { targetDeviceId: 2 })]
+    const refresh = show(device)
+    fireEvent.click(side(at).getByRole('switch'))
+    changedElsewhere('l')
+    refresh()
+    await expectRefused('l')
+  })
+
+  it.each([
+    ['Triggered by', DIMMER, 'target', /Edit.*Remote/],
+    ['Controls', REMOTE, 'source', /Edit.*Dimmer/],
+  ] as const)('%s: an edit is refused the same way', async (_n, device, at, edit) => {
+    hub.stored = [link('l', { targetDeviceId: 2 })]
+    const refresh = show(device)
+    fireEvent.click(side(at).getByRole('button', { name: edit }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Long press' }))
+    await saveDialog()
+    changedElsewhere('l')
+    refresh()
+    await expectRefused('l')
+  })
+
+  it('an edit whose dialog was open when the change arrived is refused too', async () => {
+    hub.stored = [REMOTE_STOVE]
+    const refresh = show(REMOTE)
+    fireEvent.click(side('source').getByRole('button', { name: /Edit.*Stove/ }))
+    changedElsewhere('remote-stove')
+    refresh()
+    fireEvent.click(dialog().getByRole('button', { name: 'Long press' }))
+    await saveDialog()
+    await expectRefused('remote-stove')
+  })
+
+  it('a removal is refused, and the link stays', async () => {
+    hub.stored = [REMOTE_STOVE]
+    const refresh = show(REMOTE)
+    await removeRow('Stove')
+    changedElsewhere('remote-stove')
+    refresh()
+    await expectRefused('remote-stove')
+  })
+
+  it('after Discard, a new edit starts from their version and lands', async () => {
+    hub.stored = [REMOTE_STOVE]
+    const refresh = show(REMOTE)
+    fireEvent.click(side('source').getByRole('switch'))
+    changedElsewhere('remote-stove')
+    refresh()
+    await expectRefused('remote-stove')
+    fireEvent.click(screen.getByRole('button', { name: /^Discard/i }))
+    hub.sent = []
+    fireEvent.click(side('source').getByRole('switch'))
+    savePage()
+    await waitFor(() => expect(hub.log).toEqual(['enable remote-stove false']))
+    expect(hub.sent).toEqual(['remote-stove@20'])
+    expect(paramsOf('remote-stove')?.onForSeconds).toBe(60)
+  })
+
+  it('two writes of one link name the first stamp, then the one the first write returned', async () => {
+    hub.stored = [REMOTE_STOVE]
+    show(REMOTE)
+    fireEvent.click(side('source').getByRole('button', { name: /Edit.*Stove/ }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Long press' }))
+    await saveDialog()
+    fireEvent.click(side('source').getByRole('switch'))
+    savePage()
+    await waitFor(() => expect(hub.log).toHaveLength(2))
+    expect(hub.sent).toEqual(['remote-stove@10', 'remote-stove@11'])
+  })
+
+  it('a second write refused after the first landed is retried with the stamp the first returned', async () => {
+    hub.stored = [REMOTE_STOVE]
+    hub.refuseEnable = true
+    show(REMOTE)
+    fireEvent.click(side('source').getByRole('button', { name: /Edit.*Stove/ }))
+    fireEvent.click(dialog().getByRole('button', { name: 'Long press' }))
+    await saveDialog()
+    fireEvent.click(side('source').getByRole('switch'))
+    savePage()
+    expect(await screen.findByText(/refused enable/)).toBeTruthy()
+    hub.refuseEnable = false
+    await saveEnabled()
+    savePage()
+    await waitFor(() =>
+      expect(hub.log).toEqual(['update remote-stove', 'enable remote-stove false']),
+    )
+    expect(hub.sent).toEqual(['remote-stove@10', 'remote-stove@11', 'remote-stove@11'])
   })
 })

@@ -274,7 +274,7 @@ describe('Controls: triggered-by', () => {
         sources: [{ kind: 'device-fired', deviceId: SOURCE_ID }],
       }),
     }
-    expect(opsAfterRemoval(only)).toEqual([{ kind: 'delete', blockId: 't1' }])
+    expect(opsAfterRemoval(only)).toEqual([{ kind: 'delete', blockId: 't1', expectedUpdatedAt: 5 }])
   })
 })
 

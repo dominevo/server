@@ -115,7 +115,7 @@ export function withoutSide(reads: LinkReads, draft: TriggerDraft, side: LinkSid
   const kept = (blockId: string): boolean => writerSideOf(reads, draft, blockId) !== side
   return {
     edited: new Map([...draft.edited].filter(([blockId]) => kept(blockId))),
-    deleted: new Set([...draft.deleted].filter(kept)),
+    deleted: new Map([...draft.deleted].filter(([blockId]) => kept(blockId))),
     added: draft.added.filter((i) => kept(i.blockId)),
   }
 }
