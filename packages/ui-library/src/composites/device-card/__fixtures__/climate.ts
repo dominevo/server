@@ -273,6 +273,18 @@ function extra(
  * reports, and a device whose reachability is not known.
  */
 export const CLIMATE_EXTRA_FIXTURES: readonly ClimateFixture[] = [
+  ...extra('climate-auto-idle', 'Automatico, a riposo', 'vertical', {
+    activity: 'idle',
+    action: 'idle',
+    automatic: true,
+    mode: choice('Auto', ['Spento', 'Caldo', 'Auto']),
+  }),
+  ...extra('climate-auto-cool', 'Automatico, raffredda', 'vertical', {
+    activity: 'cool',
+    action: 'cooling',
+    automatic: true,
+    mode: choice('Auto', ['Spento', 'Caldo', 'Auto']),
+  }),
   ...extra('climate-band', 'Banda caldo / freddo', 'vertical', {
     activity: 'idle',
     action: 'idle',

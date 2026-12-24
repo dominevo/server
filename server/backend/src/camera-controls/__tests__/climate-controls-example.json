@@ -61,7 +61,7 @@
         "known": true,
         "value": "heat_cool"
       },
-      "tone": "muted",
+      "tone": "primary",
       "control": {
         "kind": "toggle",
         "actionId": "climate.off",

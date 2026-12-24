@@ -3818,6 +3818,13 @@
       "summary": "What draws the heat or the cold, from the device's ROLE. A bound valve makes a plain thermostat (or an unset role) a radiator; a role the operator named (floor, heat pump circuit, ac...) is kept."
     },
     {
+      "name": "climateToneOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/climate/model.ts",
+      "summary": "The card's tone: what the device is doing, except in an automatic mode, where it is amber whatever it is doing, like its tile. An open window keeps its warning."
+    },
+    {
       "name": "clipAtInstant",
       "kind": "function",
       "area": "composites",

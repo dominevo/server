@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The cards of a running humidifier and pet fountain are amber instead of blue.
+- The climate card is amber in auto and heat/cool mode, whatever the device is doing
 
 ## [0.1.101] - 2026-12-24
 

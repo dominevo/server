@@ -426,8 +426,12 @@ describe('the tone of a camera control (planning#1414)', () => {
     expect(tone('climate', 'off')).toBe('muted')
     expect(tone('climate', 'heat')).toBe('primary')
     expect(tone('climate', 'cool')).toBe('info')
+    // Auto and heat/cool are amber whatever the device is doing, like its tile (planning#1422).
+    expect(tone('climate', 'auto')).toBe('primary')
+    expect(tone('climate', 'heat_cool')).toBe('primary')
     // A mode the table has no colour of its own for is running, not off: the tile's idle row.
-    expect(tone('climate', 'heat_cool')).toBe('muted')
+    expect(tone('climate', 'dry')).toBe('muted')
+    expect(tone('climate', 'fan_only')).toBe('muted')
     expect(tone('climate', null)).toBe('muted')
     expect(tone('water-heater', 'off')).toBe('muted')
     expect(tone('water-heater', 'eco')).toBe('primary')
