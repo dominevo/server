@@ -12,67 +12,24 @@
  *   - build the scopes without `intersectScopes` for a person → the person's token keeps
  *     `snapshot` and `pipeline-analytics` it does not hold.
  */
-import { DEVICE_EXTENSION_SCOPE, makeInMemoryRecords, type UserScope } from '@dominevo/types'
+import { DEVICE_EXTENSION_SCOPE, type UserScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { authorizeAddonBearer } from '../addon-route-auth.js'
-import { CredentialTokenService } from '../../core/auth/credential-token.service.js'
-import { coreAuthRecordKinds } from '../../core/auth/record-kinds.js'
 import {
   DEVICE_TOKEN_ROTATION_GRACE_MS,
   DEVICE_EXTENSION_GRANTS,
   DEVICE_TOKEN_TTL_MS,
-  createDeviceCredentialProvider,
   type DeviceOwnerFacts,
 } from '../device-credential.js'
-import { createCredentialVerifier } from '../credential-verifier.js'
+import { T0, credentialWorld as setup } from './device-credential-world.js'
 import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
 
-const T0 = 1_800_000_000_000
 const STAMP = { callerAddonId: 'provider-personal-devices' }
 /** The hub stamps the calling addon on the input; a spread keeps the stamp out of the input type. */
 function stamped<T extends object>(callerAddonId: string, input: T): T {
   return { ...input, callerAddonId }
 }
 const DEVICE = 31
-
-async function setup(owners: Record<string, DeviceOwnerFacts | null>) {
-  const world = makeInMemoryRecords('core-auth')
-  await world.records.declare(coreAuthRecordKinds)
-  const kind = world.records.kind(coreAuthRecordKinds['credential-tokens'])
-  const clock = { now: T0 }
-  const tokens = new CredentialTokenService(
-    { signCredentialToken: (claims) => `jwt:${claims.jti}:${claims.sub}` },
-    null,
-    () => clock.now,
-  )
-  tokens.bindKind(() => kind)
-  const provider = createDeviceCredentialProvider({
-    tokens,
-    owner: async (id) => owners[id] ?? null,
-    now: () => clock.now,
-  })
-  const verifier = createCredentialVerifier({
-    verifyJwt: () => {
-      throw new Error('not a session')
-    },
-    verifyCredentialJwt: (token) => {
-      const [, jti, sub] = token.split(':')
-      if (jti === undefined || sub === undefined) throw new Error('malformed')
-      return { kind: 'credential', sub, jti, scopes: ['*'] }
-    },
-    users: () => ({
-      listUsers: async () =>
-        Object.entries(owners).flatMap(([id, facts]) =>
-          facts === null ? [] : [{ id, isAdmin: facts.isAdmin, scopes: [...facts.scopes] }],
-        ),
-    }),
-    internal: () => null,
-    tokenRows: () => tokens,
-    now: () => clock.now,
-    usage: { record: () => {} },
-  })
-  return { tokens, provider, verifier, clock }
-}
 
 const ADMIN: DeviceOwnerFacts = { isAdmin: true, scopes: [] }
 const PERSON_WITH_CONTROLS: DeviceOwnerFacts = {

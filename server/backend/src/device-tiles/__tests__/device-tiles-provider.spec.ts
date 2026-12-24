@@ -15,7 +15,7 @@ import type {
 import type { TileChoice, TileChoiceOptions, TileChoicePatch } from '@dominevo/types'
 import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
   ActionsPort,
   DeviceListPort,
@@ -31,6 +31,15 @@ import {
 import { createGridPresets } from '../grid-presets.js'
 import type { WidgetReader, WidgetWatchTap } from '../widget-watch/widget-watch.js'
 import { createWidgetLibrary } from '../widget-library.js'
+import { agentFromPrincipal, type AuthenticatedAgent } from '../../api/trpc/trpc.context.js'
+import { credentialWorld } from '../../auth/__tests__/device-credential-world.js'
+import {
+  buildMountedCapRouterForTest,
+  invokeProcedure,
+  makeCtx,
+  makeUser,
+} from '../../__tests__/cap-routers/harness.js'
+import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
 
 const CAMERA = 10
 const LOCK = 30
@@ -1308,6 +1317,74 @@ describe('a device credential of a plain person (planning#1544)', () => {
     })
     if (r.unchanged) throw new Error('expected tiles')
     expect(r.tiles.map((t) => t?.authority ?? null)).toEqual([CAMERA, LOCK, null])
+  })
+
+  // Real parts end to end: the mint, the token row, the verifier, the tRPC gates, this provider.
+  // Disarm: drop the `adminGate` skip in `capability-scope-reach.ts` and the reads are FORBIDDEN;
+  // mount `getTileChoice` / `setTileChoice` `protected` and the refusals are answered.
+  describe.each(['phone', 'watch'] as const)('minted, verified and called: %s', (surface) => {
+    const PERSON = { isAdmin: false, scopes: [...(EVERY_DEVICE.subject?.scopes ?? [])] }
+    const ADMIN = { isAdmin: true, scopes: [] }
+    // The transport's stamp of the one addon that may mint.
+    const STAMP = { callerAddonId: 'provider-personal-devices' }
+
+    beforeEach(async () => {
+      await installPolicy()
+    })
+    afterEach(removePolicy)
+
+    async function callAs(owner: typeof PERSON | typeof ADMIN) {
+      const { provider: mint, verifier } = await credentialWorld({ [CALLER.userId]: owner })
+      const out = await mint.mintDeviceToken({
+        ...STAMP,
+        deviceId: 7,
+        ownerUserId: CALLER.userId,
+        surface,
+      })
+      if (out.status !== 'ok') throw new Error('expected a token')
+      const principal = await verifier.verify(out.token)
+      if (principal === null) throw new Error('expected a principal')
+      const tiles = world({ subject: owner })
+      const router = buildMountedCapRouterForTest('device-tiles', () => tiles.provider)
+      const base = makeCtx('anonymous')
+      const as = (user: AuthenticatedAgent) => (method: string, input: unknown) =>
+        invokeProcedure(router, method, { ...base, user, deviceScopeLookup: OWNERSHIP }, input)
+      return { call: as(agentFromPrincipal(principal)), as, writes: tiles.tileChoiceWrites }
+    }
+
+    it("reads the person's cameras and tiles, and not another person's device", async () => {
+      const { call } = await callAs(PERSON)
+      const sections = await call('listSections', {})
+      expect(sections).toMatchObject({ ok: true, value: { cameras: [CAMERA] } })
+      const read = await call('getTiles', { deviceIds: [CAMERA, LOCK], locale: 'en' })
+      expect(read).toMatchObject({
+        ok: true,
+        value: { tiles: [{ authority: CAMERA }, { authority: LOCK }] },
+      })
+      expect(await call('getTiles', { deviceIds: [OWNED_BY_OTHER], locale: 'en' })).toMatchObject({
+        ok: false,
+        code: 'FORBIDDEN',
+      })
+    })
+
+    it.each([
+      ['a person', PERSON],
+      ['an administrator', ADMIN],
+    ])('refuses the tile choice to the device credential of %s', async (_who, owner) => {
+      const { call, as, writes } = await callAs(owner)
+      const patch = { deviceId: LOCK, choice: { value: null } }
+      for (const [method, input] of [
+        ['getTileChoice', { deviceId: LOCK }],
+        ['setTileChoice', patch],
+      ] as const) {
+        expect(await call(method, input)).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+      }
+      expect(writes).toEqual([])
+      // The same call reaches the provider for an administrator's session: the gate refused above.
+      expect(await as(makeUser('admin'))('getTileChoice', { deviceId: LOCK })).toMatchObject({
+        ok: true,
+      })
+    })
   })
 })
 

@@ -159,7 +159,10 @@ declared in `packages/types/src/capabilities/capability-definition.ts`:
 reaches the router: it is what `scripts/generate-method-access-map.ts` writes
 into `METHOD_ACCESS_MAP` (`packages/types/src/generated/method-access-map.ts`),
 the table the scope matcher consults for a non-admin caller. Only override
-`access` when the verb lies about what the method does.
+`access` when the verb lies about what the method does. The map also carries `adminGate`, whether
+that builder was `adminProcedure`: a person's phone or Watch credential loses a whole cap when one
+of its admin methods is mounted without the gate, so an operator-only method declares
+`auth: 'admin'` (D1240).
 
 **The default is the trap.** A method with no `auth` line is born `protected`,
 and nothing in review reliably catches a tier nobody typed. So every method's

@@ -22,6 +22,7 @@ import {
   isObjectInput,
   isVoidInput,
   kebabToCamel,
+  procedureAuthKey,
   resolveMethodAuth,
 } from '../packages/types/src/capabilities/cap-router-predicates.js'
 import type {
@@ -124,11 +125,15 @@ function kebabToPascal(str: string): string {
   return camel.charAt(0).toUpperCase() + camel.slice(1)
 }
 
-const AUTH_PROCEDURE_MAP: Record<string, string> = {
+const PROCEDURE_OF_KEY: Readonly<Record<ReturnType<typeof procedureAuthKey>, string>> = {
   public: 'publicProcedure',
   protected: 'protectedProcedure',
   admin: 'adminProcedure',
-  superAdmin: 'superAdminProcedure',
+}
+
+/** The procedure a method is mounted on, by the same call the runtime builder makes. */
+function procedureNameOf(auth: string): string {
+  return PROCEDURE_OF_KEY[procedureAuthKey(auth)]
 }
 
 async function loadCapabilities(): Promise<CapInfo[]> {
@@ -278,7 +283,7 @@ function generateRouterCreator(cap: CapInfo): string[] {
   }
 
   for (const method of cap.methods) {
-    const procedure = AUTH_PROCEDURE_MAP[method.auth] ?? 'protectedProcedure'
+    const procedure = procedureNameOf(method.auth)
     const schema = schemaRef(method)
 
     if (method.kind === 'subscription') {
@@ -429,7 +434,7 @@ async function generate(): Promise<void> {
   const authProcedures = new Set<string>(['protectedProcedure'])
   for (const cap of caps) {
     for (const method of cap.methods) {
-      authProcedures.add(AUTH_PROCEDURE_MAP[method.auth] ?? 'protectedProcedure')
+      authProcedures.add(procedureNameOf(method.auth))
     }
   }
   const hasSubscriptions = caps.some((c) => c.methods.some((m) => m.kind === 'subscription'))

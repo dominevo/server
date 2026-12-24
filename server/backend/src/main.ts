@@ -61,6 +61,7 @@ import {
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
   type IUserManagementProvider,
+  EventCategory,
   armRemovalReconcile,
   normalizeTokenScopes,
 } from '@dominevo/types'
@@ -110,6 +111,11 @@ import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
 import { liveUserCheck } from './auth/live-user.js'
 import { createDeviceCredentialProvider } from './auth/device-credential.js'
+import {
+  armDeviceCredentialRescope,
+  decidableFeatures,
+  rescopeDeviceCredentials,
+} from './auth/device-credential-rescope.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import {
@@ -1090,6 +1096,30 @@ async function bootstrap() {
     ),
     logger: loggingService.createLogger('grid-presets'),
     remove: (input) => gridPresetHook.onDeviceRemoved(input),
+  })
+  // Stored phone and watch credentials are brought to today's grants (planning#1544, D1240). Not
+  // awaited: boot never waits on it, and a pass that could not read something runs again when the
+  // token store is bound or an addon came up.
+  void armDeviceCredentialRescope({
+    pass: () =>
+      rescopeDeviceCredentials({
+        tokens: credentialTokenService,
+        users: async () =>
+          (await capabilityRegistry
+            .getSingleton<IUserManagementProvider>('user-management')
+            ?.listUsers()) ?? null,
+        features: decidableFeatures,
+        logger: loggingService.createLogger('device-credential'),
+      }),
+    onRetry: (retry) => {
+      const offs = [
+        credentialTokenService.onBound(retry),
+        ...[EventCategory.SystemAddonsReady, EventCategory.AddonStarted].map((category) =>
+          app.get(EventBusService).subscribe({ category }, retry),
+        ),
+      ]
+      return () => offs.forEach((off) => off())
+    },
   })
   corsPaletteSource = () => capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network')
   void ownOriginSnapshot.refresh()

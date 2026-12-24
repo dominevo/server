@@ -365,7 +365,11 @@ item is `device` (the device and its children), `all-devices` (also devices adde
   the addon page list and share-link minting ask the same matcher.
 - **Stored as:** `userManagement.setUserAccess({ userId, access })`, with `access` either
   `{ kind: 'admin' }` or `{ kind: 'grants', items }`. Tokens and account links keep their
-  capability rows, cut to the live grant (D895).
+  capability rows, cut to the live grant (D895). A person's token may carry a cap of
+  `PERSON_MINTABLE_CAPABILITIES` whose admin methods are all mounted behind the admin gate
+  (`METHOD_ACCESS_MAP[path].adminGate`, D1240); role `admin` alone does not say so. After boot the
+  stored phone and watch credentials are rewritten to what a mint gives now
+  (`device-credential-rescope.ts`).
 - **Migration:** `hub/2026-12-04-person-access-grants` converted every D921 viewer row once;
   its ledger note lists each user before and after.
 - **Retired per-user fields:** `allowedDevices` / `allowedProviders` no longer exist on a user.

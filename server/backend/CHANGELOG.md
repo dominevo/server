@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- People who are not administrators see their cameras and tiles on the Apple Watch and in phone widgets again; phones and watches already paired are corrected when the hub starts
+
 ## [0.1.208] - 2026-12-24
 
 ### Changed

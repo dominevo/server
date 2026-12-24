@@ -23,7 +23,11 @@ import type {
 import { CREDENTIAL_TOKEN_KIND, userError } from '@dominevo/types'
 import type { UsageStamp } from '@dominevo/server/system'
 import type { VerifiedTokenRow, VerifierTokenRows } from '../../auth/credential-verifier.js'
-import { coreAuthRecordKinds, CredentialTokenBodySchema, type CredentialTokenBody } from './record-kinds.js'
+import {
+  coreAuthRecordKinds,
+  CredentialTokenBodySchema,
+  type CredentialTokenBody,
+} from './record-kinds.js'
 
 /** What a token row says about itself — never the hash. */
 export interface CredentialTokenRecord {
@@ -110,12 +114,16 @@ function holdsControlsViewScope(body: unknown): boolean {
     if (typeof scope !== 'object' || scope === null) return false
     if (Reflect.get(scope, 'type') !== 'share-view') return false
     const grant: unknown = Reflect.get(scope, 'grant')
-    return typeof grant === 'object' && grant !== null && Reflect.get(grant, 'kind') === 'controls-view'
+    return (
+      typeof grant === 'object' && grant !== null && Reflect.get(grant, 'kind') === 'controls-view'
+    )
   })
 }
 
 export class CredentialTokenService implements VerifierTokenRows {
   private resolveKind: () => RecordKindHandle<CredentialTokenBody> | null = () => null
+
+  private readonly boundListeners = new Set<() => void>()
 
   constructor(
     private readonly signer: CredentialTokenSigner,
@@ -126,6 +134,18 @@ export class CredentialTokenService implements VerifierTokenRows {
   /** Hub wiring after `records.forOwner('core-auth').declare(...)`. */
   bindKind(resolver: () => RecordKindHandle<CredentialTokenBody> | null): void {
     this.resolveKind = resolver
+    for (const listener of this.boundListeners) listener()
+  }
+
+  /** Call back each time the store is bound; returns the unsubscribe. */
+  onBound(listener: () => void): () => void {
+    this.boundListeners.add(listener)
+    return () => this.boundListeners.delete(listener)
+  }
+
+  /** Is the store bound? Until then `list` answers nothing, which is not "no rows". */
+  isBound(): boolean {
+    return this.resolveKind() !== null
   }
 
   private kind(): RecordKindHandle<CredentialTokenBody> {
@@ -342,6 +362,30 @@ export class CredentialTokenService implements VerifierTokenRows {
     return toRecord(id, { ...row.data, expiresAt })
   }
 
+  /**
+   * Replace the scopes of a live DEVICE credential, and nothing else of its row: the verifier
+   * reads the scopes from the row, so the token the device holds keeps working with the new ones.
+   * The row is read again here; `false` when it died, was replaced or is not device bound.
+   */
+  async rescopeDeviceToken(id: string, scopes: readonly CredentialScope[]): Promise<boolean> {
+    const row = await this.kind().get(id)
+    if (row === null) return false
+    const record = toRecord(row.id, row.data)
+    const live =
+      record.deviceBinding !== null &&
+      record.revokedAt === null &&
+      record.supersededBy === null &&
+      record.expiresAt !== null &&
+      record.expiresAt > this.now()
+    if (!live) return false
+    await this.kind().patch(id, { scopes: [...scopes] })
+    this.logger?.info('Device token re-scoped', {
+      tags: { deviceId: record.deviceBinding ?? undefined },
+      meta: { tokenId: id, before: record.scopes.length, after: scopes.length },
+    })
+    return true
+  }
+
   /** Revoke every live token of `subjectId` (the user was deleted). */
   async revokeAllFor(subjectId: string): Promise<number> {
     let revoked = 0
@@ -387,9 +431,12 @@ export class CredentialTokenService implements VerifierTokenRows {
         if (holdsControlsViewScope(row.data)) {
           await kind.delete(row.id)
           retired += 1
-          this.logger?.warn(`Retired token row ${row.id}: it holds the removed controls-view grant`, {
-            meta: { tokenId: row.id },
-          })
+          this.logger?.warn(
+            `Retired token row ${row.id}: it holds the removed controls-view grant`,
+            {
+              meta: { tokenId: row.id },
+            },
+          )
           continue
         }
         const parsed = CredentialTokenBodySchema.safeParse(row.data)

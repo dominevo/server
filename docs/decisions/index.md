@@ -4,7 +4,7 @@
 
 # Decisions
 
-1201 architecture decision records. One file per decision, never
+1202 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1216,6 +1216,7 @@ that rots.
 | D1237 | [An answer to a notification is kept on the hub first, the first answer of a step stands, and it is handed to the addon that asked by a call that is retried; the hub says `unknown` or `expired` only when it knows](adr-1237-an-answer-to-a-notification-is-kept-on-the-hub-first-and-handed-to-the-addon-that-asked-by-a-call-that-is-retried.md) | ✅ accepted | 2026-12-24 |
 | D1238 | [A stored device feature is added on presence and removed only on a retraction](adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md) | ✅ accepted | 2026-12-24 |
 | D1239 | [A button on a raised notification is a choice id judged against the row, never a grant; the first choice of a person stands and is handed over like an answer](adr-1239-a-button-on-a-raised-notification-is-a-choice-id-judged-against-the-row-never-a-grant.md) | ✅ accepted | 2026-12-24 |
+| D1240 | [A person's token may carry a cap whose admin methods are all mounted behind the admin gate, and stored device credentials follow the rule at boot](adr-1240-a-persons-token-may-carry-a-cap-whose-admin-methods-are-mounted-behind-the-admin-gate.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

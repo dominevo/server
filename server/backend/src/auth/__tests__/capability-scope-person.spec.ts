@@ -1,21 +1,28 @@
 /**
  * A person (D1130 grants row) mints a token narrowed to ONE capability when
- * every method it reaches is already theirs (planning#1042). All or nothing at
- * mint; re-cut on every verify.
+ * every method it reaches is already theirs (planning#1042) or refuses the token
+ * by its own admin gate (planning#1544, D1240). Re-cut on every verify.
  *
  * Disarm: make the helper's `grantsHoldRole` / admin / device checks pass, or
  * drop the grants branch of `scopesWithin` / `intersectScopes`, and these fail.
+ * Skip an admin method without reading `adminGate` and the `protected` and no-fact cases fail;
+ * drop the zero-carried refusal and the all-admin case fails.
  */
 import type { CredentialScope, GrantItem, UserScope } from '@dominevo/types'
-import { ADMIN_SCOPE } from '@dominevo/types'
+import { ADMIN_SCOPE, METHOD_ACCESS_MAP } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
+import {
+  capabilityScopeReachableUnderGrants,
+  type MethodReachFacts,
+} from '../capability-scope-reach.js'
 import { intersectScopes, scopesWithin as within } from '../scope-escalation.js'
 
 // The shipped list is empty; the reach rules run with a list naming the caps tried.
 const LISTED: ReadonlySet<string> = new Set([
   'apps',
   'actions',
+  'recording-export',
   'face-gallery',
   'no-such-cap',
   'accessories',
@@ -47,10 +54,60 @@ describe('person mints a one-capability token', () => {
     expect(scopesWithin([cap('apps', ['view'])], person(ALL)).ok).toBe(true)
   })
 
-  it('a cap reaching an admin method is refused, naming the reason', () => {
-    const v = scopesWithin([cap('actions', ['view'])], person(ALL))
+  // `actions` declares its admin reads `auth: 'admin'`: their routes refuse the token themselves.
+  it('a cap whose admin methods are all behind the admin gate is allowed', () => {
+    expect(METHOD_ACCESS_MAP['actions.list']).toMatchObject({ role: 'admin', adminGate: true })
+    expect(scopesWithin([cap('actions', ['view'])], person(ALL)).ok).toBe(true)
+  })
+
+  it('a cap reaching an admin method mounted protected is refused, naming the reason', () => {
+    const open = Object.values(METHOD_ACCESS_MAP).filter(
+      (m) =>
+        m.capName === 'recording-export' &&
+        m.access === 'view' &&
+        m.role === 'admin' &&
+        !m.adminGate,
+    )
+    expect(open.length).toBeGreaterThan(0)
+    const v = scopesWithin([cap('recording-export', ['view'])], person(ALL))
     expect(v.ok).toBe(false)
     if (!v.ok) expect(v.reason).toContain('administrators')
+  })
+
+  describe('the admin gate, one method at a time', () => {
+    const baseline: MethodReachFacts = {
+      capName: 'x',
+      capScope: 'system',
+      access: 'view',
+      role: 'baseline',
+      featureId: null,
+      adminGate: false,
+    }
+    const gated: MethodReachFacts = { ...baseline, role: 'admin', adminGate: true }
+    const { adminGate: _unsaid, ...unsaid } = gated
+    const ok = (methods: Readonly<Record<string, MethodReachFacts>>): boolean =>
+      capabilityScopeReachableUnderGrants(
+        { type: 'capability', target: 'x', access: ['view'] },
+        [ALL],
+        new Set(['x']),
+        methods,
+      ).ok
+
+    it('a gated admin method beside a baseline one is skipped', () => {
+      expect(ok({ 'x.read': baseline, 'x.manage': gated })).toBe(true)
+    })
+    it('an admin method mounted protected refuses the cap', () => {
+      expect(ok({ 'x.read': baseline, 'x.manage': { ...gated, adminGate: false } })).toBe(false)
+    })
+    it('an admin method whose row does not say refuses the cap', () => {
+      expect(ok({ 'x.read': baseline, 'x.manage': unsaid })).toBe(false)
+    })
+    it('a cap of gated admin methods only carries nothing and is refused', () => {
+      expect(ok({ 'x.manage': gated })).toBe(false)
+    })
+    it('the gate excuses no device method', () => {
+      expect(ok({ 'x.read': baseline, 'x.manage': { ...gated, capScope: 'device' } })).toBe(false)
+    })
   })
 
   it('a feature method the person lacks is refused; held, it is allowed', () => {
@@ -130,7 +187,7 @@ describe('verify re-cuts the token to the person', () => {
 
   it('keeps a baseline cap scope and drops an admin-reaching one', () => {
     expect(recut([cap('apps', ['view'])], person(ALL))).toHaveLength(1)
-    expect(recut([cap('actions', ['view'])], person(ALL))).toEqual([])
+    expect(recut([cap('recording-export', ['view'])], person(ALL))).toEqual([])
   })
 })
 

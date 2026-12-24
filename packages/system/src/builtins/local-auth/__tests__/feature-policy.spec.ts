@@ -136,6 +136,30 @@ function build(w: World, extra: { queryTimeoutMs?: number } = {}) {
 const viewer: UserAccess = { kind: 'grants', items: [] }
 const admin: UserAccess = { kind: 'admin' }
 
+// Disarm: answer `true` always, or leave the flags set at the start of a read, and this fails.
+describe('FeaturePolicy.settled', () => {
+  it('is true only while the last refresh read every app source and the overrides', async () => {
+    const w = world()
+    const { policy } = build(w)
+    expect(policy.settled()).toBe(false)
+    await policy.refresh()
+    expect(policy.settled()).toBe(true)
+    w.failSources = ['media-addon']
+    await policy.refresh()
+    expect(policy.settled()).toBe(false)
+    w.failSources = []
+    w.stored = { kind: 'unreadable', reason: 'store-read-failed' }
+    await policy.refresh()
+    expect(policy.settled()).toBe(false)
+    w.stored = { kind: 'present', value: { 'analytics.faces': 'nonsense' } }
+    await policy.refresh()
+    expect(policy.settled()).toBe(false)
+    w.stored = { kind: 'absent' }
+    await policy.refresh()
+    expect(policy.settled()).toBe(true)
+  })
+})
+
 describe('FeaturePolicy catalog', () => {
   it('merges the static features with one app root per installed app', async () => {
     const { policy } = build(world())

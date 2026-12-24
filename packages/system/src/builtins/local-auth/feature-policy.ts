@@ -98,6 +98,8 @@ export class FeaturePolicy {
   private overrides: RoleOverrides = {}
   private running: Promise<void> | null = null
   private again = false
+  private catalogRead = false
+  private overridesRead = false
   private readonly queryTimeoutMs: number
 
   constructor(private readonly deps: FeaturePolicyDeps) {
@@ -113,6 +115,14 @@ export class FeaturePolicy {
 
   roleOverrides(): RoleOverrides {
     return this.overrides
+  }
+
+  /**
+   * Did the last refresh read the catalog AND the overrides? `effectiveFor` answers either way
+   * (fail closed); a caller that would WRITE what it answers asks this first.
+   */
+  settled(): boolean {
+    return this.catalogRead && this.overridesRead
   }
 
   /** What a person holds, from the in-memory state. Never reads a store. */
@@ -159,13 +169,14 @@ export class FeaturePolicy {
   }
 
   private async readCatalog(): Promise<void> {
+    this.catalogRead = false
     const api = this.deps.api
     if (api === undefined) {
       this.deps.logger.warn('feature-policy: no api on this context, catalog not refreshed')
       return
     }
     try {
-      this.current = await buildCatalog(
+      const built = await buildCatalog(
         api,
         this.staticFeatures,
         this.queryTimeoutMs,
@@ -173,6 +184,8 @@ export class FeaturePolicy {
         this.current,
         this.deps.logger,
       )
+      this.current = built.catalog
+      this.catalogRead = built.complete
     } catch (err: unknown) {
       this.deps.logger.warn('feature-policy: catalog refresh failed, keeping the previous one', {
         meta: { error: errorText(err) },
@@ -181,6 +194,7 @@ export class FeaturePolicy {
   }
 
   private async readOverrides(): Promise<void> {
+    this.overridesRead = false
     const read = this.deps.settings?.readAddonStoreKeyResult
     if (read === undefined) {
       this.deps.logger.warn('feature-policy: role overrides cannot be read, keeping the previous')
@@ -207,6 +221,7 @@ export class FeaturePolicy {
     }
     if (result.kind === 'absent') {
       this.overrides = {}
+      this.overridesRead = true
       return
     }
     const parsed = RoleOverridesSchema.safeParse(result.value)
@@ -217,6 +232,7 @@ export class FeaturePolicy {
       return
     }
     this.overrides = parsed.data
+    this.overridesRead = true
   }
 }
 
@@ -257,6 +273,12 @@ async function providerAddon(
   return chosen?.addonId ?? null
 }
 
+/** A catalog, and whether every app source answered (`false` = some roots are the previous ones). */
+interface BuiltCatalog {
+  readonly catalog: FeatureCatalog
+  readonly complete: boolean
+}
+
 async function buildCatalog(
   api: FeaturePolicyApi,
   staticFeatures: readonly FeatureCatalogDeclaration[],
@@ -264,7 +286,8 @@ async function buildCatalog(
   sources: readonly AppSourceRef[],
   previous: FeatureCatalog,
   logger: IScopedLogger,
-): Promise<FeatureCatalog> {
+): Promise<BuiltCatalog> {
+  let complete = true
   const roots = new Map<string, FeatureCatalogEntry>()
   for (const source of sources) {
     try {
@@ -278,6 +301,7 @@ async function buildCatalog(
         if (!roots.has(id)) roots.set(id, toRootEntry(app, source.id))
       }
     } catch (err: unknown) {
+      complete = false
       // A source that fails keeps what it declared last time; one that left the collection
       // is simply not here, so its roots go.
       logger.warn('feature-policy: app-source failed, keeping its previous roots', {
@@ -303,7 +327,7 @@ async function buildCatalog(
     if (addonId === null || addonId === undefined) continue
     features.push(toFeatureEntry(decl, addonId))
   }
-  return [...roots.values(), ...features]
+  return { catalog: [...roots.values(), ...features], complete }
 }
 
 /**

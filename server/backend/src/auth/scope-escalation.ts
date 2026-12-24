@@ -18,7 +18,7 @@
  *   - a capability scope for a PERSON (a grants row, D1130) → every method it
  *     reaches is one the person reaches (baseline or a held feature, never
  *     admin, no device-scope cap), and the cap is on `PERSON_MINTABLE_CAPABILITIES`;
- *     all or nothing (`capabilityScopeReachableUnderGrants`);
+ *     the row is kept whole or refused (`capabilityScopeReachableUnderGrants`);
  *   - a capability grant → the caller holds the SAME grant (type, target or
  *     selector, linked-device rule) with every flavour asked. Narrowing a
  *     selector is not inferred: a caller who wants a narrower device grant
