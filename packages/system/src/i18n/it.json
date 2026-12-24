@@ -692,5 +692,11 @@
   "notification-group.limit-reached": "Hai già {max} gruppi, il massimo per una persona",
   "recording.events-band-no-trigger": "Una fascia Eventi richiede almeno un innesco (movimento, un tipo di oggetto, audio o un sensore), altrimenti la telecamera non registra nulla.",
   "recording.events-band-no-post-buffer": "Una fascia Eventi richiede un tempo di registrazione dopo l'innesco maggiore di zero, altrimenti la telecamera non registra nulla.",
-  "ecowitt.gateway-restoring": "Il Gateway è salvato ma è ancora in ripristino. Riprova tra poco."
+  "ecowitt.gateway-restoring": "Il Gateway è salvato ma è ancora in ripristino. Riprova tra poco.",
+  "manifest": {
+    "app-rules": {
+      "name": "Regole delle app",
+      "description": "L'unico punto in cui leggere e modificare le regole di notifica offerte da ogni componente aggiuntivo (`notification-source`), con un solo insieme di controlli di accesso."
+    }
+  }
 }

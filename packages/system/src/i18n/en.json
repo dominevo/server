@@ -692,5 +692,11 @@
   "notification-group.limit-reached": "You already have {max} groups, the most one person can have",
   "recording.events-band-no-trigger": "An Events band needs at least one trigger (motion, an object type, sound or a sensor), or the camera records nothing.",
   "recording.events-band-no-post-buffer": "An Events band needs a recording time after a trigger greater than zero, or the camera records nothing.",
-  "ecowitt.gateway-restoring": "The Gateway is saved but still being restored. Try again in a moment."
+  "ecowitt.gateway-restoring": "The Gateway is saved but still being restored. Try again in a moment.",
+  "manifest": {
+    "app-rules": {
+      "name": "App Rules",
+      "description": "The one place to read and change the notification rules every add-on offers (`notification-source`), with one set of access checks."
+    }
+  }
 }
