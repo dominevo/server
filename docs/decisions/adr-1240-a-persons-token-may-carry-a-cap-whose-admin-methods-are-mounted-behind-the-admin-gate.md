@@ -39,8 +39,9 @@ to what `deviceCredentialScopes(owner, surface)` mints now, wider or narrower. I
 else of the row and skips dead rows and rows whose owner is missing, disabled or not fully
 readable. A read that failed writes nothing. A phone row of a person waits until the feature
 policy has read its catalog and its overrides, because a feature that is not known yet reads as
-not held. The pass runs again when the token store is bound or an addon starts, until one
-completes.
+not held. A feature missing from that catalog (its owner is not running) counts as not known, so
+the whole phone row waits. The pass runs again when the token store is bound or an addon starts,
+until one completes; the phone's next registration mints the right scopes in any case.
 
 ## Consequences
 

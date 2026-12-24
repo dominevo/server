@@ -68,6 +68,12 @@ const NOTHING_READ: DeviceCredentialRescopeOutcome = {
 
 type RowOutcome = 'rewritten' | 'unchanged' | 'skipped' | 'deferred' | 'failed'
 
+/** Why a row was not checked, for the log. */
+const LEFT_AS_IT_WAS: Readonly<Record<'skipped' | 'deferred', string>> = {
+  skipped: 'its owner is missing, disabled or unreadable, or it is no longer live',
+  deferred: 'a feature its grants depend on is not in the policy yet',
+}
+
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /** A device credential that still authenticates: the pass touches nothing else. */
@@ -161,7 +167,14 @@ export async function rescopeDeviceCredentials(
   const results: RowOutcome[] = []
   for (const row of rows.filter((r) => isLiveDeviceCredential(r, at))) {
     try {
-      results.push(await rescopeRow(row, owners, features, deps))
+      const result = await rescopeRow(row, owners, features, deps)
+      results.push(result)
+      if (result === 'skipped' || result === 'deferred') {
+        deps.logger.debug(`device credential left as it was: ${LEFT_AS_IT_WAS[result]}`, {
+          ...(row.deviceBinding === null ? {} : { tags: { deviceId: row.deviceBinding } }),
+          meta: { tokenId: row.id },
+        })
+      }
     } catch (err) {
       results.push('failed')
       deps.logger.warn('device credential could not be re-scoped', {

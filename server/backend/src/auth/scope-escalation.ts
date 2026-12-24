@@ -16,8 +16,10 @@
  *   - `preferences-self` → the caller holds it (a token so minted reaches its
  *     SUBJECT's own preferences, never anyone else's, D894);
  *   - a capability scope for a PERSON (a grants row, D1130) → every method it
- *     reaches is one the person reaches (baseline or a held feature, never
- *     admin, no device-scope cap), and the cap is on `PERSON_MINTABLE_CAPABILITIES`;
+ *     reaches is one the person reaches (baseline or a held feature, no
+ *     device-scope cap) or an admin method the hub mounts behind the admin gate
+ *     (`adminGate`, D1240: the gate refuses the token at call time), and the cap
+ *     is on `PERSON_MINTABLE_CAPABILITIES`;
  *     the row is kept whole or refused (`capabilityScopeReachableUnderGrants`);
  *   - a capability grant → the caller holds the SAME grant (type, target or
  *     selector, linked-device rule) with every flavour asked. Narrowing a

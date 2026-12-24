@@ -179,6 +179,13 @@ describe('rescopeDeviceCredentials', () => {
     await w.mint('alice', 31, { label: 'push device 31', scopes: phone })
     await w.mint('alice', 77)
     expect(await w.run()).toMatchObject({ complete: false, rewritten: 1, deferred: 1 })
+    // The row left alone is named with its device, never only counted.
+    expect(w.lines.filter((l) => l.level === 'debug')).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('not in the policy yet'),
+        extra: expect.objectContaining({ tags: { deviceId: expect.any(Number) } }),
+      }),
+    ])
     expect((await w.row(31))?.scopes).toEqual(phone)
     await installPolicy()
     expect(await w.run()).toMatchObject({ complete: true, rewritten: 1, unchanged: 1 })
