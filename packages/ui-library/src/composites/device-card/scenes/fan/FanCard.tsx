@@ -180,7 +180,7 @@ export function FanCard({
       activity={on ? 'run' : 'off'}
       state={{ label, since, tone: on ? 'info' : 'muted' }}
       scene={{
-        fx: on ? (
+        imageFx: on ? (
           <AmbientFx role="fan" activity="run" swing={false} speed={model.speed ?? 60} />
         ) : null,
         columns: {

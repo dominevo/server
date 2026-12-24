@@ -439,6 +439,31 @@ describe('fan card', () => {
   it('blows the breeze faster as the speed rises', () => {
     expect(ambientLayers('fan', 'run')).toContain('breeze')
   })
+
+  it('keeps the breeze inside the drawing zone: never over the columns or the bottom rows', () => {
+    for (const id of ['fan-axes', 'fan-axis-unknown-limits', 'fan-tower', 'fan-onoff']) {
+      for (const orientation of ['horizontal', 'vertical'] as const) {
+        const { container, unmount } = render(
+          <FanCard model={fan(id)} actions={fanActions()} orientation={orientation} />,
+        )
+        const where = `${id} ${orientation}`
+        const breeze = container.querySelectorAll('[data-fx~="breeze"]')
+        expect(breeze, where).toHaveLength(1)
+        expect(breeze[0]?.closest('[data-zone="image"]'), where).not.toBeNull()
+        for (const zone of ['left', 'right', 'bottom']) {
+          expect(container.querySelector(`[data-zone="${zone}"] [data-fx]`), where).toBeNull()
+        }
+        // Nothing of the fan's motion is left on the scene itself, where it would span the controls.
+        expect(container.querySelector('[data-testid="dc-scene"] > [data-fx]'), where).toBeNull()
+        unmount()
+      }
+    }
+  })
+
+  it('draws no breeze for a fan that is off', () => {
+    const { container } = render(<FanCard model={fan('fan-off')} actions={fanActions()} />)
+    expect(container.querySelector('[data-fx]')).toBeNull()
+  })
 })
 
 describe('fan model', () => {

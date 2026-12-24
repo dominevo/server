@@ -6,6 +6,12 @@ import type { ColumnItem } from './column-items'
 interface SceneZonesBase {
   /** Behind everything: the role animation. */
   readonly fx?: ReactNode
+  /**
+   * Motion that belongs to the drawing (the air a fan moves): behind the
+   * drawing and cut at its zone, so it never runs across the columns or the
+   * bottom rows however tall the scene grows.
+   */
+  readonly imageFx?: ReactNode
   readonly image: ReactNode
   /** Anything longer than a compact control, as typed rows: selectors, pills, stats, buttons, a slider, text. */
   readonly bottom?: readonly BottomRow[]
@@ -61,7 +67,7 @@ function columnStack(items: readonly ColumnItem[] | undefined): ReactNode {
  * four zones for every device type. A zone with nothing in it is not rendered.
  */
 export function SceneGrid(props: SceneGridProps): ReactElement {
-  const { fx, image, bottom, corners, bottomCorners, activity, alert = false } = props
+  const { fx, imageFx, image, bottom, corners, bottomCorners, activity, alert = false } = props
   if (props.wide === true) {
     return (
       <div
@@ -101,6 +107,7 @@ export function SceneGrid(props: SceneGridProps): ReactElement {
         </div>
       ) : null}
       <div data-zone="image" className="dc-img relative flex items-center justify-center">
+        {imageFx}
         {image}
       </div>
       {has(left) || has(right) ? (

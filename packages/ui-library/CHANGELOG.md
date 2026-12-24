@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Fan card: the moving air lines stay behind the drawn fan and no longer run across the speed slider, the buttons or the oscillation controls.
+
+## [0.1.100] - 2026-12-24
+
+### Changed
+
 - An editable list keeps the row and its focus while its name field is typed in, and a secret field follows a stored value the host withdraws
 
 ## [0.1.99] - 2026-12-24
