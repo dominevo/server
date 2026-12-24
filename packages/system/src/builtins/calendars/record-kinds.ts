@@ -3,6 +3,8 @@
  */
 import {
   CalendarPreferencesSchema,
+  CalendarReminderSchema,
+  CALENDAR_REMINDERS_MAX,
   MyCalendarNotificationsSchema,
   defineRecordKinds,
   type DefinedRecordKind,
@@ -35,6 +37,28 @@ export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
     updatedAt: z.number(),
   })
 
+/**
+ * What the hub keeps about ONE event's reminders (planning#1452): the reminders of an event in a
+ * calendar that cannot store them, and whether an all-day event is reminded at all (never written
+ * to a source). `eventId` is the id the choice was saved under: one event, one occurrence, or a
+ * series.
+ */
+export type CalendarReminderExceptionBody = {
+  readonly calendarId: string
+  readonly eventId: string
+  readonly reminders?: readonly { readonly minutesBefore: number }[] | undefined
+  readonly allDayReminder?: boolean | undefined
+  readonly updatedAt: number
+}
+export const CalendarReminderExceptionBodySchema: z.ZodType<CalendarReminderExceptionBody> =
+  z.object({
+    calendarId: z.string().min(1),
+    eventId: z.string().min(1),
+    reminders: z.array(CalendarReminderSchema).max(CALENDAR_REMINDERS_MAX).optional(),
+    allDayReminder: z.boolean().optional(),
+    updatedAt: z.number(),
+  })
+
 const _calendarsRecordKinds = defineRecordKinds({
   'notify-user': {
     schema: CalendarNotifyUserBodySchema,
@@ -46,6 +70,18 @@ const _calendarsRecordKinds = defineRecordKinds({
     indexes: [{ name: 'owner', fields: ['ownerUserId'] }],
     retention: {
       none: 'a missing row reads as a person who follows no calendar; losing a row stops that person reminders',
+    },
+  },
+  'reminder-exceptions': {
+    schema: CalendarReminderExceptionBodySchema,
+    class: 'config',
+    writeTrigger:
+      '`calendars-edit` create / update / move saves the reminder choice of one event; delete removes it',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'calendar', fields: ['calendarId'] }],
+    retention: {
+      none: 'the only copy of a reminder choice the calendar itself cannot store; a row whose event was deleted at its source stays, a few bytes',
     },
   },
   'user-prefs': {
@@ -63,6 +99,7 @@ const _calendarsRecordKinds = defineRecordKinds({
 
 export type CalendarsRecordKindsMap = {
   readonly 'notify-user': DefinedRecordKind<z.ZodType<CalendarNotifyUserBody>>
+  readonly 'reminder-exceptions': DefinedRecordKind<z.ZodType<CalendarReminderExceptionBody>>
   readonly 'user-prefs': DefinedRecordKind<z.ZodType<CalendarUserPrefsBody>>
 }
 

@@ -27,8 +27,22 @@ function quietLogger(): IScopedLogger {
 }
 
 const TARGETS: readonly NotificationTargetRef[] = [
-  { id: 't-ann', name: "Ann's phone", kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'ann' },
-  { id: 't-bob', name: "Bob's phone", kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'bob' },
+  {
+    id: 't-ann',
+    name: "Ann's phone",
+    kind: 'app',
+    addonId: 'x',
+    enabled: true,
+    ownerUserId: 'ann',
+  },
+  {
+    id: 't-bob',
+    name: "Bob's phone",
+    kind: 'app',
+    addonId: 'x',
+    enabled: true,
+    ownerUserId: 'bob',
+  },
   { id: 't-hall', name: 'Hall tablet', kind: 'app', addonId: 'x', enabled: true },
 ]
 
@@ -157,7 +171,10 @@ describe('calendar-notifications: every person has their own rule', () => {
 
   it('a stored row that is not a rule is never read as "follows nothing"', async () => {
     const { provider, store, access } = await world()
-    await provider.setMine({ caller: ann, followed: { 'g:home': { enabled: true, reminders: [] } } })
+    await provider.setMine({
+      caller: ann,
+      followed: { 'g:home': { enabled: true, reminders: [] } },
+    })
     const kind = access.kind(calendarsRecordKinds['notify-user'])
     await kind.patch('ann', { allDayTime: { daysBefore: 99, minuteOfDay: 0 } })
     await expect(store.load('ann')).rejects.toBeInstanceOf(CalendarRuleUnreadableError)

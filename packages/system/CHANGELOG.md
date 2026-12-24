@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
 - Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
+- A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
 
 ### Changed
 

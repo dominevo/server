@@ -170,7 +170,9 @@ function uidLessEventId(
   title: string,
   ordinal: number,
 ): string {
-  const digest = createHash('sha256').update(`${String(endMs)}\u0000${title}`).digest('hex')
+  const digest = createHash('sha256')
+    .update(`${String(endMs)}\u0000${title}`)
+    .digest('hex')
   const base = `${entityId}:${String(startMs)}:${digest.slice(0, 12)}`
   return ordinal === 0 ? base : `${base}:${String(ordinal)}`
 }
@@ -259,7 +261,9 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
    * call failed, or no connected Home Assistant lists the entity right now (a disconnected one
    * has no states at all). Its missing events are "unknown", not "none".
    */
-  async function readEvents(input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> {
+  async function readEvents(
+    input: CalendarListEventsInput,
+  ): Promise<CalendarListEventsCheckedResult> {
     const startIso = new Date(input.startMs).toISOString()
     const endIso = new Date(input.endMs).toISOString()
     const wanted =

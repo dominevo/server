@@ -112,6 +112,7 @@ describe('createGoogleCalendarSource', () => {
         name: 'Personal',
         source: 'addon',
         enabled: true,
+        storesReminders: true,
         // An account without the event-write grant is never writable.
         writes: [],
         writesBlocked: { reason: 'source-read-only' },
@@ -376,6 +377,99 @@ describe('createGoogleCalendarSource: event writes (planning#1393)', () => {
       ['delete', 'a@g'],
     ])
     expect(calls[1]?.input).toMatchObject({ eventId: 'e9' })
+  })
+
+  it('reads only popup reminders: the default is absent, e-mail alone is none (planning#1452)', () => {
+    const base = {
+      id: 'x',
+      start: { dateTime: '2026-12-07T10:00:00Z' },
+      end: { dateTime: '2026-12-07T11:00:00Z' },
+    }
+    const calendarDefault = mapGoogleEvent('c', { ...base, reminders: { useDefault: true } })
+    expect(calendarDefault !== null && 'reminders' in calendarDefault).toBe(false)
+    expect(mapGoogleEvent('c', base)?.reminders).toBeUndefined()
+    expect(
+      mapGoogleEvent('c', {
+        ...base,
+        reminders: {
+          useDefault: false,
+          overrides: [
+            { method: 'popup', minutes: 30 },
+            { method: 'email', minutes: 60 },
+            { method: 'popup', minutes: 10 },
+          ],
+        },
+      })?.reminders,
+    ).toEqual([{ minutesBefore: 10 }, { minutesBefore: 30 }])
+    expect(
+      mapGoogleEvent('c', {
+        ...base,
+        reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 60 }] },
+      })?.reminders,
+    ).toEqual([])
+    expect(mapGoogleEvent('c', { ...base, reminders: { useDefault: false } })?.reminders).toEqual(
+      [],
+    )
+  })
+
+  it('writes popup reminders and leaves the e-mail reminders of the event alone (planning#1452)', async () => {
+    const getEvent = vi.fn(async () => ({
+      id: 'e9',
+      reminders: {
+        useDefault: false,
+        overrides: [
+          { method: 'email', minutes: 1440 },
+          { method: 'popup', minutes: 5 },
+        ],
+      },
+    }))
+    const { provider, calls } = setup({ canWrite: true, api: { getEvent } })
+    const bodyOf = (index: number): unknown =>
+      (calls[index]?.input as { body: { reminders?: unknown } }).body.reminders
+
+    await provider.createEvent?.({
+      calendarId: 'google_001:a@g',
+      event: { ...timed, reminders: [{ minutesBefore: 15 }] },
+    })
+    expect(bodyOf(0)).toEqual({ useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] })
+
+    await provider.updateEvent?.({
+      calendarId: 'google_001:a@g',
+      eventId: 'e9',
+      event: { ...timed, reminders: [{ minutesBefore: 20 }] },
+    })
+    expect(bodyOf(1)).toEqual({
+      useDefault: false,
+      overrides: [
+        { method: 'email', minutes: 1440 },
+        { method: 'popup', minutes: 20 },
+      ],
+    })
+
+    // "Nobody": no popup is left, the e-mail stays.
+    await provider.updateEvent?.({
+      calendarId: 'google_001:a@g',
+      eventId: 'e9',
+      event: { ...timed, reminders: [] },
+    })
+    expect(bodyOf(2)).toEqual({
+      useDefault: false,
+      overrides: [{ method: 'email', minutes: 1440 }],
+    })
+
+    // Back to the calendar's default.
+    await provider.updateEvent?.({
+      calendarId: 'google_001:a@g',
+      eventId: 'e9',
+      event: { ...timed, reminders: null },
+    })
+    expect(bodyOf(3)).toEqual({ useDefault: true })
+
+    // An edit that does not mention reminders does not send the block, and reads nothing first.
+    getEvent.mockClear()
+    await provider.updateEvent?.({ calendarId: 'google_001:a@g', eventId: 'e9', event: timed })
+    expect(bodyOf(4)).toBeUndefined()
+    expect(getEvent).not.toHaveBeenCalled()
   })
 
   it.each([

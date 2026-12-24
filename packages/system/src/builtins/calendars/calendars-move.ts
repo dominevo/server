@@ -46,6 +46,8 @@ function draftOf(event: CalendarEvent): CalendarEventDraft {
     ...(event.allDay !== undefined ? { allDay: event.allDay } : {}),
     ...(event.description !== undefined ? { description: event.description } : {}),
     ...(event.location !== undefined ? { location: event.location } : {}),
+    // A copy keeps the event's own reminders when the target can store them (planning#1452).
+    ...(event.reminders !== undefined ? { reminders: event.reminders } : {}),
   }
 }
 

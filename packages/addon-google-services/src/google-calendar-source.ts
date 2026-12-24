@@ -12,6 +12,7 @@ import type {
   CalendarListEventsCheckedResult,
   CalendarListEventsInput,
   CalendarMoveLoss,
+  CalendarReminder,
   CalendarSourceMoveInput,
   CalendarUnread,
   CalendarSourceMoveRefusalReason,
@@ -22,6 +23,7 @@ import type {
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
+import { CALENDAR_REMINDER_MAX_MINUTES, CALENDAR_REMINDERS_MAX } from '@dominevo/types'
 import { z } from 'zod'
 import { parseStampedCalendarId, stampCalendarId } from './google-broker-registry.js'
 import { GOOGLE_CALENDAR_API } from './google-types.js'
@@ -90,6 +92,18 @@ export interface GoogleEventBody {
   readonly location: string | null
   readonly start: GoogleEventTime
   readonly end: GoogleEventTime
+  /** Absent leaves the event's reminders as they are. */
+  readonly reminders?: GoogleEventReminders
+}
+
+export interface GoogleReminderOverride {
+  readonly method: string
+  readonly minutes: number
+}
+
+export interface GoogleEventReminders {
+  readonly useDefault: boolean
+  readonly overrides?: readonly GoogleReminderOverride[]
 }
 
 const GoogleCalendarListEntrySchema = z.object({
@@ -122,7 +136,9 @@ const GoogleEventEntrySchema = z.object({
   reminders: z
     .object({
       useDefault: z.boolean().optional(),
-      overrides: z.array(z.unknown()).optional(),
+      overrides: z
+        .array(z.object({ method: z.string().optional(), minutes: z.number().optional() }))
+        .optional(),
     })
     .optional(),
   attachments: z.array(z.unknown()).optional(),
@@ -232,6 +248,50 @@ export function parseGoogleInstant(value: string): number | null {
   return Number.isFinite(ms) ? ms : null
 }
 
+const POPUP = 'popup'
+
+function completeOverrides(ev: GoogleEventEntry): readonly GoogleReminderOverride[] {
+  return (ev.reminders?.overrides ?? []).flatMap((o) =>
+    o.method !== undefined && o.minutes !== undefined
+      ? [{ method: o.method, minutes: o.minutes }]
+      : [],
+  )
+}
+
+/**
+ * The event's OWN reminders that reach a phone: its popup overrides. Absent when the event follows
+ * the calendar's default. An event whose only overrides are e-mails has none of ours: `[]`.
+ */
+export function googlePopupReminders(
+  ev: GoogleEventEntry,
+): readonly CalendarReminder[] | undefined {
+  if (ev.reminders === undefined || ev.reminders.useDefault !== false) return undefined
+  const minutes = completeOverrides(ev)
+    .filter((o) => o.method === POPUP)
+    .map((o) => Math.round(o.minutes))
+    .filter((m) => m >= 0 && m <= CALENDAR_REMINDER_MAX_MINUTES)
+  return [...new Set(minutes)]
+    .toSorted((a, b) => a - b)
+    .slice(0, CALENDAR_REMINDERS_MAX)
+    .map((minutesBefore) => ({ minutesBefore }))
+}
+
+/**
+ * The reminders block of a write: the popups asked for, next to every other override the event
+ * already has (an e-mail reminder is the person's own and is never touched).
+ */
+export function googleRemindersBody(
+  reminders: readonly CalendarReminder[],
+  existing: GoogleEventEntry | null,
+): GoogleEventReminders {
+  const others =
+    existing === null ? [] : completeOverrides(existing).filter((o) => o.method !== POPUP)
+  return {
+    useDefault: false,
+    overrides: [...others, ...reminders.map((r) => ({ method: POPUP, minutes: r.minutesBefore }))],
+  }
+}
+
 /** All-day Google `date` is YYYY-MM-DD (exclusive end). */
 export function mapGoogleEvent(calendarId: string, ev: GoogleEventEntry): CalendarEvent | null {
   const startDate = ev.start?.date
@@ -262,7 +322,13 @@ export function mapGoogleEvent(calendarId: string, ev: GoogleEventEntry): Calend
     ...(ev.description !== undefined ? { description: ev.description } : {}),
     ...(ev.location !== undefined ? { location: ev.location } : {}),
     ...seriesOf(ev),
+    ...remindersOf(ev),
   }
+}
+
+function remindersOf(ev: GoogleEventEntry): { readonly reminders?: CalendarReminder[] } {
+  const reminders = googlePopupReminders(ev)
+  return reminders === undefined ? {} : { reminders: [...reminders] }
 }
 
 /** The series an event belongs to: an instance names it, the recurring event itself is it. */
@@ -273,12 +339,13 @@ function seriesOf(ev: GoogleEventEntry): { readonly seriesId?: string } {
 
 /**
  * The extras a plain copy into another calendar would lose, from what this event REALLY has:
- * guests other than the calendar's own entry, reminders of its own, attachments, a video link.
+ * guests other than the calendar's own entry, attachments, a video link. Popup reminders are not
+ * a loss: they travel with the event (planning#1452). E-mail reminders are, a copy has none.
  */
 export function googleEventCarries(ev: GoogleEventEntry): readonly CalendarMoveLoss[] {
   const out: CalendarMoveLoss[] = []
   if ((ev.attendees ?? []).some((a) => a.self !== true)) out.push('guests')
-  if (ev.reminders?.useDefault === false && (ev.reminders.overrides ?? []).length > 0) {
+  if (ev.reminders?.useDefault === false && completeOverrides(ev).some((o) => o.method !== POPUP)) {
     out.push('reminders')
   }
   if ((ev.attachments ?? []).length > 0) out.push('attachments')
@@ -512,7 +579,9 @@ export function createGoogleCalendarSource(
    * completely: its account needs a sign-in, Google did not answer for it, or it is not a calendar
    * this source knows right now. An unread calendar's missing events are "unknown", not "none".
    */
-  async function readEvents(input: CalendarListEventsInput): Promise<CalendarListEventsCheckedResult> {
+  async function readEvents(
+    input: CalendarListEventsInput,
+  ): Promise<CalendarListEventsCheckedResult> {
     const timeMin = new Date(input.startMs).toISOString()
     const timeMax = new Date(input.endMs).toISOString()
     const byBroker = new Map(deps.accounts().map((a) => [a.brokerId, a]))
@@ -585,21 +654,41 @@ export function createGoogleCalendarSource(
           stamped,
           await api.insertEvent({
             calendarId: googleCalendarId,
-            body: googleEventBody(input.event, zone()),
+            body: {
+              ...googleEventBody(input.event, zone()),
+              ...(input.event.reminders !== undefined
+                ? { reminders: googleRemindersBody(input.event.reminders, null) }
+                : {}),
+            },
           }),
         ),
       ),
     updateEvent: (input: CalendarUpdateEventInput) =>
-      write(input.calendarId, async ({ api, googleCalendarId, stamped }) =>
-        answer(
+      write(input.calendarId, async ({ api, googleCalendarId, stamped }) => {
+        const asked = input.event.reminders
+        // `null` = back to the calendar's default; a list = these popups, the rest kept. The
+        // event is read first so its e-mail reminders survive the write.
+        const reminders: GoogleEventReminders | undefined =
+          asked === undefined
+            ? undefined
+            : asked === null
+              ? { useDefault: true }
+              : googleRemindersBody(
+                  asked,
+                  await api.getEvent({ calendarId: googleCalendarId, eventId: input.eventId }),
+                )
+        return answer(
           stamped,
           await api.patchEvent({
             calendarId: googleCalendarId,
             eventId: input.eventId,
-            body: googleEventBody(input.event, zone()),
+            body: {
+              ...googleEventBody(input.event, zone()),
+              ...(reminders !== undefined ? { reminders } : {}),
+            },
           }),
-        ),
-      ),
+        )
+      }),
     deleteEvent: (input: CalendarDeleteEventInput) =>
       write(input.calendarId, async ({ api, googleCalendarId }) => {
         await api.deleteEvent({ calendarId: googleCalendarId, eventId: input.eventId })
@@ -732,6 +821,8 @@ export function createGoogleCalendarSource(
               name: c.summary,
               source: 'addon',
               enabled: true,
+              // An event's popup reminders are read from and written to Google.
+              storesReminders: true,
               // Writes only where the account's grant allows them AND the calendar's role does.
               ...writesOf(account.canWriteEvents, c.accessRole),
             })

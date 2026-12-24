@@ -84,8 +84,18 @@ describe('series and extras', () => {
     expect(
       googleEventCarries({ id: 'x', reminders: { useDefault: false, overrides: [] } }),
     ).toEqual([])
+    // a popup reminder travels with the event (planning#1452); an e-mail one does not
     expect(
-      googleEventCarries({ id: 'x', reminders: { useDefault: false, overrides: [{}] } }),
+      googleEventCarries({
+        id: 'x',
+        reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }] },
+      }),
+    ).toEqual([])
+    expect(
+      googleEventCarries({
+        id: 'x',
+        reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 10 }] },
+      }),
     ).toEqual(['reminders'])
     expect(googleEventCarries({ id: 'x', visibility: 'default', transparency: 'opaque' })).toEqual(
       [],

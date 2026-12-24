@@ -103,7 +103,10 @@ export async function readCalendarsChecked(
   input: CalendarsCheckedReadInput,
 ): Promise<CalendarListEventsCheckedResult> {
   const sources = deps.sources()
-  const bySource = new Map<string, { readonly source: CalendarSourceEntry; readonly ids: string[] }>()
+  const bySource = new Map<
+    string,
+    { readonly source: CalendarSourceEntry; readonly ids: string[] }
+  >()
   const unread: CalendarUnread[] = []
   for (const calendarId of new Set(input.calendarIds)) {
     const source = owningSourceOf(calendarId, sources)

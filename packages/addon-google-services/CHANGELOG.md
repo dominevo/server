@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.9] - 2026-12-24
+### Added
+
+- The popup reminders of a Google event are read and written; its e-mail reminders are left as they are.
 
 ### Changed
 

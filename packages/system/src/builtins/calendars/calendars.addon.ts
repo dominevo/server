@@ -28,6 +28,11 @@ import { createCalendarAppSource } from './app-source.js'
 import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
 import { localCalendarIdOf, stampCalendarId } from './calendars-checked-read.js'
+import { withReminderChoices } from './calendars-edit-reminders.js'
+import {
+  CalendarReminderExceptions,
+  overlayReminderChoices,
+} from './calendar-reminder-exceptions.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
@@ -54,6 +59,7 @@ export class CalendarsAddon extends BaseAddon {
   readonly id = 'calendars'
   private prefsStore: CalendarPrefsStore | null = null
   private imported: ImportedCalendars | null = null
+  private exceptions: CalendarReminderExceptions | null = null
 
   constructor() {
     super({})
@@ -69,6 +75,8 @@ export class CalendarsAddon extends BaseAddon {
     this.prefsStore = CalendarPrefsStore.of(records)
     const imported = new ImportedCalendars(records, this.ctx.logger)
     this.imported = imported
+    const exceptions = CalendarReminderExceptions.of(records)
+    this.exceptions = exceptions
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
       listEvents: async (input) => this.listEvents(input),
@@ -87,11 +95,21 @@ export class CalendarsAddon extends BaseAddon {
       },
       {
         capability: calendarsEditCapability,
-        provider: createCalendarsWriter({
-          sources: () => this.sources(),
-          logger: this.ctx.logger,
-          timeoutMs: PER_SOURCE_TIMEOUT_MS,
-        }),
+        provider: withReminderChoices(
+          createCalendarsWriter({
+            sources: () => this.sources(),
+            logger: this.ctx.logger,
+            timeoutMs: PER_SOURCE_TIMEOUT_MS,
+          }),
+          {
+            exceptions,
+            sources: () => this.sources(),
+            timeoutMs: PER_SOURCE_TIMEOUT_MS,
+            logger: this.ctx.logger,
+            now: () => Date.now(),
+            onWritten: () => {},
+          },
+        ),
       },
       {
         capability: calendarNotificationsCapability,
@@ -182,7 +200,9 @@ export class CalendarsAddon extends BaseAddon {
         const localIds: readonly string[] | undefined =
           wanted === null
             ? undefined
-            : [...wanted].map((id) => localCalendarIdOf(id, s.id)).filter((id): id is string => id !== null)
+            : [...wanted]
+                .map((id) => localCalendarIdOf(id, s.id))
+                .filter((id): id is string => id !== null)
         return [
           s.id,
           async (): Promise<readonly CalendarEvent[]> => {
@@ -199,7 +219,9 @@ export class CalendarsAddon extends BaseAddon {
                 ...ev,
                 calendarId: stampCalendarId(s.id, ev.calendarId),
                 id: stampCalendarId(s.id, ev.id),
-                ...(ev.seriesId !== undefined ? { seriesId: stampCalendarId(s.id, ev.seriesId) } : {}),
+                ...(ev.seriesId !== undefined
+                  ? { seriesId: stampCalendarId(s.id, ev.seriesId) }
+                  : {}),
               }),
             )
           },
@@ -217,7 +239,24 @@ export class CalendarsAddon extends BaseAddon {
         })
       }
     }
-    return out.toSorted((a, b) => a.startMs - b.startMs)
+    return this.withReminderChoices(out.toSorted((a, b) => a.startMs - b.startMs))
+  }
+
+  /** The hub's per-event reminder choices over what the sources answered. */
+  private async withReminderChoices(
+    events: readonly CalendarEvent[],
+  ): Promise<readonly CalendarEvent[]> {
+    if (this.exceptions === null || events.length === 0) return events
+    try {
+      const choices = await this.exceptions.forCalendars(events.map((e) => e.calendarId))
+      return overlayReminderChoices(events, choices)
+    } catch (err: unknown) {
+      // The calendar is still shown; only the reminder plan must not go on without the choices.
+      this.ctx.logger.warn('calendar events listed without their reminder choices', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return events
+    }
   }
 
   private async getPreferences(caller: CapCaller): Promise<CalendarPreferences> {
