@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 - A stream between two nodes opened by an addon no longer fails with "socket hang up" on Node 24.24
+- A stream between two nodes opened by an addon no longer fails with "socket hang up" on Node 24.24, and one that gets no answer fails after 10 seconds instead of waiting forever
 
 ## [0.1.207] - 2026-12-24
 

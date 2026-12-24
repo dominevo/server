@@ -34,6 +34,7 @@ import type { NodeStreamProver } from './mesh-dial-identity.js'
 import { NODE_STREAM_WS_CLIENT_OPTIONS } from './node-stream-splice.js'
 
 export const NODE_STREAM_HELLO_HEADER = 'x-node-stream-hello'
+/** The whole dial: TLS, the proof and the hub's answer. Under the ticket's life (15 s). */
 const DIAL_TIMEOUT_MS = 10_000
 
 export interface PinnedHubDialArgs {
@@ -112,7 +113,7 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
   const ws = new WebSocket(ticket.url, {
     ...NODE_STREAM_WS_CLIENT_OPTIONS,
     createConnection: () => socket,
-    handshakeTimeout: timeoutMs,
+    // No `handshakeTimeout`: it does not fire on a socket made here. `dialTimer` is the bound.
     // Held: `sendUpgrade` below ends it, and until then not one HTTP byte is written.
     finishRequest: (req) => {
       request = req
@@ -121,11 +122,13 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
 
   return new Promise<PinnedHubDialResult>((resolve) => {
     let secured = false
+    /** What the dial is waiting for, to name it when the bound runs out. */
+    let waitingFor = 'TLS handshake'
     let settled = false
     const settle = (result: PinnedHubDialResult): void => {
       if (settled) return
       settled = true
-      clearTimeout(tlsTimer)
+      clearTimeout(dialTimer)
       resolve(result)
     }
     /** Give the dial up. Settles first: tearing the socket down makes `ws` report an error too. */
@@ -148,10 +151,11 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
         'node stream dial: the hub did not answer',
         { reason },
       )
-    const tlsTimer = setTimeout(
-      () => noAnswer(`no TLS handshake within ${timeoutMs} ms`),
-      timeoutMs,
-    )
+    const dialTimer = setTimeout(() => {
+      const reason = `no ${waitingFor} within ${timeoutMs} ms`
+      if (!secured) noAnswer(reason)
+      else abandon('dial-failed', reason, 'node stream dial timed out', { reason })
+    }, timeoutMs)
 
     const sendUpgrade = async (): Promise<void> => {
       const seen = socket.getPeerX509Certificate()?.fingerprint256
@@ -163,6 +167,7 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
         )
         return
       }
+      waitingFor = 'signed proof'
       let proof: NodeStreamDialProof
       try {
         proof = await args.prove({
@@ -184,18 +189,26 @@ export async function dialPinnedHub(args: PinnedHubDialArgs): Promise<PinnedHubD
         )
         return
       }
-      // The hub may have gone, or the handshake timed out, while the proof was being signed.
+      // The hub may have gone, or the dial run out of time, while the proof was being signed.
       if (settled || request === null) return
       const hello = Buffer.from(JSON.stringify({ role, proof })).toString('base64url')
       request.setHeader('authorization', `Bearer ${ticket.token}`)
       request.setHeader(NODE_STREAM_HELLO_HEADER, hello)
       request.end()
+      waitingFor = 'answer to the upgrade'
     }
 
     socket.once('secureConnect', () => {
       secured = true
-      clearTimeout(tlsTimer)
-      void sendUpgrade()
+      sendUpgrade().catch((cause: unknown) => {
+        const reason = cause instanceof Error ? cause.message : String(cause)
+        abandon(
+          'dial-failed',
+          `the upgrade could not be sent: ${reason}`,
+          'node stream dial: the upgrade could not be sent',
+          { reason },
+        )
+      })
     })
     ws.once('open', () => {
       ws.off('error', onError)
