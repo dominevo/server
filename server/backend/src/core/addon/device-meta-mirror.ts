@@ -200,6 +200,8 @@ export class DeviceMetaMirror {
   private readonly grantees = new Map<number, readonly string[]>()
   private readonly gate: SingleFlightRefresh
   private readonly absence = new ConfirmedAbsence()
+  /** Known devices a read did not return, while nothing proved that the store answers at all. */
+  private readonly silentWitnesses = new Set<number>()
   /** Unknown ids already asked for → when; keeps a burst (and a missing device) to one read per window. */
   private readonly probed = new Map<number, number>()
   /** Failed refreshes awaiting a retry → attempts made so far. */
@@ -505,6 +507,10 @@ export class DeviceMetaMirror {
    * Record the devices a scoped read did not return. When it returned nothing at all, the store may
    * not be able to answer yet: they are asked for once more together with a device known to exist,
    * and only a read that returns that one counts.
+   *
+   * One that does not come back either was removed and its event was lost, or the store does not
+   * answer: this read cannot tell. It stays in the mirror and the next question asks for another
+   * one. As soon as one comes back, those that did not are read again like any changed device.
    */
   private async confirmAbsent(missing: readonly number[], answeredOne: boolean): Promise<void> {
     if (missing.length === 0 || !this.absence.ready) return
@@ -512,7 +518,7 @@ export class DeviceMetaMirror {
       this.absence.confirm(missing)
       return
     }
-    const [witness] = this.meta.keys()
+    const witness = this.nextWitness()
     if (witness === undefined) return
     try {
       const rows: unknown = await this.read([...missing, witness])
@@ -522,12 +528,27 @@ export class DeviceMetaMirror {
           typeof row === 'object' && row !== null ? Reflect.get(row, 'id') : undefined,
         ),
       )
-      if (present.has(witness)) this.absence.confirm(missing.filter((id) => !present.has(id)))
+      if (!present.has(witness)) {
+        this.silentWitnesses.add(witness)
+        return
+      }
+      this.absence.confirm(missing.filter((id) => !present.has(id)))
+      const silent = new Set(this.silentWitnesses)
+      this.silentWitnesses.clear()
+      if (silent.size > 0) void this.gate.request(silent)
     } catch (err) {
       this.logger.warn('missing devices could not be confirmed as gone — they stay unknown', {
         meta: { error: errMsg(err), devices: missing.length },
       })
     }
+  }
+
+  /** The first known device not yet found silent; from the start again when all of them were. */
+  private nextWitness(): number | undefined {
+    for (const id of this.meta.keys()) if (!this.silentWitnesses.has(id)) return id
+    this.silentWitnesses.clear()
+    const [first] = this.meta.keys()
+    return first
   }
 
   /**

@@ -507,6 +507,30 @@ describe('DeviceMetaMirror — a device is absent only when a read confirmed it 
     expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
   })
 
+  it('also when known devices were removed and their events were lost', async () => {
+    const h = store([1, 2, 3])
+    await h.mirror.refreshAll()
+    h.holds([3])
+    for (let i = 0; i < 3; i += 1) await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true)
+    // They are read again once the store has proved that it answers, and are gone as well.
+    await vi.waitFor(() => expect(h.mirror.list().map(({ id }) => id)).toEqual([3]))
+    expect(h.mirror.isConfirmedAbsent(1)).toBe(true)
+  })
+
+  it('a store that stops answering takes no known device out of the mirror', async () => {
+    const h = store([1, 2, 3])
+    await h.mirror.refreshAll()
+    h.holds([])
+    for (let i = 0; i < 8; i += 1) await h.ask(GONE)
+    expect(h.mirror.list().map(({ id }) => id)).toEqual([1, 2, 3])
+    h.holds([1, 2, 3])
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(h.mirror.list().map(({ id }) => id)).toEqual([1, 2, 3])
+  })
+
   it('until its row comes back, in a scoped read or a fleet read', async () => {
     const h = store([1])
     await h.mirror.refreshAll()
