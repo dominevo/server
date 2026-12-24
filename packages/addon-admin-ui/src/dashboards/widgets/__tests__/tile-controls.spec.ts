@@ -73,6 +73,16 @@ describe('the controls of a tile', () => {
     expect(partsAt(playerOff(101), 300)).toEqual(['Turn on'])
   })
 
+  it('of a player whose main control is play lead with it, then the volume gives way to its mute', () => {
+    const [volume, play, ...rest] = playerPlaying(101).rowActions ?? []
+    if (!volume || !play) throw new Error('the player has no controls')
+    // The hub puts the unit a person chose first.
+    const chosen: DeviceTile = { ...playerPlaying(101), rowActions: [play, volume, ...rest] }
+    expect(partsAt(chosen, 178)).toEqual(['Pause', 'Mute'])
+    expect(partsAt(chosen, 194)).toEqual(['Pause', 'Mute', 'Previous', 'Next'])
+    expect(partsAt(chosen, 218)).toEqual(['Pause', 'stepper', 'Mute'])
+  })
+
   it('keep a value with no button beside it, where it fits', () => {
     expect(partsAt(lampOn(101), 140)).toEqual(['Turn off', 'stepper'])
   })
