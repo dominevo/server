@@ -45,6 +45,14 @@ function atItems(
   })
 }
 
+/**
+ * Sections are always packed: a gap above one is closed, unlike a gap between widgets, which a
+ * resize may have left on purpose. A section that grew pushes down the ones under it.
+ */
+function settleSections(sections: readonly SectionPos[], columns: number): readonly SectionPos[] {
+  return atItems(sections, pack(sections.map(sectionItem), columns))
+}
+
 function deriveSection(pos: SectionPos, columns: number): SectionPos {
   if (pos.w <= columns) return pos
   return { ...pos, w: columns, widgets: [...reflow(pos.widgets, columns)] }
@@ -105,7 +113,7 @@ function completeLayout(
   }
 
   const kept = keepKnown(layout.sections, page.sections).flatMap(settle)
-  const settled = atItems(kept, pack(kept.map(sectionItem), columns))
+  const settled = settleSections(kept, columns)
   const placed = new Set(settled.map(({ id }) => id))
   const sections = page.sections
     .filter(({ id }) => !placed.has(id))
@@ -122,7 +130,7 @@ function completeLayout(
         }),
       ]
     }, settled)
-  return { sections: [...sections] }
+  return { ...layout, sections: [...sections] }
 }
 
 function sourcesOf(page: DashboardPage, breakpoint: DashboardBreakpoint): readonly PageLayout[] {
@@ -139,18 +147,20 @@ export function layoutFor(page: DashboardPage, breakpoint: DashboardBreakpoint):
   return { layout: completeLayout(page, start, sources, columns), derived: true }
 }
 
-/** Stores the layout of one breakpoint; the others stay as they are, derived ones included. */
+/** Stores the layout of one breakpoint, its sections settled; the other breakpoints stay as they are. */
 export function withLayout(
   page: DashboardPage,
   breakpoint: DashboardBreakpoint,
   layout: PageLayout,
 ): DashboardPage {
-  return { ...page, layouts: { ...page.layouts, [breakpoint]: layout } }
+  const sections = [...settleSections(layout.sections, DASHBOARD_COLUMNS[breakpoint])]
+  return { ...page, layouts: { ...page.layouts, [breakpoint]: { ...layout, sections } } }
 }
 
 /**
- * Run after every edit of the sections or widgets of a page: each STORED layout gains what was
- * added, at the first free place, and loses what was deleted. No layout is created.
+ * Run after every edit of a page, of its sections and widgets or of a layout: each STORED layout
+ * gains what was added, at the first free place, loses what was deleted, and has its sections packed.
+ * No layout is created.
  */
 export function reconcile(page: DashboardPage): DashboardPage {
   const complete = (breakpoint: DashboardBreakpoint): PageLayout | undefined => {
@@ -164,6 +174,7 @@ export function reconcile(page: DashboardPage): DashboardPage {
   return {
     ...page,
     layouts: {
+      ...page.layouts,
       ...(phone && { phone }),
       ...(tablet && { tablet }),
       ...(desktop && { desktop }),

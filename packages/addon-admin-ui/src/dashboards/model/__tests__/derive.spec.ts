@@ -132,6 +132,26 @@ describe('withLayout', () => {
   })
 })
 
+describe('withLayout with a section that grew', () => {
+  it('pushes down the section under it', () => {
+    const stack = (rows: number): PageLayout => ({
+      sections: [
+        pos('sectaaaa', 0, 0, 12, at('widgaaaa', 0, 0, 6, rows), at('widgbbbb', 6, 0, 2, 1)),
+        pos('sectbbbb', 0, 2, 12, at('widgcccc', 0, 0, 2, 1)),
+      ],
+    })
+    const page = withLayout(home, 'desktop', stack(5))
+    expect(sectionOf(page.layouts.desktop, 'sectbbbb').y).toBe(5)
+    expectSound(page)
+  })
+})
+
+describe('sectionItem', () => {
+  it('gives a section with no widget one row, so two never share a place', () => {
+    expect(sectionItem(pos('sectaaaa', 0, 3, 4))).toEqual(at('sectaaaa', 0, 3, 4, 1))
+  })
+})
+
 describe('reconcile', () => {
   const phone: PageLayout = {
     sections: [
@@ -168,6 +188,66 @@ describe('reconcile', () => {
     )
     expect(page.layouts.tablet).toBeUndefined()
     expectSound(page)
+  })
+
+  it('closes a gap above a section and keeps a gap above a widget', () => {
+    const page = reconcile(
+      pageOf([section('sectaaaa', 'widgaaaa')], {
+        phone: { sections: [pos('sectaaaa', 0, 6, 4, at('widgaaaa', 0, 2, 2, 1))] },
+      }),
+    )
+    expect(page.layouts.phone).toEqual({
+      sections: [pos('sectaaaa', 0, 0, 4, at('widgaaaa', 0, 2, 2, 1))],
+    })
+  })
+
+  it('a widget changing section keeps the size of its own layout, not of another', () => {
+    const one = (w: number, h: number): PageLayout => ({
+      sections: [pos('sectaaaa', 0, 0, 4, at('widgaaaa', 0, 0, w, h)), pos('sectbbbb', 0, h, 4)],
+    })
+    const page = reconcile(
+      pageOf([section('sectaaaa'), section('sectbbbb', 'widgaaaa')], {
+        phone: one(4, 1),
+        desktop: one(3, 2),
+      }),
+    )
+    expect(sectionOf(page.layouts.phone, 'sectbbbb').widgets).toEqual([at('widgaaaa', 0, 0, 4, 1)])
+    expect(sectionOf(page.layouts.desktop, 'sectbbbb').widgets).toEqual([
+      at('widgaaaa', 0, 0, 3, 2),
+    ])
+  })
+
+  it('a section added in one layout keeps its width and arrangement in the others', () => {
+    const added = pos('sectcccc', 0, 1, 5, at('widgdddd', 3, 0, 2, 1))
+    const page = reconcile(
+      pageOf([...home.sections, section('sectcccc', 'widgdddd')], {
+        desktop,
+        tablet: { sections: [added] },
+      }),
+    )
+    expect(sectionOf(page.layouts.desktop, 'sectcccc')).toEqual({ ...added, y: 2 })
+    expectSound(page)
+  })
+
+  it('refits a section wider than its page', () => {
+    const page = reconcile(
+      pageOf([section('sectaaaa', 'widgaaaa')], {
+        phone: { sections: [pos('sectaaaa', 0, 0, 8, at('widgaaaa', 4, 0, 4, 1))] },
+      }),
+    )
+    expect(page.layouts.phone?.sections).toEqual([
+      pos('sectaaaa', 0, 0, 4, at('widgaaaa', 0, 0, 4, 1)),
+    ])
+  })
+
+  it('keeps what a newer version wrote, a layout of a fourth breakpoint included', () => {
+    const [first] = phone.sections
+    if (!first) throw new Error('the fixture has a section')
+    const later = pageOf([section('sectbbbb', 'widgcccc')], {
+      wall: { sections: [] },
+      phone: { dense: true, sections: [{ ...first, folded: true }] },
+    })
+    expect(reconcile(later)).toEqual(later)
   })
 
   it('drops a deleted widget and a deleted section, and closes the gap', () => {
