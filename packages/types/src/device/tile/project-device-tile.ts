@@ -581,7 +581,8 @@ export function projectDeviceTile(
     live || state === 'unknown' ? projectRowActions({ model, identity, state, look, choice }) : []
   const pair = unknownPairOf(model, identity, state, look?.pair, choice, parts)
   const oscillation = live && identity.kind === 'fan' ? tileOscillationOf(model) : undefined
-  const tone = tileToneOf(identity.kind, state, look?.tone ?? 'muted', model.scene.mode)
+  const doing = model.tileState?.kind === identity.kind ? model.tileState.activity : undefined
+  const tone = tileToneOf(identity.kind, state, look?.tone ?? 'muted', model.scene.mode, doing)
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
   const remote = heroRemoteOpen(model) !== null

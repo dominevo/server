@@ -11,7 +11,7 @@
         "known": true,
         "value": "heat"
       },
-      "tone": "primary",
+      "tone": "heat",
       "control": {
         "kind": "toggle",
         "actionId": "climate.off",
@@ -89,7 +89,7 @@
         "known": true,
         "value": "heat"
       },
-      "tone": "primary",
+      "tone": "heat",
       "control": {
         "kind": "toggle",
         "actionId": "climate.off",

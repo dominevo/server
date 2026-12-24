@@ -150,3 +150,11 @@ export {
 export { resolveOwnPower } from './own-power.js'
 export { climateOnModeOf, recordedOnMode } from './climate-view.js'
 export { waterHeaterOnModeOf } from './hero-contributions-climate.js'
+export {
+  heatPumpActivityOf,
+  WATER_HEATER_OFF_MODE,
+  waterHeaterActivityOf,
+  waterHeaterHeatOf,
+  type HeatPumpActivity,
+  type WaterHeaterActivity,
+} from './heating-activity.js'

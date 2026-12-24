@@ -237,7 +237,7 @@ describe('a thermostat under a camera', () => {
     expect(entry).toMatchObject({
       family: 'climate',
       state: { known: true, value: 'heat' },
-      tone: 'primary',
+      tone: 'heat',
       control: { kind: 'toggle', actionId: 'climate.off', label: 'Turn off' },
       confirm: false,
       guarded: false,
@@ -592,6 +592,13 @@ describe('a water heater under a camera', () => {
         input: { deviceId: W, mode: 'off' },
       },
     ])
+  })
+
+  it('takes the heat tone only while its water is known to be under its target (planning#1422)', async () => {
+    expect((await entryOf(heater({ currentTemp: 38 }))).tone).toBe('heat')
+    expect((await entryOf(heater({ currentTemp: 38, away: true }))).tone).toBe('primary')
+    expect((await entryOf(heater({ currentTemp: null }))).tone).toBe('primary')
+    expect((await entryOf(heater({ currentTemp: 38, operationMode: 'off' }))).tone).toBe('muted')
   })
 
   it('off: returns to the recorded mode; with none, to the mode its page button starts; only off, nothing', async () => {

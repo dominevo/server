@@ -241,22 +241,23 @@
         "type": "heat-pump",
         "role": "mobile-push-notifier",
         "name": "Living room lamp",
-        "state": "on",
+        "state": "idle",
         "stateAssumed": false,
         "tileState": {
-          "kind": "sensor-measurement",
-          "state": "good"
+          "kind": "heat-pump",
+          "state": "idle",
+          "activity": "idle"
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "background": {
           "kind": "state",
-          "token": "heat-rise",
-          "animation": "rise"
+          "token": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -749,13 +750,13 @@
         "deviceId": 7,
         "name": "Living room lamp",
         "type": "heat-pump",
-        "state": "on",
+        "state": "idle",
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -1361,19 +1362,24 @@
         "state": "on",
         "stateAssumed": false,
         "tileState": {
-          "kind": "climate",
-          "state": "idle"
+          "kind": "water-heater",
+          "state": "heating"
+        },
+        "thermal": {
+          "current": 1000,
+          "target": 75,
+          "targetRange": null
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "primary",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "background": {
           "kind": "state",
           "token": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "plug",
@@ -1837,12 +1843,7 @@
             "partId": "state",
             "cap": "ambient-light-sensor"
           }
-        ],
-        "thermal": {
-          "current": 1000,
-          "target": 75,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -1852,9 +1853,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "primary",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "plug",
@@ -2005,6 +2006,11 @@
         "tileState": {
           "kind": "action",
           "state": "failed"
+        },
+        "thermal": {
+          "current": 1699740800000,
+          "target": null,
+          "targetRange": null
         },
         "look": {
           "icon": "triangle-alert",
@@ -2370,12 +2376,7 @@
             "partId": "side-tiles",
             "cap": "temperature-sensor"
           }
-        ],
-        "thermal": {
-          "current": 1699740800000,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -8371,8 +8372,9 @@
         "state": "offline",
         "stateAssumed": false,
         "tileState": {
-          "kind": "cover",
-          "state": "closed"
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
         },
         "look": {
           "icon": "wifi-off",
@@ -10005,18 +10007,23 @@
         "type": "heat-pump",
         "role": null,
         "name": "Dev",
-        "state": "running",
+        "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "idle",
+          "activity": "idle"
+        },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "background": {
           "kind": "state",
-          "token": "heat-rise",
-          "animation": "rise"
+          "token": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -10361,13 +10368,13 @@
         "deviceId": 7,
         "name": "Dev",
         "type": "heat-pump",
-        "state": "running",
+        "state": "idle",
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -14705,8 +14712,9 @@
         "state": "offline",
         "stateAssumed": false,
         "tileState": {
-          "kind": "mower",
-          "state": "paused"
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
         },
         "look": {
           "icon": "wifi-off",
@@ -15594,8 +15602,8 @@
         "state": "idle",
         "stateAssumed": false,
         "tileState": {
-          "kind": "media",
-          "state": "paused"
+          "kind": "sensor-measurement",
+          "state": "critical"
         },
         "look": {
           "icon": "gauge",
@@ -16626,12 +16634,17 @@
         "state": "idle",
         "stateAssumed": false,
         "tileState": {
-          "kind": "media",
-          "state": "paused"
+          "kind": "water-heater",
+          "state": "heating"
+        },
+        "thermal": {
+          "current": null,
+          "target": null,
+          "targetRange": null
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "primary",
           "background": "plain",
           "animation": "none"
         },
@@ -17041,12 +17054,7 @@
             "partId": "side-tiles",
             "cap": "air-quality-sensor"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": null,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -17056,7 +17064,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "primary",
           "background": "plain",
           "animation": "none"
         },
@@ -17763,6 +17771,11 @@
           "kind": "lock",
           "state": "unlocked"
         },
+        "thermal": {
+          "current": null,
+          "target": 12,
+          "targetRange": null
+        },
         "look": {
           "icon": "thermometer-sun",
           "tone": "muted",
@@ -18120,12 +18133,7 @@
             "partId": "climate-fan",
             "cap": "climate-control"
           }
-        ],
-        "thermal": {
-          "current": null,
-          "target": 12,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -18798,6 +18806,11 @@
         "name": "Dev",
         "state": "standby",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "idle",
+          "activity": "idle"
+        },
         "look": {
           "icon": "bone",
           "tone": "warning",
@@ -19811,6 +19824,11 @@
           "kind": "climate",
           "state": "cool"
         },
+        "thermal": {
+          "current": 99,
+          "target": 9,
+          "targetRange": null
+        },
         "look": {
           "icon": "snowflake",
           "tone": "info",
@@ -20268,12 +20286,7 @@
             "partId": "setpoint",
             "cap": "climate-control"
           }
-        ],
-        "thermal": {
-          "current": 99,
-          "target": 9,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,
@@ -20441,6 +20454,10 @@
         "name": "x",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "water-heater",
+          "state": "heating"
+        },
         "look": {
           "icon": "power",
           "tone": "success",
@@ -22910,9 +22927,14 @@
         "name": "x",
         "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
+        },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "heat",
           "background": "plain",
           "animation": "none"
         },
@@ -23287,7 +23309,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "heat",
           "background": "plain",
           "animation": "none"
         },
@@ -28111,8 +28133,8 @@
         "state": "on",
         "stateAssumed": false,
         "tileState": {
-          "kind": "sensor-measurement",
-          "state": "good"
+          "kind": "water-heater",
+          "state": "heating"
         },
         "look": {
           "icon": "fan",
@@ -30462,6 +30484,11 @@
         "name": "Dev",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
+        },
         "look": {
           "icon": "workflow",
           "tone": "success",
@@ -31554,16 +31581,21 @@
         "name": "Living room lamp",
         "state": "running",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
+        },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "heat",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "background": {
           "kind": "state",
           "token": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -32027,9 +32059,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "heat",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -32246,16 +32278,21 @@
         "name": "Dev",
         "state": "running",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "running",
+          "activity": "heat"
+        },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "heat",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "background": {
           "kind": "state",
           "token": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -32663,9 +32700,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
+          "tone": "heat",
           "background": "heat-rise",
-          "animation": "rise"
+          "animation": "none"
         },
         "scene": {
           "id": "heat-pump",
@@ -33599,18 +33636,23 @@
         "type": "heat-pump",
         "role": "contact-sensor",
         "name": "Dev",
-        "state": "running",
+        "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "heat-pump",
+          "state": "idle",
+          "activity": "idle"
+        },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "background": {
           "kind": "state",
-          "token": "heat-rise",
-          "animation": "rise"
+          "token": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "contact",
@@ -33972,13 +34014,13 @@
         "deviceId": 7,
         "name": "Dev",
         "type": "heat-pump",
-        "state": "running",
+        "state": "idle",
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "warning",
-          "background": "heat-rise",
-          "animation": "rise"
+          "tone": "muted",
+          "background": "plain",
+          "animation": "none"
         },
         "scene": {
           "id": "contact",
@@ -34202,12 +34244,13 @@
         "state": "idle",
         "stateAssumed": false,
         "tileState": {
-          "kind": "action",
-          "state": "ready"
+          "kind": "heat-pump",
+          "state": "idle",
+          "activity": "idle"
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "muted",
           "background": "plain",
           "animation": "none"
         },
@@ -34610,7 +34653,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "info",
+          "tone": "muted",
           "background": "plain",
           "animation": "none"
         },
@@ -34803,6 +34846,11 @@
         "tileState": {
           "kind": "vacuum",
           "state": "returning"
+        },
+        "thermal": {
+          "current": -5,
+          "target": 10,
+          "targetRange": null
         },
         "look": {
           "icon": "triangle-alert",
@@ -35246,12 +35294,7 @@
             "partId": "climate-fan",
             "cap": "climate-control"
           }
-        ],
-        "thermal": {
-          "current": -5,
-          "target": 10,
-          "targetRange": null
-        }
+        ]
       },
       "row": {
         "deviceId": 7,

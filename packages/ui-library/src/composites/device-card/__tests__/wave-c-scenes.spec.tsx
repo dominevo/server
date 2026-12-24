@@ -9,6 +9,8 @@ import {
   type HeatPumpCircuit,
   type HeatPumpStatus,
   type WaterHeaterStatus,
+  heatPumpActivityOf,
+  waterHeaterActivityOf,
 } from '@dominevo/types'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,12 +20,11 @@ import { heatPumpFixtures } from '../__fixtures__/heat-pump'
 import { waterHeaterFixtures } from '../__fixtures__/water-heater'
 import { connectedCardKindOf } from '../connected/ConnectedDeviceCard'
 import {
-  heatPumpActivityOf,
   heatPumpCircuitPicker,
   heatPumpCircuitView,
   heatPumpSystemModes,
 } from '../connected/heat-pump-model'
-import { waterHeaterActivityOf, waterHeaterOnMode } from '../connected/water-heater-model'
+import { waterHeaterOnMode } from '../connected/water-heater-model'
 import { EnergyCard, energyNodes, energySince } from '../scenes/energy/EnergyCard'
 import type { EnergyFlows } from '../scenes/energy/model'
 import { HeatPumpCard } from '../scenes/heat-pump/HeatPumpCard'

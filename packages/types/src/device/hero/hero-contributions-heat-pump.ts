@@ -14,6 +14,8 @@ import {
   type HeatPumpStatus,
 } from '../../capabilities/heat-pump-status.cap.js'
 import { contribution, fact, reading, type HeroContribution } from './hero-contribution-kit.js'
+import type { TileHeatActivity } from '../tile/tile-vocabulary.js'
+import { heatPumpActivityOf, heatPumpRunningOf, type HeatPumpActivity } from './heating-activity.js'
 import type { HeroFragment } from './hero-fragment.js'
 import type { HeroControl, HeroFact, HeroPill, HeroRow, HeroSideTile } from './hero-model.js'
 import { formatDegrees, thermalStatusText } from './climate-view.js'
@@ -306,11 +308,12 @@ function tilesOf(status: HeatPumpStatus): {
   return { left, right }
 }
 
-function isRunning(status: HeatPumpStatus): boolean | null {
-  const { compressorPct, electricalW } = status.power
-  if (compressorPct !== null) return compressorPct > 0
-  if (electricalW !== null) return electricalW > 0
-  return null
+/** The tone the tile takes for what the pump does; heating water and heating a room look the same. */
+const TILE_ACTIVITY: Readonly<Record<HeatPumpActivity, TileHeatActivity>> = {
+  heat: 'heat',
+  dhw: 'heat',
+  cool: 'cool',
+  idle: 'idle',
 }
 
 const heatPumpContribution = contribution(
@@ -318,7 +321,7 @@ const heatPumpContribution = contribution(
   HeatPumpStatusSchema,
   (slice): HeroFragment => {
     if (slice === undefined) return { reading: reading('climate-control', 'unknown') }
-    const running = isRunning(slice)
+    const running = heatPumpRunningOf(slice)
     const facts: Draft<HeroFact>[] = []
     if (slice.power.electricalW !== null) {
       facts.push(fact('power', 'zap', same(`${Math.round(slice.power.electricalW)} W`)))
@@ -357,6 +360,11 @@ const heatPumpContribution = contribution(
         'climate-control',
         running === true ? 'running' : running === false ? 'idle' : 'on',
       ),
+      tileState: {
+        kind: 'heat-pump',
+        state: running === false ? 'idle' : 'running',
+        activity: TILE_ACTIVITY[heatPumpActivityOf(slice)],
+      },
       title: heroPhrase('heatPump.heatPump.title', 'Heat pump'),
       ...(charging === undefined
         ? {}

@@ -1,7 +1,8 @@
+import type { HeatPumpActivity as ReportedActivity } from '@dominevo/types'
 import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
 /** What the heat pump is doing: `defrost` only when the gateway says so. */
-export type HeatPumpActivity = 'heat' | 'dhw' | 'cool' | 'idle' | 'defrost'
+export type HeatPumpActivity = ReportedActivity | 'defrost'
 
 const TONE: Readonly<Record<HeatPumpActivity, CardTone>> = {
   heat: 'heat',

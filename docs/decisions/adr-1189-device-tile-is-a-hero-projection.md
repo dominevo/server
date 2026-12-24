@@ -31,8 +31,13 @@ One tone is not in the table (planning#1422): a climate device in an automatic m
 heat/cool) is amber (`primary`) and lit whether it heats, cools or rests. `tileToneOf` applies it
 to the tile, the hero and the row; only the tone changes, never the `state` word on the wire.
 Heating has its own tone, `heat`, apart from the amber of a device that is on: a thermostat in heat
-and a heater that is on. A water heater or a heat pump that is on stays `primary`, because its tile
-state says that it runs, not that it is heating.
+and a heater that is on. The tile state of a water heater or a heat pump says only that it is on, so
+the hero model carries what it is doing beside it (`tileState.activity`), decided by the one rule the
+device card also reads (`heating-activity.ts`): a water heater heats while it is on, not away and its
+water is known to be under the target; a heat pump follows its compressor and its active circuit.
+Heating is `heat`, a cooling heat pump is `info`, a pump that does nothing is muted, and a water
+heater that is on without heating stays `primary`. A missing temperature is never heating (D393). A
+camera's quick control of a water heater takes the same tone.
 
 `run` takes a tile reference and an action id, never a cap, a method or arguments. The hub
 rebuilds the model now, refuses an action the tile does not offer (`stale`), resolves the

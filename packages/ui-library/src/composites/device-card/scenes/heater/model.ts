@@ -1,12 +1,12 @@
 import type { SwitchTimerActions, SwitchTimerModel } from '../../parts/switch-timer-model'
 import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
-/** A heater on a switch (role `switch-heater`, D1033): power and the switch's timed run. */
 /** A heater that is on is heating; off or not known it is muted. */
 export function heaterToneOf(on: boolean | null): CardTone {
   return on === true ? 'heat' : 'muted'
 }
 
+/** A heater on a switch (role `switch-heater`, D1033): power and the switch's timed run. */
 export interface HeaterCardModel {
   readonly common: CardCommon
   /** Null when the switch state is not known. */

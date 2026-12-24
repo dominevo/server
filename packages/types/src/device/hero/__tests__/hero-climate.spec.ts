@@ -205,7 +205,7 @@ describe('climate hero', () => {
       },
     })
     expect(text(m)).toEqual(['Eco', '55° (48°)'])
-    expect(m.look).toMatchObject({ icon: 'thermometer-sun', tone: 'warning' })
+    expect(m.look).toMatchObject({ icon: 'thermometer-sun', tone: 'heat' })
     expect(m.ownPower?.turnOn.call.args).toEqual({ mode: 'eco' })
     expect(m.rows.find((r) => r.id === 'setpoint')).toBeDefined()
   })

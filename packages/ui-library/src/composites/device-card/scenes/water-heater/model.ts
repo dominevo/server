@@ -1,7 +1,8 @@
+import type { WaterHeaterActivity as ReportedActivity } from '@dominevo/types'
 import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
-/** What the water heater is doing. */
-export type WaterHeaterActivity = 'heat' | 'idle' | 'away' | 'off' | 'unknown'
+/** What the water heater is doing: the shared rule's answers, and `unknown` before one arrives. */
+export type WaterHeaterActivity = ReportedActivity | 'unknown'
 
 const TONE: Readonly<Record<WaterHeaterActivity, CardTone>> = {
   heat: 'heat',

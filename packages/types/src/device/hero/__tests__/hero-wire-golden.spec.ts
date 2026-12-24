@@ -25,6 +25,11 @@
  * (a siren or a fan that binds `climate-control` carries none) and dropped the stale band of
  * 2 water heaters outside a range mode, again after proving every other member and every row
  * equal.
+ *
+ * And once for planning#1422: a water heater and a heat pump name their own tile state, so 15 cases
+ * that bind `water-heater` or `heat-pump-status` changed in `state` (the compressor status now
+ * decides whether a pump runs), `look`, `background` and `tileState` only, and one sensor carries
+ * the reading of its own kind instead of a media player's. Every other member was proved equal.
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

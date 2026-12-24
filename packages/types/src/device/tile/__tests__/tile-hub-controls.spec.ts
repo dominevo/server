@@ -497,5 +497,9 @@ describe('the tone of a camera control (planning#1414)', () => {
     // Its mode says it is on, not that it heats: amber like any device that is on.
     expect(tone('water-heater', 'eco')).toBe('primary')
     expect(tone('water-heater', null)).toBe('muted')
+    // With what it is doing known it takes the tile's tone; off and unknown stay muted.
+    const heating = (state: string | null) =>
+      cameraControlToneOf({ family: 'water-heater', state, activity: 'heat' })
+    expect([heating('eco'), heating('off'), heating(null)]).toEqual(['heat', 'muted', 'muted'])
   })
 })
