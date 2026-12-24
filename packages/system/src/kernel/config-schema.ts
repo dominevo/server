@@ -1,7 +1,5 @@
 import { z } from 'zod'
-
-/** Default data directory — used when DOMINEVO_DATA env var is not set */
-export const DEFAULT_DATA_PATH = 'dominevo-data'
+import { DEFAULT_DATA_PATH } from './default-data-path.js'
 
 /** Bootstrap `server` section — see {@link serverSchema}. */
 export type BootstrapServerConfig = {

@@ -134,7 +134,8 @@ export type {
 export { SettingsReadUnavailableError, isSettingsReadUnavailable } from './settings-read-error.js'
 export type { SettingsReadRefusal } from './settings-read-error.js'
 export { storeMayAnswer, STORE_READABLE_BOOTSTRAP_KEYS } from './system-settings-policy.js'
-export { bootstrapSchema, RUNTIME_DEFAULTS, DEFAULT_DATA_PATH } from './config-schema.js'
+export { bootstrapSchema, RUNTIME_DEFAULTS } from './config-schema.js'
+export { DEFAULT_DATA_PATH } from './default-data-path.js'
 export type { BootstrapConfig } from './config-schema.js'
 
 export type { AddonSettingsView } from './config-manager.js'

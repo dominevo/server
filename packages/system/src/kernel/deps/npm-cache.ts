@@ -27,8 +27,8 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
-import { errMsg } from '@dominevo/types'
-import { DEFAULT_DATA_PATH } from '../config-schema.js'
+import { errMsg } from '@dominevo/types/addon'
+import { DEFAULT_DATA_PATH } from '../default-data-path.js'
 
 /** The node's npm cache directory, directly under the node data root. */
 export const NPM_CACHE_DIR_NAME = '.npm-cache'
