@@ -282,6 +282,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
 - Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
 - Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
+- Sharing a dashboard is no longer reported as failed when only the message to open pages could not be sent.
 
 ### Removed
 

@@ -207,10 +207,21 @@ export class DashboardsService implements IDashboardsProvider {
       } finally {
         await this.reindex(id)
       }
-      const row = await this.deps.rows.get(id)
-      if (row !== null) this.announce(row.data, [...before, ...(await this.granteesOf(id))])
+      await this.announceGrants(id, before)
       return written
     })
+  }
+
+  /** The share is stored by now: a hint that cannot be sent never makes it look failed. */
+  private async announceGrants(id: string, before: readonly string[]): Promise<void> {
+    try {
+      const row = await this.deps.rows.get(id)
+      if (row !== null) this.announce(row.data, [...before, ...(await this.granteesOf(id))])
+    } catch (error: unknown) {
+      this.deps.logger.warn('a share was stored, but nobody is told to read the dashboard again', {
+        meta: { dashboardId: id, error: errMsg(error) },
+      })
+    }
   }
 
   /** (Re)build the index from the store. A read that fails leaves it unloaded: every answer is no. */

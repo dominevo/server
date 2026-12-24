@@ -1,6 +1,8 @@
 /** What the security review of the dashboards asked for (planning#765), one describe for each point. */
 import { DASHBOARDS_PER_OWNER, readErrorI18n } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MAX_RECENT_EVENTS } from '../../../../kernel/moleculer/event-bus-core.js'
+import { isDashboardEventFor, noteDashboardEvent } from '../dashboard-event-audience.js'
 import { dashboardRecordKinds } from '../record-kinds.js'
 import { ALICE, BOB, CAROL, doc, make, ROOT, tile, type World, world } from './support.js'
 
@@ -144,6 +146,34 @@ describe('who a change is announced to', () => {
       ['alice', 'bob', 'carol'],
       ['alice', 'carol'],
     ])
+  })
+})
+
+describe('a share that is stored', () => {
+  it('is answered as stored when the dashboard cannot be read for the hint', async () => {
+    const w = await world()
+    const id = await make(w, CAROL, doc('Hers', []))
+    w.changed.mockClear()
+    vi.spyOn(w.rows, 'get').mockRejectedValueOnce(new Error('store down'))
+    await expect(w.service.grantWrite(id, async () => 'stored')).resolves.toBe('stored')
+    expect(w.changed).not.toHaveBeenCalled()
+  })
+
+  it('and a write that failed is still a failure', async () => {
+    const w = await world()
+    const id = await make(w, CAROL, doc('Hers', []))
+    const refused = w.service.grantWrite(id, () => Promise.reject(new Error('no such person')))
+    await expect(refused).rejects.toThrow('no such person')
+  })
+})
+
+describe('the people noted for a hint', () => {
+  it('are kept for as many events as the history holds; the oldest goes first', () => {
+    const eventOf = (i: number): string => `noted-${i}`
+    for (let i = 0; i <= MAX_RECENT_EVENTS; i += 1) noteDashboardEvent(eventOf(i), new Set(['ann']))
+    expect(isDashboardEventFor(eventOf(0), 'ann')).toBe(false)
+    expect(isDashboardEventFor(eventOf(1), 'ann')).toBe(true)
+    expect(isDashboardEventFor(eventOf(MAX_RECENT_EVENTS), 'ann')).toBe(true)
   })
 })
 
