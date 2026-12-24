@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http'
+import { createServer, request, type Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { proxyToUpstream } from '../reverse-proxy.js'
 
@@ -61,6 +61,72 @@ describe('proxyToUpstream', () => {
 
     expect(response.status).toBe(204)
     expect(received).toBe('{"data":"q"}')
+  })
+
+  it('replays a consumed body that arrived chunked under ONE framing: its length, never the chunked header too', async () => {
+    let received = ''
+    let framing: { readonly length: string | undefined; readonly encoding: string | undefined } = {
+      length: undefined,
+      encoding: undefined,
+    }
+    const upstreamPort = await listen(
+      createServer((req, res) => {
+        framing = {
+          length: req.headers['content-length'],
+          encoding: req.headers['transfer-encoding'],
+        }
+        req.setEncoding('utf8')
+        req.on('data', (chunk: string) => {
+          received += chunk
+        })
+        req.on('end', () => res.writeHead(200, { 'content-length': '2' }).end('ok'))
+      }),
+    )
+    const body = '{"data":"q"}'
+    const proxyPort = await listen(
+      createServer((req, res) => {
+        const pieces: Buffer[] = []
+        req.on('data', (piece: Buffer) => pieces.push(piece))
+        req.on('end', () => {
+          proxyToUpstream({
+            baseUrl: `http://127.0.0.1:${upstreamPort}`,
+            secret: 'test-secret',
+            upstreamPath: req.url ?? '/',
+            clientReq: req,
+            clientRes: res,
+            replayBody: Buffer.concat(pieces),
+          })
+        })
+      }),
+    )
+    // No declared length: the client sends `Transfer-Encoding: chunked`.
+    const answer = await new Promise<{ readonly status: number; readonly text: string }>(
+      (resolve, reject) => {
+        const post = request(
+          {
+            host: '127.0.0.1',
+            port: proxyPort,
+            path: '/backend/say',
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+          },
+          (res) => {
+            let text = ''
+            res.setEncoding('utf8')
+            res.on('data', (chunk: string) => {
+              text += chunk
+            })
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, text }))
+          },
+        )
+        post.on('error', reject)
+        post.write(body)
+        post.end()
+      },
+    )
+    expect(answer).toEqual({ status: 200, text: 'ok' })
+    expect(received).toBe(body)
+    expect(framing).toEqual({ length: String(Buffer.byteLength(body)), encoding: undefined })
   })
 
   it('keeps the CORS headers the edge stamped on the hijacked response (D707)', async () => {

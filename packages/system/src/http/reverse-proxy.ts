@@ -143,7 +143,13 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
   delete headers.host
   delete headers.connection
   delete headers['content-length']
-  if (replayBody !== undefined) headers['content-length'] = replayBody.byteLength
+  if (replayBody !== undefined) {
+    // A replayed body is sent whole under its length. The client's own framing must go with
+    // its own: a request that carries both a length and `transfer-encoding: chunked` is refused
+    // by the upstream's parser with an empty 400.
+    delete headers['transfer-encoding']
+    headers['content-length'] = replayBody.byteLength
+  }
   headers[DATAPLANE_SECRET_HEADER] = secret
 
   // The upstream's answer was relayed whole. From here an upstream failure is not the client's
