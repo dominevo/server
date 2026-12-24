@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1944 of 1960 methods.
+ * Coverage: 1945 of 1961 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -182,6 +182,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "broker.subscribe": "Subscribe to a topic on the broker.",
   "broker.unsubscribe": "Cancel a broker subscription.",
   "button.press": "Press the button to trigger its action.",
+  "calendarDigestAdoption.adopt": "Take over one digest rule, once. Refused for every caller but the notification centre.",
   "calendarNotifications.getMine": "The calling person's reminder rule, with the destinations they may choose.",
   "calendarNotifications.listAll": "Every person's reminder rule that was ever saved, for the web admin list. Administrators only: role: 'admin' keeps the holder of the calendar feature out of the admin tier.",
   "calendarNotifications.setFor": "Change one person's reminder rule from the web admin list. Administrators only.",

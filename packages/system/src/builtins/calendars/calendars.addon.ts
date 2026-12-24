@@ -7,6 +7,7 @@
 import {
   BaseAddon,
   appSourceCapability,
+  calendarDigestAdoptionCapability,
   calendarNotificationsCapability,
   calendarSourceCapability,
   calendarsCapability,
@@ -14,6 +15,7 @@ import {
   calendarsReadCapability,
   integrationInstancesCapability,
   listNotificationTargets,
+  notificationSourceCapability,
   processTimeZoneOr,
   type CalendarEntry,
   type CalendarEvent,
@@ -24,12 +26,18 @@ import {
   type ICalendarsProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
+import { randomUUID } from 'node:crypto'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
 import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
+import { createCalendarRuleSource } from './calendar-rule-source.js'
 import {
   CalendarListingMemo,
+  CALENDAR_LISTING_FRESH_MS,
+  listCalendarsChecked,
+  type CalendarsCheckedReadDeps,
+  type ListedCalendar,
   localCalendarIdOf,
   stampCalendarId,
 } from './calendars-checked-read.js'
@@ -44,11 +52,16 @@ import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
 import { CalendarPrefsStore, patchCalendarPreference } from './calendar-prefs-store.js'
+import { createDigestAdoption } from './digest/digest-adoption.js'
+import { CalendarDigestProducer, type DigestUser } from './digest/digest-producer.js'
+import { DigestStore } from './digest/digest-store.js'
 import { ImportedCalendars, importedCalendarRecordKinds } from './imported-calendar.js'
 import { calendarsRecordKinds } from './record-kinds.js'
 
 /** Listing calendars is a cache walk; listing events hits HA once per broker. */
 const PER_SOURCE_TIMEOUT_MS = 8_000
+/** A rule form is read under a 5 s limit: it opens without the calendars of a slower source. */
+const FORM_LISTING_TIMEOUT_MS = 3_000
 
 function withSystemColors(
   entry: Omit<CalendarEntry, 'defaultColor' | 'color' | 'visible'>,
@@ -62,12 +75,23 @@ function withSystemColors(
   }
 }
 
+function declaresCalendars(capabilities: readonly unknown[] | undefined): boolean {
+  return (capabilities ?? []).some(
+    (entry) =>
+      entry === 'calendar-source' ||
+      (typeof entry === 'object' &&
+        entry !== null &&
+        Reflect.get(entry, 'name') === 'calendar-source'),
+  )
+}
+
 export class CalendarsAddon extends BaseAddon {
   readonly id = 'calendars'
   private prefsStore: CalendarPrefsStore | null = null
   private imported: ImportedCalendars | null = null
   private exceptions: CalendarReminderExceptions | null = null
   private reminders: CalendarReminderEngine | null = null
+  private digests: CalendarDigestProducer | null = null
 
   constructor() {
     super({})
@@ -88,6 +112,12 @@ export class CalendarsAddon extends BaseAddon {
     const notifyStore = CalendarNotifyStore.of(records)
     // What the sources listed lately, shared by the plan pass and the write path.
     const listing = new CalendarListingMemo(() => Date.now())
+    const read: CalendarsCheckedReadDeps = {
+      sources: () => this.sources(),
+      timeoutMs: PER_SOURCE_TIMEOUT_MS,
+      logger: this.ctx.logger,
+      listing,
+    }
     const reminders = new CalendarReminderEngine({
       rules: notifyStore,
       ledger: CalendarReminderLedger.of(records),
@@ -98,12 +128,7 @@ export class CalendarsAddon extends BaseAddon {
         (await this.ctx.api.userManagement.listUsers.query()).some(
           (user) => user.id === userId && user.isAdmin,
         ),
-      read: {
-        sources: () => this.sources(),
-        timeoutMs: PER_SOURCE_TIMEOUT_MS,
-        logger: this.ctx.logger,
-        listing,
-      },
+      read,
       send: {
         raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
         cancel: (input) => this.ctx.api.notificationSend.cancel.mutate(input),
@@ -114,6 +139,20 @@ export class CalendarsAddon extends BaseAddon {
     })
     this.reminders = reminders
     reminders.start()
+    const digestStore = DigestStore.of(records)
+    const digests = new CalendarDigestProducer({
+      store: digestStore,
+      reminderRule: (userId) => notifyStore.load(userId),
+      users: () => this.users(),
+      targets: () => listNotificationTargets(this.ctx.api),
+      read,
+      installedSources: () => this.installedSources(),
+      raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+    })
+    this.digests = digests
+    digests.start()
     const provider: ICalendarsProvider = {
       listCalendars: async () => this.listCalendars(),
       listEvents: async (input) => this.listEvents(input),
@@ -165,6 +204,28 @@ export class CalendarsAddon extends BaseAddon {
           onChanged: () => reminders.requestSync(),
         }),
       },
+      {
+        capability: notificationSourceCapability,
+        provider: createCalendarRuleSource({
+          reminders: notifyStore,
+          digests: digestStore,
+          calendars: () => this.calendarChoices(read, listing),
+          logger: this.ctx.logger,
+          now: () => Date.now(),
+          newId: () => randomUUID(),
+          onRemindersChanged: () => reminders.requestSync(),
+        }),
+      },
+      {
+        capability: calendarDigestAdoptionCapability,
+        provider: createDigestAdoption({
+          store: digestStore,
+          users: () => this.users(),
+          targets: () => listNotificationTargets(this.ctx.api),
+          logger: this.ctx.logger,
+          now: () => Date.now(),
+        }),
+      },
       { capability: calendarSourceCapability, provider: imported.source() },
       { capability: appSourceCapability, provider: createCalendarAppSource() },
       {
@@ -177,6 +238,48 @@ export class CalendarsAddon extends BaseAddon {
   protected async onShutdown(): Promise<void> {
     this.reminders?.stop()
     this.reminders = null
+    this.digests?.stop()
+    this.digests = null
+  }
+
+  private async users(): Promise<readonly DigestUser[]> {
+    return (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
+      id: user.id,
+      isAdmin: user.isAdmin,
+    }))
+  }
+
+  /** The installed addons that offer calendars, running or not. */
+  private async installedSources(): Promise<readonly string[]> {
+    const roster = await this.ctx.api.addons.list.query({})
+    return roster
+      .filter((item) => declaresCalendars(item.manifest.capabilities))
+      .map((item) => item.manifest.id)
+  }
+
+  /** The calendars a rule form offers: what the sources listed lately, else what they list now. */
+  private async calendarChoices(
+    read: CalendarsCheckedReadDeps,
+    memo: CalendarListingMemo,
+  ): Promise<readonly ListedCalendar[]> {
+    const known: ListedCalendar[] = []
+    const ask: string[] = []
+    for (const source of this.sources()) {
+      const recent = memo.recent(source.id, CALENDAR_LISTING_FRESH_MS)
+      if (recent === null) ask.push(source.id)
+      else known.push(...recent)
+    }
+    if (ask.length === 0) return known
+    const listed = await listCalendarsChecked(
+      { ...read, timeoutMs: FORM_LISTING_TIMEOUT_MS },
+      { sourceIds: ask },
+    )
+    if (listed.unanswered.length > 0) {
+      this.ctx.logger.warn('calendar rule form: calendars of a source that did not answer', {
+        meta: { sources: [...listed.unanswered] },
+      })
+    }
+    return [...known, ...listed.calendars]
   }
 
   private importer(): ImportedCalendars {

@@ -512,6 +512,9 @@ export const useBrokerGetStatus: typeof trpc.broker.getStatus.useQuery = /*#__PU
 /** Generated alias around `trpc.button.press.useMutation`. */
 export const useButtonPress: typeof trpc.button.press.useMutation = /*#__PURE__*/ alias(() => trpc.button.press.useMutation)
 
+/** Generated alias around `trpc.calendarDigestAdoption.adopt.useMutation`. */
+export const useCalendarDigestAdoptionAdopt: typeof trpc.calendarDigestAdoption.adopt.useMutation = /*#__PURE__*/ alias(() => trpc.calendarDigestAdoption.adopt.useMutation)
+
 /** Generated alias around `trpc.calendarNotifications.getMine.useQuery`. */
 export const useCalendarNotificationsGetMine: typeof trpc.calendarNotifications.getMine.useQuery = /*#__PURE__*/ alias(() => trpc.calendarNotifications.getMine.useQuery)
 

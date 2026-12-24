@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1658 shared schemas.**
+**1660 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1202,6 +1202,23 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 - `calendarId`: `string`
 - `eventId`: `string`
+
+### `CalendarDigestAdoptInputSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string`
+- `config`: `Record<string, unknown>`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `generatedAt?`: `number`
+- `settled?`: `{ windowEndMs: number; targetIds: string[] }`
+
+### `CalendarDigestAdoptOutputSchema`
+
+- `status`: `"adopted" \| "already" \| "refused"`
+- `reason?`: `string`
 
 ### `CalendarEntrySchema`
 

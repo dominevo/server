@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**262 capabilities · 1960 methods.**
+**263 capabilities · 1961 methods.**
 
 ## Method index
 
@@ -189,6 +189,7 @@
 | `broker.unsubscribe` | mutation | admin | broker |
 | `broker.getState` | query | admin | broker |
 | `button.press` | mutation | protected | button |
+| `calendarDigestAdoption.adopt` | mutation | admin | calendar-digest-adoption |
 | `calendarNotifications.getMine` | query | protected | calendar-notifications |
 | `calendarNotifications.setMine` | mutation | protected | calendar-notifications |
 | `calendarNotifications.listAll` | query | admin | calendar-notifications |
@@ -2536,6 +2537,17 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | press | `button.press` | mutation | protected | `{ deviceId: number }` | `void` |
+
+### `calendar-digest-adoption` → `calendarDigestAdoption.*`
+
+- **Source:** `packages/types/src/capabilities/calendar-digest-adoption.cap.ts:54`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ICalendarDigestAdoptionProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| adopt | `calendarDigestAdoption.adopt` | mutation | admin | `CalendarDigestAdoptInputSchema` | `CalendarDigestAdoptOutputSchema` |
 
 ### `calendar-notifications` → `calendarNotifications.*`
 

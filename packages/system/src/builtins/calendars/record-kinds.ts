@@ -12,6 +12,7 @@ import {
 } from '@dominevo/types'
 import { z } from 'zod'
 import type { IsolatedRecordKinds } from '../records-isolated.js'
+import { DigestRuleBodySchema, type DigestRuleBody } from './digest/digest-rule.js'
 
 /** The legacy collection the kind replaced; read only without records. */
 export const CALENDARS_USER_PREFS_COLLECTION = 'calendars:user-prefs'
@@ -126,6 +127,18 @@ export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerB
 export const CALENDAR_REMINDER_LEDGER_TTL_MS: number = 45 * 24 * 60 * 60 * 1000
 
 const _calendarsRecordKinds = defineRecordKinds({
+  'digest-rules': {
+    schema: DigestRuleBodySchema,
+    class: 'config',
+    writeTrigger:
+      'a person or an administrator saves, switches or deletes a digest through `app-rules`; the digest producer notes a window it handed over; `calendar-digest-adoption` takes over a rule of the notification centre',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'owner', fields: ['ownerUserId'] }],
+    retention: {
+      none: 'a row goes when its owner deletes the rule or is deleted; the deleted rows of rules taken over from the notification centre stay, a few, until that hand-over is removed',
+    },
+  },
   'notify-user': {
     schema: CalendarNotifyUserBodySchema,
     class: 'config',
@@ -174,6 +187,7 @@ const _calendarsRecordKinds = defineRecordKinds({
 }) satisfies IsolatedRecordKinds
 
 export type CalendarsRecordKindsMap = {
+  readonly 'digest-rules': DefinedRecordKind<z.ZodType<DigestRuleBody>>
   readonly 'notify-user': DefinedRecordKind<z.ZodType<CalendarNotifyUserBody>>
   readonly 'reminder-exceptions': DefinedRecordKind<z.ZodType<CalendarReminderExceptionBody>>
   readonly 'reminder-ledger': DefinedRecordKind<z.ZodType<CalendarReminderLedgerBody>>

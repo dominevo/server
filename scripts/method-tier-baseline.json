@@ -164,6 +164,7 @@
   "broker.subscribe": "admin",
   "broker.unsubscribe": "admin",
   "button.press": "protected",
+  "calendarDigestAdoption.adopt": "admin",
   "calendarNotifications.getMine": "protected",
   "calendarNotifications.listAll": "admin",
   "calendarNotifications.setFor": "admin",
