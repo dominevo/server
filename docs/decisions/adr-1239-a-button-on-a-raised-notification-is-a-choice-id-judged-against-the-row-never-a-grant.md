@@ -50,8 +50,11 @@ Buttons go only on a delivery that belongs to one person's own app. Another noti
 group get the notification without them, and a line says so.
 
 A 404 is given only for what the hub knows (a stranger, an unknown or expired delivery, a row
-no addon raised, a choice the row did not offer). An index not read since the restart and a
-row or ledger that cannot be read or written are 503.
+no addon raised, a choice the row did not offer). An index not read since the restart, a
+delivery a cap dropped before its day was over, a row that is gone while its delivery is
+known, and a row or ledger that cannot be read or written are 503. A delivery that offers
+choices is kept out of the index cap for its 24 h and stored before its push leaves, as one
+that asks (D1237).
 
 ## Consequences
 

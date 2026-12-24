@@ -6,10 +6,13 @@
  *    "after a restart" fail;
  *  - drop the duplicate-id check of `plan` -> "two choices with one id" fails (rows are queued);
  *  - add the buttons for every target in `buildRaised` -> "another notifier" and "a group" fail;
- *  - drop the left-out line -> the log assertions of those two fail.
+ *  - drop the left-out line -> the log assertions of those two fail;
+ *  - register a delivery that offers choices as any other -> "kept for its day" fails (lost),
+ *    and "does not leave before its delivery is stored" fails.
  */
 import { NOTIFICATION_FIELDS } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
+import { DELIVERY_INDEX_MAX } from '../delivery-index.js'
 import { raiseOf, raiseRuleId } from '../raise/raise-row.js'
 import {
   ASK_ADDON,
@@ -19,6 +22,7 @@ import {
   raiseInput,
   stamped,
 } from './support/ask-world.js'
+import { ncTable } from './support/nc-test-deps.js'
 
 afterEach(closeAskServers)
 
@@ -176,5 +180,33 @@ describe('choices on a raised notification (planning#1504)', () => {
     await after.outbox.drainOnce()
     await after.outbox.idle()
     expect(after.sends[0]?.notification.actions).toEqual(BUTTONS)
+  })
+
+  it('a delivery that offers choices is kept for its day: 2000 later deliveries do not push it out', async () => {
+    const world = makeAskWorld()
+    await world.raiseAndSend({ ...toAnn, choices: CHOICES })
+    await world.raiseAndSend({ ...toAnn, occurrenceKey: 'practice:plain' })
+    const [offering, plain] = world.sends.map((send) => send.notification.deliveryRef ?? '')
+    for (let n = 0; n <= DELIVERY_INDEX_MAX; n += 1) {
+      world.index.register({ deliveryId: `cam-${n}`, ownerUserId: 'bob', media: [] })
+    }
+    expect(world.index.lookup(offering ?? '', 'ann').ok).toBe(true)
+    // One that neither asks nor offers a choice still leaves by the cap.
+    expect(world.index.lookup(plain ?? '', 'ann')).toMatchObject({ ok: false, lost: true })
+  })
+
+  it('a push that offers choices does not leave before its delivery is stored', async () => {
+    const world = makeAskWorld()
+    const order: string[] = []
+    const settled = world.index.settled.bind(world.index)
+    world.index.settled = async () => {
+      await settled()
+      order.push('stored')
+    }
+    await world.raiseAndSend({ ...toAnn, occurrenceKey: 'practice:plain' })
+    expect(order).toEqual([])
+    await world.raiseAndSend({ ...toAnn, choices: CHOICES })
+    expect(order).toEqual(['stored'])
+    expect(ncTable(world.records, 'delivery-index').size).toBe(2)
   })
 })

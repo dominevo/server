@@ -50,7 +50,6 @@ function answersOwnerOf(raise: NcChoiceRaise): NcAnswersRaise {
   return {
     addonId: raise.addonId,
     occurrenceKey: raise.occurrenceKey,
-    ...(raise.sourceListed !== undefined ? { sourceListed: raise.sourceListed } : {}),
     ...(raise.raisedAt !== undefined ? { raisedAt: raise.raisedAt } : {}),
   }
 }

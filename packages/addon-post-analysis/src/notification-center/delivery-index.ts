@@ -91,6 +91,8 @@ export interface DeliveryRegistration {
    * The content carries a question (planning#1504): the phone keeps the answers it could not
    * send and deletes them when told `expired`, so this delivery is never trimmed by the cap
    * during its 24 h. How many exist is bounded by the raise limits. A later registration keeps it.
+   * Also set for a delivery that offers choice buttons: a tap on one is answered on it, and
+   * must not be refused because a cap dropped it.
    */
   readonly asks?: boolean
 }

@@ -89,7 +89,6 @@ function rigOver(world: AskWorld, ref: string, respond: Deliver): Rig {
       calls.push(input)
       return respond(input)
     },
-    sourceGone: async () => false,
     logger: makeRecordingLogger(world.logs),
     now: () => world.clock.now,
   })

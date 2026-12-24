@@ -197,12 +197,17 @@ describe('the centre keeps and hands over the tapped choice of a raised notifica
     const [id] = [...ncTable(wired.world, 'outbox').keys()]
     const ports = wired.center.raiseChoicePorts()
     expect(await ports?.raiseOf(id ?? '')).toEqual({
-      addonId: 'words',
-      occurrenceKey: 'practice:1',
-      sourceListed: true,
-      choiceIds: ['h1', 'tomorrow'],
+      row: 'raised',
+      raise: {
+        addonId: 'words',
+        occurrenceKey: 'practice:1',
+        sourceListed: true,
+        raisedAt: wired.now,
+        choiceIds: ['h1', 'tomorrow'],
+      },
     })
-    expect(await ports?.raiseOf('nope')).toBeNull()
+    // No row while the delivery is known is a lost fact, not "no such action".
+    expect(await ports?.raiseOf('nope')).toEqual({ row: 'gone' })
     await ports?.changeRow(owner, (held) => ({
       steps: held.steps,
       choice: {

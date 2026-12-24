@@ -2824,6 +2824,8 @@ export class NcDispatcher {
       cameraDeviceId: entry.deviceId,
       ...reviewField(await reviewSetOf()),
       ...askingContentField(entry, await contentOf()),
+      // A person's own delivery of a row that offers choices: the tap is answered on it.
+      ...(offersChoices(entry) ? { asks: true } : {}),
       notification,
       index,
       onLeftOut: leftOut(target.id),
@@ -5049,7 +5051,7 @@ function askingContentField(
 }
 
 /**
- * A push that asks does not leave before its delivery was handed to the store (planning#1504):
+ * A push that asks, or offers choices, does not leave before its delivery was handed to the store (planning#1504):
  * a hub that restarts right after the send must still know the reference the phone answers on.
  * Only such a row waits; every other delivery is written behind the send as before. The wait is
  * bounded: a write that does not end in `waitMs` is said once per delivery and the push leaves.
@@ -5060,12 +5062,21 @@ async function storedBeforeSend(
   logger: IScopedLogger,
   waitMs: number,
 ): Promise<void> {
-  if (entry.payload.content?.ask === undefined) return
+  if (entry.payload.content?.ask === undefined && !offersChoices(entry)) return
   if (await index.settledWithin(waitMs)) return
-  logger.warn('a notification that asks is sent before its delivery was stored', {
+  logger.warn('a notification that asks or offers choices is sent before its delivery was stored', {
     tags: { deviceId: entry.deviceId },
     meta: { cause: 'index-write-not-ended', deliveryId: entry.id, waitMs },
   })
+}
+
+/**
+ * Whether the row offers choice buttons. Their tap is answered on the delivery like an answer,
+ * so such a delivery is kept for its whole day and stored before the push leaves, as one that
+ * asks. Read from the row, which is what a tap is judged against.
+ */
+function offersChoices(entry: NcOutboxEntry): boolean {
+  return (raiseOf(entry)?.choices ?? []).length > 0
 }
 
 /** How long the push of a notification that asks waits for the delivery index write. */

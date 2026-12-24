@@ -5994,7 +5994,9 @@ of the answers posts, so a person's taps and answers share 60 a minute); 503 for
 ledger, a row or ledger that cannot be read or written, and a row that is gone while its
 delivery is still known (`NcChoiceRowRead`, `gone`); 404 `unknown-action` for a row no addon
 raised or a choice it did not offer. The row is tied to the raise (`raisedAt`), as for a step:
-a key raised again starts with no choice. The line `raised
+a key raised again starts with no choice. A delivery of a row that offers choices is registered
+like one that asks (`asks`, `offersChoices` in `dispatcher.ts`): no cap drops it during its
+24 h, and its push does not leave before the delivery was handed to the store. The line `raised
 choice answered` names the choice by id, never by label; a give-up line names `kind: 'choice'`
 in the place of a step. A rule button keeps its own path: a `c.` code never reaches the grant
 registry.
