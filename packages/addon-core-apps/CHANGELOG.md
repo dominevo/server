@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Calendar: reminders go only to the devices you choose under Where to receive. With none chosen, or none available, nothing is sent and the Notifications page shows a warning that opens the choice
 - Calendar: a chosen device that is switched off is marked in the list and counts as not receiving; a chosen device that cannot be checked right now is not called unavailable, and one an administrator chose for you is shown by its name
+- The Calendar notification settings are saved as one of the hub's notification rules: a change made at the same time elsewhere is no longer overwritten, and devices that cannot be read are said to be unreadable
 
 ## [0.1.3] - 2026-12-24
 

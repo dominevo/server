@@ -106,18 +106,16 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   const { settings, destinationOptions } = answer
   const nowMs = Date.now()
   const destinations = destinationsShown(settings.destinationIds, destinationOptions)
-  const hasDestinations = destinationOptions.length > 0
+  const hasDestinations = destinationOptions !== null && destinationOptions.length > 0
   // A saved device the hub no longer offers can still be removed, so the row opens for it too.
   const canPickDestinations = hasDestinations || destinations.chosen.length > 0
-  // A hub that does not say whether it read every device is taken at its word, as before it could say.
-  const complete = answer.destinationsComplete !== false
-  const nothingSent = nothingSentOf(settings, destinationOptions, complete)
-  const uncertain = !complete && (!hasDestinations || destinations.unavailable.length > 0)
-  const destinationsHint = uncertain ? 'v2.calendarApp.notify.destinations.partial' : hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
-  const missingLabel = t(complete ? 'v2.calendarApp.notify.destinations.unavailable' : 'v2.calendarApp.notify.destinations.unread')
+  const nothingSent = nothingSentOf(settings, destinationOptions)
+  const answeredHint = hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
+  const destinationsHint = destinationOptions === null ? 'v2.calendarApp.notify.destinations.partial' : answeredHint
   const destinationRows = [
-    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, ...(option.enabled === false ? { detail: t('v2.calendarApp.notify.destinations.off') } : {}) })),
-    ...destinations.unavailable.map((id) => ({ value: id, label: missingLabel })),
+    ...(destinationOptions ?? []).map((option) => ({ value: option.id, label: option.label })),
+    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
+    ...destinations.unread.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unread') })),
   ]
   const openDestinations = (): void => {
     setOpenedDestinations(destinations.chosen)

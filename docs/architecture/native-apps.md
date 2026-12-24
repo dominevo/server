@@ -381,24 +381,24 @@ targets and icons are those of the builtin `native` declarations.
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
 - **Calendar's Notifications pages** (`NotificationsScreen.tsx`, `NotifyCalendarScreen.tsx`,
-  `calendar-notify-context.tsx`, `calendar-notify-model.ts`). Each person's own settings, read once
-  per app through `calendar-notifications.getMine` and shared by the two pages, the entry row above
+  `calendar-notify-context.tsx`, `calendar-notify-model.ts`, `calendar-notify-hub.ts`). Each person's own
+  settings are the calendars' `reminders` rule, read once per app through `app-rules` (`list` for the rule,
+  `listSources` for the devices that may be chosen) and shared by the two pages, the entry row above
   the calendars and the event form. Only what the hub confirmed is drawn, held in one place that reads
   and changes both write. A change is a function of the newest answer, run when its turn in the queue
   comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
   is read again before the next one goes. Opening either page reads the hub again behind the values
-  shown. A saved device the hub no longer offers is shown as unavailable and kept until the person
-  removes it, and one that is switched off (`enabled: false` on its option) stays in the picker, marked.
-  An empty choice reads "None chosen" and nobody is told. While reminders are on and no chosen device can
-  receive (none chosen, all switched off or gone, or none to choose from), a warning above the settings says
-  that no reminder is sent; it opens the picker when there is something to pick or remove. An answer with
-  `destinationsComplete: false` (a target source did not answer) says nothing about a chosen device that is
-  missing: no warning, and the row and that device say that it cannot be checked right now. None chosen, or
-  every chosen device read and switched off, still warns. A chosen target that belongs to nobody (an
-  administrator set it) is in the person's own options while their rule holds it, never offered otherwise;
-  another person's own target is not, because the reminder engine leaves it out. A hub that sends neither field is read
-  as "switched on" and "all read". A calendar followed for the first time takes the answer's
-  `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
+  shown. A change is saved on the revision it was built on; when somebody saved in between, it is made
+  again on the newer rule. A saved device the hub no longer offers is shown as unavailable and kept until the person
+  removes it. An empty choice reads "None chosen" and nobody is told. While reminders are on and none of the chosen
+  devices is offered (none chosen, all gone, or none to choose from), a warning above the settings says that no
+  reminder is sent; it opens the picker when there is something to pick or remove. `targetOptions: null` (the hub
+  could not read every target) says nothing about a chosen device: no warning, and the row and that device say that
+  it cannot be checked right now; none chosen still warns. `targetOptions` does not say that a device is switched off,
+  and does not list a target that belongs to nobody and that an administrator chose for the person: the app shows the
+  first like any other and the second as unavailable, while the reminder engine skips the first and uses the second.
+  A calendar followed for the first time takes the
+  `suggestedReminders` of the rule kind's defaults (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an
   unknown procedure (`NOT_FOUND`, `calendar-hub-errors.ts`) has no such feature and draws no entry row;
   any other failure is said, with Retry. The event form sends an event's own `reminders` / `allDayReminder` only when they changed

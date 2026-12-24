@@ -8,7 +8,6 @@ import {
   BaseAddon,
   appSourceCapability,
   calendarDigestAdoptionCapability,
-  calendarNotificationsCapability,
   calendarSourceCapability,
   calendarsCapability,
   calendarsEditCapability,
@@ -29,7 +28,6 @@ import {
 import { randomUUID } from 'node:crypto'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
-import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
 import { createCalendarRuleSource } from './calendar-rule-source.js'
 import {
@@ -187,22 +185,6 @@ export class CalendarsAddon extends BaseAddon {
             onWritten: (change) => reminders.requestSync(change),
           },
         ),
-      },
-      {
-        capability: calendarNotificationsCapability,
-        provider: createCalendarNotificationsProvider({
-          store: notifyStore,
-          logger: this.ctx.logger,
-          now: () => Date.now(),
-          targets: () => listNotificationTargets(this.ctx.api),
-          users: async () =>
-            (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
-              userId: user.id,
-              label: user.displayName ?? user.username,
-              isAdmin: user.isAdmin,
-            })),
-          onChanged: () => reminders.requestSync(),
-        }),
       },
       {
         capability: notificationSourceCapability,

@@ -208,7 +208,6 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'appRules',
     'artifacts',
     'automationControl',
-    'calendarNotifications',
     'calendars',
     'calendarsEdit',
     'calendarsRead',

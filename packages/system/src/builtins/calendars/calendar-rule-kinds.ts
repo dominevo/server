@@ -2,6 +2,7 @@
 import {
   CALENDARS_VIEW_FEATURE,
   sendTimesForEditor,
+  type CalendarReminder,
   type ConfigOption,
   type Locale,
   type MyCalendarNotifications,
@@ -119,6 +120,9 @@ export function remindersConfigOf(settings: MyCalendarNotifications): RemindersC
   return config
 }
 
+/** What a calendar followed for the first time starts with, so no app holds a default. */
+const SUGGESTED_REMINDERS: readonly CalendarReminder[] = [{ minutesBefore: 30 }]
+
 export function remindersKind(locale: Locale, defaults: MyCalendarNotifications): RuleKind {
   const text = (key: string): string => calendarText(locale, `reminders.${key}`)
   return {
@@ -131,7 +135,8 @@ export function remindersKind(locale: Locale, defaults: MyCalendarNotifications)
     feature: CALENDARS_VIEW_FEATURE,
     canCreate: false,
     canTest: false,
-    defaults: remindersConfigOf(defaults),
+    // `suggestedReminders` is for the app that draws the calendars; it is no setting, a save drops it.
+    defaults: { ...remindersConfigOf(defaults), suggestedReminders: [...SUGGESTED_REMINDERS] },
     form: {
       sections: [
         {

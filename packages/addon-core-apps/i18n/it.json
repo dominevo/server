@@ -134,7 +134,6 @@
   "v2.calendarApp.notify.destinations.none": "Nessun tuo dispositivo può ancora ricevere notifiche.",
   "v2.calendarApp.notify.destinations.empty": "Nessuna scelta",
   "v2.calendarApp.notify.destinations.unavailable": "Dispositivo non disponibile",
-  "v2.calendarApp.notify.destinations.off": "Notifiche disattivate",
   "v2.calendarApp.notify.destinations.unread": "Dispositivo che ora non si può verificare",
   "v2.calendarApp.notify.destinations.partial": "Ora non è possibile verificare alcuni dispositivi.",
   "v2.calendarApp.notify.nothingSent.noneChosen": "Non arriva nessun promemoria: non hai scelto dove riceverli. Tocca per scegliere.",

@@ -556,9 +556,6 @@
             "name": "calendars-read"
           },
           {
-            "name": "calendar-notifications"
-          },
-          {
             "name": "notification-source"
           },
           {

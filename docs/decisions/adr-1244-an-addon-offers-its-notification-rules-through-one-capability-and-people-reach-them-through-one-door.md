@@ -13,8 +13,8 @@ applies-to:
 ## Context
 
 An addon can raise its own notification (D1230), but the RULE behind it had no common place.
-The calendar reminders brought a capability of their own (`calendar-notifications`), with its
-own access checks and its own screen. The next addon would have written a second one, and each
+The calendar reminders brought a capability of their own, since removed, with its own access
+checks and its own screen. The next addon would have written a second one, and each
 copy is a chance to forget that one person must not read or change another person's rule.
 
 ## Decision

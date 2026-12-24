@@ -142,8 +142,7 @@ const _calendarsRecordKinds = defineRecordKinds({
   'notify-user': {
     schema: CalendarNotifyUserBodySchema,
     class: 'config',
-    writeTrigger:
-      '`calendar-notifications.setMine` upserts the caller row; `setFor` the row an admin names',
+    writeTrigger: 'a save of the `reminders` rule through `app-rules` upserts the row of its owner',
     device: 'none',
     at: 'none',
     indexes: [{ name: 'owner', fields: ['ownerUserId'] }],

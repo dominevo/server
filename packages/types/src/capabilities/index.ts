@@ -4956,26 +4956,14 @@ export {
 export {
   CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   CalendarAllDayTimeSchema,
-  CalendarNotificationDestinationSchema,
-  CalendarNotificationsAnswerSchema,
-  CalendarNotificationsPatchSchema,
-  CalendarNotificationsRuleSchema,
-  CalendarNotificationsSetForInputSchema,
   DEFAULT_CALENDAR_ALL_DAY_TIME,
   FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
-  calendarNotificationsCapability,
   defaultCalendarNotifications,
   type CalendarAllDayTime,
-  type CalendarNotificationDestination,
-  type CalendarNotificationsAnswer,
-  type CalendarNotificationsPatch,
-  type CalendarNotificationsRule,
-  type CalendarNotificationsSetForInput,
   type FollowedCalendar,
-  type ICalendarNotificationsProvider,
   type MyCalendarNotifications,
-} from './calendar-notifications.cap.js'
+} from './calendar-reminder-settings.js'
 export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
@@ -5312,7 +5300,6 @@ import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
-import type { calendarNotificationsCapability } from './calendar-notifications.cap.js'
 import type { aiAssistCapability } from './ai-assist.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
@@ -5593,7 +5580,6 @@ type AnyCapability =
   | typeof calendarsCapability
   | typeof calendarsEditCapability
   | typeof calendarsReadCapability
-  | typeof calendarNotificationsCapability
   | typeof aiAssistCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability

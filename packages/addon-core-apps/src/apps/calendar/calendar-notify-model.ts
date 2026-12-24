@@ -1,9 +1,9 @@
 /**
  * calendar-notify-model — what the Notifications page prints, and the one change each of its controls sends to the hub
- * (`calendarNotifications.setMine`). Pure: the clock, the language and the texts are parameters.
+ * (`calendar-notify-hub`). Pure: the clock, the language and the texts are parameters.
  *
  * Nothing here is a default of the app: a calendar followed for the first time starts from the reminders the hub
- * suggests, and a change names only the field it touches (`followed` is merged by calendar id on the hub).
+ * suggests, and a change names only the field it touches (`followed` names the calendars it changes).
  */
 import { addDays, startOfDay } from './calendar-dates.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
@@ -200,27 +200,31 @@ export function mutePatch(choice: MuteChoice, nowMs: number): CalendarNotificati
 export interface DestinationsShown {
   /** The saved choice, whether the hub still offers each device or not. */
   readonly chosen: readonly string[]
-  /** The saved devices the hub does not offer now: shown as unavailable, kept until the person removes them. */
+  /** The saved devices a hub that read them all does not offer: shown as unavailable, kept until the person removes them. */
   readonly unavailable: readonly string[]
+  /** The saved devices nothing is known about, because the hub could not read them all: never called unavailable. */
+  readonly unread: readonly string[]
 }
 
-export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[]): DestinationsShown {
+/** `options` is `null` while the hub could not read every device. */
+export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[] | null): DestinationsShown {
   return {
     chosen: destinationIds,
-    unavailable: destinationIds.filter((id) => !options.some((option) => option.id === id)),
+    unavailable: options === null ? [] : destinationIds.filter((id) => !options.some((option) => option.id === id)),
+    unread: options === null ? destinationIds : [],
   }
 }
 
-/** Why reminders that are switched on still reach nobody; `all-unavailable` = every chosen device is gone or switched off, `no-device` = there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
+/** Why reminders that are switched on still reach nobody; `all-unavailable` = the hub offers none of the chosen devices, `no-device` = there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
 export type NothingSent = 'none-chosen' | 'none-chosen-none-listed' | 'all-unavailable' | 'no-device'
 
-/** `complete` = every source of devices answered; while one did not, a chosen device that is missing may still receive, so nothing is claimed. */
-export function nothingSentOf(settings: MyCalendarNotifications, options: readonly CalendarNotificationDestination[], complete: boolean): NothingSent | null {
+/** While the devices could not all be read (`options` is `null`) a chosen one may still receive, so only "none chosen" is claimed. */
+export function nothingSentOf(settings: MyCalendarNotifications, options: readonly CalendarNotificationDestination[] | null): NothingSent | null {
   if (!settings.remindersEnabled) return null
-  const { chosen, unavailable } = destinationsShown(settings.destinationIds, options)
-  if (options.some((option) => option.enabled !== false && chosen.includes(option.id))) return null
-  if (!complete && unavailable.length > 0) return null
-  if (options.length === 0) return complete ? 'no-device' : 'none-chosen-none-listed'
+  const chosen = settings.destinationIds
+  if (options === null) return chosen.length === 0 ? 'none-chosen-none-listed' : null
+  if (options.some((option) => chosen.includes(option.id))) return null
+  if (options.length === 0) return 'no-device'
   return chosen.length === 0 ? 'none-chosen' : 'all-unavailable'
 }
 
