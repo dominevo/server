@@ -373,7 +373,7 @@ export interface NcOutboxPayload {
   /**
    * The area of the expanded app notification (planning#1502). The type is the one only
    * `judgeNotificationContent` returns, so whatever writes this field has to go through the judge.
-   * No door writes it yet: the one that will must call the judge and store what it answered. The
+   * Two write it: the raise door, and the alarm for its own messages (`alarm/alarm-content.ts`). The
    * mark is the compiler's only; a row read back is text, so the dispatcher checks the byte size
    * again when it freezes the content (`content-freeze.ts`) and does not judge the tree twice.
    */

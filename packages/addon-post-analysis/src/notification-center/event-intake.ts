@@ -45,6 +45,7 @@ import {
   type TransitionActor,
   type AudioEvent,
   type ConsumableForm,
+  type JudgedNotificationContent,
   type NcDelivery,
   type NcSystemEventKind,
   type ObjectEvent,
@@ -170,6 +171,8 @@ export interface NcIncomingEvent {
   /** Built lazily — a log context is assembled only when a line is printed. */
   readonly log: () => NcEventLogContext
   readonly controls?: NcIntakeControls
+  /** What the rows of this event draw when expanded (planning#1550); set by the alarm only. */
+  readonly content?: JudgedNotificationContent
 }
 
 /**

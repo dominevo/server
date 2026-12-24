@@ -7,6 +7,7 @@ import type { NcEnqueueResult } from './enqueue-result.js'
 import type { NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
 import { alarmCoveredDevices } from './alarm/alarm-arm-guard.js'
 import type { NcAlarmInputBypassRecord } from './alarm/alarm-input-bypasses.js'
+import { alarmContentOf } from './alarm/alarm-content.js'
 import type { NcAlarmLiveReadOutcome } from './alarm/alarm-live-read-log.js'
 import { NcAlarmLiveReadLog } from './alarm/alarm-live-read-log.js'
 import type { NcAlarmLive } from './alarm/alarm-live.js'
@@ -38,6 +39,7 @@ import type { NcOutboxEnqueueInput } from './outbox.js'
 import { NcOutbox } from './outbox.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
+import type { NcTextCatalog } from './text-catalog.js'
 import type {
   AlarmArmMode,
   IScopedLogger,
@@ -107,6 +109,7 @@ export interface AlarmRuntimeHost {
   readonly logger: IScopedLogger
   readonly outbox: NcOutbox
   readonly rules: NcRuleStore
+  readonly texts: NcTextCatalog
   setAlarmConfig(patch: NcAlarmSettingsPatch): Promise<NcAlarmConfig>
   settleCombinedAlarm(
     transition: NcAlarmTransition,
@@ -387,6 +390,7 @@ export async function enqueueAlarmAnnouncement(
       ruleName: 'alarm',
       delivery: 'system-event' as const,
       priority: 2,
+      ...(incoming.content !== undefined ? { content: incoming.content } : {}),
       ...media,
       subject: {
         deviceId: mediaDeviceId,
@@ -432,6 +436,23 @@ function retryRefusedRows(
 ): void {
   host.outbox.refusedRows.offer(inputs, enqueued, { what, meta: { targetIds } })
 }
+/** What `mode` covers; a mode the panel does not currently offer is covered by nothing. */
+function coverageOfMode(
+  host: AlarmRuntimeHost,
+  panel: NcAlarmPanelPort,
+  mode: AlarmArmMode,
+): NcAlarmModeCoverage {
+  return (
+    host.coverageFor(panel).find((c) => c.mode === mode) ?? {
+      mode,
+      ruleCount: 0,
+      allDevices: false,
+      allDevicesExcept: [],
+      deviceIds: [],
+      skippedDevices: [],
+    }
+  )
+}
 /** The composed body of {@link alarmAnnouncement}, or null for a catalog body. */
 export function alarmAnnouncementText(
   host: AlarmRuntimeHost,
@@ -454,14 +475,7 @@ export function alarmAnnouncementText(
   // `system.alarm-arming.body` shell: those are empty of the device lists.
   // A mode the panel does not currently offer still gets a composed
   // uncovered body rather than a title with a generic line under it.
-  const coverage = host.coverageFor(panel).find((c) => c.mode === mode) ?? {
-    mode,
-    ruleCount: 0,
-    allDevices: false,
-    allDevicesExcept: [],
-    deviceIds: [],
-    skippedDevices: [],
-  }
+  const coverage = coverageOfMode(host, panel, mode)
   const name = host.deviceNameFromDirectory()
   // What this arm is deliberately NOT watching, read off the panel — the one
   // authority for it. An arm that excluded a window has to say so in the
@@ -635,12 +649,22 @@ export function scheduleAlarmTransition(
   transition: NcAlarmTransition,
 ): void {
   const announcement = host.alarmAnnouncement(panel, transition)
-  const incoming = incomingFromAlarmTransition({
+  const content = alarmContentOf(host.logger, panel.deviceId, {
     transition,
-    panelDeviceId: panel.deviceId,
-    lookup: host.deviceDirectory.lookup(),
-    ...(announcement.text !== null ? { body: announcement.text } : {}),
+    coverage: (mode) => coverageOfMode(host, panel, mode),
+    bypassed: () => panel.excludedDevices(),
+    name: host.deviceNameFromDirectory(),
+    texts: host.texts,
   })
+  const incoming: NcIncomingEvent = {
+    ...incomingFromAlarmTransition({
+      transition,
+      panelDeviceId: panel.deviceId,
+      lookup: host.deviceDirectory.lookup(),
+      ...(announcement.text !== null ? { body: announcement.text } : {}),
+    }),
+    ...(content !== undefined ? { content } : {}),
+  }
   host.evalChain = host.evalChain.then(async () => {
     try {
       const report = await host.evaluateAndEnqueue(incoming)

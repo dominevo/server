@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Notification rules no longer have "Ask me to confirm detections": the review bar of a target with Debug tools replaces the Correct / Wrong buttons. A button on an older notification answers that it is no longer available; earlier answers are kept
+- Alarm messages list open, skipped, active and triggering devices in the expanded notification
 
 ## [0.1.91] - 2026-12-24
 

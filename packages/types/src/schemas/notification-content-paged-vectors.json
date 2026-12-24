@@ -1,0 +1,230 @@
+{
+  "content": {
+    "v": 1,
+    "minRenderer": 1,
+    "tree": {
+      "kind": "column",
+      "children": [
+        {
+          "kind": "row",
+          "children": [
+            {
+              "kind": "text",
+              "bind": "open.title",
+              "size": "s",
+              "weight": "semibold",
+              "grow": true
+            },
+            {
+              "kind": "text",
+              "bind": "open.count",
+              "size": "s",
+              "ink": "muted"
+            }
+          ],
+          "space": "m",
+          "align": "center"
+        },
+        {
+          "kind": "list",
+          "of": "open.items",
+          "axis": "column",
+          "space": "m",
+          "limit": 4,
+          "divided": true,
+          "paged": true,
+          "item": {
+            "kind": "row",
+            "space": "m",
+            "align": "center",
+            "children": [
+              {
+                "kind": "column",
+                "fillBind": "$.dot",
+                "shape": "circle",
+                "pad": "s",
+                "children": []
+              },
+              {
+                "kind": "text",
+                "bind": "$.name",
+                "size": "m",
+                "grow": true
+              },
+              {
+                "kind": "text",
+                "bind": "$.note",
+                "size": "s",
+                "ink": "muted"
+              }
+            ]
+          },
+          "overflow": {
+            "kind": "text",
+            "bind": "$.moreText",
+            "size": "s",
+            "ink": "muted"
+          }
+        }
+      ],
+      "space": "m",
+      "pad": "l"
+    },
+    "data": {
+      "records": {
+        "open": {
+          "title": {
+            "t": "text",
+            "v": "Open"
+          },
+          "count": {
+            "t": "text",
+            "v": "9"
+          }
+        }
+      },
+      "collections": {
+        "open.items": [
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 1"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 2"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 3"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 4"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 5"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 6"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 7"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 8"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          },
+          {
+            "name": {
+              "t": "text",
+              "v": "Opening 9"
+            },
+            "dot": {
+              "t": "ink",
+              "v": "warning"
+            },
+            "note": {
+              "t": "text",
+              "v": "open"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "expected": {
+    "rows": 9,
+    "limit": 4,
+    "withPager": {
+      "pages": [4, 4, 1]
+    },
+    "withoutPager": {
+      "rowsDrawn": 3,
+      "more": 6,
+      "moreText": "+6"
+    }
+  }
+}

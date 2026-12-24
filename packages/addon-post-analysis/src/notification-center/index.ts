@@ -3139,6 +3139,9 @@ export class NotificationCenter implements NcEventConsumer {
       get rules() {
         return self.rules
       },
+      get texts() {
+        return self.texts
+      },
       setAlarmConfig: (patch) => self.setAlarmConfig(patch),
       settleCombinedAlarm: (transition, incoming, report, reached, announced) =>
         self.settleCombinedAlarm(transition, incoming, report, reached, announced),

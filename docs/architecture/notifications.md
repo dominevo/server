@@ -4965,6 +4965,29 @@ could not fail the host's enum; it was deleted (D630, alarm revamp Task 8) once
 `@dominevo/server` 1.2.379 — `@dominevo/types` 1.2.249, which carries every
 alarm kind — was installed on every node.
 
+### What an alarm message draws (planning#1550, [D1246](../decisions/adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md))
+
+`alarm/alarm-content.ts` builds a judged content for the alarm's own rows, from the transition and
+the coverage its text is composed from. The text itself is unchanged, everywhere.
+
+| Message | Drawn |
+| --- | --- |
+| `alarm-arm-refused` | Open, with each state (6 a page) |
+| `alarm-arming`, `alarm-armed` | Skipped with the reason, then Active (4 a page each, 6 when only one is there) |
+| `alarm-pending`, `alarm-triggered` | what set it off and when, then the followers (6 a page) |
+| disarmed, re-armed, one sensor, check failed, a trigger pressed by hand | nothing |
+
+A coverage with no finite list is a sentence, never a zero: all devices, all other devices, no rule
+uses the mode, the rules exclude all they name, none active. An empty section is left out.
+
+Followers are collected during the entry delay and frozen on the `alarm-triggered` row, a new row
+with a content of its own; the `alarm-pending` row names only what started it. A match after the
+alarm went off joins nothing (D705), so no drawing is ever refreshed. The words are the hub's
+language when the row is made. A rule's own push during an incident (D706) has no content.
+
+A drawing the judge refuses, or a build that throws, is the warn line `alarm content refused: the
+message goes with title and full text` tagged with the panel; the row goes out without it.
+
 ### An arm is refused by openings, and armed around only by name ([D630](../decisions/adr-0630-an-arm-is-refused-by-openings-armed-around-only-by-name.md), 2026-09-24)
 
 D137's refusal knew only contacts, and its bypass was a second press inside
@@ -5820,9 +5843,9 @@ the hub registered a delivery for.
 
 A notification may carry a content: a small tree and the values it shows, drawn by the phone
 when the notification is expanded. The row's field takes only what the judge answered
-(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). The one producer is
-the send door: `raise` takes an optional `content`, judged once (see "A notification that asks"
-below). The shape is `NotificationContentSchema` in `@dominevo/types`
+(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). Two producers
+write it: the send door (`raise` takes an optional `content`, judged once, see "A notification that
+asks" below) and the alarm for its own messages (see "What an alarm message draws"). The shape is `NotificationContentSchema` in `@dominevo/types`
 (`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
 `list` (`divided: true` draws a line between items), `spacer`, `divider`, `text`, `icon`, `swatch`,
 and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v }` under
@@ -5838,6 +5861,17 @@ controls, image, link), `needs-source` (value, sparkline, device-tile, gauge, ti
 `unsupported-node`, `root-box` (a fill, outline, shape or background on the root: the host draws
 the card), `reserved-head` (`design`), `unknown-field-type`, `bad-field`, `tree-too-large` (depth
 8, 64 nodes, list limit 16, 7 columns), `bad-shape` and `too-large` (64 KB of JSON).
+
+**A list that turns pages** (`paged: true` on a `list`, [D1246](../decisions/adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md)).
+`limit` is then the rows of one page, and every row is in the frozen content: turning a page calls
+nothing. The pager and its words belong to the phone. `minRenderer` does not move, because a build
+that does not know the key still draws something true: `limit - 1` rows and the `overflow` node in
+the last slot, bound to `$.moreText` (9 rows at limit 4: 3 rows and "+6"). The judge refuses, as
+`bad-shape` with the path, a paged list on a horizontal axis, with columns, inside another list's
+item, whose rows exceed `limit` with no `overflow`, or whose item root has a `showIf` (a pager
+counts drawn rows); more than `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` (200) rows is `too-large`.
+Several paged lists in one content are fine. The widget tree has no such word and drops it. The
+case both sides read is `schemas/notification-content-paged-vectors.json`.
 
 The dispatcher only FREEZES the content when the notification is made (`content-freeze.ts`), once
 per row, when an app delivery is about to register; it does not judge the tree, so a retry never

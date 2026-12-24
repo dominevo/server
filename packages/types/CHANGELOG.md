@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
+- A list in a notification's content can turn pages
 
 ## [0.1.140] - 2026-12-24
 

@@ -306,6 +306,7 @@ export function buildEntries(
       // the record read it; the dispatcher treats a group of one as a plain row.
       ...(groupV2 !== undefined ? { group: groupV2 } : {}),
       ...(extras?.alarmIntrusion !== undefined ? { alarmIntrusion: extras.alarmIntrusion } : {}),
+      ...(extras?.content !== undefined ? { content: extras.content } : {}),
       ...(own.params !== undefined ? { params: own.params } : {}),
       subject: {
         deviceId: subject.deviceId,

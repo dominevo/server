@@ -21,6 +21,7 @@ import {
   type AlarmArmMode,
   DeviceType,
   NcRuleInputSchema,
+  NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   type ObjectEvent,
   type SensorEvent,
 } from '@dominevo/types'
@@ -1353,5 +1354,99 @@ describe('the sensor rides the attribution', () => {
       expect(rows[0]?.payload.subject.trackId).toBe(MOSAIC)
       expect(rows[0]?.deviceId).toBe(CAMERA_ID)
     })
+  })
+})
+
+describe('what an alarm row DRAWS (planning#1550)', () => {
+  const ARMING: NcAlarmTransition = {
+    kind: 'alarm-arming',
+    state: 'arming',
+    previous: 'disarmed',
+    mode: 'away',
+    seconds: 30,
+    at: 3_000,
+  }
+
+  async function gateAway(center: NotificationCenter, devices: readonly number[]): Promise<void> {
+    await center.buildProvider().createRule({
+      caller: { userId: 'admin', isAdmin: true },
+      rule: NcRuleInputSchema.parse({
+        name: 'gate away',
+        delivery: 'immediate',
+        conditions: {
+          deviceState: { deviceId: PANEL_ID, states: ['armed_away'] },
+          devices: [...devices],
+        },
+        targets: [{ targetId: 'tgt-phone' }],
+      }),
+    })
+  }
+
+  it('an arming row carries its lists beside the full text it always had', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arming'])
+    await gateAway(h.center, [CAMERA_ID])
+    publish(h.center, ARMING)
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content?.data.collections['active.items']).toMatchObject([
+      { name: { v: 'Cancello' } },
+    ])
+    expect(payload?.subject.systemEvent?.textParams).toMatchObject({ names: '• Cancello' })
+  })
+
+  it('a refused arm carries what is open', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
+    const blocking = [{ deviceId: 5, name: 'Window', state: 'open', controllable: false }]
+    h.center.alarmArmGuard().announceRefusal({
+      refusal: {
+        id: 'refusal:1',
+        mode: 'home',
+        blockingIds: [5],
+        blocking,
+        at: 4_000,
+        panelChangedAt: 0,
+      },
+      blocking,
+      state: 'disarmed',
+      at: 4_000,
+    })
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    expect(h.rows()[0]?.payload.content?.data.collections['open.items']).toMatchObject([
+      { name: { v: 'Window' } },
+    ])
+  })
+
+  it('a triggered row carries the incident beside its picture', async () => {
+    const h = await makeHarness()
+    await makeIntrusionRule(h.center)
+    await makeAlarmRule(h.center)
+    h.center.onObjectEventPersisted(objectEvent())
+    await vi.waitFor(() => expect(h.claimed).toHaveLength(1))
+    publish(h.center, triggered(h.claimed[0] ?? undefined))
+    await vi.waitFor(() =>
+      expect(h.rows()[0]?.payload.subject.systemEvent?.kind).toBe('alarm-triggered'),
+    )
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content?.data.collections['incident.items']).toMatchObject([
+      { name: { v: 'Cancello' } },
+    ])
+    expect(payload?.media).toBe('best')
+  })
+
+  it('a content the judge refuses costs the drawing, never the message or its text', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arming'])
+    const count = NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1
+    await gateAway(
+      h.center,
+      Array.from({ length: count }, (_, i) => 5_000 + i),
+    )
+    publish(h.center, ARMING)
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content).toBeUndefined()
+    expect(payload?.subject.systemEvent?.textParams?.['devices']).toBe(String(count))
   })
 })

@@ -16,10 +16,10 @@
  */
 import { z } from 'zod'
 import {
-  NOTIFICATION_ASK_SINCE,
-  NotificationAskSchema,
   judgeNotificationAsk,
+  NOTIFICATION_ASK_SINCE,
   type NotificationAsk,
+  NotificationAskSchema,
 } from './notification-ask.js'
 import {
   WIDGET_MAX_DEPTH,
@@ -28,22 +28,22 @@ import {
   WIDGET_MAX_NODES,
   WIDGET_PRIORITY_MAX,
   WIDGET_TEXT_WIDTH_MAX,
-  WidgetAlignSchema,
-  WidgetAxisSchema,
-  WidgetRowSlotSchema,
-  WidgetShapeSchema,
-  WidgetSizeSchema,
-  WidgetSpaceSchema,
-  WidgetTextAlignSchema,
-  WidgetWeightSchema,
   type WidgetAlign,
+  WidgetAlignSchema,
   type WidgetAxis,
+  WidgetAxisSchema,
   type WidgetRowSlot,
+  WidgetRowSlotSchema,
   type WidgetShape,
+  WidgetShapeSchema,
   type WidgetSize,
+  WidgetSizeSchema,
   type WidgetSpace,
+  WidgetSpaceSchema,
   type WidgetTextAlign,
+  WidgetTextAlignSchema,
   type WidgetWeight,
+  WidgetWeightSchema,
 } from './widget-design.js'
 
 /** The version of the `content/<dlv>` answer. */
@@ -56,6 +56,8 @@ export const NOTIFICATION_CONTENT_VERSION = 1
 export const NOTIFICATION_CONTENT_RENDERER_VERSION = 2
 /** The whole answer, as JSON bytes. The hub refuses a larger one when the notification is made. */
 export const NOTIFICATION_CONTENT_MAX_BYTES = 64 * 1024
+/** The rows one `paged` list may hold, over all its pages. */
+export const NOTIFICATION_CONTENT_PAGED_MAX_ROWS = 200
 /** The head a design binds its own name and icon under: no record or collection may take it. */
 export const NOTIFICATION_CONTENT_RESERVED_HEAD = 'design'
 /** How deep an `items` field nests. */
@@ -162,6 +164,11 @@ export type NotificationContentListNode = ContentBoxProps & {
   even?: boolean | undefined
   /** A line between the shown items, none at the ends. */
   divided?: true | undefined
+  /**
+   * `limit` is the rows of a PAGE: a renderer that knows the word draws a pager below when there are
+   * more, over rows already here (planning#1550). An older one draws `limit - 1` rows and `overflow`.
+   */
+  paged?: true | undefined
   item: NotificationContentNode
   overflow?: NotificationContentNode | undefined
   empty?: NotificationContentNode | undefined
@@ -267,6 +274,7 @@ export const NotificationContentNodeSchema: z.ZodType<NotificationContentNode> =
       cols: z.number().int().min(1).max(WIDGET_MAX_GRID_COLS).optional(),
       even: z.boolean().optional(),
       divided: z.literal(true).optional(),
+      paged: z.literal(true).optional(),
       item: NotificationContentNodeSchema,
       overflow: NotificationContentNodeSchema.optional(),
       empty: NotificationContentNodeSchema.optional(),
@@ -603,6 +611,58 @@ function nodesOf(node: NotificationContentNode): readonly NotificationContentNod
   }
 }
 
+/** The rows a list outside every item draws, looked up as the renderer does: a record's field, then a collection. */
+function rowCountOf(of: string, data: NotificationContentData): number {
+  const [head = '', name = ''] = of.split('.')
+  const held = data.records[head]?.[name]
+  return held?.t === 'items' ? held.v.length : (data.collections[of]?.length ?? 0)
+}
+
+/** Why one `paged` list cannot turn pages, or null. */
+function refusePagedList(
+  list: NotificationContentListNode,
+  nested: boolean,
+  path: string,
+  data: NotificationContentData,
+): Refused | null {
+  const shape = (word: string): Refused => ({
+    reason: 'bad-shape',
+    detail: `paged list ${word} at ${path}`,
+  })
+  if (nested) return shape('inside a list')
+  if (list.axis === 'row') return shape('on a horizontal axis')
+  if ((list.cols ?? 1) > 1) return shape('with columns')
+  // The pager counts rows: a row that may not be drawn would make "1-4 of 9" untrue.
+  const { item } = list
+  if ('showIf' in item && item.showIf !== undefined) return shape('with a conditional item')
+  const rows = rowCountOf(list.of, data)
+  if (rows > NOTIFICATION_CONTENT_PAGED_MAX_ROWS) {
+    return { reason: 'too-large', detail: `paged list of ${rows} rows at ${path}` }
+  }
+  // A renderer without the pager cuts the rows: it needs the mark that says so.
+  if (rows > list.limit && list.overflow === undefined) return shape('without overflow')
+  return null
+}
+
+/** The first `paged` list of the parsed tree that is refused. */
+function auditPagedLists(
+  node: NotificationContentNode,
+  data: NotificationContentData,
+  nested = false,
+  path = 'tree',
+): Refused | null {
+  const isList = node.kind === 'list'
+  if (isList && node.paged === true) {
+    const refused = refusePagedList(node, nested, path, data)
+    if (refused !== null) return refused
+  }
+  for (const [i, child] of nodesOf(node).entries()) {
+    const found = auditPagedLists(child, data, nested || isList, `${path}.${node.kind}[${i}]`)
+    if (found !== null) return found
+  }
+  return null
+}
+
 /** The oldest content renderer that draws every node of `tree`, and the answer block if there is one. */
 export function notificationContentMinRenderer(
   tree: NotificationContentNode,
@@ -651,6 +711,8 @@ export function judgeNotificationContent(draft: unknown): NotificationContentVer
       detail: `data.${pathOf(issue)}`,
     }
   }
+  const paged = auditPagedLists(tree.data, data.data)
+  if (paged !== null) return { ok: false, ...paged }
   const extra = Object.keys(draft).find((key) => !DRAFT_KEYS.has(key))
   if (extra !== undefined) return { ok: false, reason: 'bad-shape', detail: extra }
   const asked = draft['ask'] === undefined ? undefined : judgeNotificationAsk(draft['ask'])
