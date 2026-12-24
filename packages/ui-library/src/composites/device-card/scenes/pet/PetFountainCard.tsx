@@ -27,7 +27,7 @@ export interface PetFountainCardProps {
 }
 
 const TONE: Readonly<Record<PetFountainActivity, CardTone>> = {
-  running: 'info',
+  running: 'primary',
   stopped: 'muted',
   empty: 'warning',
   fault: 'danger',

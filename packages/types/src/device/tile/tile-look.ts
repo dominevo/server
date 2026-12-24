@@ -377,7 +377,7 @@ export const TILE_LOOK: TileLookTable = {
     humidifier: {
       off: look('muted', 'turnOn'),
       on: look('primary', 'turnOff'),
-      active: look('info', 'turnOff'),
+      active: look('primary', 'turnOff'),
       idle: look('muted', 'turnOff'),
       unknown: UNKNOWN_POWER,
       offline: MUTED,
@@ -398,7 +398,7 @@ export const TILE_LOOK: TileLookTable = {
   'pet-fountain': {
     fountain: {
       off: look('muted', 'turnOn'),
-      running: look('info', 'turnOff'),
+      running: look('primary', 'turnOff'),
       error: look('danger'),
       unknown: UNKNOWN_POWER,
       offline: MUTED,

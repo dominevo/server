@@ -1085,7 +1085,7 @@
       "role": "humidifier",
       "shape": "square",
       "state": "active",
-      "tone": "info",
+      "tone": "primary",
       "animation": "none",
       "glyph": "humidifier.humidifier",
       "icon": "droplets",
