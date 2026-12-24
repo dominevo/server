@@ -156,8 +156,10 @@ export type TerminalEndpoint =
    * served elsewhere asks the hub for a one-shot ticket first (`openableEndpoint`); `url` is the socket without it.
    */
   | { readonly kind: 'ticket'; readonly url: string }
-  /** No ticket could be minted: the page cannot reach this hub's sockets. */
+  /** The hub gave no ticket: the page cannot reach this hub's sockets. */
   | { readonly kind: 'cross-origin' }
+  /** The hub was not connected, so no ticket was asked for. */
+  | { readonly kind: 'unreachable' }
 
 function originOf(url: string): string | null {
   return /^(https?:\/\/[^/?#]+)/.exec(url)?.[1]?.toLowerCase() ?? null
@@ -199,11 +201,23 @@ export async function mintTerminalTicket(client: TicketCaller): Promise<string> 
   return TicketAnswerSchema.parse(answer).ticket
 }
 
+/**
+ * The SDK's code for a command it never sent because the hub was not connected
+ * (D1248). Spelled out here: the app that hosts this one brings its own SDK,
+ * and an older one has neither the code nor the 5 s limit.
+ */
+const HUB_NOT_CONNECTED = 'HUB_NOT_CONNECTED'
+
+function isHubNotConnected(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === HUB_NOT_CONNECTED
+}
+
 export type OpenableEndpoint = Exclude<TerminalEndpoint, { readonly kind: 'ticket' }>
 
 /**
  * A `ticket` endpoint becomes a `ready` one with the ticket in its query (a browser socket cannot send a
- * header); a failed mint is `cross-origin`, the page's only error. Any other endpoint passes through.
+ * header). A mint never sent because the hub is away is `unreachable`; any other failed mint is `cross-origin`,
+ * the page's only error. Any other endpoint passes through.
  */
 export async function openableEndpoint(
   endpoint: TerminalEndpoint,
@@ -217,8 +231,8 @@ export async function openableEndpoint(
       url: `${endpoint.url}&ticket=${encodeURIComponent(ticket)}`,
       headers: undefined,
     }
-  } catch {
-    return { kind: 'cross-origin' }
+  } catch (error) {
+    return { kind: isHubNotConnected(error) ? 'unreachable' : 'cross-origin' }
   }
 }
 
@@ -228,8 +242,10 @@ export interface TerminalConnectorHandlers {
   readonly mint: () => Promise<string>
   /** Opens the socket; called only for a connect that is still current and not disposed. */
   readonly open: (endpoint: ReadyTerminalEndpoint) => void
-  /** `true` when no ticket could be minted, `false` otherwise. */
+  /** `true` when the hub gave no ticket, `false` otherwise. */
   readonly onCrossOrigin: (crossOrigin: boolean) => void
+  /** The hub is away: reported as a socket that closed, so the shell reconnects as after any drop. */
+  readonly onEvent: (event: SocketEvent) => void
 }
 
 export interface TerminalConnector {
@@ -248,6 +264,8 @@ export function createTerminalConnector(handlers: TerminalConnectorHandlers): Te
       if (mine !== attempt) return
       handlers.onCrossOrigin(openable.kind === 'cross-origin')
       if (openable.kind === 'ready') handlers.open(openable)
+      else if (openable.kind === 'unreachable')
+        handlers.onEvent({ type: 'closed', now: Date.now() })
     },
     dispose() {
       attempt++

@@ -10,6 +10,13 @@ import {
   type TerminalSocket,
   type TerminalState,
 } from '../terminal-client.js'
+import {
+  initialShell,
+  shellEventOf,
+  stepShell,
+  type ShellState,
+  type ShellStep,
+} from '../terminal-session.js'
 import { EN, IT } from '../i18n/index.js'
 
 class FakeSocket implements TerminalSocket {
@@ -204,6 +211,12 @@ describe('a ticket for a page off the hub origin (planning#1247)', () => {
     })
     expect(opened).toEqual({ kind: 'cross-origin' })
   })
+  it('a mint the SDK never sent is a hub out of reach, not a missing permission', async () => {
+    const opened = await openableEndpoint(ticketEndpoint, async () => {
+      throw Object.assign(new Error('not sent'), { code: 'HUB_NOT_CONNECTED' })
+    })
+    expect(opened).toEqual({ kind: 'unreachable' })
+  })
   it('mints for the net-tools terminal route through the hub call', async () => {
     const calls: unknown[][] = []
     const ticket = await mintTerminalTicket({
@@ -231,6 +244,7 @@ describe('the terminal connector', () => {
       mint: () => new Promise<string>((r) => (release = r)),
       open: (e) => opened.push(e.url),
       onCrossOrigin: () => {},
+      onEvent: () => {},
     })
     return { connector, opened, release: (t: string) => release(t) }
   }
@@ -248,6 +262,49 @@ describe('the terminal connector', () => {
     r.release('t1')
     await done
     expect(r.opened).toEqual([])
+  })
+
+  /** A connector whose hub is away, feeding the shell's own machine as the tab does. */
+  function awayRig(start: ShellState) {
+    let refuse: () => void = () => {}
+    const crossOrigin: boolean[] = []
+    const steps: ShellStep[] = []
+    const connector = createTerminalConnector({
+      mint: () =>
+        new Promise<string>((_resolve, reject) => {
+          refuse = () => reject(Object.assign(new Error('not sent'), { code: 'HUB_NOT_CONNECTED' }))
+        }),
+      open: () => {},
+      onCrossOrigin: (value) => crossOrigin.push(value),
+      onEvent: (event) => steps.push(stepShell(start, shellEventOf(event))),
+    })
+    return { connector, crossOrigin, steps, refuse: () => refuse() }
+  }
+  it('a shell being re-attached while the hub is away tries again, with no dead end', async () => {
+    const r = awayRig({ ...initialShell(), sessionId: 's-1', sessionAware: true, graceMs: 60_000 })
+    const done = r.connector.connect(ticketEndpoint)
+    r.refuse()
+    await done
+    expect(r.crossOrigin).toEqual([false])
+    expect(r.steps.map((step) => step.effect)).toEqual([
+      { kind: 'dial-attach', sessionId: 's-1', delayMs: 1_000 },
+    ])
+  })
+  it('a new shell asked for while the hub is away is closed, so Reconnect is offered', async () => {
+    const r = awayRig(initialShell())
+    const done = r.connector.connect(ticketEndpoint)
+    r.refuse()
+    await done
+    expect(r.crossOrigin).toEqual([false])
+    expect(r.steps.map((step) => step.state.phase)).toEqual(['closed'])
+  })
+  it('says nothing about an unreachable hub once the tab is disposed', async () => {
+    const r = awayRig(initialShell())
+    const done = r.connector.connect(ticketEndpoint)
+    r.connector.dispose()
+    r.refuse()
+    await done
+    expect(r.steps).toEqual([])
   })
 })
 

@@ -41,6 +41,12 @@ A React Query client that carries hub commands takes `COMMAND_MUTATION_DEFAULTS`
 client's encoder, which runs exactly when a message is written. The age is checked against the wall
 clock at the write too, because a timer stands still while a phone suspends the app.
 
+The caller can take a command back with the call's abort signal, which tRPC's socket link ignores.
+Aborted before the write, or already aborted when asked, it is dequeued (or never queued) and rejected
+with `HubNotConnectedError`, and never runs. Aborted after the write, it is rejected at once with
+`CommandOutcomeUnknownError` and never sent again: the hub may have run it. An abort after the answer
+does nothing. This is for mutations only; a query or a subscription is as tRPC leaves it.
+
 Rejected: a race with a timeout around `mutate()`. The caller sees an error and the command still
 runs. Rejected: one error for both cases. "Not sent" is safe to repeat, "unknown" is not.
 
@@ -61,12 +67,18 @@ hub: refuse a command older than the limit on arrival. That is a separate slice 
 - Reconnect attempts fall at 0.9, 1.8, 2.7, 3.6 and 4.5 s after the close (then 4, 8, 16 and 30 s
   apart), so a hub back within about 4 s is found before a command given at the drop is given up.
   Later than that the operator is told and asks again.
+- The quick pace is for a hub that went away, not for one that accepts a socket and closes it at once.
+  Each socket in a row that lived under 10 s moves the next attempts one step along that schedule, so
+  such a hub meets the longer waits after five. A socket that lived puts the pace back.
 - A bounded retry loop around a mutation now meets quick refusals during an outage, where one attempt
   used to wait for the hub. It must not count `HubNotConnectedError`. The live player would have been
   dead after about 13 minutes; it now keeps its budget and reconnects when the socket is back.
 - tRPC's scheduled reconnect closes the active socket even when a request has already opened a good
   one. A command whose answer is still due at that moment ends as `CommandOutcomeUnknownError`
   though the hub is fine. It is not repeated; before this record it failed the same way, untyped.
+- The net-tools terminal, on a page off the hub's origin, asks for its socket ticket with a mutation. On
+  `HUB_NOT_CONNECTED` it reports a closed connection and reconnects, instead of a missing permission.
+- `@dominevo/ui-library` needs the SDK that first ships these errors, and says so in its peer range.
 - `system.reconnect()` rejects at once the commands still queued on the old socket.
 - Both errors keep the socket's close event as `cause`, where apps read the hub's close code.
 - The SDK needs `@trpc/client` 11.9 or later, the first with a socket encoder, and declares it as a
@@ -78,6 +90,7 @@ hub: refuse a command older than the limit on arrival. That is a separate slice 
 ## Enforcement
 
 `packages/sdk/src/__tests__/command-delivery.spec.ts` (a real client, a real server, a relay that
-freezes a connection) counts what the hub executed. `command-mutation-defaults.spec.tsx` covers the
+freezes a connection) counts what the hub executed, aborted commands included, and how often a hub that
+closes every socket is asked. `command-mutation-defaults.spec.tsx` covers the
 React Query half, `ws-reconnect-delay.spec.ts` the reconnect pace and
 `camera-stream-player-hub-away.spec.tsx` the live player. That every new `QueryClient` takes the defaults is review only.

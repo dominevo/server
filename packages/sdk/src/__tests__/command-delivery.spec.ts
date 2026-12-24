@@ -5,6 +5,7 @@
  * The incident: "unlock" pressed while the hub was unreachable stayed in the
  * socket client's queue and ran when the socket came back, however much later.
  */
+import { getEventListeners } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createSystem,
@@ -60,8 +61,17 @@ function outcomeOf(command: Promise<unknown>): Promise<unknown> {
   )
 }
 
-function unlock(system: System, deviceId: number = FRONT_DOOR): Promise<unknown> {
-  return outcomeOf(system.trpcClient.lockControl.unlock.mutate({ deviceId }))
+function unlock(
+  system: System,
+  deviceId: number = FRONT_DOOR,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  return outcomeOf(system.trpcClient.lockControl.unlock.mutate({ deviceId }, { signal }))
+}
+
+/** How many `abort` listeners the signal still carries. */
+function abortListeners(signal: AbortSignal): number {
+  return getEventListeners(signal, 'abort').length
 }
 
 /** The next time the SDK reports `wanted`. Call it BEFORE what causes it. */
@@ -301,6 +311,115 @@ describe('a command the hub received', () => {
     expect(relay.accepted).toBe(2)
     expect(hub.unlocked).toEqual([FRONT_DOOR])
     expect(isCommandOutcomeUnknownError(await outcome)).toBe(true)
+  })
+})
+
+describe('a command its caller aborts', () => {
+  it('while it is queued is rejected as not sent, and never runs when the hub returns', async () => {
+    const hub = await newHub({ started: true })
+    const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })
+    await system.getMe()
+    await dropHub(hub, system)
+    const controller = new AbortController()
+
+    const aborted = unlock(system, 1, controller.signal)
+    const kept = unlock(system, 2)
+    controller.abort()
+    expect(isHubNotConnectedError(await aborted)).toBe(true)
+    expect(abortListeners(controller.signal)).toBe(0)
+
+    await bringBack(hub, system)
+    expect(await kept).toBe('delivered')
+    expect(hub.unlocked).toEqual([2])
+  })
+
+  it('before it is written on a live socket never runs', async () => {
+    const hub = await newHub({ started: true })
+    const system = newClient(hub.url)
+    await system.getMe()
+    const controller = new AbortController()
+
+    const outcome = unlock(system, FRONT_DOOR, controller.signal)
+    controller.abort()
+
+    expect(isHubNotConnectedError(await outcome)).toBe(true)
+    await flushed(system)
+    expect(hub.unlocked).toEqual([])
+  })
+
+  it('after it was written is rejected at once as outcome unknown, and is not sent again', async () => {
+    const hub = await newHub({ started: true })
+    hub.answerGate = gate()
+    const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })
+    await system.getMe()
+    const controller = new AbortController()
+
+    const outcome = unlock(system, FRONT_DOOR, controller.signal)
+    await vi.waitFor(() => expect(hub.unlocked).toEqual([FRONT_DOOR]), WAIT)
+    controller.abort()
+    // The hub has still not answered.
+    expect(isCommandOutcomeUnknownError(await outcome)).toBe(true)
+    expect(abortListeners(controller.signal)).toBe(0)
+
+    await dropHub(hub, system)
+    hub.answerGate.open()
+    await bringBack(hub, system)
+    expect(hub.unlocked).toEqual([FRONT_DOOR])
+  })
+
+  it('before asking is rejected without being queued', async () => {
+    const hub = await newHub({ started: true })
+    const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })
+    await system.getMe()
+    const request = vi.spyOn(system.wsClient ?? expect.fail('no socket client'), 'request')
+
+    const outcome = await unlock(system, FRONT_DOOR, AbortSignal.abort())
+
+    expect(isHubNotConnectedError(outcome)).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+    await flushed(system)
+    expect(hub.unlocked).toEqual([])
+  })
+
+  it('after the answer changes nothing, and leaves no listener behind', async () => {
+    const hub = await newHub({ started: true })
+    const system = newClient(hub.url)
+    const controller = new AbortController()
+
+    const outcome = unlock(system, FRONT_DOOR, controller.signal)
+    expect(await outcome).toBe('delivered')
+    expect(abortListeners(controller.signal)).toBe(0)
+    controller.abort()
+
+    expect(await unlock(system, 8)).toBe('delivered')
+    expect(hub.unlocked).toEqual([FRONT_DOOR, 8])
+  })
+
+  it('leaves no listener behind when the limit gives it up', async () => {
+    const hub = await newHub({ started: false })
+    const system = newClient(hub.url, { commandSendLimitMs: SHORT_LIMIT_MS })
+    const controller = new AbortController()
+
+    const outcome = unlock(system, FRONT_DOOR, controller.signal)
+
+    expect(abortListeners(controller.signal)).toBe(1)
+    expect(isHubNotConnectedError(await outcome)).toBe(true)
+    expect(abortListeners(controller.signal)).toBe(0)
+  })
+})
+
+describe('a hub that accepts and then closes at once', () => {
+  it('is asked less and less often', async () => {
+    const hub = await newHub({ started: true })
+    hub.closesOnArrival = true
+    newClient(hub.url, { retryDelayMs: 100, maxRetryDelayMs: 3_000 })
+
+    await new Promise((resolve) => setTimeout(resolve, 2_000))
+
+    // The quick attempts, then 200, 400 and 800 ms apart. At the quick pace
+    // alone (45 ms) it is about 40.
+    expect(hub.connections).toBeGreaterThan(5)
+    expect(hub.connections).toBeLessThanOrEqual(9)
   })
 })
 

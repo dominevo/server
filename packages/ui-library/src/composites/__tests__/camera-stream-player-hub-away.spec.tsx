@@ -51,6 +51,13 @@ async function pass(ms: number): Promise<void> {
   })
 }
 
+async function socketDrops(): Promise<void> {
+  await act(async () => {
+    for (const listener of listeners) listener('disconnected', 2)
+    await vi.advanceTimersByTimeAsync(0)
+  })
+}
+
 async function socketReturns(): Promise<void> {
   await act(async () => {
     for (const listener of listeners) listener('connected', 2)
@@ -125,6 +132,35 @@ describe('a live player while the hub is unreachable', () => {
 
     await socketReturns()
 
+    expect(offer).toHaveBeenCalledTimes(before + 1)
+  })
+
+  it('does not sit out the long wait when the socket came back just before the refusal', async () => {
+    const offer = vi.fn(refusedByTheSdk)
+    render(player({ handleOffer: offer }))
+    await pass(SEND_LIMIT_MS - 1)
+    await socketReturns()
+    offer.mockImplementation(neverAnswers)
+    const before = offer.mock.calls.length
+
+    await pass(1 + RECONNECT_POLICY.baseDelayMs * 1.2)
+
+    expect(offer).toHaveBeenCalledTimes(before + 1)
+  })
+
+  it('waits for the next return when the socket came back and dropped again before the refusal', async () => {
+    const offer = vi.fn(refusedByTheSdk)
+    render(player({ handleOffer: offer }))
+    await pass(SEND_LIMIT_MS - 1)
+    await socketReturns()
+    await socketDrops()
+    offer.mockImplementation(neverAnswers)
+    const before = offer.mock.calls.length
+
+    await pass(1 + RECONNECT_POLICY.baseDelayMs * 1.2)
+    expect(offer).toHaveBeenCalledTimes(before)
+
+    await socketReturns()
     expect(offer).toHaveBeenCalledTimes(before + 1)
   })
 
