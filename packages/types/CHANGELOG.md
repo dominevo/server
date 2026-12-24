@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Each method in the access map says whether its route is mounted behind the admin gate
 
 ## [0.1.139] - 2026-12-24
+### Added
+
+- mediaLibrary: absent episodes of a series, the trailer link of a film, and the watched state on list rows
 
 ### Changed
 

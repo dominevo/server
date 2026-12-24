@@ -5819,6 +5819,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `seriesTitle`: `string \| null`
 
 ### `MediaEpisodeSummarySchema`
@@ -5838,6 +5839,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 
 ### `MediaFileInfoSchema`
@@ -5882,6 +5884,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 - `ids`: `{ tvdb: number \| null; tmdb: number \| null; imdb: string \| null }`
 - `fanartPath`: `string \| null`
@@ -5930,6 +5933,7 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 
 ### `MediaMarkersSchema`
 
@@ -6058,6 +6062,7 @@ Enum: `"reported" \| "assumed"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `reason`: `MediaRecentReasonSchema`
 - `newEpisodeCount`: `number \| null`
 - `targetEpisode`: `MediaRecentTargetSchema \| null`

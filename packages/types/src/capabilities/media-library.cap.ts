@@ -132,6 +132,14 @@ export const MediaSeriesLanguageSchema = z.object({
 })
 export type MediaSeriesLanguage = z.infer<typeof MediaSeriesLanguageSchema>
 
+/**
+ * Where the caller stands with a title. A series and an album are judged by what they hold:
+ * `watched` when every episode is, `inProgress` when some are watched or started.
+ */
+export const MEDIA_WATCH_STATES = ['unwatched', 'inProgress', 'watched'] as const
+export const MediaWatchStateSchema = z.enum(MEDIA_WATCH_STATES)
+export type MediaWatchState = z.infer<typeof MediaWatchStateSchema>
+
 export const MediaItemSummarySchema = z.object({
   id: z.string(),
   kind: MediaItemKindSchema,
@@ -159,6 +167,12 @@ export const MediaItemSummarySchema = z.object({
    * episode, which cannot be watchlisted.
    */
   watchlisted: z.boolean().optional(),
+  /**
+   * Where the caller stands with a series, a movie or an album, on the rows of `browse` and
+   * `listWatchlist`. A series has no `progress` of its own, so this is what says it is watched.
+   * Absent on every other list: not computed there, which is not `unwatched`.
+   */
+  watchState: MediaWatchStateSchema.optional(),
 })
 export type MediaItemSummary = z.infer<typeof MediaItemSummarySchema>
 
@@ -659,14 +673,6 @@ export const MediaBrowseSortSchema = z.object({
   direction: z.enum(['asc', 'desc']),
 })
 export type MediaBrowseSort = z.infer<typeof MediaBrowseSortSchema>
-
-/**
- * Where the caller stands with a title. A series and an album are judged by what they hold:
- * `watched` when every episode is, `inProgress` when some are watched or started.
- */
-export const MEDIA_WATCH_STATES = ['unwatched', 'inProgress', 'watched'] as const
-export const MediaWatchStateSchema = z.enum(MEDIA_WATCH_STATES)
-export type MediaWatchState = z.infer<typeof MediaWatchStateSchema>
 
 /**
  * What narrows a browsed list. Values of one field are alternatives (any of them matches), fields

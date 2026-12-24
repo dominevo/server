@@ -142,4 +142,28 @@ describe('the watchlist over the real SQLite store', () => {
     expect(page.items.map((item) => item.id)).toEqual([SERIES_TWO, SERIES])
     expect(page.total).toBe(2)
   })
+
+  it('says of each row where the caller stands with it, a series by its episodes', async () => {
+    await store.setWatchlisted('ann', SERIES, true)
+    await store.setWatchlisted('ann', MOVIE, true)
+    await store.setWatchlisted('bob', SERIES, true)
+    const states = async (userId: string): Promise<Record<string, string | undefined>> =>
+      Object.fromEntries(
+        (await browser.listWatchlist(userId, {})).items.map((item) => [item.id, item.watchState]),
+      )
+    expect(await states('ann')).toEqual({ [SERIES]: 'unwatched', [MOVIE]: 'unwatched' })
+    await store.setProgress('ann', {
+      itemId: EPISODE,
+      positionMs: 60_000,
+      durationMs: 3_000_000,
+      updatedAt: (clock += 10),
+    })
+    expect((await states('ann'))[SERIES]).toBe('inProgress')
+    await store.markWatched('ann', { itemId: SERIES, watched: true, updatedAt: (clock += 10) })
+    await store.markWatched('ann', { itemId: MOVIE, watched: true, updatedAt: (clock += 10) })
+    expect(await states('ann')).toEqual({ [SERIES]: 'watched', [MOVIE]: 'watched' })
+    expect(await states('bob')).toEqual({ [SERIES]: 'unwatched' })
+    const listed = await browser.browse('ann', { section: 'series' })
+    expect(listed.items.find((item) => item.id === SERIES)?.watchState).toBe('watched')
+  })
 })

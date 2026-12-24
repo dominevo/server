@@ -1,6 +1,7 @@
 import type {
   MediaBrowsePage,
   MediaItemPage,
+  MediaItemSummary,
   MediaPerson,
   MediaSearchResults,
 } from '@dominevo/types'
@@ -15,7 +16,7 @@ import {
 } from './library-index.js'
 import { searchLibraryIndex } from './library-search.js'
 import { DEFAULT_PAGE_SIZE, imagePathOf, type LibraryStore } from './library-store.js'
-import { type TitleWatchMap, WatchStates } from './watch-state.js'
+import { type TitleWatchMap, UNWATCHED, WatchStates } from './watch-state.js'
 
 /**
  * What one person may see of the library, with their own state and the text of their language.
@@ -86,6 +87,20 @@ export class LibraryBrowser {
     }
   }
 
+  /** The rows of these titles, each with the state the same view holds for the caller. */
+  private async titleRows(
+    view: PersonView,
+    ids: readonly string[],
+    userId: string,
+    language: string | undefined,
+  ): Promise<readonly MediaItemSummary[]> {
+    const rows = await this.store.summariesOf(ids, userId, language)
+    return rows.map((row) => ({
+      ...row,
+      watchState: (view.watch.get(row.id) ?? UNWATCHED).state,
+    }))
+  }
+
   async browse(userId: string, input: BrowseInput): Promise<MediaBrowsePage> {
     const view = await this.viewFor(userId, input.language)
     const outcome = browseTitles(view, {
@@ -98,7 +113,7 @@ export class LibraryBrowser {
     const personId = input.filters?.personId
     const person = personId === undefined ? undefined : view.index.people.get(personId)
     return {
-      items: await this.store.summariesOf(outcome.ids, userId, input.language),
+      items: await this.titleRows(view, outcome.ids, userId, input.language),
       nextCursor: outcome.nextCursor,
       total: outcome.total,
       sectionTotal: outcome.sectionTotal,
@@ -117,7 +132,8 @@ export class LibraryBrowser {
     const seen = (await this.store.watchlistIds(userId)).filter((id) => view.sees(id))
     const start = input.offset ?? 0
     return {
-      items: await this.store.summariesOf(
+      items: await this.titleRows(
+        view,
         seen.slice(start, start + (input.limit ?? DEFAULT_PAGE_SIZE)),
         userId,
         input.language,
