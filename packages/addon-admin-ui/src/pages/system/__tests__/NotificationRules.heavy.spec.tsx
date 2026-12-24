@@ -82,7 +82,7 @@ const DIGEST_RULE: AppRule = {
   ownerName: 'Anna',
   config: {},
   rev: 1,
-  targetIds: ['t1'],
+  targets: { kind: 'ids', ids: ['t1'] },
   summary: 'At 07:00, next 7 days',
   createdAt: 1,
   updatedAt: 1,
@@ -2112,6 +2112,44 @@ describe('the All rules view — tags across kinds, one kind failing (#577)', ()
 describe('the rules of the apps on the Rules page', () => {
   beforeEach(resetHarness)
 
+  it('an app read in part names what is left out, and its other rules stay', async () => {
+    answerProducers()
+    mockAppRulesList = () =>
+      Promise.resolve({
+        rules: [DIGEST_RULE],
+        sources: [{ addonId: 'calendars', status: 'partial', skipped: 1, skippedIds: ['cal_9'] }],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() =>
+      expect(screen.getByText('calendars: 1 entry cannot be read: cal_9')).toBeTruthy(),
+    )
+    expect(screen.getByText('Week ahead')).toBeTruthy()
+  })
+
+  it('says where a rule sends and when it last did', async () => {
+    answerProducers()
+    mockTargets = [target('t1', 'Alerts')]
+    mockAppRulesList = () =>
+      Promise.resolve({
+        ...NO_APP_RULES,
+        rules: [
+          { ...DIGEST_RULE, lastSentAt: Date.now() - 2 * 3_600_000 },
+          { ...DIGEST_RULE, id: 'cal_2', name: 'Mine', targets: { kind: 'own-devices' } },
+          { ...DIGEST_RULE, id: 'cal_3', name: 'Nobody', targets: { kind: 'ids', ids: [] } },
+        ],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() =>
+      expect(screen.getByTestId('source-rule-last-cal_1').textContent).toMatch(/2 ?h.* ago/),
+    )
+    expect(screen.getByTestId('source-rule-last-cal_2').textContent).toBe('Not recorded')
+    expect(screen.getByText('Alerts')).toBeTruthy()
+    expect(screen.getByText('Own devices')).toBeTruthy()
+    expect(screen.getByText('None')).toBeTruthy()
+  })
+
   it('an unreadable app rule list is an error, never "no rules"', async () => {
     answerProducers()
     mockAppRulesList = () => Promise.reject(new Error('the hub is busy'))
@@ -2162,7 +2200,11 @@ describe('the rules of the apps on the Rules page', () => {
     expect(mockAppRuleDelete).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await waitFor(() =>
-      expect(mockAppRuleDelete).toHaveBeenCalledWith({ addonId: 'calendars', id: 'cal_1' }),
+      expect(mockAppRuleDelete).toHaveBeenCalledWith({
+        addonId: 'calendars',
+        id: 'cal_1',
+        locale: 'en',
+      }),
     )
     await waitFor(() => expect(screen.getByTitle(/not now/).textContent).toContain('Week ahead'))
     expect(toasts.map(({ title, message }) => ({ title, message }))).toEqual([

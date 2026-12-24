@@ -24,6 +24,7 @@ import {
   currentLocale,
   drawableForm,
   kindOf,
+  partialLabels,
   rebasedConfig,
   refusalOf,
 } from './source-rules.helpers'
@@ -141,6 +142,7 @@ export function NotificationSourceRuleEditor({
         name,
         enabled,
         config: changedConfig(stored, config),
+        locale,
       })
     },
     onMutate: begin,
@@ -161,6 +163,7 @@ export function NotificationSourceRuleEditor({
         kindId: kind.kindId,
         ...(ownerUserId !== undefined ? { ownerUserId } : {}),
         config: rebasedConfig(config, NOTHING),
+        locale,
       })
     },
     onMutate: begin,
@@ -175,6 +178,7 @@ export function NotificationSourceRuleEditor({
   const unavailable = sources
     .filter((source) => source.status === 'unavailable')
     .map((source) => source.addonId)
+  const partial = partialLabels(sources)
 
   return (
     <ItemFormDialog
@@ -227,7 +231,7 @@ export function NotificationSourceRuleEditor({
           message={
             unavailable.length > 0
               ? t('system.sourceRules.unavailable', { addons: unavailable.join(', ') })
-              : t('system.sourceRules.noKind')
+              : [...partial, t('system.sourceRules.noKind')].join(' · ')
           }
           onRetry={() => void sourcesQuery.refetch()}
         />

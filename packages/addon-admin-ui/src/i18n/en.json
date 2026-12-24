@@ -1680,7 +1680,13 @@
       "unreadTitle": "Some app rules cannot be read",
       "leftHereUnreadTitle": "The old calendar digests cannot be read",
       "couldNotChange": "Could not change the rule",
-      "deleteFailed": "Could not delete {{name}}"
+      "deleteFailed": "Could not delete {{name}}",
+      "columnLastSent": "Last sent",
+      "ownDevices": "Own devices",
+      "noTargets": "None",
+      "partial_one": "{{addon}}: {{count}} entry cannot be read",
+      "partial_other": "{{addon}}: {{count}} entries cannot be read",
+      "notRecorded": "Not recorded"
     }
   },
   "common": {

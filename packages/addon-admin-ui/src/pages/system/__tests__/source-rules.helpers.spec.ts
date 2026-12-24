@@ -7,6 +7,7 @@ import {
   drawableForm,
   mergeSourceRules,
   parseDigestsLeftHere,
+  partialLabels,
   rebasedConfig,
   refusalOf,
   viewOfAppRule,
@@ -69,7 +70,7 @@ function appRule(over: Partial<AppRule> = {}): AppRule {
     ownerUserId: 'u1',
     config: {},
     rev: 1,
-    targetIds: ['t1'],
+    targets: { kind: 'ids', ids: ['t1'] },
     createdAt: 1,
     updatedAt: 1,
     ...over,
@@ -122,6 +123,22 @@ describe('the rows', () => {
     expect(moves?.summary).toBe('At 07:00 · moves to the calendars by itself')
     expect(stays?.rule).toBeNull()
     expect(stays?.tags).toEqual(['Home'])
+  })
+
+  it('an older notification centre does not say why: the digest is still listed', () => {
+    const [left] = parseDigestsLeftHere({ rules: [DIGEST] }) ?? []
+    expect(left).toMatchObject({ id: 'd1', summary: 'At 07:00' })
+  })
+
+  it('an app that could be read only in part says how much, and which', () => {
+    expect(
+      partialLabels([
+        { addonId: 'calendars', status: 'partial', skipped: 2, skippedIds: ['r1', 'r2'] },
+        { addonId: 'other', status: 'partial', skipped: 1 },
+        { addonId: 'fine', status: 'ok' },
+        { addonId: 'silent', status: 'unavailable' },
+      ]),
+    ).toEqual(['calendars: 2 entries cannot be read: r1, r2', 'other: 1 entry cannot be read'])
   })
 
   it('a digest that is already in the calendars is one row', () => {

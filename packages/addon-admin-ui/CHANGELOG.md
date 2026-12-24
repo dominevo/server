@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API explorer lists the dashboards methods
 - The calls for the rules of the apps are listed with the other API methods
 - The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
+- The Apps area says when each rule was last sent, names the app rules that could not be read, and shows the messages in your language
 
 ## [0.1.168] - 2026-12-24
 

@@ -14,7 +14,7 @@ const RULE: AppRule = {
   ownerUserId: 'u2',
   config: { greeting: 'Hello', days: 2, secret: 'kept' },
   rev: 4,
-  targetIds: [],
+  targets: { kind: 'own-devices' },
   createdAt: 1,
   updatedAt: 1,
 }
@@ -129,6 +129,7 @@ describe('NotificationSourceRuleEditor', () => {
       name: 'Morning',
       enabled: true,
       config: { greeting: 'Good day' },
+      locale: 'en',
     })
   })
 
@@ -178,6 +179,7 @@ describe('NotificationSourceRuleEditor', () => {
       name: 'Mine',
       enabled: true,
       config: {},
+      locale: 'en',
     })
   })
 
@@ -199,6 +201,7 @@ describe('NotificationSourceRuleEditor', () => {
       kindId: 'digest',
       ownerUserId: 'u2',
       config: { greeting: 'Try', days: 2, secret: 'kept' },
+      locale: 'en',
     })
     expect(st.save).not.toHaveBeenCalled()
   })

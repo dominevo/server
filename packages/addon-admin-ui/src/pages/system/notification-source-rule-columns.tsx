@@ -3,11 +3,13 @@ import type { DataColumn } from '@dominevo/ui-library'
 import { Badge, Button, Switch } from '@dominevo/ui-library'
 import { Trash2 } from 'lucide-react'
 import i18n from '../../i18n/index'
+import { agoLabel } from './notification-digest.helpers'
 import { NcListNameCell, NcListRowControls } from './notification-list-chrome'
 import type { SourceRuleView } from './source-rules.helpers'
 
 export interface SourceRuleColumnsDeps {
   readonly targetNameById: ReadonlyMap<string, string>
+  readonly nowMs: number
   readonly onToggle: (view: SourceRuleView, enabled: boolean) => void
   readonly onOpen: (view: SourceRuleView) => void
   /** Settles when the rule is gone; a refusal rejects, and the table shows it on the row. */
@@ -23,10 +25,13 @@ function textCell(text: string) {
 }
 
 function targetsLabel(view: SourceRuleView, names: ReadonlyMap<string, string>): string {
-  const [first, ...others] = view.targetIds
-  return first !== undefined && others.length === 0
+  if (view.targets.kind === 'own-devices') return i18n.t('system.sourceRules.ownDevices')
+  const { ids } = view.targets
+  const [first, ...others] = ids
+  if (first === undefined) return i18n.t('system.sourceRules.noTargets')
+  return others.length === 0
     ? (names.get(first) ?? first)
-    : i18n.t('common.targetCount', { count: view.targetIds.length })
+    : i18n.t('common.targetCount', { count: ids.length })
 }
 
 export function sourceRuleColumns(
@@ -62,6 +67,8 @@ export function sourceRuleColumns(
       mobile: 'detail',
       key: 'summary',
       header: i18n.t('system.sourceRules.columnSummary'),
+      // An app writes it, of any length: it wraps, so the switch and the delete stay in view.
+      nowrap: false,
       render: (view) => textCell(view.summary ?? ''),
     },
     {
@@ -75,6 +82,21 @@ export function sourceRuleColumns(
       key: 'targets',
       header: i18n.t('system.sourceRules.columnTargets'),
       render: (view) => textCell(targetsLabel(view, deps.targetNameById)),
+    },
+    {
+      mobile: 'hidden',
+      // The key the All table reads "Last run" from.
+      key: 'lastRun',
+      header: i18n.t('system.sourceRules.columnLastSent'),
+      nowrap: true,
+      render: (view) => (
+        <span
+          className="text-caption text-foreground-subtle"
+          data-testid={`source-rule-last-${view.id}`}
+        >
+          {agoLabel(view.lastSentAt, deps.nowMs, i18n.t('system.sourceRules.notRecorded'))}
+        </span>
+      ),
     },
     {
       mobile: 'keep',

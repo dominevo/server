@@ -6,12 +6,14 @@ import {
   LocaleSchema,
   type AppRule,
   type AppRuleSource,
+  type AppRuleSourceStatus,
   type AppRuleTargetOption,
   type ConfigField,
   type ConfigUISchema,
   type Locale,
   type RuleChangeResult,
   type RuleKind,
+  type RuleTargets,
 } from '@dominevo/types'
 import { WEB_FIELD_WIDGETS } from '@dominevo/ui-library'
 import { z } from 'zod'
@@ -34,7 +36,9 @@ export interface SourceRuleView {
   readonly kindLabel: string
   readonly summary?: string
   readonly ownerName?: string
-  readonly targetIds: readonly string[]
+  readonly targets: RuleTargets
+  /** Epoch ms; absent = never, or the app does not say. */
+  readonly lastSentAt?: number
   readonly tags?: readonly string[]
   readonly deletable: boolean
   /** The rule to edit; `null` for a calendar digest that is still in the notification centre. */
@@ -65,7 +69,8 @@ export function viewOfAppRule(rule: AppRule, sources: readonly AppRuleSource[]):
     kindLabel: kind?.label ?? rule.kindId,
     ...(rule.summary !== undefined ? { summary: rule.summary } : {}),
     ...(rule.ownerName !== undefined ? { ownerName: rule.ownerName } : {}),
-    targetIds: rule.targetIds,
+    targets: rule.targets,
+    ...(rule.lastSentAt !== undefined ? { lastSentAt: rule.lastSentAt } : {}),
     // A kind nobody can create exists on its own: there is nothing to delete.
     deletable: rule.readOnly !== true && kind?.canCreate === true,
     rule,
@@ -79,8 +84,16 @@ const DigestLeftHereSchema = z.object({
   schedule: NcScheduleViewSchema,
   targets: z.array(z.object({ targetId: z.string() })),
   tags: z.array(z.string()).optional(),
-  notMoved: z.string().nullable(),
+  /** Absent from an older notification centre, which says nothing about the move. */
+  notMoved: z.string().nullish(),
 })
+
+function moveLabel(notMoved: string | null | undefined): readonly string[] {
+  if (notMoved === undefined) return []
+  return notMoved === null
+    ? [i18n.t('system.sourceRules.movesSoon')]
+    : [i18n.t('system.sourceRules.staysBecause', { reason: notMoved })]
+}
 
 /** The calendar digests the notification centre still sends itself; `null` = not readable. */
 export function parseDigestsLeftHere(raw: unknown): readonly SourceRuleView[] | null {
@@ -92,13 +105,8 @@ export function parseDigestsLeftHere(raw: unknown): readonly SourceRuleView[] | 
     name: rule.name,
     enabled: rule.enabled,
     kindLabel: i18n.t('system.sourceRules.digestLeftHere'),
-    summary: [
-      sendTimesLabel(rule.schedule),
-      rule.notMoved === null
-        ? i18n.t('system.sourceRules.movesSoon')
-        : i18n.t('system.sourceRules.staysBecause', { reason: rule.notMoved }),
-    ].join(' · '),
-    targetIds: rule.targets.map((target) => target.targetId),
+    summary: [sendTimesLabel(rule.schedule), ...moveLabel(rule.notMoved)].join(' · '),
+    targets: { kind: 'ids', ids: rule.targets.map((target) => target.targetId) },
     ...(rule.tags !== undefined ? { tags: rule.tags } : {}),
     deletable: true,
     rule: null,
@@ -112,6 +120,18 @@ export function mergeSourceRules(
 ): readonly SourceRuleView[] {
   const known = new Set(appRules.map((rule) => rule.id))
   return [...appRules, ...leftHere.filter((rule) => !known.has(rule.id))]
+}
+
+/** One line per app whose rules or kinds could be read only in part. */
+export function partialLabels(sources: readonly AppRuleSourceStatus[]): readonly string[] {
+  return sources
+    .filter((source) => source.status === 'partial')
+    .map(({ addonId, skipped, skippedIds }) =>
+      [
+        i18n.t('system.sourceRules.partial', { addon: addonId, count: skipped ?? 1 }),
+        ...(skippedIds !== undefined && skippedIds.length > 0 ? [skippedIds.join(', ')] : []),
+      ].join(': '),
+    )
 }
 
 /** Why a change was not made, in words; `null` = it was made. */
