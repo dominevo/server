@@ -1,7 +1,19 @@
-import type { CardCommon, CardCommonActions } from '../../shell/model'
+import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
 /** What the water heater is doing. */
 export type WaterHeaterActivity = 'heat' | 'idle' | 'away' | 'off' | 'unknown'
+
+const TONE: Readonly<Record<WaterHeaterActivity, CardTone>> = {
+  heat: 'heat',
+  idle: 'success',
+  away: 'info',
+  off: 'muted',
+  unknown: 'muted',
+}
+
+export function waterHeaterToneOf(activity: WaterHeaterActivity): CardTone {
+  return TONE[activity]
+}
 
 export interface WaterHeaterModeOption {
   readonly id: string

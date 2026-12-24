@@ -1,7 +1,19 @@
-import type { CardCommon, CardCommonActions } from '../../shell/model'
+import type { CardCommon, CardCommonActions, CardTone } from '../../shell/model'
 
 /** What the heat pump is doing: `defrost` only when the gateway says so. */
 export type HeatPumpActivity = 'heat' | 'dhw' | 'cool' | 'idle' | 'defrost'
+
+const TONE: Readonly<Record<HeatPumpActivity, CardTone>> = {
+  heat: 'heat',
+  dhw: 'heat',
+  cool: 'info',
+  defrost: 'info',
+  idle: 'muted',
+}
+
+export function heatPumpToneOf(activity: HeatPumpActivity): CardTone {
+  return TONE[activity]
+}
 
 /** One value a selector offers, already in words. */
 export interface HeatPumpOption {

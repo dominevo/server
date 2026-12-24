@@ -28,7 +28,7 @@ function resolveAc(state: string): SceneVisual {
     case 'cool':
       return visual('airflow', 'info', 'normal', { airflowMode: 'cool' })
     case 'heat':
-      return visual('airflow', 'warning', 'normal', { airflowMode: 'heat' })
+      return visual('airflow', 'heat', 'normal', { airflowMode: 'heat' })
     case 'dry':
       return visual('airflow', 'info', 'slow', { airflowMode: 'dry' })
     case 'fan':
@@ -57,12 +57,13 @@ function resolveByScene(scene: HeroSceneId, state: string, on: boolean): SceneVi
     case 'ac':
       return resolveAc(state)
     case 'thermostat':
-      if (state === 'heat') return visual('rise', 'warning')
+      if (state === 'heat') return visual('rise', 'heat')
       if (state === 'cool') return visual('fall', 'info')
       return DIM
     case 'heat-pump':
-    case 'heater':
       return on ? visual('rise', 'warning') : DIM
+    case 'heater':
+      return on ? visual('rise', 'heat') : DIM
     case 'fan':
       return on ? visual('fan', 'muted') : DIM
     case 'washer':
@@ -137,6 +138,7 @@ function resolveByScene(scene: HeroSceneId, state: string, on: boolean): SceneVi
 
 export const TONE_CLASS: Readonly<Record<SceneTone, string>> = {
   primary: 'text-primary-text',
+  heat: 'text-heat',
   info: 'text-info',
   success: 'text-success',
   warning: 'text-warning',
@@ -148,6 +150,7 @@ export const TONE_CLASS: Readonly<Record<SceneTone, string>> = {
 /** A filled control in the scene's tone (a pressed segment): theme fill + its contrast colour. */
 export const TONE_FILL: Readonly<Record<SceneTone, string>> = {
   primary: 'bg-primary-fill text-primary-on',
+  heat: 'bg-heat-fill text-heat-on',
   info: 'bg-info-fill text-info-on',
   success: 'bg-success-fill text-success-on',
   warning: 'bg-warning-fill text-warning-on',

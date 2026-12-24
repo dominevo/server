@@ -484,7 +484,7 @@ describe('the tone of a camera control (planning#1414)', () => {
     const tone = (family: 'climate' | 'water-heater', state: string | null) =>
       cameraControlToneOf({ family, state })
     expect(tone('climate', 'off')).toBe('muted')
-    expect(tone('climate', 'heat')).toBe('primary')
+    expect(tone('climate', 'heat')).toBe('heat')
     expect(tone('climate', 'cool')).toBe('info')
     // Auto and heat/cool are amber whatever the device is doing, like its tile (planning#1422).
     expect(tone('climate', 'auto')).toBe('primary')
@@ -494,6 +494,7 @@ describe('the tone of a camera control (planning#1414)', () => {
     expect(tone('climate', 'fan_only')).toBe('muted')
     expect(tone('climate', null)).toBe('muted')
     expect(tone('water-heater', 'off')).toBe('muted')
+    // Its mode says it is on, not that it heats: amber like any device that is on.
     expect(tone('water-heater', 'eco')).toBe('primary')
     expect(tone('water-heater', null)).toBe('muted')
   })

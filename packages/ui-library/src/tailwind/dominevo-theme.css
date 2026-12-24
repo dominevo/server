@@ -38,6 +38,7 @@
   --color-warning: #fbbf24;
   --color-danger: #f87171;
   --color-info: #60a5fa;
+  --color-heat: #f06ac0;
   --color-scrim: #00000099;
   /* Filled status chips: *-fill is the background, *-on the text ON it (WCAG AA >= 4.5:1) */
   --color-success-fill: #4ade80;
@@ -48,6 +49,8 @@
   --color-danger-on: #0c0a09;
   --color-info-fill: #60a5fa;
   --color-info-on: #0c0a09;
+  --color-heat-fill: #f06ac0;
+  --color-heat-on: #0c0a09;
 
   /* Neutral categories for app content (word classes, groups); never a status. */
   --color-category-a: #60a5fa;
@@ -176,6 +179,7 @@ option:checked {
   --color-warning: #fbbf24;
   --color-danger: #f87171;
   --color-info: #60a5fa;
+  --color-heat: #f06ac0;
   --color-scrim: #00000099;
   /* Filled status chips: *-fill is the background, *-on the text ON it (WCAG AA >= 4.5:1) */
   --color-success-fill: #4ade80;
@@ -186,6 +190,8 @@ option:checked {
   --color-danger-on: #0c0a09;
   --color-info-fill: #60a5fa;
   --color-info-on: #0c0a09;
+  --color-heat-fill: #f06ac0;
+  --color-heat-on: #0c0a09;
 
   /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
   --color-category-a: #60a5fa;
@@ -239,6 +245,7 @@ option:checked {
   --color-warning: #b45309;
   --color-danger: #b91c1c;
   --color-info: #1d4ed8;
+  --color-heat: #c01a78;
   --color-scrim: #00000066;
   --color-success-fill: #15803d;
   --color-success-on: #ffffff;
@@ -248,6 +255,8 @@ option:checked {
   --color-danger-on: #ffffff;
   --color-info-fill: #2563eb;
   --color-info-on: #ffffff;
+  --color-heat-fill: #c01a78;
+  --color-heat-on: #ffffff;
 
   /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
   --color-category-a: #2563eb;
@@ -302,6 +311,7 @@ option:checked {
     --color-warning: #b45309;
     --color-danger: #b91c1c;
     --color-info: #1d4ed8;
+    --color-heat: #c01a78;
     --color-scrim: #00000066;
     --color-success-fill: #15803d;
     --color-success-on: #ffffff;
@@ -311,6 +321,8 @@ option:checked {
     --color-danger-on: #ffffff;
     --color-info-fill: #2563eb;
     --color-info-on: #ffffff;
+    --color-heat-fill: #c01a78;
+    --color-heat-on: #ffffff;
 
     /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
     --color-category-a: #2563eb;

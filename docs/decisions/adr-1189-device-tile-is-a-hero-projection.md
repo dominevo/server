@@ -30,6 +30,9 @@ hero takes its tone and animation from the same table whenever `tileState` is pr
 One tone is not in the table (planning#1422): a climate device in an automatic mode (auto,
 heat/cool) is amber (`primary`) and lit whether it heats, cools or rests. `tileToneOf` applies it
 to the tile, the hero and the row; only the tone changes, never the `state` word on the wire.
+Heating has its own tone, `heat`, apart from the amber of a device that is on: a thermostat in heat
+and a heater that is on. A water heater or a heat pump that is on stays `primary`, because its tile
+state says that it runs, not that it is heating.
 
 `run` takes a tile reference and an action id, never a cap, a method or arguments. The hub
 rebuilds the model now, refuses an action the tile does not offer (`stale`), resolves the

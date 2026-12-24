@@ -9,6 +9,9 @@
  * selected (planning#1465, D1224): on and off, lock and unlock, open stop and close, start and
  * dock, the alarm's modes. `offline` is muted with no action, for every kind.
  *
+ * `heat` is only for a state that says the device is heating: a thermostat in heat and a heater that
+ * is on. A water heater or a heat pump that is on may be doing something else, so it stays amber.
+ *
  * One tone is not in the table: a climate device in an automatic mode is amber whatever it is doing
  * (`tileToneOf`, planning#1422).
  *
@@ -135,10 +138,11 @@ function cycleLook() {
   } as const
 }
 
-function poweredLook() {
+/** A device with an off and an on; `onTone` is the tone of its on state. */
+function poweredLook(onTone: HeroTone) {
   return {
     off: look('muted', 'turnOn'),
-    heating: look('primary', 'turnOff'),
+    heating: look(onTone, 'turnOff'),
     idle: look('muted', 'turnOff'),
     unknown: UNKNOWN_POWER,
     offline: MUTED,
@@ -211,7 +215,7 @@ export const TILE_LOOK: TileLookTable = {
       offline: MUTED,
     },
   },
-  heater: { heater: poweredLook() },
+  heater: { heater: poweredLook('heat') },
   siren: {
     siren: {
       silent: look('muted', 'sound', { confirm: 'siren' }),
@@ -252,7 +256,7 @@ export const TILE_LOOK: TileLookTable = {
   climate: {
     climate: {
       off: look('muted', 'turnOn'),
-      heat: look('primary', 'turnOff'),
+      heat: look('heat', 'turnOff'),
       cool: look('info', 'turnOff'),
       idle: look('muted', 'turnOff'),
       unknown: UNKNOWN_POWER,
@@ -389,7 +393,7 @@ export const TILE_LOOK: TileLookTable = {
       offline: MUTED,
     },
   },
-  'water-heater': { 'water-heater': poweredLook() },
+  'water-heater': { 'water-heater': poweredLook('primary') },
   appliance: { washer: cycleLook(), dryer: cycleLook(), dishwasher: cycleLook() },
   'pet-feeder': {
     feeder: {
@@ -571,7 +575,13 @@ export function tileToneOf(
   return automatic ? 'primary' : tableTone
 }
 
-const LIT_TONES: ReadonlySet<HeroTone> = new Set(['primary', 'success', 'warning', 'danger'])
+const LIT_TONES: ReadonlySet<HeroTone> = new Set([
+  'primary',
+  'heat',
+  'success',
+  'warning',
+  'danger',
+])
 
 /**
  * Whether a tile is drawn LIT (planning#1422): a solid icon tile and a solid primary button in the

@@ -5,7 +5,7 @@ import { speedBand } from './AmbientFx'
 export interface HeatPumpIllustrationProps {
   /** 0..100; null when the gateway does not report it (the fan stands still). */
   readonly compressorPct: number | null
-  /** The fan's colour: heat (primary) or cold (info: cooling, defrost). */
+  /** The fan's colour: warm (heat) or cold (info: cooling, defrost). */
   readonly cold: boolean
   readonly className?: string
 }
@@ -31,7 +31,7 @@ export function HeatPumpIllustration({
       data-speed={spinning ? speedBand(compressorPct) : undefined}
       className={cn(
         'dc-hp',
-        spinning ? (cold ? 'text-info' : 'text-primary-text') : 'text-foreground-muted',
+        spinning ? (cold ? 'text-info' : 'text-heat') : 'text-foreground-muted',
         className,
       )}
     >

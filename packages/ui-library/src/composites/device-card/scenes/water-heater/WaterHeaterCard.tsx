@@ -10,22 +10,19 @@ import { type ColumnItem, columnButton, columnStep } from '../../shell/column-it
 import { rowSelector } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
 import { unknownStateLabel } from '../../shell/unknown-state'
-import type { CardOrientation, CardTone } from '../../shell/model'
-import type { WaterHeaterActivity, WaterHeaterCardActions, WaterHeaterCardModel } from './model'
+import type { CardOrientation } from '../../shell/model'
+import {
+  type WaterHeaterActivity,
+  type WaterHeaterCardActions,
+  type WaterHeaterCardModel,
+  waterHeaterToneOf,
+} from './model'
 
 export interface WaterHeaterCardProps {
   readonly model: WaterHeaterCardModel
   readonly actions: WaterHeaterCardActions
   readonly orientation?: CardOrientation
   readonly showName?: boolean
-}
-
-const TONE: Readonly<Record<WaterHeaterActivity, CardTone>> = {
-  heat: 'primary',
-  idle: 'success',
-  away: 'info',
-  off: 'muted',
-  unknown: 'muted',
 }
 
 /** The coldest water the tank draws as a sliver; the scale runs from here to the maximum. */
@@ -168,7 +165,7 @@ export function WaterHeaterCard({
       state={{
         label: waterHeaterStateLabel(model.activity, t),
         since: model.since,
-        tone: TONE[model.activity],
+        tone: waterHeaterToneOf(model.activity),
       }}
       scene={{
         fx: heating ? <AmbientFx role="water-heater" activity="heat" swing={false} /> : null,

@@ -13,7 +13,7 @@ export function HeaterIllustration({ on, className }: HeaterIllustrationProps): 
       viewBox="0 0 120 112"
       aria-hidden
       data-on={on}
-      className={cn('dc-heater', on ? 'text-primary-text' : 'text-foreground-muted', className)}
+      className={cn('dc-heater', on ? 'text-heat' : 'text-foreground-muted', className)}
     >
       <rect
         x={12}
@@ -22,7 +22,7 @@ export function HeaterIllustration({ on, className }: HeaterIllustrationProps): 
         height={80}
         rx={14}
         strokeWidth={3}
-        className={cn('fill-surface-hover', on ? 'stroke-primary' : 'stroke-border')}
+        className={cn('fill-surface-hover', on ? 'stroke-heat' : 'stroke-border')}
       />
       <path
         d="M30 32h60M30 50h60M30 68h60"

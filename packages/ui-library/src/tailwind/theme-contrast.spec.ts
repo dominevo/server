@@ -87,9 +87,13 @@ describe.each(THEMES)('theme contrast: %s', (_name, t) => {
     })
   }
 
-  for (const name of ['primary-text', 'success', 'warning', 'danger', 'info'] as const) {
+  for (const name of ['primary-text', 'success', 'warning', 'danger', 'info', 'heat'] as const) {
     it(`${name} as text on surface is at least 4.5:1`, () => {
       expect(ratio(get(name), get('surface'))).toBeGreaterThanOrEqual(4.5)
     })
   }
+
+  it('heat-on, the ink on a heat fill, is at least 4.5:1', () => {
+    expect(ratio(get('heat-on'), get('heat-fill'))).toBeGreaterThanOrEqual(4.5)
+  })
 })

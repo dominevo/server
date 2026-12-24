@@ -91,6 +91,7 @@ export type ChartChromeToken =
   | 'border-subtle'
   | 'surface'
   | 'primary'
+  | 'heat'
   | 'info'
   | 'success'
   | 'warning'

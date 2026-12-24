@@ -13,7 +13,7 @@ import type { CardGlyph } from '../icons'
 import type { CardEvent } from '../parts/EventList'
 
 export type CardOrientation = 'vertical' | 'horizontal'
-export type CardTone = 'primary' | 'info' | 'warning' | 'success' | 'danger' | 'muted'
+export type CardTone = 'primary' | 'heat' | 'info' | 'warning' | 'success' | 'danger' | 'muted'
 
 export interface CardPowerDetail {
   readonly id: string

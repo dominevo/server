@@ -7,7 +7,12 @@ import { useCallback, useMemo, type JSX } from 'react'
 import type { DisplayPreference, ReadingQuantity } from '@dominevo/types'
 import type uPlot from 'uplot'
 import { cn } from '../../lib/cn'
-import { resolveChartColor, withAlpha, type ChartChromeToken, type ChartSeriesToken } from './chart-palette'
+import {
+  resolveChartColor,
+  withAlpha,
+  type ChartChromeToken,
+  type ChartSeriesToken,
+} from './chart-palette'
 import { formatCursorTime } from './chart-data'
 import { lineTooltipBody, nearestPointIndex } from './chart-tooltip-model'
 import { UPlotHost, type ChartPlotOptions, type ChartTooltipSpec } from './uplot-host'
@@ -24,7 +29,10 @@ export interface SparklineProps {
   /** Line colour token. Default `chart-series-a`. */
   readonly token?:
     | ChartSeriesToken
-    | Extract<ChartChromeToken, 'primary' | 'info' | 'success' | 'warning' | 'danger' | 'foreground-muted'>
+    | Extract<
+        ChartChromeToken,
+        'primary' | 'heat' | 'info' | 'success' | 'warning' | 'danger' | 'foreground-muted'
+      >
   /** Plot height in px. Default 32. */
   readonly height?: number
   /** Width class of the box (default `w-40`). */

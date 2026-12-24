@@ -9,7 +9,7 @@ import type { CardOrientation } from '../../shell/model'
 import { ScenePower } from '../../shell/ScenePower'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
 import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
-import type { HeaterCardActions, HeaterCardModel } from './model'
+import { type HeaterCardActions, type HeaterCardModel, heaterToneOf } from './model'
 
 export interface HeaterCardProps {
   readonly model: HeaterCardModel
@@ -45,7 +45,7 @@ export function HeaterCard({
       orientation={orientation}
       showName={showName}
       activity={on ? 'heat' : 'off'}
-      state={{ label, since, tone: on ? 'primary' : 'muted' }}
+      state={{ label, since, tone: heaterToneOf(model.on) }}
       scene={{
         fx: on ? <AmbientFx role="switch-heater" activity="heat" swing={false} /> : null,
         columns: {
