@@ -236,6 +236,78 @@ describe('widgets, sections and pages', () => {
     expect(problems(draft)).toEqual([])
   })
 
+  it('a widget dropped at a place lands there on that size, and goes where it fits on the others', () => {
+    const draft = play(start(), {
+      type: 'add-widget',
+      sectionId: 'kitchen1',
+      widget: fresh,
+      size: { w: 2, h: 1 },
+      at: { breakpoint: 'desktop', to: { x: 0, y: 0 } },
+    })
+    expect(placed(draft, 'desktop', 'kitchen1').widgets).toEqual(
+      expect.arrayContaining([at('tilenew1', 0, 0, 2, 1), at('tileoven', 0, 1, 2, 1)]),
+    )
+    // The gap above the phone's camera is the first free place.
+    expect(placed(draft, 'phone', 'kitchen1').widgets).toContainEqual(at('tilenew1', 0, 1, 2, 1))
+    expect(problems(draft)).toEqual([])
+  })
+
+  it('a new section takes half of a wide page, beside the last one, and all of a phone', () => {
+    const add = (content: DashboardContent): DashboardDraft =>
+      play(start(content), {
+        type: 'add-section',
+        pageId: 'pagehome',
+        section: { id: 'bedroom1', title: 'Bedroom', widgets: [] },
+      })
+    const oneSection: DashboardContent = {
+      ...HOME,
+      pages: [
+        {
+          ...HOME_PAGE,
+          sections: HOME_PAGE.sections.slice(0, 1),
+          layouts: { desktop: { sections: [pos('kitchen1', 0, 0, 6)] } },
+        },
+      ],
+    }
+    expect(placed(add(oneSection), 'desktop', 'bedroom1')).toMatchObject({ x: 6, y: 0, w: 6 })
+    expect(placed(add(HOME), 'phone', 'bedroom1')).toMatchObject({ x: 0, w: 4 })
+  })
+
+  it('deletes a section with its widgets from every layout', () => {
+    const draft = play(start(), { type: 'delete-section', sectionId: 'kitchen1' })
+    expect(pageOf(draft).sections.map(({ id }) => id)).toEqual(['hallway1'])
+    expect(pageOf(draft).layouts.desktop?.sections.map(({ id }) => id)).toEqual(['hallway1'])
+    expect(placed(draft, 'phone', 'hallway1')).toMatchObject({ x: 0, y: 0 })
+    expect(problems(draft)).toEqual([])
+  })
+
+  it('deletes a page, but never the last one', () => {
+    const two = play(start(), {
+      type: 'add-page',
+      breakpoint: 'phone',
+      page: { id: 'pageaway', title: 'Away' },
+    })
+    const one = play(two, { type: 'delete-page', pageId: 'pagehome' })
+    expect(one.content.pages.map(({ id }) => id)).toEqual(['pageaway'])
+    expect(draftReducer(one, { type: 'delete-page', pageId: 'pageaway' })).toBe(one)
+  })
+
+  it('sets the icon of the dashboard, a page and a section, and takes one off', () => {
+    const section = { kind: 'section', id: 'hallway1' } as const
+    const draft = play(
+      start(),
+      { type: 'set-icon', target: { kind: 'dashboard' }, icon: 'house' },
+      { type: 'set-icon', target: { kind: 'page', id: 'pagehome' }, icon: 'sun' },
+      { type: 'set-icon', target: section, icon: 'sofa' },
+    )
+    expect(draft.content.icon).toBe('house')
+    expect(pageOf(draft).icon).toBe('sun')
+    expect(pageOf(draft).sections[1]?.icon).toBe('sofa')
+    const without = play(draft, { type: 'set-icon', target: section, icon: null })
+    expect(pageOf(without).sections[1]?.icon).toBeUndefined()
+    expect(problems(without)).toEqual([])
+  })
+
   it('renames the dashboard, a page and a section', () => {
     const draft = play(
       start(),

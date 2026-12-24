@@ -1,6 +1,6 @@
 /** What the grid draws: a widget in its place, the outline of a section, and what they are held by. */
 import { cn } from '@dominevo/ui-library'
-import { GripVertical } from 'lucide-react'
+import { GripVertical, Plus } from 'lucide-react'
 import {
   type CSSProperties,
   type DOMAttributes,
@@ -11,10 +11,10 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type Box, HEADER_PX, toCss } from './geometry'
-import { type Arrow, type Corner, type Grab, isArrow } from './gestures'
+import { type Arrow, type Corner, type Grab, type ItemGrab, isArrow } from './gestures'
 
 export type PressHandler = (event: PointerEvent<HTMLElement>, grab: Grab) => void
-export type ArrowHandler = (grab: Grab, key: Arrow, resize: boolean) => void
+export type ArrowHandler = (grab: ItemGrab, key: Arrow, resize: boolean) => void
 
 /** A place on the canvas as plain values, so an item that stays is not drawn again. */
 export interface Place {
@@ -46,7 +46,10 @@ const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 
 const HOLDABLE = 'cursor-grab touch-manipulation select-none [-webkit-touch-callout:none]'
 
-function onArrowKey(event: KeyboardEvent, grab: Grab, onArrow: ArrowHandler): void {
+/** Put on what is pressed, not dragged, inside something that is dragged. */
+export const STILL = { 'data-grid-still': '' } as const
+
+function onArrowKey(event: KeyboardEvent, grab: ItemGrab, onArrow: ArrowHandler): void {
   if (event.target !== event.currentTarget || !isArrow(event.key)) return
   if (event.altKey || event.ctrlKey || event.metaKey) return
   event.preventDefault()
@@ -93,14 +96,17 @@ export interface WidgetFrameProps extends Place {
   readonly held: boolean
   readonly hintId: string
   readonly render: (widgetId: string) => ReactNode
+  /** What can be done with the widget, drawn over it while it is selected. */
+  readonly renderActions?: ((widgetId: string) => ReactNode) | undefined
   readonly onPress: PressHandler
   readonly onSelect: (widgetId: string) => void
   readonly onArrow: ArrowHandler
 }
 
 export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): ReactNode {
-  const { id, editing, selected, held, hintId, render, onPress, onSelect, onArrow } = props
-  const grab: Grab = { target: 'widget', id }
+  const { id, editing, selected, held, hintId, render, renderActions } = props
+  const { onPress, onSelect, onArrow } = props
+  const grab: ItemGrab = { target: 'widget', id }
   const handlers: DOMAttributes<HTMLElement> = {
     onPointerDown: (event) => onPress(event, grab),
     onDragStart: (event) => event.preventDefault(),
@@ -137,8 +143,20 @@ export const WidgetFrame = memo(function WidgetFrame(props: WidgetFrameProps): R
         ...handlers,
       })}
     >
-      <div className="h-full overflow-hidden rounded-2xl">{render(id)}</div>
+      {/* While editing a widget is a picture of itself: its buttons would act on the home. */}
+      <div className="h-full overflow-hidden rounded-2xl" inert={editing}>
+        {render(id)}
+      </div>
       {editing && selected && <Corners id={id} onPress={onPress} />}
+      {editing && selected && !held && renderActions && (
+        <div
+          {...STILL}
+          className="absolute bottom-3 right-3 z-10 cursor-default"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {renderActions(id)}
+        </div>
+      )}
     </div>
   )
 })
@@ -159,7 +177,7 @@ export interface SectionFrameProps extends Place {
 export const SectionFrame = memo(function SectionFrame(props: SectionFrameProps): ReactNode {
   const { t } = useTranslation()
   const { id, editing, held, hintId, render, onPress, onArrow } = props
-  const grab: Grab = { target: 'section', id }
+  const grab: ItemGrab = { target: 'section', id }
   return (
     <div
       data-section-box={id}
@@ -222,5 +240,56 @@ export function Landing(place: Place): ReactNode {
       // ui-check-ok: computed geometry
       style={styleOf(place)}
     />
+  )
+}
+
+export interface FreePlaceProps extends Place {
+  readonly label: string
+  readonly onPress: () => void
+}
+
+/** An empty place that takes something: pressed, it asks what. */
+export function FreePlace({ label, onPress, ...place }: FreePlaceProps): ReactNode {
+  return (
+    // ui-check-ok: a dashed cell of the grid, not a button of the library
+    <button
+      type="button"
+      className={cn(
+        'absolute flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-dashed border-border-strong text-sm font-semibold text-foreground-muted transition-colors hover:text-foreground',
+        FOCUS,
+      )}
+      // ui-check-ok: computed geometry
+      style={styleOf(place)}
+      onClick={(event) => {
+        event.stopPropagation()
+        onPress()
+      }}
+    >
+      <Plus className="size-4" aria-hidden />
+      {label}
+    </button>
+  )
+}
+
+export interface NewWidgetGhostProps {
+  readonly label: string
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+
+/** A widget not added yet, under the pointer. Fixed: it may be anywhere on the screen. */
+export function NewWidgetGhost({ label, ...rect }: NewWidgetGhostProps): ReactNode {
+  return (
+    <div
+      aria-hidden
+      data-new-widget=""
+      className="pointer-events-none fixed z-50 grid place-items-center rounded-2xl border border-border-strong bg-surface p-3 text-sm font-semibold text-foreground opacity-90 shadow-lg"
+      // ui-check-ok: computed geometry
+      style={rect}
+    >
+      <span className="max-w-full truncate">{label}</span>
+    </div>
   )
 }

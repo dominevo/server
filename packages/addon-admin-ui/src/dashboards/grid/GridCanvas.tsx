@@ -6,15 +6,36 @@
  * All widgets are children of one element, whatever their section, placed by their style: a widget
  * dragged to another section is the same element, with its React state, its focus and its video.
  *
- * Two things are left to the editor around it. The buttons of a widget still act while editing: the
- * editor has to render its widgets inert. And nothing can be dropped in from outside, such as from a
- * catalogue: only what is already on the canvas can be dragged.
+ * While editing, what a widget draws is inert, and the selected one has the actions of the editor over
+ * it. A widget that is not on the page yet is dragged in through the handle (`grabNew`).
  */
-import { DASHBOARD_COLUMNS, type DashboardBreakpoint, type SectionPos } from '@dominevo/types/client'
+import {
+  DASHBOARD_COLUMNS,
+  type DashboardBreakpoint,
+  type SectionPos,
+} from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
-import { type ReactNode, useCallback, useId, useMemo, useRef } from 'react'
+import {
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useId,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { type GridRect, readingOrder } from '../model/layout'
+import {
+  type ArrowHandler,
+  FreePlace,
+  Landing,
+  NewWidgetGhost,
+  placeOf,
+  SectionFrame,
+  WidgetFrame,
+} from './GridParts'
 import {
   type Box,
   canvasHeight,
@@ -28,16 +49,34 @@ import {
   afterEdit,
   arrowEdit,
   findWidget,
-  ghostRect,
   type Grab,
   type GridEdit,
   type GridLayout,
+  ghostRect,
+  NEW_WIDGET_ID,
+  type NewWidgetGrab,
   samePlaces,
 } from './gestures'
-import { type ArrowHandler, Landing, placeOf, SectionFrame, WidgetFrame } from './GridParts'
+import { newSectionBox, roomBox, roomRows } from './placeholders'
 import { type GridDrag, useGridDrag } from './use-grid-drag'
 
+export type NewWidgetOffer = Pick<NewWidgetGrab, 'offer' | 'label' | 'size'>
+
+export interface GridCanvasHandle {
+  /** Takes a widget that is not on the page yet, at the press of what offers it. */
+  readonly grabNew: (event: PointerEvent<HTMLElement>, offer: NewWidgetOffer) => void
+}
+
+/** What an editor can add. With it the grid draws its free places. */
+export interface GridAdditions {
+  /** A new widget was let go there; `sectionId` is null on a page without sections. */
+  readonly onDrop: (offer: string, sectionId: string | null, rect: GridRect) => void
+  readonly onAddWidget: (sectionId: string) => void
+  readonly onAddSection: () => void
+}
+
 export interface GridCanvasProps {
+  readonly ref?: Ref<GridCanvasHandle>
   readonly sections: readonly SectionPos[]
   readonly breakpoint: DashboardBreakpoint
   readonly editing: boolean
@@ -58,6 +97,8 @@ export interface GridCanvasProps {
   readonly sectionTitle: (sectionId: string) => string
   readonly renderWidget: (widgetId: string) => ReactNode
   readonly renderSectionHeader: (sectionId: string) => ReactNode
+  readonly renderWidgetActions?: (widgetId: string) => ReactNode
+  readonly additions?: GridAdditions
 }
 
 const boxOf = ({ left, top, width, height }: PxRect): Box => ({
@@ -110,26 +151,81 @@ function useDrawing(layout: GridLayout, drag: GridDrag | null, editing: boolean)
   const edit = drag?.edit
   const sections = useMemo(() => (edit ? afterEdit(layout, edit) : layout.sections), [layout, edit])
   const boxes = useMemo(
-    () => sectionBoxes(sections, DASHBOARD_COLUMNS[layout.breakpoint], editing),
-    [sections, layout.breakpoint, editing],
+    () => sectionBoxes(sections, DASHBOARD_COLUMNS[layout.breakpoint], editing, layout.minRows),
+    [sections, layout.breakpoint, layout.minRows, editing],
   )
   return { sections, boxes, ghost: drag ? ghostRect(layout, drag.pull) : undefined }
 }
 
+interface FreePlacesProps {
+  readonly layout: GridLayout
+  readonly boxes: SectionBoxes
+  readonly newSection: Box | undefined
+  readonly additions: GridAdditions
+}
+
+function FreePlaces({ layout, boxes, newSection, additions }: FreePlacesProps): ReactNode {
+  const { t } = useTranslation()
+  const { sections, breakpoint, minRows = new Map() } = layout
+  const narrow = breakpoint === 'phone'
+  return (
+    <>
+      {sections.map((pos) => {
+        const room = roomBox(pos, boxes, minRows)
+        return (
+          room && (
+            <FreePlace
+              key={pos.id}
+              {...placeOf(room)}
+              label={t(narrow ? 'dashboards.edit.addHere' : 'dashboards.edit.dragHere')}
+              onPress={() => additions.onAddWidget(pos.id)}
+            />
+          )
+        )
+      })}
+      {newSection && (
+        <FreePlace
+          {...placeOf(newSection)}
+          label={t('dashboards.edit.newSection')}
+          onPress={additions.onAddSection}
+        />
+      )}
+    </>
+  )
+}
+
+/** The ghost of a new widget, in pixels of the screen. */
+function NewGhost({ drag, ghost }: { readonly drag: GridDrag; readonly ghost: PxRect }): ReactNode {
+  const { grab, at } = drag.pull
+  if (grab.target !== 'new') return null
+  const left = ghost.left - at.x + drag.screen.x
+  const top = ghost.top - at.y + drag.screen.y
+  return <NewWidgetGhost {...ghost} label={grab.label} left={left} top={top} />
+}
+
 export function GridCanvas(props: GridCanvasProps): ReactNode {
-  const { breakpoint, editing, selectedId, onSelect } = props
+  const { ref, breakpoint, editing, selectedId, onSelect, additions } = props
   const { onMoveWidget, onResizeWidget, onMoveSection, onResizeSection } = props
   const { t } = useTranslation()
   const hintId = useId()
   const sectionHintId = useId()
   const canvas = useRef<HTMLDivElement>(null)
+  const hasRoom = additions !== undefined
   const layout = useMemo<GridLayout>(
-    () => ({ sections: props.sections, breakpoint }),
-    [props.sections, breakpoint],
+    () => ({
+      sections: props.sections,
+      breakpoint,
+      ...(hasRoom && { minRows: roomRows(props.sections, breakpoint) }),
+    }),
+    [props.sections, breakpoint, hasRoom],
   )
 
   const report = useCallback(
-    (edit: GridEdit): void => {
+    (edit: GridEdit, grab?: Grab): void => {
+      if (edit.kind === 'add-widget') {
+        if (grab?.target === 'new') additions?.onDrop(grab.offer, edit.sectionId, edit.rect)
+        return
+      }
       if (samePlaces(layout.sections, afterEdit(layout, edit))) return
       switch (edit.kind) {
         case 'move-widget':
@@ -142,7 +238,7 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
           return onResizeSection(edit.id, edit.rect)
       }
     },
-    [layout, onMoveWidget, onResizeWidget, onMoveSection, onResizeSection],
+    [layout, additions, onMoveWidget, onResizeWidget, onMoveSection, onResizeSection],
   )
   const onArrow = useCallback<ArrowHandler>(
     (grab, key, resize) => {
@@ -157,14 +253,28 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
     },
     [onSelect],
   )
-  const { drag, press, onClickCapture } = useGridDrag({
+  const { drag, press } = useGridDrag({
     canvas,
     layout,
     enabled: editing,
     onEdit: report,
     onHold,
   })
+  useImperativeHandle(
+    ref,
+    () => ({
+      grabNew: (event, offer) => press(event, { target: 'new', id: NEW_WIDGET_ID, ...offer }),
+    }),
+    [press],
+  )
   const drawing = useDrawing(layout, drag, editing)
+  const newSection = useMemo(
+    () =>
+      layout.minRows && breakpoint !== 'phone'
+        ? newSectionBox(layout.sections, breakpoint, layout.minRows)
+        : undefined,
+    [layout, breakpoint],
+  )
   const held = drag?.pull.grab
   const landing = held && landingOf(drawing, held)
   // In the order of the stored layout: a gesture never reorders the elements it is moving.
@@ -176,8 +286,13 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
       data-grid-canvas=""
       className={cn('relative w-full', drag && 'cursor-grabbing')}
       // ui-check-ok: computed geometry
-      style={{ height: canvasHeight(drawing.boxes) }}
-      onClickCapture={onClickCapture}
+      style={{
+        // The free place keeps its room during a drag: the page would jump under the pointer.
+        height: Math.max(
+          canvasHeight(drawing.boxes),
+          newSection ? newSection.top + newSection.height : 0,
+        ),
+      }}
       onClick={editing ? () => onSelect(null) : undefined}
     >
       {editing && (
@@ -187,6 +302,15 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
         </div>
       )}
       {landing && <Landing {...placeOf(landing)} />}
+      {drag && drawing.ghost && <NewGhost drag={drag} ghost={drawing.ghost} />}
+      {editing && additions && !drag && (
+        <FreePlaces
+          layout={layout}
+          boxes={drawing.boxes}
+          newSection={newSection}
+          additions={additions}
+        />
+      )}
       {order.flatMap((pos, index) => {
         const box = drawing.boxes.get(pos.id)
         const lifted = held?.target === 'section' && held.id === pos.id && !held.corner
@@ -221,6 +345,7 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
                   held={lifted || (held?.target === 'widget' && held.id === id)}
                   hintId={hintId}
                   render={props.renderWidget}
+                  renderActions={props.renderWidgetActions}
                   onPress={press}
                   onSelect={onSelect}
                   onArrow={onArrow}

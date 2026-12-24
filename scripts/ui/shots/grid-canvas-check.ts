@@ -246,6 +246,14 @@ class Rig {
     return this.page.locator(`[data-tile="${id}"] [data-taps]`).getAttribute('data-taps')
   }
 
+  /** Presses the counter of a tile from a script: while editing a tile is inert to a real press. */
+  giveState(id: string): Promise<void> {
+    return this.page
+      .locator(`[data-tile="${id}"] [data-taps]`)
+      .evaluate((button) => button.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+      .then(() => undefined)
+  }
+
   scrollTop(): Promise<number> {
     return this.page.evaluate(() => scrollY)
   }
@@ -301,9 +309,8 @@ const CHECKS: readonly Check[] = [
     name: 'drag a tile to another section, state kept',
     device: 'desktop',
     run: async (rig) => {
-      const button = rig.page.locator('[data-tile="tile0101"] [data-taps]')
-      await button.click()
-      await button.click()
+      await rig.giveState('tile0101')
+      await rig.giveState('tile0101')
       equal(await rig.taps('tile0101'), '2', 'taps before')
       const from = await rig.box('tile0101')
       const to = await rig.box('tile0108')
@@ -317,7 +324,7 @@ const CHECKS: readonly Check[] = [
     name: 'drag a tile to a section beside, and back',
     device: 'desktop',
     run: async (rig) => {
-      await rig.page.locator('[data-tile="tile0103"] [data-taps]').click()
+      await rig.giveState('tile0103')
       const from = await rig.box('tile0103')
       const to = await rig.box('tile0107')
       await rig.drag('tile0103', { x: to.x - from.x, y: to.y - from.y })
@@ -386,7 +393,7 @@ const CHECKS: readonly Check[] = [
     },
   },
   {
-    name: 'a tap selects, a drag from a button does not press it',
+    name: 'a tap selects, a tap or a drag on a button does not press it',
     device: 'desktop',
     run: async (rig) => {
       const at = await rig.middle('tile0104')
@@ -395,6 +402,9 @@ const CHECKS: readonly Check[] = [
       const button = await rig.page.locator('[data-tile="tile0101"] [data-taps]').boundingBox()
       assert(button !== null, 'no button')
       const from = { x: button.x + 10, y: button.y + 10 }
+      await rig.page.mouse.click(from.x, from.y)
+      equal((await rig.facts()).selectedId, 'tile0101', 'selected from its button')
+      equal(await rig.taps('tile0101'), '0', 'taps after a press')
       await rig.press(from)
       await rig.travel(from, { x: from.x + 300, y: from.y })
       await rig.release('tile0101')
@@ -426,7 +436,7 @@ const CHECKS: readonly Check[] = [
     name: 'keyboard: arrows move, shift and arrows resize, focus and state stay',
     device: 'desktop',
     run: async (rig) => {
-      await rig.page.locator('[data-tile="tile0101"] [data-taps]').click()
+      await rig.giveState('tile0101')
       await rig.page.locator('[data-widget-id="tile0101"]').focus()
       const press = async (key: string): Promise<void> => {
         await rig.page.keyboard.press(key)

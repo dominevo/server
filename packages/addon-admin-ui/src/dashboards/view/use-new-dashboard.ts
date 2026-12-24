@@ -10,16 +10,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { isNotReady } from '../data/read-errors'
 import { useCreateDashboard } from '../data/use-dashboards'
+import { newId } from '../model/new-id'
 import { type DashboardBase, dashboardPath } from './dashboard-path'
-
-const ID_LENGTH = 12
-const ID_RADIX = 36
-
-/** `crypto.randomUUID` is missing on a hub opened over plain http. */
-function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH))
-  return Array.from(bytes, (byte) => (byte % ID_RADIX).toString(ID_RADIX)).join('')
-}
 
 /** A page has a layout for one size at least: the one it is made on. */
 const emptyDashboard = (

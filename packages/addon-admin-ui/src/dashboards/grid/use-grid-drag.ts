@@ -1,9 +1,9 @@
 /**
  * The pointer of the grid, from press to release. A mouse drags after a few pixels; a finger drags
- * after a long press, so a swipe scrolls the page. A corner has nothing to scroll and drags at once.
+ * after a long press, so a swipe scrolls the page. A corner has nothing to scroll and drags at once, and
+ * so does the grip of a widget that comes from outside the canvas.
  */
 import {
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
@@ -26,14 +26,17 @@ const SCROLL_STEP_PX = 14
 
 export interface GridDrag {
   readonly pull: Pull
-  readonly edit: GridEdit
+  /** Null while a new widget is not over the page. */
+  readonly edit: GridEdit | null
+  /** The pointer on the screen. */
+  readonly screen: GridPoint
 }
 
 export interface GridDragOptions {
   readonly canvas: RefObject<HTMLElement | null>
   readonly layout: GridLayout
   readonly enabled: boolean
-  readonly onEdit: (edit: GridEdit) => void
+  readonly onEdit: (edit: GridEdit, grab: Grab) => void
   /** A finger pressed an item for long and let go without moving. */
   readonly onHold: (grab: Grab) => void
 }
@@ -41,8 +44,6 @@ export interface GridDragOptions {
 export interface GridDragHandlers {
   readonly drag: GridDrag | null
   readonly press: (event: ReactPointerEvent<HTMLElement>, grab: Grab) => void
-  /** Swallows the click a browser sends at the end of a drag. Goes on the canvas, capturing. */
-  readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void
 }
 
 interface Session {
@@ -57,6 +58,15 @@ interface Session {
   readonly moved: boolean
   readonly edit: GridEdit | null
 }
+
+/** Nothing to scroll there: a corner, and the grip of a new widget. */
+const startsAtOnce = (grab: Grab): boolean => grab.corner !== undefined || grab.target === 'new'
+
+/** On something to press inside the item, or in a menu it opened, which React tells it about too. */
+const isStill = ({ target, currentTarget }: ReactPointerEvent<HTMLElement>): boolean =>
+  !(target instanceof Element) ||
+  !currentTarget.contains(target) ||
+  target.closest('[data-grid-still]') !== null
 
 function scrollerOf(element: HTMLElement): Element {
   for (let at = element.parentElement; at; at = at.parentElement) {
@@ -78,10 +88,12 @@ interface ClickSwallower {
   /** Swallows the click of the gesture that just ended; `released` when its pointer is up already. */
   readonly arm: (released: boolean) => void
   readonly disarm: () => void
-  readonly onClickCapture: (event: ReactMouseEvent<HTMLElement>) => void
 }
 
-/** Often no click follows a drag, so waiting for one must end by itself or it eats the next tap. */
+/**
+ * Often no click follows a drag, so waiting for one must end by itself or it eats the next tap. It
+ * listens on the window: a drag may begin on what is outside the canvas.
+ */
 function useClickSwallower(): ClickSwallower {
   const armed = useRef<(() => void) | null>(null)
 
@@ -98,30 +110,28 @@ function useClickSwallower(): ClickSwallower {
         window.clearTimeout(wait)
         wait = window.setTimeout(disarm, CLICK_AFTER_MS)
       }
+      const onClick = (event: MouseEvent): void => {
+        // A key press on a button is a click too, with no count.
+        if (event.detail === 0) return
+        disarm()
+        event.preventDefault()
+        event.stopPropagation()
+      }
       window.addEventListener('pointerup', onRelease, true)
       window.addEventListener('pointerdown', disarm, true)
+      window.addEventListener('click', onClick, true)
       armed.current = () => {
         window.clearTimeout(wait)
         window.removeEventListener('pointerup', onRelease, true)
         window.removeEventListener('pointerdown', disarm, true)
+        window.removeEventListener('click', onClick, true)
       }
       if (released) onRelease()
     },
     [disarm],
   )
 
-  const onClickCapture = useCallback(
-    (event: ReactMouseEvent<HTMLElement>): void => {
-      // A key press on a button is a click too, with no count.
-      if (!armed.current || event.detail === 0) return
-      disarm()
-      event.preventDefault()
-      event.stopPropagation()
-    },
-    [disarm],
-  )
-
-  return { arm, disarm, onClickCapture }
+  return { arm, disarm }
 }
 
 export function useGridDrag(options: GridDragOptions): GridDragHandlers {
@@ -131,7 +141,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
   const latest = useRef(options)
   const session = useRef<Session | null>(null)
   const stop = useRef<() => void>(() => undefined)
-  const { arm, disarm, onClickCapture } = useClickSwallower()
+  const { arm, disarm } = useClickSwallower()
 
   useEffect(() => {
     latest.current = options
@@ -150,11 +160,12 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
       canvasWidth: box.width,
     }
     const next = editOf(latest.current.layout, pull, held.edit)
-    if (!next) return
+    if (!next && held.grab.target !== 'new') return
     // The same object while the cells are the same: the page is laid out again only when they change.
-    const edit = JSON.stringify(next) === JSON.stringify(held.edit) && held.edit ? held.edit : next
+    const same = next && JSON.stringify(next) === JSON.stringify(held.edit)
+    const edit = same ? held.edit : (next ?? null)
     session.current = { ...held, edit }
-    setDrag({ pull, edit })
+    setDrag({ pull, edit, screen: held.last })
   }, [canvas])
 
   const press = useCallback(
@@ -165,6 +176,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
       if (!latest.current.enabled || !element || session.current) return
       // With Ctrl a mouse may open the menu of the system, and its release is never told.
       if (event.button !== 0 || !event.isPrimary || event.ctrlKey) return
+      if (isStill(event)) return
       const box = element.getBoundingClientRect()
       const screen = { x: event.clientX, y: event.clientY }
       session.current = {
@@ -214,7 +226,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
         session.current = { ...held, last, moved: held.moved || far > slop }
         if (held.phase === 'dragging') update()
         else if (far > slop) {
-          if (held.byFinger && !held.grab.corner) end('cancel', false)
+          if (held.byFinger && !startsAtOnce(held.grab)) end('cancel', false)
           else begin()
         }
       }
@@ -236,7 +248,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
         if (session.current?.byFinger) menu.preventDefault()
       }
       const wait =
-        session.current.byFinger && !grab.corner
+        session.current.byFinger && !startsAtOnce(grab)
           ? window.setTimeout(begin, LONG_PRESS_MS)
           : undefined
 
@@ -259,7 +271,7 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
         setDrag(null)
         if (outcome === 'cancel') return
         if (!held.moved) latest.current.onHold(held.grab)
-        else if (held.edit) latest.current.onEdit(held.edit)
+        else if (held.edit) latest.current.onEdit(held.edit, held.grab)
       }
       stop.current = () => end('cancel', false)
       window.addEventListener('pointermove', onMove)
@@ -297,5 +309,5 @@ export function useGridDrag(options: GridDragOptions): GridDragHandlers {
     return () => element.removeEventListener('touchmove', holdStill)
   }, [canvas, enabled])
 
-  return { drag, press, onClickCapture }
+  return { drag, press }
 }

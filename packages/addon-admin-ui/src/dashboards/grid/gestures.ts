@@ -6,17 +6,34 @@ import {
   DASHBOARD_COLUMNS,
   type DashboardBreakpoint,
   type DashboardPage,
+  type DashboardWidget,
   type GridItem,
   type SectionPos,
 } from '@dominevo/types/client'
 import { atItems, layoutFor, sectionItem } from '../model/derive'
-import { moveSection, moveWidget, resizeSection, resizeWidget } from '../model/edit-layout'
-import { bottomOf, type GridPoint, type GridRect, pack, readingOrder } from '../model/layout'
 import {
+  insertWidget,
+  moveSection,
+  moveWidget,
+  resizeSection,
+  resizeWidget,
+} from '../model/edit-layout'
+import {
+  bottomOf,
+  type GridPoint,
+  type GridRect,
+  type GridSize,
+  pack,
+  readingOrder,
+} from '../model/layout'
+import {
+  type MinRows,
+  newWidgetRect,
+  type PxRect,
   pageColumns,
   pageRow,
-  type PxRect,
   type SectionBox,
+  type SectionBoxes,
   sectionBoxes,
   toPxRect,
   widgetBox,
@@ -34,10 +51,35 @@ export type GridEdit =
   | { readonly kind: 'move-section'; readonly id: string; readonly rect: GridRect }
   | { readonly kind: 'resize-section'; readonly id: string; readonly rect: GridRect }
 
+  /** `sectionId` is null on a page without sections. */
+  | {
+      readonly kind: 'add-widget'
+      readonly sectionId: string | null
+      readonly rect: GridRect
+    }
+
 export interface GridLayout {
   readonly sections: readonly SectionPos[]
   readonly breakpoint: DashboardBreakpoint
+  readonly minRows?: MinRows
 }
+
+/** What the grid calls a widget that is being dragged in, until the page has it. */
+export const NEW_WIDGET_ID = 'newwidget'
+
+const previewWidget = (id: string): DashboardWidget => ({
+  id,
+  source: 'core',
+  widgetId: 'device-tile',
+  devices: [],
+  config: {},
+})
+
+/** While editing, `sections` of `layout`, or another arrangement of them. */
+const editBoxes = (
+  { sections, breakpoint, minRows }: GridLayout,
+  arranged: readonly SectionPos[] = sections,
+): SectionBoxes => sectionBoxes(arranged, DASHBOARD_COLUMNS[breakpoint], true, minRows)
 
 /** A page that holds only the layout: what is in the widgets does not matter to where they go. */
 const pageOf = ({ sections, breakpoint }: GridLayout): DashboardPage => ({
@@ -46,13 +88,7 @@ const pageOf = ({ sections, breakpoint }: GridLayout): DashboardPage => ({
   sections: sections.map((pos) => ({
     id: pos.id,
     title: '',
-    widgets: pos.widgets.map(({ id }) => ({
-      id,
-      source: 'core',
-      widgetId: 'device-tile',
-      devices: [],
-      config: {},
-    })),
+    widgets: pos.widgets.map(({ id }) => previewWidget(id)),
   })),
   layouts: { [breakpoint]: { sections: [...sections] } },
 })
@@ -67,6 +103,12 @@ function editPage(page: DashboardPage, breakpoint: DashboardBreakpoint, edit: Gr
       return moveSection(page, breakpoint, edit.id, edit.rect)
     case 'resize-section':
       return resizeSection(page, breakpoint, edit.id, edit.rect)
+    case 'add-widget': {
+      if (edit.sectionId === null) return page
+      const { sectionId, rect } = edit
+      const place = { sectionId, size: rect, to: rect }
+      return insertWidget(page, breakpoint, previewWidget(NEW_WIDGET_ID), place)
+    }
   }
 }
 
@@ -94,12 +136,26 @@ export const samePlaces = (a: readonly SectionPos[], b: readonly SectionPos[]): 
 
 export type Corner = 'nw' | 'ne' | 'sw' | 'se'
 
-/** What the pointer holds: an item, or a corner of it. */
-export interface Grab {
+/** An item of the page, or a corner of it. */
+export interface ItemGrab {
   readonly target: 'widget' | 'section'
   readonly id: string
   readonly corner?: Corner
 }
+
+/** A widget the page does not have yet, taken from outside the canvas. */
+export interface NewWidgetGrab {
+  readonly target: 'new'
+  readonly id: typeof NEW_WIDGET_ID
+  /** What the one that offers it knows it by. */
+  readonly offer: string
+  readonly label: string
+  readonly size: GridSize
+  readonly corner?: undefined
+}
+
+/** What the pointer holds. */
+export type Grab = ItemGrab | NewWidgetGrab
 
 /** A pointer that went from `from` to `at`, in pixels of the canvas. */
 export interface Pull {
@@ -114,10 +170,7 @@ interface PlacedWidget {
   readonly item: GridItem
 }
 
-export function findWidget(
-  sections: readonly SectionPos[],
-  id: string,
-): PlacedWidget | undefined {
+export function findWidget(sections: readonly SectionPos[], id: string): PlacedWidget | undefined {
   for (const section of sections) {
     const item = section.widgets.find((other) => other.id === id)
     if (item) return { section, item }
@@ -161,7 +214,11 @@ const contains = (box: SectionBox, at: GridPoint, canvasWidth: number): boolean 
 }
 
 /** The page without the widget that is held: the ones left close up, and so do the sections. */
-function lifted({ sections }: GridLayout, widgetId: string, columns: number): readonly SectionPos[] {
+function lifted(
+  { sections }: GridLayout,
+  widgetId: string,
+  columns: number,
+): readonly SectionPos[] {
   const left = sections.map((pos) => {
     const others = pos.widgets.filter(({ id }) => id !== widgetId)
     return others.length === pos.widgets.length
@@ -188,8 +245,8 @@ function moveWidgetEdit(
   const { item, section: home } = placed
   const columns = DASHBOARD_COLUMNS[layout.breakpoint]
   const sections = lifted(layout, item.id, columns)
-  const boxes = sectionBoxes(sections, columns, true)
-  const seen = sectionBoxes(layout.sections, columns, true)
+  const boxes = editBoxes(layout, sections)
+  const seen = editBoxes(layout)
   const isOver = (box: SectionBox | undefined): boolean =>
     box !== undefined && contains(box, pull.at, pull.canvasWidth)
 
@@ -212,6 +269,9 @@ function moveWidgetEdit(
 /** Where what is held is drawn: under the pointer, not on the cells. */
 export function ghostRect(layout: GridLayout, pull: Pull): PxRect | undefined {
   const { grab, from, at, canvasWidth } = pull
+  if (grab.target === 'new') {
+    return newWidgetRect(grab.size, at, DASHBOARD_COLUMNS[layout.breakpoint], canvasWidth)
+  }
   const rect = heldRect(layout, grab, canvasWidth)
   if (!rect) return undefined
   const dx = at.x - from.x
@@ -220,8 +280,8 @@ export function ghostRect(layout: GridLayout, pull: Pull): PxRect | undefined {
   return { ...rect, left: rect.left + dx, top: rect.top + dy }
 }
 
-function heldRect(layout: GridLayout, grab: Grab, canvasWidth: number): PxRect | undefined {
-  const boxes = sectionBoxes(layout.sections, DASHBOARD_COLUMNS[layout.breakpoint], true)
+function heldRect(layout: GridLayout, grab: ItemGrab, canvasWidth: number): PxRect | undefined {
+  const boxes = editBoxes(layout)
   if (grab.target === 'section') {
     const box = boxes.get(grab.id)
     return box && toPxRect(box, canvasWidth)
@@ -232,12 +292,46 @@ function heldRect(layout: GridLayout, grab: Grab, canvasWidth: number): PxRect |
   return toPxRect(widgetBox(box, placed.item, placed.section.w), canvasWidth)
 }
 
+/** Nothing outside the sections: letting go there adds nothing. */
+function newWidgetEdit(
+  layout: GridLayout,
+  pull: Pull,
+  { size }: NewWidgetGrab,
+  before: GridEdit | null,
+): GridEdit | undefined {
+  const { at, canvasWidth } = pull
+  if (layout.sections.length === 0) {
+    const inside = at.x >= 0 && at.x <= canvasWidth && at.y >= 0
+    return inside
+      ? { kind: 'add-widget', sectionId: null, rect: { x: 0, y: 0, ...size } }
+      : undefined
+  }
+  const grown = editBoxes(layout, before ? afterEdit(layout, before) : layout.sections)
+  const boxes = editBoxes(layout)
+  const isOver = (box: SectionBox | undefined): boolean =>
+    box !== undefined && contains(box, at, canvasWidth)
+  const target =
+    layout.sections.find(({ id }) => isOver(boxes.get(id))) ??
+    // The rows its section gained for it count too, where nothing else is.
+    layout.sections.find(
+      ({ id }) => before?.kind === 'add-widget' && before.sectionId === id && isOver(grown.get(id)),
+    )
+  const box = target && boxes.get(target.id)
+  const ghost = ghostRect(layout, pull)
+  if (!target || !box || !ghost) return undefined
+  const w = Math.min(size.w, target.w)
+  const cells = widgetCells(box, ghost, target.w, canvasWidth)
+  const x = Math.max(0, Math.min(target.w - w, Math.round(cells.x)))
+  const y = Math.max(0, Math.round(cells.y))
+  return { kind: 'add-widget', sectionId: target.id, rect: { x, y, w, h: size.h } }
+}
+
 function resizeWidgetEdit(layout: GridLayout, pull: Pull): GridEdit | undefined {
   const { id } = pull.grab
   const placed = findWidget(layout.sections, id)
   const ghost = ghostRect(layout, pull)
   if (!placed || !ghost) return undefined
-  const boxes = sectionBoxes(layout.sections, DASHBOARD_COLUMNS[layout.breakpoint], true)
+  const boxes = editBoxes(layout)
   const box = boxes.get(placed.section.id)
   if (!box) return undefined
   const rect = wholeCells(widgetCells(box, ghost, placed.section.w, pull.canvasWidth))
@@ -258,7 +352,7 @@ function sectionEdit(layout: GridLayout, pull: Pull): GridEdit | undefined {
     return { kind: 'resize-section', id, rect: { x, y: pos.y, w, h } }
   }
   const x = Math.max(0, Math.min(columns - pos.w, Math.round(across.x)))
-  const boxes = sectionBoxes(sections, columns, true)
+  const boxes = editBoxes(layout)
   const y = Math.round(pageRow(sections, boxes, { x, w: pos.w }, ghost.top))
   return { kind: 'move-section', id, rect: { x, y, w: pos.w, h } }
 }
@@ -269,8 +363,10 @@ export function editOf(
   pull: Pull,
   before: GridEdit | null,
 ): GridEdit | undefined {
-  if (pull.grab.target === 'section') return sectionEdit(layout, pull)
-  return pull.grab.corner ? resizeWidgetEdit(layout, pull) : moveWidgetEdit(layout, pull, before)
+  const { grab } = pull
+  if (grab.target === 'new') return newWidgetEdit(layout, pull, grab, before)
+  if (grab.target === 'section') return sectionEdit(layout, pull)
+  return grab.corner ? resizeWidgetEdit(layout, pull) : moveWidgetEdit(layout, pull, before)
 }
 
 export type Arrow = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
@@ -321,7 +417,7 @@ function widgetArrow(layout: GridLayout, id: string, by: GridPoint): GridEdit | 
 /** The edit an arrow key asks for; `resize` moves the bottom right corner. */
 export function arrowEdit(
   layout: GridLayout,
-  { target, id }: Grab,
+  { target, id }: ItemGrab,
   key: Arrow,
   resize: boolean,
 ): GridEdit | undefined {

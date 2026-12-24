@@ -4,19 +4,29 @@ import {
   type DashboardBreakpoint,
   type DashboardPage,
   type DashboardSection,
+  type DashboardWidget,
   type PageLayout,
   type SectionPos,
 } from '@dominevo/types/client'
-import { atItems, layoutFor, reconcile, sectionItem, withLayout } from './derive'
-import { type GridPoint, type GridRect, insertItem, moveItem, pack, resizeItem } from './layout'
+import { atItems, layoutFor, reconcile, sectionItem, type WidgetSeeds, withLayout } from './derive'
+import {
+  type GridPoint,
+  type GridRect,
+  type GridSize,
+  insertItem,
+  moveItem,
+  pack,
+  resizeItem,
+} from './layout'
 
 function store(
   page: DashboardPage,
   breakpoint: DashboardBreakpoint,
   layout: PageLayout,
   sections: readonly SectionPos[],
+  seeds?: WidgetSeeds,
 ): DashboardPage {
-  return reconcile(withLayout(page, breakpoint, { ...layout, sections: [...sections] }))
+  return reconcile(withLayout(page, breakpoint, { ...layout, sections: [...sections] }), seeds)
 }
 
 function moveContent(
@@ -62,6 +72,32 @@ export function moveWidget(
   })
   const content = [...moveContent(page.sections, widgetId, sectionId)]
   return store({ ...page, sections: content }, breakpoint, layout, sections)
+}
+
+export interface NewWidgetPlace {
+  readonly sectionId: string
+  readonly size: GridSize
+  readonly to: GridPoint
+}
+
+/** Drops in a widget that is not on the page yet. */
+export function insertWidget(
+  page: DashboardPage,
+  breakpoint: DashboardBreakpoint,
+  widget: DashboardWidget,
+  { sectionId, size, to }: NewWidgetPlace,
+): DashboardPage {
+  const { layout } = layoutFor(page, breakpoint)
+  if (!layout.sections.some(({ id }) => id === sectionId)) return page
+  const item = { id: widget.id, x: 0, y: 0, ...size }
+  const sections = layout.sections.map((pos) =>
+    pos.id === sectionId ? { ...pos, widgets: [...insertItem(pos.widgets, item, to, pos.w)] } : pos,
+  )
+  const content = page.sections.map((section) =>
+    section.id === sectionId ? { ...section, widgets: [...section.widgets, widget] } : section,
+  )
+  const seeds: WidgetSeeds = new Map([[widget.id, { kind: 'size', size }]])
+  return store({ ...page, sections: content }, breakpoint, layout, sections, seeds)
 }
 
 export function resizeWidget(

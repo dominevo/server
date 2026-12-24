@@ -61,4 +61,37 @@ describe('DraftSaver', () => {
     for (let i = 0; i < 5; i += 1) await saver.save(EDITOR, mine)
     expect(saver.lostSaves).toBe(1)
   })
+
+  it('gives the reason of the hub as it is, and keeps the draft to change', async () => {
+    const { port, mine } = await setup()
+    const refused = {
+      status: 'refused',
+      code: 'invalid',
+      message: 'the dashboard has more keys than one can hold',
+    } as const
+    const update = vi.fn(port.update).mockResolvedValueOnce(refused)
+    const saver = new DraftSaver({ port: { ...port, update }, callerId: 'alice', onCurrent })
+    const before = structuredClone(mine)
+    expect(await saver.save(EDITOR, mine)).toEqual(refused)
+    expect(mine).toEqual(before)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(await saver.save(EDITOR, mine)).toMatchObject({ status: 'saved' })
+  })
+
+  it('never sends again on its own: a deleted device is "not ready" first, then named', async () => {
+    const { port, mine } = await setup()
+    const notReady = Object.assign(new Error('starting'), {
+      data: { i18n: { code: 'system.dashboards-not-ready' } },
+    })
+    const gone = { status: 'refused', code: 'device-not-visible', deviceIds: [101] } as const
+    const update = vi.fn(port.update).mockRejectedValueOnce(notReady).mockResolvedValueOnce(gone)
+    const saver = new DraftSaver({ port: { ...port, update }, callerId: 'alice', onCurrent })
+    expect(await saver.save(EDITOR, mine)).toEqual({
+      status: 'failed',
+      cause: { code: 'not-ready' },
+    })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(await saver.save(EDITOR, mine)).toEqual(gone)
+    expect(update).toHaveBeenCalledTimes(2)
+  })
 })

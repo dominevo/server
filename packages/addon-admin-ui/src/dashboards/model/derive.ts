@@ -24,6 +24,10 @@ export interface PageLayoutView {
 /** Used only when neither a layout nor a seed says how large a widget is. */
 const DEFAULT_WIDGET_SIZE: GridSize = { w: 2, h: 1 }
 
+/** Half of a wide page, so the next section goes beside it; all of a phone. */
+export const newSectionWidth = (columns: number): number =>
+  columns > DASHBOARD_COLUMNS.phone ? columns / 2 : columns
+
 /** The next larger layout first, then the nearest smaller. */
 const SOURCES: Readonly<Record<DashboardBreakpoint, readonly DashboardBreakpoint[]>> = {
   phone: ['tablet', 'desktop'],
@@ -148,7 +152,7 @@ function completeLayout(
     .filter(({ id }) => !placed.has(id))
     .reduce<readonly SectionPos[]>((done, { id }) => {
       const lent = others.flatMap((other) => other.sections).find((pos) => pos.id === id)
-      const start = lent ?? { id, x: 0, y: 0, w: columns, widgets: [] }
+      const start = lent ?? { id, x: 0, y: 0, w: newSectionWidth(columns), widgets: [] }
       const added = settle(deriveSection(start, columns))
       const taken = done.map(sectionItem)
       return [

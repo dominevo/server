@@ -7,7 +7,7 @@
  */
 import type { SectionPos } from '@dominevo/types/client'
 import { sectionItem } from '../model/derive'
-import { type GridRect, readingOrder } from '../model/layout'
+import { type GridPoint, type GridRect, type GridSize, readingOrder } from '../model/layout'
 
 export const ROW_PX = 94
 export const GAP_PX = 10
@@ -67,12 +67,24 @@ const grow = (span: Span, px: number): Span => ({ share: span.share, px: span.px
 
 const CANVAS: Span = { share: 1, px: 0 }
 
+/** Rows a section is drawn with at least, by its id: room to drop something under its widgets. */
+export type MinRows = ReadonlyMap<string, number>
+
+const NO_MIN_ROWS: MinRows = new Map()
+
 const rowsPx = (rows: number): number => rows * ROW_STEP_PX - GAP_PX
 
-function sectionBox(pos: SectionPos, columns: number, top: number, editing: boolean): SectionBox {
+interface SectionDrawing {
+  readonly columns: number
+  readonly editing: boolean
+  readonly minRows: MinRows
+}
+
+function sectionBox(pos: SectionPos, top: number, drawing: SectionDrawing): SectionBox {
+  const { columns, editing, minRows } = drawing
   const pad = editing ? EDIT_PAD_PX : 0
   const above = pad + HEADER_PX + HEADER_GAP_PX
-  const rows = rowsPx(sectionItem(pos).h)
+  const rows = rowsPx(Math.max(sectionItem(pos).h, minRows.get(pos.id) ?? 0))
   const left = columnSpan(CANVAS, pos.x, columns, SECTION_GAP_PX)
   const width = grow(columnSpan(CANVAS, pos.w, columns, SECTION_GAP_PX), -SECTION_GAP_PX)
   return {
@@ -80,7 +92,12 @@ function sectionBox(pos: SectionPos, columns: number, top: number, editing: bool
     width,
     top,
     height: above + rows + pad,
-    content: { left: grow(left, pad), width: grow(width, -2 * pad), top: top + above, height: rows },
+    content: {
+      left: grow(left, pad),
+      width: grow(width, -2 * pad),
+      top: top + above,
+      height: rows,
+    },
   }
 }
 
@@ -91,6 +108,7 @@ export function sectionBoxes(
   sections: readonly SectionPos[],
   columns: number,
   editing: boolean,
+  minRows: MinRows = NO_MIN_ROWS,
 ): SectionBoxes {
   const boxes = new Map<string, SectionBox>()
   const placed: SectionPos[] = []
@@ -100,7 +118,7 @@ export function sectionBoxes(
       const box = boxes.get(id)
       return box ? Math.max(lowest, box.top + box.height + SECTION_GAP_PX) : lowest
     }, 0)
-    boxes.set(pos.id, sectionBox(pos, columns, top, editing))
+    boxes.set(pos.id, sectionBox(pos, top, { columns, editing, minRows }))
     placed.push(pos)
   }
   return boxes
@@ -135,6 +153,17 @@ export function widgetCells(
     w: (rect.width + GAP_PX) / step,
     h: (rect.height + GAP_PX) / ROW_STEP_PX,
   }
+}
+
+/** A widget of `size` held under the pointer at `at`, before it is in any section. */
+export function newWidgetRect(
+  size: GridSize,
+  at: GridPoint,
+  columns: number,
+  canvasWidth: number,
+): PxRect {
+  const width = Math.min(size.w, columns) * ((canvasWidth + GAP_PX) / columns) - GAP_PX
+  return { left: at.x - width / 2, top: at.y - ROW_PX / 2, width, height: rowsPx(size.h) }
 }
 
 /** The page column at `left` and how many of them `width` takes. Not rounded. */
