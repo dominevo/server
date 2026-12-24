@@ -1,4 +1,4 @@
-import type { GridItem } from '@dominevo/types/client'
+import { DASHBOARD_BOUNDS, type GridItem } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
 import { type GridRect, moveItem, overlaps, pack, placeNew, reflow, resizeItem } from '../layout'
 
@@ -39,6 +39,50 @@ describe('moveItem', () => {
     const moved = moveItem(items, 'c', { x: 0, y: 1 }, 4)
     expect(rectOf(moved, 'c')).toEqual({ x: 0, y: 0, w: 2, h: 1 })
     expect(rectOf(moved, 'a')).toEqual({ x: 0, y: 1, w: 2, h: 2 })
+  })
+
+  const column = [at('a', 0, 0, 4, 1), at('b', 0, 1, 4, 3), at('c', 0, 4, 4, 1)]
+  const orderOf = (moved: readonly GridItem[]): string =>
+    [...moved]
+      .sort((one, other) => one.y - other.y)
+      .map((item) => item.id)
+      .join('')
+
+  it('passes an item below once it covers half of its height', () => {
+    expect(moveItem(column, 'a', { x: 0, y: 1 }, 4)).toEqual(column)
+    expect(moveItem(column, 'a', { x: 0, y: 2 }, 4)).toEqual([
+      at('a', 0, 3, 4, 1),
+      at('b', 0, 0, 4, 3),
+      at('c', 0, 4, 4, 1),
+    ])
+    expect(orderOf(moveItem(column, 'a', { x: 0, y: 4 }, 4))).toBe('bca')
+  })
+
+  it('swaps two items of one row by one row, down and up', () => {
+    const pair = [at('a', 0, 0, 4, 1), at('b', 0, 1, 4, 1)]
+    const swapped = [at('a', 0, 1, 4, 1), at('b', 0, 0, 4, 1)]
+    expect(moveItem(pair, 'a', { x: 0, y: 1 }, 4)).toEqual(swapped)
+    expect(moveItem(pair, 'b', { x: 0, y: 0 }, 4)).toEqual(swapped)
+  })
+
+  it('going up passes a taller item from the first row it lands on', () => {
+    expect(orderOf(moveItem(column, 'c', { x: 0, y: 3 }, 4))).toBe('acb')
+  })
+
+  it('dragged down into other columns lands between their items', () => {
+    const sides = [at('a', 0, 0, 2, 1), at('b', 2, 0, 2, 1), at('c', 2, 1, 2, 1)]
+    const moved = moveItem(sides, 'a', { x: 2, y: 1 }, 4)
+    expect(moved).toEqual([at('a', 2, 1, 2, 1), at('b', 2, 0, 2, 1), at('c', 2, 2, 2, 1)])
+  })
+
+  it('rounds a position, and keeps the one it had when there is none', () => {
+    expect(rectOf(moveItem(items, 'c', { x: 0.4, y: -0.4 }, 4), 'c')).toEqual({
+      x: 0,
+      y: 0,
+      w: 2,
+      h: 1,
+    })
+    expect(moveItem(items, 'c', { x: Number.NaN, y: Number.POSITIVE_INFINITY }, 4)).toEqual(items)
   })
 
   it('packs upwards from an empty place far below, and stops at the edges', () => {
@@ -86,7 +130,31 @@ describe('resizeItem', () => {
   })
 })
 
+describe('resizeItem limits', () => {
+  const items = [at('it', 1, 0, 2, 2)]
+
+  it('rounds, and keeps the size it had when there is none', () => {
+    const rounded = resizeItem(items, 'it', { x: 1.2, y: 0, w: 2.6, h: 1.4 }, 8)
+    expect(rounded).toEqual([at('it', 1, 0, 3, 1)])
+    const none = Number.NaN
+    expect(resizeItem(items, 'it', { x: none, y: none, w: none, h: none }, 8)).toEqual(items)
+  })
+
+  it('never makes an item taller than a dashboard stores', () => {
+    const { itemRows } = DASHBOARD_BOUNDS
+    expect(rectOf(resizeItem(items, 'it', { x: 1, y: 0, w: 2, h: 999 }, 8), 'it').h).toBe(itemRows)
+    const low = [at('it', 0, 500, 2, 2)]
+    const grown = rectOf(resizeItem(low, 'it', { x: 0, y: 0, w: 2, h: 502 }, 8), 'it')
+    expect(grown).toEqual({ x: 0, y: 502 - itemRows, w: 2, h: itemRows })
+    expect(placeNew([], { w: 1, h: 999 }, 8).h).toBe(itemRows)
+  })
+})
+
 describe('placeNew', () => {
+  it('takes one cell for a size that is no number', () => {
+    expect(placeNew([], { w: Number.NaN, h: Number.NaN }, 4)).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  })
+
   it('takes the first free place that fits, else a new row', () => {
     const items = [at('a', 0, 0, 3, 1), at('b', 0, 1, 1, 1)]
     expect(placeNew(items, { w: 1, h: 1 }, 4)).toEqual({ x: 3, y: 0, w: 1, h: 1 })
@@ -130,7 +198,7 @@ describe('500 random edits', () => {
     const rect = (): GridRect => ({
       x: random(18) - 3,
       y: random(14) - 2,
-      w: random(16) - 1,
+      w: (random(32) - 2) / 2,
       h: random(6) - 1,
     })
     let items: readonly GridItem[] = []

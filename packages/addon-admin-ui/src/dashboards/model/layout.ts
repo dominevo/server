@@ -2,7 +2,7 @@
  * Where grid items go. The grid library only reports gestures; every position is decided here.
  * All functions return new items, in the order they were given.
  */
-import type { GridItem } from '@dominevo/types/client'
+import { DASHBOARD_BOUNDS, type GridItem } from '@dominevo/types/client'
 
 export interface GridPoint {
   readonly x: number
@@ -19,6 +19,10 @@ export interface GridRect extends GridPoint, GridSize {}
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(value, max))
 
+/** A gesture can report fractions, or nothing usable: then the value of before stands. */
+const toCell = (value: number, before: number): number =>
+  Number.isFinite(value) ? Math.round(value) : before
+
 const shareColumns = (a: GridRect, b: GridRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w
 
 export const overlaps = (a: GridRect, b: GridRect): boolean =>
@@ -31,7 +35,8 @@ export const bottomOf = (items: readonly GridRect[]): number =>
 
 function fit(item: GridItem, columns: number): GridItem {
   const w = clamp(item.w, 1, columns)
-  return { ...item, w, x: clamp(item.x, 0, columns - w), y: Math.max(0, item.y) }
+  const h = clamp(item.h, 1, DASHBOARD_BOUNDS.itemRows)
+  return { ...item, w, h, x: clamp(item.x, 0, columns - w), y: Math.max(0, item.y) }
 }
 
 function inOrderOf(order: readonly GridItem[], items: readonly GridItem[]): readonly GridItem[] {
@@ -80,7 +85,25 @@ export function pack(items: readonly GridItem[], columns: number): readonly Grid
 const replace = (items: readonly GridItem[], next: GridItem): readonly GridItem[] =>
   items.map((item) => (item.id === next.id ? next : item))
 
-/** What the item lands on goes below it, then everything packs upwards. */
+/**
+ * Where an item dragged down from `from` to `to` goes. Packing would put it straight back above what
+ * was below it, so an item covered to at least half of its height is passed: it goes above.
+ */
+function passedRow(items: readonly GridItem[], from: GridItem, to: GridItem): number {
+  const passed = items.filter(
+    (other) =>
+      other.y >= from.y + from.h &&
+      shareColumns(from, other) &&
+      shareColumns(to, other) &&
+      to.y + to.h >= other.y + other.h / 2,
+  )
+  return Math.max(to.y, bottomOf(passed))
+}
+
+/**
+ * What the item lands on goes below it, except what it passed on its way down; then everything packs
+ * upwards. Going up needs no such rule: the item lands on what was above it, and that goes below.
+ */
 export function moveItem(
   items: readonly GridItem[],
   id: string,
@@ -89,20 +112,23 @@ export function moveItem(
 ): readonly GridItem[] {
   const item = items.find((other) => other.id === id)
   if (!item) return items
-  return raise(separate(replace(items, { ...item, x: to.x, y: to.y }), columns, id))
+  const target = fit({ ...item, x: toCell(to.x, item.x), y: toCell(to.y, item.y) }, columns)
+  const landed = { ...target, y: passedRow(items, item, target) }
+  return raise(separate(replace(items, landed), columns, id))
 }
 
-/** One axis of a resize: only the edge that moved moves, within the grid and at least one cell. */
+/** One axis of a resize: only the edge that moved moves, within `limit` and from 1 to `longest`. */
 function resizeSpan(
   from: number,
   length: number,
   toFrom: number,
   toLength: number,
   limit: number,
+  longest: number,
 ): readonly [from: number, length: number] {
   if (toFrom === from) return [from, clamp(toLength, 1, limit - from)]
   const end = from + length
-  const start = clamp(toFrom, 0, end - 1)
+  const start = clamp(toFrom, Math.max(0, end - longest), end - 1)
   return [start, end - start]
 }
 
@@ -118,8 +144,15 @@ export function resizeItem(
 ): readonly GridItem[] {
   const item = items.find((other) => other.id === id)
   if (!item) return items
-  const [x, w] = resizeSpan(item.x, item.w, rect.x, rect.w, columns)
-  const [y, h] = resizeSpan(item.y, item.h, rect.y, rect.h, Number.MAX_SAFE_INTEGER)
+  const to = {
+    x: toCell(rect.x, item.x),
+    y: toCell(rect.y, item.y),
+    w: toCell(rect.w, item.w),
+    h: toCell(rect.h, item.h),
+  }
+  const { itemRows, gridRows } = DASHBOARD_BOUNDS
+  const [x, w] = resizeSpan(item.x, item.w, to.x, to.w, columns, columns)
+  const [y, h] = resizeSpan(item.y, item.h, to.y, to.h, gridRows, itemRows)
   return raise(separate(replace(items, { ...item, x, y, w, h }), columns, id), id)
 }
 
@@ -130,8 +163,8 @@ function firstFree(
   columns: number,
   from: GridPoint,
 ): GridRect {
-  const w = clamp(size.w, 1, columns)
-  const h = Math.max(1, size.h)
+  const w = clamp(toCell(size.w, 1), 1, columns)
+  const h = clamp(toCell(size.h, 1), 1, DASHBOARD_BOUNDS.itemRows)
   // Room only opens where an item ends, so no other row is worth trying however tall the grid is.
   const ends = items.map((item) => item.y + item.h).filter((y) => y > from.y)
   for (const y of [from.y, from.y + 1, ...ends].sort((a, b) => a - b)) {
@@ -153,7 +186,7 @@ export function reflow(items: readonly GridItem[], columns: number): readonly Gr
   let from: GridPoint = { x: 0, y: 0 }
   for (const item of [...items].sort(readingOrder)) {
     const rect = firstFree(placed, item, columns, from)
-    placed.push({ id: item.id, ...rect })
+    placed.push({ ...item, ...rect })
     from = rect
   }
   return placed
