@@ -191,8 +191,10 @@ function parameterSetNals(codec: Codec): Buffer[] {
   ]
 }
 
+/** The first slice of a picture says so in the first bit of its header, in both codecs. */
 function sliceNal(codec: Codec, keyframe: boolean, index: number, bytes: number): Buffer {
   const body = Buffer.alloc(bytes, 0x10 + index)
+  if (index === 0) body[0] = 0x90
   if (codec === 'h264') return h264Nal(keyframe ? H264.IDR : H264.SLICE, body)
   return h265Nal(keyframe ? H265.IDR_W_RADL : H265.TRAIL_R, body)
 }
