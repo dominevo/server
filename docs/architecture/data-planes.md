@@ -1396,7 +1396,8 @@ as `libav fatal: …`, one per 10 s with the number left out.
 `hardwareErrors` also counts libav's generic `hardware accelerator failed to decode
 picture`, which starts no rebuild: VideoToolbox writes it for every picture from a
 lost slice to the next keyframe. `hardwareErrors` without `gpuRebuilds` on a Mac
-node is therefore loss on the camera's network, not the GPU.
+node is therefore usually loss on the camera's network. A dead VideoToolbox session
+looks the same, and ends on the pull deadline.
 
 The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):
 an orchestrator restart keeps the step and sends no second notice; a runner-ready,

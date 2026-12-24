@@ -9,7 +9,11 @@ import {
   readBitstream,
   rebuild,
 } from '../../stream-broker/__tests__/fixtures/slow-client.js'
-import { classifyDecodeError, DecodeErrorCounter } from '../decode-error-counter.js'
+import {
+  classifyDecodeError,
+  DecodeErrorCounter,
+  isGpuFaultEvidence,
+} from '../decode-error-counter.js'
 import { listenToLibavErrors } from '../libav-error-tap.js'
 
 async function countsFor(skipPicture: number | null) {
@@ -76,5 +80,24 @@ describe('classifyDecodeError', () => {
     ['Something new', 'other'],
   ])('%s', (message, kind) => {
     expect(classifyDecodeError(message)).toBe(kind)
+  })
+})
+
+describe('isGpuFaultEvidence', () => {
+  // What libav's D3D11 and DXVA2 decoders write; they name neither API.
+  it.each([
+    'Failed to begin frame: 0x887a0005',
+    'Failed to get a buffer for 2: 0x887a0005',
+    'Failed to add picture parameter buffer',
+    'Failed to add inverse quantization matrix buffer',
+    'Failed to add bitstream or slice control buffer',
+    'Failed to execute: 0x887a0005',
+    'Failed to end frame: 0x887a0005',
+  ])('a Windows driver line is: %s', (message) => {
+    expect(isGpuFaultEvidence(message)).toBe(true)
+  })
+
+  it('the generic line of a refused picture is not', () => {
+    expect(isGpuFaultEvidence('hardware accelerator failed to decode picture')).toBe(false)
   })
 })
