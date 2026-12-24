@@ -312,6 +312,12 @@ export type WorkerReply =
    * (planning#1424). Unsolicited and settle-free.
    */
   | { readonly kind: 'sourceData' }
+  /**
+   * The GPU failed and did not come back after `rebuilds` new device contexts
+   * (D1245). Sent once, before the `ended` that answers the pull: the parent
+   * counts it as a decode failure of the node.
+   */
+  | { readonly kind: 'hardwareFailed'; readonly rebuilds: number }
   | { readonly kind: 'error'; readonly message: string; readonly frameId?: number }
   /**
    * Sent ONCE, unsolicited, when the worker has booted and tried to load its
@@ -492,6 +498,8 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
     case 'ended':
     case 'sourceData':
       return true
+    case 'hardwareFailed':
+      return isFiniteNumber(value.rebuilds)
     case 'ready':
       return typeof value.warm === 'boolean'
     case 'error':

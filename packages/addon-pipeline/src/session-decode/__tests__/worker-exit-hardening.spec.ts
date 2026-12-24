@@ -3,7 +3,7 @@
  * freed once it has begun, by ANY path.
  *
  * Round 2 pinned the exit path with a source scan of two function bodies. A
- * reviewer defeated it with one level of indirection: `degradeToSoftware()`
+ * reviewer defeated it with one level of indirection: a GPU fault (`failGpu()`)
  * closes `hwFilter`. Every native dispose now goes through ONE door, the
  * `NativeDisposer`, which refuses once the exit began — and these tests drive
  * the real worker class (constructible without node-av since the class moved
@@ -19,6 +19,7 @@ import {
   wireWorkerExit,
 } from '../bounded-exit.js'
 import { DecodeWorkerChild } from '../decode-worker-child.js'
+import type { GpuFault } from '../gpu-session-recovery.js'
 import { NativeDisposer } from '../native-disposer.js'
 
 interface Closable {
@@ -34,12 +35,12 @@ interface Disposable {
  */
 interface WorkerInternals {
   hwFilter: Closable | null
-  hwFilterDecision: 'undecided' | 'hardware' | 'software'
+  frameMode: 'gpu-unproven' | 'gpu' | 'system'
   nativeCropHwFilter: Closable | null
   nativeLeaseDownloadFilter: Closable | null
   decoder: Disposable | null
   demuxer: Disposable | null
-  degradeToSoftware(): void
+  failGpu(fault: GpuFault, detail: string): void
   closeInput(): void
   send(reply: unknown): void
 }
@@ -57,7 +58,7 @@ function armNativeHandles(w: WorkerInternals) {
     demuxer: { [Symbol.dispose]: vi.fn() },
   }
   w.hwFilter = handles.hwFilter
-  w.hwFilterDecision = 'hardware'
+  w.frameMode = 'gpu'
   w.nativeCropHwFilter = handles.nativeCropHwFilter
   w.nativeLeaseDownloadFilter = handles.nativeLeaseDownloadFilter
   w.decoder = handles.decoder
@@ -76,19 +77,19 @@ function makeWorker() {
 }
 
 describe('the native disposer is the one door, and it closes at exit (item 3)', () => {
-  it('control: BEFORE the exit, degradeToSoftware closes hwFilter through the door', () => {
+  it('control: BEFORE the exit, failGpu closes hwFilter through the door', () => {
     const { w, run } = makeWorker()
     const h = armNativeHandles(w)
-    w.degradeToSoftware()
+    w.failGpu('filter', 'test')
     expect(run).toHaveBeenCalledWith('hwFilter', expect.any(Function))
     expect(h.hwFilter.close).toHaveBeenCalledTimes(1)
   })
 
-  it('AFTER the exit began, degradeToSoftware reaches the door and is refused — hwFilter is not closed', () => {
+  it('AFTER the exit began, failGpu reaches the door and is refused — hwFilter is not closed', () => {
     const { worker, w, run, disposer } = makeWorker()
     worker.quiesceForExit()
     const h = armNativeHandles(w)
-    w.degradeToSoftware()
+    w.failGpu('filter', 'test')
     expect(run).toHaveBeenCalledWith('hwFilter', expect.any(Function))
     expect(h.hwFilter.close).not.toHaveBeenCalled()
     expect(disposer.refusedCount).toBe(1)

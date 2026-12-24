@@ -577,6 +577,41 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     await it2.return()
   })
 
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])('a GPU lost for good %s the first frame is one decode fault of the node (D1245)', async (_when, withFrame) => {
+    const fake = createFakeChild()
+    const onDecodeOutcome = vi.fn()
+    const logger = makeLogger()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger,
+      onDecodeOutcome,
+    })
+    const it2 = coordinator.generateVideoFrames(source, {})
+    let next = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    if (withFrame) {
+      fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 2, height: 2, format: 'rgb' })
+      await next
+      next = it2.next()
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    fake.emit({ kind: 'hardwareFailed', rebuilds: 3 })
+    fake.emit({ kind: 'ended' })
+    expect((await next).done).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    const faults = onDecodeOutcome.mock.calls.filter(([outcome]) => outcome === 'no-first-frame')
+    expect(faults).toEqual([['no-first-frame', source.deviceId]])
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('the GPU did not recover'),
+      expect.objectContaining({ tags: { deviceId: source.deviceId } }),
+    )
+  })
+
   it('a stall AFTER the first frame still ends on the steady-state deadline — the ceiling is cold-start only', async () => {
     const fake = createFakeChild()
     const logger = makeLogger()

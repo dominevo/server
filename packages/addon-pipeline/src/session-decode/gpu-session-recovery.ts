@@ -1,0 +1,100 @@
+/**
+ * What a decode worker does after a GPU error (D1245). Pure: the worker carries
+ * the answers out, and passes the time in.
+ *
+ * A GPU that hung has lost its context: every later call on the same device
+ * context fails, and a session that keeps using it goes on hanging the GPU. So
+ * the answer is a NEW device context, a bounded number of times, and then the
+ * end of the session. It is never the CPU (D1207).
+ *
+ * One failed filter call is not that. It is known to happen on a healthy
+ * camera, just after a dial: the picture is dropped, the filter is built again
+ * on the next one, and only a run of failures is taken as a GPU fault.
+ */
+
+export type GpuFault =
+  /** The crop and scale filter failed several times in a row. */
+  | 'filter'
+  /** The first surface of a dial did not pass through the filter. */
+  | 'filter-probe'
+  /** libav reported hardware errors and no picture came out. */
+  | 'decoder-errors'
+  /** The decoder left the GPU after having worked on it. */
+  | 'left-the-gpu'
+  /** No new device context could be made. */
+  | 'no-device'
+
+export type GpuRecoveryStep =
+  | { readonly kind: 'rebuild'; readonly attempt: number; readonly delayMs: number }
+  | { readonly kind: 'give-up'; readonly rebuilds: number }
+
+/** Consecutive filter failures that are a GPU fault and not a passing error. */
+export const FILTER_FAILURES_BEFORE_REBUILD = 3
+
+/**
+ * libav hardware errors with no decoded picture between them. A lost device
+ * writes two or three per picture, so this is under a second of video.
+ */
+export const HARDWARE_ERRORS_BEFORE_REBUILD = 24
+
+/**
+ * Wait before each rebuild. Short on purpose: the runner ends a session that
+ * gives no frame for 10 s, and all the attempts have to fit in that.
+ */
+export const GPU_REBUILD_DELAYS_MS: readonly number[] = [250, 1_000, 2_500]
+
+/** A device context that lasted this long earns the full number of attempts again. */
+export const GPU_HEALTHY_MS = 60_000
+
+export class GpuSessionRecovery {
+  private filterFailures = 0
+  private hardwareErrors = 0
+  private attempts = 0
+  private lastRebuildAt = 0
+  private totalRebuilds = 0
+  private totalFilterFailures = 0
+
+  /** Device contexts rebuilt in this worker's life. */
+  get rebuilds(): number {
+    return this.totalRebuilds
+  }
+
+  /** Filter calls that failed in this worker's life. */
+  get filterFailuresTotal(): number {
+    return this.totalFilterFailures
+  }
+
+  noteFilterSuccess(): void {
+    this.filterFailures = 0
+  }
+
+  /** True when this failure completes a run that is a GPU fault. */
+  noteFilterFailure(): boolean {
+    this.totalFilterFailures += 1
+    this.filterFailures += 1
+    return this.filterFailures >= FILTER_FAILURES_BEFORE_REBUILD
+  }
+
+  noteDecodedSurface(): void {
+    this.hardwareErrors = 0
+  }
+
+  /** True when this error completes a run that is a GPU fault. */
+  noteHardwareError(): boolean {
+    this.hardwareErrors += 1
+    return this.hardwareErrors >= HARDWARE_ERRORS_BEFORE_REBUILD
+  }
+
+  /** A GPU fault: what to do next. */
+  noteFault(now: number): GpuRecoveryStep {
+    this.filterFailures = 0
+    this.hardwareErrors = 0
+    if (this.attempts > 0 && now - this.lastRebuildAt >= GPU_HEALTHY_MS) this.attempts = 0
+    const delayMs = GPU_REBUILD_DELAYS_MS[this.attempts]
+    if (delayMs === undefined) return { kind: 'give-up', rebuilds: this.totalRebuilds }
+    this.attempts += 1
+    this.totalRebuilds += 1
+    this.lastRebuildAt = now
+    return { kind: 'rebuild', attempt: this.attempts, delayMs }
+  }
+}

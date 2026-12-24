@@ -309,7 +309,8 @@ export interface SessionDecodeCoordinatorDeps {
   onWorkerExit?: () => void
   /**
    * How this session's cold start ended, reported once per outcome: its first
-   * decoded frame arrived, or the first-frame ceiling gave up (`no-first-frame`).
+   * decoded frame arrived, the first-frame ceiling gave up, or the GPU was lost for
+   * good (`no-first-frame`, also after a first frame).
    * The owner keeps the node-level tally that turns two cameras failing alike
    * into a node fault (planning#1424); the session itself judges nothing.
    */
@@ -840,10 +841,19 @@ class SessionDecodeSession {
         // A worker diagnostic forwarded so it lands in the scoped logger (→
         // `addons.getLogs`) rather than ONLY the inherited raw stderr. The
         // worker already classified the severity.
-        this.logger[raw.level](raw.message)
+        this.logger[raw.level](raw.message, { tags: { deviceId: this.deviceId } })
         return
       case 'sourceData':
         this.sourceDataReceived = true
+        return
+      case 'hardwareFailed':
+        // A node fault whether or not frames had come before: the worker's own
+        // `ended` closes the pull, so this reports the outcome and nothing else.
+        this.logger.error(
+          'session-decode-coordinator: the GPU did not recover — ending the decode session',
+          { tags: { deviceId: this.deviceId }, meta: { rebuilds: raw.rebuilds } },
+        )
+        this.hooks.onDecodeOutcome?.('no-first-frame', this.deviceId)
         return
       case 'dialTiming':
         // Unsolicited and settle-free: it resolves no waiter and gates no pull,
