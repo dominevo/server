@@ -1,0 +1,222 @@
+/**
+ * The grid of a dashboard page. It holds no positions: it draws `sections`, reports what a gesture
+ * asks for, and the layout model answers with new `sections`. While a drag lasts it draws what that
+ * model would answer, so nothing moves twice.
+ *
+ * All widgets are children of one element, whatever their section, placed by their style: a widget
+ * dragged to another section is the same element, with its React state, its focus and its video.
+ */
+import { DASHBOARD_COLUMNS, type DashboardBreakpoint, type SectionPos } from '@dominevo/types/client'
+import { cn } from '@dominevo/ui-library'
+import { type ReactNode, useCallback, useId, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { type GridRect, readingOrder } from '../model/layout'
+import {
+  type Box,
+  canvasHeight,
+  type PxRect,
+  type SectionBox,
+  type SectionBoxes,
+  sectionBoxes,
+  widgetBox,
+} from './geometry'
+import {
+  afterEdit,
+  arrowEdit,
+  findWidget,
+  ghostRect,
+  type Grab,
+  type GridEdit,
+  type GridLayout,
+  samePlaces,
+} from './gestures'
+import { type ArrowHandler, Landing, placeOf, SectionFrame, WidgetFrame } from './GridParts'
+import { type GridDrag, useGridDrag } from './use-grid-drag'
+
+export interface GridCanvasProps {
+  readonly sections: readonly SectionPos[]
+  readonly breakpoint: DashboardBreakpoint
+  readonly editing: boolean
+  readonly selectedId: string | null
+  /** `null` when the background was pressed. */
+  readonly onSelect: (widgetId: string | null) => void
+  /**
+   * Each reports one finished gesture, only if it changes the layout. The new `sections` must be
+   * set in the same update, or the item is seen going back to its old place first.
+   */
+  readonly onMoveWidget: (widgetId: string, toSectionId: string, rect: GridRect) => void
+  readonly onResizeWidget: (widgetId: string, rect: GridRect) => void
+  readonly onMoveSection: (sectionId: string, rect: GridRect) => void
+  readonly onResizeSection: (sectionId: string, rect: GridRect) => void
+  readonly renderWidget: (widgetId: string) => ReactNode
+  readonly renderSectionHeader: (sectionId: string) => ReactNode
+}
+
+const boxOf = ({ left, top, width, height }: PxRect): Box => ({
+  left: { share: 0, px: left },
+  width: { share: 0, px: width },
+  top,
+  height,
+})
+
+/** A section under the pointer, its content along with it. */
+function shifted(box: SectionBox, ghost: PxRect): SectionBox {
+  const frame = boxOf(ghost)
+  const inset = box.content.left.px - box.left.px
+  const { height } = box.content
+  return {
+    ...frame,
+    content: {
+      left: { share: 0, px: ghost.left + inset },
+      width: { share: 0, px: ghost.width - 2 * inset },
+      top: ghost.top + box.content.top - box.top,
+      height,
+    },
+  }
+}
+
+interface Drawing {
+  readonly sections: readonly SectionPos[]
+  readonly boxes: SectionBoxes
+  readonly ghost: PxRect | undefined
+}
+
+/** The box a widget is drawn in: its cells, or under the pointer when it is the one held. */
+function drawnWidget(drawing: Drawing, id: string, held: Grab | undefined): Box | undefined {
+  const { sections, boxes, ghost } = drawing
+  if (held?.target === 'widget' && held.id === id && ghost) return boxOf(ghost)
+  const placed = findWidget(sections, id)
+  const cells = placed && boxes.get(placed.section.id)
+  if (!placed || !cells) return undefined
+  const carried = held?.target === 'section' && !held.corner && held.id === placed.section.id
+  const box = carried && ghost ? shifted(cells, ghost) : cells
+  return widgetBox(box, placed.item, placed.section.w)
+}
+
+function landingOf(drawing: Drawing, held: Grab): Box | undefined {
+  if (held.target === 'section') return held.corner ? undefined : drawing.boxes.get(held.id)
+  return drawnWidget(drawing, held.id, undefined)
+}
+
+function useDrawing(layout: GridLayout, drag: GridDrag | null, editing: boolean): Drawing {
+  const edit = drag?.edit
+  const sections = useMemo(() => (edit ? afterEdit(layout, edit) : layout.sections), [layout, edit])
+  const boxes = useMemo(
+    () => sectionBoxes(sections, DASHBOARD_COLUMNS[layout.breakpoint], editing),
+    [sections, layout.breakpoint, editing],
+  )
+  return { sections, boxes, ghost: drag ? ghostRect(layout, drag.pull) : undefined }
+}
+
+export function GridCanvas(props: GridCanvasProps): ReactNode {
+  const { breakpoint, editing, selectedId, onSelect } = props
+  const { onMoveWidget, onResizeWidget, onMoveSection, onResizeSection } = props
+  const { t } = useTranslation()
+  const hintId = useId()
+  const canvas = useRef<HTMLDivElement>(null)
+  const layout = useMemo<GridLayout>(
+    () => ({ sections: props.sections, breakpoint }),
+    [props.sections, breakpoint],
+  )
+
+  const report = useCallback(
+    (edit: GridEdit): void => {
+      if (samePlaces(layout.sections, afterEdit(layout, edit))) return
+      switch (edit.kind) {
+        case 'move-widget':
+          return onMoveWidget(edit.id, edit.sectionId, edit.rect)
+        case 'resize-widget':
+          return onResizeWidget(edit.id, edit.rect)
+        case 'move-section':
+          return onMoveSection(edit.id, edit.rect)
+        case 'resize-section':
+          return onResizeSection(edit.id, edit.rect)
+      }
+    },
+    [layout, onMoveWidget, onResizeWidget, onMoveSection, onResizeSection],
+  )
+  const onArrow = useCallback<ArrowHandler>(
+    (grab, key, resize) => {
+      const edit = arrowEdit(layout, grab, key, resize)
+      if (edit) report(edit)
+    },
+    [layout, report],
+  )
+  const onHold = useCallback(
+    (grab: Grab): void => {
+      if (grab.target === 'widget') onSelect(grab.id)
+    },
+    [onSelect],
+  )
+  const { drag, press, onClickCapture } = useGridDrag({
+    canvas,
+    layout,
+    enabled: editing,
+    onEdit: report,
+    onHold,
+  })
+  const drawing = useDrawing(layout, drag, editing)
+  const held = drag?.pull.grab
+  const landing = held && landingOf(drawing, held)
+  // In the order of the stored layout: a gesture never reorders the elements it is moving.
+  const order = useMemo(() => layout.sections.toSorted(readingOrder), [layout])
+
+  return (
+    <div
+      ref={canvas}
+      data-grid-canvas=""
+      className={cn('relative w-full', drag && 'cursor-grabbing')}
+      // ui-check-ok: computed geometry
+      style={{ height: canvasHeight(drawing.boxes) }}
+      onClickCapture={onClickCapture}
+      onClick={editing ? () => onSelect(null) : undefined}
+    >
+      {editing && (
+        <p id={hintId} className="sr-only">
+          {t('dashboards.grid.hint')}
+        </p>
+      )}
+      {landing && <Landing {...placeOf(landing)} />}
+      {order.flatMap((pos) => {
+        const box = drawing.boxes.get(pos.id)
+        const lifted = held?.target === 'section' && held.id === pos.id && !held.corner
+        const frame = lifted && drawing.ghost ? boxOf(drawing.ghost) : box
+        return [
+          frame && (
+            <SectionFrame
+              key={`section:${pos.id}`}
+              id={pos.id}
+              {...placeOf(frame)}
+              editing={editing}
+              held={lifted}
+              hintId={hintId}
+              render={props.renderSectionHeader}
+              onPress={press}
+              onArrow={onArrow}
+            />
+          ),
+          ...pos.widgets.toSorted(readingOrder).map(({ id }) => {
+            const place = drawnWidget(drawing, id, held)
+            return (
+              place && (
+                <WidgetFrame
+                  key={`widget:${id}`}
+                  id={id}
+                  {...placeOf(place)}
+                  editing={editing}
+                  selected={editing && id === selectedId}
+                  held={lifted || (held?.target === 'widget' && held.id === id)}
+                  hintId={hintId}
+                  render={props.renderWidget}
+                  onPress={press}
+                  onSelect={onSelect}
+                  onArrow={onArrow}
+                />
+              )
+            )
+          }),
+        ]
+      })}
+    </div>
+  )
+}

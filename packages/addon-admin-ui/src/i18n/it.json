@@ -16197,5 +16197,11 @@
       "rejectedCode": "La serratura ha rifiutato la modifica (codice {{code}})."
     },
     "rowActions": "Azioni per {{name}}"
+  },
+  "dashboards": {
+    "grid": {
+      "hint": "Trascina per spostare. Le frecce lo spostano, Maiusc e le frecce lo ridimensionano.",
+      "moveSection": "Sposta la sezione"
+    }
   }
 }

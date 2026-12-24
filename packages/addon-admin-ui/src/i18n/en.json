@@ -16175,5 +16175,11 @@
       "rejectedCode": "The lock rejected the change (code {{code}})."
     },
     "rowActions": "Actions for {{name}}"
+  },
+  "dashboards": {
+    "grid": {
+      "hint": "Drag to move. Arrow keys move it, Shift and the arrow keys resize it.",
+      "moveSection": "Move the section"
+    }
   }
 }
