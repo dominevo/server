@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGENDA_MAX_WINDOWS, agendaMoreState, nextAgendaWindows, reachedEnd } from '../agenda-more.js'
+import { AGENDA_MAX_WINDOWS, agendaProgress, mergeWindows, nextAgendaWindows, reachedEnd } from '../agenda-more.js'
 import { AGENDA_DAYS, agendaRange } from '../calendar-nav.js'
 
 const local = (y: number, m: number, d: number): number => new Date(y, m - 1, d).getTime()
@@ -36,13 +36,33 @@ describe('nextAgendaWindows', () => {
   })
 })
 
-describe('agendaMoreState', () => {
-  it('is idle when what was asked for is on screen, whatever a background read does', () => {
-    expect(agendaMoreState({ requested: 2, loaded: 2, isError: false })).toBe('idle')
-    expect(agendaMoreState({ requested: 2, loaded: 2, isError: true })).toBe('idle')
+describe('agendaProgress', () => {
+  const ok = { answered: true, isError: false }
+  const waiting = { answered: false, isError: false }
+  const failed = { answered: false, isError: true }
+  const staleFailure = { answered: true, isError: true }
+
+  it('is idle when every window asked for has answered, whatever windows not asked for say', () => {
+    expect(agendaProgress([ok, ok, waiting, failed], 2)).toEqual({ loaded: 2, state: 'idle' })
   })
-  it('is loading while the next window has not come, failed when its read failed', () => {
-    expect(agendaMoreState({ requested: 3, loaded: 2, isError: false })).toBe('loading')
-    expect(agendaMoreState({ requested: 3, loaded: 2, isError: true })).toBe('failed')
+  it('keeps a window that answered once when a later read of it fails', () => {
+    expect(agendaProgress([ok, staleFailure], 2)).toEqual({ loaded: 2, state: 'idle' })
+  })
+  it('is loading at the first window that has not answered, failed when its read failed', () => {
+    expect(agendaProgress([ok, ok, waiting], 3)).toEqual({ loaded: 2, state: 'loading' })
+    expect(agendaProgress([ok, ok, failed], 3)).toEqual({ loaded: 2, state: 'failed' })
+  })
+  it('shows nothing past a missing window, even when a later one answered', () => {
+    expect(agendaProgress([ok, failed, ok], 3)).toEqual({ loaded: 1, state: 'failed' })
+  })
+})
+
+describe('mergeWindows', () => {
+  const event = (id: string, startMs: number, calendarId = 'c') => ({ id, calendarId, startMs })
+  it('keeps once an event two windows both answered, in the order read', () => {
+    expect(mergeWindows([[event('a', 1), event('b', 2)], [event('b', 2), event('c', 3)]])).toEqual([event('a', 1), event('b', 2), event('c', 3)])
+  })
+  it('keeps the same id in two calendars, and two occurrences of a repeating event', () => {
+    expect(mergeWindows([[event('a', 1)], [event('a', 1, 'd'), event('a', 9)]])).toHaveLength(3)
   })
 })

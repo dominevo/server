@@ -4,8 +4,11 @@
 import { addDays, addMonths, monthGridSpan, startOfDay, startOfWeek } from './calendar-dates.js'
 import type { CalendarView } from './calendar-types.js'
 
-/** How far ahead the agenda reads. */
-export const AGENDA_DAYS = 60
+/**
+ * The days of one window of the Agenda. With the day of slack each side that `fetchWindow` adds, and the hour a day
+ * gains when summer time ends, a window stays under the 62 days the hub answers in one read.
+ */
+export const AGENDA_DAYS = 59
 
 export interface DayRange {
   readonly firstDayMs: number
@@ -34,6 +37,12 @@ export function visibleRange(view: CalendarView, anchorMs: number): DayRange {
 export function agendaRange(fromMs: number, windows = 1): DayRange {
   const day = startOfDay(fromMs)
   return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS * windows) }
+}
+
+/** The days of the Agenda's window number `index` (0 is the first): windows follow each other with no day between. */
+export function agendaWindowRange(fromMs: number, index: number): DayRange {
+  const day = startOfDay(fromMs)
+  return { firstDayMs: addDays(day, AGENDA_DAYS * index), endDayMs: addDays(day, AGENDA_DAYS * (index + 1)) }
 }
 
 /** The window asked of the hub: the visible days with a day of slack each side (all-day events are UTC dates). */

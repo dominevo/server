@@ -43,14 +43,14 @@ export function AgendaView({ fromDayMs, toDayMs, todayMs, events, blocked, more,
   const nothingListed = groups.length === 0
 
   // Nothing in the days read so far: look further before saying nothing is coming.
-  const onNothingListed = more?.onNothingListed
+  // One window at a time: each is a read of its own, and the search stops where the Agenda's reach does.
+  const onEndReached = more?.onEndReached
   useEffect(() => {
-    if (nothingListed && canAsk) onNothingListed?.()
-  }, [nothingListed, canAsk, onNothingListed])
+    if (nothingListed && canAsk) onEndReached?.()
+  }, [nothingListed, canAsk, onEndReached])
 
   // A list shorter than the screen never scrolls: its end is reached as soon as both are measured.
   const position = useRef<ScrollPosition>(UNMEASURED)
-  const onEndReached = more?.onEndReached
   const moved = useCallback(
     (next: ScrollPosition) => {
       position.current = next

@@ -3,7 +3,10 @@
  * list, and what the end of the list says. Pure.
  */
 
-/** How many windows of days the Agenda reads at most: about a year ahead. Further ahead is the month's job. */
+/**
+ * How many windows of days the Agenda reads at most: about a year ahead. Further ahead is the month's job. Each window
+ * is a read of its own: the hub refuses one read over several windows.
+ */
 export const AGENDA_MAX_WINDOWS = 6
 
 /** How close to the end of the list, in points, counts as having reached it. */
@@ -28,17 +31,43 @@ export function nextAgendaWindows(windows: number): number | null {
 
 export type AgendaMoreState = 'idle' | 'loading' | 'failed'
 
-export interface AgendaMoreProgress {
-  /** The windows asked for. */
-  readonly requested: number
-  /** The windows whose events are on screen. */
-  readonly loaded: number
-  /** The read of the windows asked for failed. */
+/** What one window's read has to say. */
+export interface WindowAnswer {
+  readonly answered: boolean
   readonly isError: boolean
 }
 
-/** What the end of the list says. A failure counts only while what was asked for is not on screen. */
-export function agendaMoreState(progress: AgendaMoreProgress): AgendaMoreState {
-  if (progress.requested <= progress.loaded) return 'idle'
-  return progress.isError ? 'failed' : 'loading'
+export interface AgendaProgress {
+  /** The windows on screen: the first ones, up to the first that has not answered. */
+  readonly loaded: number
+  readonly state: AgendaMoreState
+}
+
+/**
+ * How far the Agenda got. `windows` are the reads in order, the first window included; only the first `requested`
+ * count. A window that answered once stays on screen when a later read of it fails; a failure counts only for the
+ * first window still missing.
+ */
+export function agendaProgress(windows: readonly WindowAnswer[], requested: number): AgendaProgress {
+  const asked = windows.slice(0, requested)
+  const missing = asked.findIndex((window) => !window.answered)
+  if (missing === -1) return { loaded: asked.length, state: 'idle' }
+  return { loaded: missing, state: asked[missing]?.isError === true ? 'failed' : 'loading' }
+}
+
+interface ListedEvent {
+  readonly calendarId: string
+  readonly id: string
+  readonly startMs: number
+}
+
+/** The events of several windows as one list: an event two windows both answered (it spans their border) is kept once. */
+export function mergeWindows<T extends ListedEvent>(lists: readonly (readonly T[])[]): readonly T[] {
+  const seen = new Set<string>()
+  return lists.flat().filter((event) => {
+    const key = `${event.calendarId}:${event.id}:${event.startMs}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }

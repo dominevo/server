@@ -11,6 +11,7 @@ import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleBack, type BackTarget } from '../calendar-back.js'
 import { CalendarDayProvider } from '../calendar-day-context.js'
+import { AGENDA_DAYS, agendaWindowRange } from '../calendar-nav.js'
 import { CalendarNotifyProvider } from '../calendar-notify-context.js'
 import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
 import { CALENDAR_PREFS_DEFAULTS, withMonthMode, withView } from '../calendar-prefs.js'
@@ -615,9 +616,13 @@ describe('the line about calendars that cannot be read', () => {
 describe('the Agenda past its first window of days', () => {
   const DAY_MS = 86_400_000
   const later90 = { id: 'e90', calendarId: 'hub:family', title: 'Much later', startMs: at(10) + 90 * DAY_MS, endMs: at(11) + 90 * DAY_MS }
+  // Half an hour into the first day of the second window: inside the day of slack of the first window's read too.
+  const onTheBorder = { id: 'e59', calendarId: 'hub:family', title: 'On the border', startMs: agendaWindowRange(at(0), 1).firstDayMs + DAY_MS / 48, endMs: agendaWindowRange(at(0), 1).firstDayMs + DAY_MS / 24 }
   const windowOf = (input: unknown): { readonly startMs: number; readonly endMs: number } => input as { readonly startMs: number; readonly endMs: number }
-  const inWindow = (input: unknown): readonly object[] => [meeting, later90].filter((event) => event.startMs < windowOf(input).endMs && event.endMs > windowOf(input).startMs)
-  const days = (input: unknown): number => Math.round((windowOf(input).endMs - windowOf(input).startMs) / DAY_MS)
+  const all = [meeting, later90]
+  const inWindow = (input: unknown, events: readonly (typeof meeting)[] = all): readonly object[] => events.filter((event) => event.startMs < windowOf(input).endMs && event.endMs > windowOf(input).startMs)
+  /** Which of the Agenda's windows a read is for: 0 is the first. */
+  const windowIndex = (input: unknown): number => Math.round((windowOf(input).startMs + DAY_MS - at(0)) / (AGENDA_DAYS * DAY_MS))
   const agenda = async (): Promise<View> => {
     const view = mount()
     await view.findByTestId('calendar-title')
@@ -628,7 +633,7 @@ describe('the Agenda past its first window of days', () => {
   const scrollToEnd = (view: View): void => void fireEvent.scroll(view.getByTestId('calendar-agenda-list'))
 
   it('reaching the end of the list loads the days that follow', async () => {
-    host.hub['calendarsRead.listEvents'] = inWindow
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => inWindow(input)
     const view = await agenda()
     expect(view.queryByLabelText(/^Much later,/)).toBeNull()
     scrollToEnd(view)
@@ -636,10 +641,24 @@ describe('the Agenda past its first window of days', () => {
     expect(view.getByLabelText(/^Meeting,/)).toBeTruthy()
   })
 
+  it('an event both windows answer, at their border, is listed once', async () => {
+    const answers: number[] = []
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => {
+      const found = inWindow(input, [meeting, onTheBorder])
+      if (found.includes(onTheBorder)) answers.push(windowIndex(input))
+      return found
+    }
+    const view = await agenda()
+    scrollToEnd(view)
+    await waitFor(() => expect(answers).toEqual([0, 1]))
+    await waitFor(() => expect(view.queryByTestId('calendar-agenda-more-loading')).toBeNull())
+    expect(view.getAllByLabelText(/^On the border,/)).toHaveLength(1)
+  })
+
   it('scrolling that does not reach the end reads nothing more', async () => {
     const reads: number[] = []
     host.hub['calendarsRead.listEvents'] = (input: unknown) => {
-      reads.push(days(input))
+      reads.push(windowIndex(input))
       return inWindow(input)
     }
     const view = await agenda()
@@ -652,7 +671,7 @@ describe('the Agenda past its first window of days', () => {
 
   it('says it is loading at the end of the list, and keeps the list', async () => {
     let answerMore: (value: unknown) => void = () => undefined
-    host.hub['calendarsRead.listEvents'] = (input: unknown) => (days(input) > 70 ? new Promise((resolve) => (answerMore = () => resolve(inWindow(input)))) : inWindow(input))
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => (windowIndex(input) > 0 ? new Promise((resolve) => (answerMore = () => resolve(inWindow(input)))) : inWindow(input))
     const view = await agenda()
     scrollToEnd(view)
     expect(await view.findByTestId('calendar-agenda-more-loading')).toBeTruthy()
@@ -662,10 +681,12 @@ describe('the Agenda past its first window of days', () => {
     expect(view.queryByTestId('calendar-agenda-more-loading')).toBeNull()
   })
 
-  it('says so when the following days could not be read, keeps the list, and a press tries again', async () => {
+  it('says so when the following days could not be read, keeps the list, and a press reads that window again and no other', async () => {
     let fail = true
+    const reads: number[] = []
     host.hub['calendarsRead.listEvents'] = (input: unknown) => {
-      if (days(input) > 70 && fail) throw new Error('offline')
+      reads.push(windowIndex(input))
+      if (windowIndex(input) === 1 && fail) throw new Error('offline')
       return inWindow(input)
     }
     const view = await agenda()
@@ -674,13 +695,15 @@ describe('the Agenda past its first window of days', () => {
     expect(row.textContent).toContain(ENGLISH['v2.calendarApp.agendaMore.failed'])
     expect(view.getByLabelText(/^Meeting,/)).toBeTruthy()
     fail = false
+    const before = reads.length
     fireEvent.click(row)
     expect(await view.findByLabelText(/^Much later,/)).toBeTruthy()
     expect(view.queryByTestId('calendar-agenda-more-failed')).toBeNull()
+    expect(reads.slice(before)).toEqual([1])
   })
 
   it('keeps the days already loaded while a third window loads', async () => {
-    host.hub['calendarsRead.listEvents'] = (input: unknown) => (days(input) > 130 ? new Promise(() => undefined) : inWindow(input))
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => (windowIndex(input) > 1 ? new Promise(() => undefined) : inWindow(input))
     const view = await agenda()
     scrollToEnd(view)
     await view.findByLabelText(/^Much later,/)
@@ -689,25 +712,40 @@ describe('the Agenda past its first window of days', () => {
     expect(view.getByLabelText(/^Much later,/)).toBeTruthy()
   })
 
+  it('keeps the days already loaded when a later window fails', async () => {
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => {
+      if (windowIndex(input) === 2) throw new Error('offline')
+      return inWindow(input)
+    }
+    const view = await agenda()
+    scrollToEnd(view)
+    await view.findByLabelText(/^Much later,/)
+    scrollToEnd(view)
+    expect(await view.findByTestId('calendar-agenda-more-failed')).toBeTruthy()
+    expect(view.getByLabelText(/^Much later,/)).toBeTruthy()
+    expect(view.getByLabelText(/^Meeting,/)).toBeTruthy()
+  })
+
   it('an agenda with nothing in its first window looks further before it says nothing is coming', async () => {
-    host.hub['calendarsRead.listEvents'] = (input: unknown) => inWindow(input).filter((event) => event !== meeting)
+    host.hub['calendarsRead.listEvents'] = (input: unknown) => inWindow(input, [later90])
     const view = mount()
     await view.findByTestId('calendar-title')
     open(view, 'agenda')
     expect(await view.findByLabelText(/^Much later,/)).toBeTruthy()
   })
 
-  it('stops looking after a bounded number of windows, and then says nothing is coming', async () => {
+  it('looks window by window, each within what the hub answers, stops at the bound, and then says nothing is coming', async () => {
     const reads: number[] = []
     host.hub['calendarsRead.listEvents'] = (input: unknown) => {
-      reads.push(days(input))
+      reads.push(windowIndex(input))
       return []
     }
     const view = mount()
     await view.findByTestId('calendar-title')
     open(view, 'agenda')
     expect(await view.findByTestId('calendar-empty-agenda')).toBeTruthy()
-    expect(Math.max(...reads)).toBeLessThanOrEqual(6 * 60 + 14)
+    expect(view.queryByTestId('calendar-agenda-more-failed')).toBeNull()
+    expect([...new Set(reads)].sort()).toEqual([0, 1, 2, 3, 4, 5])
     const settled = reads.length
     await later(40)
     expect(reads.length).toBe(settled)
