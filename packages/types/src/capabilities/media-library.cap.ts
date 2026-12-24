@@ -359,6 +359,8 @@ export const MediaItemDetailsSchema = z.object({
   cast: z.array(MediaCastMemberSchema).readonly(),
   /** Episodes only; empty on a series or a movie. */
   guestStars: z.array(MediaCastMemberSchema).readonly(),
+  /** Movies only: the web page of the trailer, opened in a browser. `null` or absent: none is known. */
+  trailerUrl: z.string().nullable().optional(),
 })
 export type MediaItemDetails = z.infer<typeof MediaItemDetailsSchema>
 
@@ -371,6 +373,37 @@ export const MediaSeasonSchema = z.object({
   posterUrl: z.string().nullable(),
 })
 export type MediaSeason = z.infer<typeof MediaSeasonSchema>
+
+/** The most absent episodes one season answers with. */
+export const ABSENT_EPISODES_MAX = 500
+
+/** An episode the metadata source lists and the library holds no file for. */
+export const MediaAbsentEpisodeSchema = z.object({
+  seasonNumber: z.number().int().positive(),
+  episodeNumber: z.number().int().nonnegative(),
+  title: z.string().nullable(),
+  /** `YYYY-MM-DD`. */
+  airDate: z.string(),
+  /** `missing`: aired before today (server date). `upcoming`: airs today or later. */
+  state: z.enum(['missing', 'upcoming']),
+})
+export type MediaAbsentEpisode = z.infer<typeof MediaAbsentEpisodeSchema>
+
+export const MediaAbsentEpisodesSchema = z.object({
+  /** Those of the season asked for, by number. */
+  episodes: z.array(MediaAbsentEpisodeSchema).max(ABSENT_EPISODES_MAX).readonly(),
+  /** Every season that lacks some, one the library holds nothing of included. */
+  seasons: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int().positive(),
+        missing: z.number().int().nonnegative(),
+        upcoming: z.number().int().nonnegative(),
+      }),
+    )
+    .readonly(),
+})
+export type MediaAbsentEpisodes = z.infer<typeof MediaAbsentEpisodesSchema>
 
 export const MediaContinueEntrySchema = z.object({
   item: MediaItemSummarySchema,
@@ -801,6 +834,20 @@ export const mediaLibraryCapability = {
     getPlaybackLinks: method(
       z.object({ itemId: z.string().min(1) }),
       PlaybackLinksSchema.nullable(),
+      { caller: 'required' },
+    ),
+    /**
+     * The episodes of one season the metadata source lists and the library holds no file for, and how
+     * many each season lacks. Known only for a followed series: `null` when nobody follows it, its
+     * catalog is not read yet, the library numbers it another way, or the caller cannot see it. A
+     * caller never reads `null` as "nothing is missing".
+     */
+    listAbsentEpisodes: method(
+      z.object({
+        seriesId: z.string().min(1),
+        seasonNumber: z.number().int().nonnegative(),
+      }),
+      MediaAbsentEpisodesSchema.nullable(),
       { caller: 'required' },
     ),
     /** Series and movies whose title contains the query, case and accents ignored. */

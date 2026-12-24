@@ -6,6 +6,7 @@ import { createMediaLibraryProvider } from '../provider.js'
 import { ScanController } from '../scan-controller.js'
 import { StreamingSearch } from '../streaming.js'
 import { scanLibrary } from '../scanner.js'
+import { FOLLOWED, FOLLOWED_EPISODES } from '../rows.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
@@ -18,11 +19,12 @@ const TABLET = { id: 'tablet-0001', name: 'Living room tablet' }
 describe('mediaLibrary continuity through the provider: a person, admins included, has only their own', () => {
   let real: RealDb
   let provider: IMediaLibraryProvider
+  let store: LibraryStore
   const logger = recordingLogger()
 
   beforeEach(async () => {
     real = await openRealDb()
-    const store = new LibraryStore(real.db, logger)
+    store = new LibraryStore(real.db, logger)
     await store.init()
     const rig = scanRig(real.db, logger)
     await scanLibrary(rig.deps, ARR_SOURCES)
@@ -112,5 +114,43 @@ describe('mediaLibrary continuity through the provider: a person, admins include
     expect(
       (await provider.getSeriesLanguage({ seriesId: SERIES, caller: ADMIN })).audioLanguage,
     ).toBe('en')
+  })
+
+  it('what a series lacks is answered only to a person who may see the series', async () => {
+    const day = '2001-01-01'
+    await real.db.upsertMany(
+      FOLLOWED,
+      ['id'],
+      [
+        {
+          id: SERIES,
+          kind: 'series',
+          tmdbId: 1399,
+          title: 'Alpha',
+          year: 2020,
+          fromSeason: 1,
+          createdAt: 1,
+          catalogRefreshedAt: 1,
+        },
+      ],
+    )
+    await real.db.upsertMany(
+      FOLLOWED_EPISODES,
+      ['followId', 'season', 'episode'],
+      [1, 2, 3].map((episode) => ({
+        followId: SERIES,
+        season: 1,
+        episode,
+        title: `E${episode}`,
+        airDate: day,
+        refreshedAt: 1,
+      })),
+    )
+    const ask = (caller: CapCaller) =>
+      provider.listAbsentEpisodes({ seriesId: SERIES, seasonNumber: 1, caller })
+    expect(await ask(VIEWER)).not.toBeNull()
+    await store.setItemBlocks(SERIES, [VIEWER.userId])
+    expect(await ask(VIEWER)).toBeNull()
+    expect(await ask(ADMIN)).not.toBeNull()
   })
 })

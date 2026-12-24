@@ -84,6 +84,11 @@ export function createMediaLibraryProvider(
       store.listAlbumVideos(caller.userId, albumId, language),
     listEpisodes: ({ seriesId, seasonNumber, language, caller }) =>
       store.listEpisodes(caller.userId, seriesId, seasonNumber, language),
+    // The catalog is the household's; whether the series exists for this person is the browser's answer.
+    listAbsentEpisodes: async ({ seriesId, seasonNumber, caller }) =>
+      (await browser.sees(caller.userId, seriesId))
+        ? follows.absentEpisodes(seriesId, seasonNumber)
+        : null,
     getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),
     getPlaybackLinks: async ({ itemId, caller }) =>
       (await mintPlaybackLinksFor({ store, signer }, caller.userId, itemId))?.links ?? null,
@@ -114,7 +119,7 @@ export function createMediaLibraryProvider(
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),
     listWatchlist: ({ limit, offset, language, caller }) =>
-      store.listWatchlist(caller.userId, limit, offset, language),
+      browser.listWatchlist(caller.userId, { limit, offset, language }),
     setWatchlisted: ({ itemId, on, caller }) =>
       audited(
         audit,

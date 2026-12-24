@@ -78,7 +78,7 @@ describe('tmdb provider', () => {
       poster: 'https://image.tmdb.org/t/p/w500/p.jpg',
       fanart: 'https://image.tmdb.org/t/p/w1280/b.jpg',
       translations: {},
-      details: EMPTY_DETAILS,
+      details: { ...EMPTY_DETAILS, trailer: null },
     })
     expect(calls[0]?.url).toContain('year=1999')
     expect(calls[0]?.url).toContain('language=en-US')
@@ -316,7 +316,7 @@ describe('tmdb provider', () => {
     )
     const url = new URL(calls[0]?.url ?? '')
     expect(url.searchParams.get('append_to_response')).toBe(
-      'external_ids,translations,credits,release_dates',
+      'external_ids,translations,credits,release_dates,videos',
     )
     expect(url.searchParams.get('language')).toBe('it')
     expect(match?.title).toBe('Matrix')
@@ -450,6 +450,7 @@ describe('tmdb provider', () => {
           { id: 2975, name: 'Laurence Fishburne', character: 'Morpheus', order: 1, photo: null },
         ],
         guestStars: [],
+        trailer: null,
       })
     })
 

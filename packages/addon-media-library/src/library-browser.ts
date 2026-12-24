@@ -1,5 +1,6 @@
 import type {
   MediaBrowsePage,
+  MediaItemPage,
   MediaPerson,
   MediaSearchResults,
 } from '@dominevo/types'
@@ -13,7 +14,7 @@ import {
   LibraryIndexCache,
 } from './library-index.js'
 import { searchLibraryIndex } from './library-search.js'
-import { imagePathOf, type LibraryStore } from './library-store.js'
+import { DEFAULT_PAGE_SIZE, imagePathOf, type LibraryStore } from './library-store.js'
 import { type TitleWatchMap, WatchStates } from './watch-state.js'
 
 /**
@@ -30,6 +31,12 @@ export interface PersonView {
 
 export interface BrowseInput extends BrowseRequest {
   readonly language?: string
+}
+
+export interface WatchlistInput {
+  readonly language?: string
+  readonly limit?: number
+  readonly offset?: number
 }
 
 /** Lists and search of the library for one caller, over the index held in memory. */
@@ -102,6 +109,26 @@ export class LibraryBrowser {
           ? null
           : this.personOf(view, person),
     }
+  }
+
+  /** What the caller put on their list and may still see, the latest added first. */
+  async listWatchlist(userId: string, input: WatchlistInput): Promise<MediaItemPage> {
+    const view = await this.viewFor(userId, input.language)
+    const seen = (await this.store.watchlistIds(userId)).filter((id) => view.sees(id))
+    const start = input.offset ?? 0
+    return {
+      items: await this.store.summariesOf(
+        seen.slice(start, start + (input.limit ?? DEFAULT_PAGE_SIZE)),
+        userId,
+        input.language,
+      ),
+      total: seen.length,
+    }
+  }
+
+  /** Whether the caller may see this title: the same answer every list is cut from. */
+  async sees(userId: string, titleId: string): Promise<boolean> {
+    return (await this.viewFor(userId, undefined)).sees(titleId)
   }
 
   async search(

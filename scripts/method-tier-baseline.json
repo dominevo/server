@@ -821,6 +821,7 @@
   "mediaLibrary.getProgress": "protected",
   "mediaLibrary.getScanStatus": "admin",
   "mediaLibrary.getSeriesLanguage": "protected",
+  "mediaLibrary.listAbsentEpisodes": "protected",
   "mediaLibrary.listAlbumVideos": "protected",
   "mediaLibrary.listContinue": "protected",
   "mediaLibrary.listEpisodes": "protected",

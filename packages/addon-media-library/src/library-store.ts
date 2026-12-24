@@ -55,6 +55,7 @@ import {
   seasonOfImageKey,
   personImageKey,
   personPhotoOf,
+  trailerUrlOf,
   type StoredCast,
   type StoredPerson,
 } from './item-details.js'
@@ -93,8 +94,6 @@ const CONTINUE_DEFAULT_LIMIT = 20
 const CONTINUE_OVERFETCH = 3
 /** The finished-episode stream of Continue reads at most this many rows: a long history is not scanned whole. */
 export const CONTINUE_FINISHED_MAX_ROWS = 200
-/** Item ids resolved per read when a watchlist is larger than one query takes. */
-const WATCHLIST_RESOLVE_CHUNK = 500
 
 export function playPathOf(itemId: string): string {
   return `${HUB_PLANE_BASE}/${FILE_PLANE_PREFIX}/${itemId}`
@@ -880,35 +879,12 @@ export class LibraryStore {
 
   // ── watchlist ─────────────────────────────────────────────────────────
 
-  /** The caller's series and movies on their watchlist, the latest added first. */
-  async listWatchlist(
-    userId: string,
-    limit?: number,
-    offset?: number,
-    language?: string,
-  ): Promise<MediaItemPage> {
-    // Only rows that resolve to an item count: `total` and the page agree.
-    const entries = await queryAll(this.db, WATCHLIST, 'itemId', {
-      where: { userId },
-    })
-    const held = parseRows(WatchlistRowSchema, entries, this.invalid(WATCHLIST)).toSorted(
-      (a, b) => b.addedAt - a.addedAt || a.itemId.localeCompare(b.itemId),
-    )
-    if (held.length === 0) return { items: [], total: 0 }
-    const rows = new Map<string, ItemRow>()
-    for (let at = 0; at < held.length; at += WATCHLIST_RESOLVE_CHUNK) {
-      const ids = held.slice(at, at + WATCHLIST_RESOLVE_CHUNK).map((entry) => entry.itemId)
-      for (const row of await this.queryItems({ whereIn: { id: ids } })) rows.set(row.id, row)
-    }
-    const found = held.flatMap((entry) => {
-      const row = rows.get(entry.itemId)
-      return row === undefined ? [] : [row]
-    })
-    const resolved = await this.visible(userId, found)
-    const start = offset ?? 0
-    const ordered = resolved.slice(start, start + (limit ?? DEFAULT_PAGE_SIZE))
-    const total = resolved.length
-    return { items: await this.summaries(ordered, userId, language), total }
+  /** The ids on the caller's watchlist, the latest added first; an id may name nothing any more. */
+  async watchlistIds(userId: string): Promise<string[]> {
+    const entries = await queryAll(this.db, WATCHLIST, 'itemId', { where: { userId } })
+    return parseRows(WatchlistRowSchema, entries, this.invalid(WATCHLIST))
+      .toSorted((a, b) => b.addedAt - a.addedAt || a.itemId.localeCompare(b.itemId))
+      .map((entry) => entry.itemId)
   }
 
   /** Put a series or a movie on the caller's watchlist, or take it off. Idempotent; an episode is refused. */
@@ -971,6 +947,7 @@ export class LibraryStore {
       writers: details.writers.map(person),
       cast: details.cast.map(member),
       guestStars: details.guestStars.map(member),
+      trailerUrl: trailerUrlOf(details),
     }
   }
 

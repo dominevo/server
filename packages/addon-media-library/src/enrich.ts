@@ -325,7 +325,13 @@ class Enricher {
       provider.providesSeasonPosters === true &&
       key.includes(':series:') &&
       known.match.seasonPosters === undefined
-    return predatesTranslations || predatesDetails || predatesSeasons ? null : known
+    const predatesTrailers =
+      provider.providesTrailers === true &&
+      key.includes(':movie:') &&
+      known.match.details?.trailer === undefined
+    return predatesTranslations || predatesDetails || predatesSeasons || predatesTrailers
+      ? null
+      : known
   }
 
   /** A pinned id is asked for directly: an answer of "nothing" is final, never turned into a title guess. */
