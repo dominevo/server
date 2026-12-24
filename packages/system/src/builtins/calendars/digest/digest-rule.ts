@@ -52,6 +52,8 @@ export type DigestRuleBody = {
   /** The end of the last schedule window this rule is done with. */
   readonly generatedAt?: number | undefined
   readonly progress?: DigestProgress | undefined
+  /** When a target last took this digest: a window with nothing to send does not move it. */
+  readonly lastSentAt?: number | undefined
   /** Taken over from the notification centre: its deletion leaves `removedAt` behind. */
   readonly adopted?: boolean | undefined
   /** Deleted by its owner. Kept only on an adopted rule, so it is not handed over again. */
@@ -74,6 +76,7 @@ export const DigestRuleBodySchema: z.ZodType<DigestRuleBody> = z.object({
       settledTargetIds: z.array(z.string()),
     })
     .optional(),
+  lastSentAt: z.number().int().optional(),
   adopted: z.boolean().optional(),
   removedAt: z.number().optional(),
   createdAt: z.number(),

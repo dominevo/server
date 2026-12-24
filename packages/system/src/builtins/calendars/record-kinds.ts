@@ -2,9 +2,11 @@
  * Record kinds owned by calendars (phase 4).
  */
 import {
+  CalendarAllDayTimeSchema,
   CalendarPreferencesSchema,
   CalendarReminderSchema,
   CALENDAR_REMINDERS_MAX,
+  FollowedCalendarSchema,
   MyCalendarNotificationsSchema,
   defineRecordKinds,
   type DefinedRecordKind,
@@ -27,13 +29,30 @@ const _calendarUserPrefsBody: z.ZodType<CalendarUserPrefsBody> = z.object({
 })
 export const CalendarUserPrefsBodySchema: z.ZodType<CalendarUserPrefsBody> = _calendarUserPrefsBody
 
+/**
+ * A person's reminder settings as they are stored and saved: a key this version does not know is
+ * kept, so an older hub does not erase what a newer one or an app stored.
+ */
+const _keptCalendarNotifications = MyCalendarNotificationsSchema.loose().extend({
+  followed: z.record(
+    z.string().min(1),
+    FollowedCalendarSchema.loose().extend({
+      reminders: z.array(CalendarReminderSchema.loose()).max(CALENDAR_REMINDERS_MAX),
+    }),
+  ),
+  allDayTime: CalendarAllDayTimeSchema.loose(),
+  mute: z.looseObject({ untilMs: z.number().int().nullable() }).nullable(),
+})
+export const KeptCalendarNotificationsSchema: z.ZodType<MyCalendarNotifications> =
+  _keptCalendarNotifications
+
 /** One person's reminder rule (planning#1452): the settings, stamped with their owner. */
 export type CalendarNotifyUserBody = MyCalendarNotifications & {
   readonly ownerUserId: string
   readonly updatedAt: number
 }
 export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
-  MyCalendarNotificationsSchema.extend({
+  _keptCalendarNotifications.extend({
     ownerUserId: z.string().min(1),
     updatedAt: z.number(),
   })

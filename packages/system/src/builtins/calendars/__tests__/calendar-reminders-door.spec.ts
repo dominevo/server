@@ -45,6 +45,7 @@ async function doorWorld() {
       { id: 'ann', name: 'Ann', isAdmin: false },
       { id: 'bob', name: 'Bob', isAdmin: false },
     ],
+    whoSeesDevice: async () => [],
   })
   const mine = async (caller: CapCaller): Promise<AppRule> => {
     const { rules } = await door.list({ addonId: 'calendars', mine: true, caller })
@@ -123,12 +124,13 @@ describe('the Calendar app through the door', () => {
     expect((await mine(BOB)).config).toMatchObject({ destinationIds: [] })
   })
 
-  it('a stored rule that cannot be read is an app that did not answer, never a person without one', async () => {
+  it('a stored rule that cannot be read is said to be missing from the list, never a person without one', async () => {
     const { w, door, mine, change } = await doorWorld()
-    saved(await change(ANN, await mine(ANN), { followed: { 'g:home': HOME } }))
+    const rule = saved(await change(ANN, await mine(ANN), { followed: { 'g:home': HOME } }))
     await w.corrupt('notify-user', 'ann')
     const { rules, sources } = await door.list({ addonId: 'calendars', mine: true, caller: ANN })
     expect(rules).toEqual([])
-    expect(sources).toEqual([{ addonId: 'calendars', status: 'unavailable' }])
+    expect(sources).toEqual([{ addonId: 'calendars', status: 'partial', skipped: 1 }])
+    expect(await change(ANN, rule, {})).toMatchObject({ code: 'rule-unreadable' })
   })
 })

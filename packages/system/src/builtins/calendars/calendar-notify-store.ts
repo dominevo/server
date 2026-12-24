@@ -47,14 +47,10 @@ export class CalendarRuleUnreadableError extends Error {
   }
 }
 
+/** The settings, with any key a later version stored beside them. */
 function settingsOf(body: CalendarNotifyUserBody): MyCalendarNotifications {
-  return {
-    remindersEnabled: body.remindersEnabled,
-    followed: body.followed,
-    allDayTime: body.allDayTime,
-    mute: body.mute,
-    destinationIds: body.destinationIds,
-  }
+  const { ownerUserId: _owner, updatedAt: _rev, ...settings } = body
+  return settings
 }
 
 export class CalendarNotifyStore {

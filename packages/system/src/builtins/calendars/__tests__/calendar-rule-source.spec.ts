@@ -2,6 +2,7 @@
 import {
   CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   defaultCalendarNotifications,
+  RuleKindSchema,
   type RuleChangeResult,
   type SourceRule,
 } from '@dominevo/types'
@@ -32,6 +33,7 @@ function ruleOf(result: RuleChangeResult): SourceRule {
   return result.rule
 }
 
+const PHONE = { kind: 'ids', ids: ['phone'] }
 const DIGEST = { kindId: 'digest', ownerUserId: 'ann', name: 'Morning', enabled: true } as const
 
 async function annDigest(w: DigestWorld) {
@@ -42,12 +44,12 @@ describe('digests', () => {
   it('a new one is stored with its owner, listed, and keeps a setting this version does not know', async () => {
     const { source } = await sourceWorld()
     const saved = ruleOf(await source.saveRule({ ...DIGEST, config: { ...CONFIG, later: 'x' } }))
-    expect(saved).toMatchObject({ id: 'new1', ownerUserId: 'ann', rev: 1, targetIds: ['phone'] })
+    expect(saved).toMatchObject({ id: 'new1', ownerUserId: 'ann', rev: 1, targets: PHONE })
     expect(saved.config).toMatchObject({ later: 'x' })
     expect(saved.summary).toBe('07:00 · 7 days ahead · every calendar')
-    const listed = await source.listRules({ kindId: 'digest', ownerUserId: 'ann' })
+    const { rules: listed } = await source.listRules({ kindId: 'digest', ownerUserId: 'ann' })
     expect(listed.map((r) => r.id)).toEqual(['new1'])
-    expect(await source.listRules({ kindId: 'digest', ownerUserId: 'bob' })).toEqual([])
+    expect(await source.listRules({ kindId: 'digest', ownerUserId: 'bob' })).toEqual({ rules: [] })
   })
 
   it('an edit from an old copy is a conflict and changes nothing', async () => {
@@ -89,6 +91,15 @@ describe('digests', () => {
     expect((await annDigest(w))[0]).toMatchObject({ name: 'B', generatedAt: W0 })
   })
 
+  it('says when it last sent, and nothing before it did', async () => {
+    const { w, source } = await sourceWorld()
+    const saved = ruleOf(await source.saveRule({ ...DIGEST, config: { ...CONFIG } }))
+    expect(saved).not.toHaveProperty('lastSentAt')
+    await w.store.update('new1', (r) => ({ ...r, lastSentAt: W0 }))
+    const { rules } = await source.listRules({ kindId: 'digest', ownerUserId: 'ann' })
+    expect(rules[0]?.lastSentAt).toBe(W0)
+  })
+
   it('refuses settings it cannot use, and names the field', async () => {
     const { w, source } = await sourceWorld()
     const noTarget = await source.saveRule({ ...DIGEST, config: { ...CONFIG, targetIds: [] } })
@@ -117,11 +128,12 @@ describe('digests', () => {
 describe("a person's reminders", () => {
   it('a person who never saved has the defaults at rev 0; nobody else is invented', async () => {
     const { source } = await sourceWorld()
-    const [mine] = await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })
+    const [mine] = (await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })).rules
     const { remindersEnabled, ...config } = defaultCalendarNotifications()
     expect(mine).toMatchObject({ id: 'reminders:ann', rev: 0, enabled: remindersEnabled })
     expect(mine?.config).toEqual(config)
-    expect(await source.listRules({ kindId: 'reminders' })).toEqual([])
+    expect(mine?.targets).toEqual({ kind: 'own-devices' })
+    expect(await source.listRules({ kindId: 'reminders' })).toEqual({ rules: [] })
   })
 
   it('what was stored before is listed as it is, and a save stores the same row', async () => {
@@ -133,8 +145,8 @@ describe("a person's reminders", () => {
       destinationIds: ['phone'],
     }
     await w.reminders.save('ann', stored, 50)
-    const [mine] = await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })
-    expect(mine).toMatchObject({ enabled: true, rev: 50, targetIds: ['phone'] })
+    const [mine] = (await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })).rules
+    expect(mine).toMatchObject({ enabled: true, rev: 50, targets: PHONE })
     const saved = ruleOf(
       await source.saveRule({
         kindId: 'reminders',
@@ -146,7 +158,7 @@ describe("a person's reminders", () => {
         config: { ...mine?.config, destinationIds: ['chat'] },
       }),
     )
-    expect(saved.targetIds).toEqual(['chat'])
+    expect(saved.targets).toEqual({ kind: 'ids', ids: ['chat'] })
     expect(await w.reminders.load('ann')).toEqual({ ...stored, destinationIds: ['chat'] })
     expect(synced()).toBe(1)
   })
@@ -224,13 +236,73 @@ describe("a person's reminders", () => {
     expect((await w.reminders.listAll()).rules).toEqual([])
   })
 
-  it('a row that cannot be read fails the read of its owner, and is named in the full list', async () => {
+  it('a row that cannot be read is named to its owner and in the full list, and hides nothing else', async () => {
     const { w, source } = await sourceWorld()
+    await source.saveRule({ ...DIGEST, config: { ...CONFIG } })
     await w.corrupt('notify-user', 'ann')
-    await expect(source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })).rejects.toThrow()
-    expect(await source.listRules({ kindId: 'reminders' })).toEqual([])
-    expect(w.logger.lines.join('\n')).toContain('cannot be read are left out')
+    await w.corrupt('digest-rules', 'broken')
+    const reminders = { id: 'reminders:ann', kindId: 'reminders', ownerUserId: 'ann' }
+    const digest = { id: 'broken', kindId: 'digest', ownerUserId: 'ann' }
+    for (const query of [{}, { ownerUserId: 'ann' }]) {
+      const { rules, unreadable } = await source.listRules(query)
+      expect(rules.map((r) => r.id)).toEqual(['new1'])
+      expect(unreadable).toEqual([reminders, digest])
+    }
+    expect((await source.listRules({ ownerUserId: 'bob' })).unreadable).toBeUndefined()
+    expect(await source.listRules({ ownerUserId: null })).toEqual({ rules: [] })
   })
+
+  it('a stored setting this version does not know survives a save and a switch', async () => {
+    const { w, source } = await sourceWorld()
+    const home = { enabled: true, reminders: [], colour: 'later' }
+    const config = { followed: { home }, quiet: { from: 1 } }
+    const save = { kindId: 'reminders', id: 'reminders:ann', ownerUserId: 'ann', name: 'x' }
+    const first = ruleOf(await source.saveRule({ ...save, enabled: true, config }))
+    expect(first.config).toMatchObject(config)
+    ruleOf(await source.setRuleEnabled({ id: first.id, enabled: false }))
+    const [stored] = (await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })).rules
+    expect(stored?.config).toMatchObject(config)
+    expect(await w.reminders.load('ann')).toMatchObject({ ...config, remindersEnabled: false })
+  })
+})
+
+describe('the language of an answer', () => {
+  const it_ = { locale: 'it' } as const
+
+  it('is the one asked for: summaries, what is wrong, and a refusal', async () => {
+    const { source } = await sourceWorld()
+    const digest = { ...DIGEST, config: { ...CONFIG } }
+    const created = ruleOf(await source.saveRule({ ...digest, ...it_ }))
+    expect(created.summary).toContain('tutti i calendari')
+    const off = ruleOf(await source.setRuleEnabled({ id: created.id, enabled: false, ...it_ }))
+    expect(off.summary).toBe(created.summary)
+    const issuesOf = async (locale: 'en' | 'it') => {
+      const bad = { ...CONFIG, horizonDays: 0 }
+      const answers = [
+        await source.saveRule({ ...DIGEST, name: '', config: { ...CONFIG }, locale }),
+        await source.saveRule({ ...DIGEST, config: bad, locale }),
+        await source.testRule({ ...DIGEST, config: {}, locale }),
+      ]
+      return answers.flatMap((answer) =>
+        answer.status === 'invalid'
+          ? answer.issues.map((issue) => issue.message)
+          : answer.status === 'refused'
+            ? [answer.message]
+            : [],
+      )
+    }
+    const [en, italian] = [await issuesOf('en'), await issuesOf('it')]
+    expect(en).toHaveLength(3)
+    en.forEach((message, index) => expect(italian[index]).not.toBe(message))
+  })
+})
+
+it('both kinds are readable at the door, and stay with their owner and the administrators', async () => {
+  const { source } = await sourceWorld()
+  for (const kind of await source.listKinds({ ownerUserId: 'ann' })) {
+    expect(RuleKindSchema.safeParse(kind).success).toBe(true)
+    expect(kind.houseRules).toBeUndefined()
+  }
 })
 
 it('a deleted person leaves no rule, and nobody else loses one', async () => {

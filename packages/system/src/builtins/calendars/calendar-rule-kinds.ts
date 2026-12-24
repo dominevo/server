@@ -121,6 +121,7 @@ export function remindersConfigOf(settings: MyCalendarNotifications): RemindersC
 }
 
 /** What a calendar followed for the first time starts with, so no app holds a default. */
+export const SUGGESTED_REMINDERS_KEY = 'suggestedReminders'
 const SUGGESTED_REMINDERS: readonly CalendarReminder[] = [{ minutesBefore: 30 }]
 
 export function remindersKind(locale: Locale, defaults: MyCalendarNotifications): RuleKind {
@@ -136,7 +137,10 @@ export function remindersKind(locale: Locale, defaults: MyCalendarNotifications)
     canCreate: false,
     canTest: false,
     // `suggestedReminders` is for the app that draws the calendars; it is no setting, a save drops it.
-    defaults: { ...remindersConfigOf(defaults), suggestedReminders: [...SUGGESTED_REMINDERS] },
+    defaults: {
+      ...remindersConfigOf(defaults),
+      [SUGGESTED_REMINDERS_KEY]: [...SUGGESTED_REMINDERS],
+    },
     form: {
       sections: [
         {

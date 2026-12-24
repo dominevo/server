@@ -12,7 +12,8 @@ import {
 } from '@dominevo/types'
 import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/records-world.js'
 import { CalendarNotifyStore } from '../../calendar-notify-store.js'
-import { CalendarDigestProducer, type DigestUser } from '../../digest/digest-producer.js'
+import type { CalendarAccess, CalendarPerson } from '../../calendar-people.js'
+import { CalendarDigestProducer } from '../../digest/digest-producer.js'
 import type { DigestConfig, DigestRuleBody } from '../../digest/digest-rule.js'
 import { DigestStore } from '../../digest/digest-store.js'
 import { calendarsRecordKinds } from '../../record-kinds.js'
@@ -71,6 +72,10 @@ export function digestBodyRow(patch: Partial<DigestRuleBody> = {}): DigestRuleBo
   }
 }
 
+export function person(id: string, access: CalendarAccess = 'allowed'): CalendarPerson {
+  return { id, isAdmin: false, access }
+}
+
 function target(id: string, extra: Partial<NotificationTargetRef> = {}): NotificationTargetRef {
   return { id, name: id, kind: 'app', addonId: 'x', enabled: true, ...extra }
 }
@@ -91,7 +96,7 @@ export interface DigestWorld {
   /** The sources that run, and the ones that are installed. */
   running: boolean
   installed: readonly string[]
-  users: readonly DigestUser[]
+  users: readonly CalendarPerson[]
   failUsers: boolean
   failReminderRule: boolean
   targets: readonly NotificationTargetRef[]
@@ -148,11 +153,7 @@ export async function digestWorld(): Promise<DigestWorld> {
     source: 'up',
     running: true,
     installed: ['src'],
-    users: [
-      { id: 'ann', isAdmin: false },
-      { id: 'bob', isAdmin: false },
-      { id: 'root', isAdmin: true },
-    ],
+    users: [person('ann'), person('bob'), { ...person('root'), isAdmin: true }],
     failUsers: false,
     failReminderRule: false,
     targets: [target('phone'), target('chat'), target('bobs', { ownerUserId: 'bob' })],
@@ -166,7 +167,7 @@ export async function digestWorld(): Promise<DigestWorld> {
           if (w.failReminderRule) throw new Error('settings store is busy')
           return reminders.load(userId)
         },
-        users: async () => {
+        people: async () => {
           if (w.failUsers) throw new Error('users are down')
           return w.users
         },

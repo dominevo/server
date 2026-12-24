@@ -39,19 +39,21 @@ import {
   localCalendarIdOf,
   stampCalendarId,
 } from './calendars-checked-read.js'
+import { messageOf } from './calendars-write-access.js'
 import { withReminderChoices } from './calendars-edit-reminders.js'
 import {
   CalendarReminderExceptions,
   overlayReminderChoices,
 } from './calendar-reminder-exceptions.js'
+import { readCalendarPeople, type CalendarPerson } from './calendar-people.js'
 import { CalendarReminderEngine } from './calendar-reminder-engine.js'
 import { CalendarReminderLedger } from './calendar-reminder-ledger.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
 import { CalendarPrefsStore, patchCalendarPreference } from './calendar-prefs-store.js'
-import { createDigestAdoption } from './digest/digest-adoption.js'
-import { CalendarDigestProducer, type DigestUser } from './digest/digest-producer.js'
+import { createDigestAdoption, type DigestUser } from './digest/digest-adoption.js'
+import { CalendarDigestProducer } from './digest/digest-producer.js'
 import { DigestStore } from './digest/digest-store.js'
 import { ImportedCalendars, importedCalendarRecordKinds } from './imported-calendar.js'
 import { calendarsRecordKinds } from './record-kinds.js'
@@ -122,10 +124,7 @@ export class CalendarsAddon extends BaseAddon {
       choices: (calendarIds) => exceptions.forCalendars(calendarIds),
       reviewChoices: (nowMs, look) => exceptions.review(nowMs, look),
       targets: () => listNotificationTargets(this.ctx.api),
-      isAdmin: async (userId) =>
-        (await this.ctx.api.userManagement.listUsers.query()).some(
-          (user) => user.id === userId && user.isAdmin,
-        ),
+      people: () => this.people(),
       read,
       send: {
         raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
@@ -141,7 +140,7 @@ export class CalendarsAddon extends BaseAddon {
     const digests = new CalendarDigestProducer({
       store: digestStore,
       reminderRule: (userId) => notifyStore.load(userId),
-      users: () => this.users(),
+      people: () => this.people(),
       targets: () => listNotificationTargets(this.ctx.api),
       read,
       installedSources: () => this.installedSources(),
@@ -229,6 +228,28 @@ export class CalendarsAddon extends BaseAddon {
       id: user.id,
       isAdmin: user.isAdmin,
     }))
+  }
+
+  /** Everybody, and whether they may see the calendars now. */
+  private people(): Promise<readonly CalendarPerson[]> {
+    const { api, logger } = this.ctx
+    return readCalendarPeople(
+      {
+        accounts: () => api.userManagement.listUsers.query(),
+        features: async () => {
+          const [catalog, overrides] = await Promise.all([
+            api.permissions.getCatalog.query(),
+            api.permissions.getRoleOverrides.query(),
+          ])
+          return { catalog: catalog.entries, roleOverrides: overrides.viewer }
+        },
+      },
+      (error) => {
+        logger.warn('who may see the calendars cannot be read; what is due stays owed', {
+          meta: { error: messageOf(error) },
+        })
+      },
+    )
   }
 
   /** The installed addons that offer calendars, running or not. */

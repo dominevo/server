@@ -180,9 +180,12 @@ describe('refused, and then nothing is stored', () => {
     expect(await w.store.row('r1')).toBeNull()
   })
 
-  it('a row that cannot be read is no answer at all', async () => {
+  it('a row that cannot be read is refused by name, so the rule goes on being sent', async () => {
     const w = await digestWorld()
     await w.corrupt('digest-rules', 'r1')
-    await expect(adoption(w).stamped(OLD)).rejects.toThrow('cannot be read')
+    const answer = await adoption(w).stamped(OLD)
+    expect(answer.status).toBe('refused')
+    expect(answer.reason).toContain('r1')
+    expect(w.logger.lines.join('\n')).toContain('not taken over')
   })
 })

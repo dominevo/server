@@ -23,6 +23,7 @@ import {
 } from '@dominevo/types'
 import { usableDestinations } from './calendar-destinations.js'
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
+import { calendarAccessOf, type CalendarPerson } from './calendar-people.js'
 import {
   overlayReminderChoices,
   type ReminderChoiceLook,
@@ -78,8 +79,8 @@ export interface ReminderEngineDeps {
   readonly reviewChoices: (nowMs: number, look: ReminderChoiceLook) => Promise<ReminderChoiceReview>
   /** Every notification target as it is NOW, with the holders that could not answer. */
   readonly targets: () => Promise<NotificationTargetsRead>
-  /** Whether that person is an administrator NOW. A read that failed throws. */
-  readonly isAdmin: (userId: string) => Promise<boolean>
+  /** Everybody and whether they may see the calendars NOW. A read that failed throws. */
+  readonly people: () => Promise<readonly CalendarPerson[]>
   readonly read: CalendarsCheckedReadDeps
   readonly send: ReminderSender
   readonly logger: IScopedLogger
@@ -531,9 +532,13 @@ export class CalendarReminderEngine {
     if (this.firing) return
     this.firing = true
     try {
-      const now = this.deps.now()
-      const due = await this.deps.ledger.plannedDueBy(now + FIRE_AHEAD_MS)
-      for (const row of due) await this.fireOne(row, now)
+      const { deps } = this
+      const now = deps.now()
+      const due = await deps.ledger.plannedDueBy(now + FIRE_AHEAD_MS)
+      // One read for the whole pass, and only when something is due.
+      let people: Promise<readonly CalendarPerson[]> | null = null
+      const readPeople = (): Promise<readonly CalendarPerson[]> => (people ??= deps.people())
+      for (const row of due) await this.fireOne(row, now, readPeople)
     } catch (err: unknown) {
       this.deps.logger.warn('calendar reminders not handed over this pass; they stay planned', {
         meta: { error: messageOf(err) },
@@ -557,7 +562,37 @@ export class CalendarReminderEngine {
     })
   }
 
-  private async fireOne(due: LedgerRow, now: number): Promise<void> {
+  /**
+   * Why nothing may be sent to this person: `wait` when their access cannot be read now, so the
+   * reminder stays planned until it is too late for it; else the reason it is skipped.
+   */
+  private async withoutAccess(
+    userId: string,
+    readPeople: () => Promise<readonly CalendarPerson[]>,
+    meta: Readonly<Record<string, unknown>>,
+  ): Promise<'wait' | 'owner-gone' | 'owner-disabled' | 'calendars-not-allowed' | null> {
+    let error = 'the features of people cannot be read'
+    try {
+      const access = calendarAccessOf(await readPeople(), userId)
+      if (access === 'allowed') return null
+      if (access === 'gone') return 'owner-gone'
+      if (access === 'disabled') return 'owner-disabled'
+      if (access === 'not-allowed') return 'calendars-not-allowed'
+    } catch (err: unknown) {
+      error = messageOf(err)
+    }
+    this.deps.logger.warn(
+      'calendar reminder not handed over yet: the access of its person cannot be read',
+      { meta: { ...meta, error } },
+    )
+    return 'wait'
+  }
+
+  private async fireOne(
+    due: LedgerRow,
+    now: number,
+    readPeople: () => Promise<readonly CalendarPerson[]>,
+  ): Promise<void> {
     const { deps } = this
     // The row as it is NOW: a plan pass may have cancelled or rewritten it since it was listed.
     const current = await deps.ledger.get(due.key)
@@ -569,6 +604,13 @@ export class CalendarReminderEngine {
       deps.logger.warn('calendar reminder dropped: its time passed while it could not be sent', {
         meta: { ...meta, lateMs: now - row.body.dueMs },
       })
+      return
+    }
+    const barred = await this.withoutAccess(row.body.userId, readPeople, meta)
+    if (barred === 'wait') return
+    if (barred !== null) {
+      await this.settle(row, 'skipped', barred, now)
+      deps.logger.info('calendar reminder not sent', { meta: { ...meta, reason: barred } })
       return
     }
     // The rule as it is NOW. If it cannot be read the reminder still goes, to the person's own
@@ -599,12 +641,17 @@ export class CalendarReminderEngine {
     }
     const own: readonly NotificationSendRecipient[] = [{ kind: 'user', userId: row.body.userId }]
     const asked = settings?.destinationIds ?? []
-    const usable = await usableDestinations(deps, {
-      what: 'calendar reminder',
-      userId: row.body.userId,
-      chosen: asked,
-      meta: { key: row.key },
-    })
+    const isAdmin = async (userId: string): Promise<boolean> =>
+      (await readPeople()).some((person) => person.id === userId && person.isAdmin)
+    const usable = await usableDestinations(
+      { targets: deps.targets, isAdmin, logger: deps.logger },
+      {
+        what: 'calendar reminder',
+        userId: row.body.userId,
+        chosen: asked,
+        meta: { key: row.key },
+      },
+    )
     if (asked.length > 0 && usable.length === 0) {
       deps.logger.warn(
         'calendar reminder: none of the chosen destinations may be used; sending to own devices',
