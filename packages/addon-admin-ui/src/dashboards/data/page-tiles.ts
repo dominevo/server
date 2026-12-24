@@ -8,6 +8,7 @@ import { heroLang, useLiveEvent, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useConnectionHealth } from '../../hooks/useConnectionHealth'
 
 /** The most devices one `getTiles` takes. */
 const TILES_PER_CALL = 64
@@ -35,8 +36,10 @@ export type TileRead =
 
 export interface PageTiles {
   readonly tileOf: (deviceId: number) => TileRead
-  /** The last read failed: the tiles shown are the ones from before. */
+  /** The hub is away or the last read failed: the tiles shown are the ones from before. */
   readonly stale: boolean
+  /** No command goes out without. */
+  readonly connected: boolean
   readonly reload: () => void
   /** The tile the hub answered to a command. */
   readonly replace: (deviceId: number, tile: DeviceTile) => void
@@ -143,6 +146,9 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     refetchInterval: SAFETY_READ_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
+    // A page being edited gains and loses devices: the tiles already read stay while the new one is
+    // read. Never the ones of another person.
+    placeholderData: (before, query) => (query?.queryKey[1] === callerId ? before : undefined),
     queryFn: async (): Promise<readonly TileBatch[]> => {
       const before = queries.getQueryData<readonly TileBatch[]>(queryKey)
       return Promise.all(
@@ -163,8 +169,29 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     },
   })
 
-  const { refetch, data, isError } = read
-  const reload = useCallback(() => void refetch(), [refetch])
+  const { refetch, data, isError, isFetching } = read
+  // Asked while a read is on its way: that one may have left too early, so one more follows it. It
+  // is never cancelled for the next, or steady changes and a slow hub would never show anything.
+  const oneMore = useRef(false)
+  const reload = useCallback(() => {
+    oneMore.current = queries.isFetching({ queryKey, exact: true }) > 0
+    if (!oneMore.current) void refetch({ cancelRefetch: false })
+  }, [queries, queryKey, refetch])
+  useEffect(() => {
+    if (isFetching || !oneMore.current) return
+    oneMore.current = false
+    // A hidden page reads when it is seen again.
+    if (!isHidden()) void refetch({ cancelRefetch: false })
+  }, [isFetching, refetch])
+
+  const connected = useConnectionHealth().kind === 'connected'
+  const wasConnected = useRef(connected)
+  useEffect(() => {
+    // What changed while the hub was away told nobody.
+    if (connected && !wasConnected.current) reload()
+    wasConnected.current = connected
+  }, [connected, reload])
+
   const reloadIfSeen = useCallback(() => {
     if (!isHidden()) reload()
   }, [reload])
@@ -178,14 +205,17 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
 
   const replace = useCallback(
     (deviceId: number, tile: DeviceTile) => {
-      // A read already on its way may have left before the command.
-      void queries.cancelQueries({ queryKey }).then(() => {
+      // A read already on its way may have left before the command: it is asked again, for the others.
+      const reading = queries.isFetching({ queryKey, exact: true }) > 0
+      oneMore.current = false
+      void queries.cancelQueries({ queryKey, exact: true }).then(() => {
         queries.setQueryData<readonly TileBatch[]>(queryKey, (batches) =>
           batches?.map((batch) => withTile(batch, deviceId, tile)),
         )
+        if (reading) reload()
       })
     },
-    [queries, queryKey],
+    [queries, queryKey, reload],
   )
 
   const byId = useMemo(
@@ -205,11 +235,12 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
         if (tile === null) return { status: 'gone' }
         return { status: isError ? 'failed' : 'pending' }
       },
-      stale: isError && data !== undefined,
+      stale: (isError || !connected) && data !== undefined,
+      connected,
       reload,
       replace,
       settle,
     }),
-    [byId, isError, data, reload, replace, settle],
+    [byId, isError, connected, data, reload, replace, settle],
   )
 }

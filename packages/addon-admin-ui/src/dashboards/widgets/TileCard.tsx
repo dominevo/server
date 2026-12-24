@@ -2,7 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import { Skeleton } from '@dominevo/ui-library'
 import { CircleHelp, CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import { TileControls } from './TileControls'
@@ -35,6 +35,23 @@ export function MissingTile(props: MissingTileProps): ReactNode {
   )
 }
 
+export interface TileLinkProps {
+  readonly onPress: () => void
+  readonly children: ReactNode
+}
+
+export function TileLink({ onPress, children }: TileLinkProps): ReactNode {
+  return (
+    // ui-check-ok: a text link inside the line of a tile
+    <button type="button" className="cursor-pointer underline" onClick={onPress}>
+      {children}
+    </button>
+  )
+}
+
+/** In the editor the actions of a selected widget take the place of its controls. */
+export const ControlsHidden = createContext(false)
+
 export interface TileCardProps {
   readonly deviceId: number
   readonly tile: DeviceTile
@@ -55,6 +72,7 @@ export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps):
   const commands = useTileCommands(deviceId, tile)
   const { ref, size } = useElementSize<HTMLDivElement>()
   const icon = useIcon(tile.icon)
+  const hidden = useContext(ControlsHidden)
   const name = title ?? tile.name
   if (tile.state === 'offline') {
     return (
@@ -94,7 +112,7 @@ export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps):
         )
       }
     >
-      <TileControls tile={tile} commands={commands} shown={shown} />
+      {!hidden && <TileControls tile={tile} commands={commands} shown={shown} />}
     </TileFrame>
   )
 }
@@ -123,12 +141,7 @@ export function TileOfDevice({ deviceId, title, children }: TileOfDeviceProps): 
       <MissingTile
         icon={RefreshCw}
         name={title ?? t('dashboards.tile.device')}
-        line={
-          // ui-check-ok: a text link inside the line of a tile
-          <button type="button" className="cursor-pointer underline" onClick={reload}>
-            {t('dashboards.tile.readFailed')}
-          </button>
-        }
+        line={<TileLink onPress={reload}>{t('dashboards.tile.readFailed')}</TileLink>}
       />
     ),
     gone: (

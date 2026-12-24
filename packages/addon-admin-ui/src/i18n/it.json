@@ -16303,6 +16303,134 @@
         "stale": "Lo stato è cambiato, riprova",
         "invalidValue": "Valore non accettato",
         "unavailable": "Ora non è possibile"
+      },
+      "notConnected": "Non inviato: l'hub non è connesso"
+    },
+    "edit": {
+      "dragHere": "Trascina qui un riquadro",
+      "addHere": "Aggiungi qui un riquadro",
+      "newSection": "Nuova sezione",
+      "title": "Modifica",
+      "titleOf": "Modifica «{{title}}»",
+      "open": "Modifica la dashboard",
+      "cancel": "Annulla",
+      "save": "Salva",
+      "done": "Fine",
+      "section": "Sezione",
+      "add": "Aggiungi",
+      "addTo": "Aggiungi a {{section}}",
+      "addDone": "Aggiungi",
+      "newPage": "Nuova pagina",
+      "nameAndIcon": "Nome e icona",
+      "pageMenu": "Pagina {{title}}: azioni",
+      "sectionMenu": "Sezione {{title}}: azioni",
+      "sectionMenuUntitled": "Sezione senza nome: azioni",
+      "copy": "Fai una copia di {{name}}",
+      "delete": "Elimina {{name}}",
+      "search": "Cerca",
+      "noMatches": "Niente con questo nome.",
+      "emptyPage": "Aggiungi un dispositivo, o parti da una stanza.",
+      "size": {
+        "label": "Dimensione della pagina",
+        "phone": "Telefono",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "icon": {
+        "change": "Scegli l'icona",
+        "title": "Icona",
+        "search": "Cerca un'icona",
+        "none": "Nessuna icona",
+        "noMatches": "Nessuna icona trovata"
+      },
+      "rename": {
+        "dashboard": "Nome e icona della dashboard",
+        "page": "Nome e icona della pagina",
+        "section": "Nome e icona della sezione"
+      },
+      "deletePage": {
+        "menu": "Elimina la pagina",
+        "title": "Eliminare la pagina «{{title}}»?",
+        "message": "Si eliminano anche le sue sezioni. I dispositivi restano come sono.",
+        "confirm": "Elimina"
+      },
+      "deleteSection": {
+        "menu": "Elimina la sezione",
+        "title": "Eliminare la sezione?",
+        "message_one": "Si elimina anche il suo riquadro. Il dispositivo resta com'è.",
+        "message_other": "Si eliminano anche i suoi {{count}} riquadri. I dispositivi restano come sono.",
+        "confirm": "Elimina"
+      },
+      "leave": {
+        "title": "Uscire senza salvare?",
+        "message": "Le modifiche fatte vanno perse.",
+        "confirm": "Esci",
+        "stay": "Continua a modificare"
+      },
+      "room": {
+        "title": "Crea da una stanza",
+        "description": "Un riquadro per ogni dispositivo",
+        "devices_one": "{{count}} dispositivo",
+        "devices_other": "{{count}} dispositivi",
+        "none": "Nessuna stanza ha dispositivi che puoi vedere."
+      },
+      "sectionHeader": {
+        "title": "Intestazione stanza",
+        "description": "Temperatura, luci, presenza"
+      },
+      "offer": {
+        "device-tile": {
+          "title": "Dispositivo",
+          "description": "Grande, medio, piccolo o solo icona",
+          "pick": "Quale dispositivo?"
+        },
+        "camera": {
+          "title": "Telecamera",
+          "description": "Dal vivo o immagine",
+          "pick": "Quale telecamera?"
+        },
+        "sensor-chart": {
+          "title": "Grafico",
+          "description": "Storico di un sensore",
+          "pick": "Quale sensore?"
+        },
+        "scene-button": {
+          "title": "Scena o automazione",
+          "description": "Un pulsante",
+          "pick": "Quale scena o automazione?"
+        },
+        "media-player": {
+          "title": "Musica e TV",
+          "description": "Volume e sorgente",
+          "pick": "Quale lettore?"
+        }
+      },
+      "settings": {
+        "open": "Impostazioni di {{name}}",
+        "title": "{{name}}",
+        "name": "Nome sulla dashboard",
+        "device": "Dispositivo",
+        "size": "Dimensione, colonne × righe",
+        "cells": "{{w}} × {{h}}",
+        "fit": "Immagine",
+        "cover": "Riempie il riquadro",
+        "contain": "Mostrata intera",
+        "series": "Lettura",
+        "mainSeries": "Quella principale"
+      },
+      "problem": {
+        "title": "Le modifiche non sono state salvate",
+        "conflictTitle": "Un'altra persona ha cambiato questa dashboard",
+        "conflict": "Le tue modifiche sono ancora qui, non salvate. Prendi l'altra versione, o salva la tua al suo posto.",
+        "reload": "Prendi l'altra versione",
+        "keepMine": "Tieni la mia",
+        "notAllowed": "Non puoi più modificare questa dashboard.",
+        "notVisible": "Questi dispositivi non sono disponibili per te: {{devices}}. Toglili, poi salva.",
+        "deviceNotAllowed": "Non hai il permesso di usare questi dispositivi: {{devices}}. Toglili, poi salva.",
+        "deviceOnPage": "dispositivo {{id}} in «{{page}}»",
+        "notReady": "L'hub sta ancora preparando i dispositivi. Le modifiche sono qui: salva di nuovo tra poco.",
+        "notFound": "La dashboard è stata eliminata, o non è più condivisa con te.",
+        "noAnswer": "L'hub non ha risposto. Le modifiche sono qui: salva di nuovo."
       }
     }
   }

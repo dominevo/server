@@ -35,6 +35,7 @@ import type {
 import type { BackendAppRouter } from './backend-router.js'
 import type { BackendConnectionState } from './types.js'
 import { jwtExpiresAt } from './session-keeper.js'
+import { takeBackLink } from './take-back-link.js'
 
 /**
  * Second-factor kinds reported by `auth.login`. Kept in the SDK (not
@@ -1230,6 +1231,7 @@ export class System {
       }
       return createTRPCClient<BackendAppRouter>({
         links: [
+          takeBackLink<BackendAppRouter>(),
           splitLink({
             condition: (op) => PRE_AUTH_PATHS.has(op.path),
             true: httpLink({

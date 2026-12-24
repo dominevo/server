@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportSdkConnectionState } from '../../../lib/connection-health'
 import { lampOff, lampOn } from '../../__fixtures__/tiles'
 import { SAFETY_READ_MS, usePageTiles } from '../page-tiles'
 
@@ -58,6 +59,8 @@ beforeEach(() => {
   hub.getTiles.mockReset().mockImplementation(async (input: TilesInput) => answer(input))
 })
 afterEach(() => {
+  act(() => reportSdkConnectionState('connected'))
+  vi.unstubAllGlobals()
   see('visible')
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -88,6 +91,26 @@ describe('usePageTiles', () => {
     await passes(SAFETY_READ_MS)
     expect(hub.getTiles).toHaveBeenLastCalledWith(expect.objectContaining({ ifChangedSince: 'r1' }))
     expect(result.current.tileOf(101)).toMatchObject({ status: 'ok' })
+  })
+
+  it('keeps the tiles read when the page gains a device, never for another person', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    const { result, rerender } = renderHook(
+      ({ caller, devices }) => usePageTiles(caller, devices),
+      { wrapper, initialProps: { caller: 'alice', devices: [101] } },
+    )
+    await passes(0)
+    hub.getTiles.mockReturnValue(new Promise(() => undefined))
+    rerender({ caller: 'alice', devices: [101, 102] })
+    await passes(0)
+    expect(result.current.tileOf(101)).toMatchObject({ status: 'ok' })
+    expect(result.current.tileOf(102)).toEqual({ status: 'pending' })
+    rerender({ caller: 'bob', devices: [101, 102] })
+    await passes(0)
+    expect(result.current.tileOf(101)).toEqual({ status: 'pending' })
   })
 
   it('stops while the page is hidden and reads once when it is seen again', async () => {
@@ -137,5 +160,76 @@ describe('usePageTiles', () => {
     expect(result.current.tileOf(101)).toMatchObject({ tile: { state: 'on' } })
     await passes(SAFETY_READ_MS)
     expect(hub.getTiles.mock.lastCall?.[0]).not.toHaveProperty('ifChangedSince')
+  })
+
+  it('reads once more after a read that was on its way when a device changed', async () => {
+    await open([101])
+    hub.getTiles.mockImplementation(async (input: TilesInput) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      return { ...answer(input), tiles: [lampOn(101)] }
+    })
+    const change = { data: { deviceId: 101 }, source: { type: 'device', id: 101 } }
+    // An event every second, a read of three: every read lands, none is dropped for the next.
+    for (let second = 0; second < 12; second += 1) {
+      tell(change)
+      await passes(1_000)
+    }
+    const during = hub.getTiles.mock.calls.length
+    expect(during).toBeGreaterThanOrEqual(4)
+    expect(during).toBeLessThanOrEqual(6)
+    await passes(10_000)
+    expect(hub.getTiles.mock.calls.length - during).toBeLessThanOrEqual(1)
+  })
+
+  it('shows what a slow read brought while its devices keep changing', async () => {
+    const { result } = await open([101])
+    hub.getTiles.mockImplementation(async (input: TilesInput) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      return { ...answer(input), tiles: [lampOn(101)] }
+    })
+    for (let second = 0; second < 6; second += 1) {
+      tell({ data: { deviceId: 101 }, source: { type: 'device', id: 101 } })
+      await passes(1_000)
+    }
+    expect(result.current.tileOf(101)).toMatchObject({ tile: { state: 'on' } })
+  })
+
+  it('asks again for the other devices when a command answered during a read', async () => {
+    const { result } = await open([101, 102])
+    hub.getTiles.mockImplementation(async (input: TilesInput) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      return { ...answer(input), tiles: [lampOn(101), lampOn(102)] }
+    })
+    act(() => result.current.reload())
+    await passes(500)
+    act(() => result.current.replace(101, lampOn(101)))
+    await passes(0)
+    expect(result.current.tileOf(101)).toMatchObject({ tile: { state: 'on' } })
+    expect(result.current.tileOf(102)).toMatchObject({ tile: { state: 'off' } })
+    await passes(1_100)
+    expect(result.current.tileOf(102)).toMatchObject({ tile: { state: 'on' } })
+    expect(hub.getTiles).toHaveBeenCalledTimes(3)
+  })
+
+  it('says its tiles are old as soon as the hub is away, and reads when it is back', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('down')))
+    const { result } = await open([101])
+    expect(result.current).toMatchObject({ stale: false, connected: true })
+    act(() => reportSdkConnectionState('disconnected'))
+    expect(result.current).toMatchObject({ stale: true, connected: false })
+    expect(result.current.tileOf(101)).toMatchObject({ status: 'ok' })
+    act(() => reportSdkConnectionState('connected'))
+    await passes(0)
+    expect(hub.getTiles).toHaveBeenCalledTimes(2)
+    expect(result.current).toMatchObject({ stale: false, connected: true })
+  })
+
+  it('leaves no timer behind', async () => {
+    const { result, unmount } = await open([101])
+    act(() => result.current.settle())
+    tell({ data: { deviceId: 101 }, source: { type: 'device', id: 101 } })
+    unmount()
+    await passes(SAFETY_READ_MS)
+    expect(hub.getTiles).toHaveBeenCalledTimes(1)
   })
 })

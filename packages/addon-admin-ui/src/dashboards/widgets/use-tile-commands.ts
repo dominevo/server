@@ -1,10 +1,11 @@
 /** Runs what a person pressed on a tile, through the hub and with the authority the tile names. */
-import type {
-  DeviceTile,
-  TileConfirm,
-  TileRowCommand,
-  TileRunRefusal,
-  TileRunResult,
+import {
+  type DeviceTile,
+  devicePath,
+  type TileConfirm,
+  type TileRowCommand,
+  type TileRunRefusal,
+  type TileRunResult,
 } from '@dominevo/types'
 import { heroLang, useConfirm, useTrpcClient } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
@@ -12,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { usePageTilesContext } from '../data/page-tiles'
+import { CommandNotSent, sendNow } from '../data/send-now'
 
 const PROBLEM_SHOWN_MS = 6_000
 
@@ -25,7 +27,9 @@ export interface TileAsk {
 }
 
 export interface TileCommands {
-  readonly busy: boolean
+  /** A command runs, or the hub is away: nothing else can be pressed. */
+  readonly blocked: boolean
+  readonly connected: boolean
   /** Why the last command did not run; it leaves by itself. */
   readonly problem: string | null
   readonly ask: (ask: TileAsk) => Promise<void>
@@ -58,21 +62,23 @@ function useSend(tile: DeviceTile): (ask: TileAsk) => Promise<TileRunResult> {
       const { choiceFrom, ref, authority } = tile
       const common = { locale, ...(choiceFrom !== undefined && { choiceFrom }) }
       if (command.via === 'run') {
-        return client.deviceTiles.run.mutate({
+        const input = {
           ...common,
           deviceId: authority,
           ref,
           action: command.action,
           ...(value !== undefined && { value }),
-        })
+        }
+        return sendNow((signal) => client.deviceTiles.run.mutate(input, { signal }))
       }
       const given = value ?? command.operand
-      return client.deviceTiles.runControl.mutate({
+      const input = {
         ...common,
         deviceId: ref.kind === 'device' ? ref.deviceId : authority,
         controlId: command.control,
         ...(given !== undefined && { value: given }),
-      })
+      }
+      return sendNow((signal) => client.deviceTiles.runControl.mutate(input, { signal }))
     },
     [client, locale, tile],
   )
@@ -104,7 +110,7 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
   const confirm = useConfirm()
   const navigate = useNavigate()
   const send = useSend(tile)
-  const { replace, settle, reload } = usePageTilesContext()
+  const { replace, settle, reload, connected } = usePageTilesContext()
   const { text: problem, tell } = useProblem()
   const [running, setRunning] = useState(0)
   const device = tile.ref.kind === 'device' ? tile.ref.deviceId : tile.authority
@@ -121,7 +127,8 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
           if (result.pending || !result.tile) settle()
         }
         return refused
-      } catch {
+      } catch (error) {
+        if (error instanceof CommandNotSent) return t('dashboards.tile.notConnected')
         // The command may have run: what is shown is read again, not guessed.
         settle()
         return t('dashboards.tile.commandFailed')
@@ -132,7 +139,7 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
     [send, t, reload, replace, settle, deviceId],
   )
 
-  const openDevice = useCallback(() => void navigate(`/devices/${device}`), [navigate, device])
+  const openDevice = useCallback(() => void navigate(devicePath(device)), [navigate, device])
 
   const ask = useCallback(
     async (asked: TileAsk): Promise<void> => {
@@ -152,8 +159,8 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
     [tell, openDevice, run, confirm, t, tile.name, tile.stateText.text],
   )
   return useMemo(
-    () => ({ busy: running > 0, problem, ask, openDevice }),
-    [running, problem, ask, openDevice],
+    () => ({ blocked: running > 0 || !connected, connected, problem, ask, openDevice }),
+    [running, connected, problem, ask, openDevice],
   )
 }
 

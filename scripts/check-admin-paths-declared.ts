@@ -9,9 +9,9 @@
  * compiler connects the two.
  *
  * The route table is read from `packages/addon-admin-ui/src/App.tsx` plus the
- * fragment `pages/home-routes.tsx` that App mounts. `path="…"` literals and
+ * fragments that App mounts, `pages/home-routes.tsx` and `dashboards/routes.tsx`. `path="…"` literals and
  * `path={CONST}` (resolved from an `export const CONST = '…'` in the admin UI)
- * are collected; a `:param` segment matches any segment, query strings and
+ * are collected; an optional segment (`:id?`) declares the address with it and without; a `:param` segment matches any segment, query strings and
  * fragments are ignored, and `*` (the not-found route) declares nothing.
  *
  * Scanned: `packages/*​/src` (the admin UI too, minus its route-table files and its
@@ -36,7 +36,11 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ADMIN_SRC = 'packages/addon-admin-ui/src'
-const ROUTE_FILES = [`${ADMIN_SRC}/App.tsx`, `${ADMIN_SRC}/pages/home-routes.tsx`]
+const ROUTE_FILES = [
+  `${ADMIN_SRC}/App.tsx`,
+  `${ADMIN_SRC}/pages/home-routes.tsx`,
+  `${ADMIN_SRC}/dashboards/routes.tsx`,
+]
 
 /** Admin-UI files that DECLARE routes or retire them, so they are not judged as callers. */
 const ADMIN_SPEC = /(?:\/__tests__\/|\.(?:spec|test)\.tsx?$)/
@@ -94,10 +98,27 @@ export function extractRouteTable(
       const literal = m[1] ?? m[2] ?? m[3]
       const resolved = literal ?? (m[4] !== undefined ? constants.get(m[4]) : undefined)
       if (resolved === undefined || !resolved.startsWith('/')) continue
-      routes.add(stripQuery(resolved))
+      for (const route of withOptionalSegments(resolved)) routes.add(route)
     }
   }
   return routes
+}
+
+/** `/a/:b?/:c?` is `/a`, `/a/:b`, `/a/:c` and `/a/:b/:c`: a `?` ends a segment, it is no query. */
+function withOptionalSegments(route: string): readonly string[] {
+  if (route === '/') return ['/']
+  return route
+    .slice(1)
+    .split('/')
+    .reduce<readonly string[]>(
+      (paths, segment) => {
+        const optional = segment.endsWith('?')
+        const name = optional ? segment.slice(0, -1) : stripQuery(segment)
+        const longer = paths.map((path) => `${path}/${name}`)
+        return optional ? [...paths, ...longer] : longer
+      },
+      [''],
+    )
 }
 
 function stripQuery(p: string): string {

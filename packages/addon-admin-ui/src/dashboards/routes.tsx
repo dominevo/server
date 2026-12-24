@@ -6,6 +6,7 @@
 import { lazy, type ReactNode, Suspense } from 'react'
 import { Outlet, Route } from 'react-router-dom'
 import { DisplayPaletteGate } from '../components/pipeline/display-palette-gate'
+import { ConnectionBanner } from '../components/system/ConnectionBanner'
 import { useAppShell } from '../hooks/useAppShell'
 import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { ShellContentBoundary } from '../layouts/AddonPageFrame'
@@ -34,6 +35,7 @@ function StandaloneFrame(): ReactNode {
   useAppShell()
   return (
     <main className="relative h-dvh overflow-auto overscroll-contain bg-background pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <ConnectionBanner />
       <DisplayPaletteGate>
         <ShellContentBoundary resetKey="dashboards">
           <Outlet />

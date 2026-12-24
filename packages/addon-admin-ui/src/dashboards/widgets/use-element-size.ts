@@ -1,5 +1,5 @@
 /** The size an element is drawn at; `null` until it is measured. */
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type RefCallback, useCallback, useState } from 'react'
 
 export interface ElementSize {
   readonly width: number
@@ -7,15 +7,14 @@ export interface ElementSize {
 }
 
 export interface MeasuredElement<E extends HTMLElement> {
-  readonly ref: RefObject<E | null>
+  /** Follows the element: one that comes later, or comes back, is measured too. */
+  readonly ref: RefCallback<E>
   readonly size: ElementSize | null
 }
 
 export function useElementSize<E extends HTMLElement>(): MeasuredElement<E> {
-  const ref = useRef<E>(null)
   const [size, setSize] = useState<ElementSize | null>(null)
-  useLayoutEffect(() => {
-    const element = ref.current
+  const ref = useCallback((element: E | null) => {
     if (!element) return undefined
     const measure = (): void => {
       const { width, height } = element.getBoundingClientRect()

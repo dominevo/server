@@ -8,77 +8,59 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
-  useDeviceSnapshotImage,
 } from '@dominevo/ui-library'
 import { CameraOff } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTile } from '../data/page-tiles'
 import { MissingTile } from './TileCard'
+import { useElementSize } from './use-element-size'
+import { useOnScreen } from './use-on-screen'
+import { useStill } from './use-still'
 import { type CoreWidgetProps, textSetting } from './widget-props'
 
-const STILL_EVERY_MS = 10_000
-const STILL_WIDTH = 960
+const CameraLive = lazy(() => import('./CameraLive').then((m) => ({ default: m.CameraLive })))
 
-const LivePanel = lazy(() =>
-  import('../../components/device/PanelContent').then((m) => ({ default: m.StreamPanelContent })),
-)
-
-/** Counts up while the page is seen, and once as soon as it is seen again. */
-function useStillTick(): number {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const next = (): void => {
-      if (document.visibilityState !== 'hidden') setTick((n) => n + 1)
-    }
-    const timer = setInterval(next, STILL_EVERY_MS)
-    document.addEventListener('visibilitychange', next)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', next)
-    }
-  }, [])
-  return tick
-}
-
-type StillPhase = 'pending' | 'ok' | 'failed'
-
-interface StillProps {
+interface CameraStillProps {
   readonly deviceId: number
   readonly contain: boolean
   readonly name: string
+  /** Its live view is open, over the still. */
+  readonly covered: boolean
+  readonly offline: boolean
 }
 
-function Still({ deviceId, contain, name }: StillProps): ReactNode {
+function CameraStill(props: CameraStillProps): ReactNode {
+  const { deviceId, contain, name, covered, offline } = props
   const { t } = useTranslation()
-  const { src } = useDeviceSnapshotImage(deviceId, { width: STILL_WIDTH })
-  const [opened] = useState(() => Date.now())
-  const tick = useStillTick()
-  const [phase, setPhase] = useState<StillPhase>('pending')
+  const { ref: seenRef, onScreen } = useOnScreen<HTMLDivElement>()
+  const { ref: sizeRef, size } = useElementSize<HTMLDivElement>()
+  // A camera that is away has no new picture, at most the last one the hub kept.
+  const wanted = covered || !onScreen ? 'no' : offline ? 'once' : 'often'
+  const { status, src } = useStill(deviceId, size, wanted)
   return (
-    <>
-      {phase === 'pending' && <Skeleton className="absolute inset-0 rounded-none" />}
-      {phase === 'failed' && (
-        <span className="absolute inset-0 grid place-content-center justify-items-center gap-1.5 text-xs text-foreground-muted">
-          <CameraOff className="size-5" aria-hidden />
-          {t('dashboards.camera.noStill')}
-        </span>
-      )}
-      {src !== null && (
-        <img
-          src={`${src}&t=${opened + tick}`}
-          alt={t('dashboards.camera.still', { name })}
-          draggable={false}
-          onLoad={() => setPhase('ok')}
-          onError={() => setPhase('failed')}
-          className={cn(
-            'absolute inset-0 size-full',
-            contain ? 'object-contain' : 'object-cover',
-            phase !== 'ok' && 'invisible',
-          )}
-        />
-      )}
-    </>
+    <div ref={seenRef} className="absolute inset-0">
+      <div ref={sizeRef} className="absolute inset-0">
+        {status === 'pending' && <Skeleton className="absolute inset-0 rounded-none" />}
+        {status === 'failed' && (
+          <span className="absolute inset-0 grid place-content-center justify-items-center gap-1.5 text-xs text-foreground-muted">
+            <CameraOff className="size-5" aria-hidden />
+            {t('dashboards.camera.noStill')}
+          </span>
+        )}
+        {status === 'ok' && src !== null && (
+          <img
+            src={src}
+            alt={t('dashboards.camera.still', { name })}
+            draggable={false}
+            className={cn(
+              'absolute inset-0 size-full',
+              contain ? 'object-contain' : 'object-cover',
+            )}
+          />
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -97,7 +79,7 @@ function LiveDialog({ deviceId, name, onClose }: LiveDialogProps): ReactNode {
         </DialogHeader>
         <DialogBody>
           <Suspense fallback={<Skeleton className="aspect-video w-full" />}>
-            <LivePanel deviceId={deviceId} />
+            <CameraLive deviceId={deviceId} />
           </Suspense>
         </DialogBody>
       </DialogContent>
@@ -137,7 +119,13 @@ export function CameraWidget({ widget }: CoreWidgetProps): ReactNode {
         onClick={() => setLive(true)}
         className="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
-        <Still deviceId={deviceId} contain={widget.config['fit'] === 'contain'} name={name} />
+        <CameraStill
+          deviceId={deviceId}
+          contain={widget.config['fit'] === 'contain'}
+          name={name}
+          covered={live}
+          offline={tile?.state === 'offline'}
+        />
         <span className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-scrim to-transparent px-3 pb-3 pt-8 text-neutral-on">
           <span
             data-camera-state={tile?.state ?? 'unknown'}

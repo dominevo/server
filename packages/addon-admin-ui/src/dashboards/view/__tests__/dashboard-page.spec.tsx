@@ -184,6 +184,7 @@ describe('the widgets of a page', () => {
     await waitFor(() => expect(hub.run).toHaveBeenCalledTimes(1))
     expect(hub.run).toHaveBeenCalledWith(
       expect.objectContaining({ deviceId: 205, action: 'turnOff', ref: standIn.ref }),
+      { signal: expect.any(AbortSignal) },
     )
   })
 
@@ -211,7 +212,7 @@ describe('the widgets of a page', () => {
     fireEvent.click(more)
     await waitFor(() => expect(hub.run).toHaveBeenCalled())
     expect(hub.run).toHaveBeenCalledTimes(1)
-    expect(hub.run).toHaveBeenCalledWith(expect.objectContaining({ action: 'setLevel', value: 80 }))
+    expect(hub.run.mock.calls[0]?.[0]).toMatchObject({ action: 'setLevel', value: 80 })
   })
 
   it('keep the place of a device that is not there, or not reachable', async () => {

@@ -67,7 +67,7 @@ function ActionPart(props: PartProps<TileRowAction>): ReactNode {
       icon={part.icon}
       label={part.label.text}
       labelled={labelled}
-      disabled={commands.busy}
+      disabled={commands.blocked}
       className={solid ? TONE_FILL[tile.tone] : undefined}
       onPress={() =>
         void commands.ask({
@@ -100,7 +100,7 @@ function TogglePart(props: PartProps<PartOf<'toggle'>>): ReactNode {
       icon={next.icon}
       label={part.turnOn.label.text}
       pressed={part.on}
-      disabled={commands.busy}
+      disabled={commands.blocked}
       className={part.on ? 'bg-neutral-fill text-neutral-on' : undefined}
       onPress={() =>
         void commands.ask({
@@ -140,7 +140,7 @@ function StepperPart({ part, commands }: PartProps<PartOf<'stepper'>>): ReactNod
         type="button"
         variant="unstyled"
         aria-label={part.minus.label.text}
-        disabled={value === null || value <= part.min}
+        disabled={!commands.connected || value === null || value <= part.min}
         onClick={() => step(-part.step)}
         className={end}
       >
@@ -153,7 +153,7 @@ function StepperPart({ part, commands }: PartProps<PartOf<'stepper'>>): ReactNod
         type="button"
         variant="unstyled"
         aria-label={part.plus.label.text}
-        disabled={value === null || value >= part.max}
+        disabled={!commands.connected || value === null || value >= part.max}
         onClick={() => step(part.step)}
         className={end}
       >
@@ -172,7 +172,7 @@ function ChoicePart({ part, commands }: PartProps<PartOf<'choice'>>): ReactNode 
       <DropdownTrigger
         aria-label={label}
         title={label}
-        disabled={commands.busy}
+        disabled={commands.blocked}
         className={cn(PRESSABLE, NEUTRAL, 'w-8.5')}
       >
         <Icon className="size-4" aria-hidden />
@@ -218,7 +218,7 @@ interface UnitProps extends Omit<PartProps<TileRowPart>, 'part' | 'alone'> {
 
 function Unit({ unit, ...rest }: UnitProps): ReactNode {
   return (
-    <div className="flex gap-1.5">
+    <div className="flex max-w-full gap-1.5">
       {unit.parts.map((part, at) => (
         <Part key={at} part={part} alone={unit.parts.length === 1} {...rest} />
       ))}

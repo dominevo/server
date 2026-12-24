@@ -1,8 +1,9 @@
 /** Where the dashboards are mounted, and that neither address opens without a login. */
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../../layouts/ProtectedRoute'
+import { reportSdkConnectionState } from '../../lib/connection-health'
 import { createFakePort } from '../data/fake-port'
 import { DashboardsPortContext } from '../data/use-dashboards'
 import { adminDashboardRoutes, standaloneDashboardRoutes } from '../routes'
@@ -83,5 +84,17 @@ describe('the dashboards routes, over the one port above the router', () => {
     openAt(path)
     expect(screen.getByText('log in')).toBeTruthy()
     expect(screen.queryByText(/dashboards at/)).toBeNull()
+  })
+
+  it('says at /dashboard that the hub is away, which no admin layout does there', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('down')))
+    openAt('/dashboard')
+    await screen.findByText(/dashboards at/)
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => reportSdkConnectionState('disconnected'))
+    expect(await screen.findByText(/Server unreachable/)).toBeTruthy()
+    act(() => reportSdkConnectionState('connected'))
+    expect(screen.queryByRole('status')).toBeNull()
+    vi.unstubAllGlobals()
   })
 })
