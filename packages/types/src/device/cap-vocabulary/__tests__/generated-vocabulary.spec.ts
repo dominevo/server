@@ -105,8 +105,6 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-source',
   'app-rules',
   'calendar-digest-adoption',
-  // planning#1452: every person's own calendar reminder rule.
-  'calendar-notifications',
   // planning#1348: one typed picker source for devices, actions and notifiers.
   'pickable-entities',
   // planning#1383 (D1205): geocoding and the map provider as system singletons.

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1961 methods.**
+**262 capabilities · 1957 methods.**
 
 ## Method index
 
@@ -190,10 +190,6 @@
 | `broker.getState` | query | admin | broker |
 | `button.press` | mutation | protected | button |
 | `calendarDigestAdoption.adopt` | mutation | admin | calendar-digest-adoption |
-| `calendarNotifications.getMine` | query | protected | calendar-notifications |
-| `calendarNotifications.setMine` | mutation | protected | calendar-notifications |
-| `calendarNotifications.listAll` | query | admin | calendar-notifications |
-| `calendarNotifications.setFor` | mutation | admin | calendar-notifications |
 | `calendarSource.listCalendars` | query | admin | calendar-source |
 | `calendarSource.listEvents` | query | admin | calendar-source |
 | `calendarSource.listEventsChecked` | query | admin | calendar-source |
@@ -2548,20 +2544,6 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | adopt | `calendarDigestAdoption.adopt` | mutation | admin | `CalendarDigestAdoptInputSchema` | `CalendarDigestAdoptOutputSchema` |
-
-### `calendar-notifications` → `calendarNotifications.*`
-
-- **Source:** `packages/types/src/capabilities/calendar-notifications.cap.ts:119`
-- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
-- **Archetypes:** —
-- **Provider interface:** `ICalendarNotificationsProvider`
-
-| Method | tRPC path | Kind | Auth | Input | Output |
-|---|---|---|---|---|---|
-| getMine | `calendarNotifications.getMine` | query | protected | `{}` | `CalendarNotificationsAnswerSchema` |
-| setMine | `calendarNotifications.setMine` | mutation | protected | `CalendarNotificationsPatchSchema` | `CalendarNotificationsAnswerSchema` |
-| listAll | `calendarNotifications.listAll` | query | admin | `{}` | `CalendarNotificationsRuleSchema[]` |
-| setFor | `calendarNotifications.setFor` | mutation | admin | `CalendarNotificationsSetForInputSchema` | `CalendarNotificationsAnswerSchema` |
 
 ### `calendar-source` → `calendarSource.*`
 

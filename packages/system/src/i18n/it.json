@@ -732,6 +732,7 @@
   "calendars.rules.reminders.targetsHelp": "Non sceglierne nessuno per inviare ai dispositivi della persona.",
   "calendars.rules.reminders.elsewhere": "Calendari seguiti e orari",
   "calendars.rules.reminders.elsewhereHelp": "I calendari seguiti, i loro promemoria, l'orario per gli eventi di un giorno intero e il silenzioso si cambiano nell'app Calendario. Salvando qui restano come sono.",
+  "calendars.rules.reminders.tooManyFollowed": "Si possono seguire al massimo {count} calendari.",
   "calendars.rules.reminders.summary.one": "{count} calendario seguito",
   "calendars.rules.reminders.summary.other": "{count} calendari seguiti",
   "calendars.rules.reminders.summaryMuted": "silenziato"

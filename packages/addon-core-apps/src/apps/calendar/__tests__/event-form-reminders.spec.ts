@@ -12,6 +12,7 @@ import type { CalendarEntry, CalendarEvent, MyCalendarNotifications } from '../c
 import { EventFormSheet } from '../EventFormSheet.js'
 import { NotifyEntryRow } from '../NotifyEntryRow.js'
 import { HubError, host, resetHost } from './host-stubs/fake-host.js'
+import { hubHolds } from './host-stubs/fake-rules.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
@@ -166,7 +167,7 @@ describe('the Notifications row above the calendars', () => {
   const entry = (): ReturnType<typeof render> => render(createElement(CalendarNotifyProvider, null, createElement(NotifyEntryRow, { onPress: () => host.navigated.push('Notifications') })))
 
   it('is drawn on a hub that has calendar notifications, and opens the page', async () => {
-    host.hub['calendarNotifications.getMine'] = { settings: { remindersEnabled: true, followed: {}, allDayTime: { daysBefore: 0, minuteOfDay: 480 }, mute: null, destinationIds: [] }, destinationOptions: [], suggestedReminders: [] }
+    hubHolds()
     const view = entry()
     fireEvent.click(await view.findByTestId('calendar-notify-entry'))
     expect(host.navigated).toEqual(['Notifications'])
@@ -182,7 +183,7 @@ describe('the Notifications row above the calendars', () => {
     const read = vi.fn(() => {
       throw new HubError('NOT_FOUND', 'any words')
     })
-    host.hub['calendarNotifications.getMine'] = read
+    host.hub['appRules.list'] = read
     const view = entry()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(read).toHaveBeenCalled()
@@ -190,7 +191,7 @@ describe('the Notifications row above the calendars', () => {
   })
 
   it('stays, so the page can say what failed, when reading them failed', async () => {
-    host.hub['calendarNotifications.getMine'] = () => {
+    host.hub['appRules.list'] = () => {
       throw new Error('offline')
     }
     const view = entry()

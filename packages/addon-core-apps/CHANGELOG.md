@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Calendar notification settings are saved as one of the hub's notification rules: a change made at the same time elsewhere is no longer overwritten, and devices that cannot be read are said to be unreadable
+
 ## [0.1.3] - 2026-12-24
 
 ### Changed

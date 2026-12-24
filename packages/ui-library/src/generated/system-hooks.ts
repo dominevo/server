@@ -515,18 +515,6 @@ export const useButtonPress: typeof trpc.button.press.useMutation = /*#__PURE__*
 /** Generated alias around `trpc.calendarDigestAdoption.adopt.useMutation`. */
 export const useCalendarDigestAdoptionAdopt: typeof trpc.calendarDigestAdoption.adopt.useMutation = /*#__PURE__*/ alias(() => trpc.calendarDigestAdoption.adopt.useMutation)
 
-/** Generated alias around `trpc.calendarNotifications.getMine.useQuery`. */
-export const useCalendarNotificationsGetMine: typeof trpc.calendarNotifications.getMine.useQuery = /*#__PURE__*/ alias(() => trpc.calendarNotifications.getMine.useQuery)
-
-/** Generated alias around `trpc.calendarNotifications.setMine.useMutation`. */
-export const useCalendarNotificationsSetMine: typeof trpc.calendarNotifications.setMine.useMutation = /*#__PURE__*/ alias(() => trpc.calendarNotifications.setMine.useMutation)
-
-/** Generated alias around `trpc.calendarNotifications.listAll.useQuery`. */
-export const useCalendarNotificationsListAll: typeof trpc.calendarNotifications.listAll.useQuery = /*#__PURE__*/ alias(() => trpc.calendarNotifications.listAll.useQuery)
-
-/** Generated alias around `trpc.calendarNotifications.setFor.useMutation`. */
-export const useCalendarNotificationsSetFor: typeof trpc.calendarNotifications.setFor.useMutation = /*#__PURE__*/ alias(() => trpc.calendarNotifications.setFor.useMutation)
-
 /** Generated alias around `trpc.calendars.listCalendars.useQuery`. */
 export const useCalendarsListCalendars: typeof trpc.calendars.listCalendars.useQuery = /*#__PURE__*/ alias(() => trpc.calendars.listCalendars.useQuery)
 

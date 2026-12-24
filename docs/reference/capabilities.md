@@ -4,7 +4,7 @@
 
 # Capabilities
 
-263 capability definitions in `packages/types/src/capabilities/`.
+262 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (147)
+## System-scoped (146)
 
 Singleton or collection providers, addressed without a device.
 
@@ -173,7 +173,6 @@ Singleton or collection providers, addressed without a device.
 | `board-key-source` | 3 | — | — | — | — | `provider-homeassistant` |
 | `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `provider-unraid` `smtp-nodemailer` |
 | `calendar-digest-adoption` | 1 | — | — | — | — | `calendars` |
-| `calendar-notifications` | 4 | — | — | — | — | `calendars` |
 | `calendar-source` | 8 | — | — | — | ✓ | `google-services` `provider-homeassistant` `waste-collections` `calendars` |
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `calendars-edit` | 4 | — | — | — | — | — |

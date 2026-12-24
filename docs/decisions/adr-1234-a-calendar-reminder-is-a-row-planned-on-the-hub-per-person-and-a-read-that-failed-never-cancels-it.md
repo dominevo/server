@@ -5,7 +5,7 @@ status: accepted
 date: 2026-12-24
 supersedes:
 applies-to:
-  - packages/types/src/capabilities/calendar-notifications.cap.ts
+  - packages/types/src/capabilities/calendar-reminder-settings.ts
   - packages/types/src/capabilities/calendar-source.cap.ts
   - packages/system/src/builtins/calendars/calendar-reminder-engine.ts
   - packages/system/src/builtins/calendars/calendar-reminder-plan.ts
@@ -14,7 +14,7 @@ applies-to:
   - packages/system/src/builtins/calendars/calendar-notify-store.ts
   - packages/system/src/builtins/calendars/calendars-checked-read.ts
   - packages/system/src/builtins/calendars/calendars-edit-reminders.ts
-  - packages/system/src/builtins/calendars/calendar-notifications-provider.ts
+  - packages/system/src/builtins/calendars/calendar-rule-source.ts
   - packages/addon-provider-homeassistant/src/ha-calendar-source.ts
 ---
 
@@ -38,11 +38,11 @@ the source.
 
 ## Decision
 
-**Every person has their own rule** (`calendar-notifications`: `getMine` / `setMine`, and
-`listAll` / `setFor` for an administrator only: both carry `role: 'admin'`, so holding the
-calendar feature does not open them): reminders on or off, the calendars they follow
+**Every person has their own rule**: reminders on or off, the calendars they follow
 with the default reminders for each, their all-day time, a mute, and where it is sent. A
-person with no rule follows nothing.
+person with no rule follows nothing. It is the calendars' `reminders` kind of notification
+rule (one per person), read and saved through `app-rules`, which decides who may see and
+change it (D1244). The capability it first had of its own is gone.
 
 **What fires** for a person who follows the calendar: the event's own `reminders` when it
 has them, else the person's default for that calendar; an empty list is nobody. An all-day
@@ -88,8 +88,8 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   one that was deleted or disabled, or that belongs to another person while this person is
   not an administrator, is left out and logged; with none left the reminder goes to the
   person's own devices. A target read that failed or was not complete drops nothing. The
-  same question is asked when a destination is saved (`setFor` included), so nothing can
-  be chosen that would not be used.
+  same question is asked when a destination is saved, by `app-rules`, so nothing can be
+  chosen that would not be used.
 - A row that was handed over is never planned again: its key is spent, also when the
   person later moves their all-day time (the all-day key carries no time).
 
@@ -143,6 +143,6 @@ e-mail address), is replaced by that hash before the sentence is logged.
 
 `packages/system/src/builtins/calendars/__tests__/calendar-reminder-engine.spec.ts`
 (each guard above has a case that fails without it), `calendars-checked-read.spec.ts`,
-`calendars-edit-reminders.spec.ts`, `calendar-notifications-provider.spec.ts`, and the
+`calendars-edit-reminders.spec.ts`, `calendar-rule-source.spec.ts`, and the
 checked-read specs of each source. No guard script: review only for a new source that
 answers "empty" for a failed read.

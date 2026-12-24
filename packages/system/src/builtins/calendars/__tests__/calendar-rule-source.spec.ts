@@ -1,5 +1,6 @@
 /** The calendars' rules behind the common rules capability (planning#1504). */
 import {
+  CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   defaultCalendarNotifications,
   type RuleChangeResult,
   type SourceRule,
@@ -167,6 +168,46 @@ describe("a person's reminders", () => {
     expect(second.rev).toBeGreaterThan(first.rev)
     expect((await save(first.rev, ['phone'])).status).toBe('conflict')
     expect((await w.reminders.load('ann')).destinationIds).toEqual(['chat'])
+  })
+
+  it('a person follows a bounded number of calendars, and one too many changes nothing', async () => {
+    const { w, source } = await sourceWorld()
+    const following = (count: number) =>
+      source.saveRule({
+        kindId: 'reminders',
+        id: remindersRuleId('ann'),
+        ownerUserId: 'ann',
+        name: 'x',
+        enabled: true,
+        config: {
+          followed: Object.fromEntries(
+            Array.from({ length: count }, (_, i) => [`c${i}`, { enabled: true, reminders: [] }]),
+          ),
+        },
+      })
+    ruleOf(await following(CALENDAR_NOTIFICATIONS_FOLLOWED_MAX))
+    const tooMany = await following(CALENDAR_NOTIFICATIONS_FOLLOWED_MAX + 1)
+    expect(tooMany).toMatchObject({ status: 'invalid', issues: [{ path: 'followed' }] })
+    expect(Object.keys((await w.reminders.load('ann')).followed)).toHaveLength(
+      CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
+    )
+  })
+
+  it('the kind says what a calendar followed for the first time starts with, and it is no setting', async () => {
+    const { w, source } = await sourceWorld()
+    const kind = (await source.listKinds({})).find((k) => k.kindId === 'reminders')
+    expect(kind?.defaults['suggestedReminders']).toEqual([{ minutesBefore: 30 }])
+    ruleOf(
+      await source.saveRule({
+        kindId: 'reminders',
+        id: remindersRuleId('ann'),
+        ownerUserId: 'ann',
+        name: 'x',
+        enabled: true,
+        config: { ...kind?.defaults },
+      }),
+    )
+    expect(await w.reminders.load('ann')).toEqual(defaultCalendarNotifications())
   })
 
   it("nobody saves under another person's id", async () => {

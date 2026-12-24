@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1961 method paths across 263 capabilities.
+ * Coverage: 1957 method paths across 262 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -207,10 +207,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'broker.unsubscribe': { capName: "broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'button.press': { capName: "button", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'calendarDigestAdoption.adopt': { capName: "calendar-digest-adoption", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
-  'calendarNotifications.getMine': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view", adminGate: false } as const,
-  'calendarNotifications.listAll': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
-  'calendarNotifications.setFor': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
-  'calendarNotifications.setMine': { capName: "calendar-notifications", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "calendars.view", adminGate: false } as const,
   'calendars.getPreferences': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'calendars.importCalendarEvents': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'calendars.listCalendars': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -2033,7 +2029,6 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "broker",
   "button",
   "calendar-digest-adoption",
-  "calendar-notifications",
   "calendar-source",
   "calendars",
   "calendars-edit",
@@ -2409,7 +2404,6 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "board-key-source",
   "broker",
   "calendar-digest-adoption",
-  "calendar-notifications",
   "calendar-source",
   "calendars",
   "calendars-edit",

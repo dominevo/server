@@ -381,15 +381,18 @@ targets and icons are those of the builtin `native` declarations.
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
 - **Calendar's Notifications pages** (`NotificationsScreen.tsx`, `NotifyCalendarScreen.tsx`,
-  `calendar-notify-context.tsx`, `calendar-notify-model.ts`). Each person's own settings, read once
-  per app through `calendar-notifications.getMine` and shared by the two pages, the entry row above
+  `calendar-notify-context.tsx`, `calendar-notify-model.ts`, `calendar-notify-hub.ts`). Each person's own
+  settings are the calendars' `reminders` rule, read once per app through `app-rules` (`list` for the rule,
+  `listSources` for the devices that may be chosen) and shared by the two pages, the entry row above
   the calendars and the event form. Only what the hub confirmed is drawn, held in one place that reads
   and changes both write. A change is a function of the newest answer, run when its turn in the queue
   comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
   is read again before the next one goes. Opening either page reads the hub again behind the values
-  shown. A saved device the hub no longer offers is shown as unavailable and kept until the person
-  removes it: only an empty choice reads "All". A calendar followed for the first time takes the answer's
-  `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
+  shown. A change is saved on the revision it was built on; when somebody saved in between, it is made
+  again on the newer rule. Devices the hub could not read (`targetOptions: null`) are said to be unreadable,
+  never "none". A saved device the hub no longer offers is shown as unavailable and kept until the person
+  removes it: only an empty choice reads "All". A calendar followed for the first time takes the
+  `suggestedReminders` of the rule kind's defaults (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an
   unknown procedure (`NOT_FOUND`, `calendar-hub-errors.ts`) has no such feature and draws no entry row;
   any other failure is said, with Retry. The event form sends an event's own `reminders` / `allDayReminder` only when they changed

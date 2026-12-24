@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1660 shared schemas.**
+**1652 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1188,11 +1188,6 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `id?`: `string`
 - `data`: `Record<string, unknown>`
 
-### `CalendarAllDayTimeSchema`
-
-- `daysBefore`: `number`
-- `minuteOfDay`: `number`
-
 ### `CalendarCreateEventInputSchema`
 
 - `calendarId`: `string`
@@ -1342,41 +1337,6 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 
 - `{ ok: true; event?: CalendarEventSchema; leftInSource?: CalendarMoveFollowUpSchema; changesNotSaved?: CalendarMoveFollowUpSchema }`
 - `{ ok: false; reason: CalendarMoveRefusalReasonSchema; detail?: string; losses?: CalendarMoveLossSchema[]; outcomeUnknown?: true }`
-
-### `CalendarNotificationDestinationSchema`
-
-- `id`: `string`
-- `label`: `string`
-- `kind`: `string`
-
-### `CalendarNotificationsAnswerSchema`
-
-- `settings`: `MyCalendarNotificationsSchema`
-- `destinationOptions`: `CalendarNotificationDestinationSchema[]`
-- `suggestedReminders`: `CalendarReminderSchema[]`
-
-### `CalendarNotificationsPatchSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-
-### `CalendarNotificationsRuleSchema`
-
-- `userId`: `string`
-- `userName`: `string`
-- `settings`: `MyCalendarNotificationsSchema`
-
-### `CalendarNotificationsSetForInputSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-- `userId`: `string`
 
 ### `CalendarPreferenceEntrySchema`
 
@@ -3928,11 +3888,6 @@ Enum: `"replace" \| "add"`
 - `seriesFolder`: `string`
 - `existing`: `boolean`
 
-### `FollowedCalendarSchema`
-
-- `enabled`: `boolean`
-- `reminders`: `CalendarReminderSchema[]`
-
 ### `FollowedMovieSchema`
 
 - `kind`: `"movie"`
@@ -6305,14 +6260,6 @@ Array of `MotionSourceEnum`
 - `{ mode: "off" }`
 - `{ mode: "forever" }`
 - `{ mode: "until"; until: number }`
-
-### `MyCalendarNotificationsSchema`
-
-- `remindersEnabled`: `boolean`
-- `followed`: `Record<string, FollowedCalendarSchema>`
-- `allDayTime`: `CalendarAllDayTimeSchema`
-- `mute`: `{ untilMs: number \| null } \| null`
-- `destinationIds`: `string[]`
 
 ### `NativeCropBboxSchema`
 

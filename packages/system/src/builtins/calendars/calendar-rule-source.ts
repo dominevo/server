@@ -4,6 +4,7 @@
  * rule is the named owner's, that its settings can be used, and that nobody saved in between.
  */
 import {
+  CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   defaultCalendarNotifications,
   MyCalendarNotificationsSchema,
   type INotificationSourceProvider,
@@ -134,6 +135,12 @@ export function createCalendarRuleSource(
       remindersEnabled: input.enabled,
     })
     if (!parsed.success) return invalid(parsed.error)
+    if (Object.keys(parsed.data.followed).length > CALENDAR_NOTIFICATIONS_FOLLOWED_MAX) {
+      const message = calendarText('en', 'reminders.tooManyFollowed', {
+        count: CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
+      })
+      return { status: 'invalid', issues: [{ path: 'followed', message }] }
+    }
     const done = await reminders.change(userId, input.ifRev, () => parsed.data, deps.now())
     if (done.status === 'conflict') {
       return { status: 'conflict', rule: remindersView(done.rule, 'en') }
