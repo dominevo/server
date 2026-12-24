@@ -35,8 +35,10 @@ export interface TileStateLook {
   readonly primary: TileActionId | null
   readonly confirm: TileConfirm | null
   /**
-   * The directions an UNKNOWN state offers side by side, none selected (planning#1465). Only an
-   * `unknown` row carries one; the projection keeps the ones the device supports.
+   * The directions a state offers side by side, none selected; the projection keeps the ones the
+   * device supports. An `unknown` row carries one (planning#1465), and so does a jammed lock
+   * (planning#1540), whose list row then offers both ways instead of its primary. Only an `unknown`
+   * tile sends it as `tile.pair`: a jammed one keeps its primary there.
    */
   readonly pair?: readonly TileActionId[]
 }
@@ -222,7 +224,7 @@ export const TILE_LOOK: TileLookTable = {
     lock: {
       locked: look('success', 'unlock', { confirm: 'unlock' }),
       unlocked: look('warning', 'lock'),
-      jammed: look('danger', 'retry'),
+      jammed: look('danger', 'retry', { pair: ['lock', 'unlock'] }),
       moving: look('primary', null, pulse),
       unknown: unknownOf('lock', 'unlock'),
       offline: MUTED,

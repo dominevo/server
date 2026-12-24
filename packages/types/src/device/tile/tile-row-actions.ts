@@ -173,14 +173,14 @@ function allOf(input: TileRowInput, ids: readonly TileActionId[]): readonly Lead
 }
 
 /**
- * What the state leads with: the primary of a known state, or, while it is unknown, both directions
- * side by side with none selected (planning#1465). A state that offers neither gives nothing.
+ * What the state leads with: its primary, or both directions side by side with none selected when
+ * the look names a pair: an unknown state (planning#1465) and a jammed lock (planning#1540). A state
+ * that offers neither gives nothing.
  */
 function leads(input: TileRowInput): readonly Lead[] {
-  const { look, state } = input
+  const { look } = input
   if (look === null) return []
-  const ids: readonly TileActionId[] =
-    state === 'unknown' ? (look.pair ?? []) : look.primary === null ? [] : [look.primary]
+  const ids: readonly TileActionId[] = look.pair ?? (look.primary === null ? [] : [look.primary])
   return allOf(input, ids)
 }
 

@@ -368,15 +368,30 @@
               "type": "action",
               "command": {
                 "via": "run",
-                "action": "retry"
+                "action": "lock"
               },
               "label": {
                 "key": "vocab:hero.access.lockAction",
                 "params": {},
                 "text": "Chiudi"
               },
-              "icon": "refresh-cw",
+              "icon": "lock",
               "confirm": null,
+              "needsInput": false
+            },
+            {
+              "type": "action",
+              "command": {
+                "via": "run",
+                "action": "unlock"
+              },
+              "label": {
+                "key": "vocab:hero.access.unlockAction",
+                "params": {},
+                "text": "Apri"
+              },
+              "icon": "lock-open",
+              "confirm": "unlock",
               "needsInput": false
             }
           ]
