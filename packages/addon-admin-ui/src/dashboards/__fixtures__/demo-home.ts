@@ -32,7 +32,11 @@ const KITCHEN: DashboardSection = {
   id: 'kitchen1',
   title: 'Kitchen',
   icon: 'utensils',
-  widgets: [widget('tilekitc', 'device-tile', [117]), widget('tileoven', 'device-tile', [118])],
+  widgets: [
+    widget('tilekitc', 'device-tile', [117]),
+    widget('tileoven', 'device-tile', [118]),
+    widget('tiletv02', 'media-player', [123]),
+  ],
 }
 const SCENES: DashboardSection = {
   id: 'scenes01',
@@ -102,7 +106,15 @@ export const DEMO_HOME: DashboardContent = {
               at('charttmp', 0, 2, 4, 1),
             ),
             pos('hall0001', 4, 0, 4, at('camentry', 0, 0, 4, 2), at('tilelock', 0, 2, 4, 1)),
-            pos('kitchen1', 0, 1, 4, at('tilekitc', 0, 0, 2, 1), at('tileoven', 2, 0, 2, 1)),
+            pos(
+              'kitchen1',
+              0,
+              1,
+              4,
+              at('tilekitc', 0, 0, 2, 1),
+              at('tileoven', 2, 0, 2, 1),
+              at('tiletv02', 0, 1, 4, 1),
+            ),
             pos('scenes01', 4, 1, 4, at('scenengt', 0, 0, 2, 1), at('sceneout', 2, 0, 2, 1)),
           ],
         },
@@ -169,20 +181,6 @@ const climate = tiles.tile(113, {
   ],
 })
 
-const tv = tiles.tile(114, {
-  kind: 'media',
-  role: 'media',
-  icon: 'tv',
-  name: 'TV',
-  primary: tiles.action('turnOn', 'Turn on'),
-  remote: true,
-  // In the order of the hub: the volume with its mute, then the power.
-  rowActions: [
-    { id: 'setLevel', parts: [tiles.level(null), tiles.mute(false)] },
-    { id: 'turnOn', parts: [tiles.button('turnOn', 'Turn on')] },
-  ],
-})
-
 const oven = tiles.tile(118, {
   state: 'on',
   tone: 'primary',
@@ -200,7 +198,7 @@ export const DEMO_TILES: ReadonlyMap<number, DeviceTile> = new Map(
     tiles.lampOn(111),
     curtain,
     climate,
-    tv,
+    tiles.playerPlaying(114),
     tiles.reading(115, 'temperature', 'Temperature', '20.9°'),
     tiles.lockLocked(116),
     tiles.lampOff(117, 'Kitchen light'),
@@ -209,5 +207,6 @@ export const DEMO_TILES: ReadonlyMap<number, DeviceTile> = new Map(
     tiles.scene(120, 'Leaving', 'door-closed'),
     tiles.lockUnknown(121),
     tiles.offline(122),
+    tiles.playerOff(123, 'Kitchen TV'),
   ].map((one): readonly [number, DeviceTile] => [one.authority, one]),
 )

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
+- The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
 
 ## [0.1.138] - 2026-12-24
 

@@ -59,24 +59,14 @@ export const stepper = (
   plus: { label: text('More'), icon: 'plus' },
 })
 
-/** The mute of a player: a switch the hub addresses by the name of its control. */
-export const mute = (on: boolean): TileRowPart => ({
-  type: 'toggle',
-  on,
-  turnOn: {
-    command: { via: 'control', control: 'volume.mute', operand: 'on' },
-    label: text('Mute'),
-    icon: 'volume-x',
-    confirm: null,
-    needsInput: false,
-  },
-  turnOff: {
-    command: { via: 'control', control: 'volume.mute', operand: 'off' },
-    label: text('Unmute'),
-    icon: 'volume-x',
-    confirm: null,
-    needsInput: false,
-  },
+/** A control of the detail the hub runs by its name: it has no action id. */
+const control = (id: string, label: string, icon: TileRowAction['icon']): TileRowPart => ({
+  type: 'action',
+  command: { via: 'control', control: id },
+  label: text(label),
+  icon,
+  confirm: null,
+  needsInput: false,
 })
 
 export const tile = (deviceId: number, over: Partial<DeviceTile>): DeviceTile => ({
@@ -108,6 +98,46 @@ export const tile = (deviceId: number, over: Partial<DeviceTile>): DeviceTile =>
 
 export const level = (value: number | null): TileRowPart =>
   stepper('setLevel', value, '%', 10, { min: 0, max: 100 })
+
+const player = (deviceId: number, name: string, over: Partial<DeviceTile>): DeviceTile =>
+  tile(deviceId, {
+    kind: 'media',
+    role: 'media',
+    glyph: 'media.media',
+    icon: 'tv',
+    accent: 'media',
+    name,
+    remote: true,
+    ...over,
+  })
+
+/** A player that is off can only be turned on: no volume. */
+export const playerOff = (deviceId: number, name = 'TV'): DeviceTile =>
+  player(deviceId, name, {
+    primary: action('turnOn', 'Turn on'),
+    rowActions: [{ id: 'turnOn', parts: [button('turnOn', 'Turn on')] }],
+  })
+
+/** A player that is on: the volume with its mute, then pause, then the tracks; no power. */
+export const playerPlaying = (deviceId: number, name = 'TV'): DeviceTile =>
+  player(deviceId, name, {
+    state: 'playing',
+    tone: 'primary',
+    lit: true,
+    stateText: text('Running'),
+    primary: action('pause', 'Pause'),
+    rowActions: [
+      { id: 'setLevel', parts: [level(30), control('volume.mute', 'Mute', 'volume-x')] },
+      { id: 'play', parts: [button('pause', 'Pause')] },
+      {
+        id: 'skip',
+        parts: [
+          control('playback.previous', 'Previous', 'skip-back'),
+          control('playback.next', 'Next', 'skip-forward'),
+        ],
+      },
+    ],
+  })
 
 export const lampOn = (deviceId: number, name = 'Lamp'): DeviceTile =>
   tile(deviceId, {

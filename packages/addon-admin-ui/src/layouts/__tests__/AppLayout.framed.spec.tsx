@@ -10,9 +10,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
+import type { ConnectionBanner } from '../../lib/connection-health'
 import { AppLayout } from '../AppLayout'
 
 const viewport = vi.hoisted(() => ({ mobile: false }))
+const health = vi.hoisted((): { banner: ConnectionBanner | null } => ({ banner: null }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
@@ -86,20 +88,26 @@ vi.mock('../../hooks/use-server-name', () => ({
   useServerName: () => ({ info: { name: 'Home hub' } }),
 }))
 vi.mock('../../hooks/useConnectionHealth', () => ({ useConnectionHealth: () => null }))
-vi.mock('../../lib/connection-health', () => ({ describeConnectionHealth: () => null }))
+vi.mock('../../lib/connection-health', () => ({ describeConnectionHealth: () => health.banner }))
 vi.mock('../AddonPageLoader', () => ({ flattenPages: () => [] }))
 vi.mock('../AddonPageFrame', () => ({
   ShellContentBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 vi.mock('../KeepAliveOutlet', () => ({ KeepAliveOutlet: () => null }))
 
+const LOST: ConnectionBanner = {
+  severity: 'danger',
+  message: 'Server unreachable',
+  i18nKey: 'connection.unreachable',
+  showSpinner: true,
+}
 const HELLO = { dominevo: 'app-bridge', v: 1, type: 'hello' } as const
 const originalParent = Object.getOwnPropertyDescriptor(window, 'parent')
 
-function mount() {
+function mount(path = '/devices') {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/devices']}>
+      <MemoryRouter initialEntries={[path]}>
         <AppLayout />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -121,6 +129,7 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear()
   viewport.mobile = false
+  health.banner = null
   if (originalParent !== undefined) Object.defineProperty(window, 'parent', originalParent)
 })
 
@@ -187,5 +196,23 @@ describe('AppLayout chrome in the viewer shell', () => {
     sayHello(window.parent)
     sayHello(window.parent, { ...HELLO, type: 'search', query: 'garage' })
     expect(screen.getByTestId('floating-search').textContent).toBe('garage')
+  })
+})
+
+describe('the connection banner of AppLayout', () => {
+  const isOverlay = (): boolean => screen.getByRole('status').className.split(' ').includes('fixed')
+
+  beforeEach(() => {
+    health.banner = LOST
+  })
+
+  it.each(['/dashboards', '/dashboards/dash1/page1'])('has its own row on %s', (path) => {
+    mount(path)
+    expect(isOverlay()).toBe(false)
+  })
+
+  it('lies over every other page', () => {
+    mount('/devices')
+    expect(isOverlay()).toBe(true)
   })
 })

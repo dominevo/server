@@ -78,20 +78,18 @@ export interface ShownControls {
   readonly labelled: boolean
 }
 
-/** A unit too wide for the tile without its stepper: the volume goes, its mute button stays. */
-function narrowed(unit: TileRowUnit, width: number): TileRowUnit {
-  if (unitWidth(unit, false) <= width) return unit
+/** A unit without its stepper: the volume goes, its mute button stays. A stepper alone stays too. */
+function withoutStepper(unit: TileRowUnit): TileRowUnit {
   const buttons = unit.parts.filter(({ type }) => type !== 'stepper')
   return buttons.length === 0 ? unit : { ...unit, parts: buttons }
 }
 
 /** Drops whole units from the end, in priority order, never a `keep` one. */
-function fitting(
-  offered: readonly TileRowUnit[],
+function leadingThatFit(
+  units: readonly TileRowUnit[],
   width: number,
   rows: number,
 ): readonly TileRowUnit[] {
-  const units = offered.map((unit) => narrowed(unit, width))
   let row = 1
   let used = 0
   let full = false
@@ -110,6 +108,20 @@ function fitting(
     full = true
     return unit.keep === true
   })
+}
+
+/**
+ * Steppers give way when more units fit without them. The larger of two counts that only grow with
+ * the width: a wider tile never offers fewer units than a narrower one.
+ */
+function fitting(
+  units: readonly TileRowUnit[],
+  width: number,
+  rows: number,
+): readonly TileRowUnit[] {
+  const whole = leadingThatFit(units, width, rows)
+  const compact = leadingThatFit(units.map(withoutStepper), width, rows)
+  return compact.length > whole.length ? compact : whole
 }
 
 /** A guarded tile (a lock, an alarm) spells its actions out when they all fit. */

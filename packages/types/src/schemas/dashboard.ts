@@ -96,7 +96,13 @@ export const SectionPosSchema: KeepsUnknown<typeof SectionPosShape> =
   })
 export type SectionPos = z.infer<typeof SectionPosSchema>
 
-const PageLayoutShape = z.object({ sections: z.array(SectionPosSchema) })
+const PageLayoutShape = z.object({
+  /**
+   * In the order a person reads them. The order has a meaning of its own: `x` and `y` alone do not
+   * tell it, and the client derives the other breakpoints from it. Store and return it unchanged.
+   */
+  sections: z.array(SectionPosSchema),
+})
 
 export const PageLayoutSchema: KeepsUnknown<typeof PageLayoutShape> = PageLayoutShape.loose()
 export type PageLayout = z.infer<typeof PageLayoutSchema>

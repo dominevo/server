@@ -1,13 +1,14 @@
+import type { DeviceTile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   action,
   button,
   lampOn,
-  level,
   lockLocked,
   lockUnknown,
-  mute,
   offline,
+  playerOff,
+  playerPlaying,
   tile,
 } from '../../__fixtures__/tiles'
 import { controlRows, shownControls, unitsOf } from '../tile-controls'
@@ -54,18 +55,35 @@ describe('the controls of a tile', () => {
     expect(idsOf(shownControls(remote, 140, 94).units)).toEqual(['turnOn'])
   })
 
-  it('of a player on a narrow tile keep mute and power, without the volume', () => {
-    const player = tile(101, {
-      remote: true,
-      rowActions: [
-        { id: 'setLevel', parts: [level(40), mute(false)] },
-        { id: 'turnOn', parts: [button('turnOff', 'Turn off')] },
-      ],
-    })
-    const partsAt = (width: number): readonly (readonly string[])[] =>
-      shownControls(player, width, 94).units.map(({ parts }) => parts.map(({ type }) => type))
-    expect(partsAt(150)).toEqual([['toggle'], ['action']])
-    expect(partsAt(260)).toEqual([['stepper', 'toggle'], ['action']])
+  const partsAt = (of: DeviceTile, width: number, height = 94): readonly string[] =>
+    shownControls(of, width, height).units.flatMap(({ parts }) =>
+      parts.map((part) => (part.type === 'action' ? part.label.text : part.type)),
+    )
+
+  it('of a player give up the volume, never the mute, for what comes after it', () => {
+    const playing = playerPlaying(101)
+    expect(partsAt(playing, 80)).toEqual(['Mute'])
+    expect(partsAt(playing, 150)).toEqual(['Mute', 'Pause'])
+    expect(partsAt(playing, 198)).toEqual(['Mute', 'Pause', 'Previous', 'Next'])
+    expect(partsAt(playing, 300)).toEqual(['stepper', 'Mute', 'Pause', 'Previous', 'Next'])
+    expect(partsAt(playerOff(101), 300)).toEqual(['Turn on'])
+  })
+
+  it('keep a value with no button beside it, where it fits', () => {
+    expect(partsAt(lampOn(101), 140)).toEqual(['Turn off', 'stepper'])
+  })
+
+  it('are never fewer on a wider tile', () => {
+    const offered = [playerPlaying(101), playerOff(101), lampOn(101), lockLocked(101)]
+    for (const one of offered) {
+      for (const height of [94, 146, 198]) {
+        const counts = Array.from(
+          { length: 400 },
+          (_, width) => shownControls(one, width, height).units.length,
+        )
+        expect(counts).toEqual([...counts].sort((a, b) => a - b))
+      }
+    }
   })
 
   it('are spelled out on a lock, where they fit', () => {

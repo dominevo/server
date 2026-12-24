@@ -62,6 +62,7 @@ const DEVICES = [
   device(115, 'Temperature', 'sensor', 'Living room'),
   device(116, 'Front door', 'lock', 'Hall'),
   device(117, 'Kitchen light', 'light', 'Kitchen'),
+  device(123, 'Kitchen television', 'media-player', 'Kitchen'),
 ]
 
 function search({ ids, types }: SearchInput) {
@@ -83,11 +84,11 @@ function search({ ids, types }: SearchInput) {
 
 const ROOMS = {
   cameras: [101],
-  devices: [111, 112, 113, 114, 115, 116, 117],
+  devices: [111, 112, 113, 114, 115, 116, 117, 123],
   locations: [
     { id: 'living', name: 'Living room', icon: 'sofa', deviceIds: [111, 112, 113, 114, 115] },
     { id: 'hall', name: 'Hall', icon: 'door-open', deviceIds: [101, 116] },
-    { id: 'kitchen', name: 'Kitchen', icon: 'utensils', deviceIds: [117] },
+    { id: 'kitchen', name: 'Kitchen', icon: 'utensils', deviceIds: [117, 123] },
   ],
   containers: [],
 }
