@@ -214,3 +214,25 @@ export function stampedWrite<T extends object>(
 ): T & { readonly updatedAt: number } {
   return { ...input, updatedAt: now }
 }
+
+export interface PlayerTitles {
+  readonly title: string
+  readonly subtitle: string
+}
+
+/** The two lines over the picture: the series and its episode, or the title and its year. */
+export function playerTitles(
+  detail: Pick<
+    MediaItemSummary,
+    'kind' | 'title' | 'year' | 'seasonNumber' | 'episodeNumber'
+  > | null,
+  seriesTitle: string | null,
+): PlayerTitles {
+  if (detail === null) return { title: '', subtitle: '' }
+  if (detail.kind !== 'episode')
+    return { title: detail.title, subtitle: detail.year?.toString() ?? '' }
+  return {
+    title: seriesTitle ?? detail.title,
+    subtitle: `${episodeCode(detail)} · ${detail.title}`,
+  }
+}

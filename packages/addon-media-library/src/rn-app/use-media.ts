@@ -478,7 +478,10 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       // A paged list is not read again page after page for one mark: its tile takes the new
       // progress where it stands, and the list is only noted as old, to be read when next opened.
       // One episode that was kept as watched does not make a series marked not watched a watched one.
-      const tile = { ...progress, watched: input.watched && progress.watched }
+      const tile =
+        progress.itemId === input.itemId
+          ? progress
+          : { ...progress, watched: input.watched && progress.watched }
       queryClient.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: BROWSE_KEY }, (data) =>
         data === undefined
           ? data

@@ -155,6 +155,8 @@ declare module 'react-native' {
       readonly nativeEvent: { readonly contentOffset: { readonly y: number } }
     }) => void
     readonly scrollEventThrottle?: number
+    /** Off while a bar inside the page is dragged: the native scroll would take the finger. */
+    readonly scrollEnabled?: boolean
     readonly children?: ReactNode
   }
   /** The imperative handle of a ScrollView ref. */
@@ -323,6 +325,8 @@ declare module 'react-native-video' {
   export interface VideoSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
+    /** Where the picture starts, in ms: applied before the first frame. */
+    readonly startPosition?: number
     /** Text tracks the player loads beside the file's own. */
     readonly textTracks?: readonly {
       readonly title: string
@@ -386,6 +390,8 @@ declare module 'react-native-video' {
     readonly onAudioTracks?: (data: OnAudioTracksData) => void
     readonly onTextTracks?: (data: OnTextTracksData) => void
     readonly onEnd?: () => void
+    /** The picture waits for data (`true`) or has enough to go on. A platform may not report the first load. */
+    readonly onBuffer?: (data: { readonly isBuffering: boolean }) => void
     readonly onError?: (error: unknown) => void
   }
   const Video: ComponentType<VideoProps & RefAttributes<VideoRef>>
@@ -445,6 +451,8 @@ declare module '@react-navigation/native-stack' {
   export interface NativeStackScreenOptions {
     readonly headerShown?: boolean
     readonly animation?: 'default' | 'fade' | 'none' | 'slide_from_right'
+    /** The iOS back swipe. From iOS 26 it can begin anywhere on the page, not only at its edge. */
+    readonly gestureEnabled?: boolean
     readonly contentStyle?: { readonly backgroundColor?: string }
   }
   export interface ScreenComponentProps<TParams> {

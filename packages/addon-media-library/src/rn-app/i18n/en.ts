@@ -134,6 +134,10 @@ export const EN: MediaCatalog = {
     'media.player.unsupported':
       "This player cannot open the library from this web address. Use the app or the hub's own web page.",
     'media.player.failed': 'Could not play this',
+    'media.player.waiting': 'Loading the video...',
+    'media.player.tooLong': 'The video is taking too long',
+    'media.player.tooLongBody':
+      'Nothing has played for {{seconds}} seconds. Check the connection and try again: it goes on from the same point.',
     'media.player.toggleControls': 'Show or hide the controls',
     'media.player.close': 'Close the player',
     'media.player.back10': 'Back 10 seconds',

@@ -30,6 +30,7 @@ export interface PanConfig {
   readonly onPanResponderMove?: (e: unknown, g: { dx: number; dy: number }) => void
   readonly onPanResponderRelease?: (e: unknown, g: { dx: number; dy: number }) => void
   readonly onPanResponderTerminate?: () => void
+  readonly onPanResponderTerminationRequest?: () => boolean
 }
 
 export interface FakeHost {
@@ -62,6 +63,8 @@ export interface FakeHost {
     }) => void
     onProgress?: (data: { currentTime: number }) => void
     onEnd?: () => void
+    onBuffer?: (data: { isBuffering: boolean }) => void
+    source?: { uri?: string; startPosition?: number }
     paused?: boolean
     volume?: number
     muted?: boolean
@@ -71,6 +74,11 @@ export interface FakeHost {
   /** The gesture recognisers the screens created, in order (the stand-in runs none). */
   panResponders: PanConfig[]
   videoSources: string[]
+  /** How many players were ever put on the page, and how many are there now. */
+  videosMounted: number
+  videosOpen: number
+  /** What the app wrote to the shell's log. */
+  logs: { level: string; message: string; data: unknown }[]
   /** The kit's per-hub, per-person store on this device (`useKitStorage`), every namespace in one map. */
   kitStorage: Map<string, string>
   /** The name the hub knows this phone by (`useKitPushStatus`); `null` when the shell has none. */
@@ -97,6 +105,9 @@ export function freshHost(): FakeHost {
     seeks: [],
     panResponders: [],
     videoSources: [],
+    videosMounted: 0,
+    videosOpen: 0,
+    logs: [],
     kitStorage: new Map(),
     deviceName: null,
   }

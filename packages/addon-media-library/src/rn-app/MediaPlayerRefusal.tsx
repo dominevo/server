@@ -3,7 +3,8 @@
  * the player really failed, or this kind of device is certain never to play the format. The last
  * is a table's verdict, not a fact about this device, so it always comes with "Try anyway"; these
  * forms offer a TV when the home server can play on one. When the hub could not say where the title
- * was left, the picture waits: ask again, or start over on purpose.
+ * was left, the picture waits: ask again, or start over on purpose. A file that did not come in time
+ * is asked for again, from the same point.
  */
 import React from 'react'
 import { MediaCannotPlay, type CannotPlayAction } from './MediaCannotPlay.js'
@@ -14,17 +15,20 @@ import {
   type ProbedFile,
 } from './media-playability.js'
 import { cannotPlayCopy } from './media-playability-text.js'
+import { WAIT_LIMIT_MS } from './media-player-wait.js'
 import { useMediaT } from './use-media-t.js'
 
 /**
  * `unsupported`: this page cannot be given the file at all. `load-failed`: the title or its file
  * could not be read. `failed`: the player gave up on it. `never`: not tried yet, refused up front.
+ * `too-long`: the picture waited for the file longer than a person should.
  * `position-unknown`: the saved position could not be read, so where to start is not known.
  */
 export type PlayerRefusalReason =
   | 'unsupported'
   | 'load-failed'
   | 'failed'
+  | 'too-long'
   | 'never'
   | 'position-unknown'
 
@@ -33,6 +37,8 @@ export interface PlayerRefusalInput {
   readonly loadFailed: boolean
   /** The player reported an error on this file. */
   readonly failed: boolean
+  /** The wait for the picture was given up. */
+  readonly tooLong: boolean
   readonly verdict: Playability
   /** The person asked to try a file refused up front. */
   readonly tryAnyway: boolean
@@ -45,6 +51,7 @@ export function playerRefusal(input: PlayerRefusalInput): PlayerRefusalReason | 
   if (!input.supported) return 'unsupported'
   if (input.loadFailed) return 'load-failed'
   if (input.failed) return 'failed'
+  if (input.tooLong) return 'too-long'
   if (input.verdict.verdict === 'cannot' && !input.tryAnyway) return 'never'
   return input.positionFailed ? 'position-unknown' : null
 }
@@ -97,6 +104,20 @@ export function MediaPlayerRefusal({
           label: t('media.movie.fromStart'),
           testID: 'media-cannot-start-over',
           onPress: onStartOver,
+        }}
+        onClose={onClose}
+      />
+    )
+  if (reason === 'too-long')
+    return (
+      <MediaCannotPlay
+        top={top}
+        title={t('media.player.tooLong')}
+        body={t('media.player.tooLongBody', { seconds: Math.round(WAIT_LIMIT_MS / 1_000) })}
+        secondary={{
+          label: t('media.common.retry'),
+          testID: 'media-cannot-retry',
+          onPress: onRetry,
         }}
         onClose={onClose}
       />

@@ -39,6 +39,12 @@ import {
 
 const Stack = createNativeStackNavigator()
 
+/**
+ * The two pages with a bar to drag. From iOS 26 the back swipe can begin anywhere on a page and takes
+ * the finger from the bar, so it is off here: the player's own Back and the shell's bar leave them.
+ */
+const DRAG_PAGE = { gestureEnabled: false } as const
+
 interface RouteProps<TParams> {
   readonly route: { readonly name: string; readonly params: TParams }
 }
@@ -136,8 +142,12 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
           <Stack.Screen name="Series" component={SeriesRoute} />
           <Stack.Screen name="Album" component={AlbumRoute} />
           <Stack.Screen name="Movie" component={MovieRoute} />
-          <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
-          <Stack.Screen name="Cast" component={CastRoute} />
+          <Stack.Screen
+            name="Play"
+            component={PlayRoute}
+            options={{ ...DRAG_PAGE, animation: 'fade' }}
+          />
+          <Stack.Screen name="Cast" component={CastRoute} options={DRAG_PAGE} />
           <Stack.Screen name="Search" component={SearchRoute} />
           <Stack.Screen name="Person" component={PersonRoute} />
           <Stack.Screen name="List" component={ListRoute} />

@@ -92,6 +92,8 @@ const load = (seconds: number): void =>
   act(() => fakeHost.video?.onLoad?.({ duration: seconds, audioTracks: [], textTracks: [] }))
 const at = (seconds: number): void =>
   act(() => fakeHost.video?.onProgress?.({ currentTime: seconds }))
+/** Where the file itself is asked to start, in ms: nothing is opened at the top and jumped away from. */
+const startedAt = (): number | undefined => fakeHost.video?.source?.startPosition
 /** A clock the spec moves; it also runs by itself so the queries and `waitFor` still settle. */
 const fakeClock = (): void => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
@@ -207,7 +209,8 @@ describe('the picture and the saved position', () => {
     await act(async () => answer(SAVED))
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     load(6000)
-    expect(fakeHost.seeks).toEqual([600])
+    expect(startedAt()).toBe(600_000)
+    expect(fakeHost.seeks).toEqual([])
   })
 
   it('Retry after a failure in mid-film comes back to where the picture was, not to the start', async () => {
@@ -220,7 +223,8 @@ describe('the picture and the saved position', () => {
     await waitFor(() => expect(view.queryByTestId('media-cannot-retry')).toBeNull())
     await waitFor(() => expect(fakeHost.video).not.toBeNull())
     load(6000)
-    expect(fakeHost.seeks.at(-1)).toBe(1234)
+    expect(startedAt()).toBe(1_234_000)
+    expect(fakeHost.seeks).toEqual([])
   })
 })
 
@@ -256,7 +260,8 @@ describe('a saved position the hub could not read', () => {
     fireEvent.click(retry)
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     load(6000)
-    expect(fakeHost.seeks).toEqual([4200])
+    expect(startedAt()).toBe(4_200_000)
+    expect(fakeHost.seeks).toEqual([])
     at(4230)
     await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 4_230_000 }))
   })
@@ -274,7 +279,8 @@ describe('a saved position the hub could not read', () => {
     fireEvent.click(await view.findByTestId('media-cannot-start-over'))
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     load(6000)
-    expect(fakeHost.seeks.filter((s) => s > 0)).toEqual([])
+    expect(startedAt()).toBeUndefined()
+    expect(fakeHost.seeks).toEqual([])
     at(30)
     await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 30_000 }))
   })
@@ -284,7 +290,8 @@ describe('a saved position the hub could not read', () => {
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     expect(view.queryByTestId('media-cannot-play')).toBeNull()
     load(6000)
-    expect(fakeHost.seeks.filter((s) => s > 0)).toEqual([])
+    expect(startedAt()).toBeUndefined()
+    expect(fakeHost.seeks).toEqual([])
   })
 })
 
@@ -377,10 +384,16 @@ describe('the controls over the picture', () => {
     load(6000)
     return view
   }
-  const wait = (ms: number): void =>
-    act(() => {
-      vi.advanceTimersByTime(ms)
-    })
+  /** Time passes while the picture plays: a player that reports no new position is waiting. */
+  let second = 0
+  const wait = (ms: number): void => {
+    for (let left = ms; left > 0; left -= 500) {
+      act(() => {
+        vi.advanceTimersByTime(Math.min(left, 500))
+      })
+      at((second += 1))
+    }
+  }
 
   it('fade a few seconds after the last touch while the picture plays', async () => {
     const view = await mount()

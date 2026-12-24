@@ -13,6 +13,7 @@ interface BoxProps {
   readonly accessibilityLabel?: string
   readonly accessibilityRole?: string
   readonly contentContainerStyle?: unknown
+  readonly scrollEnabled?: boolean
   /** How many lines a text may take before it is cut, so a spec can read what is allowed to wrap. */
   readonly numberOfLines?: number
   readonly onTouchStart?: () => void
@@ -72,6 +73,7 @@ export function ScrollView(p: BoxProps): ReturnType<typeof createElement> {
     {
       'data-testid': p.testID,
       'data-padding-bottom': paddingBottomOf(p.contentContainerStyle),
+      'data-scroll': p.scrollEnabled === false ? 'off' : 'on',
     },
     p.children,
   )

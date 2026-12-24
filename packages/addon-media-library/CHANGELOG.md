@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: when where you left a title cannot be read, the player, the film page and Next episode on a TV ask again instead of starting over and losing your place
 - Media app: a title you just watched resumes where you left it even when the home server cannot be asked again
 - Media app: a title you played on a TV, left on a weak connection or marked with its whole series no longer starts again from an old position
+- Media app: the seek bar of the player and of the TV remote follows the finger without moving the page, a video that does not start says it is loading and offers Retry from the same point after 30 seconds, and a film brought back from a TV opens in a new player where the TV was
 
 ## [0.1.48] - 2026-12-24
 

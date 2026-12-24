@@ -9,6 +9,7 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Platform, windowSize } from './host-stubs/react-native.js'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { PROGRESS_CLAIM_LIFETIME_MS } from '../../progress-cadence.js'
 import { CAST_REFUSALS } from '@dominevo/types'
 import { MediaCastBar } from '../MediaCastBar.js'
 import { MediaCastRemoteScreen } from '../MediaCastRemoteScreen.js'
@@ -673,6 +674,30 @@ describe('the series page on a computer', () => {
       fireEvent.click(await view.findByText('Play on Living room TV'))
       await waitFor(() => expect(starts().length).toBe(1))
       expect(starts()[0]?.input).toMatchObject({ itemId: 'e1', positionMs: 0 })
+    }))
+
+  it('an old answer that could not be read again is not where a TV starts', () =>
+    onComputer(async () => {
+      let refused = false
+      const view = mount([], {
+        'mediaLibrary.getProgress': () =>
+          refused ? Promise.reject(new Error('down')) : left('e1', 2_400_000),
+      })
+      await view.findByText(/^Resume S01E01/)
+      refused = true
+      const later = Date.now() + PROGRESS_CLAIM_LIFETIME_MS
+      const now = vi.spyOn(Date, 'now').mockImplementation(() => later)
+      try {
+        fireEvent.click(view.getByTestId('media-series-cast-button'))
+        expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+        fireEvent.click(view.getByTestId('media-cast-start'))
+        await answered()
+        expect(starts()).toEqual([])
+        // the page itself still says where it was left
+        expect(view.getByText(/^Resume S01E01/)).toBeTruthy()
+      } finally {
+        now.mockRestore()
+      }
     }))
 
   it('an open sheet never takes the position of another episode the page moved on to', () =>

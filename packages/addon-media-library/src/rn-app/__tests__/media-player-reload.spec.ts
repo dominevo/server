@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { failedLoadPosition, reloadPositionFor, resolveLoadSeek } from '../media-player-reload.js'
+import {
+  failedLoadPosition,
+  needsSeek,
+  reloadPositionFor,
+  resolveLoadSeek,
+  sourceStartMs,
+} from '../media-player-reload.js'
 
 describe('reloadPositionFor', () => {
   it('reloads at the position when the source changes', () => {
@@ -55,5 +61,22 @@ describe('failedLoadPosition — where Retry comes back to', () => {
   })
   it('nothing when the picture never ran: the first load resumes by its own rule', () => {
     expect(failedLoadPosition(null, 0)).toBeNull()
+  })
+})
+
+describe('sourceStartMs — the start the file is opened at', () => {
+  const first = { reloadAt: null, reachedMs: null, durationMs: 100_000, resumeAt: () => 60_000 }
+
+  it('a first load resumes; a reload comes back; a new file for the same title goes on', () => {
+    expect(sourceStartMs(first)).toBe(60_000)
+    expect(sourceStartMs({ ...first, reachedMs: 70_000 })).toBe(70_000)
+    expect(sourceStartMs({ ...first, reachedMs: 70_000, reloadAt: 80_000 })).toBe(80_000)
+  })
+  it('a file of unknown length is opened at the top, never past its end', () => {
+    expect(sourceStartMs({ ...first, durationMs: null })).toBe(0)
+  })
+  it('only a start that turned out wrong is sought again', () => {
+    expect(needsSeek(60_000, 60_000)).toBe(false)
+    expect(needsSeek(0, 60_000)).toBe(true)
   })
 })

@@ -23,6 +23,11 @@ export interface TitleProgress {
    * has not answered or could not. A re-read that fails keeps the last answer.
    */
   readonly data: MediaProgress | null | undefined
+  /**
+   * Where a TV may be told to start: `data` while it is young enough, else `undefined`. An old
+   * answer that could not be read again is worth showing, but another device may have moved on.
+   */
+  readonly current: MediaProgress | null | undefined
   /** Not known, and the last ask failed: the page offers to ask again. */
   readonly failed: boolean
   readonly retry: () => void
@@ -73,5 +78,11 @@ export function useTitleProgress(itemId: string | null): TitleProgress {
   const fresh = useAnswerFresh(query.dataUpdatedAt)
   const { refetch } = query
   const retry = useCallback((): void => void refetch(), [refetch])
-  return { data: query.data, failed: query.isError && query.data === undefined, retry, fresh }
+  return {
+    data: query.data,
+    current: fresh ? query.data : undefined,
+    failed: query.isError && query.data === undefined,
+    retry,
+    fresh,
+  }
 }

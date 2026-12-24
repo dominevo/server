@@ -89,9 +89,10 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const progress = saved.data ?? null
   const durationMs = detail?.durationMs ?? null
   const entry = movieEntry(progress, durationMs)
-  // Where the TV starts: the last answer about the saved position - not zero while there is none.
+  // Where the TV starts: a recent answer about the saved position - not zero, nor an old one.
   const cast = useCastSheet({
-    position: positionKnown ? { itemId: movieId, positionMs: entry.positionMs } : null,
+    position:
+      saved.current !== undefined ? { itemId: movieId, positionMs: entry.positionMs } : null,
   })
   // Left on another device of this person: the page says where; while it runs on a TV that banner speaks.
   const elsewhere = pausedElsewhere({
@@ -122,7 +123,7 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openMenu)
   const onCast = useLatest((): void => {
-    if (saved.failed) saved.retry()
+    if (saved.current === undefined) saved.retry()
     cast.open({ itemId: movieId, title: detail?.title ?? '' })
   })
   const castable = cast.offered && detail !== undefined && detail !== null && detail.playable

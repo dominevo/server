@@ -301,19 +301,20 @@ export function MediaSeriesScreen({
   const barSpace = playing !== null && onTv === null ? CAST_BAR_SPACE : 0
   // On a computer the list ends above the bar: a row of text is never read through it.
   const dock = computer && barSpace > 0 ? insets.bottom + SPACING.lg + barSpace : 0
-  // Where a TV starts is the answer about the position, never the list's copy: that one may be old.
+  // Where a TV starts is a recent answer about the position: the list's copy, or one that could not
+  // be read again, may be old.
   const cast = useCastSheet({
     position:
-      entry === null || live.data === undefined
+      entry === null || live.current === undefined
         ? null
         : {
             itemId: entry.item.id,
-            positionMs: movieEntry(live.data, entry.item.durationMs).positionMs,
+            positionMs: movieEntry(live.current, entry.item.durationMs).positionMs,
           },
   })
   const onCast = useLatest((): void => {
     if (entry === null) return
-    if (live.failed) live.retry()
+    if (live.current === undefined) live.retry()
     cast.open({
       itemId: entry.item.id,
       title: `${detail?.title ?? ''} · ${episodeCode(entry.item)}`,

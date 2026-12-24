@@ -1,0 +1,266 @@
+// @vitest-environment jsdom
+/**
+ * A picture that does not come (planning#1571): the player says it is waiting, gives up after a bound
+ * with a Retry that goes on from the same point, leaves one line in the log for each step, and a
+ * title sent to a TV and brought back is played by a new player from where the TV was.
+ */
+import { createElement, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent } from '@testing-library/react'
+import { MediaCastRemoteScreen } from '../MediaCastRemoteScreen.js'
+import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
+import {
+  createPlayerWait,
+  STALL_AFTER_MS,
+  WAIT_LIMIT_MS,
+  WAIT_SHOWN_AFTER_MS,
+  type WaitEvent,
+} from '../media-player-wait.js'
+import { fakeHost } from './host-stubs/fake-host.js'
+import { mountScreen } from './mount.js'
+
+describe('the wait, by itself', () => {
+  const make = () => {
+    const events: WaitEvent[] = []
+    return { events, wait: createPlayerWait((e) => events.push(e)) }
+  }
+  const pass = (wait: ReturnType<typeof make>['wait'], ms: number): void => {
+    for (let t = 0; t < ms; t += 250) wait.tick(250)
+  }
+
+  it('a file that never comes is waited for, then given up once', () => {
+    const { events, wait } = make()
+    wait.opened()
+    pass(wait, WAIT_LIMIT_MS)
+    expect(events).toEqual([
+      { kind: 'started', cause: 'open' },
+      { kind: 'exceeded', elapsedMs: WAIT_LIMIT_MS },
+    ])
+  })
+
+  it('landing on the start is not playing; moving on from it is', () => {
+    const { events, wait } = make()
+    wait.opened()
+    pass(wait, WAIT_SHOWN_AFTER_MS)
+    wait.jumped(600_000)
+    wait.moved(600_040)
+    expect(events.length).toBe(1)
+    wait.moved(600_540)
+    expect(events[1]).toEqual({ kind: 'ended', by: 'running', elapsedMs: WAIT_SHOWN_AFTER_MS })
+  })
+
+  it('a picture that stops moving without a word is waiting too', () => {
+    const { events, wait } = make()
+    wait.opened()
+    wait.moved(0)
+    wait.moved(500)
+    pass(wait, STALL_AFTER_MS - 250)
+    expect(events).toEqual([])
+    wait.tick(250)
+    expect(events).toEqual([{ kind: 'started', cause: 'stalled' }])
+  })
+
+  it('shows sooner when the player itself says it is buffering', () => {
+    const { events, wait } = make()
+    wait.opened()
+    wait.moved(0)
+    wait.moved(500)
+    wait.buffering(true)
+    pass(wait, WAIT_SHOWN_AFTER_MS)
+    expect(events).toEqual([{ kind: 'started', cause: 'buffering' }])
+  })
+
+  it('a pause ends it, and the time before the pause does not count after it', () => {
+    const { events, wait } = make()
+    wait.opened()
+    pass(wait, WAIT_LIMIT_MS - 1_000)
+    wait.rest()
+    expect(events.at(-1)).toMatchObject({ kind: 'ended', by: 'rest' })
+    pass(wait, WAIT_LIMIT_MS - 1_000)
+    expect(events.some((e) => e.kind === 'exceeded')).toBe(false)
+  })
+})
+
+const MOVIE = {
+  id: 'm1',
+  kind: 'movie',
+  title: 'The Long Harbour',
+  addedAt: 1,
+  playable: true,
+  playPath: '/m/1',
+  durationMs: 6_000_000,
+  progress: null,
+}
+const SAVED = {
+  itemId: 'm1',
+  positionMs: 603_000,
+  durationMs: 6_000_000,
+  watched: false,
+  updatedAt: 5,
+}
+const load = (): void =>
+  act(() => fakeHost.video?.onLoad?.({ duration: 6000, audioTracks: [], textTracks: [] }))
+const at = (seconds: number): void =>
+  act(() => fakeHost.video?.onProgress?.({ currentTime: seconds }))
+const pass = async (ms: number): Promise<void> => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+const waits = () => fakeHost.logs.filter((l) => l.message.startsWith('playback wait'))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+describe('the player in front of a file that does not come', () => {
+  const mount = async () => {
+    const view = mountScreen(createElement(MediaPlayerScreen, { itemId: 'm1' }), {
+      'mediaLibrary.getItem': MOVIE,
+      'mediaLibrary.getProgress': SAVED,
+    })
+    await pass(10)
+    expect(fakeHost.videosOpen).toBe(1)
+    return view
+  }
+
+  it('says it is loading, with the way out in sight, until the picture moves', async () => {
+    const view = await mount()
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    await pass(WAIT_SHOWN_AFTER_MS)
+    expect(view.getByTestId('media-player-waiting').textContent).toContain('Loading the video')
+    // longer than the controls stay by themselves
+    await pass(10_000)
+    expect(view.getByLabelText('Close the player')).toBeTruthy()
+    load()
+    at(600)
+    expect(view.queryByTestId('media-player-waiting')).not.toBeNull()
+    at(600.5)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(waits().map((l) => l.message)).toEqual(['playback wait started', 'playback wait ended'])
+    expect(waits()[1]?.data).toMatchObject({ itemId: 'm1', positionMs: 600_500, by: 'running' })
+  })
+
+  it('gives up at the bound, lets the file go, and Retry goes on from the same point', async () => {
+    const view = await mount()
+    load()
+    at(1234)
+    at(1235)
+    await pass(WAIT_LIMIT_MS + STALL_AFTER_MS)
+    expect(view.getByTestId('media-cannot-play').textContent).toContain(
+      'The video is taking too long',
+    )
+    expect(fakeHost.videosOpen).toBe(0)
+    expect(waits().at(-1)).toMatchObject({
+      level: 'warn',
+      message: 'playback wait given up',
+      data: { itemId: 'm1', positionMs: 1_235_000, elapsedMs: WAIT_LIMIT_MS },
+    })
+    // the page that asks does not count on
+    const said = waits().length
+    await pass(WAIT_LIMIT_MS * 2)
+    expect(waits().length).toBe(said)
+
+    fireEvent.click(view.getByTestId('media-cannot-retry'))
+    await pass(10)
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+    expect(fakeHost.videosOpen).toBe(1)
+    expect(fakeHost.videosMounted).toBe(2)
+    expect(fakeHost.video?.source?.startPosition).toBe(1_235_000)
+  })
+
+  it('a paused picture is not waiting', async () => {
+    const view = await mount()
+    fireEvent.click(view.getByTestId('media-player-toggle'))
+    await pass(WAIT_LIMIT_MS * 2)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(view.queryByTestId('media-cannot-play')).toBeNull()
+  })
+
+  it('a source that starts in the right place is not sought again; a wrong length still is', async () => {
+    await mount()
+    load()
+    expect(fakeHost.seeks).toEqual([])
+    cleanup()
+    await mount()
+    // the file is much shorter than the hub said: the saved place is its end, so it starts over
+    act(() => fakeHost.video?.onLoad?.({ duration: 604, audioTracks: [], textTracks: [] }))
+    expect(fakeHost.video?.source?.startPosition).toBe(600_000)
+    expect(fakeHost.seeks).toEqual([0])
+  })
+})
+
+describe('sent to a TV, stopped there, and played here again', () => {
+  const TV = { deviceId: 1, name: 'Living room TV', state: 'idle', busy: false, sessionId: null }
+  const session = (over: Record<string, unknown> = {}) => ({
+    sessionId: 's1',
+    itemId: 'm1',
+    deviceId: 1,
+    userId: 'u1',
+    state: 'loading',
+    positionMs: null,
+    durationMs: null,
+    startedAt: 1,
+    endedReason: null,
+    ...over,
+  })
+  /** The one page on top: where the last `replace` went, as the stack shows it. */
+  function Pages(): ReactNode {
+    const [name, params] =
+      fakeHost.navCalls.filter((c) => c.method === 'replace').at(-1)?.args ?? []
+    const at = typeof params === 'object' && params !== null && 'at' in params ? params.at : null
+    return name === 'Cast'
+      ? createElement(MediaCastRemoteScreen, { key: 'cast', sessionId: 's1' })
+      : createElement(MediaPlayerScreen, {
+          key: name === undefined ? 'first' : 'again',
+          itemId: 'm1',
+          startAtMs: typeof at === 'number' ? at : null,
+        })
+  }
+
+  it('a new player opens where the TV was, and says it is waiting until it moves', async () => {
+    const view = mountScreen(createElement(Pages), {
+      'auth.me': { id: 'u1' },
+      'mediaLibrary.getItem': MOVIE,
+      'mediaLibrary.getProgress': SAVED,
+      'mediaCast.listTargets': [TV],
+      'mediaCast.list': [],
+      'mediaCast.start': { ok: true, session: session() },
+      'mediaCast.get': session({ state: 'playing', positionMs: 2_467_000, durationMs: 6_000_000 }),
+      'mediaCast.stop': { ok: true, positionMs: 2_470_000 },
+    })
+    await pass(50)
+    load()
+    at(700)
+    at(700.5)
+    expect(fakeHost.videosOpen).toBe(1)
+
+    fireEvent.click(view.getByTestId('media-player-cast'))
+    await pass(50)
+    fireEvent.click(view.getByText('Play on Living room TV'))
+    await pass(50)
+    // the file is let go as the TV takes the title, before the page has changed
+    expect(fakeHost.videosOpen).toBe(0)
+
+    view.again()
+    await pass(50)
+    fireEvent.click(view.getByTestId('media-cast-continue'))
+    await pass(50)
+    view.again()
+    await pass(WAIT_SHOWN_AFTER_MS + 100)
+    expect(fakeHost.videosMounted).toBe(2)
+    expect(fakeHost.videosOpen).toBe(1)
+    expect(fakeHost.video?.paused).toBe(false)
+    expect(fakeHost.video?.source?.startPosition).toBe(2_470_000)
+    expect(view.getByTestId('media-player-waiting')).toBeTruthy()
+    load()
+    at(2470)
+    at(2470.5)
+    expect(view.queryByTestId('media-player-waiting')).toBeNull()
+    expect(fakeHost.seeks).toEqual([])
+  })
+})

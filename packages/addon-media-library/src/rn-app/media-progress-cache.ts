@@ -140,7 +140,8 @@ export function createWrittenProgress(): WrittenProgress {
       return playing ? null : landedIn(itemId, turn)
     },
     settled: (itemId, answer, cached, turn) => {
-      if (answer !== null)
+      // an answer from before a TV took or left the title never replaces what landed after it
+      if (answer !== null && (landed.get(itemId)?.turn ?? turn) <= turn)
         landed.set(itemId, { turn, progress: newerProgress(landedIn(itemId, turn), answer) })
       const last = landedIn(itemId, turn)
       const stopped = playingNow.get(itemId) === false

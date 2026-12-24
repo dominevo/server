@@ -12,6 +12,7 @@ import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import type { MediaProgress } from '../media-model.js'
+import { createWrittenProgress } from '../media-progress-cache.js'
 import { useCastActions, useCastSession } from '../use-media-cast.js'
 import { MEDIA_KEY, useMediaProgressWriter, useProgress, useRefreshMedia } from '../use-media.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
@@ -90,7 +91,8 @@ describe('read as never begun, watched, and the next read fails', () => {
     await waitFor(() => expect(fakeHost.videoSources.length).toBe(1))
     await settle()
     load(7200)
-    expect(fakeHost.seeks).toEqual([4200])
+    expect(fakeHost.video?.source?.startPosition).toBe(4_200_000)
+    expect(fakeHost.seeks).toEqual([])
   })
 
   it('the film page offers to resume there', async () => {
@@ -269,6 +271,18 @@ describe('what a write leaves in the cache', () => {
   })
 })
 
+describe('an answer that comes after a TV took the title', () => {
+  it('never replaces the position written since this device plays it again', () => {
+    const written = createWrittenProgress()
+    written.asked('m1', true, 0)
+    written.asked('m1', true, 2)
+    written.settled('m1', place('m1', 3_000_000, 5), undefined, 2)
+    // the write from before the TV answers last
+    expect(written.settled('m1', place('m1', 600_000, 9), undefined, 0)).toBeNull()
+    expect(written.asked('m1', false, 2)?.positionMs).toBe(3_000_000)
+  })
+})
+
 describe('the player left while the connection stalls', () => {
   it('opened again, it starts at the last position that was written', async () => {
     fakeHost.hub['mediaLibrary.getItem'] = title()
@@ -290,7 +304,8 @@ describe('the player left while the connection stalls', () => {
     await waitFor(() => expect(fakeHost.videoSources.length).toBeGreaterThan(0))
     await settle()
     load(7200)
-    expect(fakeHost.seeks).toEqual([2397])
+    expect(fakeHost.video?.source?.startPosition).toBe(2_397_000)
+    expect(fakeHost.seeks).toEqual([])
   })
 })
 

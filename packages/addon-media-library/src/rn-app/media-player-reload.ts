@@ -45,6 +45,37 @@ export function resolveLoadSeek(
   return { seekMs: resumeMs > 0 ? resumeMs : null, consumeReload: false, markLoaded: true }
 }
 
+export interface SourceStart {
+  /** Where a reload was asked to come back to. */
+  readonly reloadAt: number | null
+  /** Where the picture is, once this title was loaded. */
+  readonly reachedMs: number | null
+  /** The file's length as the hub knows it. */
+  readonly durationMs: number | null
+  readonly resumeAt: (durationMs: number) => number | null
+}
+
+/**
+ * The start a source carries. Without the file's length a first start is left to the load, which knows
+ * it: a start past the end of the file would end the picture at once, and count as watched.
+ */
+export function sourceStartMs({ reloadAt, reachedMs, durationMs, resumeAt }: SourceStart): number {
+  if (reloadAt !== null) return reloadAt
+  if (reachedMs !== null) return reachedMs
+  return durationMs === null ? 0 : (resumeAt(durationMs) ?? 0)
+}
+
+/** A start this close to the asked one needs no seek. */
+const START_TOLERANCE_MS = 1_000
+
+/**
+ * Whether the loaded picture must still be moved to `wantedMs`: the source already carried its start,
+ * unless the file's real length changed the answer.
+ */
+export function needsSeek(wantedMs: number, givenMs: number): boolean {
+  return Math.abs(wantedMs - givenMs) > START_TOLERANCE_MS
+}
+
 /**
  * Where Retry comes back to after a load or the picture failed: the position a reload was on its
  * way to, else the last one the picture reached. `null` when it never ran - the first load then
