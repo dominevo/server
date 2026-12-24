@@ -171,7 +171,7 @@ export function MediaCastRemoteScreen({
   }
   const stop = (): void =>
     once(async () => {
-      await actions.stop(session.sessionId)
+      await actions.stop(session)
       nav.back()
     })
   const playNext = (): void => {

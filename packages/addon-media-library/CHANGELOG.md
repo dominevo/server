@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A library scan keeps a title's poster and plot when the metadata service does not answer
 - Media app: when where you left a title cannot be read, the player, the film page and Next episode on a TV ask again instead of starting over and losing your place
 - Media app: a title you just watched resumes where you left it even when the home server cannot be asked again
+- Media app: a title you played on a TV, left on a weak connection or marked with its whole series no longer starts again from an old position
 
 ## [0.1.48] - 2026-12-24
 

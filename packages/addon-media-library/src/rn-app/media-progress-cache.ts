@@ -45,13 +45,56 @@ export async function readPastWrites(
 }
 
 /**
+ * Titles this app sent to a TV, per cache. From then on the hub writes the position: the one this
+ * device remembers, or still writes while its player closes, is old.
+ */
+const sentToTv = new WeakMap<QueryClient, ReadonlySet<string>>()
+const onTv = (client: QueryClient): ReadonlySet<string> => sentToTv.get(client) ?? new Set()
+
+/** Whether a TV took the title, and this device has not played it since. */
+export function isOnTv(client: QueryClient, itemId: string): boolean {
+  return onTv(client).has(itemId)
+}
+
+/** This device plays the title again: what it writes counts. */
+export function playsHere(client: QueryClient, itemId: string): void {
+  if (isOnTv(client, itemId))
+    sentToTv.set(client, new Set([...onTv(client)].filter((id) => id !== itemId)))
+}
+
+type ProgressKeyOf = (itemId: string) => QueryKey
+
+/** Not known any more: an open page asks again, the others when they open. */
+const forget = (client: QueryClient, key: QueryKey): void =>
+  void client.resetQueries({ queryKey: key, exact: true })
+
+/** A TV took the title. It may have replaced an earlier one, so those are forgotten with it. */
+export function castStarted(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
+  const sent = new Set([...onTv(client), itemId])
+  sentToTv.set(client, sent)
+  for (const id of sent) forget(client, keyOf(id))
+}
+
+/** This person stopped the TV: where it got to is the hub's to say. */
+export function castStopped(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
+  playsHere(client, itemId)
+  forget(client, keyOf(itemId))
+}
+
+/** The hub says the playback ended. Heard again later, or after a stop, it changes nothing. */
+export function castEnded(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
+  if (isOnTv(client, itemId)) castStopped(client, keyOf, itemId)
+}
+
+/**
  * The answers to one player's writes. Nothing is kept per periodic write, which would redraw the
  * player: `settled` returns the position to keep only once the last write asked said "stopped", or
- * while the cache holds no position at all. A stop whose own write failed keeps the last one that
- * landed, whichever order the answers come in.
+ * while the cache holds no position at all. `asked` returns, for a stop, the last one that landed:
+ * it is kept before the stop is answered, because that answer may never come. A stop whose own
+ * write failed keeps it too, whichever order the answers come in.
  */
 export interface WrittenProgress {
-  readonly asked: (itemId: string, playing: boolean) => void
+  readonly asked: (itemId: string, playing: boolean) => MediaProgress | null
   readonly settled: (
     itemId: string,
     answer: MediaProgress | null,
@@ -63,7 +106,10 @@ export function createWrittenProgress(): WrittenProgress {
   const playingNow = new Map<string, boolean>()
   const landed = new Map<string, MediaProgress>()
   return {
-    asked: (itemId, playing) => void playingNow.set(itemId, playing),
+    asked: (itemId, playing) => {
+      playingNow.set(itemId, playing)
+      return playing ? null : (landed.get(itemId) ?? null)
+    },
     settled: (itemId, answer, cached) => {
       if (answer !== null) landed.set(itemId, newerProgress(landed.get(itemId), answer))
       const last = landed.get(itemId) ?? null

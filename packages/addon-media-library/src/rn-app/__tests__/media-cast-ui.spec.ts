@@ -566,7 +566,7 @@ describe('the series page on a computer', () => {
     seasonNumber: 1,
     episodeNumber: 1,
   }
-  const mount = (sessions: readonly unknown[]) =>
+  const mount = (sessions: readonly unknown[], over: Record<string, unknown> = {}) =>
     mountScreen(createElement(MediaSeriesScreen, { seriesId: 'sr1' }), {
       ...ME,
       'mediaLibrary.getItem': show,
@@ -577,6 +577,7 @@ describe('the series page on a computer', () => {
       'mediaLibrary.listContinue': [],
       'mediaCast.list': sessions,
       'mediaCast.listTargets': [tv(1, 'Living room TV')],
+      ...over,
     })
   const onComputer = async (run: () => Promise<void>): Promise<void> => {
     Platform.OS = 'web'
@@ -611,6 +612,26 @@ describe('the series page on a computer', () => {
     )
     expect(view.queryByTestId('media-series-cast-button')).toBeNull()
   })
+
+  it("while where the episode was left is not known, the list's own copy is never sent to a TV", () =>
+    onComputer(async () => {
+      const progress = {
+        itemId: 'e1',
+        positionMs: 2_400_000,
+        durationMs: 6_000_000,
+        watched: false,
+        updatedAt: 1,
+      }
+      const view = mount([], {
+        'mediaLibrary.listEpisodes': [{ ...first, progress }],
+        'mediaLibrary.getProgress': () => Promise.reject(new Error('down')),
+      })
+      fireEvent.click(await view.findByTestId('media-series-cast-button'))
+      expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+      fireEvent.click(view.getByTestId('media-cast-start'))
+      await new Promise((done) => setTimeout(done, 20))
+      expect(starts()).toEqual([])
+    }))
 
   it('the list ends above the bar, so no episode row is read through it', () =>
     onComputer(async () => {

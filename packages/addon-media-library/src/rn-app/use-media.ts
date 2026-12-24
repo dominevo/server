@@ -41,7 +41,14 @@ import {
   type StreamingTitle,
 } from './media-model.js'
 import { selectNextEpisode, stampedWrite } from './media-progress.js'
-import { createWrittenProgress, keepProgress, readPastWrites } from './media-progress-cache.js'
+import { applyParentMark } from './media-mark-cache.js'
+import {
+  createWrittenProgress,
+  isOnTv,
+  keepProgress,
+  playsHere,
+  readPastWrites,
+} from './media-progress-cache.js'
 import { usePlaybackDevice } from './use-playback-device.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
@@ -303,7 +310,7 @@ export function useAlbumVideos(albumId: string): UseQueryResult<readonly MediaIt
 }
 
 /** Where the caller's saved position in one item is cached. */
-const progressKey = (itemId: string | null) => [...MEDIA_KEY, 'progress', itemId] as const
+export const progressKey = (itemId: string | null) => [...MEDIA_KEY, 'progress', itemId] as const
 
 /**
  * The caller's saved position in one item. The player resumes from it and reads it once. A title
@@ -469,7 +476,7 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       }
       // A mark on a series answers for one of its episodes; what is cached of the others is not known any more.
       if (progress.itemId !== input.itemId)
-        queryClient.removeQueries({ queryKey: [...MEDIA_KEY, 'progress'], type: 'inactive' })
+        applyParentMark(queryClient, MEDIA_KEY, input.itemId, progress)
       keepProgress(queryClient, progressKey(progress.itemId), progress)
       // A paged list is not read again page after page for one mark: its tile takes the new
       // progress where it stands, and the list is only noted as old, to be read when next opened.
@@ -489,11 +496,16 @@ export function useMediaProgressWriter(): MediaProgressWriter {
   return useMemo(
     () => ({
       write: async (input) => {
-        written.asked(input.itemId, input.playing)
-        const answer = await setProgress.mutateAsync(input).catch(() => null)
         const key = progressKey(input.itemId)
-        const keep = written.settled(input.itemId, answer, queryClient.getQueryData(key))
-        if (keep !== null) keepProgress(queryClient, key, keep)
+        const keep = (position: MediaProgress | null): void => {
+          if (position !== null && !isOnTv(queryClient, input.itemId))
+            keepProgress(queryClient, key, position)
+        }
+        if (input.playing) playsHere(queryClient, input.itemId)
+        // before the answer, which may never come: the title can be opened again meanwhile
+        keep(written.asked(input.itemId, input.playing))
+        const answer = await setProgress.mutateAsync(input).catch(() => null)
+        keep(written.settled(input.itemId, answer, queryClient.getQueryData(key)))
         return answer
       },
       markWatched: (itemId, watched) => mark.mutateAsync({ itemId, watched }).catch(() => null),

@@ -200,8 +200,15 @@ capability and holds no state of its own:
   remote asks again and sends nothing if that fails too. A re-read that fails keeps the last
   answer, so that answer is kept as new as this app's own writes (`media-progress-cache.ts`): the
   hub's answer to `setProgress` is cached when playback stops and at the first position of a title
-  that had none, a mark at once, and the later `updatedAt` wins. Positions the hub writes for a
-  TV are not covered: the app learns them only from its next read.
+  that had none, a mark at once, and the later `updatedAt` wins. A stop
+  keeps the last write that landed before its own answer, which may never come. A mark on a series
+  forgets the position of every other episode, also under an open page (`media-mark-cache.ts`).
+- **A title on a TV has no remembered position.** The hub writes it, so the app drops its cached
+  copy when a TV takes the title, when this person stops it, and when `get` says it ended; the
+  closing player's last write is not cached either, until this device plays the title again. The
+  app does not hear of an end while no remote is open, nor of a playback another device started:
+  there it learns the position from its next read. The series page sends no start position until
+  `getProgress` answered: the list's copy may be old.
 - **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none

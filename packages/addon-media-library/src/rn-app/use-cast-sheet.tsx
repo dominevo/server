@@ -101,7 +101,7 @@ export function useContinueHere(options: ContinueHereOptions = {}): ContinueHere
     if (busy.current) return
     busy.current = true
     setPending(true)
-    void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session.sessionId))
+    void (session.state === 'ended' ? Promise.resolve(null) : actions.stop(session))
       .then((stoppedAt) => {
         // A title that played to its end has no second to continue at: the player's own rule decides.
         const at = remoteView(session).canContinueHere ? (stoppedAt ?? session.positionMs) : null

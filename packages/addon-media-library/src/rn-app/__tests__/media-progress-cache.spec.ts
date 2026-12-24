@@ -12,6 +12,7 @@ import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import type { MediaProgress } from '../media-model.js'
+import { useCastActions, useCastSession } from '../use-media-cast.js'
 import { MEDIA_KEY, useMediaProgressWriter, useProgress, useRefreshMedia } from '../use-media.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
 
@@ -232,6 +233,14 @@ describe('what a write leaves in the cache', () => {
     expect(cached()?.watched).toBe(true)
   })
 
+  it('a stop that is never answered: the last write that was is there at once', async () => {
+    const hook = await mount(place('m1', 600_000, 5))
+    await act(() => hook.current.writer.write(write(2_400_000, true)))
+    fakeHost.hub['mediaLibrary.setProgress'] = () => new Promise(() => undefined)
+    act(() => void hook.current.writer.write(write(2_410_000, false)))
+    expect(cached()?.positionMs).toBe(2_400_000)
+  })
+
   it('a mark on a series forgets the episodes it did not answer for', async () => {
     const hook = await mount(null)
     client.setQueryData(key('e1'), place('e1', 600_000, 5))
@@ -239,5 +248,166 @@ describe('what a write leaves in the cache', () => {
     await act(() => hook.current.writer.markWatched('sr1', true))
     expect(cached('e1')).toBeUndefined()
     expect(cached('e2')?.watched).toBe(true)
+  })
+
+  it('but keeps a newer position of the one it answered for', async () => {
+    const hook = await mount(null)
+    client.setQueryData(key('e2'), place('e2', 900_000, 20))
+    fakeHost.hub['mediaLibrary.markWatched'] = place('e2', 0, 9)
+    await act(() => hook.current.writer.markWatched('sr1', false))
+    expect(cached('e2')?.positionMs).toBe(900_000)
+  })
+
+  it('also the one an open page shows: not known while the re-read fails', async () => {
+    const hook = await mount(place('m1', 2_400_000, 5))
+    fakeHost.hub['mediaLibrary.getProgress'] = refuse
+    fakeHost.hub['mediaLibrary.markWatched'] = place('e2', 0, 9)
+    await act(() => hook.current.writer.markWatched('sr1', false))
+    await settle()
+    expect(hook.current.saved.data).toBeUndefined()
+    expect(hook.current.saved.isError).toBe(true)
+  })
+})
+
+describe('the player left while the connection stalls', () => {
+  it('opened again, it starts at the last position that was written', async () => {
+    fakeHost.hub['mediaLibrary.getItem'] = title()
+    fakeHost.hub['mediaLibrary.getProgress'] = place('m1', 600_000, 5)
+    const view = show(createElement(MediaPlayerScreen, { itemId: 'm1' }))
+    await waitFor(() => expect(fakeHost.videoSources.length).toBeGreaterThan(0))
+    await settle()
+    load(7200)
+    at(2400)
+    await settle()
+    const never = (): Promise<never> => new Promise(() => undefined)
+    fakeHost.hub['mediaLibrary.setProgress'] = never
+    fakeHost.hub['mediaLibrary.getProgress'] = never
+    at(2404)
+    view.unmount()
+    fakeHost.videoSources = []
+    fakeHost.seeks = []
+    show(createElement(MediaPlayerScreen, { itemId: 'm1' }))
+    await waitFor(() => expect(fakeHost.videoSources.length).toBeGreaterThan(0))
+    await settle()
+    load(7200)
+    expect(fakeHost.seeks).toEqual([2397])
+  })
+})
+
+describe('a series marked unwatched while its pages cannot be read again', () => {
+  it('the series page does not offer the old place', async () => {
+    const row = title({
+      id: 'e1',
+      kind: 'episode',
+      title: 'Part 1',
+      seriesId: 'sr1',
+      seasonNumber: 1,
+      episodeNumber: 1,
+      progress: place('e1', 2_400_000, 5),
+    })
+    fakeHost.hub['mediaLibrary.getItem'] = (input: Wire) =>
+      input.itemId === 'sr1'
+        ? { id: 'sr1', kind: 'series', title: 'Harbour Lights', addedAt: 1, playable: false }
+        : row
+    fakeHost.hub['mediaLibrary.listSeasons'] = [
+      { seasonNumber: 1, episodeCount: 1, watchedCount: 0, posterUrl: null },
+    ]
+    fakeHost.hub['mediaLibrary.listEpisodes'] = [row]
+    fakeHost.hub['mediaLibrary.listContinue'] = [
+      { item: row, progress: place('e1', 2_400_000, 5), upNext: false },
+    ]
+    fakeHost.hub['mediaLibrary.getProgress'] = place('e1', 2_400_000, 5)
+    const page = show(createElement(MediaSeriesScreen, { seriesId: 'sr1' }))
+    await page.findByText(/^Resume S01E01/)
+    for (const method of ['getProgress', 'listEpisodes', 'listContinue', 'listSeasons'])
+      fakeHost.hub[`mediaLibrary.${method}`] = refuse
+    fakeHost.hub['mediaLibrary.markWatched'] = place('e2', 0, 9)
+    const { result } = renderHook(() => useMediaProgressWriter(), { wrapper })
+    await act(() => result.current.markWatched('sr1', false))
+    await settle()
+    expect(page.queryByText(/^Resume S01E01/)).toBeNull()
+    expect(page.getByText('Play S01E01')).toBeTruthy()
+    expect(cached('e1')).toBeUndefined()
+  })
+})
+
+describe('a title played on a TV', () => {
+  const running = (state: string): Wire => ({
+    sessionId: 's1',
+    itemId: 'm1',
+    deviceId: 1,
+    userId: 'u1',
+    state,
+    positionMs: 0,
+    durationMs: 2 * HOUR,
+    startedAt: 10,
+    endedReason: state === 'ended' ? 'stopped' : null,
+  })
+  const mount = async () => {
+    const { result } = renderHook(
+      () => ({ cast: useCastActions(), writer: useMediaProgressWriter() }),
+      { wrapper },
+    )
+    await settle()
+    return result
+  }
+  const start = { itemId: 'm1', deviceId: 1, positionMs: 600_000 }
+  const write = (positionMs: number, playing: boolean) => ({
+    itemId: 'm1',
+    positionMs,
+    durationMs: 2 * HOUR,
+    playing,
+  })
+  beforeEach(() => {
+    client.setQueryData(key('m1'), place('m1', 600_000, 5))
+    fakeHost.hub['mediaCast.start'] = { ok: true, session: running('playing') }
+    fakeHost.hub['mediaCast.stop'] = { positionMs: 700_000 }
+  })
+
+  it('what this device remembered is dropped when the TV takes it, not when it refuses', async () => {
+    const hook = await mount()
+    fakeHost.hub['mediaCast.start'] = { ok: false, reason: 'busy' }
+    await act(() => hook.current.cast.start(start))
+    expect(cached()?.positionMs).toBe(600_000)
+    fakeHost.hub['mediaCast.start'] = { ok: true, session: running('playing') }
+    await act(() => hook.current.cast.start(start))
+    expect(cached()).toBeUndefined()
+  })
+
+  it('the last write of the player that handed it over is not remembered; playing here again is', async () => {
+    const hook = await mount()
+    await act(() => hook.current.writer.write(write(610_000, true)))
+    await act(() => hook.current.cast.start(start))
+    await act(() => hook.current.writer.write(write(612_000, false)))
+    expect(cached()).toBeUndefined()
+    await act(() => hook.current.writer.write(write(900_000, true)))
+    expect(cached()?.positionMs).toBe(900_000)
+  })
+
+  it('what was read while the TV played is dropped when it is stopped', async () => {
+    const hook = await mount()
+    await act(() => hook.current.cast.stop({ sessionId: 's1', itemId: 'm1' }))
+    expect(cached()).toBeUndefined()
+  })
+
+  it('and when the hub says the playback ended, once', async () => {
+    const hook = await mount()
+    await act(() => hook.current.cast.start(start))
+    client.setQueryData(key('m1'), place('m1', 600_000, 5))
+    fakeHost.hub['mediaCast.get'] = running('ended')
+    renderHook(() => useCastSession('s1'), { wrapper })
+    await waitFor(() => expect(cached()).toBeUndefined())
+    client.setQueryData(key('m1'), place('m1', 800_000, 9))
+    renderHook(() => useCastSession('s1'), { wrapper })
+    await settle()
+    expect(cached()?.positionMs).toBe(800_000)
+  })
+
+  it('a second title sent to a TV forgets the first, whose playback it may have replaced', async () => {
+    const hook = await mount()
+    await act(() => hook.current.cast.start(start))
+    client.setQueryData(key('m1'), place('m1', 600_000, 5))
+    await act(() => hook.current.cast.start({ ...start, itemId: 'm2' }))
+    expect(cached()).toBeUndefined()
   })
 })

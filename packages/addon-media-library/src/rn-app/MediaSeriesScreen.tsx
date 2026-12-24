@@ -268,7 +268,6 @@ export function MediaSeriesScreen({
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openSeriesMenu)
-  const cast = useCastSheet()
   // Under the player or the remote this page does not keep asking the hub what plays.
   const playing = useActiveCast(useIsFocused())
   // an episode of this series is on a TV: the page says so itself, in place of the bar
@@ -303,12 +302,20 @@ export function MediaSeriesScreen({
   const barSpace = playing !== null && onTv === null ? CAST_BAR_SPACE : 0
   // On a computer the list ends above the bar: a row of text is never read through it.
   const dock = computer && barSpace > 0 ? insets.bottom + SPACING.lg + barSpace : 0
+  // Where a TV starts is the answer about the position, never the list's copy: that one may be old.
+  const castAtMs =
+    entry === null || (entry.resume && live.data === undefined)
+      ? null
+      : resumes
+        ? (resumeProgress?.positionMs ?? 0)
+        : 0
+  const cast = useCastSheet({ positionMs: castAtMs })
   const onCast = useLatest((): void => {
     if (entry === null) return
+    if (live.failed) live.retry()
     cast.open({
       itemId: entry.item.id,
       title: `${detail?.title ?? ''} · ${episodeCode(entry.item)}`,
-      positionMs: resumes ? (resumeProgress?.positionMs ?? 0) : 0,
     })
   })
   const castable = cast.offered && entry !== null
