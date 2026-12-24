@@ -21,6 +21,8 @@ export interface DeferredShapeRemoval {
   readonly timer: ReturnType<typeof setTimeout>
   /** The window ended: the next reconcile is the confirming read. */
   readonly due: boolean
+  /** How many confirmation windows this wait has opened, this one included. */
+  readonly windows: number
 }
 
 /** The pacing of a device's forced rebuilds: when the last one ran and the one waiting, if any. */

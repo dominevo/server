@@ -153,6 +153,7 @@ import {
   AccessoryShapeSchema,
   describeShapeChange,
   normaliseShapeInputs,
+  PUBLISH_HOLD_MAX_WINDOWS,
   SHAPE_REMOVAL_CONFIRM_MS,
   shapeCapsFor,
   shapeRemovals,
@@ -343,8 +344,10 @@ export const ExportSyncStateSchema = z.record(z.string(), ExportTargetEntrySchem
  * key `lastPublishedShapes`, keyed `<instanceId>:<deviceId>`. A fingerprint says
  * THAT a shape moved; this says what it was, so a start can tell "the device
  * stack is not up yet" from "the device changed while the addon was down".
+ * Each value is an `AccessoryShape`, parsed per entry when it is read: one entry
+ * that no longer parses is dropped alone and the others keep holding.
  */
-export const LastPublishedShapesSchema = z.record(z.string(), AccessoryShapeSchema)
+export const LastPublishedShapesSchema = z.record(z.string(), z.unknown())
 
 /** What a start that cannot read a device's shape at all holds its publish on. */
 const SHAPE_UNREAD_AT_START = 'shape unreadable at start'
@@ -755,6 +758,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         })
       return
     }
+    // The bridge is not running, so no unexpose clears what it remembered of the device.
+    const shapeKey = publishedShapeKey(bridgeId, deviceId)
+    await this.forgetPublishedShapes((candidate) => candidate === shapeKey)
     const row = await this.exposureHandle().get(bridgeId)
     if (row === null) return
     const devices = row.data.devices.filter((e) => e.deviceId !== key)
@@ -886,7 +892,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * shape last published is an unconfirmed removal (D49): the publish waits for
    * the shape to be whole, or for the confirming read `SHAPE_REMOVAL_CONFIRM_MS`
    * later, whichever comes first. A device never published, or one whose shape
-   * only gained something, is published at once.
+   * only gained something, is published at once. So is an accessory that rides
+   * the bridge: the bridge is published without waiting, and an accessory
+   * missing from it reads to a paired Home as removed, with its room and its
+   * automations — worse than the republish the hold would save.
    */
   private async startPublishHeld(
     inst: BridgeInstance,
@@ -895,6 +904,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   ): Promise<boolean> {
     const numericId = Number.parseInt(entry.deviceId, 10)
     if (!Number.isFinite(numericId)) return false
+    if (ridesBridge(entry)) return false
     const last = await this.lastPublishedShape(inst, numericId)
     if (last === undefined) return false
     const current = await this.readCurrentShape(inst, numericId)
@@ -2027,8 +2037,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     inst: BridgeInstance,
     deviceId: number,
   ): Promise<AccessoryShape | undefined> {
+    const key = publishedShapeKey(inst.id, deviceId)
     try {
-      return (await this.lastPublishedShapes.get())[publishedShapeKey(inst.id, deviceId)]
+      const stored = (await this.lastPublishedShapes.get())[key]
+      if (stored === undefined) return undefined
+      const parsed = AccessoryShapeSchema.safeParse(stored)
+      if (parsed.success) return parsed.data
+      this.ctx.logger
+        .withTags({ deviceId })
+        .warn('export-hap: last published shape dropped — the stored entry does not parse', {
+          meta: { instanceId: inst.id, error: parsed.error.message },
+        })
+      await this.forgetPublishedShapes((candidate) => candidate === key)
+      return undefined
     } catch (err) {
       this.ctx.logger
         .withTags({ deviceId })
@@ -2292,6 +2313,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
     const current = await this.readCurrentShape(inst, numericId)
     if (current === null) {
+      if (await this.extendHeldPublish(inst, entry, log)) return
       log.debug('export-hap: reconcile skipped — shape unavailable (transient)')
       return
     }
@@ -2365,7 +2387,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     current: CurrentAccessoryShape,
     log: IScopedLogger,
   ): Promise<void> {
-    const last = await this.lastPublishedShape(inst, Number.parseInt(entry.deviceId, 10))
+    // A bridged accessory is never held (see `startPublishHeld`).
+    const last = ridesBridge(entry)
+      ? undefined
+      : await this.lastPublishedShape(inst, Number.parseInt(entry.deviceId, 10))
     const missing =
       last === undefined
         ? []
@@ -2380,6 +2405,14 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         meta: { changed: changed.join('; '), to: current.key.slice(0, 12) },
       })
     }
+    await this.attachUnbuilt(inst, entry, log)
+  }
+
+  private async attachUnbuilt(
+    inst: BridgeInstance,
+    entry: ExposedConfigEntry,
+    log: IScopedLogger,
+  ): Promise<void> {
     try {
       await this.attachMapper(inst, entry)
       await this.dropIfUnexposed(inst, entry.deviceId)
@@ -2388,6 +2421,64 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         meta: { error: errMsg(err) },
       })
     }
+  }
+
+  /**
+   * The confirming read of a HELD publish found no shape at all. Nothing else
+   * would run this device again — no accessory, no event owed — so the hold
+   * opens another window itself, and after `PUBLISH_HOLD_MAX_WINDOWS` it
+   * publishes what is readable: an accessory late and thin beats none.
+   * Returns false when this device is not a held publish at its confirming read.
+   */
+  private async extendHeldPublish(
+    inst: BridgeInstance,
+    entry: ExposedConfigEntry,
+    log: IScopedLogger,
+  ): Promise<boolean> {
+    const deviceId = entry.deviceId
+    const pending = inst.deferredRemovals.get(deviceId)
+    if (pending === undefined || !pending.due) return false
+    // A live accessory stays up while its shape is unreadable: nothing to bound.
+    if (inst.exposed.has(deviceId) || inst.builtShapes.has(deviceId)) return false
+    if (pending.windows >= PUBLISH_HOLD_MAX_WINDOWS) {
+      this.forgetDeferredRemoval(inst, deviceId)
+      this.logHoldEnded(log, pending.removals, pending.windows)
+      await this.attachUnbuilt(inst, entry, log)
+      return true
+    }
+    this.openRemovalWindow(inst, deviceId, pending.removals, pending.windows + 1)
+    log.info('export-hap: publish hold extended — the shape is unreadable at the confirming read', {
+      meta: {
+        missing: pending.removals.join('; '),
+        window: pending.windows + 1,
+        of: PUBLISH_HOLD_MAX_WINDOWS,
+        confirmInMs: SHAPE_REMOVAL_CONFIRM_MS,
+      },
+    })
+    return true
+  }
+
+  private logHoldEnded(log: IScopedLogger, missing: readonly string[], windows: number): void {
+    log.warn('export-hap: publish hold ended — still incomplete, publishing what is readable', {
+      meta: { missing: missing.join('; '), waitedMs: windows * SHAPE_REMOVAL_CONFIRM_MS },
+    })
+  }
+
+  /** Start one confirmation window for a device: its end runs the confirming reconcile. */
+  private openRemovalWindow(
+    inst: BridgeInstance,
+    deviceId: string,
+    removals: readonly string[],
+    windows: number,
+  ): void {
+    const timer = setTimeout(() => {
+      const waiting = inst.deferredRemovals.get(deviceId)
+      if (waiting === undefined) return
+      inst.deferredRemovals.set(deviceId, { ...waiting, due: true })
+      this.runReconcile(inst, deviceId)
+    }, SHAPE_REMOVAL_CONFIRM_MS)
+    if (typeof timer.unref === 'function') timer.unref()
+    inst.deferredRemovals.set(deviceId, { removals, timer, due: false, windows })
   }
 
   /**
@@ -2423,15 +2514,18 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       })
       return true
     }
-    // First sight — or the window ended on a removal it never observed.
-    const timer = setTimeout(() => {
-      const waiting = inst.deferredRemovals.get(deviceId)
-      if (waiting === undefined) return
-      inst.deferredRemovals.set(deviceId, { ...waiting, due: true })
-      this.runReconcile(inst, deviceId)
-    }, SHAPE_REMOVAL_CONFIRM_MS)
-    if (typeof timer.unref === 'function') timer.unref()
-    inst.deferredRemovals.set(deviceId, { removals, timer, due: false })
+    // First sight — or the window ended on a removal it never observed. A held
+    // publish does not chase a shape that keeps moving past its bound.
+    if (
+      holding === 'unbuilt' &&
+      pending !== undefined &&
+      pending.windows >= PUBLISH_HOLD_MAX_WINDOWS
+    ) {
+      this.forgetDeferredRemoval(inst, deviceId)
+      this.logHoldEnded(log, removals, pending.windows)
+      return true
+    }
+    this.openRemovalWindow(inst, deviceId, removals, (pending?.windows ?? 0) + 1)
     log.info(
       holding === 'live'
         ? 'export-hap: shape removal deferred — accessory kept until a second read'
@@ -3308,6 +3402,11 @@ function bridgeIdsInPatch(
 }
 
 const HAP_DEVICE_KEY = /^hap:([^:]+):(\d+):\w+$/
+
+/** Whether this entry's accessory rides the bridge and has no advertisement of its own. */
+function ridesBridge(entry: ExposedConfigEntry): boolean {
+  return shouldBridge({ mapperKind: entry.mapperKind, useBridge: entry.settings?.useBridge })
+}
 
 /** The `lastPublishedShapes` key of one device on one bridge. */
 function publishedShapeKey(instanceId: string, deviceId: number): string {

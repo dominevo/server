@@ -161,6 +161,14 @@ export function describeShapeChange(built: AccessoryShape, current: AccessorySha
  */
 export const SHAPE_REMOVAL_CONFIRM_MS = 120_000
 
+/**
+ * How many confirmation windows a publish may be HELD for. A device with no
+ * accessory in this process is not left unpublished for ever: when the last
+ * window ends on a shape that is still unreadable or still moving, what is
+ * readable is published.
+ */
+export const PUBLISH_HOLD_MAX_WINDOWS = 3
+
 /** Which inputs {@link shapeRemovals} compares. */
 export interface ShapeRemovalScope {
   /**

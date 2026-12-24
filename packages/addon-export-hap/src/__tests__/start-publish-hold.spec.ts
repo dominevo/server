@@ -36,13 +36,25 @@ import {
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
 import { accessoryUuidFor } from '../mappers/kind.js'
 import type { DeviceMapper } from '../mappers/types.js'
-import { SHAPE_REMOVAL_CONFIRM_MS, shapeCapsFor } from '../reconcile/accessory-shape.js'
+import {
+  PUBLISH_HOLD_MAX_WINDOWS,
+  SHAPE_REMOVAL_CONFIRM_MS,
+  shapeCapsFor,
+} from '../reconcile/accessory-shape.js'
 
 type ExportSyncState = z.infer<typeof ExportSyncStateSchema>
 type LastPublishedShapes = z.infer<typeof LastPublishedShapesSchema>
 type Handler = (event: SystemEvent) => void
 
 const CAM = 615
+const CAM_B = 616
+
+const camera = (id: number): ExposedConfigEntry => ({
+  deviceId: String(id),
+  displayName: `Camera ${id}`,
+  mapperKind: 'camera',
+})
+const shapeKeyOf = (id: number): string => `${HAP_DEFAULT_INSTANCE_ID}:${id}`
 
 /** What survives a restart: the addon store. */
 interface Store {
@@ -63,7 +75,9 @@ function recordingLogger(sink: LogLine[], tags: LogTags = {}): IScopedLogger {
     info: (msg, extras) => {
       sink.push({ msg, tags, meta: extras?.meta })
     },
-    warn: noop,
+    warn: (msg, extras) => {
+      sink.push({ msg, tags, meta: extras?.meta })
+    },
     error: noop,
     child: () => recordingLogger(sink, tags),
     withTags: (more) => recordingLogger(sink, { ...tags, ...more }),
@@ -88,6 +102,10 @@ class TestAddon extends ExportHapAddon {
   probed = true
   features: readonly string[] = ['doorbell-button', 'motion-trigger']
   bindings: string[] = [...ALL_CAPS]
+  /** Bindings of one device, when they differ from `bindings`. */
+  bindingsOf = new Map<number, string[]>()
+  builtIds: number[] = []
+  bridgeAdds: Accessory[] = []
   /** The camera's RTSP profiles; `null` = the camera-streams provider does not answer. */
   profiles: readonly RtspEntryLike[] | null = PROFILES
   builds: (readonly string[])[] = []
@@ -106,14 +124,22 @@ class TestAddon extends ExportHapAddon {
     }),
     {
       name: 'HomeKit exposure',
-      devices: [{ deviceId: String(CAM), displayName: 'Camera', mapperKind: 'camera' }],
+      devices: [],
       actions: [],
     },
   )
 
-  constructor(private readonly store: Store) {
+  constructor(
+    private readonly store: Store,
+    devices: readonly ExposedConfigEntry[] = [camera(CAM)],
+  ) {
     super()
+    this.inst.exposure = { ...this.inst.exposure, devices: [...devices] }
     this.bridges.set(HAP_DEFAULT_INSTANCE_ID, this.inst)
+    vi.spyOn(this.inst.bridgeHost, 'add').mockImplementation(async (accessory) => {
+      this.bridgeAdds.push(accessory)
+      return true
+    })
   }
 
   override get ctx() {
@@ -121,17 +147,19 @@ class TestAddon extends ExportHapAddon {
       api: {
         deviceManager: {
           getDevice: {
-            query: async () => ({
+            query: async ({ deviceId }: { deviceId: number }) => ({
               type: 'camera',
-              name: 'Camera',
+              name: `Camera ${deviceId}`,
               features: this.features,
               probed: this.probed,
             }),
           },
         },
       },
-      fetchDevice: async () => ({
-        binding: { entries: this.bindings.map((capName) => ({ capName })) },
+      fetchDevice: async (deviceId: number) => ({
+        binding: {
+          entries: (this.bindingsOf.get(deviceId) ?? this.bindings).map((capName) => ({ capName })),
+        },
         cameraStreams: {
           getProfileRtspEntries: async () => {
             if (this.profiles === null) throw new Error('no provider registered for camera-streams')
@@ -177,11 +205,18 @@ class TestAddon extends ExportHapAddon {
     inst: BridgeInstance,
     entry: ExposedConfigEntry,
   ): Promise<DeviceMapper> {
-    const caps = shapeCapsFor(entry.mapperKind, this.bindings)
+    const id = Number.parseInt(entry.deviceId, 10)
+    const caps = shapeCapsFor(entry.mapperKind, this.bindingsOf.get(id) ?? this.bindings)
     this.builds.push(caps)
+    this.builtIds.push(id)
+    const accessory = new Accessory(
+      entry.displayName,
+      accessoryUuidFor(entry.mapperKind, id, inst.id),
+    )
     return {
-      accessory: new Accessory(entry.displayName, accessoryUuidFor(entry.mapperKind, CAM, inst.id)),
-      accessories: [],
+      accessory,
+      // Only a bridged accessory is handed on: the bridge is faked, the network is not.
+      accessories: entry.mapperKind === 'generic' ? [accessory] : [],
       builtFrom: { caps, role: null },
       dispose: async () => {},
     }
@@ -196,20 +231,37 @@ class TestAddon extends ExportHapAddon {
 
   /** What `startInstance` does for each exposed entry. */
   async start(): Promise<void> {
-    const entry = this.inst.findEntry(CAM)
-    if (entry === null) throw new Error('no entry')
-    await this.reattachOnBoot(this.inst, entry)
+    for (const entry of this.inst.exposure.devices) await this.reattachOnBoot(this.inst, entry)
     this.subscribeDeviceChangesForReconcile()
   }
 
-  emit(category: EventCategory): void {
+  emit(category: EventCategory, deviceId: number = CAM): void {
     this.handlers.get(category)?.({
       id: `evt-${category}`,
       timestamp: new Date(),
-      source: { type: 'device', id: CAM },
+      source: { type: 'device', id: deviceId },
       category,
-      data: { deviceId: CAM },
+      data: { deviceId },
     })
+  }
+
+  protected override exposureHandle() {
+    const none = { get: async () => null, put: async () => {} }
+    // A type boundary: only `get` and `put` of the record handle are reached here.
+    return none as unknown as ReturnType<ExportHapAddon['exposureHandle']>
+  }
+
+  deviceRemoved(deviceId: number): Promise<void> {
+    return this.forgetRemovedDevice(HAP_DEFAULT_INSTANCE_ID, deviceId)
+  }
+
+  stop(): Promise<void> {
+    return this.stopInstance(HAP_DEFAULT_INSTANCE_ID)
+  }
+
+  /** The bridge is disabled: its record stays, its runtime is gone. */
+  bridgeNotRunning(): void {
+    this.bridges.delete(HAP_DEFAULT_INSTANCE_ID)
   }
 
   lines(fragment: string): LogLine[] {
@@ -223,11 +275,20 @@ async function settle(): Promise<void> {
 }
 
 /** A first process that published the whole accessory, then the process after a restart. */
-async function restarted(store: Store = { sync: {}, shapes: {} }): Promise<TestAddon> {
-  const before = new TestAddon(store)
+async function restarted(
+  store: Store = { sync: {}, shapes: {} },
+  devices: readonly ExposedConfigEntry[] = [camera(CAM)],
+): Promise<TestAddon> {
+  const before = new TestAddon(store, devices)
   await before.start()
-  expect(before.builds).toHaveLength(1)
-  return new TestAddon(store)
+  expect(before.builds).toHaveLength(devices.length)
+  return new TestAddon(store, devices)
+}
+
+/** One confirmation window ends and its confirming reconcile runs. */
+async function windowEnds(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS)
+  await vi.advanceTimersByTimeAsync(0)
 }
 
 beforeEach(() => {
@@ -374,5 +435,149 @@ describe('a live accessory keeps its recording service while the profiles are aw
     expect(addon.lines('rebuilding accessory')[0]?.meta?.['changed']).toBe(
       'recordability rec:mid→rec:none',
     )
+  })
+})
+
+describe('a held publish ends: it is never left unpublished for ever', () => {
+  it('bindings that stay empty are re-read each window, then what is readable is published', async () => {
+    const addon = await restarted()
+    addon.bindings = []
+    await addon.start()
+
+    for (let window = 2; window <= PUBLISH_HOLD_MAX_WINDOWS; window += 1) {
+      await windowEnds()
+      expect(addon.builds).toHaveLength(0)
+      const extended = addon.lines('publish hold extended')
+      expect(extended).toHaveLength(window - 1)
+      expect(extended.at(-1)?.tags).toEqual({ deviceId: CAM })
+      expect(extended.at(-1)?.meta?.['window']).toBe(window)
+    }
+    await windowEnds()
+    expect(addon.builtIds).toEqual([CAM])
+    const ended = addon.lines('publish hold ended')
+    expect(ended).toHaveLength(1)
+    expect(ended[0]?.tags).toEqual({ deviceId: CAM })
+    expect(ended[0]?.meta?.['waitedMs']).toBe(PUBLISH_HOLD_MAX_WINDOWS * SHAPE_REMOVAL_CONFIRM_MS)
+
+    // Nothing is left armed.
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+    expect(addon.builds).toHaveLength(1)
+  })
+
+  it('a cap really removed is published without it even when the confirming read finds no bindings', async () => {
+    const addon = await restarted()
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    // The confirming read lands on a moment with no bindings at all.
+    addon.bindings = []
+    await windowEnds()
+    expect(addon.builds).toHaveLength(0)
+    expect(addon.lines('publish hold extended')).toHaveLength(1)
+
+    // No event announces that the bindings are back: the next window reads them.
+    addon.bindings = [...VENDOR_CAPS]
+    await windowEnds()
+    expect(addon.builds).toEqual([shapeCapsFor('camera', VENDOR_CAPS)])
+    expect(addon.lines('shape removal confirmed')[0]?.meta?.['removed']).toBe('caps -doorbell')
+  })
+
+  it('a shape that keeps losing something else is published at the bound', async () => {
+    const addon = await restarted()
+    const losing = [
+      VENDOR_CAPS,
+      VENDOR_CAPS.slice(0, 3),
+      VENDOR_CAPS.slice(0, 2),
+      ['camera-streams'],
+    ]
+    addon.bindings = [...(losing[0] ?? [])]
+    await addon.start()
+    for (let window = 1; window < PUBLISH_HOLD_MAX_WINDOWS; window += 1) {
+      addon.bindings = [...(losing[window] ?? [])]
+      await windowEnds()
+      expect(addon.builds).toHaveLength(0)
+    }
+    addon.bindings = ['camera-streams']
+    await windowEnds()
+    expect(addon.builds).toEqual([shapeCapsFor('camera', ['camera-streams'])])
+    expect(addon.lines('publish hold ended')).toHaveLength(1)
+  })
+})
+
+describe('a bridged accessory is never held', () => {
+  it('it is on the bridge at the start, whatever its shape lacks', async () => {
+    const store: Store = { sync: {}, shapes: {} }
+    await restarted(store)
+    // The same remembered shape, on an entry that rides the bridge.
+    const addon = new TestAddon(store, [{ ...camera(CAM), mapperKind: 'generic' }])
+    addon.bindings = ['camera-streams']
+    addon.profiles = null
+    await addon.start()
+    expect(addon.builtIds).toEqual([CAM])
+    expect(addon.bridgeAdds).toHaveLength(1)
+    expect(addon.lines('publish held')).toHaveLength(0)
+  })
+})
+
+describe('what the addon remembers of a device follows the device', () => {
+  it('a device removed while its bridge is not running takes its remembered shape with it', async () => {
+    const store: Store = { sync: {}, shapes: {} }
+    const addon = await restarted(store, [camera(CAM), camera(CAM_B)])
+    addon.bridgeNotRunning()
+    await addon.deviceRemoved(CAM)
+    expect(Object.keys(store.shapes)).toEqual([shapeKeyOf(CAM_B)])
+  })
+
+  it('one stored entry that does not parse is dropped alone: the other device is still held', async () => {
+    const store: Store = { sync: {}, shapes: {} }
+    const addon = await restarted(store, [camera(CAM), camera(CAM_B)])
+    store.shapes = { ...store.shapes, [shapeKeyOf(CAM)]: { inputs: 'not a shape' } }
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    expect(addon.builtIds).toEqual([CAM])
+    const dropped = addon.lines('last published shape dropped')
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]?.tags).toEqual({ deviceId: CAM })
+    const held = addon.lines('publish held')
+    expect(held).toHaveLength(1)
+    expect(held[0]?.tags).toEqual({ deviceId: CAM_B })
+  })
+})
+
+describe('a hold ends with what it was holding', () => {
+  it('a device removed while held is never published', async () => {
+    const addon = await restarted()
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    await addon.deviceRemoved(CAM)
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * (PUBLISH_HOLD_MAX_WINDOWS + 1))
+    expect(addon.builds).toHaveLength(0)
+    expect(addon.inst.deferredRemovals.size).toBe(0)
+  })
+
+  it('a bridge stopped while holding publishes nothing afterwards', async () => {
+    const addon = await restarted()
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    await addon.stop()
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * (PUBLISH_HOLD_MAX_WINDOWS + 1))
+    expect(addon.builds).toHaveLength(0)
+    expect(addon.inst.deferredRemovals.size).toBe(0)
+  })
+
+  it('two holds at once end separately', async () => {
+    const addon = await restarted({ sync: {}, shapes: {} }, [camera(CAM), camera(CAM_B)])
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    expect(addon.lines('publish held')).toHaveLength(2)
+
+    // The second camera gets its doorbell back; the first never does.
+    addon.bindingsOf.set(CAM_B, [...ALL_CAPS])
+    addon.emit(EventCategory.DeviceBindingsChanged, CAM_B)
+    await settle()
+    expect(addon.builtIds).toEqual([CAM_B])
+
+    await windowEnds()
+    expect(addon.builtIds).toEqual([CAM_B, CAM])
+    expect(addon.builds[1]).toEqual(shapeCapsFor('camera', VENDOR_CAPS))
   })
 })
