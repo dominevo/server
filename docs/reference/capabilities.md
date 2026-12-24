@@ -222,7 +222,7 @@ Singleton or collection providers, addressed without a device.
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
 | `map-provider` | 2 | — | — | — | — | `map-provider` |
 | `media-cast` | 6 | — | — | — | — | `media-library` |
-| `media-library` | 35 | — | — | — | — | `media-library` |
+| `media-library` | 40 | — | — | — | — | `media-library` |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |

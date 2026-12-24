@@ -5,6 +5,13 @@ covers:
   - packages/addon-media-library/src/cast/**
   - packages/addon-media-library/src/rn-app/media-cast.ts
   - packages/addon-media-library/src/rn-app/use-media-cast.ts
+  - packages/addon-media-library/src/playback-prefs.ts
+  - packages/addon-media-library/src/rn-app/media-continuity.ts
+  - packages/addon-media-library/src/rn-app/media-playback-prefs.ts
+  - packages/addon-media-library/src/rn-app/use-playback-prefs.ts
+  - packages/addon-media-library/src/rn-app/use-playback-device.ts
+  - packages/addon-media-library/src/rn-app/use-series-language.ts
+  - packages/addon-media-library/src/rn-app/use-continue-dismiss.ts
   - packages/types/src/capabilities/media-cast.cap.ts
 last-verified: 2026-12-17
 ---
@@ -132,8 +139,8 @@ silently and writes no progress, so no ghost writes are left behind.
   play as they are and that need no re-encode.
 - **2** — transcoding for the rest.
 - **3** — a DLNA provider on the same `media-cast` capability.
-- **4** — "Paused on <device>": resuming on another device what was paused on one. It needs
-  hub work and is not in the app.
+
+"Paused on <device>" is built: see [Continuity between devices](#continuity-between-devices).
 
 ## The Media app
 
@@ -167,3 +174,43 @@ capability and holds no state of its own:
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none
   to ask "can this TV play this item" ahead of `start`; the app offers neither.
+
+## Continuity between devices
+
+What follows a person from one device to the next is kept on the hub by `media-library`, keyed
+by the session's user. The caller is never read from the input: the provider and the store pick
+named fields only, so a user id written into an input, at any depth, moves nothing. An
+administrator reads and writes their own rows like anyone else.
+
+- **Playback preferences** (`getPlaybackPrefs`, `setPlaybackPrefs`): autoplay of the next
+  episode, "are you still watching?" and after how many episodes, what to do during a series
+  intro, the preferred audio and subtitle language. A field that reads `null` was never chosen
+  and the app shows its default; an empty language is the explicit "none". Subtitle size stays
+  on the device.
+- **The one-time hand-over.** These values used to live on the device. The first time a device
+  reads the hub's preferences it sends the values that differ from the defaults with
+  `onlyUnset: true`, which writes only the fields the hub does not hold, and then marks itself
+  done in the app's per-hub, per-person storage. A refused hand-over fails the read: the device
+  keeps its values and tries again.
+- **The language of a series** (`getSeriesLanguage`, `setSeriesLanguage`): an audio or subtitle
+  pick made in the player of an episode is stored for that person and series, and applied when
+  any episode of it opens. Each half falls back to the person's preferred language on its own.
+- **The device of a position.** `setProgress` accepts `device: { id, name }` and stores it in
+  the same row as the position, under the same rule: the later `updatedAt` wins, so an older
+  write replaces neither the position nor the device. The id is minted by the app and kept on
+  the device. The name is the one the hub knows the registered phone by; a browser, a desktop
+  and an unregistered phone have none and send `null`, which the app shows as "another device".
+  An id is never shown. A position written by a cast session carries no device.
+- **"Paused on <device> at 41:07"** (`MediaPausedOnCard`, `pausedElsewhere`) is shown on the
+  movie and series page when the saved position names another device, the title is not watched,
+  there is something to resume and no TV is playing it. The time is the one the page resumes at,
+  and "Continue here" opens the local player. It steers nothing: no device controls another.
+- **"Remove from Continue watching"** (`dismissContinue`) stores a mark for that person and
+  title (the series, for an episode). `listContinue` leaves the title out while its position is
+  not newer than the mark, so playing it again brings it back. The position and the watched
+  history are not touched.
+
+**Old and new together.** An app that sends none of this works against a newer hub: every new
+field is optional. Against a hub without the new methods the app keeps the device's values in
+use and says so on the settings screen, remembers no series language, and answers a removal
+with a notice; `useCapClient().query` returning `null` is that signal.
