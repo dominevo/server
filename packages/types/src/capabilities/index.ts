@@ -3886,6 +3886,7 @@ export {
 } from './notification-send.cap.js'
 export {
   NOTIFICATION_ANSWERS_CALLER,
+  isNotificationAnswersCaller,
   NotificationAnswerDeliverInputSchema,
   NotificationAnswerDeliverOutputSchema,
   type INotificationAnswersProvider,

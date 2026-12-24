@@ -2792,7 +2792,7 @@ export class NcDispatcher {
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
-          ...contentField(await contentOf()),
+          ...askingContentField(entry, await contentOf()),
           notification:
             memberMedia === undefined
               ? groupNotification
@@ -2808,19 +2808,22 @@ export class NcDispatcher {
         })
         memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
       }
+      await storedBeforeSend(entry, index)
       return { ...notification, memberAttachments }
     }
     if (target.liveGrant !== true || target.ownerUserId === undefined) return notification
-    return nameMediaByDelivery({
+    const named = nameMediaByDelivery({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
       ...reviewField(await reviewSetOf()),
-      ...contentField(await contentOf()),
+      ...askingContentField(entry, await contentOf()),
       notification,
       index,
       onLeftOut: leftOut(target.id),
     })
+    await storedBeforeSend(entry, index)
+    return named
   }
 
   private async mintActions(
@@ -4988,8 +4991,22 @@ function reviewField(id: string | undefined): { readonly reviewSetId?: string } 
   return id === undefined ? {} : { reviewSetId: id }
 }
 
-function contentField(id: string | undefined): { readonly contentId?: string } {
-  return id === undefined ? {} : { contentId: id }
+/** The frozen content of a delivery, and whether it asks (a content that was not kept asks nothing). */
+function askingContentField(
+  entry: NcOutboxEntry,
+  id: string | undefined,
+): { readonly contentId?: string; readonly asks?: boolean } {
+  if (id === undefined) return {}
+  return { contentId: id, ...(entry.payload.content?.ask !== undefined ? { asks: true } : {}) }
+}
+
+/**
+ * A push that asks does not leave before its delivery was handed to the store (planning#1504):
+ * a hub that restarts right after the send must still know the reference the phone answers on.
+ * Only such a row waits; every other delivery is written behind the send as before.
+ */
+async function storedBeforeSend(entry: NcOutboxEntry, index: NcDeliveryIndex): Promise<void> {
+  if (entry.payload.content?.ask !== undefined) await index.settled()
 }
 
 /** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */

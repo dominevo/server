@@ -940,14 +940,15 @@ export class NotificationCenter implements NcEventConsumer {
   contentAnswersPorts(): NcContentAnswersPorts | null {
     const content = this.contentPlanePorts()
     const ledger = this.contentAnswers
-    if (content === null || ledger === null) return null
+    const sets = this.reviewSets
+    if (content === null || ledger === null || sets === null) return null
     return {
-      getContent: content.get,
+      contentState: (id) => sets.contentState(id),
       readContent: content.read,
       raiseOf: async (deliveryId) => {
         const entry = await this.outbox.readEntry(deliveryId)
         const raise = entry === null ? undefined : raiseOf(entry)
-        return raise === undefined ? null : answersRaiseOf(raise)
+        return raise === undefined || entry === null ? null : answersRaiseOf(raise, entry.createdAt)
       },
       read: (owner) => ledger.read(owner),
       change: (owner, decide) => ledger.change(owner, decide),

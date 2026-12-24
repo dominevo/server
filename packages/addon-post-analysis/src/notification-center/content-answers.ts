@@ -52,6 +52,8 @@ export interface AnswerLedgerStep {
   readonly at: number
   /** Whether the choice was the right one; absent on a step with no right choice. */
   readonly correct?: boolean
+  /** When the hub saved the answer: the hand-over's 24 h run from here, never from the tap. */
+  readonly savedAt: number
   readonly handed: AnswerHandover
   /** Hand-over attempts made so far. */
   readonly attempts: number
@@ -66,6 +68,11 @@ export interface AnswerLedgerRow {
   readonly userId: string
   /** Whether the hub's roster listed the addon when it raised: only then can its removal be told. */
   readonly sourceListed?: boolean
+  /**
+   * When the raise these answers belong to was queued. A key raised again once its outbox row
+   * is gone ({@link ANSWERS_NEW_RAISE_AFTER_MS} later at the earliest) starts with no answers.
+   */
+  readonly raisedAt?: number
   readonly steps: readonly AnswerLedgerStep[]
 }
 
@@ -77,9 +84,37 @@ export function answerLedgerId(addonId: string, occurrenceKey: string, userId: s
   return `ans_${digest([addonId, occurrenceKey, userId])}`
 }
 
-/** The id an addon dedups one answer by: the same for every attempt of its hand-over. */
+/**
+ * The outbox keeps a raised row at least this long, and a key cannot be raised again while its
+ * row is there: two raises of one key this far apart are two occurrences, nearer ones are the
+ * deliveries of one.
+ */
+export const ANSWERS_NEW_RAISE_AFTER_MS = 7 * 24 * 3_600_000
+
+/** Whether `owner` names a LATER raise of the key than the one the stored row belongs to. */
+export function isLaterRaise(
+  stored: Pick<AnswerLedgerRow, 'raisedAt'>,
+  owner: Pick<AnswerLedgerRow, 'raisedAt'>,
+): boolean {
+  return (
+    stored.raisedAt !== undefined &&
+    owner.raisedAt !== undefined &&
+    owner.raisedAt - stored.raisedAt >= ANSWERS_NEW_RAISE_AFTER_MS
+  )
+}
+
+/**
+ * The id an addon dedups one answer by: the same for every attempt of its hand-over, and a new
+ * one when the key was raised again.
+ */
 export function answerIdOf(row: Omit<AnswerLedgerRow, 'steps'>, step: string): string {
-  return digest([row.addonId, row.occurrenceKey, row.userId, step])
+  return digest([
+    row.addonId,
+    row.occurrenceKey,
+    row.userId,
+    step,
+    ...(row.raisedAt === undefined ? [] : [String(row.raisedAt)]),
+  ])
 }
 
 /** When the earliest pending hand-over of a row is due; `0` when it has none. */
@@ -131,6 +166,7 @@ export function decideAnswers(input: DecideAnswersInput): DecidedAnswers {
       // The phone's clock is not trusted past the two moments the hub knows.
       at: Math.min(Math.max(answer.at, input.registeredAt), input.now),
       ...(facts.correct !== undefined ? { correct: facts.correct === answer.choice } : {}),
+      savedAt: input.now,
       handed: 'pending',
       attempts: 0,
       nextAttemptAt: input.now,
@@ -142,6 +178,8 @@ export function decideAnswers(input: DecideAnswersInput): DecidedAnswers {
 
 /** Requests of answers one person may post in {@link ANSWERS_RATE_WINDOW_MS}. */
 export const ANSWERS_RATE_MAX = 60
+/** Reads of the answers state one person may make in the same window: a budget of its own. */
+export const ANSWERS_READ_RATE_MAX = 120
 export const ANSWERS_RATE_WINDOW_MS = 60_000
 
 export type AnswerRateVerdict =
@@ -152,13 +190,16 @@ export type AnswerRateVerdict =
 export class NcAnswerRateLimiter {
   private readonly posts = new Map<string, number[]>()
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly max: number = ANSWERS_RATE_MAX,
+  ) {}
 
   /** Count one request of `userId`, or refuse it with how long until the oldest one leaves. */
   take(userId: string): AnswerRateVerdict {
     const now = this.now()
     const recent = (this.posts.get(userId) ?? []).filter((at) => at > now - ANSWERS_RATE_WINDOW_MS)
-    if (recent.length >= ANSWERS_RATE_MAX) {
+    if (recent.length >= this.max) {
       this.posts.set(userId, recent)
       const freesAt = (recent[0] ?? now) + ANSWERS_RATE_WINDOW_MS
       return { ok: false, retryAfterSec: Math.max(1, Math.ceil((freesAt - now) / 1000)) }

@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A question, choice or label that is blank in a notification's answer block is refused when it is sent.
+- isNotificationAnswersCaller: the check an addon's notification-answers provider runs first, so it takes an answer only from the notification centre.
 
 ## [0.1.136] - 2026-12-24
 

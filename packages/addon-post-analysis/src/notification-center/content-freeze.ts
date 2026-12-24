@@ -55,6 +55,7 @@ export async function freezeNotificationContent(
     deviceId: entry.deviceId,
     bytes: bytes.byteLength,
     now: deps.now(),
+    ...(content.ask !== undefined ? { asks: true } : {}),
   })
   try {
     return (await deps.contents.ensureContent(row, bytes)).id

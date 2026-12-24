@@ -19,8 +19,9 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * raised for): it is never called again.
  *
  * WHO hands over is the transport's `callerAddonId` stamp (the cap is in
- * `CALLER_STAMPED_CAPABILITIES` and `ADDON_KEYED_CAPS`): a provider refuses a call whose stamp is
- * not the notification centre, and an HTTP session cannot state one.
+ * `CALLER_STAMPED_CAPABILITIES` and `ADDON_KEYED_CAPS`), and an HTTP session cannot state one.
+ * The routing path does not check it: EVERY provider's `deliver` starts with
+ * `if (!isNotificationAnswersCaller(input)) throw …` and takes nothing from another caller.
  *
  * `correct` comes from the hub's frozen copy of the content, never from the phone. An answer
  * decides nothing but the person's own review: it must never unlock, confirm or authorise
@@ -29,6 +30,16 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 
 /** The addon id the hand-over is stamped with: the notification centre's. */
 export const NOTIFICATION_ANSWERS_CALLER = 'pipeline-analytics'
+
+/**
+ * Whether a `deliver` call was stamped by the notification centre. A provider calls this on the
+ * input it was given, before anything else, and refuses the call when it is false: an answer
+ * from any other caller, or from a call with no stamp, is not a person's answer.
+ */
+export function isNotificationAnswersCaller(input: unknown): boolean {
+  if (typeof input !== 'object' || input === null) return false
+  return Reflect.get(input, 'callerAddonId') === NOTIFICATION_ANSWERS_CALLER
+}
 
 export const NotificationAnswerDeliverInputSchema = z.object({
   /** Stable for (addon, occurrence, user, step): the same on every attempt. */

@@ -206,7 +206,10 @@ import {
 } from '../notification-center/live-exchange-plane.js'
 import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
 import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
-import { NcAnswerRateLimiter } from '../notification-center/content-answers.js'
+import {
+  ANSWERS_READ_RATE_MAX,
+  NcAnswerRateLimiter,
+} from '../notification-center/content-answers.js'
 import { createContentHandler, CONTENT_PREFIX } from '../notification-center/content-plane.js'
 import {
   PRUNE_SETTING_KEYS,
@@ -2155,6 +2158,7 @@ export default class PipelineAnalyticsAddon
         answers: {
           answers: () => center.contentAnswersPorts(),
           rate: new NcAnswerRateLimiter(),
+          readRate: new NcAnswerRateLimiter(Date.now, ANSWERS_READ_RATE_MAX),
           indexRead: () => this.ncDeliveryIndexRead(),
         },
       }),

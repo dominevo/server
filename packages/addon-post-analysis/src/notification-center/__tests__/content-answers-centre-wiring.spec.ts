@@ -104,6 +104,7 @@ const pending = (now: number): AnswerLedgerStep => ({
   step: 'w:haus',
   choice: 'a',
   at: now,
+  savedAt: now,
   handed: 'pending',
   attempts: 0,
   nextAttemptAt: now,
@@ -139,6 +140,7 @@ describe('the centre keeps and hands over the answers of a raised notification',
       addonId: 'words',
       occurrenceKey: 'practice:1',
       sourceListed: true,
+      raisedAt: expect.any(Number),
     })
     expect(await ports?.raiseOf('nope')).toBeNull()
   })

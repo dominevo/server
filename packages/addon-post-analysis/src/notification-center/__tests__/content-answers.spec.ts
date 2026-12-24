@@ -329,7 +329,7 @@ describe('content/<dlv>/answers never answers 404 for a read that did not answer
     for (const broken of [
       { ...real, change: down },
       { ...real, raiseOf: down },
-      { ...real, getContent: down },
+      { ...real, contentState: down },
       { ...real, readContent: down },
     ]) {
       const reply = await callPlane(answersPlane(world, { ports: broken }), paths[0] ?? '', 'ann', {
@@ -357,6 +357,7 @@ describe('content/<dlv>/answers never answers 404 for a read that did not answer
     const store: DeliveryIndexStore = {
       load: async () => [],
       hasAnswered: () => answered,
+      settled: async () => undefined,
       save: () => undefined,
       remove: () => undefined,
     }

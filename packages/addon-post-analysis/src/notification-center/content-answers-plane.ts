@@ -5,8 +5,9 @@
  *
  * The checks, in this order: `no-caller` 401; a reference that is not one, a stranger, a delivery
  * with no content, a content with no answer block or a delivery no addon raised: 404 `unknown`
- * (the real reason is logged); `expired` 404; `unavailable` 503; `too-large` 413; `malformed`
- * 400; `rate-limited` 429 with `retry-after`.
+ * (the real reason is logged); `expired` 404; `unavailable` 503; `rate-limited` 429 with
+ * `retry-after`, before the body is read and for `GET` on a budget of its own; `too-large` 413;
+ * `malformed` 400.
  *
  * A phone DROPS its queued answers on a 404 and keeps them on 503, 429 and a network error. So a
  * 404 is answered only from a read that ANSWERED: a store that is not loaded, an index not read
@@ -32,7 +33,8 @@ import {
   type NcAnswerRateLimiter,
 } from './content-answers.js'
 import type { AnswerLedgerChange } from './content-answers-store.js'
-import type { ContentSetRow } from './content-set.js'
+import type { ContentSetRow, ContentSetState } from './content-set.js'
+import { REVIEW_SET_TTL_MS } from './review-set.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import type { NcOutboxRaise } from './raise/raise-row.js'
 import { answerJson, callerOfRequest } from './plane-http.js'
@@ -44,20 +46,23 @@ export interface NcAnswersRaise {
   readonly addonId: string
   readonly occurrenceKey: string
   readonly sourceListed?: boolean
+  readonly raisedAt?: number
 }
 
 /** The owner of the answers of one raised row. */
-export function answersRaiseOf(raise: NcOutboxRaise): NcAnswersRaise {
+export function answersRaiseOf(raise: NcOutboxRaise, raisedAt?: number): NcAnswersRaise {
   return {
     addonId: raise.addonId,
     occurrenceKey: raise.occurrenceKey,
     ...(raise.sourceListed !== undefined ? { sourceListed: raise.sourceListed } : {}),
+    ...(raisedAt !== undefined ? { raisedAt } : {}),
   }
 }
 
 /** What the route reads and writes. Absent on a node that keeps no answers: it answers 503. */
 export interface NcContentAnswersPorts {
-  readonly getContent: (contentId: string) => Promise<ContentSetRow | null>
+  /** What the store holds for a content id, with why it holds nothing usable. Throws on a failed read. */
+  readonly contentState: (contentId: string) => Promise<ContentSetState>
   readonly readContent: (row: ContentSetRow) => Promise<Buffer>
   /** The raise a delivery came from; `null` for a row no addon raised. Throws on a failed read. */
   readonly raiseOf: (deliveryId: string) => Promise<NcAnswersRaise | null>
@@ -81,6 +86,8 @@ export interface NcContentAnswersDeps {
   readonly indexRead?: () => Promise<boolean>
   readonly answers: () => NcContentAnswersPorts | null
   readonly rate: NcAnswerRateLimiter
+  /** The budget of `GET`: its own, so reading the state never spends the posts. Absent: unbounded. */
+  readonly readRate?: NcAnswerRateLimiter
   readonly logger: IScopedLogger
   readonly now?: () => number
 }
@@ -178,6 +185,8 @@ export async function handleContentAnswers(
       found = deps.index.lookup(ref, caller.userId)
     }
     if (!found.ok) {
+      // Dropped by the cap before its day was over: the hub no longer knows what it carried.
+      if (found.lost === true) return refuse('unavailable', 'delivery-trimmed')
       return refuse(found.reason === 'expired' ? 'expired' : 'unknown', found.reason)
     }
     const { deliveryId, contentId } = found.record
@@ -187,9 +196,16 @@ export async function handleContentAnswers(
     let steps: AskSteps | null
     let raise: NcAnswersRaise | null
     try {
-      const row = await ports.getContent(contentId)
-      if (row === null) return refuse('expired', 'content-gone')
-      steps = askStepsOf(await ports.readContent(row))
+      const content = await ports.contentState(contentId)
+      if (content.state === 'expired') return refuse('expired', 'content-expired')
+      // A row the hub cannot use, or one it lost inside the content's day, is not a fact.
+      if (content.state === 'unreadable') return refuse('unavailable', `content-${content.why}`)
+      if (content.state === 'absent') {
+        return found.ageMs < REVIEW_SET_TTL_MS
+          ? refuse('unavailable', 'content-lost')
+          : refuse('expired', 'content-gone')
+      }
+      steps = askStepsOf(await ports.readContent(content.row))
       if (steps === null) return refuse('unknown', 'no-ask')
       raise = await ports.raiseOf(deliveryId)
     } catch (err: unknown) {
@@ -197,6 +213,13 @@ export async function handleContentAnswers(
     }
     if (raise === null) return refuse('unknown', 'not-raised')
     const owner = { ...raise, userId: caller.userId }
+    // Before the body is read: a caller over its budget costs no parse. Each method its own.
+    const rate = (req.method === 'GET' ? deps.readRate : deps.rate)?.take(caller.userId)
+    if (rate !== undefined && !rate.ok) {
+      res.setHeader('retry-after', String(rate.retryAfterSec))
+      if (req.method === 'POST') req.resume()
+      return refuse('rate-limited', 'over-rate', { retryAfterSec: rate.retryAfterSec })
+    }
     if (req.method === 'GET') {
       let held: AnswerLedgerRow | null
       try {
@@ -213,11 +236,6 @@ export async function handleContentAnswers(
     if (!body.ok) return refuse('too-large', 'body-over-bound')
     const answers = parseAnswers(body.text)
     if (answers === null) return refuse('malformed', 'body-not-answers')
-    const rate = deps.rate.take(caller.userId)
-    if (!rate.ok) {
-      res.setHeader('retry-after', String(rate.retryAfterSec))
-      return refuse('rate-limited', 'over-rate', { retryAfterSec: rate.retryAfterSec })
-    }
     const at = now()
     const registeredAt = at - found.ageMs
     const asked = steps

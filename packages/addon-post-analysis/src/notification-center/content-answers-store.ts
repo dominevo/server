@@ -20,6 +20,7 @@ import {
   type AnswerLedgerRow,
   type AnswerLedgerStep,
   answerLedgerId,
+  isLaterRaise,
   ledgerDueAt,
 } from './content-answers.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
@@ -29,6 +30,7 @@ const StoredStepSchema = z.object({
   choice: z.string().min(1),
   at: z.number(),
   correct: z.boolean().optional(),
+  savedAt: z.number(),
   handed: z.enum(['pending', 'accepted', 'ignored', 'dead']),
   attempts: z.number().int().min(0),
   nextAttemptAt: z.number(),
@@ -39,6 +41,7 @@ const StoredRowSchema = z.object({
   occurrenceKey: z.string().min(1),
   userId: z.string().min(1),
   sourceListed: z.boolean().optional(),
+  raisedAt: z.number().optional(),
   steps: z.array(StoredStepSchema),
 })
 
@@ -55,12 +58,27 @@ export interface AnswerLedgerChange<T> {
   readonly value: T
 }
 
+type StoredRow = z.infer<typeof StoredRowSchema>
+
+function rowOf(stored: StoredRow): AnswerLedgerRow {
+  const { addonId, occurrenceKey, userId, sourceListed, raisedAt } = stored
+  return {
+    addonId,
+    occurrenceKey,
+    userId,
+    ...(sourceListed !== undefined ? { sourceListed } : {}),
+    ...(raisedAt !== undefined ? { raisedAt } : {}),
+    steps: stored.steps.map(strip),
+  }
+}
+
 function strip(step: AnswerLedgerStep): AnswerLedgerStep {
   return {
     step: step.step,
     choice: step.choice,
     at: step.at,
     ...(step.correct !== undefined ? { correct: step.correct } : {}),
+    savedAt: step.savedAt,
     handed: step.handed,
     attempts: step.attempts,
     nextAttemptAt: step.nextAttemptAt,
@@ -72,6 +90,8 @@ export class NcContentAnswersStore {
   private readonly logger: IScopedLogger
   /** The work running on each row: a change waits for the one before it on the same row. */
   private readonly tails = new Map<string, Promise<unknown>>()
+  /** The rows already reported as not parsing. Bounded by the scan limit of a pass. */
+  private readonly unparsed = new Set<string>()
 
   constructor(deps: NcContentAnswersStoreDeps) {
     this.rows = deps.records.kind(ncDurableRecordKinds['content-answers'])
@@ -80,7 +100,11 @@ export class NcContentAnswersStore {
 
   /** The row of one person on one occurrence, or `null` when they answered nothing. Throws on a failed read. */
   async read(owner: Omit<AnswerLedgerRow, 'steps'>): Promise<AnswerLedgerRow | null> {
-    return this.readById(answerLedgerId(owner.addonId, owner.occurrenceKey, owner.userId))
+    const stored = await this.readById(
+      answerLedgerId(owner.addonId, owner.occurrenceKey, owner.userId),
+    )
+    // The key was raised again: what an earlier occurrence was answered is not this one's.
+    return stored === null || isLaterRaise(stored, owner) ? null : stored
   }
 
   private async readById(id: string): Promise<AnswerLedgerRow | null> {
@@ -91,14 +115,7 @@ export class NcContentAnswersStore {
       // Never repaired and never read as "nothing answered": that would save a second answer.
       throw new Error(`the answers row ${id} does not parse`)
     }
-    const { addonId, occurrenceKey, userId, sourceListed } = parsed.data
-    return {
-      addonId,
-      occurrenceKey,
-      userId,
-      ...(sourceListed !== undefined ? { sourceListed } : {}),
-      steps: parsed.data.steps.map(strip),
-    }
+    return rowOf(parsed.data)
   }
 
   /**
@@ -116,13 +133,26 @@ export class NcContentAnswersStore {
     const mine = earlier
       .catch(() => undefined)
       .then(async () => {
-        const held = (await this.readById(id))?.steps ?? []
+        const stored = await this.readById(id)
+        // A later raise of the key starts empty and takes the row over.
+        const kept = stored === null || isLaterRaise(stored, owner) ? null : stored
+        const held = kept?.steps ?? []
         const change = decide(held)
         if (change.steps !== held) {
           const steps = change.steps.map(strip)
+          // The row's facts are the first writer's: a second device of the same raise keeps them.
+          const { sourceListed, raisedAt } = kept ?? owner
           await this.rows.put({
             id,
-            data: { ...owner, steps, dueAt: ledgerDueAt(steps) },
+            data: {
+              addonId: owner.addonId,
+              occurrenceKey: owner.occurrenceKey,
+              userId: owner.userId,
+              ...(sourceListed !== undefined ? { sourceListed } : {}),
+              ...(raisedAt !== undefined ? { raisedAt } : {}),
+              steps,
+              dueAt: ledgerDueAt(steps),
+            },
           })
         }
         return change.value
@@ -151,12 +181,16 @@ export class NcContentAnswersStore {
     for (const row of rows) {
       const parsed = StoredRowSchema.safeParse(row.data)
       if (!parsed.success) {
-        this.logger.warn('an answers row does not parse: its answers are not handed over', {
-          meta: { id: row.id },
-        })
+        // Once per row: the pass runs on every drain tick.
+        if (!this.unparsed.has(row.id)) {
+          this.unparsed.add(row.id)
+          this.logger.warn('an answers row does not parse: its answers are not handed over', {
+            meta: { id: row.id },
+          })
+        }
         continue
       }
-      due.push({ ...parsed.data, steps: parsed.data.steps.map(strip) })
+      due.push(rowOf(parsed.data))
     }
     return due
   }

@@ -26,7 +26,7 @@ const ASK_ID_PATTERN = /^[A-Za-z0-9._:|-]+$/
  * A word the person reads: at least one character once trimmed. A blank word is refused when the
  * notification is raised, never drawn as an empty row or an empty button.
  */
-const askWord = (max: number) =>
+const askWord = (max: number): z.ZodString =>
   z
     .string()
     .min(1)

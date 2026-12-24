@@ -22,6 +22,7 @@ import {
 } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcAnswerRateLimiter } from '../../content-answers.js'
+import { NcDeliveryIndexStore } from '../../delivery-index-store.js'
 import { answersRaiseOf, type NcContentAnswersPorts } from '../../content-answers-plane.js'
 import { NcContentAnswersStore } from '../../content-answers-store.js'
 import { createContentHandler } from '../../content-plane.js'
@@ -177,6 +178,11 @@ export function makeAskWorld(
     now: () => clock.now,
   })
   const index = new NcDeliveryIndex(() => clock.now)
+  // As on a hub: an index with no store has read nothing, and the answers route says so.
+  index.attach(
+    new NcDeliveryIndexStore({ records: records.records, logger: makeSilentLogger() }),
+    makeSilentLogger(),
+  )
   const world: AskWorld = {
     records,
     index,
@@ -263,12 +269,12 @@ export function answersPorts(
     logger: makeRecordingLogger(world.logs),
   })
   return {
-    getContent: (id) => world.store.getContent(id),
+    contentState: (id) => world.store.contentState(id),
     readContent: (row) => world.store.readContent(row),
     raiseOf: async (deliveryId) => {
       const entry = await world.outbox.readEntry(deliveryId)
       const raise = entry === null ? undefined : raiseOf(entry)
-      return raise === undefined ? null : answersRaiseOf(raise)
+      return raise === undefined || entry === null ? null : answersRaiseOf(raise, entry.createdAt)
     },
     read: (owner) => ledger.read(owner),
     change: (owner, decide) => ledger.change(owner, decide),
@@ -279,6 +285,10 @@ export interface AnswersPlaneOptions {
   /** `null` = a node whose answers store is not loaded. */
   readonly ports?: NcContentAnswersPorts | null
   readonly indexRead?: () => Promise<boolean>
+  /** The budget of `POST`. Absent: the default one. */
+  readonly rate?: NcAnswerRateLimiter
+  /** The budget of `GET`. Absent: unbounded. */
+  readonly readRate?: NcAnswerRateLimiter
 }
 
 /** The content plane with its answers route, over the world. */
@@ -294,9 +304,15 @@ export function answersPlane(world: AskWorld, options: AnswersPlaneOptions = {})
     logger: makeRecordingLogger(world.logs),
     answers: {
       answers: () => ports,
-      rate: new NcAnswerRateLimiter(() => world.clock.now),
+      rate: options.rate ?? new NcAnswerRateLimiter(() => world.clock.now),
       now: () => world.clock.now,
-      ...(options.indexRead !== undefined ? { indexRead: options.indexRead } : {}),
+      ...(options.readRate !== undefined ? { readRate: options.readRate } : {}),
+      indexRead:
+        options.indexRead ??
+        (async () => {
+          if (!world.index.isRead()) await world.index.hydrate()
+          return world.index.isRead()
+        }),
     },
   })
 }
