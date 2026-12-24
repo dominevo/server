@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist: a policy verdict can be blocked by secret-unavailable
 - A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
+### Added
+
+- Added readUsableMemory (types/node): the memory the process may use, the smaller of the machine total and the container limit; an unreadable limit is reported as unknown and logged once.
 
 ## [0.1.136] - 2026-12-24
 

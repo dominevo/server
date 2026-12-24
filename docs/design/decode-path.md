@@ -317,6 +317,32 @@ timer is only the fallback; the refusal WARN fires once per camera per refused
 state, and a teardown while refused leaves that state).
 A spawn that fails with `error` and no `exit` still delivers its one exit.
 
+**The node ceiling is sized from the memory the process may USE.** The ceiling
+is `min(maxLiveDecodeWorkers, floor(budget / worker footprint))`
+(`live-worker-admission.ts`). The budget is, in order: the node's own
+`decodeBudgetMb`, the cluster value when the operator moved it off the shipped
+default, otherwise half of the usable memory, clamped to 2048–16384 MB
+(`node-decode-budget.ts`). Usable memory is the smaller of the machine's
+memory and the container limit, read by `readUsableMemory`
+(`@dominevo/types/node`, `packages/types/src/util/usable-memory.ts`):
+`process.constrainedMemory()` plus, on Linux, the cgroup limit files from the
+process's own group up to the cgroup root (a limit on a parent group binds the
+child, whose own file still says `max`). `os.totalmem()` is the machine: a
+node limited to 11 GB on a 27 GB machine derived a 13.9 GB budget from it and
+stalled when its workers grew past the limit. Nothing is cached, so a limit
+changed on a running container moves the budget at the next decode start. A
+limit that cannot be read is `unknown`, never 0: the machine total stands and
+one WARN says so (`container memory limit unreadable`). The
+`node decode limits in force` line carries `totalMemMb`, `memoryLimitMb`
+(`null` = none or unknown, told apart by `memoryLimit`), `usableMemMb` and
+`memoryDecidedBy` (`machine-total` | `container-limit`). Two things it cannot
+see: a limit set above the container's cgroup namespace root (an outer limited
+container around an inner unlimited one), and what the other processes in the
+container already hold — the budget is a share of the allowance, not of what
+is left. The same reading caps the `availableRAM_MB` the model picker budgets
+from (`platform-probe`); the heap ceiling has its own dependency-free reader
+(`server/backend/src/launch-args.ts`).
+
 `SessionTeardownMode` names the exception: `'immediate'` for addon shutdown (the
 runner already stopped dispatching) and for a session whose worker reported a
 fatal error. Every other teardown drains by default. The restream is released

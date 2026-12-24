@@ -28,6 +28,8 @@ import {
 } from './accelerator-reprobe.js'
 import { probeComputeInventory, type ComputeProbeHost } from './compute-inventory-probe.js'
 import { nodeComputeHost } from './compute-node-host.js'
+import { createUsableMemoryReader, usableMemoryLogMeta } from '@dominevo/types/node'
+import { availableRamWithinLimitMb } from './available-ram-within-limit.js'
 
 /**
  * Promisified `execFile`. Used across the scorer so every subprocess
@@ -112,6 +114,10 @@ export class PlatformScorer {
   private readonly computeHost: ComputeProbeHost
   /** The inventory the last `probeHardware` built. */
   private lastInventory: ComputeInventory | null = null
+  /** Machine total vs container limit, read fresh; an unreadable limit is said once. */
+  private readonly readUsableMemory = createUsableMemoryReader({
+    warn: (message, extras) => this.logger.warn(message, extras),
+  })
   /**
    * Asks OpenVINO / WebGPU for compute (D930). Null in tests and when this
    * process has no embedded interpreter — the pool's published file is the
@@ -222,9 +228,14 @@ export class PlatformScorer {
    * single gpu / npu / coral / nvidia slots are derived from it.
    */
   async probeHardware(): Promise<HardwareInfo> {
+    // `totalRAM_MB` describes the machine. `availableRAM_MB` sizes the model
+    // budget, so it is capped at what a container limit lets this process use.
     const totalRAM_MB = Math.round(os.totalmem() / 1024 / 1024)
-    const availableRAM_MB = await getAvailableRAM_MB()
-    this.logger.debug('RAM probed', { meta: { totalRAM_MB, availableRAM_MB } })
+    const memory = this.readUsableMemory()
+    const availableRAM_MB = availableRamWithinLimitMb(await getAvailableRAM_MB(), memory)
+    this.logger.debug('RAM probed', {
+      meta: { totalRAM_MB, availableRAM_MB, ...usableMemoryLogMeta(memory) },
+    })
 
     const { inventory, coral, refused } = await probeComputeInventory(this.computeHost)
     this.lastInventory = inventory

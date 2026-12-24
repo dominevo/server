@@ -55,6 +55,22 @@ export {
   restrictFileToOwnerSync,
   writeOwnerOnlyFileSync,
 } from './util/owner-only-file.js'
+// The memory the process may really use (machine total vs container limit).
+// Anything that SIZES from memory reads it here, never from `os.totalmem()`.
+export type {
+  MemoryLimitState,
+  UsableMemory,
+  UsableMemoryDecidedBy,
+  UsableMemoryDeps,
+  UsableMemoryLogMeta,
+  UsableMemoryReaderOptions,
+  UsableMemoryWarn,
+} from './util/usable-memory.js'
+export {
+  createUsableMemoryReader,
+  readUsableMemory,
+  usableMemoryLogMeta,
+} from './util/usable-memory.js'
 export {
   FFMPEG_RELEASE,
   getFfmpegArtifact,

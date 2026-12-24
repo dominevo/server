@@ -33,7 +33,6 @@
  *    independently from the inference workers.
  */
 
-import * as os from 'node:os'
 import type {
   OccupancyBurstRefusal,
   AddonApi,
@@ -99,7 +98,12 @@ import {
 } from '@dominevo/types'
 import { readAcceleratorVerdicts } from './accelerator-verdicts-reader.js'
 import { catalogModelIdOfStem } from './verdict-model-ids.js'
-import { ChildCostRegistry, resolveModelsDir } from '@dominevo/types/node'
+import {
+  ChildCostRegistry,
+  createUsableMemoryReader,
+  resolveModelsDir,
+  usableMemoryLogMeta,
+} from '@dominevo/types/node'
 import sharp from 'sharp'
 // Same-package catalog lookup (NOT a cross-addon RPC bypass): pipeline-runner
 // and detection-pipeline are two addon manifests bundled in this ONE npm
@@ -1533,7 +1537,7 @@ export default class PipelineRunnerAddon
         budgetSource: decodeLimits.budgetSource,
         maxWorkers: decodeLimits.maxWorkers,
         maxWorkersSource: decodeLimits.maxWorkersSource,
-        totalMemMb: Math.round(os.totalmem() / 1_048_576),
+        ...usableMemoryLogMeta(decodeLimits.memory),
       },
     })
     this.liveWorkers = new LiveDecodeWorkerAdmission({
@@ -4347,9 +4351,18 @@ export default class PipelineRunnerAddon
         decodeBudgetMb: fromAgent.decodeBudgetMb,
         maxLiveDecodeWorkers: fromAgent.maxLiveDecodeWorkers,
       },
-      totalMemMb: Math.round(os.totalmem() / 1_048_576),
+      memory: this.readUsableMemory(),
     })
   }
+
+  /**
+   * What this process may use: the machine's memory or the container limit,
+   * whichever is smaller. Read fresh (a limit can change on a running
+   * container); an unreadable limit is said once.
+   */
+  private readonly readUsableMemory = createUsableMemoryReader({
+    warn: (message, extras) => this.ctxIfReady?.logger.warn(message, extras),
+  })
 
   /** Resize the admission to the resolved limits; one info line per change. */
   private applyNodeDecodeLimits(reason: 'lease-refresh' | 'settings'): void {
@@ -4372,7 +4385,7 @@ export default class PipelineRunnerAddon
         budgetSource: limits.budgetSource,
         maxWorkers: limits.maxWorkers,
         maxWorkersSource: limits.maxWorkersSource,
-        totalMemMb: Math.round(os.totalmem() / 1_048_576),
+        ...usableMemoryLogMeta(limits.memory),
         decodeCeilingInForce: this.liveWorkers?.ceiling,
       },
     })
