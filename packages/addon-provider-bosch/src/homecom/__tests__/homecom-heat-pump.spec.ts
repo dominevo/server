@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DeviceType, heatPumpInstantCop, HeatPumpStatusSchema } from '@dominevo/types'
+import {
+  DeviceType,
+  heatPumpActivityOf,
+  heatPumpInstantCop,
+  HeatPumpStatusSchema,
+} from '@dominevo/types'
 import {
   circuitControlTypeWrite,
   circuitIdentitiesFrom,
@@ -22,6 +27,19 @@ import { k40Reading, setting } from './homecom-bridge-fixture.js'
 
 function reading(patch: (r: HomeComBridgeReading) => HomeComBridgeReading = (r) => r) {
   return heatPumpReadingFrom(patch(k40Reading()))
+}
+
+/** The K40 reading with its room circuit's heat/cool setting (null: not answered) and season. */
+function roomMode(mode: string | null, season: string, heatDemand: 'idle' | 'dhw' = 'idle') {
+  return reading((r) => ({
+    ...r,
+    heatSource: { ...r.heatSource, heatDemand },
+    heatingCircuits: r.heatingCircuits.map((c) => ({
+      ...c,
+      heatCoolMode: mode === null ? null : setting(mode, { allowed: ['heat', 'cool', 'heatCool'] }),
+      currentSuWiMode: setting(season),
+    })),
+  }))
 }
 
 describe('HomeCom heat pump mapping from the bridge (D1152)', () => {
@@ -100,6 +118,28 @@ describe('HomeCom heat pump mapping from the bridge (D1152)', () => {
     ).circuits
     expect(hc?.kind).toBe('cooling')
     expect(hc?.targetTemp).toBe(24)
+  })
+
+  it('shows an automatic circuit in its cooling season as cooling, still set as the gateway said', () => {
+    const [hc] = heatPumpStatusFrom(roomMode('heatCool', 'cooling'), 1).circuits
+    expect(hc).toMatchObject({
+      kind: 'cooling',
+      icon: 'snowflake',
+      label: 'Heating circuit 1',
+      heatCoolMode: { value: 'heatCool' },
+    })
+  })
+
+  it('a running pump heats or cools only as far as the gateway says so (planning#1422)', () => {
+    const activity = (mode: string | null, season: string, demand: 'idle' | 'dhw' = 'idle') =>
+      heatPumpActivityOf(heatPumpStatusFrom(roomMode(mode, season, demand), 1))
+    expect(activity('heat', 'forced')).toBe('heat')
+    expect(activity('cool', 'forced')).toBe('cool')
+    expect(activity('heatCool', 'cooling')).toBe('cool')
+    expect(activity('heatCool', 'forced')).toBe('running')
+    expect(activity('heatCool', 'forced', 'dhw')).toBe('dhw')
+    // No heat/cool setting: a pump that only heats, or a read that failed; the reading is the same.
+    expect(activity(null, 'forced')).toBe('heat')
   })
 
   it('offers an empty holiday as none when the gateway listed no off', () => {
