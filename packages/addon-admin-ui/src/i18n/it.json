@@ -2319,7 +2319,8 @@
     "desktopRefusedNotElectron": "Questo nodo non gira nell'app desktop.",
     "desktopRefusedNoState": "L'app desktop non ha ancora comunicato il suo stato.",
     "desktopRefusedStale": "L'app desktop ha smesso di comunicare: probabilmente non è in esecuzione.",
-    "desktopRefusedNotDownloaded": "Nessun aggiornamento scaricato."
+    "desktopRefusedNotDownloaded": "Nessun aggiornamento scaricato.",
+    "outcomeNotSent": "L'hub non è connesso, quindi il comando non è stato inviato e non verrà eseguito. Riprova quando la connessione è tornata."
   },
   "ai": {
     "addProfile": "Aggiungi profilo",

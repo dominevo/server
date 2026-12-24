@@ -8704,7 +8704,8 @@
     "desktopRefusedNotElectron": "This node does not run inside the desktop app.",
     "desktopRefusedNoState": "The desktop app has not reported its state yet.",
     "desktopRefusedStale": "The desktop app stopped reporting — it is probably not running.",
-    "desktopRefusedNotDownloaded": "No update is downloaded yet."
+    "desktopRefusedNotDownloaded": "No update is downloaded yet.",
+    "outcomeNotSent": "The hub is not connected, so the command was not sent and will not run. Try again when the connection is back."
   },
   "uiLibrary": {
     "accountSignIn": {
