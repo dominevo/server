@@ -176,7 +176,9 @@ cap. The node registry carries no native cap of a hub child.
   two drivers that have one register it at restore from their persisted probe,
   so it is in the first frame. A camera with a `null` row whose probe was never
   persisted loses the feature 30 s after a restart if it stays unreachable, and
-  gets it back when the cap registers.
+  gets it back when the cap registers: at the next successful login for Reolink;
+  for Hikvision only at the next provider start, because its probe reads a
+  network error as "not supported" and is not repeated.
 - The composer drops a graft left by its previous process (`retractStale`) with
   an event only. No frame of the new connection ever listed that cap, so there
   is no candidate: a block deleted across a composer restart keeps the feature
