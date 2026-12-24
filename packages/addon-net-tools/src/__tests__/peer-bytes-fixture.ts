@@ -77,6 +77,8 @@ export async function loopbackPeerBytes(hostNodeId = 'hub'): Promise<LoopbackPee
             )
         },
       })
+      // The kernel hands the body over PAUSED: a `data` listener alone never starts it.
+      stream.pause()
       return {
         kind: 'body',
         body: {

@@ -405,6 +405,8 @@ export function createDownloadHandler(deps: FilesDataPlaneDeps): DataPlaneHandle
       if (!done) opened.body.cancel('browser closed the download')
       finish('peer-closed')
     })
+    // The body arrives paused, and a `data` listener does not start a paused stream.
+    stream.resume()
   }
 }
 
