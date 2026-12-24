@@ -65,7 +65,8 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { foldTitle } from './naming.js'
-import { PlaybackPrefs, type SeriesLanguagePatch } from './playback-prefs.js'
+import { NO_SERIES_LANGUAGE, PlaybackPrefs, type SeriesLanguagePatch } from './playback-prefs.js'
+import { PROGRESS_PLAYING_WINDOW_MS } from './progress-cadence.js'
 import { fileFingerprintOf, type MarkerStore } from './marker-store.js'
 import { NO_MARKERS } from './markers.js'
 import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.js'
@@ -374,12 +375,14 @@ export class LibraryStore {
       }
     }
     const fallback = this.serverLanguage()
+    const now = this.now()
     return rows.map((row) => {
       const file = row.filePath === null ? undefined : files.get(row.filePath)
+      const mine = progress.get(row.id)
       return toSummary(
         row,
         file,
-        progress.get(row.id),
+        mine === undefined ? null : toProgress(mine, now),
         resolveItemText(row, language, fallback).title,
         row.kind === 'episode' ? undefined : watchlisted.has(row.id),
       )
@@ -969,18 +972,44 @@ export class LibraryStore {
       where: { userId, itemId },
       limit: 1,
     })
-    return row === undefined ? null : toProgress(row)
+    return row === undefined ? null : toProgress(row, this.now())
   }
 
   /** Write `next` unless the stored row is NEWER; answer the row that holds. Last write wins on the client clock. */
-  private async writeIfNewer(userId: string, next: ProgressRow): Promise<MediaProgress> {
-    return (await this.writeIfNewerOutcome(userId, next)).progress
-  }
-
-  private writeIfNewerOutcome(
+  private async writeIfNewer(
     userId: string,
     next: ProgressRow,
+    seriesId: string | null = null,
+  ): Promise<MediaProgress> {
+    return (await this.writeIfNewerOutcome(userId, next, seriesId)).progress
+  }
+
+  /**
+   * The write that lands is stamped with the hub's clock (`receivedAt`), and it ends what the
+   * person removed from continue watching there: the title's own mark and, with `seriesId`, its series'.
+   */
+  private async writeIfNewerOutcome(
+    userId: string,
+    next: ProgressRow,
+    seriesId: string | null = null,
   ): Promise<{ readonly progress: MediaProgress; readonly written: boolean }> {
+    const outcome = await this.storeIfNewer(userId, next)
+    if (outcome.receivedAt !== null) {
+      const keys = seriesId === null ? [next.itemId] : [next.itemId, seriesId]
+      await this.dropContinueMarks(userId, keys, outcome.receivedAt)
+    }
+    return outcome
+  }
+
+  private storeIfNewer(
+    userId: string,
+    next: ProgressRow,
+  ): Promise<{
+    readonly progress: MediaProgress
+    readonly written: boolean
+    /** When the hub took the write; `null` for one that lost to a newer row. */
+    readonly receivedAt: number | null
+  }> {
     return this.locked(`${userId}\u0000${next.itemId}`, async () => {
       const [stored] = await this.queryProgress({
         where: { userId, itemId: next.itemId },
@@ -991,10 +1020,12 @@ export class LibraryStore {
           tags: { itemId: next.itemId },
           meta: { stored: stored.updatedAt, incoming: next.updatedAt },
         })
-        return { progress: toProgress(stored), written: false }
+        return { progress: toProgress(stored, this.now()), written: false, receivedAt: null }
       }
-      await this.db.upsertMany(PROGRESS, ['userId', 'itemId'], [{ ...next }])
-      return { progress: toProgress(next), written: true }
+      const receivedAt = this.now()
+      const landed: ProgressRow = { ...next, receivedAt }
+      await this.db.upsertMany(PROGRESS, ['userId', 'itemId'], [{ ...landed }])
+      return { progress: toProgress(landed, receivedAt), written: true, receivedAt }
     })
   }
 
@@ -1042,16 +1073,20 @@ export class LibraryStore {
   ): Promise<MediaProgress> {
     const item = await this.requirePlayable(userId, input.itemId)
     if (!isPlayableKind(item)) throw new Error('progress belongs to a movie, an episode or a video')
-    return this.writeIfNewer(userId, {
+    return this.writeIfNewer(
       userId,
-      itemId: input.itemId,
-      positionMs: input.positionMs,
-      durationMs: input.durationMs,
-      updatedAt: input.updatedAt,
-      watched: isWatched(input.positionMs, input.durationMs),
-      deviceId: input.device?.id ?? null,
-      deviceName: input.device?.name ?? null,
-    })
+      {
+        userId,
+        itemId: input.itemId,
+        positionMs: input.positionMs,
+        durationMs: input.durationMs,
+        updatedAt: input.updatedAt,
+        watched: isWatched(input.positionMs, input.durationMs),
+        deviceId: input.device?.id ?? null,
+        deviceName: input.device?.name ?? null,
+      },
+      item.kind === 'episode' ? item.parentId : null,
+    )
   }
 
   async markWatched(
@@ -1074,16 +1109,21 @@ export class LibraryStore {
               limit: 1,
             })
       const durationMs = file?.durationMs ?? stored?.durationMs ?? 0
-      last = await this.writeIfNewer(userId, {
+      last = await this.writeIfNewer(
         userId,
-        itemId: target.id,
-        positionMs: watched ? durationMs : 0,
-        durationMs,
-        updatedAt: input.updatedAt,
-        watched,
-        deviceId: null,
-        deviceName: null,
-      })
+        {
+          userId,
+          itemId: target.id,
+          positionMs: watched ? durationMs : 0,
+          durationMs,
+          updatedAt: input.updatedAt,
+          watched,
+          // a mark is the person's word, not a position a device left
+          deviceId: null,
+          deviceName: null,
+        },
+        target.kind === 'episode' ? target.parentId : null,
+      )
     }
     return (
       last ?? {
@@ -1131,14 +1171,15 @@ export class LibraryStore {
       const seriesId = item.kind === 'episode' ? item.parentId : null
       const first = seriesId !== null && !decided.has(seriesId)
       if (seriesId !== null) decided.add(seriesId)
-      // Removed by the person, and nothing was played there since: a later position is newer than the mark.
-      if (row.updatedAt <= (hidden.get(seriesId ?? item.id) ?? Number.NEGATIVE_INFINITY)) continue
+      // Removed by the person, and no position reached the hub since: both times are the hub's own.
+      const hiddenAt = hidden.get(seriesId ?? item.id)
+      if (hiddenAt !== undefined && (row.receivedAt ?? 0) <= hiddenAt) continue
       if (!row.watched) {
         const [summary] = row.positionMs > 0 ? await this.summaries([item], userId, language) : []
         if (summary !== undefined) {
           entries.push({
             item: summary,
-            progress: toProgress(row),
+            progress: toProgress(row, this.now()),
             upNext: false,
           })
         }
@@ -1163,21 +1204,21 @@ export class LibraryStore {
     return entries
   }
 
-  /** What `userId` took out of continue watching: the mark per key (a series id, else an item id). */
+  /** What `userId` took out of continue watching: when, on the hub's clock, per key (a series id, else an item id). */
   private async continueHidden(userId: string): Promise<ReadonlyMap<string, number>> {
     const rows = parseRows(
       ContinueHiddenRowSchema,
       await queryAll(this.db, CONTINUE_HIDDEN, 'key', { where: { userId } }),
       this.invalid(CONTINUE_HIDDEN),
     )
-    return new Map(rows.map((row) => [row.key, row.mark]))
+    return new Map(rows.map((row) => [row.key, row.hiddenAt]))
   }
 
   /**
    * Take a title out of the caller's continue watching: a series whole (named by itself or by any
    * episode), a movie or a video by its id. No position and no watched mark is touched: only the
-   * newest `updatedAt` the caller has there is noted, and a position written after it lists the
-   * title again. Nothing started there, or an item the caller cannot see: `dismissed` is false.
+   * hub's time of the removal is noted, and a position the hub receives after it lists the title
+   * again. Nothing started there, or an item the caller cannot see: `dismissed` is false.
    */
   async dismissContinue(userId: string, itemId: string): Promise<{ readonly dismissed: boolean }> {
     const item = await this.visibleItem(userId, itemId)
@@ -1186,21 +1227,49 @@ export class LibraryStore {
     const targets =
       item.kind === 'episode' || item.kind === 'series' ? await this.episodesOf(key) : [item]
     if (targets.length === 0) return { dismissed: false }
-    return this.locked(`continue\u0000${userId}\u0000${key}`, async () => {
+    return this.locked(continueLock(userId, key), async () => {
       const mine = await this.queryProgress({
         where: { userId },
         whereIn: { itemId: idList(targets) },
+        limit: 1,
       })
       if (mine.length === 0) return { dismissed: false }
-      const mark = Math.max(...mine.map((row) => row.updatedAt))
-      await this.db.upsertMany(
-        CONTINUE_HIDDEN,
-        ['userId', 'key'],
-        [{ userId, key, mark, hiddenAt: this.now() }],
-      )
-      this.logger.info('a title was taken out of continue watching', { meta: { key, mark } })
+      const hiddenAt = this.now()
+      await this.db.upsertMany(CONTINUE_HIDDEN, ['userId', 'key'], [{ userId, key, hiddenAt }])
+      this.logger.info('a title was taken out of continue watching', {
+        tags: { itemId },
+        meta: { key, hiddenAt },
+      })
       return { dismissed: true }
     })
+  }
+
+  /**
+   * Delete the removal marks a position received at `receivedAt` made useless. One read for the
+   * common case (nothing was removed there); a mark is deleted under the lock its writer holds, and
+   * only when it is older than the position, so a removal asked meanwhile stands.
+   */
+  private async dropContinueMarks(
+    userId: string,
+    keys: readonly string[],
+    receivedAt: number,
+  ): Promise<void> {
+    const marked = parseRows(
+      ContinueHiddenRowSchema,
+      await this.db.query(CONTINUE_HIDDEN, { where: { userId }, whereIn: { key: [...keys] } }),
+      this.invalid(CONTINUE_HIDDEN),
+    )
+    for (const { key } of marked) {
+      await this.locked(continueLock(userId, key), async () => {
+        const [row] = parseRows(
+          ContinueHiddenRowSchema,
+          await this.db.query(CONTINUE_HIDDEN, { where: { userId, key }, limit: 1 }),
+          this.invalid(CONTINUE_HIDDEN),
+        )
+        if (row === undefined || row.hiddenAt >= receivedAt) return
+        await this.db.deleteWhere(CONTINUE_HIDDEN, { where: { userId, key } })
+      })
+    }
   }
 
   // ── what a person chose about playback ────────────────────────────────
@@ -1224,6 +1293,7 @@ export class LibraryStore {
 
   /** The languages the caller chose inside a series; nothing (every field `null`) for one they cannot see. */
   async getSeriesLanguage(userId: string, seriesId: string): Promise<MediaSeriesLanguage> {
+    if ((await this.visibleItem(userId, seriesId)) === undefined) return NO_SERIES_LANGUAGE
     return this.prefs.getSeriesLanguage(userId, seriesId)
   }
 
@@ -1338,7 +1408,16 @@ function genresOf(
   return Object.values(details.genres)[0] ?? []
 }
 
-function toProgress(row: ProgressRow): MediaProgress {
+/** The lock a removal from continue watching and the deletion of its mark share. */
+function continueLock(userId: string, key: string): string {
+  return `continue\u0000${userId}\u0000${key}`
+}
+
+/**
+ * `now` is the hub's clock: a position a device signed is `recent` while the hub received it
+ * within the time a playing device stays silent between two writes.
+ */
+function toProgress(row: ProgressRow, now: number): MediaProgress {
   return {
     itemId: row.itemId,
     positionMs: row.positionMs,
@@ -1349,6 +1428,11 @@ function toProgress(row: ProgressRow): MediaProgress {
       row.deviceId === null || row.deviceId === undefined
         ? null
         : { id: row.deviceId, name: row.deviceName ?? null },
+    recent:
+      !row.watched &&
+      typeof row.deviceId === 'string' &&
+      typeof row.receivedAt === 'number' &&
+      now - row.receivedAt <= PROGRESS_PLAYING_WINDOW_MS,
   }
 }
 
@@ -1418,7 +1502,7 @@ function chunksOf<T>(items: readonly T[], size: number): T[][] {
 function toSummary(
   row: ItemRow,
   file: FileRow | undefined,
-  progress: ProgressRow | undefined,
+  progress: MediaProgress | null,
   title: string,
   watchlisted?: boolean,
 ): MediaItemSummary {
@@ -1436,7 +1520,7 @@ function toSummary(
     addedAt: row.addedAt,
     durationMs: file?.durationMs ?? null,
     playable: isPlayableKind(row) && file !== undefined,
-    progress: progress === undefined ? null : toProgress(progress),
+    progress,
     ...(watchlisted === undefined ? {} : { watchlisted }),
   }
 }

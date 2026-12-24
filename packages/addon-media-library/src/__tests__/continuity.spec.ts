@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
 import { newItem } from '../new-item.js'
-import { ITEMS, PROGRESS } from '../rows.js'
-import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
+import { PROGRESS_PLAYING_WINDOW_MS, PROGRESS_WRITE_INTERVAL_MS } from '../progress-cadence.js'
+import { CONTINUE_HIDDEN, ITEMS, PROGRESS } from '../rows.js'
+import { openRealDb, recordingLogger, type RealDb, type RecordingLogger } from './helpers.js'
 
 const MOVIE = 'folder:m:1'
 const SERIES = 'folder:s:1'
@@ -14,6 +15,9 @@ const PHONE = { id: 'phone-00001', name: 'Pocket phone' }
 describe('Continuity between devices, over the real SQLite store', () => {
   let real: RealDb
   let store: LibraryStore
+  let logger: RecordingLogger
+  /** The hub's clock: every read moves it one millisecond, a spec sets it to jump. */
+  let hubClock = 0
 
   async function seed(): Promise<void> {
     const episodes = (series: string) =>
@@ -73,7 +77,14 @@ describe('Continuity between devices, over the real SQLite store', () => {
 
   beforeEach(async () => {
     real = await openRealDb()
-    store = new LibraryStore(real.db, recordingLogger())
+    logger = recordingLogger()
+    hubClock = 1_000_000
+    store = new LibraryStore(
+      real.db,
+      logger,
+      () => 'en',
+      () => (hubClock += 1),
+    )
     await store.init()
     await seed()
   })
@@ -140,6 +151,16 @@ describe('Continuity between devices, over the real SQLite store', () => {
       expect((await store.getProgress('ann', MOVIE))?.device).toBeNull()
     })
 
+    it('marking a title watched clears the device: no device wrote that position', async () => {
+      await play('ann', MOVIE, 100, TABLET)
+      const marked = await store.markWatched('ann', { itemId: MOVIE, updatedAt: 200 })
+      expect(marked.device).toBeNull()
+      expect((await store.getProgress('ann', MOVIE))?.device).toBeNull()
+      await play('ann', MOVIE, 300, PHONE)
+      await store.markWatched('ann', { itemId: MOVIE, watched: false, updatedAt: 400 })
+      expect((await store.getProgress('ann', MOVIE))?.device).toBeNull()
+    })
+
     it("one person's device is never answered to another", async () => {
       await play('ann', MOVIE, 100, TABLET)
       expect(await store.getProgress('bob', MOVIE)).toBeNull()
@@ -149,7 +170,114 @@ describe('Continuity between devices, over the real SQLite store', () => {
     })
   })
 
+  describe('playing now on a device, by the time the hub received the position', () => {
+    it('the window is derived from how often the player writes', () => {
+      expect(PROGRESS_PLAYING_WINDOW_MS).toBe(2 * PROGRESS_WRITE_INTERVAL_MS)
+    })
+
+    it('a position that just reached the hub from a device is recent, whatever the device clock says', async () => {
+      // the tablet's own clock is a day behind the hub's
+      const written = await play('ann', MOVIE, 100, TABLET)
+      expect(written.recent).toBe(true)
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(true)
+      expect((await store.getItem('ann', MOVIE))?.progress?.recent).toBe(true)
+      expect((await store.listContinue('ann'))[0]?.progress.recent).toBe(true)
+    })
+
+    it('is no longer recent once the window passed on the hub clock, with nothing new received', async () => {
+      await play('ann', MOVIE, 100, TABLET)
+      hubClock += PROGRESS_PLAYING_WINDOW_MS - 10
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(true)
+      hubClock += 20
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(false)
+      // a device clock far ahead does not keep it playing
+      await play('ann', MOVIE, Number.MAX_SAFE_INTEGER - 1, TABLET)
+      hubClock += PROGRESS_PLAYING_WINDOW_MS + 10
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(false)
+    })
+
+    it('a write that lost to a newer one does not make the stored position recent', async () => {
+      await play('ann', MOVIE, 200, TABLET)
+      hubClock += PROGRESS_PLAYING_WINDOW_MS + 10
+      const answered = await play('ann', MOVIE, 150, PHONE)
+      expect(answered).toMatchObject({ device: TABLET, recent: false })
+    })
+
+    it('a position no device signed, a mark and a finished title are never recent', async () => {
+      expect((await play('ann', MOVIE, 100)).recent).toBe(false)
+      await play('ann', MOVIE, 200, TABLET)
+      expect((await store.markWatched('ann', { itemId: MOVIE, updatedAt: 300 })).recent).toBe(false)
+      const finished = await play('ann', MOVIE, 400, TABLET, 5_999_000)
+      expect(finished).toMatchObject({ watched: true, recent: false })
+    })
+
+    it('a row written before the arrival time was kept is not recent', async () => {
+      await real.db.upsertMany(
+        PROGRESS,
+        ['userId', 'itemId'],
+        [
+          {
+            userId: 'ann',
+            itemId: MOVIE,
+            positionMs: 5,
+            durationMs: 10_000,
+            updatedAt: 1,
+            watched: false,
+            deviceId: TABLET.id,
+            deviceName: TABLET.name,
+          },
+        ],
+      )
+      expect((await store.getProgress('ann', MOVIE))?.recent).toBe(false)
+    })
+  })
+
   describe('remove from continue watching', () => {
+    const marks = async () =>
+      (await real.db.query(CONTINUE_HIDDEN, { where: { userId: 'ann' } })).map((row) => row.key)
+
+    it('is decided on the hub clock: a device whose clock runs ahead does not keep a series hidden', async () => {
+      // the tablet's clock is an hour ahead; the phone's is right
+      await play('ann', ep(SERIES, 1), 9_000_000, TABLET)
+      await store.dismissContinue('ann', ep(SERIES, 1))
+      expect(await continueIds('ann')).toEqual([])
+      await play('ann', ep(SERIES, 2), 5_400_000, PHONE)
+      expect(await continueIds('ann')).toContain(ep(SERIES, 2))
+    })
+
+    it('a mark is dropped once a later position made it useless, and removing again works', async () => {
+      await play('ann', MOVIE, 100)
+      await store.dismissContinue('ann', MOVIE)
+      expect(await marks()).toEqual([MOVIE])
+      await play('ann', MOVIE, 101, undefined, 61_000)
+      expect(await marks()).toEqual([])
+      expect(await store.dismissContinue('ann', MOVIE)).toEqual({ dismissed: true })
+      expect(await continueIds('ann')).toEqual([])
+    })
+
+    it("a series' mark is dropped by a position in any of its episodes, and no other mark with it", async () => {
+      await play('ann', ep(SERIES, 1), 100)
+      await play('ann', MOVIE, 100)
+      await store.dismissContinue('ann', ep(SERIES, 1))
+      await store.dismissContinue('ann', MOVIE)
+      await play('ann', ep(SERIES, 2), 110)
+      expect(await marks()).toEqual([MOVIE])
+    })
+
+    it('a write that lost to a newer one drops no mark', async () => {
+      await play('ann', MOVIE, 100)
+      await store.dismissContinue('ann', MOVIE)
+      await play('ann', MOVIE, 90, undefined, 10_000)
+      expect(await marks()).toEqual([MOVIE])
+    })
+
+    it('logs the removal with the item it was asked for', async () => {
+      await play('ann', ep(SERIES, 2), 100)
+      await store.dismissContinue('ann', ep(SERIES, 2))
+      const line = logger.lines.find((l) => l.message.includes('continue watching'))
+      expect(line?.tags).toEqual({ itemId: ep(SERIES, 2) })
+    })
+
     it('takes a movie out of the row and keeps its position', async () => {
       await play('ann', MOVIE, 100)
       expect(await store.dismissContinue('ann', MOVIE)).toEqual({ dismissed: true })
@@ -307,6 +435,14 @@ describe('Continuity between devices, over the real SQLite store', () => {
     it("another person's write leaves mine as it was", async () => {
       await store.setSeriesLanguage('ann', SERIES, { audioLanguage: 'ja' })
       await store.setSeriesLanguage('bob', SERIES, { audioLanguage: 'en' })
+      expect((await store.getSeriesLanguage('ann', SERIES)).audioLanguage).toBe('ja')
+    })
+
+    it('answers nothing for a series the person may not see, and keeps what they chose', async () => {
+      await store.setSeriesLanguage('ann', SERIES, { audioLanguage: 'ja' })
+      await store.setItemBlocks(SERIES, ['ann'])
+      expect(await store.getSeriesLanguage('ann', SERIES)).toEqual(NOTHING)
+      await store.setItemBlocks(SERIES, [])
       expect((await store.getSeriesLanguage('ann', SERIES)).audioLanguage).toBe('ja')
     })
 

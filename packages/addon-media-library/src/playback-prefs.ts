@@ -27,7 +27,7 @@ const NO_PREFS: MediaPlaybackPrefs = {
   subtitleLanguage: null,
 }
 
-const NO_SERIES_LANGUAGE: MediaSeriesLanguage = {
+export const NO_SERIES_LANGUAGE: MediaSeriesLanguage = {
   audioLanguage: null,
   subtitleMode: null,
   subtitleLanguage: null,

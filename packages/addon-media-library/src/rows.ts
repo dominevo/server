@@ -132,18 +132,23 @@ export const ProgressRowSchema = z.object({
   /** The device that wrote the position; absent on a row written before it was kept. */
   deviceId: z.string().nullish(),
   deviceName: z.string().nullish(),
+  /**
+   * When the hub received this write, on the HUB's clock (`updatedAt` is the device's). Absent on
+   * a row written before it was kept: such a row arrived before anything it is compared with.
+   */
+  receivedAt: z.number().int().nullish(),
 })
 export type ProgressRow = z.infer<typeof ProgressRowSchema>
 
 /**
  * One title a person took out of continue watching. `key` is the series id for an episode, else the
- * item id; `mark` is the `updatedAt` of the newest position the person had there when they removed
- * it, on the same clock as the positions: a position written later is newer and lists the title again.
+ * item id; `hiddenAt` is when the hub was asked, on the hub's clock. It is compared with the time
+ * the hub RECEIVED a position (`receivedAt`), never with a device's clock: a position that arrived
+ * later lists the title again, and the row is then deleted.
  */
 export const ContinueHiddenRowSchema = z.object({
   userId: z.string(),
   key: z.string(),
-  mark: z.number().int(),
   hiddenAt: z.number().int(),
 })
 export type ContinueHiddenRow = z.infer<typeof ContinueHiddenRowSchema>
@@ -345,6 +350,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       { name: 'watched', type: 'BOOLEAN', notNull: true },
       text('deviceId'),
       text('deviceName'),
+      int('receivedAt'),
     ],
     indexes: [
       // Continue watching: userId = ? AND watched = 0 ORDER BY updatedAt DESC LIMIT n.
@@ -368,7 +374,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     collection: CONTINUE_HIDDEN,
     primaryKey: ['userId', 'key'],
     withoutRowid: true,
-    columns: [text('userId', true), text('key', true), int('mark', true), int('hiddenAt', true)],
+    columns: [text('userId', true), text('key', true), int('hiddenAt', true)],
   },
   {
     collection: PLAYBACK_PREFS,
