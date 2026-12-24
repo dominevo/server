@@ -820,6 +820,7 @@ export {
   type CoreWidgetId,
   CoreWidgetIdSchema,
   DASHBOARD_BOUNDS,
+  DASHBOARDS_PER_OWNER,
   DASHBOARD_COLUMNS,
   type DashboardAccessLevel,
   type DashboardBreakpoint,

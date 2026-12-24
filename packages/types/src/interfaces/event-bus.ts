@@ -979,8 +979,9 @@ export interface EventCatalog {
     readonly wrapperKind?: WrapperKind
   }
   'system.ready-state': SystemReadyStatePayload
-  /** A job in the `jobs` ledger changed state. A hint: the ledger is the authority. */
+  /** A dashboard changed. A hint, delivered only to the people who may open it, or could before. */
   'dashboards.changed': { id: string; revision: number }
+  /** A job in the `jobs` ledger changed state. A hint: the ledger is the authority. */
   'jobs.changed': { jobId: string; state: JobState }
   /**
    * A liveness invariant of this node is false. `findingId` is stable across

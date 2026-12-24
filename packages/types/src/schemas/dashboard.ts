@@ -7,7 +7,8 @@
  */
 import { z } from 'zod'
 import { placementProblems } from './dashboard-placement.js'
-import { jsonBytes, survivesJson } from './json-carried.js'
+import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
+import { jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
 
 /**
  * A loose schema typed as the plain one: parsing keeps unknown keys, while the type names only the
@@ -43,9 +44,16 @@ export const DASHBOARD_BOUNDS = {
   gridRows: 10_000,
 } as const
 
+/** How many dashboards one person can own. */
+export const DASHBOARDS_PER_OWNER = 50
+
 /** Client-made, unique in the whole document: pages, sections and widgets share one namespace. */
-export const DashboardIdSchema = z.string().regex(/^[a-z0-9]{8,24}$/, {
-  error: (issue) => `"${String(issue.input)}" is not a dashboard id (8 to 24 of a-z and 0-9)`,
+/** How much of what is not an id a message repeats. */
+const SHOWN_ID_LENGTH = 40
+
+export const DashboardIdSchema = z.string().regex(DASHBOARD_ID_PATTERN, {
+  error: (issue) =>
+    `"${String(issue.input).slice(0, SHOWN_ID_LENGTH)}" is not a dashboard id (8 to 24 of a-z and 0-9)`,
 })
 
 // ── Grid ────────────────────────────────────────────────────────────────────
@@ -156,12 +164,18 @@ function widgetIdProblem(source: DashboardWidgetSource, widgetId: string): strin
 
 function deviceProblems(devices: readonly number[]): readonly string[] {
   const { devicesPerWidget } = DASHBOARD_BOUNDS
+  if (devices.length > devicesPerWidget) return [`has over ${devicesPerWidget} devices`]
   const problems: string[] = []
-  if (devices.length > devicesPerWidget) problems.push(`has over ${devicesPerWidget} devices`)
   const invalid = devices.find((device) => !isCell(device, 0))
   if (invalid !== undefined) problems.push(`names ${invalid}, which is not a device id`)
-  const repeated = devices.find((device, index) => devices.indexOf(device) !== index)
-  if (repeated !== undefined) problems.push(`names device ${repeated} more than once`)
+  const seen = new Set<number>()
+  for (const device of devices) {
+    if (seen.has(device)) {
+      problems.push(`names device ${device} more than once`)
+      break
+    }
+    seen.add(device)
+  }
   return problems
 }
 
@@ -309,7 +323,7 @@ const DashboardContentShape = z.object({
   pages: z.array(DashboardPageSchema),
 })
 
-export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> =
+const JudgedContentSchema: KeepsUnknown<typeof DashboardContentShape> =
   DashboardContentShape.loose().superRefine((content, ctx) => {
     const refuse = (message: string): void => ctx.addIssue({ code: 'custom', message })
     const { pages } = content
@@ -335,6 +349,40 @@ export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> 
       )
     }
   })
+
+/** What a legal document can hold: pages, sections and widgets, and their places in each layout. */
+const MOST_ENTRIES: number = (() => {
+  const { pages, sectionsPerPage, widgets } = DASHBOARD_BOUNDS
+  const placed = pages * sectionsPerPage + widgets
+  return pages + placed * (1 + DashboardBreakpointSchema.options.length)
+})()
+const MOST_DEVICES: number = DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget
+
+/**
+ * What stops a document before anything walks it, or `null`. What arrives can be a hundred times
+ * the largest legal document, and one problem for each of its entries is more than a parser can
+ * hand on. Nothing stopped here could have passed `JudgedContentSchema`, which judges the exact
+ * size and names the entry that is one too many.
+ */
+function oversize(content: unknown): string | null {
+  const { bytes } = DASHBOARD_BOUNDS
+  if (jsonWeightUpTo(content, bytes) > bytes) {
+    const heaviest = heaviestRawPageId(content, DASHBOARD_BOUNDS)
+    const named = heaviest === null ? '' : `; its heaviest page is "${heaviest}"`
+    return `the dashboard is over ${bytes} bytes${named}`
+  }
+  const { entries, devices } = countRaw(content, DashboardBreakpointSchema.options)
+  if (entries <= MOST_ENTRIES && devices <= MOST_DEVICES) return null
+  return 'the dashboard has more pages, sections, widgets, places or devices than one can hold'
+}
+
+export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> = z
+  .custom<z.input<typeof DashboardContentShape>>()
+  .superRefine((content, ctx) => {
+    const message = oversize(content)
+    if (message !== null) ctx.addIssue({ code: 'custom', message })
+  })
+  .pipe(JudgedContentSchema)
 export type DashboardContent = z.infer<typeof DashboardContentSchema>
 
 // ── Device access ───────────────────────────────────────────────────────────

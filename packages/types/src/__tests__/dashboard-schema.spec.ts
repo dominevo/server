@@ -366,7 +366,8 @@ describe('DashboardContentSchema', () => {
     expect(ofWidget({ config: { one: shared, two: shared } })).toBe('')
     const loop: Record<string, unknown> = {}
     loop['self'] = loop
-    expect(ofWidget({ config: { loop } })).toContain('"widgaaaa"')
+    // It has no end, so the size stops it before any widget is looked into.
+    expect(ofWidget({ config: { loop } })).toContain('"pageaaaa"')
   })
 })
 
