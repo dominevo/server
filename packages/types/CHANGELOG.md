@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewer bridge API 4: downloadHubFile (the desktop window saves a hub file with the page's Authorization header and answers a typed result), holdKeys and DESKTOP_HOLDABLE_KEYS (the keys a page may keep from the window's menu)
 - device-adoption candidates can say they are a group (member count, all members already here) and that their identity follows their name
 - media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
+- media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
 
 ### Fixed
 

@@ -75,6 +75,12 @@ export const MediaProgressSchema = z.object({
    * the field, a cast, a mark). Absent from a hub that does not keep it.
    */
   device: MediaProgressDeviceSchema.nullable().optional(),
+  /**
+   * True when a device signed this position and it reached the hub a moment ago, by the hub's own
+   * clock: that device is playing now. Decided by the hub, because two devices' clocks cannot be
+   * compared. Absent from a hub that does not say.
+   */
+  recent: z.boolean().optional(),
 })
 export type MediaProgress = z.infer<typeof MediaProgressSchema>
 
@@ -781,7 +787,8 @@ export const mediaLibraryCapability = {
     /**
      * Take one title out of the caller's continue watching: a movie or a video by its id, a series by
      * the id of any of its episodes or its own. Nothing of the watched history is deleted, and the
-     * title is listed again as soon as the caller plays it. `dismissed` is false when the caller has
+     * title is listed again as soon as a position of the caller reaches the hub after the removal
+     * (the hub's own clock decides, never a device's). `dismissed` is false when the caller has
      * nothing started there.
      */
     dismissContinue: method(
