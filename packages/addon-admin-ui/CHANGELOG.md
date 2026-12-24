@@ -27,16 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
 - The Alarm page says no device is active when a mode's rules exclude every device they name; it said there was no device restriction
 - The API explorer lists the dashboards methods
+- The calls for the rules of the apps are listed with the other API methods
+- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
 
 ## [0.1.168] - 2026-12-24
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- The calls for the rules of the apps are listed with the other API methods
-- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone.
 
 ## [0.1.167] - 2026-12-24
 

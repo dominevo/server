@@ -31,14 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
 - A dashboard that names one long web address thousands of times is refused at once instead of holding up the hub
 - Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
+- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
+- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
 
 ## [0.1.140] - 2026-12-24
 
 ### Changed
 
 - Each method in the access map says whether its route is mounted behind the admin gate
-- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
-- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
 
 ## [0.1.139] - 2026-12-24
 

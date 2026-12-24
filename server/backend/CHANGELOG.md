@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Reviews load again, and notifications and personal devices again reach the non-admin users who may see a camera. Addons could not ask the hub who may see it.
+### Changed
+
+- The hub serves the rules of the apps (app-rules): one door that decides who may read and change a rule an add-on offers
 
 ## [0.1.209] - 2026-12-24
 
