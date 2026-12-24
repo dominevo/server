@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
+- Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
+- Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
+- Sharing a dashboard is no longer reported as failed when only the message to open pages could not be sent.
+- App notifications no longer carry the mark of the retired Correct / Wrong buttons
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 - A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
 - The app push carries a button that has a code and no link (a choice of a raised notification) as that code
@@ -279,10 +284,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
-- Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
-- Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
-- Sharing a dashboard is no longer reported as failed when only the message to open pages could not be sent.
 
 ### Removed
 
@@ -291,7 +292,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings addon-call no longer carries getIntegrationFormSchema
 - Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
 - The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
-- App notifications no longer carry the mark of the retired Correct / Wrong buttons
 
 ### Fixed
 

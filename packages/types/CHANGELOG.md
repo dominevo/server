@@ -13,9 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A heat pump whose gateway reports the compressor as stopped reads as idle on its page and tile
 - A heat pump that runs without saying which circuit is working reads as running, in amber, instead of heating; the hero says cooling when it cools
 - The recording-frame call of the retrain dataset no longer takes a verdict subject: nothing sent it
-
-### Removed
-
 - The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
 - A list in a notification's content can turn pages
 - The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
@@ -23,13 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard document that is too large is refused at once, and one person can own at most 50 dashboards
 - A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
 - A dashboard that names one long web address thousands of times is refused at once instead of holding up the hub
+- Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
 
 ## [0.1.140] - 2026-12-24
 
 ### Changed
 
 - Each method in the access map says whether its route is mounted behind the admin gate
-- Device tiles accept a person's own choice of value and controls with each read, and the device sections can name the source of each device and the rooms of folded children
 
 ## [0.1.139] - 2026-12-24
 

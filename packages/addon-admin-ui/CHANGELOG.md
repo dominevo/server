@@ -11,8 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Badges and check marks on the primary colour are readable in the light theme
 - The new heat pump state Running and water heater state On are translated
-### Removed
-
 - The rule editor no longer offers "Ask me to confirm detections"; use Debug tools on the target instead
 - The Alarm page says no device is active when a mode's rules exclude every device they name; it said there was no device restriction
 - The API explorer lists the dashboards methods

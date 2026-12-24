@@ -7,27 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.210] - 2026-12-24
-
-### Fixed
-
-- Reviews load again, and notifications and personal devices again reach the non-admin users who may see a camera. Addons could not ask the hub who may see it.
 ### Changed
 
 - The sign-in pages for the app follow the lighter orange button with dark text in the light theme
 - A water heater under a camera takes the heating colour only while it heats
-### Changed
-
 - The hub answers which devices a person reaches when they save a dashboard
 - Dashboards are open to administrators only until the dashboards app ships
 - The dashboards changed hint reaches only the people who may open that dashboard
 - A dashboard that names a device removed from the hub is told the device is not visible, instead of being asked to try again without end.
 - A removed device is recognised as gone also when the hub missed the removal of another one
+- Each person can choose which value and controls of a device they see in the app, without changing the operator's choice; device lists can be grouped by source and by the rooms of folded children
+
+## [0.1.210] - 2026-12-24
+
+### Fixed
+
+- Reviews load again, and notifications and personal devices again reach the non-admin users who may see a camera. Addons could not ask the hub who may see it.
 
 ## [0.1.209] - 2026-12-24
-### Changed
-
-- Each person can choose which value and controls of a device they see in the app, without changing the operator's choice; device lists can be grouped by source and by the rooms of folded children
 
 ### Fixed
 
