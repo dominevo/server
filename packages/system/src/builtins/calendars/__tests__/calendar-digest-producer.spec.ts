@@ -56,6 +56,14 @@ describe('one digest per window', () => {
     expect(await w.store.get('r1')).toEqual(row)
   })
 
+  it('a stored digest with no target sends nothing, and says so', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow({ config: { ...CONFIG, targetIds: [] } }))
+    await w.producer().tick()
+    expect(w.raised).toEqual([])
+    expect(w.logger.lines.join()).toMatch(/not sent: its stored settings.*targetIds/)
+  })
+
   it('after a restart in the middle only the targets still owed are asked', async () => {
     const w = await digestWorld()
     await w.store.create(

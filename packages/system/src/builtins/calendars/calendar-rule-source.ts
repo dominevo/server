@@ -117,10 +117,8 @@ export function createCalendarRuleSource(
       ownerUserId: userId,
       config: { ...remindersConfigOf(settings) },
       rev,
-      targets:
-        settings.destinationIds.length === 0
-          ? { kind: 'own-devices' }
-          : { kind: 'ids', ids: [...settings.destinationIds] },
+      // None chosen is none, never "all of their devices".
+      targets: { kind: 'ids', ids: [...settings.destinationIds] },
       summary: remindersSummary(locale, settings, isMuted(settings, deps.now())),
       createdAt: rev,
       updatedAt: rev,

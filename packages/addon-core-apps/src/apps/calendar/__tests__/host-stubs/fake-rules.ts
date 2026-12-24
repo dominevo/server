@@ -5,7 +5,7 @@ import { host } from './fake-host.js'
 export const DEFAULTS: MyCalendarNotifications = { remindersEnabled: true, followed: {}, allDayTime: { daysBefore: 0, minuteOfDay: 480 }, mute: null, destinationIds: [] }
 
 export function ruleOf({ remindersEnabled, ...config }: MyCalendarNotifications, rev = 1): SourceRule {
-  return { id: 'reminders:u1', kindId: 'reminders', name: 'Calendar reminders', enabled: remindersEnabled, ownerUserId: 'u1', config, rev, targets: config.destinationIds.length > 0 ? { kind: 'ids', ids: config.destinationIds } : { kind: 'own-devices' }, createdAt: 0, updatedAt: 0 }
+  return { id: 'reminders:u1', kindId: 'reminders', name: 'Calendar reminders', enabled: remindersEnabled, ownerUserId: 'u1', config, rev, targets: { kind: 'ids', ids: config.destinationIds }, createdAt: 0, updatedAt: 0 }
 }
 export function listOf(settings: MyCalendarNotifications, rev = 1): AppRuleList {
   const digest = { ...ruleOf(settings, rev), id: 'd1', kindId: 'digest', config: {}, addonId: 'calendars' }

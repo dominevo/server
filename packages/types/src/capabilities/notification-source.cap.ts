@@ -64,7 +64,8 @@ const RuleKindFields = z.object({
   deviceFields: z.array(z.string().min(1)).optional(),
   /**
    * The top-level `config` keys that hold notification targets. The front door judges them on a
-   * save, and takes them out of `config` for a person who may only read a house rule. A target
+   * save, and takes them out of `config`, `defaults` and `form` for a person who may only read a
+   * house rule (such a person's kind may name fewer fields here). A target
    * field of the form counts as one also when it is not named here; anything else that holds
    * targets must be. A name that is neither in the form nor in `defaults` makes the kind unreadable.
    */
@@ -87,8 +88,10 @@ export const RuleKindSchema = RuleKindFields.superRefine((kind, ctx) => {
 export type RuleKind = z.infer<typeof RuleKindSchema>
 
 /**
- * Where a rule sends. `own-devices`: to every device of its owner, the ones added later included
- * (never on a house rule, which has no owner). `ids`: to exactly these; an empty list means none.
+ * Where a rule sends. `ids`: to exactly these; an empty list means NONE, nothing is sent.
+ * `own-devices`: to every device of its owner, the ones added later included (never on a house
+ * rule, which has no owner). Only a choice the person made in so many words: never the answer for
+ * an empty list.
  */
 export const RuleTargetsSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('own-devices') }),

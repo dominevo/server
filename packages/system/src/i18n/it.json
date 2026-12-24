@@ -733,7 +733,7 @@
   "calendars.rules.reminders.label": "Promemoria del calendario",
   "calendars.rules.reminders.description": "I promemoria di una persona per i calendari che segue.",
   "calendars.rules.reminders.targets": "Invia a",
-  "calendars.rules.reminders.targetsHelp": "Non sceglierne nessuno per inviare ai dispositivi della persona.",
+  "calendars.rules.reminders.targetsHelp": "Se non ne scegli nessuno, non viene inviato nulla.",
   "calendars.rules.reminders.elsewhere": "Calendari seguiti e orari",
   "calendars.rules.reminders.elsewhereHelp": "I calendari seguiti, i loro promemoria, l'orario per gli eventi di un giorno intero e il silenzioso si cambiano nell'app Calendario. Salvando qui restano come sono.",
   "calendars.rules.reminders.tooManyFollowed": "Si possono seguire al massimo {count} calendari.",

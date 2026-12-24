@@ -733,7 +733,7 @@
   "calendars.rules.reminders.label": "Calendar reminders",
   "calendars.rules.reminders.description": "One person's reminders for the calendars they follow.",
   "calendars.rules.reminders.targets": "Send to",
-  "calendars.rules.reminders.targetsHelp": "Choose none to send to the person's own devices.",
+  "calendars.rules.reminders.targetsHelp": "With none chosen, nothing is sent.",
   "calendars.rules.reminders.elsewhere": "Followed calendars and times",
   "calendars.rules.reminders.elsewhereHelp": "The followed calendars, their reminders, the time for all-day events and the mute are changed in the Calendar app. They are kept as they are when you save here.",
   "calendars.rules.reminders.tooManyFollowed": "At most {count} calendars can be followed.",

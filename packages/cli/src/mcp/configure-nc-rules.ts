@@ -837,7 +837,7 @@ export interface RuleSummary {
   readonly delivery: string
   readonly conditions: { readonly [key: string]: unknown }
   readonly schedule: string
-  /** How many; `own-devices`: every device of the rule's owner; `not-shown`: not told to this account. */
+  /** How many, 0 = no destination, nothing is sent; `own-devices`: every device of the rule's owner; `not-shown`: not told to this account. */
   readonly targets: number | 'own-devices' | 'not-shown'
 }
 
@@ -997,7 +997,7 @@ export function registerNcRuleTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIST_RULES_TOOL,
-    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest, calendar-events = a digest not moved to the calendars yet): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets; `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
+    'List the notification rules that exist, of every kind (event, summary, timelapse, device-report, app = offered by an add-on such as the calendar digest, calendar-events = a digest not moved to the calendars yet): name, id, kind, enabled, delivery, conditions, schedule in words, number of targets (0 = no destination, nothing is sent); `unreadKinds` names a kind the hub did not fully answer for. Read-only.',
     {},
     async (): Promise<ToolTextResult> =>
       text(await withHub(ctx, ({ client }) => listRules(client))),

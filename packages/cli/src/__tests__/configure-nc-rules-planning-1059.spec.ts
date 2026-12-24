@@ -5,6 +5,7 @@
  */
 import type { HubClient } from '@dominevo/develop'
 import { NcRuleInputSchema } from '@dominevo/types'
+import { appRulesContractFixture } from '@dominevo/types/testing'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
@@ -282,6 +283,24 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
     expect(out.unreadKinds).toEqual(['app'])
+  })
+
+  it('reads the contract example; a rule with no destination counts zero, never all devices', async () => {
+    const { ctx } = fakeHub({
+      ...answers,
+      'appRules.list': {
+        ...appRulesContractFixture.list,
+        rules: [...appRulesContractFixture.list.rules, appRulesContractFixture.ruleToOwnDevices],
+      },
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules.filter((r) => r.kind === 'app').map((r) => [r.id, r.targets])).toEqual([
+      ['d-1', 1],
+      ['reminders:u-anna', 0],
+      ['w-1', 'not-shown'],
+      ['reminders:u-bea', 'own-devices'],
+    ])
   })
 
   it('a rule it cannot read is said, and takes no other rule with it', async () => {

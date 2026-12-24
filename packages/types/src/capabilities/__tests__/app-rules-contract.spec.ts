@@ -16,7 +16,7 @@ import {
   SourceRuleSchema,
 } from '../notification-source.cap.js'
 import { ruleDevicesOf } from '../source-rule-devices.js'
-import fixture from './fixtures/app-rules-contract.json'
+import { appRulesContractFixture as fixture } from '../../testing.js'
 
 const { methods } = appRulesCapability
 
@@ -42,6 +42,7 @@ describe('the fixture is the contract', () => {
     ['listSources, targets unread', methods.listSources.output, fixture.listSourcesTargetsUnread],
     ['list', methods.list.output, fixture.list],
     ['list, administrator', methods.list.output, fixture.listForAdministrator],
+    ['a rule to all devices of its owner', AppRuleSchema, fixture.ruleToOwnDevices],
     ['the rules of an addon', SourceRuleListSchema, fixture.sourceListRules],
     ...Object.entries(fixture.changes).map(
       ([name, answer]) => [`change: ${name}`, RuleChangeResultSchema, answer] as const,
@@ -81,6 +82,12 @@ describe('the fixture is the contract', () => {
 })
 
 describe('targets', () => {
+  it('a reminder rule nobody chose a device for sends to none', () => {
+    const reminders = fixture.list.rules.find((rule) => rule.kindId === 'reminders')
+    expect(reminders?.config).toMatchObject({ destinationIds: [] })
+    expect(reminders?.targets).toEqual({ kind: 'ids', ids: [] })
+  })
+
   it('all of the owner’s devices is a value of its own, and no list is not "none"', () => {
     expect(RuleTargetsSchema.parse({ kind: 'own-devices' })).toEqual({ kind: 'own-devices' })
     expect(RuleTargetsSchema.safeParse({ kind: 'ids' }).success).toBe(false)

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule list tool also shows the rules the add-ons offer.
 - The rule list tool counts the app rules it could not read instead of failing on them
 - The rule list tool says when the targets of an app rule are not shown to the caller
+- The rule list tool says that zero targets means nothing is sent
 
 ## [0.1.79] - 2026-12-24
 

@@ -6,6 +6,7 @@ import {
   type RuleChangeResult,
   type SourceRule,
 } from '@dominevo/types'
+import { appRulesContractFixture } from '@dominevo/types/testing'
 import { describe, expect, it } from 'vitest'
 import { createCalendarRuleSource, remindersRuleId } from '../calendar-rule-source.js'
 import { CONFIG, digestWorld, W0, type DigestWorld } from './support/digest-world.js'
@@ -126,13 +127,30 @@ describe('digests', () => {
 })
 
 describe("a person's reminders", () => {
+  it('the form says that no destination means nothing is sent', async () => {
+    const { source } = await sourceWorld()
+    const help = async (locale: 'en' | 'it') => {
+      const kinds = await source.listKinds({ locale })
+      const fields = kinds
+        .find((kind) => kind.kindId === 'reminders')
+        ?.form.sections.flatMap((section) => section.fields)
+      const field = fields?.find((candidate) => candidate.key === 'destinationIds')
+      return field !== undefined && 'description' in field ? field.description : undefined
+    }
+    expect(await help('en')).toBe('With none chosen, nothing is sent.')
+    expect(await help('it')).toBe('Se non ne scegli nessuno, non viene inviato nulla.')
+  })
+
   it('a person who never saved has the defaults at rev 0; nobody else is invented', async () => {
     const { source } = await sourceWorld()
     const [mine] = (await source.listRules({ kindId: 'reminders', ownerUserId: 'ann' })).rules
     const { remindersEnabled, ...config } = defaultCalendarNotifications()
     expect(mine).toMatchObject({ id: 'reminders:ann', rev: 0, enabled: remindersEnabled })
     expect(mine?.config).toEqual(config)
-    expect(mine?.targets).toEqual({ kind: 'own-devices' })
+    // No device chosen: it sends to nobody, and never to "all of their devices".
+    expect(mine?.targets).toEqual({ kind: 'ids', ids: [] })
+    const example = appRulesContractFixture.list.rules.find((r) => r.kindId === 'reminders')
+    expect(mine?.targets).toEqual(example?.targets)
     expect(await source.listRules({ kindId: 'reminders' })).toEqual({ rules: [] })
   })
 
