@@ -243,10 +243,11 @@ describe('reconcile', () => {
   it('keeps what a newer version wrote, a layout of a fourth breakpoint included', () => {
     const [first] = phone.sections
     if (!first) throw new Error('the fixture has a section')
-    const later = pageOf([section('sectbbbb', 'widgcccc')], {
-      wall: { sections: [] },
-      phone: { dense: true, sections: [{ ...first, folded: true }] },
-    })
+    // Held in variables: a literal with a key the types do not name would not compile.
+    const folded = { ...first, folded: true }
+    const dense = { dense: true, sections: [folded] }
+    const layouts = { wall: { sections: [] }, phone: dense }
+    const later = pageOf([section('sectbbbb', 'widgcccc')], layouts)
     expect(reconcile(later)).toEqual(later)
   })
 

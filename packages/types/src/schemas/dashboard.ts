@@ -6,7 +6,14 @@
  * kept as it came, never stripped and never refused.
  */
 import { z } from 'zod'
+import { placementProblems } from './dashboard-placement.js'
 import { jsonBytes, survivesJson } from './json-carried.js'
+
+/**
+ * A loose schema typed as the plain one: parsing keeps unknown keys, while the type names only the
+ * known ones, so a misspelled property does not compile.
+ */
+type KeepsUnknown<Shape extends z.ZodType> = z.ZodType<z.output<Shape>, z.input<Shape>>
 
 export const DashboardBreakpointSchema = z.enum(['phone', 'tablet', 'desktop'])
 export type DashboardBreakpoint = z.infer<typeof DashboardBreakpointSchema>
@@ -46,16 +53,17 @@ export const DashboardIdSchema = z.string().regex(/^[a-z0-9]{8,24}$/, {
 const isCell = (value: number, min: number, max = Number.MAX_SAFE_INTEGER): boolean =>
   Number.isSafeInteger(value) && value >= min && value <= max
 
+const GridItemShape = z.object({
+  id: DashboardIdSchema,
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
+})
+
 /** `id` is the id of the widget placed here. */
-export const GridItemSchema = z
-  .looseObject({
-    id: DashboardIdSchema,
-    x: z.number(),
-    y: z.number(),
-    w: z.number(),
-    h: z.number(),
-  })
-  .superRefine((item, ctx) => {
+export const GridItemSchema: KeepsUnknown<typeof GridItemShape> = GridItemShape.loose().superRefine(
+  (item, ctx) => {
     const refuse = (message: string): void =>
       ctx.addIssue({ code: 'custom', message: `widget "${item.id}" ${message}` })
     if (!(isCell(item.x, 0) && isCell(item.y, 0) && isCell(item.w, 1) && isCell(item.h, 1))) {
@@ -65,19 +73,21 @@ export const GridItemSchema = z
     const { itemRows, gridRows } = DASHBOARD_BOUNDS
     if (item.h > itemRows) refuse(`is over ${itemRows} rows tall`)
     if (item.y + item.h > gridRows) refuse(`goes past row ${gridRows}`)
-  })
+  },
+)
 export type GridItem = z.infer<typeof GridItemSchema>
 
+const SectionPosShape = z.object({
+  id: DashboardIdSchema,
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  widgets: z.array(GridItemSchema),
+})
+
 /** `id` is the id of the section. No height: a section is as tall as its content. */
-export const SectionPosSchema = z
-  .looseObject({
-    id: DashboardIdSchema,
-    x: z.number(),
-    y: z.number(),
-    w: z.number(),
-    widgets: z.array(GridItemSchema),
-  })
-  .superRefine((pos, ctx) => {
+export const SectionPosSchema: KeepsUnknown<typeof SectionPosShape> =
+  SectionPosShape.loose().superRefine((pos, ctx) => {
     if (isCell(pos.x, 0) && isCell(pos.y, 0, DASHBOARD_BOUNDS.gridRows) && isCell(pos.w, 1)) return
     ctx.addIssue({
       code: 'custom',
@@ -86,7 +96,9 @@ export const SectionPosSchema = z
   })
 export type SectionPos = z.infer<typeof SectionPosSchema>
 
-export const PageLayoutSchema = z.looseObject({ sections: z.array(SectionPosSchema) })
+const PageLayoutShape = z.object({ sections: z.array(SectionPosSchema) })
+
+export const PageLayoutSchema: KeepsUnknown<typeof PageLayoutShape> = PageLayoutShape.loose()
 export type PageLayout = z.infer<typeof PageLayoutSchema>
 
 // ── Text ────────────────────────────────────────────────────────────────────
@@ -153,17 +165,18 @@ function deviceProblems(devices: readonly number[]): readonly string[] {
   return problems
 }
 
-export const DashboardWidgetSchema = z
-  .looseObject({
-    id: DashboardIdSchema,
-    source: DashboardWidgetSourceSchema,
-    /** A core widget id for `core`, `<addonId>/<stableId>` for `addon`. */
-    widgetId: z.string(),
-    /** The only place a device id may appear: access is derived from here, never from `config`. */
-    devices: z.array(z.number()),
-    config: z.record(z.string(), z.unknown()),
-  })
-  .superRefine((widget, ctx) => {
+const DashboardWidgetShape = z.object({
+  id: DashboardIdSchema,
+  source: DashboardWidgetSourceSchema,
+  /** A core widget id for `core`, `<addonId>/<stableId>` for `addon`. */
+  widgetId: z.string(),
+  /** The only place a device id may appear: access is derived from here, never from `config`. */
+  devices: z.array(z.number()),
+  config: z.record(z.string(), z.unknown()),
+})
+
+export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
+  DashboardWidgetShape.loose().superRefine((widget, ctx) => {
     const refuse = (message: string): void =>
       ctx.addIssue({ code: 'custom', message: `widget "${widget.id}" ${message}` })
     const badId = widgetIdProblem(widget.source, widget.widgetId)
@@ -173,16 +186,17 @@ export const DashboardWidgetSchema = z
   })
 export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
 
-export const DashboardSectionSchema = z
-  .looseObject({
-    id: DashboardIdSchema,
-    title: z.string(),
-    icon: z.string().optional(),
-    /** Where the section came from; a record of origin, never a live link. */
-    locationId: z.string().optional(),
-    widgets: z.array(DashboardWidgetSchema),
-  })
-  .superRefine((section, ctx) => {
+const DashboardSectionShape = z.object({
+  id: DashboardIdSchema,
+  title: z.string(),
+  icon: z.string().optional(),
+  /** Where the section came from; a record of origin, never a live link. */
+  locationId: z.string().optional(),
+  widgets: z.array(DashboardWidgetSchema),
+})
+
+export const DashboardSectionSchema: KeepsUnknown<typeof DashboardSectionShape> =
+  DashboardSectionShape.loose().superRefine((section, ctx) => {
     for (const problem of textProblems(section)) {
       ctx.addIssue({ code: 'custom', message: `section "${section.id}" ${problem}` })
     }
@@ -190,26 +204,6 @@ export const DashboardSectionSchema = z
 export type DashboardSection = z.infer<typeof DashboardSectionSchema>
 
 // ── Page ────────────────────────────────────────────────────────────────────
-
-/** Every way `placed` is not exactly `expected`, once each. */
-function placementProblems(
-  placed: readonly string[],
-  expected: readonly string[],
-  kind: 'section' | 'widget',
-): readonly string[] {
-  const known = new Set(expected)
-  const seen = new Set<string>()
-  const problems: string[] = []
-  for (const id of placed) {
-    if (!known.has(id)) problems.push(`"${id}" names no ${kind} here`)
-    else if (seen.has(id)) problems.push(`${kind} "${id}" is placed more than once`)
-    seen.add(id)
-  }
-  for (const id of expected) {
-    if (!seen.has(id)) problems.push(`${kind} "${id}" is not placed`)
-  }
-  return problems
-}
 
 function layoutProblems(
   layout: PageLayout,
@@ -244,20 +238,25 @@ function layoutProblems(
   return problems
 }
 
-export const DashboardPageSchema = z
-  .looseObject({
-    id: DashboardIdSchema,
-    title: z.string(),
-    icon: z.string().optional(),
-    sections: z.array(DashboardSectionSchema),
-    /** Only the breakpoints a person edited; the client derives the others. */
-    layouts: z.looseObject({
-      phone: PageLayoutSchema.optional(),
-      tablet: PageLayoutSchema.optional(),
-      desktop: PageLayoutSchema.optional(),
-    }),
-  })
-  .superRefine((page, ctx) => {
+const PageLayoutsShape = z.object({
+  phone: PageLayoutSchema.optional(),
+  tablet: PageLayoutSchema.optional(),
+  desktop: PageLayoutSchema.optional(),
+})
+
+const PageLayoutsSchema: KeepsUnknown<typeof PageLayoutsShape> = PageLayoutsShape.loose()
+
+const DashboardPageShape = z.object({
+  id: DashboardIdSchema,
+  title: z.string(),
+  icon: z.string().optional(),
+  sections: z.array(DashboardSectionSchema),
+  /** Only the breakpoints a person edited; the client derives the others. */
+  layouts: PageLayoutsSchema,
+})
+
+export const DashboardPageSchema: KeepsUnknown<typeof DashboardPageShape> =
+  DashboardPageShape.loose().superRefine((page, ctx) => {
     const refuse = (message: string): void =>
       ctx.addIssue({ code: 'custom', message: `page "${page.id}": ${message}` })
     for (const problem of textProblems(page)) refuse(problem)
@@ -304,13 +303,14 @@ function heaviestPageId(pages: readonly DashboardPage[]): string {
     .id
 }
 
-export const DashboardContentSchema = z
-  .looseObject({
-    title: z.string(),
-    icon: z.string().optional(),
-    pages: z.array(DashboardPageSchema),
-  })
-  .superRefine((content, ctx) => {
+const DashboardContentShape = z.object({
+  title: z.string(),
+  icon: z.string().optional(),
+  pages: z.array(DashboardPageSchema),
+})
+
+export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> =
+  DashboardContentShape.loose().superRefine((content, ctx) => {
     const refuse = (message: string): void => ctx.addIssue({ code: 'custom', message })
     const { pages } = content
     for (const problem of textProblems(content)) refuse(`the dashboard ${problem}`)
