@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/types",
-  "version": "0.1.137",
+  "version": "0.1.138",
   "description": "Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem",
   "keywords": [
     "dominevo",

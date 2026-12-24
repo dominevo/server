@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-24
+
 ### Changed
 
 - Media follows you between devices: playback preferences and the language chosen in a series are kept per person on the hub, a title can be removed from Continue watching, and a title page shows where you paused it with Continue here
