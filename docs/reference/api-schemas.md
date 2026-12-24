@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1623 shared schemas.**
+**1628 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5674,6 +5674,10 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `url`: `string`
 - `base64`: `string`
 
+### `MediaIntroSkipModeSchema`
+
+Enum: `"off" \| "button" \| "auto"`
+
 ### `MediaItemDetailSchema`
 
 - `id`: `string`
@@ -5751,6 +5755,24 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `name`: `string`
 - `photoPath`: `string \| null`
 
+### `MediaPlaybackPrefsPatchSchema`
+
+- `autoplayNext?`: `boolean`
+- `stillWatching?`: `boolean`
+- `stillWatchingAfter?`: `number`
+- `introSkip?`: `MediaIntroSkipModeSchema`
+- `audioLanguage?`: `string`
+- `subtitleLanguage?`: `string`
+
+### `MediaPlaybackPrefsSchema`
+
+- `autoplayNext`: `boolean \| null`
+- `stillWatching`: `boolean \| null`
+- `stillWatchingAfter`: `number \| null`
+- `introSkip`: `MediaIntroSkipModeSchema \| null`
+- `audioLanguage`: `string \| null`
+- `subtitleLanguage`: `string \| null`
+
 ### `MediaPlayerAcceptedFormatsSchema`
 
 - `containers`: `string[]`
@@ -5810,6 +5832,11 @@ Enum: `"reported" \| "assumed"`
 - `label`: `string`
 - `format`: `"webvtt"`
 
+### `MediaProgressDeviceSchema`
+
+- `id`: `string`
+- `name`: `string \| null`
+
 ### `MediaProgressSchema`
 
 - `itemId`: `string`
@@ -5817,6 +5844,8 @@ Enum: `"reported" \| "assumed"`
 - `durationMs`: `number`
 - `updatedAt`: `number`
 - `watched`: `boolean`
+- `device?`: `MediaProgressDeviceSchema \| null`
+- `recent?`: `boolean`
 
 ### `MediaRecentEntrySchema`
 
@@ -5866,6 +5895,12 @@ Enum: `"new" \| "newEpisodes"`
 - `episodeCount`: `number`
 - `watchedCount`: `number`
 - `posterUrl`: `string \| null`
+
+### `MediaSeriesLanguageSchema`
+
+- `audioLanguage`: `string \| null`
+- `subtitleMode`: `"off" \| "language" \| null`
+- `subtitleLanguage`: `string \| null`
 
 ### `MediaSourceInfoSchema`
 

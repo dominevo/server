@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**259 capabilities · 1938 methods.**
+**259 capabilities · 1943 methods.**
 
 ## Method index
 
@@ -884,6 +884,11 @@
 | `mediaLibrary.setProgress` | mutation | protected | media-library |
 | `mediaLibrary.markWatched` | mutation | protected | media-library |
 | `mediaLibrary.listContinue` | query | protected | media-library |
+| `mediaLibrary.dismissContinue` | mutation | protected | media-library |
+| `mediaLibrary.getPlaybackPrefs` | query | protected | media-library |
+| `mediaLibrary.setPlaybackPrefs` | mutation | protected | media-library |
+| `mediaLibrary.getSeriesLanguage` | query | protected | media-library |
+| `mediaLibrary.setSeriesLanguage` | mutation | protected | media-library |
 | `mediaLibrary.searchSubtitles` | query | protected | media-library |
 | `mediaLibrary.fetchSubtitle` | mutation | protected | media-library |
 | `mediaLibrary.subtitleQuota` | query | protected | media-library |
@@ -4240,7 +4245,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:556`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:627`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4262,9 +4267,14 @@
 | setWatchlisted | `mediaLibrary.setWatchlisted` | mutation | protected | `{ itemId: string; on: boolean }` | `{ on: boolean }` |
 | getItemDetails | `mediaLibrary.getItemDetails` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailsSchema \| null` |
 | getProgress | `mediaLibrary.getProgress` | query | protected | `{ itemId: string }` | `MediaProgressSchema \| null` |
-| setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number }` | `MediaProgressSchema` |
+| setProgress | `mediaLibrary.setProgress` | mutation | protected | `{ itemId: string; positionMs: number; durationMs: number; updatedAt: number; device?: MediaProgressDeviceSchema; playing?: boolean }` | `MediaProgressSchema` |
 | markWatched | `mediaLibrary.markWatched` | mutation | protected | `{ itemId: string; watched?: boolean; updatedAt: number }` | `MediaProgressSchema` |
 | listContinue | `mediaLibrary.listContinue` | query | protected | `{ limit?: number; language?: string }` | `MediaContinueEntrySchema[]` |
+| dismissContinue | `mediaLibrary.dismissContinue` | mutation | protected | `{ itemId: string }` | `{ dismissed: boolean }` |
+| getPlaybackPrefs | `mediaLibrary.getPlaybackPrefs` | query | protected | `{}` | `MediaPlaybackPrefsSchema` |
+| setPlaybackPrefs | `mediaLibrary.setPlaybackPrefs` | mutation | protected | `{ values: MediaPlaybackPrefsPatchSchema; onlyUnset?: boolean }` | `MediaPlaybackPrefsSchema` |
+| getSeriesLanguage | `mediaLibrary.getSeriesLanguage` | query | protected | `{ seriesId: string }` | `MediaSeriesLanguageSchema` |
+| setSeriesLanguage | `mediaLibrary.setSeriesLanguage` | mutation | protected | `{ seriesId: string; audioLanguage?: string \| null; subtitleMode?: "off" \| "language" \| null; subtitleLanguage?: string \| null }` | `MediaSeriesLanguageSchema` |
 | searchSubtitles | `mediaLibrary.searchSubtitles` | query | protected | `{ itemId: string; language: string }` | `({ id: string; fileId: number; language: string; release: string; hearingImpaired: boolean; downloadCount: number; hashMatch: boolean })[]` |
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
