@@ -1,6 +1,7 @@
 /**
  * The dashboards app, mounted twice: `/dashboard` has the whole window (a wall tablet), `/dashboards`
- * is a page of the admin UI. Both want a login; there is no link that opens one without.
+ * is a page of the admin UI. Both want a login; there is no link that opens one without. The port is
+ * given once, above the router (`App.tsx`): a save goes on when a person changes page.
  */
 import { lazy, type ReactNode, Suspense } from 'react'
 import { Outlet, Route } from 'react-router-dom'
@@ -9,8 +10,6 @@ import { useAppShell } from '../hooks/useAppShell'
 import { useApplyUiLanguage } from '../hooks/useOwnLanguage'
 import { ShellContentBoundary } from '../layouts/AddonPageFrame'
 import { ProtectedRoute } from '../layouts/ProtectedRoute'
-import { appPort } from './data/app-port'
-import { DashboardsPortContext } from './data/use-dashboards'
 import type { DashboardBase } from './view/dashboard-path'
 import { LoadingPage } from './view/states'
 
@@ -24,11 +23,9 @@ interface DashboardsAppProps {
 
 function DashboardsApp({ base }: DashboardsAppProps): ReactNode {
   return (
-    <DashboardsPortContext.Provider value={appPort}>
-      <Suspense fallback={<LoadingPage />}>
-        <DashboardPage base={base} />
-      </Suspense>
-    </DashboardsPortContext.Provider>
+    <Suspense fallback={<LoadingPage />}>
+      <DashboardPage base={base} />
+    </Suspense>
   )
 }
 

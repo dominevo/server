@@ -3,6 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../../layouts/ProtectedRoute'
+import { createFakePort } from '../data/fake-port'
+import { DashboardsPortContext } from '../data/use-dashboards'
 import { adminDashboardRoutes, standaloneDashboardRoutes } from '../routes'
 
 const session = vi.hoisted(() => ({ user: { id: 'alice', isAdmin: false }, signedIn: true }))
@@ -10,14 +12,26 @@ const session = vi.hoisted(() => ({ user: { id: 'alice', isAdmin: false }, signe
 vi.mock('../../contexts/auth-context', () => ({
   useAuth: () => ({ user: session.signedIn ? session.user : null, loading: false }),
 }))
-vi.mock('../view/DashboardPage', () => ({
-  DashboardPage: ({ base }: { readonly base: string }) => <p>dashboards at {base}</p>,
-}))
+vi.mock('../view/DashboardPage', async () => {
+  const { useDashboardsPort } = await import('../data/use-dashboards')
+  return {
+    DashboardPage: ({ base }: { readonly base: string }) => {
+      const given = useDashboardsPort() === port ? 'the one port' : 'another port'
+      return (
+        <p>
+          dashboards at {base}, {given}
+        </p>
+      )
+    },
+  }
+})
 vi.mock('../../hooks/useAppShell', () => ({ useAppShell: () => undefined }))
 vi.mock('../../hooks/useOwnLanguage', () => ({ useApplyUiLanguage: () => undefined }))
 vi.mock('../../components/pipeline/display-palette-gate', () => ({
   DisplayPaletteGate: ({ children }: { readonly children: React.ReactNode }) => children,
 }))
+
+const port = createFakePort({ caller: 'alice', people: [{ id: 'alice' }] })
 
 function AdminLayout() {
   return (
@@ -30,13 +44,15 @@ function AdminLayout() {
 
 function openAt(path: string): void {
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/login" element={<p>log in</p>} />
-        {standaloneDashboardRoutes}
-        <Route element={<AdminLayout />}>{adminDashboardRoutes}</Route>
-      </Routes>
-    </MemoryRouter>,
+    <DashboardsPortContext.Provider value={port}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/login" element={<p>log in</p>} />
+          {standaloneDashboardRoutes}
+          <Route element={<AdminLayout />}>{adminDashboardRoutes}</Route>
+        </Routes>
+      </MemoryRouter>
+    </DashboardsPortContext.Provider>,
   )
 }
 
@@ -45,20 +61,20 @@ afterEach(() => {
   session.signedIn = true
 })
 
-describe('the dashboards routes', () => {
+describe('the dashboards routes, over the one port above the router', () => {
   it.each([
     '/dashboard',
     '/dashboard/dash1',
     '/dashboard/dash1/pagehome',
   ])('opens %s with the whole window, for a person who is no administrator', async (path) => {
     openAt(path)
-    expect(await screen.findByText('dashboards at /dashboard')).toBeTruthy()
+    expect(await screen.findByText('dashboards at /dashboard, the one port')).toBeTruthy()
     expect(screen.queryByText('admin menu')).toBeNull()
   })
 
   it('opens /dashboards inside the admin layout', async () => {
     openAt('/dashboards/dash1')
-    expect(await screen.findByText('dashboards at /dashboards')).toBeTruthy()
+    expect(await screen.findByText('dashboards at /dashboards, the one port')).toBeTruthy()
     expect(screen.getByText('admin menu')).toBeTruthy()
   })
 

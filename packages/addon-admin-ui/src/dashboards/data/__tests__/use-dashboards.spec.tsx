@@ -24,6 +24,7 @@ import {
   type SaveDraftOutcome,
   useDashboard,
   useDashboardList,
+  useDashboardToEdit,
   useSaveDraft,
 } from '../use-dashboards'
 
@@ -132,6 +133,16 @@ describe('useSaveDraft', () => {
     expect(await save({ update: async () => ({ status: 'not-found' }) })).toEqual({
       status: 'failed',
       cause: { code: 'not-found' },
+    })
+  })
+
+  it('a hub that does not know its devices yet is its own cause', async () => {
+    const notReady = Object.assign(new Error('starting'), {
+      data: { i18n: { code: 'system.dashboards-not-ready' } },
+    })
+    expect(await save({ update: () => Promise.reject(notReady) })).toEqual({
+      status: 'failed',
+      cause: { code: 'not-ready' },
     })
   })
 
@@ -337,24 +348,74 @@ describe('saves of several editors of one app', () => {
     return { port, home, garden, client: newClient() }
   }
 
-  it('an editor left during a save and opened again waits for that save', async () => {
+  /** One save of `home` held at the hub; `first` is its answer. */
+  async function duringSave() {
     const { port, home, client } = await setup()
     const held = heldUpdate(port.update)
     const app = { ...port, update: held.update }
     const left = openEditor(app, client)
     const first = left.result.current.save.save(home)
     await waitFor(() => expect(held.update).toHaveBeenCalledTimes(1))
-    left.unmount()
+    return { port, app, home, client, held, left, first }
+  }
 
+  it('an editor left during a save and opened again is saving until that one ends', async () => {
+    const { app, client, held, left, first } = await duringSave()
+    left.unmount()
     const { result } = openEditor(app, client)
     expect(result.current.save.saving).toBe(true)
-    const second = result.current.save.save(draftReducer(home, rename('Again')))
+    held.release()
+    expect(await first).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
+    await waitFor(() => expect(result.current.save.saving).toBe(false))
+  })
+
+  it('a draft of another editor never goes over what it has not seen: conflict', async () => {
+    const { port, app, home, client, held, left, first } = await duringSave()
+    const other = openEditor(app, client)
+    const theirs = other.result.current.save.save(draftReducer(home, rename('Other')))
+    const own = left.result.current.save.save(draftReducer(home, rename('Own')))
     held.release()
     await waitFor(() => expect(held.update).toHaveBeenCalledTimes(2))
     held.release()
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(3))
+    held.release()
     expect(await first).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
-    expect(await second).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
-    await waitFor(() => expect(result.current.save.saving).toBe(false))
+    expect(await theirs).toMatchObject({ status: 'conflict', current: { revision: 2 } })
+    expect(await own).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
+    expect(await port.get(home.id)).toMatchObject({ dashboard: { content: { title: 'Own' } } })
+  })
+
+  it('a save that failed answers the same editor only; the other one is sent', async () => {
+    const { app, home, client, held, left, first } = await duringSave()
+    const other = openEditor(app, client)
+    const own = left.result.current.save.save(draftReducer(home, rename('Own')))
+    const theirs = other.result.current.save.save(draftReducer(home, rename('Other')))
+    held.update.mockResolvedValueOnce({ status: 'refused', code: 'not-allowed' })
+    held.release()
+    expect(await first).toMatchObject({ status: 'saved' })
+    expect(await own).toMatchObject({ status: 'refused' })
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(3))
+    held.release()
+    expect(await theirs).toMatchObject({ status: 'conflict' })
+  })
+
+  it('a lost save of another editor is a conflict, and its own editor still knows it', async () => {
+    const { port, home, client } = await setup()
+    const update = vi.fn(port.update).mockImplementationOnce(async (sent) => {
+      await port.update(sent)
+      throw new Error('connection reset')
+    })
+    const app = { ...port, update }
+    const own = openEditor(app, client).result
+    const other = openEditor(app, client).result
+    await act(() => own.current.save.save(home))
+    const theirs = draftReducer(home, rename('Other'))
+    expect(await act(() => other.current.save.save(theirs))).toMatchObject({ status: 'conflict' })
+    const later = draftReducer(home, rename('Later'))
+    expect(await act(() => own.current.save.save(later))).toMatchObject({
+      status: 'saved',
+      dashboard: { revision: 3 },
+    })
   })
 
   it('an editor opened after a lost answer still recognises that save', async () => {
@@ -441,6 +502,81 @@ describe('what is read after a save', () => {
       }),
     )
     expect(mine).toEqual(before)
+  })
+})
+
+describe('what is read after a save that failed', () => {
+  it('is what the hub holds, the lost save included', async () => {
+    const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    const hook = mount({
+      ...port,
+      update: async (sent) => {
+        await port.update(sent)
+        throw new Error('connection reset')
+      },
+    })
+    await waitFor(() => expect(hook.current.one.data?.status).toBe('ok'))
+    await waitFor(() => expect(hook.current.list.data).toHaveLength(1))
+    await act(() => hook.current.save.save(draftReducer(draftOf(made.dashboard), rename('Mine'))))
+    await waitFor(() =>
+      expect(hook.current.one.data).toMatchObject({ dashboard: { content: { title: 'Mine' } } }),
+    )
+    await waitFor(() => expect(hook.current.list.data?.[0]?.title).toBe('Mine'))
+  })
+})
+
+describe('the dashboard an editor starts from', () => {
+  function openStart(port: DashboardsPort, client: QueryClient) {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <DashboardsPortContext.Provider value={port}>{children}</DashboardsPortContext.Provider>
+      </QueryClientProvider>
+    )
+    return renderHook(() => useDashboardToEdit('alice', 'dash1'), { wrapper }).result
+  }
+
+  async function setup() {
+    const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    return { port, mine: draftReducer(draftOf(made.dashboard), rename('Mine')) }
+  }
+
+  it('waits for a save still running, and is then what that save wrote', async () => {
+    const { port, mine } = await setup()
+    const held = heldUpdate(port.update)
+    const app = { ...port, update: held.update }
+    const client = newClient()
+    const left = openEditor(app, client)
+    await waitFor(() => expect(left.result.current.one.data?.status).toBe('ok'))
+    const saved = left.result.current.save.save(mine)
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(1))
+    left.unmount()
+
+    const start = openStart(app, client)
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+    expect(start.current).toEqual({ status: 'waiting' })
+    held.release()
+    await act(() => saved)
+    await waitFor(() =>
+      expect(start.current).toMatchObject({
+        status: 'ready',
+        dashboard: { revision: 2, content: { title: 'Mine' } },
+      }),
+    )
+  })
+
+  it('waits for the read, and says when there is none to edit', async () => {
+    const { port } = await setup()
+    const start = openStart(port, newClient())
+    expect(start.current).toEqual({ status: 'waiting' })
+    await waitFor(() => expect(start.current).toMatchObject({ status: 'ready' }))
+    const gone = openStart({ ...port, get: async () => ({ status: 'not-found' }) }, newClient())
+    await waitFor(() => expect(gone.current).toEqual({ status: 'none' }))
+    const failing = openStart({ ...port, get: () => Promise.reject(new Error('no')) }, newClient())
+    await waitFor(() => expect(failing.current).toEqual({ status: 'none' }))
   })
 })
 

@@ -9,9 +9,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useState } from 'react'
 import type { DashboardDraft } from '../model/draft'
-import { DraftSaver, type SaveDraftOutcome } from './draft-saver'
+import type { EditorKey, SaveDraftOutcome } from './draft-saver'
 import type {
   Dashboard,
   DashboardCreateAnswer,
@@ -20,6 +20,7 @@ import type {
   DashboardsPort,
 } from './port'
 import { NOT_READY_RETRY } from './read-errors'
+import { saverPoolOf } from './saver-pool'
 
 export type { SaveDraftOutcome, SaveFailed, SaveFailure } from './draft-saver'
 
@@ -81,6 +82,12 @@ async function remember(
   void queries.invalidateQueries({ queryKey: list })
 }
 
+/** After a save that failed nobody knows what the hub holds. */
+function readAgain(queries: QueryClient, callerId: string, id: string): void {
+  void queries.invalidateQueries({ queryKey: dashboardKey(callerId, id) })
+  void queries.invalidateQueries({ queryKey: listKey(callerId) })
+}
+
 /** Creates a dashboard; one that was saved is read from memory and is in the list. */
 export function useCreateDashboard(
   callerId: string,
@@ -97,56 +104,52 @@ export function useCreateDashboard(
   )
 }
 
-type Savers = Map<string, DraftSaver>
-
-/** The savers in use, of the whole app: a save outlives the editor that asked for it. */
-const saversInUse = new WeakMap<QueryClient, WeakMap<DashboardsPort, Savers>>()
-
-function saversOf(queries: QueryClient, port: DashboardsPort): Savers {
-  const byPort = saversInUse.get(queries) ?? new WeakMap<DashboardsPort, Savers>()
-  saversInUse.set(queries, byPort)
-  const savers = byPort.get(port) ?? new Map<string, DraftSaver>()
-  byPort.set(port, savers)
-  return savers
-}
-
-async function saveShared(
-  queries: QueryClient,
-  port: DashboardsPort,
-  callerId: string,
-  draft: DashboardDraft,
-): Promise<SaveDraftOutcome> {
-  const savers = saversOf(queries, port)
-  const key = JSON.stringify([callerId, draft.id])
-  const onCurrent = (now: Dashboard): Promise<void> => remember(queries, callerId, now)
-  const saver = savers.get(key) ?? new DraftSaver({ port, callerId, onCurrent })
-  savers.set(key, saver)
-  const outcome = await saver.save(draft)
-  if (saver.idle && savers.get(key) === saver) savers.delete(key)
-  return outcome
-}
-
 export interface SaveDraft {
   /**
-   * Never rejects. Asked while a save of the same dashboard runs, from whichever editor, it runs once
-   * after it with the newest draft; if that one does not save, it does not run and gets the same
-   * answer.
+   * Never rejects. Asked while a save of the same dashboard runs, it runs once after it with the newest
+   * draft of this editor. It goes over what this editor saved; what another one did is a `conflict`.
    */
   readonly save: (draft: DashboardDraft) => Promise<SaveDraftOutcome>
   /** Whether any save of the caller runs, of any dashboard and from any editor. */
   readonly saving: boolean
 }
 
+const useSaving = (callerId: string): boolean =>
+  useIsMutating({ mutationKey: saveKey(callerId) }) > 0
+
+/** Each component that calls this is one editor. */
 export function useSaveDraft(callerId: string): SaveDraft {
   const port = useDashboardsPort()
   const queries = useQueryClient()
-  const mutationKey = saveKey(callerId)
+  const [editor] = useState<EditorKey>(() => Symbol('editor'))
   const { mutateAsync } = useMutation({
-    mutationKey,
-    mutationFn: (draft: DashboardDraft) => saveShared(queries, port, callerId, draft),
+    mutationKey: saveKey(callerId),
+    mutationFn: async (draft: DashboardDraft) => {
+      const onCurrent = (now: Dashboard): Promise<void> => remember(queries, callerId, now)
+      const request = { callerId, editor, draft, onCurrent }
+      const outcome = await saverPoolOf(queries, port).save(request)
+      if (outcome.status === 'failed') readAgain(queries, callerId, draft.id)
+      return outcome
+    },
     networkMode,
   })
-  const saving = useIsMutating({ mutationKey }) > 0
+  const saving = useSaving(callerId)
   const save = useCallback((draft: DashboardDraft) => mutateAsync(draft), [mutateAsync])
   return { save, saving }
+}
+
+/** `none`: there is nothing to edit, or it could not be read; the read says which. */
+export type DashboardToEdit =
+  | { readonly status: 'waiting' | 'none' }
+  | { readonly status: 'ready'; readonly dashboard: Dashboard }
+
+/**
+ * What a new editor starts from. It waits for a save still running, from an earlier visit too, and for
+ * the read after it: a draft made of older content would be a conflict with the caller's own save.
+ */
+export function useDashboardToEdit(callerId: string, id: string): DashboardToEdit {
+  const saving = useSaving(callerId)
+  const { data, isFetching } = useDashboard(callerId, id)
+  if (saving || isFetching) return { status: 'waiting' }
+  return data?.status === 'ok' ? { status: 'ready', dashboard: data.dashboard } : { status: 'none' }
 }

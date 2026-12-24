@@ -32,6 +32,8 @@ import { useBootGate } from './hooks/useBootGate'
 import { BootProbeBanner } from './components/system/BootProbeBanner'
 import { useSocketWatchdog } from './hooks/useSocketWatchdog'
 import { AddonPageLoader } from './layouts/AddonPageLoader'
+import { appPort } from './dashboards/data/app-port'
+import { DashboardsPortContext } from './dashboards/data/use-dashboards'
 import { adminDashboardRoutes, standaloneDashboardRoutes } from './dashboards/routes'
 import { bareAppRoutes } from './layouts/BareAppLayout'
 import { PageRequiresCapability } from './components/PageRequiresCapability'
@@ -298,7 +300,15 @@ function AppShell({ children }: AppShellProps) {
                   {/* One slim fleet for every device name. A row reads its parent
                     from this cache; it does not call getDevice. */}
                   <DeviceFleetFromServer>
-                    {bootReady ? children : <BootSplash />}
+                    {bootReady ? (
+                      // One port for the whole app, above the router: a dashboard being saved
+                      // is still being saved after a change of page.
+                      <DashboardsPortContext.Provider value={appPort}>
+                        {children}
+                      </DashboardsPortContext.Provider>
+                    ) : (
+                      <BootSplash />
+                    )}
                   </DeviceFleetFromServer>
                 </InterfaceSizeFromServer>
               </UnitPreferencesFromServer>

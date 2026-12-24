@@ -1,4 +1,10 @@
-/** Saves the draft of one dashboard: one update at a time, and a lost answer found again. */
+/**
+ * Saves the drafts of one dashboard: one update at a time, and a lost answer found again.
+ *
+ * Several editors of one app may ask. A draft goes over an earlier save only when that save came from
+ * the same editor, which has seen what it wrote; to any other editor the hub answers `conflict`.
+ */
+import type { DashboardContent } from '@dominevo/types/client'
 import type { DashboardDraft } from '../model/draft'
 import { sameContent } from '../model/same-content'
 import type {
@@ -7,13 +13,16 @@ import type {
   DashboardRefused,
   DashboardSaved,
   DashboardsPort,
-  DashboardUpdate,
   DashboardUpdateAnswer,
 } from './port'
+import { isNotReady } from './read-errors'
 
 export type SaveFailure =
   /** Deleted, or no longer shared with the caller. */
-  { readonly code: 'not-found' } | { readonly code: 'error'; readonly message: string }
+  | { readonly code: 'not-found' }
+  /** The hub does not know its devices yet, and wrote nothing. */
+  | { readonly code: 'not-ready' }
+  | { readonly code: 'error'; readonly message: string }
 
 export interface SaveFailed {
   readonly status: 'failed'
@@ -23,6 +32,9 @@ export interface SaveFailed {
 /** The draft is the caller's, and no outcome touches it. `saved`: the hub holds the draft asked for. */
 export type SaveDraftOutcome = DashboardSaved | DashboardConflict | DashboardRefused | SaveFailed
 
+/** One open editor; another visit is another editor. */
+export type EditorKey = symbol
+
 export interface DraftSaverOptions {
   readonly port: DashboardsPort
   readonly callerId: string
@@ -30,78 +42,140 @@ export interface DraftSaverOptions {
   readonly onCurrent: (dashboard: Dashboard) => Promise<void>
 }
 
+type Answer = (outcome: SaveDraftOutcome) => void
+
+/** What an editor asked while another save ran: its newest draft, for everyone waiting on it. */
+interface WaitingSave {
+  readonly editor: EditorKey
+  readonly draft: DashboardDraft
+  readonly outcome: Promise<SaveDraftOutcome>
+  readonly answer: Answer
+}
+
+/** What was sent and never answered: the hub may hold it. */
+interface UnansweredSave {
+  readonly editor: EditorKey
+  readonly content: DashboardContent
+}
+
+function waitingSave(editor: EditorKey, draft: DashboardDraft): WaitingSave {
+  let answer: Answer = () => undefined
+  const outcome = new Promise<SaveDraftOutcome>((resolve) => {
+    answer = resolve
+  })
+  return { editor, draft, outcome, answer }
+}
+
+const failed = (cause: SaveFailure): SaveFailed => ({ status: 'failed', cause })
+
 export class DraftSaver {
-  private running: Promise<SaveDraftOutcome> | null = null
-  /** The newest draft asked to be saved during `running`, and the save every such call waits for. */
-  private waiting: DashboardDraft | null = null
-  private next: Promise<SaveDraftOutcome> | null = null
-  /** What was sent and never answered: the hub may hold it. */
-  private unanswered: readonly DashboardUpdate[] = []
+  private running = false
+  /** At most one for each editor, in the order they asked. */
+  private waiting: readonly WaitingSave[] = []
+  private unanswered: readonly UnansweredSave[] = []
 
   constructor(private readonly options: DraftSaverOptions) {}
 
   /** Nothing runs, and nothing is left to recognise: a new saver would do the same. */
   get idle(): boolean {
-    return this.running === null && this.unanswered.length === 0
+    return !this.running && this.lostSaves === 0
+  }
+
+  /** How many different saves were sent and never answered. */
+  get lostSaves(): number {
+    return this.unanswered.length
   }
 
   /** Never rejects. */
-  save(draft: DashboardDraft): Promise<SaveDraftOutcome> {
-    if (this.running) {
-      this.waiting = draft
-      this.next ??= this.running.then((outcome) => this.follow(outcome))
-      return this.next
+  save(editor: EditorKey, draft: DashboardDraft): Promise<SaveDraftOutcome> {
+    const asked = this.waiting.find((save) => save.editor === editor)
+    if (asked) {
+      this.waiting = this.waiting.map((save) => (save === asked ? { ...save, draft } : save))
+      return asked.outcome
     }
-    this.running = this.send(draft).then((outcome) => {
-      // With a save waiting, `follow` takes over: until then nothing else may start.
-      if (!this.next) this.running = null
-      return outcome
-    })
-    return this.running
+    const added = waitingSave(editor, draft)
+    this.waiting = [...this.waiting, added]
+    if (!this.running) void this.run()
+    return added.outcome
   }
 
-  /** The waiting save, over what the one before it wrote; if that wrote nothing, its answer. */
-  private follow(outcome: SaveDraftOutcome): Promise<SaveDraftOutcome> | SaveDraftOutcome {
-    const draft = this.waiting
-    this.running = null
-    this.waiting = null
-    this.next = null
-    if (!draft || outcome.status !== 'saved') return outcome
-    return this.save({ ...draft, revision: outcome.dashboard.revision })
+  private async run(): Promise<void> {
+    this.running = true
+    for (let save = this.waiting[0]; save; save = this.waiting[0]) {
+      this.waiting = this.waiting.slice(1)
+      const outcome = await this.send(save.editor, save.draft)
+      save.answer(outcome)
+      this.follow(save.editor, outcome)
+    }
+    this.running = false
   }
 
-  private async send(draft: DashboardDraft): Promise<SaveDraftOutcome> {
-    const update = { id: draft.id, baseRevision: draft.revision, content: draft.content }
+  /** What the same editor asked meanwhile goes over what it wrote; if it wrote nothing, same answer. */
+  private follow(editor: EditorKey, outcome: SaveDraftOutcome): void {
+    const next = this.waiting.find((save) => save.editor === editor)
+    if (!next) return
+    if (outcome.status !== 'saved') {
+      this.waiting = this.waiting.filter((save) => save !== next)
+      next.answer(outcome)
+      return
+    }
+    const draft = { ...next.draft, revision: outcome.dashboard.revision }
+    this.waiting = this.waiting.map((save) => (save === next ? { ...save, draft } : save))
+  }
+
+  private async send(editor: EditorKey, draft: DashboardDraft): Promise<SaveDraftOutcome> {
+    const { id, revision: baseRevision, content } = draft
     let answer: DashboardUpdateAnswer
     try {
-      answer = await this.options.port.update(update)
+      answer = await this.options.port.update({ id, baseRevision, content })
     } catch (error) {
-      this.unanswered = [...this.unanswered, update]
-      const message = error instanceof Error ? error.message : String(error)
-      return { status: 'failed', cause: { code: 'error', message } }
+      if (isNotReady(error)) return failed({ code: 'not-ready' })
+      this.leaveUnanswered({ editor, content })
+      return failed({ code: 'error', message: error instanceof Error ? error.message : `${error}` })
     }
     if (answer.status === 'refused') return answer
     if (answer.status === 'not-found') {
       this.unanswered = []
-      return { status: 'failed', cause: { code: 'not-found' } }
+      return failed({ code: 'not-found' })
     }
-
-    const now = answer.status === 'conflict' ? answer.current : answer.dashboard
-    await this.options.onCurrent(now)
-    const own = answer.status === 'conflict' && this.isUnanswered(now)
-    if (own && !sameContent(now.content, draft.content)) {
-      // `unanswered` stays: until this one is answered, the hub may still hold the earlier save.
-      return this.send({ ...draft, revision: now.revision })
-    }
+    if (answer.status === 'conflict') return this.resolve(editor, draft, answer)
+    await this.options.onCurrent(answer.dashboard)
     this.unanswered = []
-    return own ? { status: 'saved', dashboard: now } : answer
+    return answer
   }
 
-  /** Whether the hub holds one of the caller's own saves whose answer was lost. */
-  private isUnanswered(now: Dashboard): boolean {
-    return (
-      now.updatedBy === this.options.callerId &&
-      this.unanswered.some(({ content }) => sameContent(content, now.content))
+  /** A conflict with a save of this app whose answer was lost is not one for whoever sent it. */
+  private async resolve(
+    editor: EditorKey,
+    draft: DashboardDraft,
+    conflict: DashboardConflict,
+  ): Promise<SaveDraftOutcome> {
+    const { current } = conflict
+    await this.options.onCurrent(current)
+    const lost = this.lostSavesHolding(current)
+    if (lost.length === 0) {
+      this.unanswered = []
+      return conflict
+    }
+    if (sameContent(current.content, draft.content)) {
+      this.unanswered = []
+      return { status: 'saved', dashboard: current }
+    }
+    // `unanswered` stays: until a save is answered, the hub may still hold the earlier one.
+    if (!lost.some((save) => save.editor === editor)) return conflict
+    return this.send(editor, { ...draft, revision: current.revision })
+  }
+
+  private leaveUnanswered(sent: UnansweredSave): void {
+    const known = this.unanswered.some(
+      ({ editor, content }) => editor === sent.editor && sameContent(content, sent.content),
     )
+    if (!known) this.unanswered = [...this.unanswered, sent]
+  }
+
+  /** The lost saves the hub turns out to hold. */
+  private lostSavesHolding(current: Dashboard): readonly UnansweredSave[] {
+    if (current.updatedBy !== this.options.callerId) return []
+    return this.unanswered.filter(({ content }) => sameContent(content, current.content))
   }
 }
