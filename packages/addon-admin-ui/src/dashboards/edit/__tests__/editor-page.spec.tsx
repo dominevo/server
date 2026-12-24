@@ -1,0 +1,359 @@
+/** The editor: a draft in the page, which the hub hears of once, when the person saves. */
+
+import type { TileSections } from '@dominevo/types'
+import type { DashboardContent } from '@dominevo/types/client'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { at, pos, widget } from '../../__fixtures__/documents'
+import { lampOn } from '../../__fixtures__/tiles'
+import { createFakePort, type FakeDashboardsPort } from '../../data/fake-port'
+import type { DashboardsPort, DashboardUpdateAnswer } from '../../data/port'
+import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
+import { openAt } from '../../view/__tests__/view-host'
+
+const hub = vi.hoisted(() => ({
+  getTiles: vi.fn(),
+  run: vi.fn(),
+  listSections: vi.fn(),
+  user: { id: 'alice', username: 'alice', isAdmin: true },
+}))
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: hub.user }) }))
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useTrpcClient: () => ({
+    deviceTiles: {
+      getTiles: { query: hub.getTiles },
+      run: { mutate: hub.run },
+      listSections: { query: hub.listSections },
+    },
+  }),
+  useLiveEvent: () => undefined,
+  // The real one searches the hub; it has specs of its own.
+  DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
+    <button type="button" onClick={() => props.onChange({ deviceId: 103 })}>
+      Pick 103
+    </button>
+  ),
+}))
+
+const HOME: DashboardContent = {
+  title: 'Our home',
+  pages: [
+    {
+      id: 'pagehome',
+      title: 'Home',
+      sections: [
+        { id: 'kitchen1', title: 'Kitchen', widgets: [widget('tile0101', 'device-tile', [101])] },
+      ],
+      layouts: { desktop: { sections: [pos('kitchen1', 0, 0, 6, at('tile0101', 0, 0, 3, 1))] } },
+    },
+  ],
+}
+
+const ROOMS: TileSections = {
+  cameras: [102],
+  devices: [101, 103],
+  locations: [{ id: 'hall', name: 'Hall', icon: 'door-open', deviceIds: [102, 103] }],
+  containers: [],
+}
+
+const newPort = (): FakeDashboardsPort =>
+  createFakePort({
+    caller: 'alice',
+    people: [
+      { id: 'alice', admin: true },
+      { id: 'bob', reach: new Map([[101, { level: 'command', camera: false, chart: false }]]) },
+    ],
+  })
+
+interface Opened {
+  readonly port: DashboardsPort
+  readonly update: ReturnType<typeof vi.fn<DashboardsPort['update']>>
+}
+
+/** The editor on `HOME`; `answers` stand in for the hub, one for each save. */
+async function openEditor(
+  ...answers: readonly (() => Promise<DashboardUpdateAnswer>)[]
+): Promise<Opened> {
+  const hubPort = newPort()
+  const made = await hubPort.create(HOME)
+  if (made.status !== 'saved') throw new Error(made.code)
+  const update = vi.fn<DashboardsPort['update']>(hubPort.update)
+  for (const answer of answers) update.mockImplementationOnce(answer)
+  const port = { ...hubPort, update }
+  openAt('/dashboard/dash1?edit', port)
+  await screen.findByRole('button', { name: 'Save' })
+  return { port, update }
+}
+
+const press = (name: string | RegExp): boolean =>
+  fireEvent.click(screen.getByRole('button', { name }))
+const address = (): string | null => screen.getByTestId('address').textContent
+const tileFrame = async (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Lamp' })
+const saveButton = (): HTMLElement => screen.getByRole('button', { name: 'Save' })
+
+/** A change that is easy to see: the lamp twice. */
+async function copyLamp(): Promise<void> {
+  fireEvent.click(await tileFrame())
+  press('Make a copy of Lamp')
+  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(2))
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 1300, 94),
+  )
+  hub.user = { id: 'alice', username: 'alice', isAdmin: true }
+  hub.run.mockReset()
+  hub.listSections.mockReset().mockResolvedValue(ROOMS)
+  hub.getTiles.mockReset().mockImplementation(async ({ deviceIds }: { deviceIds: number[] }) => ({
+    unchanged: false,
+    revision: 'r1',
+    tiles: deviceIds.map((id) => lampOn(id, id === 101 ? 'Lamp' : `Device ${id}`)),
+  }))
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('who may edit', () => {
+  it('has the pencil, which opens the editor', async () => {
+    const port = newPort()
+    await port.create(HOME)
+    openAt('/dashboard/dash1', port)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit the dashboard' }))
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy()
+    expect(address()).toBe('/dashboard/dash1/pagehome?edit')
+  })
+
+  it('who may only look has no pencil, and the address of the editor goes back to the view', async () => {
+    const port = newPort()
+    await port.create(HOME)
+    await port.share({ id: 'dash1', userId: 'bob', level: 'view' })
+    hub.user = { id: 'bob', username: 'bob', isAdmin: false }
+    openAt('/dashboard/dash1?edit', port.as('bob'))
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1'))
+    await screen.findByText('Kitchen')
+    expect(screen.queryByRole('button', { name: 'Edit the dashboard' })).toBeNull()
+  })
+})
+
+describe('a selected widget', () => {
+  it('has settings, copy and delete in place of its controls', async () => {
+    await openEditor()
+    const frame = await tileFrame()
+    const controls = (): number => frame.querySelectorAll('[inert] button').length
+    await waitFor(() => expect(controls()).toBeGreaterThan(0))
+    fireEvent.click(frame)
+    expect(controls()).toBe(0)
+    const names = within(frame)
+      .getAllByRole('button')
+      .map((one) => one.getAttribute('aria-label'))
+    expect(names).toEqual(['Settings of Lamp', 'Make a copy of Lamp', 'Delete Lamp'])
+  })
+
+  it('that is not selected keeps its controls, which do not act', async () => {
+    await openEditor()
+    const frame = await tileFrame()
+    await waitFor(() => expect(frame.querySelector('[inert] button')).not.toBeNull())
+    // A browser gives an inert button neither the pointer nor the keyboard; this DOM does not know.
+    const free = within(frame)
+      .getAllByRole('button')
+      .filter((one) => one.closest('[inert]') === null)
+    expect(free).toEqual([])
+  })
+
+  it('takes a new name from its settings, with "Done" and not before', async () => {
+    const { update } = await openEditor()
+    fireEvent.click(await tileFrame())
+    press('Settings of Lamp')
+    const field = await screen.findByRole('textbox', { name: 'Name on the dashboard' })
+    fireEvent.change(field, { target: { value: 'Reading lamp' } })
+    expect(screen.queryByRole('group', { name: 'Reading lamp' })).toBeNull()
+    press('Done')
+    expect(await screen.findByRole('group', { name: 'Reading lamp' })).toBeTruthy()
+    press('Save')
+    await waitFor(() => expect(update).toHaveBeenCalledOnce())
+    expect(update.mock.lastCall?.[0].content.pages[0]?.sections[0]?.widgets[0]?.config).toEqual({
+      title: 'Reading lamp',
+    })
+  })
+})
+
+describe('saving', () => {
+  it('sends nothing before "Save", then the whole draft once, and goes back to the view', async () => {
+    const { update } = await openEditor()
+    expect(saveButton()).toHaveProperty('disabled', true)
+    await copyLamp()
+    expect(update).not.toHaveBeenCalled()
+    press('Save')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    expect(update).toHaveBeenCalledOnce()
+    expect(update.mock.lastCall?.[0].content.pages[0]?.sections[0]?.widgets).toHaveLength(2)
+  })
+
+  const refusals = [
+    ['device-not-visible', /not available to you: Lamp\./],
+    ['device-not-allowed', /not allowed to use these devices: Lamp\./],
+  ] as const
+  it.each(refusals)('%s names the devices and keeps the draft', async (code, said) => {
+    await openEditor(async () => ({ status: 'refused', code, deviceIds: [101] }))
+    await copyLamp()
+    press('Save')
+    expect(await screen.findByText(said)).toBeTruthy()
+    expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(2)
+  })
+
+  it('an invalid document is told in the words of the hub', async () => {
+    const message = 'the dashboard has more keys than one can hold'
+    await openEditor(async () => ({ status: 'refused', code: 'invalid', message }))
+    await copyLamp()
+    press('Save')
+    expect(await screen.findByText(message)).toBeTruthy()
+  })
+
+  it('a hub not ready is asked again only by the person', async () => {
+    const notReady = Object.assign(new Error('no'), {
+      data: { i18n: { code: DASHBOARDS_NOT_READY } },
+    })
+    const { update } = await openEditor(() => Promise.reject(notReady))
+    await copyLamp()
+    press('Save')
+    expect(await screen.findByText(/still getting its devices ready/)).toBeTruthy()
+    vi.useFakeTimers()
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    vi.useRealTimers()
+    expect(update).toHaveBeenCalledOnce()
+    press('Save')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    expect(update).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a conflict', () => {
+  async function conflicted(): Promise<Opened> {
+    const opened = await openEditor()
+    await copyLamp()
+    const theirs = { ...HOME, title: 'Their home' }
+    await newerSave(opened.port, theirs)
+    press('Save')
+    await screen.findByText('Somebody else changed this dashboard')
+    expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(2)
+    return opened
+  }
+  /** Not through the spy: it is another person's save. */
+  async function newerSave(port: DashboardsPort, content: DashboardContent): Promise<void> {
+    const update = vi.mocked(port.update).getMockImplementation()
+    await update?.({ id: 'dash1', baseRevision: 1, content })
+  }
+
+  it('can be settled with mine, saved over theirs at once', async () => {
+    const { port } = await conflicted()
+    press('Keep mine')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+    const read = await port.get('dash1')
+    expect(read.status === 'ok' && read.dashboard.content.title).toBe('Our home')
+  })
+
+  it('or with theirs, after a question', async () => {
+    await conflicted()
+    press('Take the other version')
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Take the other version' }))
+    expect(await screen.findByText('Edit “Their home”')).toBeTruthy()
+    expect(screen.getAllByRole('group', { name: 'Lamp' })).toHaveLength(1)
+    expect(saveButton()).toHaveProperty('disabled', true)
+  })
+})
+
+describe('leaving', () => {
+  it('without changes goes at once', async () => {
+    await openEditor()
+    press('Cancel')
+    await waitFor(() => expect(address()).toBe('/dashboard/dash1/pagehome'))
+  })
+
+  it('with changes asks, by "Cancel" and by any link, and stays if told so', async () => {
+    await openEditor()
+    await copyLamp()
+    press('Cancel')
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep editing' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('link', { name: 'Devices' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(address()).toContain('?edit')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText('Elsewhere')).toBeTruthy()
+  })
+
+  it('by closing the tab warns only when there is something to lose', async () => {
+    await openEditor()
+    const closing = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(closing()).toBe(false)
+    await copyLamp()
+    expect(closing()).toBe(true)
+  })
+})
+
+describe('adding', () => {
+  it('a device goes in the last section and is selected', async () => {
+    const { update } = await openEditor()
+    await tileFrame()
+    press(/^Device/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    expect(await screen.findByRole('button', { name: 'Delete Device 103' })).toBeTruthy()
+    // What was already read stays on the screen while the new one is read.
+    expect(screen.getByRole('group', { name: 'Lamp' })).toBeTruthy()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('a room becomes a section with a widget for each device', async () => {
+    await openEditor()
+    press(/^Create from a room/)
+    fireEvent.click(await screen.findByRole('button', { name: /^Hall/ }))
+    expect(await screen.findByRole('heading', { name: 'Hall' })).toBeTruthy()
+    expect(await screen.findByRole('group', { name: 'Device 103' })).toBeTruthy()
+    expect(screen.getAllByRole('group')).toHaveLength(3)
+  })
+
+  it('a chart is offered to an admin only: the hub gives the history to nobody else', async () => {
+    await openEditor()
+    expect(screen.getByRole('button', { name: /^Chart/ })).toBeTruthy()
+    cleanup()
+    const port = newPort()
+    await port.create(HOME)
+    await port.share({ id: 'dash1', userId: 'bob', level: 'edit' })
+    hub.user = { id: 'bob', username: 'bob', isAdmin: false }
+    openAt('/dashboard/dash1?edit', port.as('bob'))
+    await screen.findByRole('button', { name: /^Camera/ })
+    expect(screen.queryByRole('button', { name: /^Chart/ })).toBeNull()
+  })
+})
+
+describe('pages', () => {
+  it('a new one is shown, and the last one left cannot be deleted', async () => {
+    await openEditor()
+    press('New page')
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Garden' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+    const garden = await screen.findByRole('button', { name: 'Garden' })
+    expect(garden.getAttribute('aria-current')).toBe('page')
+    press('Page Garden: actions')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete the page' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Garden' })).toBeNull())
+    press('Page Home: actions')
+    expect(await screen.findByRole('button', { name: 'Delete the page' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+  })
+})

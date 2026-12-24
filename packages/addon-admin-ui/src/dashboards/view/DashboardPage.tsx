@@ -1,10 +1,11 @@
 /** The dashboards app in view mode: the dashboard of the address, else the first of the list. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
 import type { Dashboard } from '../data/port'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
+import { EditorPage } from '../edit/EditorPage'
 import { breakpointOf } from '../model/breakpoints'
 import { useElementSize } from '../widgets/use-element-size'
 import { DashboardHeader, PageTabs } from './DashboardHeader'
@@ -66,6 +67,11 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
         standalone={base === '/dashboard'}
         onShowList={() => setListed(true)}
         tabs={tabs}
+        onEdit={
+          dashboard.access === 'view'
+            ? undefined
+            : () => void navigate(`${dashboardPath(base, id, page?.id)}?edit`)
+        }
       />
       {narrow && tabs && <div className="flex px-3.5 pt-3">{tabs}</div>}
       <div className={narrow ? 'px-3.5 pb-6 pt-3' : 'px-5 pb-6 pt-5.5'}>
@@ -99,6 +105,17 @@ interface DashboardByIdProps extends ViewProps {
   readonly pageId: string | undefined
 }
 
+interface DashboardAtProps extends DashboardByIdProps {
+  readonly width: number
+}
+
+/** `?edit` opens the editor, which sends back here who may not edit. */
+function DashboardAt({ width, breakpoint, ...at }: DashboardAtProps): ReactNode {
+  const [asked] = useSearchParams()
+  if (asked.has('edit')) return <EditorPage {...at} width={width} />
+  return <DashboardById {...at} breakpoint={breakpoint} />
+}
+
 function DashboardById({ id, ...view }: DashboardByIdProps): ReactNode {
   const navigate = useNavigate()
   const read = useDashboard(view.callerId, id)
@@ -123,16 +140,17 @@ export function DashboardPage({ base }: DashboardPageProps): ReactNode {
   const { ref, size } = useElementSize<HTMLDivElement>()
   if (!user) return null
   return (
-    <div ref={ref} data-testid="dashboard-page" className="min-h-full bg-background">
+    <div ref={ref} data-testid="dashboard-page" className="flex min-h-full flex-col bg-background">
       {size === null ? null : id === undefined ? (
         <FirstDashboard callerId={user.id} base={base} breakpoint={breakpointOf(size.width)} />
       ) : (
-        <DashboardById
+        <DashboardAt
           key={id}
           callerId={user.id}
           base={base}
           id={id}
           pageId={pageId}
+          width={size.width}
           breakpoint={breakpointOf(size.width)}
         />
       )}

@@ -1,0 +1,248 @@
+/**
+ * The editor of a dashboard. Everything done here changes a draft in this page; the hub hears of it
+ * once, when the person saves.
+ */
+import type { DashboardBreakpoint, DashboardPage, DashboardSection } from '@dominevo/types/client'
+import { Button, cn, useConfirm } from '@dominevo/ui-library'
+import { Plus } from 'lucide-react'
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../contexts/auth-context'
+import { PageTilesContext, usePageTiles } from '../data/page-tiles'
+import type { Dashboard } from '../data/port'
+import { useDashboardToEdit } from '../data/use-dashboards'
+import type { GridCanvasHandle } from '../grid/GridCanvas'
+import { breakpointOf } from '../model/breakpoints'
+import { type DashboardBase, dashboardPath } from '../view/dashboard-path'
+import { StaleNotice } from '../view/PageCanvas'
+import { devicesOf } from '../view/page-parts'
+import { LoadingPage } from '../view/states'
+import { Catalogue } from './Catalogue'
+import { EditorCanvas } from './EditorCanvas'
+import { EditorDialogs, type EditorQuestion } from './EditorDialogs'
+import { EditorHeader } from './EditorHeader'
+import { EditorPages } from './EditorPages'
+import { SaveProblem } from './SaveProblem'
+import { useAdditions } from './use-additions'
+import { type Editor, useEditor } from './use-editor'
+import { useLeaveGuard } from './use-leave-guard'
+
+/** Narrower, the catalogue would take the room of the page: it opens over it instead. */
+const CATALOGUE_BESIDE_PX = 1000
+
+/** A page drawn for a smaller size than the one it is edited on. */
+const CANVAS_WIDTH: Readonly<Record<DashboardBreakpoint, string>> = {
+  phone: 'max-w-97.5',
+  tablet: 'max-w-224',
+  desktop: 'max-w-none',
+}
+
+export interface EditorPageProps {
+  readonly callerId: string
+  readonly base: DashboardBase
+  readonly id: string
+  readonly pageId: string | undefined
+  readonly width: number
+}
+
+/** Opens the editor on what the hub holds now, and keeps the draft whatever is read later. */
+export function EditorPage(props: EditorPageProps): ReactNode {
+  const { callerId, base, id, pageId } = props
+  const toEdit = useDashboardToEdit(callerId, id)
+  const [started, setStarted] = useState<Dashboard | null>(null)
+  if (started === null && toEdit.status === 'ready') setStarted(toEdit.dashboard)
+  const dashboard = started ?? (toEdit.status === 'ready' ? toEdit.dashboard : null)
+  if (dashboard === null) {
+    // The view says why there is nothing to edit.
+    if (toEdit.status === 'none') return <Navigate to={dashboardPath(base, id, pageId)} replace />
+    return <LoadingPage />
+  }
+  if (dashboard.access === 'view') return <Navigate to={dashboardPath(base, id, pageId)} replace />
+  return <OpenEditor {...props} dashboard={dashboard} />
+}
+
+interface PageQuestions {
+  readonly question: EditorQuestion | null
+  readonly ask: (question: EditorQuestion | null) => void
+  readonly renameSection: (section: DashboardSection) => void
+  readonly renamePage: (page: DashboardPage) => void
+  readonly renameDashboard: () => void
+  readonly deletePage: (page: DashboardPage) => Promise<void>
+}
+
+function useQuestions({ draft, edit }: Editor): PageQuestions {
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const [question, ask] = useState<EditorQuestion | null>(null)
+  const renameSection = useCallback(
+    ({ id, title, icon }: DashboardSection) =>
+      ask({
+        kind: 'rename',
+        target: { kind: 'section', id },
+        start: { title, icon: icon ?? null },
+      }),
+    [],
+  )
+  const renamePage = ({ id, title, icon }: DashboardPage): void =>
+    ask({ kind: 'rename', target: { kind: 'page', id }, start: { title, icon: icon ?? null } })
+  const renameDashboard = (): void => {
+    const { title, icon } = draft.content
+    ask({ kind: 'rename', target: { kind: 'dashboard' }, start: { title, icon: icon ?? null } })
+  }
+  const deletePage = async ({ id, title, sections }: DashboardPage): Promise<void> => {
+    const sure =
+      sections.length === 0 ||
+      (await confirm({
+        title: t('dashboards.edit.deletePage.title', { title }),
+        message: t('dashboards.edit.deletePage.message'),
+        confirmLabel: t('dashboards.edit.deletePage.confirm'),
+        cancelLabel: t('dashboards.edit.cancel'),
+        variant: 'danger',
+      }))
+    if (sure) edit({ type: 'delete-page', pageId: id })
+  }
+  return { question, ask, renameSection, renamePage, renameDashboard, deletePage }
+}
+
+interface OpenEditorProps extends EditorPageProps {
+  readonly dashboard: Dashboard
+}
+
+function OpenEditor(props: OpenEditorProps): ReactNode {
+  const { callerId, base, id, pageId, width, dashboard } = props
+  const { t } = useTranslation()
+  const confirm = useConfirm()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const isAdmin = user?.isAdmin === true
+  const onScreen = breakpointOf(width)
+  const narrow = onScreen === 'phone'
+  const [chosen, setChosen] = useState<DashboardBreakpoint | null>(null)
+  const breakpoint = narrow ? 'phone' : (chosen ?? onScreen)
+
+  const leaveTo = useRef<(pageId: string) => void>(() => undefined)
+  const onSaved = useCallback((shown: string) => leaveTo.current(shown), [])
+  const editor = useEditor({ callerId, dashboard, pageId, onSaved })
+  const { draft, page, dirty, problem } = editor
+  const { mayLeave, leaving } = useLeaveGuard(dirty)
+  leaveTo.current = (shown) =>
+    leaving(() => void navigate(dashboardPath(base, id, shown), { replace: true }))
+
+  const additions = useAdditions(editor, breakpoint)
+  const questions = useQuestions(editor)
+  const { question, ask } = questions
+  const openSettings = useCallback((widgetId: string) => ask({ kind: 'settings', widgetId }), [ask])
+  const deviceIds = useMemo(() => devicesOf(page), [page])
+  const tiles = usePageTiles(callerId, deviceIds)
+  const grid = useRef<GridCanvasHandle>(null)
+  const beside = width >= CATALOGUE_BESIDE_PX
+
+  const cancel = async (): Promise<void> => {
+    if (!(await mayLeave())) return
+    // A page made in the draft is not on the hub.
+    const kept = draft.baseline.pages.some((one) => one.id === page.id)
+    leaveTo.current(kept ? page.id : (draft.baseline.pages[0]?.id ?? page.id))
+  }
+  const reload = async (): Promise<void> => {
+    const sure = await confirm({
+      title: t('dashboards.edit.problem.reload'),
+      message: t('dashboards.edit.leave.message'),
+      confirmLabel: t('dashboards.edit.problem.reload'),
+      cancelLabel: t('dashboards.edit.leave.stay'),
+      variant: 'danger',
+    })
+    if (sure) editor.reload()
+  }
+
+  return (
+    <PageTilesContext.Provider value={tiles}>
+      <EditorHeader
+        title={draft.content.title}
+        narrow={narrow}
+        breakpoint={breakpoint}
+        onBreakpoint={setChosen}
+        saving={editor.saving}
+        dirty={dirty}
+        onRename={questions.renameDashboard}
+        onAddSection={additions.askSection}
+        onCancel={() => void cancel()}
+        onSave={editor.save}
+      />
+      <div className="flex flex-1 items-stretch">
+        <div className={cn('min-w-0 flex-1', narrow ? 'px-3.5 pb-24 pt-3' : 'px-5 pb-24 pt-4')}>
+          {problem && (
+            <SaveProblem
+              problem={problem}
+              content={draft.content}
+              tiles={tiles}
+              onReload={() => void reload()}
+              onKeepMine={editor.keepMine}
+            />
+          )}
+          <EditorPages
+            pages={draft.content.pages}
+            currentId={page.id}
+            onShow={editor.showPage}
+            onRename={questions.renamePage}
+            onDelete={(one) => void questions.deletePage(one)}
+            onAdd={() => ask({ kind: 'new-page' })}
+          />
+          <div className={cn('mx-auto mt-4 w-full', !narrow && CANVAS_WIDTH[breakpoint])}>
+            {tiles.stale && <StaleNotice tiles={tiles} />}
+            <EditorCanvas
+              key={page.id}
+              ref={grid}
+              editor={editor}
+              breakpoint={breakpoint}
+              additions={additions}
+              onRenameSection={questions.renameSection}
+              onOpenSettings={openSettings}
+            />
+          </div>
+        </div>
+        {beside && (
+          <aside
+            aria-label={t('dashboards.edit.add')}
+            className="w-78 shrink-0 border-l border-border bg-surface"
+          >
+            <div className="sticky top-14.5 max-h-[calc(100dvh-3.625rem)] overflow-y-auto p-4">
+              <h2 className="pb-3 text-base font-bold text-foreground">
+                {t('dashboards.edit.add')}
+              </h2>
+              <Catalogue
+                isAdmin={isAdmin}
+                onPickOffer={additions.pickOffer}
+                onPickRoom={additions.askRoom}
+                onAddSection={additions.askSection}
+                onGrab={(event, offer) => grid.current?.grabNew(event, offer)}
+              />
+            </div>
+          </aside>
+        )}
+      </div>
+      {!beside && (
+        <div className="pointer-events-none sticky bottom-0 z-30 flex justify-center pb-5">
+          <Button
+            type="button"
+            size="lg"
+            className="pointer-events-auto rounded-full shadow-lg"
+            onClick={() => additions.openCatalogue(null)}
+          >
+            <Plus className="size-4" aria-hidden />
+            {t('dashboards.edit.add')}
+          </Button>
+        </div>
+      )}
+      <EditorDialogs
+        callerId={callerId}
+        isAdmin={isAdmin}
+        editor={editor}
+        additions={additions}
+        breakpoint={breakpoint}
+        question={question}
+        onClose={() => ask(null)}
+      />
+    </PageTilesContext.Provider>
+  )
+}

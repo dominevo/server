@@ -1,0 +1,139 @@
+/** Adding to the page: what is being asked for, where it goes, and the edits it ends in. */
+import type { TileLocation, TileSections } from '@dominevo/types'
+import type { DashboardBreakpoint, DashboardSection, DashboardWidget } from '@dominevo/types/client'
+import { useCallback, useState } from 'react'
+import type { DropPlace } from '../model/draft'
+import type { GridRect, GridSize } from '../model/layout'
+import { newId } from '../model/new-id'
+import { sectionFromRoom } from '../model/room-section'
+import { CORE_WIDGETS } from '../widgets/registry'
+import { offerOf, type WidgetOffer } from './offers'
+import type { Editor } from './use-editor'
+
+/** `sectionId` is null when the person did not say which section. */
+interface AddPlace {
+  readonly sectionId: string | null
+  readonly at?: DropPlace
+  readonly size?: GridSize
+}
+
+/** The question on the screen. */
+export type AddStep =
+  | { readonly kind: 'catalogue'; readonly sectionId: string | null }
+  | { readonly kind: 'device'; readonly offer: WidgetOffer; readonly place: AddPlace }
+  | { readonly kind: 'room' }
+  | { readonly kind: 'section' }
+
+export type SectionLabel = Pick<DashboardSection, 'title' | 'icon'>
+
+export interface Additions {
+  readonly step: AddStep | null
+  readonly cancel: () => void
+  /** The section a widget goes in when it is not dropped anywhere. */
+  readonly target: DashboardSection | undefined
+  readonly openCatalogue: (sectionId: string | null) => void
+  readonly pickOffer: (offer: WidgetOffer) => void
+  readonly drop: (offerId: string, sectionId: string | null, rect: GridRect) => void
+  readonly pickDevice: (deviceId: number) => void
+  readonly askRoom: () => void
+  readonly pickRoom: (room: TileLocation, sections: TileSections) => void
+  readonly askSection: () => void
+  readonly addSection: (label: SectionLabel) => void
+}
+
+/** The section asked for, else the one of the selected widget, else the last. */
+function targetOf(editor: Editor, sectionId: string | null): DashboardSection | undefined {
+  const { sections } = editor.page
+  return (
+    sections.find(({ id }) => id === sectionId) ??
+    sections.find(({ widgets }) => widgets.some(({ id }) => id === editor.selectedId)) ??
+    sections.at(-1)
+  )
+}
+
+export function useAdditions(editor: Editor, breakpoint: DashboardBreakpoint): Additions {
+  const { page, edit, select } = editor
+  const [step, setStep] = useState<AddStep | null>(null)
+  const cancel = useCallback(() => setStep(null), [])
+  const target = targetOf(editor, step?.kind === 'catalogue' ? step.sectionId : null)
+
+  const pickOffer = (offer: WidgetOffer): void => {
+    const sectionId = step?.kind === 'catalogue' ? step.sectionId : null
+    setStep({ kind: 'device', offer, place: { sectionId } })
+  }
+  const drop = useCallback(
+    (offerId: string, sectionId: string | null, { x, y, w, h }: GridRect): void => {
+      const offer = offerOf(offerId)
+      const place = { sectionId, at: { breakpoint, to: { x, y } }, size: { w, h } }
+      if (offer) setStep({ kind: 'device', offer, place })
+    },
+    [breakpoint],
+  )
+
+  const pickDevice = (deviceId: number): void => {
+    if (step?.kind !== 'device') return
+    const { offer, place } = step
+    const widget: DashboardWidget = {
+      id: newId(),
+      source: 'core',
+      widgetId: offer.id,
+      devices: [deviceId],
+      config: {},
+    }
+    let sectionId = targetOf(editor, place.sectionId)?.id
+    if (sectionId === undefined) {
+      sectionId = newId()
+      edit({
+        type: 'add-section',
+        pageId: page.id,
+        section: { id: sectionId, title: '', widgets: [] },
+      })
+    }
+    edit({
+      type: 'add-widget',
+      sectionId,
+      widget,
+      size: place.size ?? CORE_WIDGETS[offer.id].defaultSize,
+      ...(place.at && { at: place.at }),
+    })
+    select(widget.id)
+    setStep(null)
+  }
+
+  const pickRoom = (room: TileLocation, sections: TileSections): void => {
+    const section = sectionFromRoom(room, sections)
+    const sizes = new Map(
+      section.widgets.map(({ id, widgetId }) => [
+        id,
+        CORE_WIDGETS[widgetId === 'camera' ? 'camera' : 'device-tile'].defaultSize,
+      ]),
+    )
+    edit({ type: 'add-section', pageId: page.id, section, sizes })
+    setStep(null)
+  }
+
+  const askSection = useCallback(() => setStep({ kind: 'section' }), [])
+  const openCatalogue = useCallback(
+    (sectionId: string | null) => setStep({ kind: 'catalogue', sectionId }),
+    [],
+  )
+  const askRoom = useCallback(() => setStep({ kind: 'room' }), [])
+  const addSection = (label: SectionLabel): void => {
+    edit({ type: 'add-section', pageId: page.id, section: { id: newId(), widgets: [], ...label } })
+    setStep(null)
+  }
+
+  return {
+    step,
+    cancel,
+    target,
+    openCatalogue,
+    pickOffer,
+    drop,
+    pickDevice,
+    askRoom,
+    pickRoom,
+    askSection,
+    addSection,
+  }
+}

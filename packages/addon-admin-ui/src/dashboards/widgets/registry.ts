@@ -27,7 +27,8 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   'device-tile': {
     component: DeviceTileWidget,
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
-    defaultSize: size(3, 1),
+    // Two beside each other in half a page, whatever the size of the page.
+    defaultSize: size(2, 1),
     configSchema: z.object(TITLE),
   },
   camera: {

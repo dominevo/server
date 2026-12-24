@@ -1,7 +1,7 @@
 /** The title, which opens the list, and the pages: beside it, or under it on a phone. */
 import type { DashboardContent, DashboardPage } from '@dominevo/types/client'
 import { Button, cn } from '@dominevo/ui-library'
-import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Pencil } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -62,10 +62,12 @@ export interface DashboardHeaderProps {
   readonly standalone: boolean
   readonly onShowList: () => void
   readonly tabs: ReactNode
+  /** Absent for who may only look. */
+  readonly onEdit: (() => void) | undefined
 }
 
 export function DashboardHeader(props: DashboardHeaderProps): ReactNode {
-  const { titleRef, content, narrow, standalone, onShowList, tabs } = props
+  const { titleRef, content, narrow, standalone, onShowList, tabs, onEdit } = props
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
@@ -106,6 +108,21 @@ export function DashboardHeader(props: DashboardHeaderProps): ReactNode {
         <ChevronDown className="size-4 shrink-0 text-foreground-muted" aria-hidden />
       </Button>
       {!narrow && tabs}
+      {onEdit && (
+        <Button
+          type="button"
+          variant="unstyled"
+          aria-label={t('dashboards.edit.open')}
+          title={t('dashboards.edit.open')}
+          onClick={onEdit}
+          className={cn(
+            'ml-auto grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-surface-hover',
+            RING,
+          )}
+        >
+          <Pencil className="size-4" aria-hidden />
+        </Button>
+      )}
     </header>
   )
 }
