@@ -10138,6 +10138,24 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.search(methodInput as any)
       }),
+    browse: protectedProcedure
+      .input(mediaLibraryCapability.methods.browse.input.loose())
+      .output(mediaLibraryCapability.methods.browse.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.browse(methodInput as any)
+      }),
+    searchLibrary: protectedProcedure
+      .input(mediaLibraryCapability.methods.searchLibrary.input.loose())
+      .output(mediaLibraryCapability.methods.searchLibrary.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.searchLibrary(methodInput as any)
+      }),
     searchElsewhere: protectedProcedure
       .input(mediaLibraryCapability.methods.searchElsewhere.input.loose())
       .output(mediaLibraryCapability.methods.searchElsewhere.output)

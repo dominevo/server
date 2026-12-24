@@ -2342,6 +2342,12 @@ export const useMediaLibraryGetPlaybackLinks: typeof trpc.mediaLibrary.getPlayba
 /** Generated alias around `trpc.mediaLibrary.search.useQuery`. */
 export const useMediaLibrarySearch: typeof trpc.mediaLibrary.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.search.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.browse.useQuery`. */
+export const useMediaLibraryBrowse: typeof trpc.mediaLibrary.browse.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.browse.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.searchLibrary.useQuery`. */
+export const useMediaLibrarySearchLibrary: typeof trpc.mediaLibrary.searchLibrary.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchLibrary.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.searchElsewhere.useQuery`. */
 export const useMediaLibrarySearchElsewhere: typeof trpc.mediaLibrary.searchElsewhere.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.searchElsewhere.useQuery)
 
