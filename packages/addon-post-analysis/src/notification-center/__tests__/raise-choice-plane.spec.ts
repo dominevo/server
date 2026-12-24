@@ -16,7 +16,8 @@
  *  - derive the answer id from the attempt -> "throws twice, then accepts" fails;
  *  - drop the choice from `change` of the ledger (the answers route) or the steps from the
  *    choice's change -> "both reach the addon" fails;
- *  - answer 404 for a read that threw -> "a row or a ledger that cannot be read" fails.
+ *  - answer 404 for a read that threw -> "a row or a ledger that cannot be read" fails;
+ *  - read a tombstone as a lost row -> "a delivery its recipient deleted" fails (503).
  */
 import type {
   NotificationAnswerDeliverInput,
@@ -31,8 +32,7 @@ import { ANSWERS_RATE_MAX, NcAnswerRateLimiter } from '../content-answers.js'
 import { NcContentAnswersStore } from '../content-answers-store.js'
 import { DELIVERY_INDEX_MAX, NcDeliveryIndex } from '../delivery-index.js'
 import { type DeliveryIndexStore, NcDeliveryIndexStore } from '../delivery-index-store.js'
-import { raiseOf } from '../raise/raise-row.js'
-import { choiceRaiseOf, type NcRaiseChoicePorts } from '../raise-choice-plane.js'
+import { choiceRowOf, type NcRaiseChoicePorts } from '../raise-choice-plane.js'
 import { createRuleActionHandler } from '../rule-action-plane.js'
 import {
   type AskWorld,
@@ -95,14 +95,7 @@ function rigOver(world: AskWorld, ref: string, respond: Deliver): Rig {
   const rate = new NcAnswerRateLimiter(() => world.clock.now)
   const run = vi.fn(async (_grant: NcActionGrant) => undefined)
   const ports = (): NcRaiseChoicePorts => ({
-    raiseOf: async (deliveryId) => {
-      const entry = await world.outbox.readEntry(deliveryId)
-      if (entry === null) return { row: 'gone' }
-      const raise = raiseOf(entry)
-      return raise === undefined
-        ? { row: 'not-raised' }
-        : { row: 'raised', raise: choiceRaiseOf(raise, entry.createdAt) }
-    },
+    raiseOf: async (deliveryId) => choiceRowOf(await world.outbox.readRowState(deliveryId)),
     changeRow: (owner, decide) => ledger.changeRow(owner, decide),
   })
   return {
@@ -256,6 +249,14 @@ describe('a tapped choice of a raised notification (planning#1504)', () => {
     expect(answer(await trimmed.tap('h1', 'bob'))).toEqual([404, { reason: 'unknown' }])
     rig.world.clock.now += 24 * 3_600_000
     expect(answer(await trimmed.tap('h1'))).toEqual([404, { reason: 'expired' }])
+    expect(rig.stored()).toBeUndefined()
+  })
+
+  it('a delivery its recipient deleted is 404 `unknown`, as on the answers route, and nothing is kept', async () => {
+    const rig = await rigged()
+    const [id] = [...ncTable(rig.world.records, 'outbox').keys()]
+    expect(await rig.world.outbox.deleteEntry(id ?? '')).toBe(true)
+    expect(answer(await rig.tap('h1'))).toEqual([404, { reason: 'unknown' }])
     expect(rig.stored()).toBeUndefined()
   })
 

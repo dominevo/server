@@ -2814,7 +2814,10 @@ export class NcDispatcher {
         })
         memberAttachments[member.id] = [...(named.attachments ?? []), ...(live?.[member.id] ?? [])]
       }
-      await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+      // A group is sent no choice button, so only a question makes its push wait.
+      if (asks(entry)) {
+        await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+      }
       return { ...notification, memberAttachments }
     }
     if (target.liveGrant !== true || target.ownerUserId === undefined) return notification
@@ -2830,7 +2833,9 @@ export class NcDispatcher {
       index,
       onLeftOut: leftOut(target.id),
     })
-    await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+    if (asks(entry) || offersChoices(entry)) {
+      await storedBeforeSend(entry, index, this.deps.logger, this.askIndexWriteWaitMs)
+    }
     return named
   }
 
@@ -5047,14 +5052,15 @@ function askingContentField(
   id: string | undefined,
 ): { readonly contentId?: string; readonly asks?: boolean } {
   if (id === undefined) return {}
-  return { contentId: id, ...(entry.payload.content?.ask !== undefined ? { asks: true } : {}) }
+  return { contentId: id, ...(asks(entry) ? { asks: true } : {}) }
 }
 
 /**
- * A push that asks, or offers choices, does not leave before its delivery was handed to the store (planning#1504):
- * a hub that restarts right after the send must still know the reference the phone answers on.
- * Only such a row waits; every other delivery is written behind the send as before. The wait is
- * bounded: a write that does not end in `waitMs` is said once per delivery and the push leaves.
+ * A push that asks, or carries choice buttons, does not leave before its delivery was handed to
+ * the store (planning#1504): a hub that restarts right after the send must still know the
+ * reference the phone answers on. The caller waits for such a push only; every other delivery is
+ * written behind the send as before. The wait is bounded: a write that does not end in `waitMs`
+ * is said once per delivery and the push leaves.
  */
 async function storedBeforeSend(
   entry: NcOutboxEntry,
@@ -5062,12 +5068,16 @@ async function storedBeforeSend(
   logger: IScopedLogger,
   waitMs: number,
 ): Promise<void> {
-  if (entry.payload.content?.ask === undefined && !offersChoices(entry)) return
   if (await index.settledWithin(waitMs)) return
   logger.warn('a notification that asks or offers choices is sent before its delivery was stored', {
     tags: { deviceId: entry.deviceId },
     meta: { cause: 'index-write-not-ended', deliveryId: entry.id, waitMs },
   })
+}
+
+/** Whether the row's content carries a question. */
+function asks(entry: NcOutboxEntry): boolean {
+  return entry.payload.content?.ask !== undefined
 }
 
 /**

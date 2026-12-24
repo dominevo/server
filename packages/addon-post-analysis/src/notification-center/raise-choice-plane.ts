@@ -11,7 +11,8 @@
  * `not-owner` (answered `unknown`), `unknown`, `expired` 404 as for a rule button; more than the
  * answers route allows a person in a minute 429 `rate-limited` with `retry-after`; a row or a
  * ledger that could not be read or written, and a row that is gone while its delivery is still
- * known, 503 `unavailable`; a row no addon raised or a choice it did not offer 404
+ * known, 503 `unavailable`; a delivery its recipient deleted 404 `unknown`, as on the answers
+ * route; a row no addon raised or a choice it did not offer 404
  * `unknown-action`; the first choice 200 `saved`; the same choice again
  * (a double tap, the person's other phone) 200 `already`; another choice 409 `already-used` with
  * the one that stands. The app shows every answer but 200 as a failure and does not retry.
@@ -32,14 +33,15 @@ import {
 import { answersRaiseOf, type NcAnswersRaise } from './content-answers-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { answerJson } from './plane-http.js'
-import type { NcOutboxRaise } from './raise/raise-row.js'
+import type { NcOutboxRowState } from './outbox.js'
+import { type NcOutboxRaise, raiseOf } from './raise/raise-row.js'
 
 /** The raise a tapped delivery came from: whose answers it feeds, and the choice ids it offered. */
 export interface NcChoiceRaise extends NcAnswersRaise {
   readonly choiceIds: readonly string[]
 }
 
-export function choiceRaiseOf(raise: NcOutboxRaise, raisedAt?: number): NcChoiceRaise {
+function choiceRaiseOf(raise: NcOutboxRaise, raisedAt?: number): NcChoiceRaise {
   return {
     ...answersRaiseOf(raise, raisedAt),
     choiceIds: (raise.choices ?? []).map((choice) => choice.id),
@@ -55,14 +57,25 @@ function answersOwnerOf(raise: NcChoiceRaise): NcAnswersRaise {
 }
 
 /**
- * What the outbox holds for a delivery: a row an addon raised, a row of another kind, or no row.
- * A delivery lives a day and its row longer, so `gone` is a fact the hub lost, never "no such
- * action".
+ * What the outbox holds for a delivery: a row an addon raised, a row of another kind, the mark
+ * its recipient left by deleting it, or no row. A delivery lives a day and its row longer, so
+ * `gone` is a fact the hub lost, never "no such action"; `deleted` is one it holds.
  */
 export type NcChoiceRowRead =
   | { readonly row: 'raised'; readonly raise: NcChoiceRaise }
   | { readonly row: 'not-raised' }
+  | { readonly row: 'deleted' }
   | { readonly row: 'gone' }
+
+/** What a tap is judged against, from what the outbox holds under the delivery's id. */
+export function choiceRowOf(read: NcOutboxRowState): NcChoiceRowRead {
+  if (read.state === 'missing') return { row: 'gone' }
+  if (read.state === 'deleted') return { row: 'deleted' }
+  const raise = raiseOf(read.entry)
+  return raise === undefined
+    ? { row: 'not-raised' }
+    : { row: 'raised', raise: choiceRaiseOf(raise, read.entry.createdAt) }
+}
 
 /** What the route reads and writes. Absent on a node that keeps no answers: it answers 503. */
 export interface NcRaiseChoicePorts {
@@ -153,6 +166,7 @@ export async function handleRaiseChoice(
     return unavailable('row-unreadable', err)
   }
   if (read.row === 'gone') return unavailable('row-gone')
+  if (read.row === 'deleted') return refuse(404, 'unknown', cameraDeviceId)
   if (read.row === 'not-raised' || !read.raise.choiceIds.includes(choiceId)) {
     return refuse(404, 'unknown-action', cameraDeviceId)
   }

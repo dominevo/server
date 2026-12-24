@@ -128,6 +128,12 @@ export type NcOutboxStatus = 'pending' | 'sent' | 'dead'
 /** The status a deleted delivery's tombstone row carries; never an {@link NcOutboxStatus}. */
 const NC_OUTBOX_TOMBSTONE_STATUS = 'deleted'
 
+/** What the outbox holds under one id. `deleted`: its recipient deleted the delivery. */
+export type NcOutboxRowState =
+  | { readonly state: 'held'; readonly entry: NcOutboxEntry }
+  | { readonly state: 'deleted' }
+  | { readonly state: 'missing' }
+
 /** The evaluated record kind an outbox row descends from (one per trigger).
  *  `audio-event` is an INTERNAL engine kind (classified-audio, immediate
  *  delivery) — the durable row records it faithfully; the cap-facing history
@@ -1301,13 +1307,23 @@ export class NcOutbox {
    * the delivery) are `null`.
    */
   async readEntry(id: string): Promise<NcOutboxEntry | null> {
+    const read = await this.readRowState(id)
+    return read.state === 'held' ? read.entry : null
+  }
+
+  /**
+   * {@link readEntry} for a caller that must also tell a delivery its recipient deleted (a
+   * tombstone, a fact the hub holds) from a row that is not there. Throws as `readEntry` does.
+   */
+  async readRowState(id: string): Promise<NcOutboxRowState> {
     const pending = this.pending.get(id)
-    if (pending !== undefined) return pending
+    if (pending !== undefined) return { state: 'held', entry: pending }
     const row = await this.rows.get(id)
-    if (row === null || row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) return null
+    if (row === null) return { state: 'missing' }
+    if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) return { state: 'deleted' }
     const entry = rowToEntry(id, row.data)
     if (entry === null) throw new Error(`outbox row ${id} does not parse`)
-    return entry
+    return { state: 'held', entry }
   }
 
   getPending(id: string): NcOutboxEntry | undefined {

@@ -8,7 +8,8 @@
  *  - add the buttons for every target in `buildRaised` -> "another notifier" and "a group" fail;
  *  - drop the left-out line -> the log assertions of those two fail;
  *  - register a delivery that offers choices as any other -> "kept for its day" fails (lost),
- *    and "does not leave before its delivery is stored" fails.
+ *    and "does not leave before its delivery is stored" fails;
+ *  - wait for the index write of a group that offers choices -> "a group that offers choices" fails.
  */
 import { NOTIFICATION_FIELDS } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -208,5 +209,26 @@ describe('choices on a raised notification (planning#1504)', () => {
     await world.raiseAndSend({ ...toAnn, choices: CHOICES })
     expect(order).toEqual(['stored'])
     expect(ncTable(world.records, 'delivery-index').size).toBe(2)
+  })
+
+  it('a group that offers choices waits for nothing: no button is sent to it; one that asks still waits', async () => {
+    const world = makeAskWorld()
+    world.targets = [
+      appTarget('phone-ann', 'ann'),
+      { ...appTarget('family', 'ann'), kind: 'group', memberIds: ['phone-ann'] },
+    ]
+    const order: string[] = []
+    const settled = world.index.settled.bind(world.index)
+    world.index.settled = async () => {
+      await settled()
+      order.push('stored')
+    }
+    const toFamily = { recipients: [{ kind: 'target', targetId: 'family' }] }
+    await world.raiseAndSend({ ...toFamily, content: undefined, choices: CHOICES })
+    expect(world.sends).toHaveLength(1)
+    expect(order).toEqual([])
+    await world.raiseAndSend({ ...toFamily, occurrenceKey: 'practice:asks' })
+    expect(world.sends).toHaveLength(2)
+    expect(order).toEqual(['stored'])
   })
 })

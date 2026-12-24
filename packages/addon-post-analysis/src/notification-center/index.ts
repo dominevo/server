@@ -450,7 +450,7 @@ import type { NcContentPlanePorts } from './content-plane.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
-import { choiceRaiseOf, type NcRaiseChoicePorts } from './raise-choice-plane.js'
+import { choiceRowOf, type NcRaiseChoicePorts } from './raise-choice-plane.js'
 
 /** How often expired review sets are swept. */
 const REVIEW_SWEEP_INTERVAL_MS = 3600_000
@@ -965,14 +965,7 @@ export class NotificationCenter implements NcEventConsumer {
     const ledger = this.contentAnswers
     if (ledger === null) return null
     return {
-      raiseOf: async (deliveryId) => {
-        const entry = await this.outbox.readEntry(deliveryId)
-        if (entry === null) return { row: 'gone' }
-        const raise = raiseOf(entry)
-        return raise === undefined
-          ? { row: 'not-raised' }
-          : { row: 'raised', raise: choiceRaiseOf(raise, entry.createdAt) }
-      },
+      raiseOf: async (deliveryId) => choiceRowOf(await this.outbox.readRowState(deliveryId)),
       changeRow: (owner, decide) => ledger.changeRow(owner, decide),
       saved: () => void this.answerHandover?.run(),
     }

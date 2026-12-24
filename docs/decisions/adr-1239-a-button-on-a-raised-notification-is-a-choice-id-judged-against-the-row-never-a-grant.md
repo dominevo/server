@@ -49,11 +49,13 @@ states of an answer.
 Buttons go only on a delivery that belongs to one person's own app. Another notifier and a
 group get the notification without them, and a line says so.
 
-A 404 is given only for what the hub knows (a stranger, an unknown or expired delivery, a row
-no addon raised, a choice the row did not offer). An index not read since the restart, a
+A 404 is given only for what the hub knows (a stranger, an unknown or expired delivery, a
+delivery its recipient deleted, which leaves a tombstone, a row no addon raised, a choice the
+row did not offer). An index not read since the restart, a
 delivery a cap dropped before its day was over, a row that is gone while its delivery is
-known, and a row or ledger that cannot be read or written are 503. A delivery that offers
-choices is kept out of the index cap for its 24 h and stored before its push leaves, as one
+known, and a row or ledger that cannot be read or written are 503. A person's own delivery
+that offers choices is kept out of the index cap for its 24 h and stored before its push
+leaves, as one
 that asks (D1237).
 
 ## Consequences
@@ -63,6 +65,8 @@ that asks (D1237).
 - A choice cannot be changed. A second, different tap is refused and the person sees it fail.
 - A choice tapped while the hub restarts fails visibly on the phone; the person taps again.
 - A person's taps and answers share one limit, 60 a minute.
+- A group member who posts `c.<id>` by hand on the group's delivery is accepted, though no
+  button was sent: the choice counts as that person's own and grants nothing.
 - The ledger row gains an optional `choice`. A change of its steps must carry the choice
   along, and a change of the choice the steps (`NcContentAnswersStore.changeRow`).
 - A push over its size budget drops its buttons before its content: a very long body can
@@ -75,5 +79,7 @@ Specs, each red without its gate: `notification-raise-choices.spec.ts` (the shap
 `raise-choices.spec.ts` (frozen choices, who gets buttons, a duplicate keeps the first),
 `push-choice-code.spec.ts` (the code on the wire, a rule button's code unchanged),
 `raise-choice-plane.spec.ts` (restart, stranger, first choice stands, 503 before 404, the
-limit, one `answerId` across retries, a choice beside answered steps). Nothing guards the rule
+limit, one `answerId` across retries, a choice beside answered steps),
+`raise-choice-ledger.spec.ts` (the order, a key raised again, the backoff and the 24 h of a
+choice, a late outcome). Nothing guards the rule
 that a raised button is never a grant: review only.

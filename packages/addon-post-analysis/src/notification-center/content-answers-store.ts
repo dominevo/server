@@ -66,11 +66,11 @@ export const ANSWERS_DUE_SCAN_LIMIT = 500
 /** How many due rows one read walks at most, the rows of busy addons included. */
 const DUE_WALK_LIMIT = 10 * ANSWERS_DUE_SCAN_LIMIT
 
-/** When the oldest answer of a row that still waits for its addon was saved. */
+/** When the oldest item of a row that still waits for its addon, a step or the choice, was saved. */
 function oldestWaiting(row: AnswerLedgerRow): number {
   return Math.min(
     ...row.steps.filter((step) => step.handed === 'pending').map((step) => step.savedAt),
-    Number.MAX_SAFE_INTEGER,
+    row.choice?.handed === 'pending' ? row.choice.at : Number.MAX_SAFE_INTEGER,
   )
 }
 
@@ -194,18 +194,6 @@ export class NcContentAnswersStore {
         }
         // A later raise of the key starts empty and takes the row over.
         const kept = stored === null || isLaterRaise(stored, owner) ? null : stored
-        if (stored !== null && kept === null) {
-          const dropped = stored.steps.filter((step) => step.handed === 'pending')
-          this.logger.warn('a key was raised again: the answers of its earlier raise are dropped', {
-            meta: {
-              addonId: owner.addonId,
-              occurrenceKey: owner.occurrenceKey,
-              steps: stored.steps.length,
-              neverHandedOver: dropped.map((step) => step.step),
-              choiceNeverHandedOver: stored.choice?.handed === 'pending',
-            },
-          })
-        }
         const held: AnswerLedgerHeld = {
           steps: kept?.steps ?? [],
           ...(kept?.choice !== undefined ? { choice: kept.choice } : {}),
@@ -228,6 +216,8 @@ export class NcContentAnswersStore {
               dueAt: ledgerDueAt(steps, choice),
             },
           })
+          // Only now are they gone: a write that failed, or none, leaves the earlier raise's row.
+          if (stored !== null && kept === null) this.sayDropped(stored)
         }
         return change.value
       })
@@ -239,9 +229,25 @@ export class NcContentAnswersStore {
     }
   }
 
+  /** A later raise took the row over: say what the earlier one was answered, when it was. */
+  private sayDropped(earlier: AnswerLedgerRow): void {
+    if (earlier.steps.length === 0 && earlier.choice === undefined) return
+    const waiting = earlier.steps.filter((step) => step.handed === 'pending')
+    this.logger.warn('a key was raised again: the answers of its earlier raise are dropped', {
+      meta: {
+        addonId: earlier.addonId,
+        occurrenceKey: earlier.occurrenceKey,
+        steps: earlier.steps.length,
+        neverHandedOver: waiting.map((step) => step.step),
+        choiceNeverHandedOver: earlier.choice?.handed === 'pending',
+      },
+    })
+  }
+
   /**
    * The rows with a hand-over due at `now`, at most `ANSWERS_DUE_SCAN_LIMIT`, the one whose
-   * oldest waiting answer was saved first at the head. The rows of the addons in `busy` are
+   * oldest waiting item (an answered step or a tapped choice) was saved first at the head. The
+   * rows of the addons in `busy` are
    * walked past and do not count, so an addon with many rows waiting cannot fill the read and
    * keep the others out. Throws on a failed read.
    */

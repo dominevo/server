@@ -16,6 +16,7 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import { ANSWER_HANDOVER_BACKOFF_MS } from '../content-answer-handover.js'
 import type { AnswerLedgerStep } from '../content-answers.js'
 import { NotificationCenter } from '../index.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
 
@@ -207,6 +208,11 @@ describe('the centre keeps and hands over the tapped choice of a raised notifica
     })
     // No row while the delivery is known is a lost fact, not "no such action".
     expect(await ports?.raiseOf('nope')).toEqual({ row: 'gone' })
+    // A tombstone is known: the recipient deleted that delivery.
+    await wired.world.records
+      .kind(ncDurableRecordKinds.outbox)
+      .put({ id: 'removed', data: { status: 'deleted', createdAt: wired.now } })
+    expect(await ports?.raiseOf('removed')).toEqual({ row: 'deleted' })
     await ports?.changeRow(owner, (held) => ({
       steps: held.steps,
       choice: {

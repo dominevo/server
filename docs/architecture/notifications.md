@@ -5948,10 +5948,12 @@ with the same mark: neither `DELIVERY_INDEX_MAX` (2000) nor `CONTENT_SET_MAX` (5
 before their 24 h. The push of such a delivery waits for the index write
 (`NcDeliveryIndex.settledWithin`, `storedBeforeSend` in `dispatcher.ts`), at most
 `ASK_INDEX_WRITE_WAIT_MS` (5 s): a write that does not end is said once per delivery (`a
-notification that asks is sent before its delivery was stored`) and no later push waits on it.
+notification that asks or offers choices is sent before its delivery was stored`) and no later
+push waits on it. The push of a person's own delivery that offers choices waits the same way.
 No other delivery waits. `NcOutbox.readEntry` throws for a stored row that does not parse (503);
-only a missing row and a tombstone are 404 `unknown`. A key raised again logs the steps of the
-earlier raise it drops, and a late outcome of that raise is refused.
+only a missing row and a tombstone are 404 `unknown`. A key raised again logs the steps and the
+choice of the earlier raise it drops, once the write that drops them landed, and a late outcome
+of that raise is refused.
 
 The ledger row records `raisedAt`, the creation time of the outbox row it was first answered
 through. A raise of the same key at least 7 days later (`ANSWERS_NEW_RAISE_AFTER_MS`, the time
@@ -5969,7 +5971,8 @@ saved the answer (`savedAt`, not the tap: an answer may be posted a day late) an
 one attempt; then the step is `dead`, reason `not-taken-in-time`. An addon that is missing from
 the hub is no special case: its answers wait out the same bound. A read of the ledger leaves out
 the addons whose queue runs (`due(now, busy)`), so their rows cannot fill it, and serves the
-addon with the oldest waiting answer first. A call that timed out is not cancelled, so the addon
+addon with the oldest waiting item, an answered step or a tapped choice, first. A call that
+timed out is not cancelled, so the addon
 may see the same `answerId` twice and answers in any order. It gives ONE error line, `an answer was never
 taken by its addon: it is given up`, with `addonId`, `occurrenceKey`, `stepId`. No line of the
 route or of the hand-over carries a choice or a word.
@@ -5992,11 +5995,15 @@ been read since the restart, or when a cap dropped the delivery before its day w
 (`lost`); 404 `unknown` (a stranger included) or `expired`; 429 with `retry-after` (the limiter
 of the answers posts, so a person's taps and answers share 60 a minute); 503 for a node with no
 ledger, a row or ledger that cannot be read or written, and a row that is gone while its
-delivery is still known (`NcChoiceRowRead`, `gone`); 404 `unknown-action` for a row no addon
+delivery is still known (`NcChoiceRowRead`, `gone`); 404 `unknown` for a delivery its recipient
+deleted (`deleted`: the outbox keeps a tombstone, so the hub knows); 404 `unknown-action` for a
+row no addon
 raised or a choice it did not offer. The row is tied to the raise (`raisedAt`), as for a step:
 a key raised again starts with no choice. A delivery of a row that offers choices is registered
 like one that asks (`asks`, `offersChoices` in `dispatcher.ts`): no cap drops it during its
-24 h, and its push does not leave before the delivery was handed to the store. The line `raised
+24 h, and its push does not leave before the delivery was handed to the store. That is a
+person's own delivery only: a group is sent no buttons, so its choices neither hold its push
+nor keep its delivery from the cap. The line `raised
 choice answered` names the choice by id, never by label; a give-up line names `kind: 'choice'`
 in the place of a step. A rule button keeps its own path: a `c.` code never reaches the grant
 registry.
