@@ -13,6 +13,8 @@ export interface DbFilter {
   readonly where?: Readonly<Record<string, DbScalar>>
   readonly whereIn?: Readonly<Record<string, DbScalar[]>>
   readonly whereNot?: Readonly<Record<string, DbScalar>>
+  /** Both bounds included. */
+  readonly whereBetween?: Record<string, [DbScalar, DbScalar]>
   readonly orderBy?: {
     readonly field: string
     readonly direction: 'asc' | 'desc'
@@ -46,10 +48,27 @@ export interface DbCollectionDeclaration {
   readonly withoutRowid?: boolean
 }
 
+/**
+ * How many times each collection was written through this door. Whatever keeps rows in memory
+ * compares the number it read at with the number now: every writer goes through the door, so none
+ * can change a collection without moving its number.
+ */
+export interface CollectionVersions {
+  of(collection: string): number
+}
+
 export interface LibraryDb {
+  readonly versions: CollectionVersions
   declare(declaration: DbCollectionDeclaration): Promise<void>
-  /** Rows as `{ id, data }` records flattened to one object: the data columns, plus `id` when keyed by one. */
-  query(collection: string, filter?: DbFilter): Promise<readonly DbData[]>
+  /**
+   * Rows as `{ id, data }` records flattened to one object: the data columns, plus `id` when keyed by one.
+   * `columns` reads only those (and the key): the store refuses a column the collection lacks.
+   */
+  query(
+    collection: string,
+    filter?: DbFilter,
+    columns?: readonly string[],
+  ): Promise<readonly DbData[]>
   count(collection: string, filter?: DbMutationFilter): Promise<number>
   upsertMany(
     collection: string,
@@ -85,6 +104,49 @@ export async function queryAll(
     if (page.length < READ_ALL_PAGE) return out
   }
 }
+/** The largest string a TEXT key compares below: the upper bound of an open keyset range. */
+const KEY_CEILING = '\u{10FFFF}'
+
+/**
+ * Every row of `collection` matching `where`, read in pages of {@link READ_ALL_PAGE} along the TEXT
+ * column `keyField` (unique within the filter), each page starting AT the last key of the one before.
+ * A row written or removed meanwhile moves no other row out of the walk, which an offset would.
+ * A page that brings nothing new ends the walk, so a store that ignores the range cannot loop it.
+ */
+export async function walkByKey(
+  db: LibraryDb,
+  collection: string,
+  keyField: string,
+  where: Readonly<Record<string, DbScalar>>,
+  columns: readonly string[],
+): Promise<DbData[]> {
+  const seen = new Map<string, DbData>()
+  let from = ''
+  for (;;) {
+    const page = await db.query(
+      collection,
+      {
+        where,
+        whereBetween: { [keyField]: [from, KEY_CEILING] },
+        orderBy: { field: keyField, direction: 'asc' },
+        limit: READ_ALL_PAGE,
+      },
+      columns,
+    )
+    const before = seen.size
+    let last = from
+    for (const row of page) {
+      const key = row[keyField]
+      if (typeof key !== 'string') continue
+      seen.set(key, row)
+      if (key > last) last = key
+    }
+    if (page.length < READ_ALL_PAGE || seen.size === before || last === from) break
+    from = last
+  }
+  return [...seen.values()]
+}
+
 /** Parse every row with `schema`; a row that does not parse is dropped and reported to `onInvalid`. */
 export function parseRows<S extends z.ZodType>(
   schema: S,

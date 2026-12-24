@@ -16,7 +16,11 @@ export interface StoreRecord {
 /** The five raw calls the library needs of the settings store, as plain data. */
 export interface RawStoreOps {
   declareCollection(declaration: DbCollectionDeclaration): Promise<void>
-  query(collection: string, filter: DbFilter | undefined): Promise<readonly StoreRecord[]>
+  query(
+    collection: string,
+    filter: DbFilter | undefined,
+    columns: readonly string[] | undefined,
+  ): Promise<readonly StoreRecord[]>
   count(collection: string, filter: DbMutationFilter | undefined): Promise<number>
   upsertMany(
     collection: string,
@@ -36,29 +40,45 @@ export function createLibraryDb(ops: RawStoreOps): LibraryDb {
     const key = keyColumns.get(collection)
     return key === undefined ? record.data : { ...record.data, [key]: record.id }
   }
+  const written = new Map<string, number>()
+  /** Counted before the write too: a read that starts while it runs is already out of date. */
+  const writing = async <T>(collection: string, write: () => Promise<T>): Promise<T> => {
+    const bump = (): void => {
+      written.set(collection, (written.get(collection) ?? 0) + 1)
+    }
+    bump()
+    try {
+      return await write()
+    } finally {
+      bump()
+    }
+  }
   return {
+    versions: { of: (collection) => written.get(collection) ?? 0 },
     declare: async (declaration) => {
       const key = declaration.primaryKey
       if (key !== undefined && key.length === 1 && key[0] !== undefined)
         keyColumns.set(declaration.collection, key[0])
       await ops.declareCollection(declaration)
     },
-    query: async (collection, filter) =>
-      (await ops.query(collection, filter)).map((record) => flatten(collection, record)),
+    query: async (collection, filter, columns) =>
+      (await ops.query(collection, filter, columns)).map((record) => flatten(collection, record)),
     count: (collection, filter) => ops.count(collection, filter),
-    upsertMany: async (collection, conflict, rows) => {
-      const key = keyColumns.get(collection)
-      await ops.upsertMany(
-        collection,
-        conflict,
-        rows.map((row) => {
-          if (key === undefined) return { id: '', data: row }
-          const { [key]: keyValue, ...data } = row
-          return { id: String(keyValue), data }
-        }),
-      )
-    },
-    deleteWhere: (collection, filter) => ops.deleteWhere(collection, filter),
+    upsertMany: (collection, conflict, rows) =>
+      writing(collection, async () => {
+        const key = keyColumns.get(collection)
+        await ops.upsertMany(
+          collection,
+          conflict,
+          rows.map((row) => {
+            if (key === undefined) return { id: '', data: row }
+            const { [key]: keyValue, ...data } = row
+            return { id: String(keyValue), data }
+          }),
+        )
+      }),
+    deleteWhere: (collection, filter) =>
+      writing(collection, () => ops.deleteWhere(collection, filter)),
   }
 }
 
@@ -68,8 +88,12 @@ export function settingsStoreDb(client: SettingsStoreClient): LibraryDb {
     declareCollection: async (declaration) => {
       await client.declareCollection.mutate({ ...declaration })
     },
-    query: (collection, filter) =>
-      client.query.query({ collection, ...(filter ? { filter } : {}) }),
+    query: (collection, filter, columns) =>
+      client.query.query({
+        collection,
+        ...(filter ? { filter } : {}),
+        ...(columns ? { columns } : {}),
+      }),
     count: (collection, filter) =>
       client.count.query({ collection, ...(filter ? { filter } : {}) }),
     upsertMany: async (collection, conflict, records) => {

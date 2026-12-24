@@ -1,5 +1,6 @@
 import type { IMediaLibraryProvider } from '@dominevo/types'
 import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
+import { LibraryBrowser } from './library-browser.js'
 import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
@@ -69,6 +70,7 @@ export function createMediaLibraryProvider(
   follows: FollowService,
   signer: PlaybackLinkSigner,
   audit: AuditWriter = NO_AUDIT,
+  browser: LibraryBrowser = new LibraryBrowser(store),
 ): IMediaLibraryProvider {
   return {
     listSeries: ({ limit, offset, language, caller }) =>
@@ -87,6 +89,27 @@ export function createMediaLibraryProvider(
       (await mintPlaybackLinksFor({ store, signer }, caller.userId, itemId))?.links ?? null,
     search: ({ query, limit, language, caller }) =>
       store.search(caller.userId, query, limit, language),
+    // The person a list is read for is the session's, never a field of the request; the request's
+    // own fields are named one by one, so nothing else it carried reaches the list.
+    browse: ({ section, language, limit, cursor, sort, filters, caller }) =>
+      browser.browse(caller.userId, {
+        section,
+        language,
+        limit,
+        cursor,
+        sort: sort === undefined ? undefined : { by: sort.by, direction: sort.direction },
+        filters:
+          filters === undefined
+            ? undefined
+            : {
+                states: filters.states,
+                genres: filters.genres,
+                decades: filters.decades,
+                personId: filters.personId,
+              },
+      }),
+    searchLibrary: ({ query, limit, language, caller }) =>
+      browser.search(caller.userId, query, limit, language),
     searchElsewhere: ({ query, limit, language }) => streaming.search(query, limit, language),
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),

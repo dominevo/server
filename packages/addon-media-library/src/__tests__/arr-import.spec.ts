@@ -6,6 +6,7 @@ import { ArrImportController } from '../arr-import-controller.js'
 import { runArrImport, type ArrImportDeps } from '../arr-import-run.js'
 import { arrSourcesOn } from '../arr-import.js'
 import type { LibraryDb } from '../db.js'
+import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { onlineSubtitleFolderName } from '../online-subtitles.js'
 import {
@@ -510,5 +511,16 @@ describe('Sonarr/Radarr import', () => {
     })
     expect(logger.lines.some((line) => line.message.includes('already running'))).toBe(true)
     release()
+  })
+
+  it('the browsed lists follow the import: a linked row leaves them, its target stays', async () => {
+    const browser = new LibraryBrowser(store)
+    const listed = async (): Promise<string[]> =>
+      (await browser.browse('u5', { section: 'movies' })).items.map((item) => item.id)
+    expect(await listed()).toContain('arr-movies:m:1')
+    await runArrImport(deps(), 'run')
+    const after = await listed()
+    expect(after).not.toContain('arr-movies:m:1')
+    expect(after).toContain('folder:m:a')
   })
 })
