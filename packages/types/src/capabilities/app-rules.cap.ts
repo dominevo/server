@@ -1,0 +1,168 @@
+import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { LocaleSchema } from '../i18n/locales.js'
+import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import {
+  RuleChangeResultSchema,
+  RuleKindSchema,
+  SourceRuleSchema,
+} from './notification-source.cap.js'
+
+/**
+ * `app-rules` (planning#1504): the ONE door to the notification rules of every addon. The hub
+ * reads the `notification-source` providers, decides who may see and change what BEFORE a provider
+ * is called, and names an addon that does not answer.
+ *
+ * - The caller is the signed session, never an input field.
+ * - A person sees and changes the rules they own, of `personal` kinds whose feature they hold.
+ *   Somebody else's rule is answered `not-found`, exactly like one that does not exist.
+ * - An administrator sees and changes all, and may name another `ownerUserId` for a new rule.
+ * - A person may use only the notification targets they may use today.
+ * - A device credential, a share link and any token that is not a person or an administrator are
+ *   refused with FORBIDDEN.
+ *
+ * Every refusal of a change is an answer (`RuleChangeResult`), so a form can show it.
+ */
+
+/** `unavailable`: the addon did not answer in time or its answer was not readable. Never "no rules". */
+export const AppRuleSourceStatusSchema = z.object({
+  addonId: z.string(),
+  status: z.enum(['ok', 'unavailable']),
+})
+export type AppRuleSourceStatus = z.infer<typeof AppRuleSourceStatusSchema>
+
+export const AppRuleSourceSchema = AppRuleSourceStatusSchema.extend({
+  /** The kinds the caller may use; empty while the addon is unavailable. */
+  kinds: z.array(RuleKindSchema),
+})
+export type AppRuleSource = z.infer<typeof AppRuleSourceSchema>
+
+/** A notification target the owner of a rule may use. */
+export const AppRuleTargetOptionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  /** What kind of target it is, for an icon. */
+  kindId: z.string().optional(),
+})
+export type AppRuleTargetOption = z.infer<typeof AppRuleTargetOptionSchema>
+
+export const AppRuleSourcesSchema = z.object({
+  sources: z.array(AppRuleSourceSchema),
+  /**
+   * What `save` accepts as a target for this owner: the one place a form reads its choices from.
+   * `null`: the targets could not all be read. Never an empty list in that case.
+   */
+  targetOptions: z.array(AppRuleTargetOptionSchema).nullable(),
+})
+export type AppRuleSources = z.infer<typeof AppRuleSourcesSchema>
+
+export const AppRuleSchema = SourceRuleSchema.extend({
+  /** The addon the rule belongs to; with `id` it names the rule. */
+  addonId: z.string(),
+  /** The owner's name, for an administrator. Absent when it is not known. */
+  ownerName: z.string().optional(),
+})
+export type AppRule = z.infer<typeof AppRuleSchema>
+
+export const AppRuleListSchema = z.object({
+  rules: z.array(AppRuleSchema),
+  sources: z.array(AppRuleSourceStatusSchema),
+})
+export type AppRuleList = z.infer<typeof AppRuleListSchema>
+
+const RuleRefSchema = z.object({ addonId: z.string().min(1), id: z.string().min(1) })
+
+const OwnerField = z
+  .string()
+  .min(1)
+  .optional()
+  .describe('Administrators only: the person the rule is for. Absent: the caller.')
+
+export const SaveAppRuleInputSchema = z.object({
+  addonId: z.string().min(1),
+  kindId: z.string().min(1),
+  /** Absent: a new rule. */
+  id: z.string().min(1).optional(),
+  /** Save only when the stored `rev` is this one; otherwise the answer is `conflict`. */
+  ifRev: z.number().int().nonnegative().optional(),
+  ownerUserId: OwnerField,
+  name: z.string().max(200),
+  enabled: z.boolean(),
+  /**
+   * Merged by top-level key over the stored `config` (over the kind's `defaults` for a new rule):
+   * an absent key keeps its value, `null` clears an optional one. A client that cannot draw a
+   * field therefore cannot erase it.
+   */
+  config: z.record(z.string(), z.unknown()),
+})
+export type SaveAppRuleInput = z.infer<typeof SaveAppRuleInputSchema>
+
+export const appRulesCapability = {
+  name: 'app-rules',
+  scope: 'system',
+  mode: 'singleton',
+  methods: {
+    /** The rule kinds of every addon the caller may use, and the targets the owner may use. */
+    listSources: method(
+      z.object({ locale: LocaleSchema.optional(), ownerUserId: OwnerField }),
+      AppRuleSourcesSchema,
+      {
+        auth: 'protected',
+        caller: 'required',
+        role: 'baseline',
+      },
+    ),
+    /** The caller's rules; every rule for an administrator. */
+    list: method(
+      z.object({
+        addonId: z.string().min(1).optional(),
+        /** Only the caller's own rules, for an administrator too (an app's own page). */
+        mine: z.boolean().optional(),
+        locale: LocaleSchema.optional(),
+      }),
+      AppRuleListSchema,
+      { auth: 'protected', caller: 'required', role: 'baseline' },
+    ),
+    /** Create a rule, or change one the caller may change. */
+    save: method(SaveAppRuleInputSchema, RuleChangeResultSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+      caller: 'required',
+      role: 'baseline',
+    }),
+    /** Switch one rule on or off. */
+    setEnabled: method(RuleRefSchema.extend({ enabled: z.boolean() }), RuleChangeResultSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+      caller: 'required',
+      role: 'baseline',
+    }),
+    /** Delete one rule. */
+    delete: method(RuleRefSchema, RuleChangeResultSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+      caller: 'required',
+      role: 'baseline',
+    }),
+    /** Send now, once, what a rule with this `config` would send. Nothing is stored. */
+    test: method(
+      z.object({
+        addonId: z.string().min(1),
+        kindId: z.string().min(1),
+        ownerUserId: OwnerField,
+        config: z.record(z.string(), z.unknown()),
+      }),
+      RuleChangeResultSchema,
+      { kind: 'mutation', auth: 'protected', caller: 'required', role: 'baseline' },
+    ),
+    /** A person was deleted: tell every addon to remove their rules. */
+    removeUser: method(
+      z.object({ userId: z.string().min(1) }),
+      z.object({ unavailable: z.array(z.string()) }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+  },
+  vocabulary: { notOperatorFacing: NOT_A_DEVICE.UI_PLUMBING },
+} as const satisfies CapabilityDefinition
+
+export type IAppRulesProvider = InferProvider<typeof appRulesCapability>

@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Each method in the access map says whether its route is mounted behind the admin gate
+- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
 
 ## [0.1.139] - 2026-12-24
 
