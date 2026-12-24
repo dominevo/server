@@ -188,6 +188,15 @@ export class NcDeliveryIndex {
   }
 
   /**
+   * Whether the deliveries of before a restart are in: true with no durable half (nothing to
+   * read), else once the store answered a read. While false, a reference this index does not
+   * know may be one it has not read yet, and must not be answered `unknown`.
+   */
+  isRead(): boolean {
+    return this.store === undefined || this.store.hasAnswered()
+  }
+
+  /**
    * Re-read the stored deliveries after a restart. Expired rows are dropped (and remembered as
    * `expired`), the newest {@link DELIVERY_INDEX_MAX} are kept, and anything registered while the
    * read was in flight wins over the stored copy.

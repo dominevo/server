@@ -86,6 +86,11 @@ export interface NcDeliveryIndexStoreDeps extends DurableKindDeps {
 export interface DeliveryIndexStore {
   /** Every stored entry; a failed read answers what is already held (the ledger contract). */
   load(): Promise<readonly PersistedDelivery[]>
+  /**
+   * Whether a {@link load} has been answered by the store. `load` swallows a failed read, so
+   * before this is true an empty index is "not read yet", never "no such delivery".
+   */
+  hasAnswered(): boolean
   save(row: PersistedDelivery): void
   remove(deliveryId: string): void
 }
@@ -104,6 +109,10 @@ export class NcDeliveryIndexStore implements DeliveryIndexStore {
 
   load(): Promise<readonly PersistedDelivery[]> {
     return this.ledger.load()
+  }
+
+  hasAnswered(): boolean {
+    return this.ledger.hasAnswered()
   }
 
   save(row: PersistedDelivery): void {

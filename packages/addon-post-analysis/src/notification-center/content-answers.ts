@@ -1,0 +1,174 @@
+/**
+ * The decisions of `content/<dlv>/answers` (planning#1504), with no I/O: which steps a frozen
+ * content asks, what one request of answers becomes against what the ledger already holds, and
+ * how often one person may post.
+ *
+ * The first answer of a step STANDS. A second one (another tap, the same person's other phone,
+ * a queue replayed after a restart) is answered `already` with the choice that stands, never an
+ * error: the phone then shows that choice and forgets its own.
+ */
+import { createHash } from 'node:crypto'
+import {
+  type NotificationAnswer,
+  type NotificationAnswerResult,
+  NotificationContentSchema,
+} from '@dominevo/types'
+
+/** What the hub knows of one step of a frozen content: its choice ids, and the right one if any. */
+export interface AskStepFacts {
+  readonly choices: ReadonlySet<string>
+  readonly correct?: string
+}
+
+export type AskSteps = ReadonlyMap<string, AskStepFacts>
+
+/**
+ * The steps a frozen content asks; `null` for a content with no answer block. Throws when the
+ * bytes are not a content: they were judged before they were frozen, so that is a broken read.
+ */
+export function askStepsOf(bytes: Buffer): AskSteps | null {
+  const raw: unknown = JSON.parse(bytes.toString('utf8'))
+  const content = NotificationContentSchema.parse(raw)
+  if (content.ask === undefined) return null
+  return new Map(
+    content.ask.steps.map((step) => [
+      step.id,
+      {
+        choices: new Set(step.choices.map((choice) => choice.id)),
+        ...(step.correct !== undefined ? { correct: step.correct } : {}),
+      },
+    ]),
+  )
+}
+
+/** Where the hand-over of one answer to its addon stands. `pending` is the only one retried. */
+export type AnswerHandover = 'pending' | 'accepted' | 'ignored' | 'dead'
+
+/** One answered step, as the ledger keeps it. */
+export interface AnswerLedgerStep {
+  readonly step: string
+  readonly choice: string
+  /** When the person answered, clamped between the delivery and the moment it was saved. */
+  readonly at: number
+  /** Whether the choice was the right one; absent on a step with no right choice. */
+  readonly correct?: boolean
+  readonly handed: AnswerHandover
+  /** Hand-over attempts made so far. */
+  readonly attempts: number
+  /** When the next attempt is due; meaningful while `handed` is `pending`. */
+  readonly nextAttemptAt: number
+}
+
+/** Everything one person answered on one occurrence of one addon. */
+export interface AnswerLedgerRow {
+  readonly addonId: string
+  readonly occurrenceKey: string
+  readonly userId: string
+  readonly steps: readonly AnswerLedgerStep[]
+}
+
+const digest = (parts: readonly string[]): string =>
+  createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 40)
+
+/** The ledger row of (addon, occurrence, person). */
+export function answerLedgerId(addonId: string, occurrenceKey: string, userId: string): string {
+  return `ans_${digest([addonId, occurrenceKey, userId])}`
+}
+
+/** The id an addon dedups one answer by: the same for every attempt of its hand-over. */
+export function answerIdOf(row: Omit<AnswerLedgerRow, 'steps'>, step: string): string {
+  return digest([row.addonId, row.occurrenceKey, row.userId, step])
+}
+
+/** When the earliest pending hand-over of a row is due; `0` when it has none. */
+export function ledgerDueAt(steps: readonly AnswerLedgerStep[]): number {
+  const due = steps.filter((step) => step.handed === 'pending').map((step) => step.nextAttemptAt)
+  return due.length === 0 ? 0 : Math.max(1, Math.min(...due))
+}
+
+export interface DecideAnswersInput {
+  /** What the ledger already holds for this person and occurrence. */
+  readonly held: readonly AnswerLedgerStep[]
+  readonly steps: AskSteps
+  readonly answers: readonly NotificationAnswer[]
+  /** When the delivery the answers came through was registered. */
+  readonly registeredAt: number
+  readonly now: number
+}
+
+export interface DecidedAnswers {
+  readonly results: readonly NotificationAnswerResult[]
+  /** The steps this request answered first, to append to the ledger. */
+  readonly added: readonly AnswerLedgerStep[]
+}
+
+/** Judge each answer of one request, in order; an answer never fails the ones beside it. */
+export function decideAnswers(input: DecideAnswersInput): DecidedAnswers {
+  const standing = new Map(input.held.map((step) => [step.step, step.choice]))
+  const added: AnswerLedgerStep[] = []
+  const results: NotificationAnswerResult[] = []
+  for (const answer of input.answers) {
+    const facts = input.steps.get(answer.step)
+    if (facts === undefined) {
+      results.push({ step: answer.step, status: 'refused', reason: 'unknown-step' })
+      continue
+    }
+    const first = standing.get(answer.step)
+    if (first !== undefined) {
+      results.push({ step: answer.step, status: 'already', choice: first })
+      continue
+    }
+    if (!facts.choices.has(answer.choice)) {
+      results.push({ step: answer.step, status: 'refused', reason: 'unknown-choice' })
+      continue
+    }
+    standing.set(answer.step, answer.choice)
+    added.push({
+      step: answer.step,
+      choice: answer.choice,
+      // The phone's clock is not trusted past the two moments the hub knows.
+      at: Math.min(Math.max(answer.at, input.registeredAt), input.now),
+      ...(facts.correct !== undefined ? { correct: facts.correct === answer.choice } : {}),
+      handed: 'pending',
+      attempts: 0,
+      nextAttemptAt: input.now,
+    })
+    results.push({ step: answer.step, status: 'saved', choice: answer.choice })
+  }
+  return { results, added }
+}
+
+/** Requests of answers one person may post in {@link ANSWERS_RATE_WINDOW_MS}. */
+export const ANSWERS_RATE_MAX = 60
+export const ANSWERS_RATE_WINDOW_MS = 60_000
+
+export type AnswerRateVerdict =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly retryAfterSec: number }
+
+/** A sliding minute per person, in memory: a restart hands everyone a fresh minute. */
+export class NcAnswerRateLimiter {
+  private readonly posts = new Map<string, number[]>()
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Count one request of `userId`, or refuse it with how long until the oldest one leaves. */
+  take(userId: string): AnswerRateVerdict {
+    const now = this.now()
+    const recent = (this.posts.get(userId) ?? []).filter((at) => at > now - ANSWERS_RATE_WINDOW_MS)
+    if (recent.length >= ANSWERS_RATE_MAX) {
+      this.posts.set(userId, recent)
+      const freesAt = (recent[0] ?? now) + ANSWERS_RATE_WINDOW_MS
+      return { ok: false, retryAfterSec: Math.max(1, Math.ceil((freesAt - now) / 1000)) }
+    }
+    recent.push(now)
+    this.posts.set(userId, recent)
+    // People who stopped posting are dropped when someone else posts.
+    if (this.posts.size > 1_000) {
+      for (const [id, times] of this.posts) {
+        if ((times[times.length - 1] ?? 0) <= now - ANSWERS_RATE_WINDOW_MS) this.posts.delete(id)
+      }
+    }
+    return { ok: true }
+  }
+}

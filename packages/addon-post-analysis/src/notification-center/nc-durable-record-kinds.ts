@@ -182,6 +182,17 @@ export const ncDurableRecordKinds = defineRecordKinds({
         'a row is dropped 24 h after its last registration, and the oldest past 2000 rows, by the index itself',
     },
   },
+  // What a person answered in a notification that asks (planning#1504): one row per (addon,
+  // occurrence, person), each answered step with where its hand-over to the addon stands.
+  'content-answers': {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    writeTrigger:
+      'a person answers a step of a notification for the first time, or the hand-over of an answer to its addon moves',
+    indexes: [{ name: 'due', fields: ['dueAt'] }],
+    retention: { ttlMs: 604_800_000, from: 'write' },
+  },
   // The frame, boxes and zones a notification showed, frozen at send so the app can answer them
   // later (planning#1499). The frame's bytes sit in the `artifacts` class next to the retrain copies.
   'review-sets': {

@@ -13,6 +13,7 @@ import {
   type DataPlaneHandler,
   type InMemoryRecords,
   type NotificationRaiseInput,
+  type RecordsAccess,
   NotificationRaiseInputSchema,
 } from '@dominevo/types'
 import {
@@ -20,11 +21,16 @@ import {
   makeRecordingLogger,
 } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
+import { NcAnswerRateLimiter } from '../../content-answers.js'
+import type { NcContentAnswersPorts } from '../../content-answers-plane.js'
+import { NcContentAnswersStore } from '../../content-answers-store.js'
+import { createContentHandler } from '../../content-plane.js'
 import { NcDeliveryIndex } from '../../delivery-index.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../../dispatcher.js'
 import { NcOutbox } from '../../outbox.js'
 import { NcRaiseAddonState } from '../../raise/addon-state.js'
 import { NcRaiseProvider } from '../../raise/provider.js'
+import { raiseOf } from '../../raise/raise-row.js'
 import {
   type ContentSetBlobs,
   NcReviewSetStore,
@@ -32,7 +38,8 @@ import {
 } from '../../review-set-store.js'
 import { makeNcRecords } from './nc-test-deps.js'
 
-export const ASK_T0 = 1_798_000_000_000
+/** A little before the instants of the contract examples, so a delivery made now is still live at them. */
+export const ASK_T0 = 1_798_099_000_000
 export const ASK_ADDON = 'words'
 
 /** `packages/types/src/schemas/notification-ask-contract-vectors.json`, as the phone reads it. */
@@ -244,4 +251,54 @@ export function makeAskWorld(
     sleep: async () => undefined,
   })
   return world
+}
+
+/** The ports of `content/<dlv>/answers` over the world's stores, as the centre builds them. */
+export function answersPorts(
+  world: AskWorld,
+  records: Pick<RecordsAccess, 'kind'> = world.records.records,
+): NcContentAnswersPorts {
+  const ledger = new NcContentAnswersStore({
+    records,
+    logger: makeRecordingLogger(world.logs),
+  })
+  return {
+    getContent: (id) => world.store.getContent(id),
+    readContent: (row) => world.store.readContent(row),
+    raiseOf: async (deliveryId) => {
+      const entry = await world.outbox.readEntry(deliveryId)
+      const raise = entry === null ? undefined : raiseOf(entry)
+      return raise === undefined
+        ? null
+        : { addonId: raise.addonId, occurrenceKey: raise.occurrenceKey }
+    },
+    read: (owner) => ledger.read(owner),
+    change: (owner, decide) => ledger.change(owner, decide),
+  }
+}
+
+export interface AnswersPlaneOptions {
+  /** `null` = a node whose answers store is not loaded. */
+  readonly ports?: NcContentAnswersPorts | null
+  readonly indexRead?: () => Promise<boolean>
+}
+
+/** The content plane with its answers route, over the world. */
+export function answersPlane(world: AskWorld, options: AnswersPlaneOptions = {}): DataPlaneHandler {
+  const ports = options.ports === undefined ? answersPorts(world) : options.ports
+  return createContentHandler({
+    index: world.index,
+    content: () => ({
+      get: (id) => world.store.getContent(id),
+      read: (row) => world.store.readContent(row),
+    }),
+    mayAccess: async () => true,
+    logger: makeRecordingLogger(world.logs),
+    answers: {
+      answers: () => ports,
+      rate: new NcAnswerRateLimiter(() => world.clock.now),
+      now: () => world.clock.now,
+      ...(options.indexRead !== undefined ? { indexRead: options.indexRead } : {}),
+    },
+  })
 }

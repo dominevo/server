@@ -1294,6 +1294,17 @@ export class NcOutbox {
     return [...this.pending.values()]
   }
 
+  /**
+   * {@link getEntry} for a caller that must tell "no such row" from "the read failed": the
+   * failure is thrown, so nobody is told `unknown` because a store did not answer.
+   */
+  async readEntry(id: string): Promise<NcOutboxEntry | null> {
+    const pending = this.pending.get(id)
+    if (pending !== undefined) return pending
+    const row = await this.rows.get(id)
+    return row === null ? null : rowToEntry(id, row.data)
+  }
+
   getPending(id: string): NcOutboxEntry | undefined {
     return this.pending.get(id)
   }
