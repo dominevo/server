@@ -32,7 +32,8 @@
  *
  * Priority, `keep` and the Row slots are the contract of drawing it small: every droppable child of a
  * row / column / grid carries a `priority` (lower = more important, ties drop from the end) or `keep`
- * (never dropped); only a name ellipsizes.
+ * (never dropped); only a name ellipsizes. A media player has its own order in S and Row
+ * ({@link MEDIA_SMALL}, {@link MEDIA_ROW}): its volume and mute are the last controls to leave.
  */
 
 import { OSCILLATION_SINGLE_ID } from './oscillation-view.js'
@@ -102,9 +103,50 @@ const PARTS_LIMIT = 6
 const M_GROUPS_MAX = 6
 /**
  * The priority of the stepper in S and Row: the highest number of the level, so it drops first
- * (before any reading, and before the primary, which is `keep`).
+ * (before any reading, and before the primary, which is `keep`). A media player is the exception.
  */
 const STEPPER_PRIORITY = 10
+
+/** What decides when a control leaves: a priority, or never. */
+type Rank = { readonly priority: number } | { readonly keep: true }
+
+interface ControlRanks {
+  readonly primary: Rank
+  readonly stepper: Rank
+  readonly mute: Rank
+  readonly skip: Rank
+  /** The level written beside the state words. */
+  readonly reading: Rank
+}
+
+/** S and Row of every kind but a media player, which alone draws `mute` and `skip` there. */
+const DEFAULT_RANKS: ControlRanks = {
+  primary: { keep: true },
+  stepper: { priority: STEPPER_PRIORITY },
+  mute: { priority: STEPPER_PRIORITY },
+  skip: { priority: STEPPER_PRIORITY },
+  reading: { priority: 1 },
+}
+/**
+ * A media player in S (planning#1539): volume, mute, play / pause, previous / next, then the level in
+ * words. Nothing is `keep`: small widgets and the Watch draw S too, and a control that cannot leave
+ * would push the name or the state out.
+ */
+const MEDIA_SMALL: ControlRanks = {
+  primary: { priority: 3 },
+  stepper: { priority: 1 },
+  mute: { priority: 2 },
+  skip: { priority: 4 },
+  reading: { priority: 5 },
+}
+/** A media player in Row: the volume and its mute never leave. */
+const MEDIA_ROW: ControlRanks = {
+  primary: { priority: 1 },
+  stepper: { keep: true },
+  mute: { keep: true },
+  skip: { priority: 2 },
+  reading: { priority: 1 },
+}
 /** What one - / + tap moves on a level or a position (their own `step` is 1). */
 const BUTTON_STEP_PERCENT = 10
 /** The reading units a word would only repeat (a count, a UV index). */
@@ -376,7 +418,7 @@ class Builder {
   }
 
   /** The stepper of S and Row (the slider with - / + buttons); none for a caller who may not act. */
-  stepper(level: 's' | 'row'): WidgetNode | null {
+  stepper(level: 's' | 'row', rank: Rank): WidgetNode | null {
     if (this.input.canActuate === false) return null
     const secondary = this.primarySlider()
     if (secondary === null) return null
@@ -384,9 +426,51 @@ class Builder {
     if (node === null) return null
     return {
       ...node,
-      priority: STEPPER_PRIORITY,
+      ...rank,
       ...(level === 'row' ? { slot: 'action' as const } : {}),
     }
+  }
+
+  /** When each control of S or Row leaves. */
+  ranks(level: 's' | 'row'): ControlRanks {
+    if (this.tile.kind !== 'media') return DEFAULT_RANKS
+    return level === 's' ? MEDIA_SMALL : MEDIA_ROW
+  }
+
+  /**
+   * The mute, previous and next of a media player for S and Row, those its detail offers. A tile
+   * whose stored choice took the volume away takes its mute away too (planning#1420).
+   */
+  mediaButtons(): MediaButtons {
+    if (this.tile.kind !== 'media' || this.input.canActuate === false) return NO_MEDIA_BUTTONS
+    const offered = this.input.detail.rows.flatMap((row) => row.controls)
+    const volumeTakenAway =
+      offered.some((c) => c.id === 'volume.level') && this.primarySlider() === null
+    const only = (id: string): DetailControl | undefined => offered.find((c) => c.id === id)
+    const mute = volumeTakenAway ? undefined : only('volume.mute')
+    return {
+      previous: this.skipButton(only('playback.previous')),
+      next: this.skipButton(only('playback.next')),
+      // The word is `toggle` with or without a readback, so the design does not follow the state;
+      // the hub flips the mute it reads, or sends the momentary key.
+      mute:
+        mute === undefined
+          ? []
+          : [
+              this.button(
+                `row.${mute.id}`,
+                this.toggleCommand(mute.id),
+                'volume-x',
+                mute.label.text,
+              ),
+            ],
+    }
+  }
+
+  private skipButton(control: DetailControl | undefined): readonly WidgetNode[] {
+    if (control?.kind !== 'action') return []
+    const node = this.rowControl(control, 's')
+    return node === null ? [] : [node]
   }
 
   /**
@@ -712,6 +796,13 @@ class Builder {
   }
 }
 
+interface MediaButtons {
+  readonly previous: readonly WidgetNode[]
+  readonly next: readonly WidgetNode[]
+  readonly mute: readonly WidgetNode[]
+}
+const NO_MEDIA_BUTTONS: MediaButtons = { previous: [], next: [], mute: [] }
+
 interface SliderSpec {
   readonly action: string
   readonly min: number
@@ -883,8 +974,11 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
   }
 
   const levelReading = b.levelReading()
-  // S: the icon, the headline, the level beside it, the primary control, the stepper.
-  const stepperSmall = b.stepper('s')
+  const media = b.mediaButtons()
+  // S: the icon, the headline, the level beside it, the primary control, the stepper. A media player
+  // adds previous / next around its primary and the mute under its volume.
+  const smallRanks = b.ranks('s')
+  const stepperSmall = b.stepper('s', smallRanks.stepper)
   const small = fitToNodeBudget({
     kind: 'column',
     pad: 's',
@@ -897,13 +991,16 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
         children: [
           iconNode('l'),
           { kind: 'spacer', ...keep },
-          ...primary.map((n) => ({ ...n, ...keep })),
+          ...media.previous.map((n) => ({ ...n, ...smallRanks.skip })),
+          ...primary.map((n) => ({ ...n, ...smallRanks.primary })),
+          ...media.next.map((n) => ({ ...n, ...smallRanks.skip })),
         ],
         ...keep,
       },
       ...headlineNodes(spec, 'm').map((n) => ({ ...n })),
-      ...(levelReading !== null ? [withPriority(levelReading, 1)] : []),
+      ...(levelReading !== null ? [{ ...levelReading, ...smallRanks.reading }] : []),
       ...(stepperSmall !== null ? [stepperSmall] : []),
+      ...media.mute.map((n) => ({ ...n, ...smallRanks.mute })),
       nameNode(),
     ],
   })
@@ -984,8 +1081,10 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
 
   // Row: two levels, semantic slots; the value is never dropped, the strip is prioritised segments.
   const segments = groupsDeduped.flatMap((g) => g.readings).slice(0, ROW_SEGMENTS_MAX)
-  const rowActions = primary.map((n) => ({ ...n, slot: 'action' as const, ...keep }))
-  const stepperRow = b.stepper('row')
+  const rowRanks = b.ranks('row')
+  const inRow = (list: readonly WidgetNode[], rank: Rank): readonly WidgetNode[] =>
+    list.map((n) => ({ ...n, slot: 'action' as const, ...rank }))
+  const stepperRow = b.stepper('row', rowRanks.stepper)
   const row: WidgetNode = {
     kind: 'row',
     align: 'center',
@@ -1005,7 +1104,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
             ...keep,
             children: [
               text('tile.stateText', { size: 's', ink: 'muted', lines: 1, ...keep }),
-              ...(levelReading !== null ? [withPriority(levelReading, 1)] : []),
+              ...(levelReading !== null ? [{ ...levelReading, ...rowRanks.reading }] : []),
               ...segments.map((s, i) =>
                 withPriority(
                   { ...valueNode(s.id, 's'), ink: 'muted' },
@@ -1028,8 +1127,11 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
             }),
           ]
         : []),
-      ...rowActions,
+      ...inRow(media.previous, rowRanks.skip),
+      ...inRow(primary, rowRanks.primary),
+      ...inRow(media.next, rowRanks.skip),
       ...(stepperRow !== null ? [stepperRow] : []),
+      ...inRow(media.mute, rowRanks.mute),
     ],
   }
   add(segments.map((s) => s.source))
