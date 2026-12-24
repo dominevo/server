@@ -2,22 +2,18 @@
  * "Used by" seen from the SOURCE device (D1098), as lines of the one Customize
  * table: the stored records of other devices that read this one — a field
  * override, a power source, a door sensor, keyed items, an event, a capability
- * link, a linked trigger. Same component and pattern as the linked cameras
+ * link. A linked trigger is not here: the "Controls" section lists it, with
+ * everything its other end can do (D1251). Same component and pattern as the linked cameras
  * (`LinkedCamerasRows`): one read, a removal held in the tab's draft until Save,
  * and the OWNER's record stays the one store — Save re-reads it, plans the
  * removal on that read and writes it with the stamp it carries (D49, D62).
  */
 import {} from '../../../remote/remote-editor-config'
 import {
-  builtinAutomationTemplate,
   CAP_CUSTOMIZE_CATALOG,
   type Composition,
   coreBlockComposition,
   type DeviceInfo,
-  LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerActionParams,
-  linkedTriggerActionValues,
-  type TemplateInstance,
 } from '@dominevo/types'
 import {
   IconButton,
@@ -25,8 +21,6 @@ import {
   useCoreBlocksDelete,
   useCoreBlocksList,
   useCoreBlocksListCompositions,
-  useCoreBlocksListTemplateInstances,
-  useCoreBlocksUpdate,
   useCoreBlocksUpdateComposition,
   useMediaPlayerCommandsSetCommands,
   InfoHint,
@@ -36,20 +30,16 @@ import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { buildEditorPath } from '../../../../lib/search-items-build'
-import { expandInstance } from '../../../../pages/build/templates/template-values'
 import { useCapIndex } from '../assignments/use-cap-index'
 import { useCandidateDevices } from '../assignments/use-source-candidates'
 import { useDraftSection } from '../customize-draft'
 import { useConfirmRemove } from '../use-confirm-remove'
-import { TriggerHistory } from '../triggers/TriggerHistory'
 import { LinkedNameCell } from './LinkedNameCell'
 import { automationEntries, type AutomationRole } from './used-by-automation'
 import {
   compositionEntries,
   planCompositionRemoval,
-  planTriggerRemoval,
   type StoredComposition,
-  triggerEntries,
   type UsedByEntry,
 } from './used-by-model'
 import { planRemoteRemoval, remoteEntries, type StoredRemote } from './used-by-remote'
@@ -116,13 +106,9 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const { t } = useTranslation()
   const utils = trpc.useUtils()
   const compositions = useCoreBlocksListCompositions({}, {})
-  const instances = useCoreBlocksListTemplateInstances({
-    templateId: LINKED_TRIGGER_TEMPLATE_ID,
-  })
   const automations = useCoreBlocksList({})
   const fleet = useCandidateDevices(true)
   const updateComposition = useCoreBlocksUpdateComposition()
-  const updateBlock = useCoreBlocksUpdate()
   const deleteBlock = useCoreBlocksDelete()
   const setRemoteCommands = useMediaPlayerCommandsSetCommands()
   const remoteIndex = useCapIndex(['remote'], true)
@@ -157,14 +143,12 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const failed =
     unreadableAutomations ||
     compositions.isError ||
-    instances.isError ||
     automations.isError ||
     remoteFailed !== undefined ||
     remoteIndex.kind === 'unknown' ||
     compositions.data?.state === 'not-loaded'
   const reason =
     compositions.error?.message ??
-    instances.error?.message ??
     automations.error?.message ??
     remoteFailed?.error?.message ??
     (remoteIndex.kind === 'unknown' ? remoteIndex.reason : undefined) ??
@@ -177,7 +161,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
         : ''))
   const answered =
     compositions.data?.state === 'loaded' &&
-    instances.data !== undefined &&
     automations.data !== undefined &&
     remoteIndex.kind === 'known' &&
     remoteQueries.every((q) => q.data !== undefined)
@@ -204,11 +187,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const all: readonly UsedByEntry[] = answered
     ? [
         ...compositionEntries(ref, stored, CAP_CUSTOMIZE_CATALOG, ownerNameOf),
-        ...triggerEntries(
-          device.id,
-          instances.data?.instances ?? [],
-          (id) => nameById.get(id) ?? `#${String(id)}`,
-        ),
         ...remoteEntries(device.id, remotes),
         ...automationUsage.entries,
       ]
@@ -224,10 +202,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
     const written: string[] = []
     try {
       const fresh = await utils.coreBlocks.listCompositions.fetch({}, { staleTime: 0 })
-      const freshTriggers = await utils.coreBlocks.listTemplateInstances.fetch(
-        { templateId: LINKED_TRIGGER_TEMPLATE_ID },
-        { staleTime: 0 },
-      )
       const blocks = [...new Set([...removed.values()].map((e) => e.blockId))]
       for (const blockId of blocks) {
         const entries = [...removed.values()].filter((e) => e.blockId === blockId)
@@ -247,23 +221,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
                 commands: plan.config,
               })
               if (result.status === 'refused') throw new Error(result.detail)
-            } else failures.push(t('customize.usedBy.gone', { owner }))
-          } else if (entries.some((e) => e.kind === 'triggered-by')) {
-            const instance = freshTriggers.instances.find((i) => i.blockId === blockId)
-            const plan = planTriggerRemoval(instance, device.id)
-            if (plan.kind === 'update' && instance !== undefined) {
-              await updateBlock.mutateAsync({
-                blockId,
-                block: {
-                  code: triggerCode(instance, plan.params, t('customize.triggers.templateMissing')),
-                },
-                expectedUpdatedAt: instance.updatedAt,
-              })
-            } else if (plan.kind === 'delete' && instance !== undefined) {
-              await deleteBlock.mutateAsync({
-                blockId,
-                expectedUpdatedAt: instance.updatedAt,
-              })
             } else failures.push(t('customize.usedBy.gone', { owner }))
           } else {
             if (fresh.state !== 'loaded') throw new Error(fresh.reason)
@@ -301,7 +258,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
       setRemoved((prev) => new Map([...prev].filter(([key]) => !written.includes(key))))
       await Promise.all([
         compositions.refetch(),
-        instances.refetch(),
         automations.refetch(),
         ...remoteQueries.map((q) => q.refetch()),
       ])
@@ -347,25 +303,6 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
     busy,
     remove: (entry) => setRemoved((prev) => new Map(prev).set(entry.key, entry)),
   }
-}
-
-/** The recipe of a linked trigger for these params: the code an update writes. */
-function triggerCode(
-  instance: TemplateInstance,
-  params: LinkedTriggerActionParams,
-  templateMissing: string,
-): string | undefined {
-  const template = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)
-  if (template === undefined) throw new Error(templateMissing)
-  const block = expandInstance(
-    LINKED_TRIGGER_TEMPLATE_ID,
-    template.payload,
-    linkedTriggerActionValues(params),
-    instance.name,
-    instance.enabled,
-  )
-  if (!block.ok) throw new Error(block.problems.map((p) => p.detail).join('; '))
-  return block.input.code
 }
 
 export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactNode {
@@ -414,14 +351,7 @@ export function UsedByItem({ line }: { readonly line: UsedByTableLine }): ReactN
           name={line.entry.ownerName}
           deviceId={line.entry.ownerDeviceId ?? 0}
           detail={t(`customize.usedBy.kind.${line.entry.kind}`)}
-        >
-          {line.entry.kind === 'triggered-by' && line.entry.sourceDeviceId !== undefined && (
-            <TriggerHistory
-              blockId={line.entry.blockId}
-              sourceDeviceId={line.entry.sourceDeviceId}
-            />
-          )}
-        </LinkedNameCell>
+        />
       )
   }
 }

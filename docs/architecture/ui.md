@@ -980,13 +980,18 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   stamp say why they are not needed.
 - **The collection sections of the Customize table share ONE registry
   (planning#1132).** `table/collection-sections.ts` holds a descriptor per kind
-  (linked actions, devices, cameras, triggers, providers, used by): `appliesTo`
+  (linked actions, devices, cameras, triggers, controls, providers, used by):
+  `appliesTo`
   decides which device types get it, `advanced` collapses it behind the table's
   advanced toggle (providers). `shownLines` is the one show rule (listed when it
   has entries or can add), `SectionHeaderActions` is the one Add on the header
   line, and an empty body is only "None". `useCollections` calls every kind's
   hook for every device, with `enabled` false where `appliesTo` says no. A new
   collection kind is a descriptor, not a table variant.
+  "Triggered by" and "Controls" are the two ends of a linked trigger, both from
+  `useDeviceLinks` (`triggers/`): one draft, one dialog, and each automation
+  written by one of the two sections
+  ([D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

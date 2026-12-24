@@ -3462,7 +3462,8 @@
         "action": "un'azione",
         "condition": "una condizione valida",
         "eventsTooMany": "meno eventi o parti",
-        "audio": "un suono o un rumore forte"
+        "audio": "un suono o un rumore forte",
+        "target": "un dispositivo da comandare"
       },
       "kind": {
         "emitter": "Evento",
@@ -3489,7 +3490,6 @@
         "keyed-items": "Voci",
         "event": "Evento",
         "cap-link": "Collegamento di capability",
-        "triggered-by": "Trigger",
         "config-extension": "Pulsanti del telecomando",
         "automation": "Automazione"
       },
@@ -3544,6 +3544,18 @@
       "moved": "{{name}} spostato in posizione {{position}} di {{total}}",
       "dropped": "{{name}} rilasciato in posizione {{position}} di {{total}}",
       "cancelled": "Spostamento di {{name}} annullato"
+    },
+    "controls": {
+      "title": "Comanda",
+      "add": "Aggiungi dispositivo",
+      "addTitle": "Aggiungi un dispositivo da comandare",
+      "editTitle": "Comando di {{name}}",
+      "editControl": "Modifica il comando di {{name}}",
+      "actionIntro": "Cosa fa il dispositivo scelto quando questo dispositivo scatta.",
+      "shared_one": "Condiviso con {{count}} altro dispositivo",
+      "shared_other": "Condiviso con altri {{count}} dispositivi",
+      "sharedNote_one": "Anche {{count}} altro dispositivo fa scattare questa azione. Una modifica al dispositivo, all'azione o alla condizione vale anche per quello.",
+      "sharedNote_other": "Anche altri {{count}} dispositivi fanno scattare questa azione. Una modifica al dispositivo, all'azione o alla condizione vale anche per loro."
     }
   },
   "compositionEditor": {

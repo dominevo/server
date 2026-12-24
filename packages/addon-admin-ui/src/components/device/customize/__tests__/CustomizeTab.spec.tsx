@@ -395,65 +395,75 @@ vi.mock('../../../remote/RemoteConfigDialog', () => ({
   RemoteConfigDialog: () => <div data-testid="remote-editor" />,
 }))
 
-// The "Triggered by" rows have their own spec (`useTriggeredBy.spec`); here they are only proved to be
+// The "Triggered by" rows have their own spec (`useDeviceLinks.target`); here they are only proved to be
 // rows of the Customize table, for the device it customizes.
 const triggers = vi.hoisted((): { current: 'none' | 'some' } => ({ current: 'none' }))
-vi.mock('../triggers/useTriggeredBy', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../triggers/useTriggeredBy')>()
+vi.mock('../triggers/useDeviceLinks', () => {
+  const none: import('../triggers/link-lines').LinkSideState = {
+    lines: [],
+    canAdd: false,
+    busy: false,
+    openAdd: () => undefined,
+    openEdit: () => undefined,
+    actionLabelOf: (row) => row.action.actionId,
+    setEnabled: () => undefined,
+    unlink: () => undefined,
+    dialog: null,
+  }
   return {
-    ...actual,
-    useTriggeredBy: (target: {
+    useDeviceLinks: (target: {
       readonly id: number
-    }): import('../triggers/useTriggeredBy').TriggeredByState => ({
-      lines:
-        triggers.current === 'none'
-          ? []
-          : [
-              { kind: 'triggerSection' },
-              {
-                kind: 'triggerEntry',
-                row: {
-                  key: `b:${target.id}`,
-                  blockId: 'b',
-                  deviceId: 12,
-                  action: { actionId: 'switch.toggle' },
-                  onForSeconds: null,
-                  condition: null,
-                  enabled: true,
-                  flagged: false,
-                  filter: { kind: 'custom' },
-                  name: `Pulsante for ${target.id}`,
-                  detail: null,
-                  type: 'button',
+    }): import('../triggers/useDeviceLinks').DeviceLinks => ({
+      controls: none,
+      triggeredBy: {
+        ...none,
+        lines:
+          triggers.current === 'none'
+            ? []
+            : [
+                { kind: 'triggerSection' },
+                {
+                  kind: 'triggerEntry',
+                  side: 'target',
+                  row: {
+                    key: `b:${target.id}`,
+                    blockId: 'b',
+                    deviceId: 12,
+                    otherDeviceId: 12,
+                    otherSources: 0,
+                    action: { actionId: 'switch.toggle' },
+                    onForSeconds: null,
+                    condition: null,
+                    enabled: true,
+                    flagged: false,
+                    filter: { kind: 'custom' },
+                    name: `Pulsante for ${target.id}`,
+                    detail: null,
+                    type: 'button',
+                  },
                 },
-              },
-              {
-                kind: 'triggerEntry',
-                row: {
-                  key: `c:${target.id}`,
-                  blockId: 'c',
-                  deviceId: 13,
-                  action: { actionId: 'switch.toggle' },
-                  onForSeconds: null,
-                  condition: null,
-                  enabled: true,
-                  flagged: false,
-                  filter: { kind: 'custom' },
-                  name: `Sensore for ${target.id}`,
-                  detail: null,
-                  type: 'sensor',
+                {
+                  kind: 'triggerEntry',
+                  side: 'target',
+                  row: {
+                    key: `c:${target.id}`,
+                    blockId: 'c',
+                    deviceId: 13,
+                    otherDeviceId: 13,
+                    otherSources: 0,
+                    action: { actionId: 'switch.toggle' },
+                    onForSeconds: null,
+                    condition: null,
+                    enabled: true,
+                    flagged: false,
+                    filter: { kind: 'custom' },
+                    name: `Sensore for ${target.id}`,
+                    detail: null,
+                    type: 'sensor',
+                  },
                 },
-              },
-            ],
-      canAdd: false,
-      busy: false,
-      maxOnForSeconds: 60,
-      openAdd: () => undefined,
-      openEdit: () => undefined,
-      actionLabelOf: (action) => action.actionId,
-      setEnabled: () => undefined,
-      unlink: () => undefined,
-      dialog: null,
+              ],
+      },
     }),
   }
 })

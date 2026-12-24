@@ -1,13 +1,13 @@
 /**
  * The search and type filter of the device-entry lines of the Customize table
- * (linked devices, linked cameras, triggered-by): the entries an operator scans
+ * (linked devices, linked cameras, triggered-by, controls): the entries an operator scans
  * by name, detail, type or id. Section, notice and every other line are never
  * filtered, so the table keeps its shape while the entries narrow.
  */
 import type { DataTableFilterConfig } from '@dominevo/ui-library'
 import { isLinkedCameraLine } from '../kinds/LinkedCamerasRows'
 import { isLinkedDeviceLine } from '../kinds/LinkedDevicesRows'
-import { isTriggerLine } from '../triggers/useTriggeredBy'
+import { isTriggerLine } from '../triggers/link-lines'
 
 /** What the search and the type chip read off one entry line. */
 export interface EntryFacts {
@@ -25,7 +25,7 @@ export function entryFactsOf(line: { readonly kind: string }): EntryFacts | null
   }
   if (isTriggerLine(line) && line.kind === 'triggerEntry') {
     const { row } = line
-    return { name: row.name ?? '', detail: row.detail ?? '', type: row.type, id: row.deviceId }
+    return { name: row.name ?? '', detail: row.detail ?? '', type: row.type, id: row.otherDeviceId }
   }
   if (isLinkedCameraLine(line) && line.kind === 'cameraEntry') {
     const { camera } = line

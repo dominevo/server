@@ -12,16 +12,11 @@ import {
   compositionUsages,
   type CustomizeCatalog,
   type CustomizeKind,
-  LINKED_TRIGGER_TEMPLATE_ID,
-  type LinkedTriggerActionParams,
-  linkedTriggerActionParamsOf,
-  type TemplateInstance,
   withoutUsage,
 } from '@dominevo/types'
-import { sourceDeviceIds, triggerRows, withoutRow } from '../triggers/linked-triggers-model'
 
-/** The kinds whose linked side is this list. */
-export type UsedByKind = CompositionUsage['kind'] | 'triggered-by' | 'config-extension'
+/** The kinds whose linked side is this list. A linked trigger's is the "Controls" section (D1251). */
+export type UsedByKind = CompositionUsage['kind'] | 'config-extension'
 
 export const USED_BY_KINDS: readonly UsedByKind[] = [
   'field-override',
@@ -30,7 +25,6 @@ export const USED_BY_KINDS: readonly UsedByKind[] = [
   'keyed-items',
   'event',
   'cap-link',
-  'triggered-by',
   'config-extension',
 ]
 
@@ -46,16 +40,10 @@ export interface UsedByEntry {
   readonly detail: string
   /** The device whose own configuration holds the usage (a remote); absent for a block. */
   readonly ownerDeviceId?: number
-  /** A linked trigger's source device: the device whose activations the row's history shows. */
-  readonly sourceDeviceId?: number
 }
 
 export function compositionUsageKey(usage: CompositionUsage): string {
   return `${usage.kind}:${usage.blockId}:${usage.cap}:${usage.fieldPaths.join(',')}`
-}
-
-export function triggerUsageKey(blockId: string): string {
-  return `triggered-by:${blockId}`
 }
 
 export interface StoredComposition {
@@ -84,31 +72,6 @@ export function compositionEntries(
   )
 }
 
-/** The linked triggers that watch this device, each as one entry. */
-export function triggerEntries(
-  deviceId: number,
-  instances: readonly TemplateInstance[],
-  nameOf: (deviceId: number) => string,
-): readonly UsedByEntry[] {
-  const read = triggerRows(instances)
-  return read.rows
-    .filter((row) => row.deviceId === deviceId)
-    .map((row): UsedByEntry => {
-      const params = linkedTriggerActionParamsOf(
-        instances.find((i) => i.blockId === row.blockId)?.values ?? {},
-      )
-      return {
-        key: triggerUsageKey(row.blockId),
-        kind: 'triggered-by',
-        blockId: row.blockId,
-        ownerName: params === null ? row.blockId : nameOf(params.targetDeviceId),
-        detail: row.action.actionId,
-        sourceDeviceId: row.deviceId,
-        ...(params === null ? {} : { ownerDeviceId: params.targetDeviceId }),
-      }
-    })
-}
-
 export type CompositionRemovalPlan =
   | { readonly kind: 'gone' }
   | { readonly kind: 'delete' }
@@ -135,25 +98,6 @@ export function planCompositionRemoval(
   return next.features.length === 0 && next.target.kind === 'existing'
     ? { kind: 'delete' }
     : { kind: 'update', composition: next }
-}
-
-export type TriggerRemovalPlan =
-  | { readonly kind: 'gone' }
-  | { readonly kind: 'delete' }
-  | { readonly kind: 'update'; readonly params: LinkedTriggerActionParams }
-
-/** The linked trigger without this device as a source, or its deletion when it watched only it. */
-export function planTriggerRemoval(
-  instance: TemplateInstance | undefined,
-  deviceId: number,
-): TriggerRemovalPlan {
-  if (instance === undefined || instance.templateId !== LINKED_TRIGGER_TEMPLATE_ID) {
-    return { kind: 'gone' }
-  }
-  const params = linkedTriggerActionParamsOf(instance.values)
-  if (params === null) return { kind: 'gone' }
-  if (!params.sources.some((s) => sourceDeviceIds(s).includes(deviceId))) return { kind: 'gone' }
-  return withoutRow(instance, deviceId)
 }
 
 /** The kinds a removal can touch, for the specs. */

@@ -600,6 +600,7 @@ export type DialogMissing =
   | 'eventsLoading'
   | 'eventsTooMany'
   | 'audio'
+  | 'target'
   | 'action'
   | 'condition'
 
@@ -614,6 +615,8 @@ export interface DialogMissingInput {
   readonly eventsTooMany?: boolean
   /** A sound link that asks for neither a label nor a loud noise. */
   readonly audioEmpty?: boolean
+  /** The device the link commands is not picked yet. */
+  readonly targetMissing?: boolean
   readonly action: TemplateActionValue | null
   readonly conditionBroken: boolean
 }
@@ -625,7 +628,9 @@ export function dialogMissing(input: DialogMissingInput): readonly DialogMissing
     ...(input.eventsLoading ? (['eventsLoading'] as const) : []),
     ...(input.eventsTooMany === true ? (['eventsTooMany'] as const) : []),
     ...(input.audioEmpty === true ? (['audio'] as const) : []),
-    ...(input.action === null ? (['action'] as const) : []),
+    // Its action is asked for once the device is picked.
+    ...(input.targetMissing === true ? (['target'] as const) : []),
+    ...(input.action === null && input.targetMissing !== true ? (['action'] as const) : []),
     ...(input.conditionBroken ? (['condition'] as const) : []),
   ]
 }

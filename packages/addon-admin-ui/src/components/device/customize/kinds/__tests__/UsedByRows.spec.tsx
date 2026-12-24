@@ -89,7 +89,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       useUtils: () => ({
         coreBlocks: {
           listCompositions: { fetch: async () => fresh.current },
-          listTemplateInstances: { fetch: async () => ({ instances: [] }) },
         },
         mediaPlayerCommands: { getCommands: { fetch: async () => undefined } },
       }),
@@ -97,11 +96,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     },
     useCoreBlocksListCompositions: () => ({ data: shown.current, isError: false, refetch }),
     useCoreBlocksList: () => ({ data: { blocks: [] }, isError: false, refetch }),
-    useCoreBlocksListTemplateInstances: () => ({
-      data: { instances: [] },
-      isError: false,
-      refetch,
-    }),
     useCoreBlocksUpdateComposition: () => ({ mutateAsync: updateComposition }),
     useCoreBlocksUpdate: () => ({ mutateAsync: updateBlock }),
     useCoreBlocksDelete: () => ({ mutateAsync: deleteBlock }),

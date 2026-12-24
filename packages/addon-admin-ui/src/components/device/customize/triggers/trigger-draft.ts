@@ -117,3 +117,16 @@ export function draftOps(
   for (const instance of draft.added) ops.push({ kind: 'create', instance })
   return ops
 }
+
+/** The draft without a delete or a creation that landed: a later refusal must not repeat it. */
+export function withoutLanded(draft: TriggerDraft, landed: readonly DraftOp[]): TriggerDraft {
+  const deleted = new Set(landed.flatMap((op) => (op.kind === 'delete' ? [op.blockId] : [])))
+  const created = new Set(
+    landed.flatMap((op) => (op.kind === 'create' ? [op.instance.blockId] : [])),
+  )
+  return {
+    ...draft,
+    deleted: new Set([...draft.deleted].filter((id) => !deleted.has(id))),
+    added: draft.added.filter((i) => !created.has(i.blockId)),
+  }
+}

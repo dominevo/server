@@ -3387,7 +3387,8 @@
         "action": "an action",
         "condition": "a valid condition",
         "eventsTooMany": "fewer events or parts",
-        "audio": "a sound or a loud noise"
+        "audio": "a sound or a loud noise",
+        "target": "a device to control"
       },
       "kind": {
         "emitter": "Event",
@@ -3414,7 +3415,6 @@
         "keyed-items": "Items",
         "event": "Event",
         "cap-link": "Capability link",
-        "triggered-by": "Trigger",
         "config-extension": "Remote buttons",
         "automation": "Automation"
       },
@@ -3469,6 +3469,18 @@
       "moved": "{{name}} moved to position {{position}} of {{total}}",
       "dropped": "{{name}} dropped at position {{position}} of {{total}}",
       "cancelled": "{{name}} move cancelled"
+    },
+    "controls": {
+      "title": "Controls",
+      "add": "Add device",
+      "addTitle": "Add a device to control",
+      "editTitle": "Control of {{name}}",
+      "editControl": "Edit control of {{name}}",
+      "actionIntro": "What the device you pick does when this device fires.",
+      "shared_one": "Shared with {{count}} other device",
+      "shared_other": "Shared with {{count}} other devices",
+      "sharedNote_one": "{{count}} other device fires this same action. A change to the device, the action or the condition applies to it too.",
+      "sharedNote_other": "{{count}} other devices fire this same action. A change to the device, the action or the condition applies to them too."
     }
   },
   "compositionEditor": {

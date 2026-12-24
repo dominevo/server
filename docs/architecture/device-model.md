@@ -750,8 +750,10 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   addressed `buttons.0.commands.1.targets`. The form draws a row as a card and
   a nested group as one-line entries (`TemplateInputsForm.tsx`). The former
   "Buttons → devices" template is retired: a press that switches a device is a
-  linked trigger shown on the commanded device's Customize tab
-  ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md)).
+  linked trigger, shown and edited on the Customize tab of both its ends:
+  "Triggered by" on the commanded device, "Controls" on the one that fires it
+  ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md),
+  [D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
 
 ## Composed devices: a device built from other devices' fields
 

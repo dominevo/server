@@ -133,6 +133,9 @@ vi.mock('../../../../device-do-action/use-device-bound-caps', () => ({
 vi.mock('../../assignments/use-cap-index', () => ({
   useCapIndex: () => ({ kind: 'known', value: capsOf.current }),
 }))
+vi.mock('../../assignments/use-commandable-devices', () => ({
+  useCommandableDevices: () => ({ kind: 'pending' }),
+}))
 const CAMERA = vi.hoisted(() => ({
   id: 15,
   name: 'Telecamera',
@@ -239,19 +242,21 @@ function pickRadio(name: RegExp): HTMLElement {
 const { TriggerButtons, TriggerItem, TriggerSource, TriggerValue } = await import(
   '../TriggerRowCells'
 )
-const { useTriggeredBy } = await import('../useTriggeredBy')
+const { useDeviceLinks } = await import('../useDeviceLinks')
 
 /** The rows as the Customize table lays them out: one cell each, plus the "+ Add" entry and the dialog. */
 function Harness({ device }: { readonly device: DeviceInfo }): ReactNode {
-  const state = useTriggeredBy(device)
+  const links = useDeviceLinks(device)
+  const states = { target: links.triggeredBy, source: links.controls }
+  const state = links.triggeredBy
   return (
     <div>
       {state.lines.map((line, i) => (
         <div key={`${line.kind}-${String(i)}`} data-testid="line">
           <TriggerItem line={line} />
           <TriggerValue line={line} />
-          <TriggerSource line={line} state={state} />
-          <TriggerButtons line={line} state={state} />
+          <TriggerSource line={line} states={states} />
+          <TriggerButtons line={line} states={states} />
         </div>
       ))}
       {state.canAdd && (
@@ -269,7 +274,7 @@ function wrap(node: ReactNode): ReactNode {
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
         <ConfirmDialogProvider>
-          <CustomizeDraftProvider order={['triggers']}>{node}</CustomizeDraftProvider>
+          <CustomizeDraftProvider order={['triggers', 'controls']}>{node}</CustomizeDraftProvider>
         </ConfirmDialogProvider>
       </QueryClientProvider>
     </MemoryRouter>
