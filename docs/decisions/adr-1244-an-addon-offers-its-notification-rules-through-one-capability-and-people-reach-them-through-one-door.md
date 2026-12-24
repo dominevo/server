@@ -30,8 +30,17 @@ else's rule is `not-found`. An administrator sees all and may create for another
 credentials, share links and tokens that are no person are refused.
 
 - Targets are judged by the door: the form's target fields, the id of any known target anywhere
-  else in the config, and the `targetIds` of what was stored. A stored target whose device is
+  else in the config, and the `targets` of what was stored. A stored target whose device is
   gone does not block an edit; one that belongs to another person does.
+- Targets are a value with a kind, "all of the owner's devices" or a list, so an empty list can
+  only mean "none".
+- Devices a kind declares (`deviceFields`) are judged against the OWNER's live access at every
+  save. An answer that cannot be read refuses. The addon judges again when it sends, because a
+  rule outlives its owner's access.
+- A house rule is for administrators, unless its kind is `houseRules: 'readable'`: then a person
+  who holds the feature and sees every device it names reads it.
+- Kinds and rules are parsed one by one. One bad item is left out, counted and named (`partial`);
+  it never takes the list of its addon with it.
 - A save merges `config` by top-level key (`mergeRuleConfig`), so a client that cannot draw a
   field cannot erase it. What was merged onto is sent as `ifRev`: a change stored in between is
   answered `conflict`.
@@ -47,7 +56,9 @@ credentials, share links and tokens that are no person are refused.
 - A rule never changes owner. Giving it to somebody else is a new rule.
 - When a person is deleted, `local-auth` asks the door to tell every addon (`removeUser`). An
   addon that is off at that moment keeps the rows; the door logs it. An addon must therefore not
-  send for an owner who no longer exists.
+  send for an owner who no longer exists, is disabled or lost the kind's feature.
+- The schema is frozen: an app in a store cannot be updated with the hub. Later changes only add
+  (`ifRev` on enable and delete, a rule id on `test`, tags).
 - A change that times out is answered `unavailable`, and may have been stored: the form reads
   the list again.
 
@@ -55,5 +66,8 @@ credentials, share links and tokens that are no person are refused.
 
 `packages/system/src/builtins/app-rules/__tests__/app-rules-access.spec.ts`: one block per rule
 above, with a provider that checks nothing, each seen failing with its check removed.
+`app-rules-devices.spec.ts` and `app-rules-partial.spec.ts` beside it: devices, house rules and
+the item-by-item reading. `packages/types/src/capabilities/__tests__/app-rules-contract.spec.ts`
+parses the fixture the apps test against.
 `server/backend/src/__tests__/cap-routers/app-rules-caller.router.spec.ts`: the caller is the
 session, a `caller` field from the client is discarded, a share link does not get in.

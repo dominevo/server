@@ -29,17 +29,29 @@ capability, `notification-source`. It changes no core code, no web admin page an
 3. `listKinds`: what can be created. `level: 'personal'` belongs to one person, `admin` is a
    house rule. `feature` names the app feature a person needs. `form` is an ordinary settings
    form; use `notification-target-multiselect` for the targets. `defaults` is the config a new
-   rule starts with. Texts are in the asked `locale`.
-4. `listRules`: with `ownerUserId`, that person's rules only, a `one-per-person` rule they never
+   rule starts with. Texts are in the asked `locale`. With `ownerUserId`, every choice in the
+   form is one THAT person may see.
+   - `deviceFields`: the top-level `config` keys that hold a device id or a list of them. The hub
+     then saves a rule only when its owner sees every one of these devices.
+   - `houseRules: 'readable'` shows a house rule, read-only, to a person who holds the feature and
+     sees every device it names. Absent = administrators only.
+4. `listRules` answers `{ rules, unreadable? }`: with `ownerUserId`, that person's rules only, a `one-per-person` rule they never
    saved included (`rev: 0`, the defaults). **A failed read throws.** An empty list means there
-   is no rule. `targetIds` holds EVERY target the rule sends to.
+   is no rule. One stored row you cannot read goes into `unreadable` with its id; the others are
+   answered. `targets` says where the rule sends: `{ kind: 'own-devices' }` (all of its owner's,
+   later ones included) or `{ kind: 'ids', ids }` with EVERY target; an empty list means none.
+   `lastSentAt` is when it last sent something.
 5. `saveRule`: validate `config` with your own schema and answer `invalid` with the field paths.
    Keep a stored key you do not know. Grow `rev` with every stored change, and answer `conflict`
    when `ifRev` is not the stored one. Answer `not-found` when the stored rule has another owner.
-6. `setRuleEnabled`, `deleteRule`, `testRule` (sends once, stores nothing), `removeUser`.
+6. `setRuleEnabled`, `deleteRule`, `testRule` (sends once, stores nothing), `removeUser`. Every
+   change takes an optional `locale`: answer issues, refusals and `summary` in that language.
 7. When a rule fires, raise with `notification-send` under an occurrence key that names the rule
-   and the moment, so a restart does not send twice. Skip a rule whose owner no longer exists,
-   and log it.
+   and the moment, so a restart does not send twice.
+8. **Judge the owner again when you send.** A rule outlives its owner's access. The owner must
+   exist, be enabled and be an administrator or hold the kind's feature, and must still see the
+   devices the rule names. If not: do not send, say it once in the log, keep the rule. If that
+   cannot be read, the send stays owed. Model: `calendars/calendar-people.ts`.
 
 ## At the door
 
@@ -49,12 +61,25 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 - `listSources({ ownerUserId? })` answers the kinds the caller may use and `targetOptions`, the
   targets the owner may use: the only place a form reads its choices from, and the set `save`
   checks. `null` = could not be read.
-- `list` answers `{ rules, sources }`; a source is `ok` or `unavailable`. `mine: true` narrows an
-  administrator to their own rules.
+- `list` answers `{ rules, sources }`. A source is `ok`, `partial` (`skipped` = how many kinds or
+  rules were left out; an administrator also gets `skippedIds`) or `unavailable`. Neither of the
+  last two is ever "no rules". A person is named only the addons `listSources` shows them.
+  `mine: true` narrows an administrator to their own rules.
+- `save` refuses a device its owner does not see (`device-not-visible`, with `deviceIds`), and
+  refuses too when that cannot be read (`devices-unreadable`). A house rule is saved by an
+  administrator only.
 - `save` merges `config` by top-level key: an absent key keeps its value, `null` clears it.
 - Reads wait at most 5 s for an addon, changes 10 s; one slow addon does not hold the others.
 - A change is always answered: `saved`, `done`, `invalid`, `conflict`, `not-found`, or `refused`
-  with a code from `app-rules-service.ts`.
+  with a code. The door's own codes are `APP_RULE_REFUSAL_CODES`; an addon may answer others, so
+  show `message`, which is in the asked language.
+
+## Reading the answers in an app
+
+Kinds and rules are read ONE BY ONE, by the hub and by every app. One that an app cannot read (a
+field type, a `targets.kind` or a status of a later version) is left out and counted; the others
+stay usable. An unknown status of a change is a refusal, never a success. One example of every
+shape: `packages/types/src/capabilities/__tests__/fixtures/app-rules-contract.json`.
 
 The web admin lists and edits these rules, and the calendar digests moved to them:
 [notifications.md](notifications.md), "The rules of the apps".
