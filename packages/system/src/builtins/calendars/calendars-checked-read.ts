@@ -16,7 +16,7 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
-import { messageOf, withTimeout } from './calendars-write-access.js'
+import { detailForLog, messageOf, withTimeout } from './calendars-write-access.js'
 
 /** How many calendars of ONE source are read at the same time. */
 export const CALENDAR_READ_CONCURRENCY = 4
@@ -231,13 +231,18 @@ export async function readCalendarsChecked(
         },
       )
       const failed = reads.flatMap((read) => (read.ok ? [] : [read]))
+      const [first] = failed
+      const firstFailed =
+        first === undefined
+          ? undefined
+          : detailForLog(first.error, stampCalendarId(source.id, first.localId), source.id)
       if (failed.length > 0) {
         deps.logger.warn('calendar-source checked read failed; those calendars count as unread', {
           meta: {
             sourceId: source.id,
             calendars: failed.length,
             of: ids.length,
-            error: failed[0]?.error,
+            error: firstFailed,
           },
         })
       }

@@ -291,3 +291,24 @@ describe('what the sources listed lately', () => {
     expect(listing.recent('off', CALENDAR_LISTING_FRESH_MS)).toBeNull()
   })
 })
+
+describe('what a failed read says in the log', () => {
+  it('the source own id of the calendar is not in the line', async () => {
+    const logger = quietLogger()
+    const failing: ICalendarSourceProvider = {
+      listCalendars: async () => [],
+      listEvents: async () => [],
+      listEventsChecked: async () => {
+        throw new Error('no such calendar: someone@example.com')
+      },
+    }
+    await readCalendarsChecked(
+      { sources: () => [{ id: 'bad', provider: failing }], timeoutMs: 1_000, logger },
+      { startMs: 0, endMs: 1_000, calendarIds: ['bad:someone@example.com'] },
+    )
+    const lines = JSON.stringify(vi.mocked(logger.warn).mock.calls)
+    expect(lines).toContain('checked read failed')
+    expect(lines).toContain('no such calendar')
+    expect(lines).not.toContain('example.com')
+  })
+})

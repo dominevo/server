@@ -73,7 +73,10 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   rewrites it, handing over before it raises it. A reminder handed over while a plan pass
   was reading the calendars is called back at the send door, not struck out in the ledger
   alone. The other way round too: a row cancelled while the send door was answering stays
-  cancelled, and the notification just handed over is called back.
+  cancelled, and the notification just handed over is called back. When the send door
+  confirms the call-back, nothing was sent and the row keeps the reason it was cancelled
+  for, so a person who switches reminders back on gets it planned again; any other answer
+  (already sent, being sent, none) spends the key, and it is never planned again.
 - Handing over reads only planned rows that are due and raises them through
   `notification-send` under the row's key, from the frozen copy, no earlier than a minute
   before they are due. A raise that was not stored or was rate limited leaves the row
@@ -93,7 +96,8 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
 Log lines name the row key and the person's id, never a title, a place or a calendar. The
 write path (create, update, delete, move, and their refusals) names the source and a
 short hash of the calendar, or of calendar and event; a calendar id inside a refusal
-sentence is replaced by that hash before the sentence is logged.
+sentence or in a source's error, the source's own id inside it included (it can be an
+e-mail address), is replaced by that hash before the sentence is logged.
 
 ## Consequences
 
@@ -107,7 +111,9 @@ sentence is replaced by that hash before the sentence is logged.
   not a series and not part of one. It is removed only when all of this holds: its
   calendar was read completely in this far pass, the event is not in what was read, and
   that end is more than a week ago. A calendar no pass reads (nobody follows it, reminders
-  are off, its source did not answer) keeps its choices, whatever their age.
+  are off, its source did not answer) keeps its choices, whatever their age. Each row is
+  read again right before it is rewritten or removed: one a person saved meanwhile is left
+  to the next pass.
 - The kept end follows the event. Every write through the hub lands it again, a
   date-only update included; a write that does not return the event clears it, and the
   choice is then never removed by age. A far pass that reads the event brings the end up

@@ -82,7 +82,12 @@ export function createCalendarsMover(
     detail: string,
   ): CalendarMoveResult {
     deps.logger.info('calendar write refused', {
-      meta: { op: LABEL, ...where(calendarId), reason, detail: detailForLog(detail, calendarId) },
+      meta: {
+        op: LABEL,
+        ...where(calendarId),
+        reason,
+        detail: detailForLog(detail, calendarId, where(calendarId).sourceId),
+      },
     })
     return refusal(reason, detail)
   }
@@ -94,7 +99,7 @@ export function createCalendarsMover(
         op: LABEL,
         sourceId,
         calendar: calendarLogRef(calendarId),
-        error: detailForLog(messageOf(err), calendarId),
+        error: detailForLog(messageOf(err), calendarId, sourceId),
       },
     })
     return {

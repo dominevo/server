@@ -121,9 +121,15 @@ export function eventLogRef(calendarId: string, eventId: string): string {
   return createHash('sha256').update(`${calendarId}\u0000${eventId}`).digest('hex').slice(0, 12)
 }
 
-/** A sentence written for the caller, with the calendar's id taken out before it is logged. */
-export function detailForLog(detail: string, calendarId: string): string {
-  return detail.split(calendarId).join(calendarLogRef(calendarId))
+/**
+ * A sentence written for the caller or by a source, with the calendar's id taken out before it is
+ * logged: the id the hub uses, and the source's own id inside it (which can be an e-mail address).
+ */
+export function detailForLog(detail: string, calendarId: string, sourceId: string | null): string {
+  const ref = calendarLogRef(calendarId)
+  const whole = detail.split(calendarId).join(ref)
+  const localId = sourceId === null ? null : unstamp(sourceId, calendarId)
+  return localId === null || localId === '' ? whole : whole.split(localId).join(ref)
 }
 
 /** Where a write went, as a log line may say it. */
@@ -147,7 +153,12 @@ export function createWriteAccess(deps: CalendarsWriterDeps): WriteAccess {
     detail: string,
   ): CalendarWriteResult {
     deps.logger.info('calendar write refused', {
-      meta: { op: label, ...where(calendarId), reason, detail: detailForLog(detail, calendarId) },
+      meta: {
+        op: label,
+        ...where(calendarId),
+        reason,
+        detail: detailForLog(detail, calendarId, where(calendarId).sourceId),
+      },
     })
     return refuse(reason, detail)
   }
@@ -175,7 +186,7 @@ export function createWriteAccess(deps: CalendarsWriterDeps): WriteAccess {
         op: label,
         sourceId,
         calendar: calendarLogRef(calendarId),
-        error: detailForLog(messageOf(err), calendarId),
+        error: detailForLog(messageOf(err), calendarId, sourceId),
       },
     })
     return refuse(timedOut ? 'source-unavailable' : 'source-failed', messageOf(err))

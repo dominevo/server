@@ -232,17 +232,24 @@ export class CalendarReminderExceptions {
    * the window looks exactly like a single event.
    */
   async review(nowMs: number, look: ReminderChoiceLook): Promise<ReminderChoiceReview> {
-    const ended: string[] = []
+    let pruned = 0
     let refreshed = 0
     for (const { id, body } of await this.rows()) {
       if (body.eventEndMs === undefined) continue
       const seen = look(body.calendarId, body.eventId)
       if (seen.kind === 'unread') continue
+      const ended =
+        seen.kind === 'absent' && body.eventEndMs + REMINDER_CHOICE_KEEP_AFTER_END_MS < nowMs
+      if (seen.kind === 'absent' && !ended) continue
+      if (seen.kind === 'present' && seen.endMs === body.eventEndMs) continue
+      // The row as it is NOW: the list was read a moment ago, and a person may have saved the
+      // choice again since. A row that changed is left to the next pass.
+      if (!(await this.unchanged(id, body))) continue
       if (seen.kind === 'absent') {
-        if (body.eventEndMs + REMINDER_CHOICE_KEEP_AFTER_END_MS < nowMs) ended.push(id)
+        await this.kind.delete(id)
+        pruned += 1
         continue
       }
-      if (seen.endMs === body.eventEndMs) continue
       const { eventEndMs: _stale, ...rest } = body
       await this.kind.put({
         id,
@@ -253,7 +260,14 @@ export class CalendarReminderExceptions {
       })
       refreshed += 1
     }
-    const pruned = ended.length === 0 ? 0 : await this.kind.deleteMany(ended)
     return { pruned, refreshed }
+  }
+
+  /** Whether the stored row is still exactly what a list read a moment ago said. */
+  private async unchanged(id: string, listed: CalendarReminderExceptionBody): Promise<boolean> {
+    const row = await this.kind.get(id)
+    if (row === null) return false
+    const now = CalendarReminderExceptionBodySchema.parse(row.data)
+    return JSON.stringify(now) === JSON.stringify(listed)
   }
 }

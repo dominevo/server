@@ -88,6 +88,10 @@ interface World {
   /** Awaited inside every read of the source's events, and inside every hand-over. */
   duringRead: () => Promise<void>
   duringRaise: () => Promise<void>
+  /** Awaited after every read of the list of stored reminder choices. */
+  afterChoicesRead: () => Promise<void>
+  /** The send door does not answer a cancel. */
+  failCancel: boolean
   /** The window end of every read of the source's events, and how often it was asked its list. */
   readonly reads: number[]
   listCalls: number
@@ -116,8 +120,12 @@ async function world(): Promise<World> {
     transport: {
       ...transport,
       query: (input) => {
-        if (input.kind === 'reminder-exceptions') choiceReads += 1
-        return transport.query(input)
+        if (input.kind !== 'reminder-exceptions') return transport.query(input)
+        choiceReads += 1
+        return transport.query(input).then(async (page) => {
+          await w.afterChoicesRead()
+          return page
+        })
       },
     },
     secrets: null,
@@ -178,6 +186,8 @@ async function world(): Promise<World> {
     admins: [],
     duringRead: async () => {},
     duringRaise: async () => {},
+    afterChoicesRead: async () => {},
+    failCancel: false,
     reads: [],
     listCalls: 0,
     choiceReads: () => choiceReads,
@@ -227,6 +237,7 @@ async function world(): Promise<World> {
           return { results: [...w.answer(input)] }
         },
         cancel: async (input) => {
+          if (w.failCancel) throw new Error('the send door did not answer')
           cancelledKeys.push(...input.occurrenceKeys)
           return {
             results: input.occurrenceKeys.map((occurrenceKey) => ({
@@ -765,11 +776,59 @@ describe('a plan pass that lands inside a hand-over', () => {
     expect(w.cancelledKeys).toEqual([])
     gate.open()
     await handOver
+    // Called back for certain: the row keeps the reason it was cancelled for.
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'cancelled',
+      reason: 'event-gone',
+    })
+    expect(w.cancelledKeys).toEqual([w.raised[0]?.occurrenceKey])
+  })
+
+  /** Ann switches reminders off while her reminder is at the send door, then on again. */
+  async function switchedOffDuringHandOver(w: World): Promise<void> {
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    const gate = door()
+    w.duringRaise = gate.wait
+    const handOver = w.engine.fire()
+    await until(() => w.raised.length === 1)
+    await w.rules.save('ann', rule({ remindersEnabled: false }), T0)
+    await w.engine.sync('far')
+    w.duringRaise = async () => {}
+    gate.open()
+    await handOver
+  }
+
+  it('switched off during the hand-over and called back: switched on again, it is planned and sent', async () => {
+    const w = await world()
+    await switchedOffDuringHandOver(w)
+    expect(w.cancelledKeys).toEqual([w.raised[0]?.occurrenceKey])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'cancelled',
+      reason: 'reminders-off',
+    })
+    await w.rules.save('ann', rule(), T0)
+    await w.engine.sync('far')
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'planned' })
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(2)
+  })
+
+  it('switched off during the hand-over and NOT called back: it is never planned again', async () => {
+    const w = await world()
+    w.failCancel = true
+    await switchedOffDuringHandOver(w)
     expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
       state: 'cancelled',
       reason: 'cancelled-after-raise',
     })
-    expect(w.cancelledKeys).toEqual([w.raised[0]?.occurrenceKey])
+    w.failCancel = false
+    await w.rules.save('ann', rule(), T0)
+    await w.engine.sync('far')
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(1)
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'cancelled' })
   })
 
   it('a reminder cancelled while an earlier one was being handed over is not sent', async () => {
@@ -1036,6 +1095,29 @@ describe('the reminder choices of ended events', () => {
     w.now = T0 + 3 * DAY + HOUR + 7 * DAY + 1
     await w.engine.sync('far')
     expect(await w.exceptions.get(CAL, 'src:e1')).toBeNull()
+  })
+
+  it('a choice saved again while the pass was looking is neither overwritten nor removed', async () => {
+    const w = await world()
+    const again = { reminders: [{ minutesBefore: 5 }] }
+    const saveAgain = (eventId: string) => async (): Promise<void> => {
+      w.afterChoicesRead = async () => {}
+      await w.exceptions.replace(CAL, eventId, again, T0, { endMs: T0 + 9 * DAY })
+    }
+    await w.exceptions.replace(CAL, 'src:moved', { reminders: [] }, ENDED, { endMs: ENDED })
+    w.afterChoicesRead = saveAgain('src:moved')
+    expect(await w.exceptions.review(T0, () => ({ kind: 'present', endMs: T0 + 3 * DAY }))).toEqual(
+      { pruned: 0, refreshed: 0 },
+    )
+    expect(await w.exceptions.get(CAL, 'src:moved')).toEqual(again)
+
+    await w.exceptions.replace(CAL, 'src:old', { reminders: [] }, ENDED, { endMs: ENDED })
+    w.afterChoicesRead = saveAgain('src:old')
+    const absent = await w.exceptions.review(T0, (_calendarId, eventId) =>
+      eventId === 'src:old' ? { kind: 'absent' } : { kind: 'unread' },
+    )
+    expect(absent).toEqual({ pruned: 0, refreshed: 0 })
+    expect(await w.exceptions.get(CAL, 'src:old')).toEqual(again)
   })
 
   it('a calendar that could not be read keeps every choice', async () => {

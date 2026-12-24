@@ -320,17 +320,17 @@ describe('calendars write: op declarations, stamps, logging', () => {
 
   it('no log line names the calendar: refused, refused by the source, and not completed', async () => {
     const log = logger()
-    const s = source([cal('waste', []), cal('c1', ALL)], {
+    const s = source([cal('waste', []), cal('c1@example.com', ALL)], {
       createEvent: async () => {
-        throw new Error("calendar 'alpha:c1' is locked")
+        throw new Error("calendar 'alpha:c1@example.com' is locked (c1@example.com)")
       },
       updateEvent: async () => ({ ok: false, reason: 'unsupported', detail: 'no update service' }),
     })
     const w = writerOf({ alpha: s.provider }, 200, log)
     await w.deleteEvent({ calendarId: 'alpha:waste', eventId: 'alpha:x' })
     await w.createEvent({ calendarId: 'alpha:missing', event: DRAFT })
-    await w.createEvent({ calendarId: 'alpha:c1', event: DRAFT })
-    await w.updateEvent({ calendarId: 'alpha:c1', eventId: 'alpha:e', event: DRAFT })
+    await w.createEvent({ calendarId: 'alpha:c1@example.com', event: DRAFT })
+    await w.updateEvent({ calendarId: 'alpha:c1@example.com', eventId: 'alpha:e', event: DRAFT })
     const calls = [log.info, log.warn, log.error].flatMap((fn) => vi.mocked(fn).mock.calls)
     const lines = JSON.stringify(calls)
     expect(calls.map(([message]) => message)).toEqual(
@@ -343,6 +343,7 @@ describe('calendars write: op declarations, stamps, logging', () => {
     expect(lines).not.toContain('alpha:waste')
     expect(lines).not.toContain('alpha:missing')
     expect(lines).not.toContain('alpha:c1')
+    expect(lines).not.toContain('example.com')
     expect(lines).not.toContain('calendarId')
   })
 })

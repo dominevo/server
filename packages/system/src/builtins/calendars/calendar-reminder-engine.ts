@@ -489,7 +489,18 @@ export class CalendarReminderEngine {
     return row.absentReads >= 1 || writtenHere ? 'event-gone' : 'absent-once'
   }
 
-  private async cancel(row: LedgerRow, reason: string, now: number): Promise<void> {
+  /**
+   * `plannable` is for a row cancelled BEFORE its hand-over had answered: when the send door
+   * confirms it called the notification back, nothing was sent and the row keeps its own reason,
+   * so the reminder can be planned again. Anything else at the door (already sent, being sent,
+   * no answer) spends the key: a second plan could mean a second notification.
+   */
+  private async cancel(
+    row: LedgerRow,
+    reason: string,
+    now: number,
+    plannable = false,
+  ): Promise<void> {
     const { deps } = this
     let state = 'not handed over'
     if (row.body.state === 'raised') {
@@ -503,7 +514,10 @@ export class CalendarReminderEngine {
     await deps.ledger.put(row.key, {
       ...row.body,
       state: 'cancelled',
-      reason: row.body.state === 'raised' ? 'cancelled-after-raise' : reason,
+      reason:
+        row.body.state === 'raised' && !(plannable && state === 'cancelled')
+          ? 'cancelled-after-raise'
+          : reason,
       updatedAt: now,
     })
     deps.logger.info('calendar reminder cancelled', {
@@ -663,7 +677,8 @@ export class CalendarReminderEngine {
     if (outcome.kind === 'raised') {
       // The row as it is AFTER the hand-over: a plan pass may have cancelled it while the send
       // door was answering. Writing `raised` over that would leave a notification for an event
-      // that is gone, and nobody would call it back.
+      // that is gone, and nobody would call it back. Called back for certain, the row keeps the
+      // reason it was cancelled for: switched back on, the reminder is planned again.
       const after = await deps.ledger.get(row.key)
       if (after === null || after.state === 'planned') {
         await this.settle(row, 'raised', undefined, now)
@@ -673,6 +688,7 @@ export class CalendarReminderEngine {
         { key: row.key, body: { ...after, state: 'raised' } },
         after.reason ?? after.state,
         now,
+        true,
       )
       return
     }
