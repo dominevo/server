@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Each method in the access map says whether its route is mounted behind the admin gate
 - New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
+- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
 
 ## [0.1.139] - 2026-12-24
 

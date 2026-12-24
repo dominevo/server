@@ -3933,6 +3933,16 @@ export {
   notificationSendCapability,
 } from './notification-send.cap.js'
 export {
+  CALENDAR_DIGEST_ADOPTION_CALLER,
+  CalendarDigestAdoptInputSchema,
+  CalendarDigestAdoptOutputSchema,
+  calendarDigestAdoptionCapability,
+  isCalendarDigestAdoptionCaller,
+  type CalendarDigestAdoptInput,
+  type CalendarDigestAdoptOutput,
+  type ICalendarDigestAdoptionProvider,
+} from './calendar-digest-adoption.cap.js'
+export {
   NOTIFICATION_ANSWERS_CALLER,
   isNotificationAnswersCaller,
   NotificationAnswerDeliverInputSchema,
@@ -5393,6 +5403,7 @@ import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { artifactsCapability } from './artifacts.cap.js'
 import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { notificationSendCapability } from './notification-send.cap.js'
+import type { calendarDigestAdoptionCapability } from './calendar-digest-adoption.cap.js'
 import type { notificationAnswersCapability } from './notification-answers.cap.js'
 import type { notificationSourceCapability } from './notification-source.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
@@ -5645,6 +5656,7 @@ type AnyCapability =
   | typeof artifactsCapability
   | typeof notificationGroupsCapability
   | typeof notificationSendCapability
+  | typeof calendarDigestAdoptionCapability
   | typeof notificationAnswersCapability
   | typeof notificationSourceCapability
   | typeof powerSourceCapability

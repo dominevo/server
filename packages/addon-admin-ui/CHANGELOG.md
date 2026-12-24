@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The calls for the rules of the apps are listed with the other API methods
 
 ## [0.1.167] - 2026-12-24
 

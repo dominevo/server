@@ -24,6 +24,7 @@ import {
   type NotificationSendRecipient,
   type NotificationTargetsRead,
 } from '@dominevo/types'
+import { usableDestinations } from './calendar-destinations.js'
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
 import {
   overlayReminderChoices,
@@ -552,62 +553,6 @@ export class CalendarReminderEngine {
     })
   }
 
-  /**
-   * The chosen destinations that may still be used for that person NOW: one that was deleted or
-   * disabled, or that belongs to somebody else while the person is not an administrator, is left
-   * out and logged. A read that failed drops nothing: the send door refuses what is really gone.
-   */
-  private async destinationsNow(row: LedgerRow, chosen: readonly string[]): Promise<string[]> {
-    const { deps } = this
-    const userId = row.body.userId
-    let read: NotificationTargetsRead
-    try {
-      read = await deps.targets()
-    } catch (err: unknown) {
-      deps.logger.warn('calendar reminder destinations not checked: the targets cannot be read', {
-        meta: { key: row.key, userId, error: messageOf(err) },
-      })
-      return [...chosen]
-    }
-    const byId = new Map(read.targets.map((target) => [target.id, target]))
-    const ofOthers = chosen.some((id) => {
-      const owner = byId.get(id)?.ownerUserId
-      return owner !== undefined && owner !== userId
-    })
-    let admin: boolean | null = null
-    if (ofOthers) {
-      try {
-        admin = await deps.isAdmin(userId)
-      } catch (err: unknown) {
-        deps.logger.warn('calendar reminder destinations not checked against their owner', {
-          meta: { key: row.key, userId, error: messageOf(err) },
-        })
-      }
-    }
-    const kept: string[] = []
-    for (const id of chosen) {
-      const target = byId.get(id)
-      const why =
-        target === undefined
-          ? read.unreadable.length === 0
-            ? 'deleted'
-            : null
-          : !target.enabled
-            ? 'disabled'
-            : target.ownerUserId !== undefined && target.ownerUserId !== userId && admin === false
-              ? 'not-allowed'
-              : null
-      if (why === null) {
-        kept.push(id)
-        continue
-      }
-      deps.logger.warn('calendar reminder: a chosen destination is not used', {
-        meta: { key: row.key, userId, targetId: id, reason: why },
-      })
-    }
-    return kept
-  }
-
   private async fireOne(due: LedgerRow, now: number): Promise<void> {
     const { deps } = this
     // The row as it is NOW: a plan pass may have cancelled or rewritten it since it was listed.
@@ -649,7 +594,12 @@ export class CalendarReminderEngine {
       deps.logger.info('calendar reminder not sent', { meta: { ...meta, reason: skip } })
       return
     }
-    const usable = await this.destinationsNow(row, settings.destinationIds)
+    const usable = await usableDestinations(deps, {
+      what: 'calendar reminder',
+      userId: row.body.userId,
+      chosen: settings.destinationIds,
+      meta: { key: row.key },
+    })
     const outcome = usable.length === 0 ? DESTINATIONS_GONE : await this.raise(row, usable, now)
     if (outcome.kind === 'raised') {
       // The row as it is AFTER the hand-over: a plan pass may have cancelled it while the send

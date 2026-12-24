@@ -559,6 +559,12 @@
             "name": "calendar-notifications"
           },
           {
+            "name": "notification-source"
+          },
+          {
+            "name": "calendar-digest-adoption"
+          },
+          {
             "name": "calendar-source"
           },
           {

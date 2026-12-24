@@ -104,6 +104,7 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   // planning#1504 (D1244): the rules every addon offers, and the one door to them.
   'notification-source',
   'app-rules',
+  'calendar-digest-adoption',
   // planning#1452: every person's own calendar reminder rule.
   'calendar-notifications',
   // planning#1348: one typed picker source for devices, actions and notifiers.

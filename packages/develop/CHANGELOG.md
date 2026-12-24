@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API policy knows the rules of the apps (app-rules, notification-source) and the hand-over of the calendar digests
+
 ## [0.1.23] - 2026-12-24
 
 ### Changed

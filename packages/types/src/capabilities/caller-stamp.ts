@@ -44,6 +44,8 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   // `deliver` is accepted by the owning addon only from the notification centre: the stamp IS
   // who hands an answer over, and a session cannot state it.
   'notification-answers',
+  // `adopt` is accepted only from the notification centre, which hands its digest rules over once.
+  'calendar-digest-adoption',
 ]
 
 /** A copy of `input` without the caller stamp. Anything that is not a plain object passes through. */

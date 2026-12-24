@@ -289,6 +289,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - Add-ons can offer their own notification rules: each person sees and changes only their own, administrators see all
+- Calendar digests and event reminders are now notification rules of the calendars: a digest is sent by the calendars at the same time, to the same destinations, and waits up to 10 minutes when a calendar cannot be read instead of leaving its events out
 
 ### Removed
 

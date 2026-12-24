@@ -55,7 +55,7 @@ Package `@dominevo/server-framework` — private, never published to npm.
   - Capabilities: `lock-guest-access`, `device-removal-hook`.
 - **System Config** (`system-config`): Exposes the cluster-wide yml-backed configuration sections (server, auth) via the three-level settings API. Hub-only. Category: system.
 - **Calendars** (`calendars`): Hub-only singleton that aggregates `calendar-source` providers (Home Assistant and future addon sources) and exposes listCalendars / listEvents / importFromHomeAssistant. Category: system.
-  - Capabilities: `calendars`, `calendars-read`, `calendar-notifications`, `calendar-source`, `app-source`, `integration-instances`.
+  - Capabilities: `calendars`, `calendars-read`, `calendar-notifications`, `notification-source`, `calendar-digest-adoption`, `calendar-source`, `app-source`, `integration-instances`.
 - **Core Notifier** (`core-notifier`): Owns the notifier group: a notification target that delivers to other targets, each member under its own policy (schedule, alarm state, fields, minimum priority, throttle). Hub-only; a group has no credentials of its own. Category: system.
   - Capabilities: `notification-output`, `integration-instances`, `notification-groups`, `device-removal-hook`.
 - **Addon Pages Aggregator** (`addon-pages-aggregator`): Hub-only singleton that aggregates `addon-pages-source` (collection) providers and emits the public `addon-pages.listPages` surface with versioned bundleUrls. Category: system.
