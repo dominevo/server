@@ -9,6 +9,7 @@
  */
 import type {
   CalendarEvent,
+  CalendarInfo,
   CalendarListEventsCheckedResult,
   CalendarUnread,
   ICalendarSourceProvider,
@@ -86,6 +87,28 @@ export class CalendarListingMemo {
 
 export function stampCalendarId(sourceId: string, localId: string): string {
   return `${sourceId}:${localId}`
+}
+
+/**
+ * One source's answer as listed calendars, kept for the write path ONLY when the source really
+ * answered: a list in which a calendar is marked `readBlocked` is what the source falls back to
+ * while it cannot be reached, and remembering it would let a write trust it for minutes.
+ */
+export function listedCalendarsOf(
+  sourceId: string,
+  answered: readonly CalendarInfo[],
+  memo: CalendarListingMemo | undefined,
+): readonly ListedCalendar[] {
+  const calendars = answered.map(
+    (cal): ListedCalendar => ({
+      id: stampCalendarId(sourceId, cal.id),
+      name: cal.name,
+      sourceId,
+      storesReminders: cal.storesReminders === true,
+    }),
+  )
+  if (answered.every((cal) => cal.readBlocked === undefined)) memo?.remember(sourceId, calendars)
+  return calendars
 }
 
 export function localCalendarIdOf(stamped: string, sourceId: string): string | null {
@@ -253,14 +276,7 @@ export async function listCalendarsChecked(
         [
           source.id,
           async (): Promise<readonly ListedCalendar[]> =>
-            (await source.provider.listCalendars()).map(
-              (cal): ListedCalendar => ({
-                id: stampCalendarId(source.id, cal.id),
-                name: cal.name,
-                sourceId: source.id,
-                storesReminders: cal.storesReminders === true,
-              }),
-            ),
+            listedCalendarsOf(source.id, await source.provider.listCalendars(), deps.listing),
         ] as const,
     ),
     deps.timeoutMs,
@@ -268,10 +284,8 @@ export async function listCalendarsChecked(
   const calendars: ListedCalendar[] = []
   const unanswered: string[] = []
   for (const [sourceId, result] of settled) {
-    if (result.ok) {
-      calendars.push(...result.value)
-      deps.listing?.remember(sourceId, result.value)
-    } else unanswered.push(sourceId)
+    if (result.ok) calendars.push(...result.value)
+    else unanswered.push(sourceId)
   }
   return { calendars, unanswered }
 }

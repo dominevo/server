@@ -24,7 +24,8 @@ import {
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
 import {
   overlayReminderChoices,
-  type ReminderChoiceStillThere,
+  type ReminderChoiceLook,
+  type ReminderChoiceReview,
   type ReminderChoices,
 } from './calendar-reminder-exceptions.js'
 import type { CalendarReminderLedger, LedgerRow } from './calendar-reminder-ledger.js'
@@ -73,7 +74,7 @@ export interface ReminderEngineDeps {
   readonly ledger: CalendarReminderLedger
   readonly choices: (calendarIds: readonly string[]) => Promise<ReminderChoices>
   /** Forgets the choices of single events that ended long ago; how many rows went. */
-  readonly pruneChoices: (nowMs: number, stillThere: ReminderChoiceStillThere) => Promise<number>
+  readonly reviewChoices: (nowMs: number, look: ReminderChoiceLook) => Promise<ReminderChoiceReview>
   /** Every notification target as it is NOW, with the holders that could not answer. */
   readonly targets: () => Promise<NotificationTargetsRead>
   /** Whether that person is an administrator NOW. A read that failed throws. */
@@ -406,7 +407,7 @@ export class CalendarReminderEngine {
       await this.cancel(row, reason, now)
       cancelled += 1
     }
-    if (scope === 'far') await this.pruneChoices(now, events, incomplete)
+    if (scope === 'far') await this.reviewChoices(now, events, followed, incomplete)
     if (planned > 0 || cancelled > 0) {
       deps.logger.info('calendar reminder plan updated', {
         meta: { scope, planned, cancelled, unreadCalendars: incomplete.size },
@@ -415,33 +416,47 @@ export class CalendarReminderEngine {
   }
 
   /**
-   * Forgets the reminder choices of single events that ended long ago. An event this pass still
-   * read, or one of a calendar it could not read, keeps its choice. A failure changes nothing.
+   * Brings the kept reminder choices in line with what this pass read: the end of a single event
+   * follows the event, and a choice goes only when its calendar was read completely, the event is
+   * not in it and its last known end is long past. A calendar this pass did not read (nobody
+   * follows it, reminders are off, its source did not answer) says nothing. A failure changes
+   * nothing.
    */
-  private async pruneChoices(
+  private async reviewChoices(
     now: number,
     events: readonly CalendarEvent[],
+    followed: readonly string[],
     incomplete: ReadonlySet<string>,
   ): Promise<void> {
-    const read = new Set(
-      events.flatMap((e) => [
-        `${e.calendarId}\u0000${e.id}`,
-        `${e.calendarId}\u0000${eventKeyOf(e)}`,
-      ]),
-    )
+    const answered = new Set(followed.filter((calendarId) => !incomplete.has(calendarId)))
+    const byOwnId = new Map<string, CalendarEvent[]>()
+    const seriesIds = new Set<string>()
+    for (const event of events) {
+      const own = `${event.calendarId}\u0000${event.id}`
+      byOwnId.set(own, [...(byOwnId.get(own) ?? []), event])
+      if (event.seriesId !== undefined) seriesIds.add(`${event.calendarId}\u0000${event.seriesId}`)
+    }
+    const look: ReminderChoiceLook = (calendarId, eventId) => {
+      if (!answered.has(calendarId)) return { kind: 'unread' }
+      const key = `${calendarId}\u0000${eventId}`
+      const own = byOwnId.get(key) ?? []
+      const [only] = own
+      // Several events under one id, or an id other events name as their series: a series.
+      if (own.length === 1 && only !== undefined && !seriesIds.has(key)) {
+        return { kind: 'present', endMs: only.seriesId === undefined ? only.endMs : null }
+      }
+      if (own.length > 0 || seriesIds.has(key)) return { kind: 'present', endMs: null }
+      return { kind: 'absent' }
+    }
     try {
-      const pruned = await this.deps.pruneChoices(
-        now,
-        (calendarId, eventId) =>
-          incomplete.has(calendarId) || read.has(`${calendarId}\u0000${eventId}`),
-      )
-      if (pruned > 0) {
-        this.deps.logger.info('calendar reminder choices of ended events forgotten', {
-          meta: { count: pruned },
+      const done = await this.deps.reviewChoices(now, look)
+      if (done.pruned > 0 || done.refreshed > 0) {
+        this.deps.logger.info('calendar reminder choices brought in line with the calendars', {
+          meta: { forgotten: done.pruned, refreshed: done.refreshed },
         })
       }
     } catch (err: unknown) {
-      this.deps.logger.warn('calendar reminder choices of ended events not forgotten this pass', {
+      this.deps.logger.warn('calendar reminder choices not reviewed this pass', {
         meta: { error: messageOf(err) },
       })
     }
@@ -646,7 +661,19 @@ export class CalendarReminderEngine {
       outcome = await this.raise(row, own, false, now)
     }
     if (outcome.kind === 'raised') {
-      await this.settle(row, 'raised', undefined, now)
+      // The row as it is AFTER the hand-over: a plan pass may have cancelled it while the send
+      // door was answering. Writing `raised` over that would leave a notification for an event
+      // that is gone, and nobody would call it back.
+      const after = await deps.ledger.get(row.key)
+      if (after === null || after.state === 'planned') {
+        await this.settle(row, 'raised', undefined, now)
+        return
+      }
+      await this.cancel(
+        { key: row.key, body: { ...after, state: 'raised' } },
+        after.reason ?? after.state,
+        now,
+      )
       return
     }
     if (outcome.kind === 'retry' || outcome.kind === 'targets-gone') {

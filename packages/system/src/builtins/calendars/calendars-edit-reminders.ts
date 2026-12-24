@@ -13,7 +13,6 @@ import type {
   ICalendarsEditProvider,
   IScopedLogger,
 } from '@dominevo/types'
-import { createHash } from 'node:crypto'
 import {
   CalendarReminderExceptions,
   isEmptyChoice,
@@ -22,13 +21,14 @@ import {
 } from './calendar-reminder-exceptions.js'
 import {
   CALENDAR_LISTING_FRESH_MS,
+  listedCalendarsOf,
   localCalendarIdOf,
   owningSourceOf,
   stampCalendarId,
   type CalendarListingMemo,
   type CalendarSourceEntry,
 } from './calendars-checked-read.js'
-import { messageOf, withTimeout } from './calendars-write-access.js'
+import { eventLogRef, messageOf, withTimeout } from './calendars-write-access.js'
 
 export interface ReminderEditDeps {
   readonly exceptions: CalendarReminderExceptions
@@ -66,14 +66,6 @@ function forSource<T extends CalendarEventDraft | CalendarEventUpdateDraft>(
   return { ...rest, ...(stores && reminders !== undefined ? { reminders } : {}) }
 }
 
-/**
- * What a log line says about an event: a short hash, the same for the same event, that names
- * neither the calendar nor the event (D1234: a log never names a calendar).
- */
-export function eventLogRef(calendarId: string, eventId: string): string {
-  return createHash('sha256').update(`${calendarId}\u0000${eventId}`).digest('hex').slice(0, 12)
-}
-
 export function withReminderChoices(
   inner: ICalendarsEditProvider,
   deps: ReminderEditDeps,
@@ -106,15 +98,7 @@ export function withReminderChoices(
     }
     try {
       const listed = await withTimeout(source.provider.listCalendars(), deps.timeoutMs)
-      deps.listing?.remember(
-        source.id,
-        listed.map((cal) => ({
-          id: stampCalendarId(source.id, cal.id),
-          name: cal.name,
-          sourceId: source.id,
-          storesReminders: cal.storesReminders === true,
-        })),
-      )
+      listedCalendarsOf(source.id, listed, deps.listing)
       return listed.find((c) => c.id === localId)?.storesReminders === true
     } catch {
       return false

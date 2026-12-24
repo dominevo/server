@@ -4,6 +4,7 @@
  * source of a stamped calendar, the per-call timeout, the stamp and unstamp of ids, and the one
  * log line per refusal. Every expected refusal is an ANSWER, never a thrown error.
  */
+import { createHash } from 'node:crypto'
 import type {
   CalendarEvent,
   CalendarWriteOp,
@@ -96,6 +97,8 @@ export interface WriteAccess {
     calendarId: string,
     label?: string,
   ) => Promise<Owner | CalendarWriteResult>
+  /** The source and the opaque reference a log line carries in place of the calendar's id. */
+  readonly where: (calendarId: string) => CalendarLogWhere
   /** A source call that threw or timed out, as the refusal it is. */
   readonly failure: (
     label: string,
@@ -105,14 +108,47 @@ export interface WriteAccess {
   ) => CalendarWriteResult
 }
 
+/**
+ * What a log line says about a calendar: a short hash, the same for the same calendar, that does
+ * not name it (D1234: a log never names a calendar).
+ */
+export function calendarLogRef(calendarId: string): string {
+  return createHash('sha256').update(calendarId).digest('hex').slice(0, 12)
+}
+
+/** The same for one event of a calendar. */
+export function eventLogRef(calendarId: string, eventId: string): string {
+  return createHash('sha256').update(`${calendarId}\u0000${eventId}`).digest('hex').slice(0, 12)
+}
+
+/** A sentence written for the caller, with the calendar's id taken out before it is logged. */
+export function detailForLog(detail: string, calendarId: string): string {
+  return detail.split(calendarId).join(calendarLogRef(calendarId))
+}
+
+/** Where a write went, as a log line may say it. */
+export interface CalendarLogWhere {
+  readonly sourceId: string | null
+  readonly calendar: string
+}
+
 export function createWriteAccess(deps: CalendarsWriterDeps): WriteAccess {
+  function where(calendarId: string): CalendarLogWhere {
+    return {
+      sourceId: candidates(calendarId)[0]?.id ?? null,
+      calendar: calendarLogRef(calendarId),
+    }
+  }
+
   function refused(
     label: string,
     calendarId: string,
     reason: CalendarWriteRefusalReason,
     detail: string,
   ): CalendarWriteResult {
-    deps.logger.info('calendar write refused', { meta: { op: label, calendarId, reason, detail } })
+    deps.logger.info('calendar write refused', {
+      meta: { op: label, ...where(calendarId), reason, detail: detailForLog(detail, calendarId) },
+    })
     return refuse(reason, detail)
   }
 
@@ -135,7 +171,12 @@ export function createWriteAccess(deps: CalendarsWriterDeps): WriteAccess {
   ): CalendarWriteResult {
     const timedOut = err instanceof SourceTimeout
     deps.logger.warn('calendar write refused: the source did not complete it', {
-      meta: { op: label, sourceId, calendarId, error: messageOf(err) },
+      meta: {
+        op: label,
+        sourceId,
+        calendar: calendarLogRef(calendarId),
+        error: detailForLog(messageOf(err), calendarId),
+      },
     })
     return refuse(timedOut ? 'source-unavailable' : 'source-failed', messageOf(err))
   }
@@ -180,5 +221,5 @@ export function createWriteAccess(deps: CalendarsWriterDeps): WriteAccess {
     return refused(label, calendarId, 'not-found', `no calendar '${calendarId}'`)
   }
 
-  return { refused, resolve, failure }
+  return { refused, resolve, failure, where }
 }

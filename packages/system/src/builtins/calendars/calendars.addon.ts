@@ -92,7 +92,7 @@ export class CalendarsAddon extends BaseAddon {
       rules: notifyStore,
       ledger: CalendarReminderLedger.of(records),
       choices: (calendarIds) => exceptions.forCalendars(calendarIds),
-      pruneChoices: (nowMs, stillThere) => exceptions.pruneEnded(nowMs, stillThere),
+      reviewChoices: (nowMs, look) => exceptions.review(nowMs, look),
       targets: () => listNotificationTargets(this.ctx.api),
       isAdmin: async (userId) =>
         (await this.ctx.api.userManagement.listUsers.query()).some(

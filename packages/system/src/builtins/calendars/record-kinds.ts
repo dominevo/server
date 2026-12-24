@@ -147,7 +147,7 @@ const _calendarsRecordKinds = defineRecordKinds({
     at: 'none',
     indexes: [{ name: 'calendar', fields: ['calendarId'] }],
     retention: {
-      none: 'the only copy of a reminder choice the calendar itself cannot store; the reminder plan removes the row of a single event a week after it ended, the row of a series or of an event deleted at its source stays, a few bytes',
+      none: 'the only copy of a reminder choice the calendar itself cannot store; the reminder plan removes the row of a single event once its calendar was read completely without it and its last known end is over a week ago; the row of a series, or of a calendar no plan reads, stays, a few bytes',
     },
   },
   'reminder-ledger': {

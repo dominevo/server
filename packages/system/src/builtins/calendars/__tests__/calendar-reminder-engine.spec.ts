@@ -210,7 +210,7 @@ async function world(): Promise<World> {
       },
       ledger,
       choices: (ids) => exceptions.forCalendars(ids),
-      pruneChoices: (nowMs, stillThere) => exceptions.pruneEnded(nowMs, stillThere),
+      reviewChoices: (nowMs, look) => exceptions.review(nowMs, look),
       targets: async () => {
         if (w.failTargets) throw new Error('targets are down')
         return {
@@ -747,6 +747,56 @@ describe('a rule that cannot be read', () => {
   })
 })
 
+describe('a plan pass that lands inside a hand-over', () => {
+  it('a reminder cancelled while the send door was answering stays cancelled and is called back', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    const gate = door()
+    w.duringRaise = gate.wait
+    const handOver = w.engine.fire()
+    await until(() => w.raised.length === 1)
+    // The event is deleted meanwhile: two complete reads without it cancel the planned row.
+    w.source = []
+    await w.engine.sync('far')
+    await w.engine.sync('far')
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'cancelled' })
+    expect(w.cancelledKeys).toEqual([])
+    gate.open()
+    await handOver
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'cancelled',
+      reason: 'cancelled-after-raise',
+    })
+    expect(w.cancelledKeys).toEqual([w.raised[0]?.occurrenceKey])
+  })
+
+  it('a reminder cancelled while an earlier one was being handed over is not sent', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.rules.save('bob', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    const gate = door()
+    w.duringRaise = gate.wait
+    // Both rows were listed as due; the first is at the send door.
+    const handOver = w.engine.fire()
+    await until(() => w.raised.length === 1)
+    const second = w.raised[0]?.recipients.some((r) => r.kind === 'user' && r.userId === 'ann')
+      ? 'bob'
+      : 'ann'
+    await w.rules.save(second, rule({ remindersEnabled: false }), T0)
+    await w.engine.sync('far')
+    expect(await w.rowOf(second, 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'cancelled' })
+    w.duringRaise = async () => {}
+    gate.open()
+    await handOver
+    expect(w.raised).toHaveLength(1)
+    expect(await w.rowOf(second, 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'cancelled' })
+  })
+})
+
 describe('a hand-over that lands inside a plan pass', () => {
   it('the reminder handed over meanwhile is called back at the send door, not just struck out', async () => {
     const w = await world()
@@ -941,6 +991,51 @@ describe('the reminder choices of ended events', () => {
     w.source = [timed('occ-9', T0 + 2 * HOUR, { seriesId: 'weekly' })]
     await w.engine.sync('far')
     expect(await w.exceptions.get(CAL, 'src:weekly')).toEqual({ reminders: [] })
+  })
+
+  it('a calendar nobody reads any more keeps the choice of an event that is still ahead', async () => {
+    const w = await world()
+    // Ann follows another calendar: the pass runs, and never reads the one the choice is for.
+    await w.rules.save(
+      'ann',
+      rule({ followed: { 'src:home': { enabled: true, reminders: [{ minutesBefore: 30 }] } } }),
+      T0,
+    )
+    // The end the hub last knew is long past; the event itself was moved three days ahead.
+    await w.exceptions.replace(CAL, 'src:e1', { reminders: [] }, ENDED, { endMs: ENDED })
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:e1')).toEqual({ reminders: [] })
+  })
+
+  it('reminders switched off keep every choice', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule({ remindersEnabled: false }), T0)
+    await w.rules.save(
+      'bob',
+      rule({ followed: { 'src:home': { enabled: true, reminders: [{ minutesBefore: 30 }] } } }),
+      T0,
+    )
+    await w.exceptions.replace(CAL, 'src:e1', { reminders: [] }, ENDED, { endMs: ENDED })
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:e1')).toEqual({ reminders: [] })
+  })
+
+  it('an event moved at its source is judged on the date it has now', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.exceptions.replace(CAL, 'src:e1', { reminders: [] }, ENDED, { endMs: ENDED })
+    // The pass reads it three days ahead: the end kept beside the choice follows.
+    w.source = [timed('e1', T0 + 3 * DAY)]
+    await w.engine.sync('far')
+    // Later deleted at its source: the calendar is read completely and the event is not in it,
+    // but its last known end is not a week old.
+    w.source = []
+    await w.engine.sync('far')
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:e1')).toEqual({ reminders: [] })
+    w.now = T0 + 3 * DAY + HOUR + 7 * DAY + 1
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:e1')).toBeNull()
   })
 
   it('a calendar that could not be read keeps every choice', async () => {

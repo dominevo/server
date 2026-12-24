@@ -118,10 +118,10 @@ function fake(options: FakeOptions = {}): Fake {
   return { provider, created, updated, deleted, got }
 }
 
-function writer(sources: Readonly<Record<string, Fake>>, timeoutMs = 25) {
+function writer(sources: Readonly<Record<string, Fake>>, timeoutMs = 25, log = logger()) {
   return createCalendarsWriter({
     sources: () => Object.entries(sources).map(([id, f]) => ({ id, provider: f.provider })),
-    logger: logger(),
+    logger: log,
     timeoutMs,
   })
 }
@@ -490,5 +490,40 @@ describe('moveEvent: the source own move', () => {
     const result = await writer({ a }).moveEvent({ ...MOVE, scope: 'series' })
     expect(result).toMatchObject({ ok: false, reason: 'series-not-movable' })
     untouched(a)
+  })
+})
+
+describe('moveEvent: what its log lines say (planning#1452)', () => {
+  it('no line names a calendar: refused, refused by the source, unknown outcome, left behind', async () => {
+    const log = logger()
+    const refusing = fake({
+      create: async () => ({ ok: false, reason: 'invalid', detail: 'too long' }),
+    })
+    const throwing = fake({
+      create: async () => {
+        throw new Error("calendar 'b:c1' is locked")
+      },
+    })
+    const keeping = fake({
+      remove: async () => ({ ok: false, reason: 'read-only', detail: 'kept' }),
+    })
+    await writer({ a: fake() }, 25, log).moveEvent({ ...MOVE, targetCalendarId: 'a:c1' })
+    await writer({ a: fake() }, 25, log).moveEvent({ ...MOVE, calendarId: 'a:gone' })
+    await writer({ a: fake(), b: refusing }, 25, log).moveEvent(CROSS)
+    await writer({ a: fake(), b: throwing }, 25, log).moveEvent(CROSS)
+    await writer({ a: keeping, b: fake() }, 25, log).moveEvent(CROSS)
+    const calls = [log.info, log.warn, log.error].flatMap((fn) => vi.mocked(fn).mock.calls)
+    expect(calls.map(([message]) => message)).toEqual(
+      expect.arrayContaining([
+        'calendar write refused',
+        'calendar write refused by the source',
+        'calendar move: the outcome of a write is unknown',
+      ]),
+    )
+    expect(calls.some(([message]) => /^calendar move: (?!the outcome)/.test(message))).toBe(true)
+    const lines = JSON.stringify(calls)
+    for (const id of ['a:c1', 'a:c2', 'b:c1', 'a:gone', 'calendarId']) {
+      expect(lines).not.toContain(id)
+    }
   })
 })

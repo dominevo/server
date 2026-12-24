@@ -265,4 +265,29 @@ describe('what the sources listed lately', () => {
     now += CALENDAR_LISTING_FRESH_MS + 1
     expect(listing.recent('ok', CALENDAR_LISTING_FRESH_MS)).toBeNull()
   })
+
+  it('a list in which a calendar cannot be read right now is answered and NOT remembered', async () => {
+    const listing = new CalendarListingMemo(() => 1_000)
+    const blocked: ICalendarSourceProvider = {
+      listCalendars: async () => [
+        {
+          id: 'work',
+          name: 'Work',
+          source: 'addon',
+          enabled: true,
+          writes: [],
+          readBlocked: { reason: 'unreachable' },
+        },
+      ],
+      listEvents: async () => [],
+    }
+    const out = await listCalendarsChecked({
+      sources: () => [{ id: 'off', provider: blocked }],
+      timeoutMs: 1_000,
+      logger: quietLogger(),
+      listing,
+    })
+    expect(out.calendars.map((c) => c.id)).toEqual(['off:work'])
+    expect(listing.recent('off', CALENDAR_LISTING_FRESH_MS)).toBeNull()
+  })
 })

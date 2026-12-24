@@ -56,7 +56,7 @@ export function createCalendarsWriter(deps: CalendarsWriterDeps): ICalendarsEdit
       const result = restamp(owner.source.id, await withTimeout(pending, deps.timeoutMs))
       if (!result.ok) {
         deps.logger.info('calendar write refused by the source', {
-          meta: { op, calendarId, reason: result.reason },
+          meta: { op, ...access.where(calendarId), reason: result.reason },
         })
       }
       return result

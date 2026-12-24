@@ -19,6 +19,7 @@ import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records
 import {
   CalendarReminderExceptions,
   overlayReminderChoices,
+  type ReminderChoiceLook,
 } from '../calendar-reminder-exceptions.js'
 import { CALENDAR_LISTING_FRESH_MS, CalendarListingMemo } from '../calendars-checked-read.js'
 import { withReminderChoices } from '../calendars-edit-reminders.js'
@@ -46,6 +47,8 @@ interface FakeSource {
   listed: number
   /** The source answers a create with the master of a series. */
   asSeries: boolean
+  /** The source lists its calendar as one it cannot read right now. */
+  blocked: boolean
 }
 
 /** A source with one calendar `cal`; it mints `e1`, `e2`… and keeps what it is given. */
@@ -64,7 +67,7 @@ function source(storesReminders: boolean): FakeSource {
   const provider: ICalendarSourceProvider = {
     listCalendars: async () => {
       fake.listed += 1
-      return [info]
+      return [fake.blocked ? { ...info, readBlocked: { reason: 'unreachable' as const } } : info]
     },
     listEvents: async () => [...events.values()],
     createEvent: async (input) => {
@@ -82,7 +85,15 @@ function source(storesReminders: boolean): FakeSource {
     },
     updateEvent: async (input) => {
       updated.push(input)
-      return { ok: true }
+      const before = events.get(input.eventId)
+      if (before === undefined) return { ok: true }
+      const event: CalendarEvent = {
+        ...before,
+        startMs: input.event.startMs ?? before.startMs,
+        endMs: input.event.endMs ?? before.endMs,
+      }
+      events.set(input.eventId, event)
+      return { ok: true, event }
     },
     deleteEvent: async (input) => {
       events.delete(input.eventId)
@@ -101,6 +112,7 @@ function source(storesReminders: boolean): FakeSource {
     updated,
     events,
     listed: 0,
+    blocked: false,
     asSeries: false,
   }
   return fake
@@ -352,14 +364,17 @@ describe('what a write costs and leaves behind (planning#1452 review)', () => {
     expect(lines).not.toContain('plain:e1')
   })
 
+  /** A pass that read the calendar completely and did not find the event. */
+  const absent: ReminderChoiceLook = () => ({ kind: 'absent' })
+
   it('the choice of a single event is forgotten a week after it ended, not before', async () => {
     const w = await world()
     await w.edit.createEvent({
       calendarId: 'plain:cal',
       event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
     })
-    expect(await w.exceptions.pruneEnded(TIMED.endMs + WEEK, () => false)).toBe(0)
-    expect(await w.exceptions.pruneEnded(TIMED.endMs + WEEK + 1, () => false)).toBe(1)
+    expect((await w.exceptions.review(TIMED.endMs + WEEK, absent)).pruned).toBe(0)
+    expect((await w.exceptions.review(TIMED.endMs + WEEK + 1, absent)).pruned).toBe(1)
     expect(await w.exceptions.get('plain:cal', 'plain:e1')).toBeNull()
   })
 
@@ -370,7 +385,7 @@ describe('what a write costs and leaves behind (planning#1452 review)', () => {
       calendarId: 'plain:cal',
       event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
     })
-    expect(await w.exceptions.pruneEnded(TIMED.endMs + 100 * WEEK, () => false)).toBe(0)
+    expect((await w.exceptions.review(TIMED.endMs + 100 * WEEK, absent)).pruned).toBe(0)
     expect(await w.exceptions.get('plain:cal', 'plain:e1')).not.toBeNull()
   })
 
@@ -382,19 +397,87 @@ describe('what a write costs and leaves behind (planning#1452 review)', () => {
     })
     // Saved again by a caller that does not know what the event is.
     await w.exceptions.patch('plain:cal', 'plain:e1', { reminders: [{ minutesBefore: 5 }] }, 50)
-    expect(await w.exceptions.pruneEnded(TIMED.endMs + 100 * WEEK, () => false)).toBe(0)
+    expect((await w.exceptions.review(TIMED.endMs + 100 * WEEK, absent)).pruned).toBe(0)
   })
 
-  it('an event the caller says is still there keeps its choice', async () => {
+  it('a calendar the pass did not read keeps the choice, however old the event is', async () => {
     const w = await world()
     await w.edit.createEvent({
       calendarId: 'plain:cal',
       event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
     })
-    const still = vi.fn((calendarId: string, eventId: string) => {
-      return calendarId === 'plain:cal' && eventId === 'plain:e1'
+    const look = vi.fn<ReminderChoiceLook>(() => ({ kind: 'unread' }))
+    expect(await w.exceptions.review(TIMED.endMs + 100 * WEEK, look)).toEqual({
+      pruned: 0,
+      refreshed: 0,
     })
-    expect(await w.exceptions.pruneEnded(TIMED.endMs + WEEK + 1, still)).toBe(0)
-    expect(still).toHaveBeenCalledWith('plain:cal', 'plain:e1')
+    expect(look).toHaveBeenCalledWith('plain:cal', 'plain:e1')
+    expect(await w.exceptions.get('plain:cal', 'plain:e1')).not.toBeNull()
+  })
+
+  it('an update that only moves the event moves the end its choice is judged on', async () => {
+    const w = await world()
+    await w.edit.createEvent({
+      calendarId: 'plain:cal',
+      event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
+    })
+    const later = TIMED.endMs + 30 * WEEK
+    await w.edit.updateEvent({
+      calendarId: 'plain:cal',
+      eventId: 'plain:e1',
+      event: { ...TIMED, startMs: later - 1_000, endMs: later },
+    })
+    // A week after the date it USED to have: still wanted.
+    expect((await w.exceptions.review(TIMED.endMs + WEEK + 1, absent)).pruned).toBe(0)
+    expect(await w.exceptions.get('plain:cal', 'plain:e1')).toEqual({
+      reminders: [{ minutesBefore: 10 }],
+    })
+    expect((await w.exceptions.review(later + WEEK + 1, absent)).pruned).toBe(1)
+  })
+
+  it('an event read on another date has the end of its choice brought up to date', async () => {
+    const w = await world()
+    await w.edit.createEvent({
+      calendarId: 'plain:cal',
+      event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
+    })
+    const later = TIMED.endMs + 30 * WEEK
+    const seen: ReminderChoiceLook = () => ({ kind: 'present', endMs: later })
+    expect(await w.exceptions.review(TIMED.endMs + WEEK + 1, seen)).toEqual({
+      pruned: 0,
+      refreshed: 1,
+    })
+    expect(await w.exceptions.review(TIMED.endMs + WEEK + 1, seen)).toEqual({
+      pruned: 0,
+      refreshed: 0,
+    })
+    expect((await w.exceptions.review(TIMED.endMs + WEEK + 1, absent)).pruned).toBe(0)
+    expect((await w.exceptions.review(later + WEEK + 1, absent)).pruned).toBe(1)
+  })
+
+  it('an event read as a series loses its end: its choice is never forgotten by age', async () => {
+    const w = await world()
+    await w.edit.createEvent({
+      calendarId: 'plain:cal',
+      event: { ...TIMED, reminders: [{ minutesBefore: 10 }] },
+    })
+    const series: ReminderChoiceLook = () => ({ kind: 'present', endMs: null })
+    expect((await w.exceptions.review(TIMED.endMs + WEEK + 1, series)).refreshed).toBe(1)
+    expect((await w.exceptions.review(TIMED.endMs + 100 * WEEK, absent)).pruned).toBe(0)
+    expect(await w.exceptions.get('plain:cal', 'plain:e1')).toEqual({
+      reminders: [{ minutesBefore: 10 }],
+    })
+  })
+
+  it('a list of calendars with one that cannot be read right now is not remembered', async () => {
+    const w = await world()
+    w.plain.blocked = true
+    await w.edit.createEvent({ calendarId: 'plain:cal', event: TIMED })
+    expect(w.listing.recent('plain', CALENDAR_LISTING_FRESH_MS)).toBeNull()
+    w.plain.blocked = false
+    await w.edit.updateEvent({ calendarId: 'plain:cal', eventId: 'plain:e1', event: TIMED })
+    expect(w.listing.recent('plain', CALENDAR_LISTING_FRESH_MS)?.map((c) => c.id)).toEqual([
+      'plain:cal',
+    ])
   })
 })

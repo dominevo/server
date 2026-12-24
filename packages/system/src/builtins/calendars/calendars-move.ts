@@ -28,6 +28,8 @@ import {
   type Owner,
   SourceTimeout,
   type WriteAccess,
+  calendarLogRef,
+  detailForLog,
   isOwner,
   messageOf,
   notYours,
@@ -59,7 +61,7 @@ export function createCalendarsMover(
   deps: CalendarsWriterDeps,
   access: WriteAccess,
 ): ICalendarsEditProvider['moveEvent'] {
-  const { refused, resolve, failure } = access
+  const { refused, resolve, failure, where } = access
 
   /** A refusal the source ANSWERED: logged once, no unknown outcome. */
   function answered(
@@ -68,7 +70,7 @@ export function createCalendarsMover(
     detail?: string,
   ): CalendarMoveResult {
     deps.logger.info('calendar write refused by the source', {
-      meta: { op: LABEL, calendarId, reason },
+      meta: { op: LABEL, ...where(calendarId), reason },
     })
     return refusal(reason, detail)
   }
@@ -80,7 +82,7 @@ export function createCalendarsMover(
     detail: string,
   ): CalendarMoveResult {
     deps.logger.info('calendar write refused', {
-      meta: { op: LABEL, calendarId, reason, detail },
+      meta: { op: LABEL, ...where(calendarId), reason, detail: detailForLog(detail, calendarId) },
     })
     return refusal(reason, detail)
   }
@@ -88,7 +90,12 @@ export function createCalendarsMover(
   /** A write was sent and did not answer cleanly: the outcome is unknown. */
   function unknown(sourceId: string, calendarId: string, err: unknown): CalendarMoveResult {
     deps.logger.warn('calendar move: the outcome of a write is unknown', {
-      meta: { op: LABEL, sourceId, calendarId, error: messageOf(err) },
+      meta: {
+        op: LABEL,
+        sourceId,
+        calendar: calendarLogRef(calendarId),
+        error: detailForLog(messageOf(err), calendarId),
+      },
     })
     return {
       ok: false,
@@ -107,7 +114,7 @@ export function createCalendarsMover(
     outcomeUnknown: boolean,
   ): CalendarMoveFollowUp {
     deps.logger.warn(`calendar move: ${what}`, {
-      meta: { sourceId, calendarId, reason, outcomeUnknown },
+      meta: { sourceId, calendar: calendarLogRef(calendarId), reason, outcomeUnknown },
     })
     return {
       reason,
@@ -358,7 +365,7 @@ export function createCalendarsMover(
     const losses = got.carries.filter((loss) => !accepted.includes(loss))
     if (losses.length > 0) {
       deps.logger.info('calendar write refused', {
-        meta: { op: LABEL, calendarId: input.calendarId, reason: 'would-lose', losses },
+        meta: { op: LABEL, ...where(input.calendarId), reason: 'would-lose', losses },
       })
       return {
         ok: false,

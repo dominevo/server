@@ -29,8 +29,26 @@ export interface ReminderChoiceEvent {
   readonly endMs: number | null
 }
 
-/** Whether the event of a choice is still read, or cannot be told right now: its row then stays. */
-export type ReminderChoiceStillThere = (calendarId: string, eventId: string) => boolean
+/**
+ * What one plan pass can say about the event of a choice:
+ * - `unread`: its calendar was not read completely in this pass (nobody follows it, reminders are
+ *   off, the source did not answer). Nothing is known, so nothing is touched.
+ * - `present`: the pass read the event. `endMs` is its end when it is ONE event, `null` when it is
+ *   a series or part of one.
+ * - `absent`: its calendar was read completely and the event is not in what was read.
+ */
+export type ReminderChoiceSeen =
+  | { readonly kind: 'unread' }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'present'; readonly endMs: number | null }
+
+export type ReminderChoiceLook = (calendarId: string, eventId: string) => ReminderChoiceSeen
+
+/** What a review of the stored choices did. */
+export interface ReminderChoiceReview {
+  readonly pruned: number
+  readonly refreshed: number
+}
 
 /** The end of a written event when it is safe to forget its choice after it: a single event. */
 export function singleEventEndOf(
@@ -119,10 +137,14 @@ export class CalendarReminderExceptions {
     nowMs: number,
     event: ReminderChoiceEvent = { endMs: null },
   ): Promise<ReminderChoice> {
-    if (patch.reminders === undefined && patch.allDayReminder === undefined) {
-      return (await this.get(calendarId, eventId)) ?? {}
-    }
     const current = (await this.get(calendarId, eventId)) ?? {}
+    if (patch.reminders === undefined && patch.allDayReminder === undefined) {
+      // No reminder field, yet the write may have moved the event: the end kept beside an
+      // existing choice follows it, or the choice of an event moved LATER would be forgotten
+      // seven days after the date it no longer has.
+      if (!isEmptyChoice(current)) await this.replace(calendarId, eventId, current, nowMs, event)
+      return current
+    }
     const reminders = patch.reminders === undefined ? current.reminders : patch.reminders
     const allDayReminder =
       patch.allDayReminder === undefined ? current.allDayReminder : patch.allDayReminder
@@ -196,22 +218,42 @@ export class CalendarReminderExceptions {
   }
 
   /**
-   * Removes the choices of single events that ended more than
-   * {@link REMINDER_CHOICE_KEEP_AFTER_END_MS} ago. A row without `eventEndMs` (a series, or an
-   * event the hub could not tell from one) is never touched, and neither is one the caller says
-   * is `stillThere`: an event that became a series after its choice was saved is still read long
-   * after its first end. Returns how many rows went.
+   * Brings the stored choices in line with what a plan pass saw, in ONE read of the kind.
+   *
+   * A choice is REMOVED only when all of this holds: its calendar was read completely in this
+   * pass, the event is not in what was read, and the last end the hub knows for it is more than
+   * {@link REMINDER_CHOICE_KEEP_AFTER_END_MS} ago. A calendar nobody reads any more keeps its
+   * choices, and so does a row without `eventEndMs` (a series, or an event the hub could not
+   * tell from one).
+   *
+   * An event the pass READ has its kept end brought up to date: moved at its source, it is
+   * judged on the date it has now; seen as a series, it loses its end and is never removed by
+   * age. A read never GIVES an end to a row that has none: one occurrence of a series inside
+   * the window looks exactly like a single event.
    */
-  async pruneEnded(nowMs: number, stillThere: ReminderChoiceStillThere): Promise<number> {
-    const ended = (await this.rows())
-      .filter(
-        ({ body }) =>
-          body.eventEndMs !== undefined &&
-          body.eventEndMs + REMINDER_CHOICE_KEEP_AFTER_END_MS < nowMs &&
-          !stillThere(body.calendarId, body.eventId),
-      )
-      .map(({ id }) => id)
-    if (ended.length === 0) return 0
-    return this.kind.deleteMany(ended)
+  async review(nowMs: number, look: ReminderChoiceLook): Promise<ReminderChoiceReview> {
+    const ended: string[] = []
+    let refreshed = 0
+    for (const { id, body } of await this.rows()) {
+      if (body.eventEndMs === undefined) continue
+      const seen = look(body.calendarId, body.eventId)
+      if (seen.kind === 'unread') continue
+      if (seen.kind === 'absent') {
+        if (body.eventEndMs + REMINDER_CHOICE_KEEP_AFTER_END_MS < nowMs) ended.push(id)
+        continue
+      }
+      if (seen.endMs === body.eventEndMs) continue
+      const { eventEndMs: _stale, ...rest } = body
+      await this.kind.put({
+        id,
+        data: CalendarReminderExceptionBodySchema.parse({
+          ...rest,
+          ...(seen.endMs !== null ? { eventEndMs: seen.endMs } : {}),
+        }),
+      })
+      refreshed += 1
+    }
+    const pruned = ended.length === 0 ? 0 : await this.kind.deleteMany(ended)
+    return { pruned, refreshed }
   }
 }

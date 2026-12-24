@@ -18,6 +18,7 @@ import type {
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { createCalendarsWriter } from '../calendars-write.js'
+import { calendarLogRef } from '../calendars-write-access.js'
 
 function logger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -293,7 +294,7 @@ describe('calendars write: op declarations, stamps, logging', () => {
     expect(a.created).toHaveLength(0)
   })
 
-  it('logs one info line per typed refusal, with op, calendarId and reason', async () => {
+  it('logs one info line per typed refusal, with op, source, an opaque calendar reference and reason', async () => {
     const log = logger()
     const s = source([cal('waste', [])])
     const w = writerOf({ alpha: s.provider }, 200, log)
@@ -302,16 +303,46 @@ describe('calendars write: op declarations, stamps, logging', () => {
     expect(log.info).toHaveBeenCalledWith('calendar write refused', {
       meta: expect.objectContaining({
         op: 'delete',
-        calendarId: 'alpha:waste',
+        sourceId: 'alpha',
+        calendar: calendarLogRef('alpha:waste'),
         reason: 'read-only',
       }),
     })
     expect(log.info).toHaveBeenCalledWith('calendar write refused', {
       meta: expect.objectContaining({
         op: 'create',
-        calendarId: 'alpha:missing',
+        sourceId: 'alpha',
+        calendar: calendarLogRef('alpha:missing'),
         reason: 'not-found',
       }),
     })
+  })
+
+  it('no log line names the calendar: refused, refused by the source, and not completed', async () => {
+    const log = logger()
+    const s = source([cal('waste', []), cal('c1', ALL)], {
+      createEvent: async () => {
+        throw new Error("calendar 'alpha:c1' is locked")
+      },
+      updateEvent: async () => ({ ok: false, reason: 'unsupported', detail: 'no update service' }),
+    })
+    const w = writerOf({ alpha: s.provider }, 200, log)
+    await w.deleteEvent({ calendarId: 'alpha:waste', eventId: 'alpha:x' })
+    await w.createEvent({ calendarId: 'alpha:missing', event: DRAFT })
+    await w.createEvent({ calendarId: 'alpha:c1', event: DRAFT })
+    await w.updateEvent({ calendarId: 'alpha:c1', eventId: 'alpha:e', event: DRAFT })
+    const calls = [log.info, log.warn, log.error].flatMap((fn) => vi.mocked(fn).mock.calls)
+    const lines = JSON.stringify(calls)
+    expect(calls.map(([message]) => message)).toEqual(
+      expect.arrayContaining([
+        'calendar write refused',
+        'calendar write refused by the source',
+        'calendar write refused: the source did not complete it',
+      ]),
+    )
+    expect(lines).not.toContain('alpha:waste')
+    expect(lines).not.toContain('alpha:missing')
+    expect(lines).not.toContain('alpha:c1')
+    expect(lines).not.toContain('calendarId')
   })
 })

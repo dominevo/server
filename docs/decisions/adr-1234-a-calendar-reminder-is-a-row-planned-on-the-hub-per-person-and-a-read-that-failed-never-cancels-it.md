@@ -72,7 +72,8 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
 - A pass acts on a row as it is NOW: planning reads a row again before it cancels or
   rewrites it, handing over before it raises it. A reminder handed over while a plan pass
   was reading the calendars is called back at the send door, not struck out in the ledger
-  alone.
+  alone. The other way round too: a row cancelled while the send door was answering stays
+  cancelled, and the notification just handed over is called back.
 - Handing over reads only planned rows that are due and raises them through
   `notification-send` under the row's key, from the frozen copy, no earlier than a minute
   before they are due. A raise that was not stored or was rate limited leaves the row
@@ -90,7 +91,9 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   person later moves their all-day time (the all-day key carries no time).
 
 Log lines name the row key and the person's id, never a title, a place or a calendar. The
-write path names the source and, for one event, a short hash of calendar and event.
+write path (create, update, delete, move, and their refusals) names the source and a
+short hash of the calendar, or of calendar and event; a calendar id inside a refusal
+sentence is replaced by that hash before the sentence is logged.
 
 ## Consequences
 
@@ -100,14 +103,24 @@ write path names the source and, for one event, a short hash of calendar and eve
   from the frozen copy, even if the event was meanwhile changed at the source.
 - An event deleted at the source can still remind once if it was due between the two
   reads that confirm it gone (planning runs every 2 minutes for the next 3 hours).
-- A kept choice is removed a week after its event ended only when the write that saved
-  it returned ONE event that is not a series and not part of one, and only while the plan
-  no longer reads that event and its calendar was read. The choice of a series, of an
-  event the hub cannot tell from one, and of an event deleted at its source before it
-  ended stays until then or for good: a few bytes each.
+- A kept choice carries the end of its event only when a write returned ONE event that is
+  not a series and not part of one. It is removed only when all of this holds: its
+  calendar was read completely in this far pass, the event is not in what was read, and
+  that end is more than a week ago. A calendar no pass reads (nobody follows it, reminders
+  are off, its source did not answer) keeps its choices, whatever their age.
+- The kept end follows the event. Every write through the hub lands it again, a
+  date-only update included; a write that does not return the event clears it, and the
+  choice is then never removed by age. A far pass that reads the event brings the end up
+  to date, and clears it when the event is now a series. A read never gives an end to a
+  choice that has none: one occurrence of a series inside the window looks like a single
+  event. The choice of a series, and of an event the hub cannot tell from one, stays for
+  good: a few bytes each.
+- Not covered: an event whose end is more than a week past, moved at its source straight
+  beyond the 29 days a pass reads. The pass does not see it and its choice goes.
 - The write path asks a source for its calendars at most once every five minutes to learn
   whether it stores reminders; the writer's own check that the calendar takes the write
-  still asks every time.
+  still asks every time. Only a list the source really answered is remembered: one in
+  which a calendar is marked as not readable right now, or a failed one, is not.
 - Resetting a stored event's reminders to the calendar default on a source that also
   holds e-mail reminders drops that event's e-mail overrides; editing the popup list
   keeps them.
