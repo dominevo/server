@@ -34,6 +34,7 @@ import {
   type LastPublishedShapesSchema,
 } from '../hap-export.addon.js'
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
+import { stubOf } from './hap-pairing-fixture.js'
 import { accessoryUuidFor } from '../mappers/kind.js'
 import type { DeviceMapper } from '../mappers/types.js'
 import {
@@ -105,6 +106,10 @@ class TestAddon extends ExportHapAddon {
   /** Bindings of one device, when they differ from `bindings`. */
   bindingsOf = new Map<number, string[]>()
   builtIds: number[] = []
+  /** How many of the next builds throw. */
+  failingBuilds = 0
+  /** While set, a device read waits for it: a reconcile held in flight. */
+  readGate: Promise<void> | null = null
   bridgeAdds: Accessory[] = []
   /** The camera's RTSP profiles; `null` = the camera-streams provider does not answer. */
   profiles: readonly RtspEntryLike[] | null = PROFILES
@@ -156,17 +161,10 @@ class TestAddon extends ExportHapAddon {
           },
         },
       },
-      fetchDevice: async (deviceId: number) => ({
-        binding: {
-          entries: (this.bindingsOf.get(deviceId) ?? this.bindings).map((capName) => ({ capName })),
-        },
-        cameraStreams: {
-          getProfileRtspEntries: async () => {
-            if (this.profiles === null) throw new Error('no provider registered for camera-streams')
-            return this.profiles
-          },
-        },
-      }),
+      fetchDevice: async (deviceId: number) => {
+        if (this.readGate !== null) await this.readGate
+        return this.deviceProxy(deviceId)
+      },
       settings: { readDeviceStore: async () => ({}), writeDeviceStore: async () => {} },
       logger: recordingLogger(this.infos),
       eventBus: {
@@ -179,6 +177,20 @@ class TestAddon extends ExportHapAddon {
     }
     // The one type boundary of this harness: no `AddonContext` test double exists.
     return fake as unknown as ExportHapAddon['ctx']
+  }
+
+  private deviceProxy(deviceId: number) {
+    return {
+      binding: {
+        entries: (this.bindingsOf.get(deviceId) ?? this.bindings).map((capName) => ({ capName })),
+      },
+      cameraStreams: {
+        getProfileRtspEntries: async () => {
+          if (this.profiles === null) throw new Error('no provider registered for camera-streams')
+          return this.profiles
+        },
+      },
+    }
   }
 
   protected override readonly exportSyncState: DurableState<ExportSyncState> = {
@@ -206,6 +218,10 @@ class TestAddon extends ExportHapAddon {
     entry: ExposedConfigEntry,
   ): Promise<DeviceMapper> {
     const id = Number.parseInt(entry.deviceId, 10)
+    if (this.failingBuilds > 0) {
+      this.failingBuilds -= 1
+      throw new Error('build failed')
+    }
     const caps = shapeCapsFor(entry.mapperKind, this.bindingsOf.get(id) ?? this.bindings)
     this.builds.push(caps)
     this.builtIds.push(id)
@@ -246,9 +262,8 @@ class TestAddon extends ExportHapAddon {
   }
 
   protected override exposureHandle() {
-    const none = { get: async () => null, put: async () => {} }
-    // A type boundary: only `get` and `put` of the record handle are reached here.
-    return none as unknown as ReturnType<ExportHapAddon['exposureHandle']>
+    // Only `get` of the record handle is reached here, and the record is absent.
+    return stubOf<ReturnType<ExportHapAddon['exposureHandle']>>({ get: async () => null })
   }
 
   deviceRemoved(deviceId: number): Promise<void> {
@@ -579,5 +594,69 @@ describe('a hold ends with what it was holding', () => {
     await windowEnds()
     expect(addon.builtIds).toEqual([CAM_B, CAM])
     expect(addon.builds[1]).toEqual(shapeCapsFor('camera', VENDOR_CAPS))
+  })
+})
+
+describe('a hold belongs to the bridge runtime that opened it', () => {
+  it('a reconcile in flight when its bridge stops opens no window and publishes nothing', async () => {
+    const addon = await restarted()
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    expect(addon.lines('publish held')).toHaveLength(1)
+
+    // A reconcile starts and waits on its device read; the bridge stops under it.
+    let release: () => void = () => {}
+    addon.readGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    await addon.stop()
+    addon.readGate = null
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(addon.inst.deferredRemovals.size).toBe(0)
+    expect(addon.lines('publish held')).toHaveLength(1)
+    const dropped = addon.lines('reconcile dropped')
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]?.tags).toEqual({ deviceId: CAM })
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * (PUBLISH_HOLD_MAX_WINDOWS + 1))
+    expect(addon.builds).toHaveLength(0)
+  })
+})
+
+describe('a publish that fails at the end of a hold is tried again', () => {
+  it('one more window per failure, then the accessory is published', async () => {
+    const addon = await restarted()
+    addon.bindings = []
+    await addon.start()
+    addon.failingBuilds = 2
+    for (let window = 1; window <= PUBLISH_HOLD_MAX_WINDOWS; window += 1) await windowEnds()
+    expect(addon.builds).toHaveLength(0)
+    expect(addon.lines('publish after a hold failed')).toHaveLength(1)
+
+    await windowEnds()
+    expect(addon.builds).toHaveLength(0)
+    const retries = addon.lines('publish after a hold failed')
+    expect(retries).toHaveLength(2)
+    expect(retries[1]?.tags).toEqual({ deviceId: CAM })
+
+    await windowEnds()
+    expect(addon.builtIds).toEqual([CAM])
+    await vi.advanceTimersByTimeAsync(SHAPE_REMOVAL_CONFIRM_MS * 2)
+    expect(addon.builds).toHaveLength(1)
+  })
+
+  it('a confirmed removal whose publish fails is tried again after one window', async () => {
+    const addon = await restarted()
+    addon.bindings = [...VENDOR_CAPS]
+    await addon.start()
+    addon.failingBuilds = 1
+    await windowEnds()
+    expect(addon.builds).toHaveLength(0)
+    expect(addon.lines('publish after a hold failed')).toHaveLength(1)
+    await windowEnds()
+    expect(addon.builds).toEqual([shapeCapsFor('camera', VENDOR_CAPS)])
   })
 })

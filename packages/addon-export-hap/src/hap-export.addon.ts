@@ -2399,28 +2399,62 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
             unbuilt: true,
           })
     if (!this.removalsConfirmed(inst, entry.deviceId, missing, log, 'unbuilt')) return
+    if (!this.stillRunning(inst, log)) return
     const changed = last === undefined ? [] : describeShapeChange(last, current.shape)
     if (changed.length > 0) {
       log.info('export-hap: publishing accessory — shape changed since it was last published', {
         meta: { changed: changed.join('; '), to: current.key.slice(0, 12) },
       })
     }
-    await this.attachUnbuilt(inst, entry, log)
+    if (await this.attachUnbuilt(inst, entry, log)) return
+    // A publish that was held has no event owed to it: it tries again itself.
+    if (missing.length > 0) this.retryHeldPublish(inst, entry.deviceId, missing, log)
   }
 
+  /** Attach a device that has no accessory. False when the attach failed (logged). */
   private async attachUnbuilt(
     inst: BridgeInstance,
     entry: ExposedConfigEntry,
     log: IScopedLogger,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.attachMapper(inst, entry)
       await this.dropIfUnexposed(inst, entry.deviceId)
+      return true
     } catch (err) {
       log.warn('export-hap: reconcile attach failed', {
         meta: { error: errMsg(err) },
       })
+      return false
     }
+  }
+
+  /**
+   * Whether `inst` is still the runtime of its bridge. A reconcile in flight
+   * when the bridge stops (or restarts as a new instance) must not open a
+   * window, extend a hold or attach on the one that was torn down: its
+   * accessory would be published next to the new instance's copy.
+   */
+  private stillRunning(inst: BridgeInstance, log: IScopedLogger): boolean {
+    if (this.bridges.get(inst.id) === inst) return true
+    log.info('export-hap: reconcile dropped — its bridge was stopped while it ran', {
+      meta: { instanceId: inst.id },
+    })
+    return false
+  }
+
+  /** The publish that ended a hold failed: one more window, at the bound, tries it again. */
+  private retryHeldPublish(
+    inst: BridgeInstance,
+    deviceId: string,
+    missing: readonly string[],
+    log: IScopedLogger,
+  ): void {
+    if (!this.stillRunning(inst, log)) return
+    this.openRemovalWindow(inst, deviceId, missing, PUBLISH_HOLD_MAX_WINDOWS)
+    log.warn('export-hap: publish after a hold failed — trying again after one more window', {
+      meta: { missing: missing.join('; '), retryInMs: SHAPE_REMOVAL_CONFIRM_MS },
+    })
   }
 
   /**
@@ -2440,10 +2474,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     if (pending === undefined || !pending.due) return false
     // A live accessory stays up while its shape is unreadable: nothing to bound.
     if (inst.exposed.has(deviceId) || inst.builtShapes.has(deviceId)) return false
+    if (!this.stillRunning(inst, log)) return true
     if (pending.windows >= PUBLISH_HOLD_MAX_WINDOWS) {
       this.forgetDeferredRemoval(inst, deviceId)
       this.logHoldEnded(log, pending.removals, pending.windows)
-      await this.attachUnbuilt(inst, entry, log)
+      if (!(await this.attachUnbuilt(inst, entry, log)))
+        this.retryHeldPublish(inst, deviceId, pending.removals, log)
       return true
     }
     this.openRemovalWindow(inst, deviceId, pending.removals, pending.windows + 1)
@@ -2474,6 +2510,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const timer = setTimeout(() => {
       const waiting = inst.deferredRemovals.get(deviceId)
       if (waiting === undefined) return
+      if (this.bridges.get(inst.id) !== inst) {
+        inst.deferredRemovals.delete(deviceId)
+        return
+      }
       inst.deferredRemovals.set(deviceId, { ...waiting, due: true })
       this.runReconcile(inst, deviceId)
     }, SHAPE_REMOVAL_CONFIRM_MS)
@@ -2499,6 +2539,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     log: IScopedLogger,
     holding: 'live' | 'unbuilt' = 'live',
   ): boolean {
+    if (!this.stillRunning(inst, log)) return false
     const pending = inst.deferredRemovals.get(deviceId)
     if (removals.length === 0) {
       // What was missing is back, and the shape moved for another reason.
