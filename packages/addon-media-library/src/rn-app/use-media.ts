@@ -80,6 +80,7 @@ export const MEDIA_METHODS = [
   'getPlaybackLinks',
   'listSeasons',
   'listEpisodes',
+  'listAbsentEpisodes',
   'getProgress',
   'setProgress',
   'markWatched',

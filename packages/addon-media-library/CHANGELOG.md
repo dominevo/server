@@ -8,12 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.49] - 2026-12-24
+### Added
+
+- Media home: every shelf has See all, My list shows how many titles it holds and opens whole with a mark on what is watched, and new shelves for films and comedies not watched yet and series to finish
+- Film and series pages show rating, genres, file data and the audio and subtitle choice before you start; a series lists missing and upcoming episodes; on a computer the sections are a column and the home opens with what you are watching
 
 ### Changed
 
 - Media app: the series, movies and videos lists filter by state, genre and decade with counts, sort four ways and load while you scroll; search also finds people and single episodes, in groups, and a person opens their titles
 - Media lists: a filter group keeps every value the section holds, titles that start with a digit or a non-Latin letter have their own entries in the letter rail, very long titles page correctly
 - Media lists go back to the top after a new order, filter or letter, and a chip takes a letter back; search shows the first 12 per group with Show all
+- Playing on a TV with none set up now says where a Chromecast is added, or to ask an administrator
 
 ## [0.1.48] - 2026-12-24
 

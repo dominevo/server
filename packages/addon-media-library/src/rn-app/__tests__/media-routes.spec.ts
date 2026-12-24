@@ -29,6 +29,11 @@ describe('initialStateFor — every path of the host contract', () => {
     const cases: readonly [string, unknown][] = [
       ['/search', { name: 'Search', params: {} }],
       ['/settings', { name: 'Settings', params: {} }],
+      ['/list/my-list', { name: 'List', params: { id: 'my-list' } }],
+      [
+        '/list/comedies?genre=Com%C3%A9die',
+        { name: 'List', params: { id: 'comedies', genre: 'Comédie' } },
+      ],
       ['/person/42', { name: 'Person', params: { id: 42 } }],
       ['/movie/m1', { name: 'Movie', params: { id: 'm1' } }],
       ['/play/e9', { name: 'Play', params: { id: 'e9' } }],
@@ -51,6 +56,11 @@ describe('initialStateFor — every path of the host contract', () => {
         params: { id: 's1', season: null },
       })
     }
+  })
+
+  it('opens Home for a list it does not know, and for comedies without their genre', () => {
+    expect(parseMediaPath('/list/anything')).toBeNull()
+    expect(parseMediaPath('/list/comedies')).toBeNull()
   })
 
   it('opens Home for an unknown path', () => {

@@ -55,7 +55,7 @@ type CapClient = ReturnType<typeof useCapClient>
  * shell answers `null` for a method the hub does not expose and THROWS on a deadline or any other
  * failure, so a hub that is slow or restarting is an error on screen, never the older list.
  */
-async function ask(
+export async function askLibrary(
   client: CapClient,
   method: string,
   input: Readonly<Record<string, unknown>>,
@@ -78,14 +78,19 @@ export interface BrowseChoiceState {
 
 /**
  * The order and the filters of one section, remembered on this device. A list that is not a
- * section (the titles of one person) passes `remembered: false`: its choice lasts as long as the
- * screen, and is never stored under a key every such list would share.
+ * section (the titles of one person, the list behind a shelf) passes `remembered: false`: its
+ * choice starts at `initial`, lasts as long as the screen, and is never stored under a key every
+ * such list would share.
  */
-export function useBrowseChoice(section: string, remembered = true): BrowseChoiceState {
+export function useBrowseChoice(
+  section: string,
+  remembered = true,
+  initial: BrowseChoice = DEFAULT_CHOICE,
+): BrowseChoiceState {
   const storage = useKitStorage(CHOICE_NAMESPACE)
   const queryClient = useQueryClient()
   const queryKey = useMemo(() => [...CHOICE_KEY, section], [section])
-  const [own, setOwn] = useState<BrowseChoice>(DEFAULT_CHOICE)
+  const [own, setOwn] = useState<BrowseChoice>(initial)
   const stored = useQuery({
     queryKey,
     enabled: remembered && storage.ready,
@@ -138,7 +143,7 @@ export function useBrowsePages(request: BrowsePagesAsk): BrowsePagesResult {
     initialPageParam: from,
     getNextPageParam: (last: BrowsePage) => last.nextCursor ?? undefined,
     queryFn: async ({ pageParam }): Promise<BrowsePage> => {
-      const raw = await ask(
+      const raw = await askLibrary(
         client,
         'browse',
         withMediaLanguage(browseInput({ section, choice, personId, cursor: pageParam }), language),
@@ -151,7 +156,7 @@ export function useBrowsePages(request: BrowsePagesAsk): BrowsePagesResult {
       const method = LEGACY_METHOD[section]
       if (method === null) throw new Error('media library not available')
       const whole = parsePage(
-        await ask(client, method, withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language)),
+        await askLibrary(client, method, withMediaLanguage({ limit: BROWSE_PAGE_LIMIT }, language)),
       )
       if (whole === null) throw new Error('media library not available')
       return legacyPage(whole.items)
@@ -177,7 +182,7 @@ export function useLibrarySearch(
     enabled: enabled && trimmed.length > 0,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<SearchResults> => {
-      const raw = await ask(
+      const raw = await askLibrary(
         client,
         'searchLibrary',
         withMediaLanguage({ query: trimmed, limit }, language),
@@ -187,7 +192,7 @@ export function useLibrarySearch(
         if (results === null) throw new Error('unreadable search answer')
         return results
       }
-      const older = await ask(
+      const older = await askLibrary(
         client,
         'search',
         withMediaLanguage({ query: trimmed, limit: SEARCH_ALL_SIZE }, language),

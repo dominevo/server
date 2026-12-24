@@ -10,14 +10,15 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type FlatListHandle,
   type LayoutChangeEvent,
 } from 'react-native'
+import { useMediaFrame } from './media-frame.js'
 import { cardMenuProps } from './media-card-menu.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { gridLayout, GRID_GAP } from './media-grid.js'
+import { isWatched } from './media-home.js'
 import { progressFraction } from './media-progress.js'
 import { itemPath } from './media-routes.js'
 import {
@@ -26,6 +27,7 @@ import {
   watchActions,
   watchMenuShape,
 } from './media-watched.js'
+import { watchlistRefFor } from './media-watchlist.js'
 import { useWatchMenu, type WatchMenuRequest } from './use-watch-menu.js'
 import type { MediaItemSummary } from './media-model.js'
 import { useMediaUrls } from './use-media.js'
@@ -59,6 +61,8 @@ export interface MediaPosterGridProps {
    * return from a title — the list is left where the person scrolled it.
    */
   readonly listKey?: string
+  /** The rows are the person's My list: a watched title is marked, and the menu takes one off. */
+  readonly myList?: boolean
   readonly testID?: string
 }
 
@@ -75,6 +79,7 @@ export function MediaPosterGrid({
   minTile,
   rightInset = 0,
   listKey,
+  myList = false,
   testID,
 }: MediaPosterGridProps): React.JSX.Element {
   const listRef = useRef<FlatListHandle>(null)
@@ -84,9 +89,9 @@ export function MediaPosterGrid({
     shownKey.current = listKey
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [listKey])
-  const window = useWindowDimensions()
+  const { contentWidth } = useMediaFrame()
   const [measured, setMeasured] = useState<number | null>(null)
-  const width = (measured ?? givenWidth ?? window.width) - rightInset
+  const width = (measured ?? givenWidth ?? contentWidth) - rightInset
   const { colors } = useKitTheme()
   const nav = useMediaNav()
   const urls = useMediaUrls()
@@ -96,7 +101,7 @@ export function MediaPosterGrid({
     const shape = watchMenuShape(item.kind)
     if (shape === 'series') return watchMenu.seriesActions(item.id)
     if (shape === 'album') return ALBUM_WATCH_ACTIONS
-    return watchActions(item.progress?.watched === true ? 1 : 0, 1)
+    return watchActions(isWatched(item) ? 1 : 0, 1)
   }
   const bottomPadding = useBottomInset(bottomInset)
   const { columns, tileWidth } = gridLayout(width, SCREEN_GUTTER, minTile)
@@ -140,6 +145,7 @@ export function MediaPosterGrid({
                   title: item.title,
                   actions: gridActions(item),
                   run: async (watched) => singleOutcome(await watchMenu.markItem(item.id, watched)),
+                  ...(myList ? { watchlist: watchlistRefFor(item, undefined) } : {}),
                 }),
               t('media.common.options'),
             )}
@@ -152,6 +158,7 @@ export function MediaPosterGrid({
               progress={
                 item.kind === 'series' ? 0 : progressFraction(item.progress, item.durationMs)
               }
+              {...(myList && isWatched(item) ? { watchedLabel: t('media.movie.watched') } : {})}
             />
             <Text style={[styles.name, { color: colors.foreground }]} numberOfLines={2}>
               {item.title}

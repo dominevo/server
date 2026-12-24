@@ -52,6 +52,21 @@ export interface PlayParams extends ItemParams {
 export interface PersonParams {
   readonly id: number
 }
+/** The shelves of the home that have a full list behind them. */
+export const MEDIA_LISTS = [
+  'my-list',
+  'continue',
+  'recent',
+  'unwatched-movies',
+  'comedies',
+  'series-to-finish',
+] as const
+export type MediaListId = (typeof MEDIA_LISTS)[number]
+export interface MediaListParams {
+  readonly id: MediaListId
+  /** With `comedies`: the genre as the library spells it (the hub names genres in its language). */
+  readonly genre?: string
+}
 export type NoParams = Readonly<Record<string, never>>
 
 export type MediaRoute =
@@ -61,6 +76,7 @@ export type MediaRoute =
   | { readonly name: 'Album'; readonly params: ItemParams }
   | { readonly name: 'Play'; readonly params: PlayParams }
   | { readonly name: 'Cast'; readonly params: ItemParams }
+  | { readonly name: 'List'; readonly params: MediaListParams }
   | { readonly name: 'Person'; readonly params: PersonParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: NoParams }
@@ -111,6 +127,19 @@ export function castPath(sessionId: string): string {
 /** The titles of a person of the cast or crew. */
 export function personPath(personId: number): string {
   return `/person/${personId}`
+}
+
+/** The full list behind a shelf of the home. */
+export function listPath({ id, genre }: MediaListParams): string {
+  return genre === undefined ? `/list/${id}` : `/list/${id}?genre=${encodeURIComponent(genre)}`
+}
+
+function parseList(id: string | undefined, query: string): MediaRoute | null {
+  const known = MEDIA_LISTS.find((entry) => entry === id)
+  if (known === undefined) return null
+  if (known !== 'comedies') return { name: 'List', params: { id: known } }
+  const genre = decodeId(/(?:^|&)genre=([^&]*)(?:&|$)/.exec(query)?.[1])
+  return genre === null ? null : { name: 'List', params: { id: known, genre } }
 }
 
 function parseStartAt(query: string): number | null {
@@ -169,6 +198,8 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/settings') return { name: 'Settings', params: {} }
   const person = /^\/person\/(\d{1,15})$/.exec(clean)
   if (person !== null) return { name: 'Person', params: { id: Number(person[1]) } }
+  const listed = /^\/list\/([^/]+)$/.exec(clean)
+  if (listed !== null) return parseList(listed[1], query)
   const m = /^\/(series|movie|album|play|cast)\/([^/]+)$/.exec(clean)
   if (m === null) return null
   const id = decodeId(m[2])
@@ -203,6 +234,12 @@ export interface MediaStackState {
 const HOME_ROUTE: MediaStackState['routes'][number] = {
   name: 'Browse',
   params: { section: 'home' },
+}
+
+/** The section a link asks for; a link to anything else opens over Home. */
+export function openingSection(path: string): MediaSection {
+  const target = parseMediaPath(path)
+  return target?.name === 'Browse' ? target.params.section : 'home'
 }
 
 /** The stack a deep link opens on: Home underneath a screen, so Back from a deep link lands on Home. */

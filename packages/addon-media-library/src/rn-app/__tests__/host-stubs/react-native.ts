@@ -2,7 +2,7 @@
  * The slice of react-native the plugin's specs read: `Platform` for the pure modules, and plain DOM
  * stand-ins for the components so a screen can be mounted under jsdom (the host provides the real one).
  */
-import { createElement, useImperativeHandle, type ReactNode, type Ref } from 'react'
+import { createElement, useEffect, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { fakeHost, type PanConfig } from './fake-host.js'
 
 export const Platform = { OS: 'ios' as string }
@@ -35,7 +35,25 @@ function box(tag: string) {
     )
 }
 
-export const View = box('div')
+interface LaidOutProps extends BoxProps {
+  readonly onLayout?: (event: {
+    readonly nativeEvent: { readonly layout: { readonly width: number; readonly height: number } }
+  }) => void
+}
+
+/** Nothing is laid out under jsdom: a spec that needs a measured view gives it a height here. */
+export const viewLayout = { height: 0 }
+
+const DivBox = box('div')
+export function View(p: LaidOutProps): ReturnType<typeof createElement> {
+  const { onLayout } = p
+  useEffect(() => {
+    if (viewLayout.height === 0) return
+    onLayout?.({ nativeEvent: { layout: { width: windowSize.width, height: viewLayout.height } } })
+    // once, as the first layout is: a spec's callback is a new function on every render
+  }, [])
+  return createElement(DivBox, p)
+}
 export const Text = box('span')
 /** The scroller's content padding, flattened, so a spec can read what the page pads its end by. */
 function paddingBottomOf(style: unknown): number | undefined {
@@ -84,6 +102,7 @@ interface PressableProps extends BoxProps {
   readonly onAccessibilityAction?: (e: {
     readonly nativeEvent: { readonly actionName: string }
   }) => void
+  readonly accessibilityState?: { readonly selected?: boolean }
   readonly disabled?: boolean
   readonly style?: unknown
 }
@@ -116,6 +135,8 @@ export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
       },
       'data-testid': p.testID,
       'aria-label': p.accessibilityLabel,
+      'data-role': p.accessibilityRole,
+      'data-selected': p.accessibilityState?.selected,
       'data-bottom': bottomOf(p.style),
       disabled: p.disabled === true,
       onClick: () => p.onPress?.(),
@@ -171,6 +192,9 @@ export interface ListScroll {
 /** Every `scrollToOffset` the screens asked of a list, in order; a spec empties it before it looks. */
 export const listScrolls: ListScroll[] = []
 
+/** Every `scrollToIndex` the screens asked of a list, in order; a spec empties it before it looks. */
+export const listIndexScrolls: { readonly list: string | undefined; readonly index: number }[] = []
+
 /** What the list leaves free under itself, so a spec can read what it does not scroll beneath. */
 function marginBottomOf(style: unknown): number | undefined {
   if (typeof style !== 'object' || style === null) return undefined
@@ -185,7 +209,9 @@ export function FlatList<T>(p: FlatListProps<T>): ReturnType<typeof createElemen
       scrollToOffset: ({ offset, animated }) => {
         listScrolls.push({ list: p.testID, offset, animated })
       },
-      scrollToIndex: () => undefined,
+      scrollToIndex: ({ index }) => {
+        listIndexScrolls.push({ list: p.testID, index })
+      },
     }),
     [p.testID],
   )

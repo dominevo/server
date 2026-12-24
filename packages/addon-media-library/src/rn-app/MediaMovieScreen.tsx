@@ -1,13 +1,14 @@
 /**
  * MediaMovieScreen — a movie: its picture and facts, one button that plays or
  * resumes, the overview and how far it was watched. The sibling of the series
- * page, with the same hero, button and watched menu.
+ * page, with the same hero, button and watched menu. On a computer the poster stands on the left
+ * and everything else on the right.
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import { authedSource } from './media-urls.js'
 import { useIsFocused } from '@react-navigation/native'
 import React, { useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
@@ -15,6 +16,19 @@ import { useBottomInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, movieEntry, progressFraction } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
+import { MediaFactsBox } from './components/MediaFactsBox.js'
+import { MediaSameGenre } from './components/MediaSameGenre.js'
+import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
+import {
+  MediaTitleBackdrop,
+  MediaTitlePoster,
+  TITLE_POSTER_WIDTH,
+  titlePosterWidth,
+} from './components/MediaTitleBackdrop.js'
+import { MediaGenrePills, MediaTitleMeta } from './components/MediaTitleMeta.js'
+import { useMediaFrame } from './media-frame.js'
+import { useMediaNotice } from './use-media-notice.js'
+import { useTitleFacts } from './use-title-facts.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
 import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
@@ -37,7 +51,13 @@ import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 
-const HERO_HEIGHT = 260
+const HERO_HEIGHT = 200
+const TITLE_WIDE = 34
+const TRACK_WIDE = 440
+/** Under the shell's bar, which floats over the page. */
+const WIDE_TOP = 72
+/** A line of text longer than this is hard to follow. */
+const WIDE_BODY = 860
 
 export interface MediaMovieScreenProps {
   readonly movieId: string
@@ -120,6 +140,14 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     [hasDetail, computer, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
+  const notice = useMediaNotice()
+  const { contentWidth } = useMediaFrame()
+  const facts = useTitleFacts(
+    detail,
+    computer
+      ? { labelKey: 'media.info.directors', people: details.data?.directors ?? [] }
+      : undefined,
+  )
 
   if (item.isError || (item.isSuccess && detail === null)) {
     return (
@@ -133,13 +161,26 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   // "From the beginning" sits beside Resume, on a row it shares with My list.
   const resumable =
     detail !== undefined && detail !== null && detail.playable && !saved.isPending && entry.resume
-  const meta = [
-    detail?.year ?? null,
+  const metaParts = [
+    detail?.year?.toString() ?? null,
     durationMs !== null ? formatDuration(durationMs) : null,
     watched ? t('media.movie.watched') : null,
-  ]
-    .filter((p) => p !== null)
-    .join(' · ')
+  ].filter((p) => p !== null)
+  const meta = metaParts.join(' · ')
+  // Offered while the film is still to begin; the link is the source's, opened outside the app.
+  const trailerUrl = hasDetail && !resumable && !saved.isPending ? details.data?.trailerUrl : null
+  const trailerButton =
+    typeof trailerUrl === 'string' ? (
+      <MediaOutlineButton
+        icon="external-link"
+        label={t('media.movie.trailer')}
+        grow={!computer}
+        testID="media-trailer"
+        onPress={() => {
+          Linking.openURL(trailerUrl).catch(() => notice({ title: t('media.movie.trailerFailed') }))
+        }}
+      />
+    ) : null
   const fromStartButton = (
     <MediaOutlineButton
       icon="rotate-ccw"
@@ -157,80 +198,155 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     />
   )
   const hero = urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null)
+  const genres = details.data?.genres ?? []
 
-  return (
-    <View style={[styles.page, { backgroundColor: colors.background }]}>
-      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.movie.info')}
-          disabled={detail === undefined || detail === null}
-          onPress={() => setInfoOpen(true)}
-          style={[styles.hero, { backgroundColor: colors.surface }]}
-        >
-          {hero !== null ? (
-            <Image
-              source={authedSource(hero, urls.headersFor)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-            />
-          ) : null}
-          <LinearGradient
-            colors={[withAlpha(colors.background, 0), colors.background]}
+  const title =
+    detail === undefined ? (
+      <SkeletonBox style={styles.titleSkeleton} />
+    ) : (
+      <Text
+        style={[styles.title, computer ? styles.titleWide : null, { color: colors.foreground }]}
+        accessibilityRole="header"
+      >
+        {detail?.title}
+      </Text>
+    )
+  const metaLine = (
+    <MediaTitleMeta
+      parts={metaParts}
+      certification={details.data?.certification ?? null}
+      genres={computer ? [] : genres}
+    />
+  )
+  const banners = (
+    <>
+      {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
+      {elsewhere !== null ? (
+        <MediaPausedOnCard paused={elsewhere} onContinue={() => nav.open(playPath(movieId))} />
+      ) : null}
+    </>
+  )
+  const playButton = !hasDetail ? (
+    <SkeletonBox style={styles.cta} />
+  ) : !detail.playable ? (
+    <Text style={[styles.meta, { color: colors.foregroundMuted }]}>
+      {t('media.movie.unavailable')}
+    </Text>
+  ) : saved.isPending ? (
+    <SkeletonBox style={styles.cta} />
+  ) : (
+    <Pressable
+      accessibilityRole="button"
+      style={[
+        styles.cta,
+        computer ? styles.ctaMainWide : styles.ctaMain,
+        { backgroundColor: colors.primary },
+      ]}
+      onPress={play}
+    >
+      <Icon name="play" size={18} color={colors.primaryForeground} />
+      <Text style={[styles.ctaText, { color: colors.primaryForeground }]}>
+        {entry.resume
+          ? t('media.movie.resume', { time: formatClock(entry.positionMs) })
+          : t('media.movie.play')}
+      </Text>
+    </Pressable>
+  )
+  const track =
+    fraction > 0 && !watched ? (
+      <View
+        style={[
+          styles.track,
+          computer ? styles.trackWide : null,
+          { backgroundColor: colors.border },
+        ]}
+      >
+        <View
+          style={[
+            styles.fill,
+            { backgroundColor: colors.primary, width: `${Math.round(fraction * 100)}%` },
+          ]}
+        />
+      </View>
+    ) : null
+  const overview = detail?.overview ? (
+    <Text style={[styles.overview, { color: colors.foregroundMuted }]}>{detail.overview}</Text>
+  ) : null
+  const rest = (
+    <>
+      {hasDetail ? <MediaBlockedFor itemId={movieId} title={detail.title} /> : null}
+      <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+    </>
+  )
+
+  const phonePage = (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('media.movie.info')}
+        disabled={!hasDetail}
+        onPress={() => setInfoOpen(true)}
+        style={[styles.hero, { backgroundColor: colors.surface }]}
+      >
+        {hero !== null ? (
+          <Image
+            source={authedSource(hero, urls.headersFor)}
             style={StyleSheet.absoluteFill}
-            pointerEvents="none"
+            contentFit="cover"
+            cachePolicy="memory-disk"
           />
-          <View style={styles.heroText}>
-            {detail === undefined ? (
-              <SkeletonBox style={styles.titleSkeleton} />
-            ) : (
-              <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-                {detail?.title}
-              </Text>
-            )}
-            {meta.length > 0 ? (
-              <Text style={[styles.meta, { color: colors.foregroundMuted }]}>{meta}</Text>
-            ) : null}
+        ) : null}
+        <LinearGradient
+          colors={[withAlpha(colors.background, 0), colors.background]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View style={styles.heroText}>
+          {title}
+          {metaLine}
+        </View>
+      </Pressable>
+      <View style={styles.body}>
+        {banners}
+        <View style={styles.ctaRow}>
+          {playButton}
+          {!resumable && trailerButton === null && watchlistable ? watchlistButton(false) : null}
+        </View>
+        {track}
+        {resumable || trailerButton !== null ? (
+          <View style={styles.ctaRow}>
+            {resumable ? fromStartButton : null}
+            {watchlistable ? watchlistButton(true) : null}
+            {trailerButton}
           </View>
-        </Pressable>
+        ) : null}
+        <MediaFactsBox facts={facts} layout="rows" />
+        <MediaStartTracksRow detail={detail ?? null} />
+        {overview}
+        {rest}
+      </View>
+    </>
+  )
 
-        <View style={styles.body}>
-          {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
-          {elsewhere !== null ? (
-            <MediaPausedOnCard paused={elsewhere} onContinue={() => nav.open(playPath(movieId))} />
-          ) : null}
-          <View style={computer ? styles.ctaRowWide : styles.ctaRow}>
-            {detail !== undefined && detail !== null ? (
-              detail.playable && saved.isPending ? null : detail.playable ? (
-                <Pressable
-                  accessibilityRole="button"
-                  style={[
-                    styles.cta,
-                    computer ? styles.ctaMainWide : styles.ctaMain,
-                    { backgroundColor: colors.primary },
-                  ]}
-                  onPress={play}
-                >
-                  <Icon name="play" size={18} color={colors.primaryForeground} />
-                  <Text style={[styles.ctaText, { color: colors.primaryForeground }]}>
-                    {entry.resume
-                      ? t('media.movie.resume', { time: formatClock(entry.positionMs) })
-                      : t('media.movie.play')}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text style={[styles.meta, { color: colors.foregroundMuted }]}>
-                  {t('media.movie.unavailable')}
-                </Text>
-              )
-            ) : null}
-            {detail === undefined || (detail !== null && saved.isPending) ? (
-              <SkeletonBox style={styles.cta} />
-            ) : null}
-            {computer && resumable ? fromStartButton : null}
-            {computer && castable ? (
+  const widePage = (
+    <>
+      <MediaTitleBackdrop path={detail?.fanartPath ?? null} />
+      <View style={styles.wide}>
+        <MediaTitlePoster
+          path={detail?.posterPath ?? null}
+          width={titlePosterWidth(contentWidth, TITLE_POSTER_WIDTH)}
+          label={t('media.movie.info')}
+          onPress={() => setInfoOpen(true)}
+        />
+        <View style={styles.wideBody}>
+          {title}
+          {metaLine}
+          <MediaGenrePills genres={genres} />
+          {banners}
+          <View style={styles.ctaRowWide}>
+            {playButton}
+            {resumable ? fromStartButton : null}
+            {castable ? (
               <MediaOutlineButton
                 icon="cast"
                 label={castLabel}
@@ -238,8 +354,9 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
                 onPress={() => onCast()}
               />
             ) : null}
-            {(computer || !resumable) && watchlistable ? watchlistButton(false) : null}
-            {computer && hasDetail ? (
+            {watchlistable ? watchlistButton(false) : null}
+            {trailerButton}
+            {hasDetail ? (
               <MediaOutlineButton
                 icon="ellipsis"
                 label={menuLabel}
@@ -249,41 +366,27 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
               />
             ) : null}
           </View>
-          {resumable && !computer ? (
-            <View style={styles.ctaRow}>
-              {fromStartButton}
-              {watchlistable ? watchlistButton(true) : null}
-            </View>
-          ) : null}
-          {fraction > 0 && !watched ? (
-            <View style={[styles.track, { backgroundColor: colors.border }]}>
-              <View
-                style={[
-                  styles.fill,
-                  { backgroundColor: colors.primary, width: `${Math.round(fraction * 100)}%` },
-                ]}
-              />
-            </View>
-          ) : null}
-          {detail?.overview ? (
-            <Text style={[styles.overview, { color: colors.foregroundMuted }]}>
-              {detail.overview}
-            </Text>
-          ) : null}
-          {detail !== undefined && detail !== null ? (
-            <MediaBlockedFor itemId={movieId} title={detail.title} />
-          ) : null}
-          <MediaCastRow
-            details={details.data}
-            resolve={urls.resolve}
-            headersFor={urls.headersFor}
-          />
+          {track}
+          <MediaFactsBox facts={facts} layout="columns" />
+          <MediaStartTracksRow detail={detail ?? null} />
+          {overview}
+          {rest}
+          <MediaSameGenre itemId={movieId} genre={genres[0] ?? null} />
         </View>
+      </View>
+    </>
+  )
+
+  return (
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      {/* scroll-inset-ok: padded by useBottomInset (the kit inset floored at the safe area) */}
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
+        {computer ? widePage : phonePage}
       </ScrollView>
       <MediaSeriesInfoSheet
         heading={t('media.movie.info')}
         info={
-          infoOpen && detail !== undefined && detail !== null
+          infoOpen && hasDetail
             ? {
                 title: detail.title,
                 meta,
@@ -308,6 +411,7 @@ const styles = StyleSheet.create({
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
   heroText: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.lg, gap: SPACING.md },
   title: { fontSize: 26, fontWeight: TYPOGRAPHY.weight.bold },
+  titleWide: { fontSize: TITLE_WIDE },
   titleSkeleton: { height: 30, width: 220 },
   meta: { fontSize: 13 },
   body: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg, gap: SPACING.lg },
@@ -325,6 +429,14 @@ const styles = StyleSheet.create({
   ctaMainWide: { paddingHorizontal: SPACING['3xl'] },
   ctaText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
   track: { height: 4, borderRadius: RADIUS.pill, overflow: 'hidden' },
+  trackWide: { maxWidth: TRACK_WIDE },
   fill: { height: 4 },
+  wide: {
+    flexDirection: 'row',
+    gap: SPACING['3xl'],
+    paddingHorizontal: SPACING['3xl'],
+    paddingTop: WIDE_TOP,
+  },
+  wideBody: { flex: 1, maxWidth: WIDE_BODY, gap: SPACING.xl },
   overview: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
 })

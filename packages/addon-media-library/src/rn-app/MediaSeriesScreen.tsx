@@ -1,14 +1,13 @@
 /**
- * MediaSeriesScreen — a series: its picture and facts, one button that plays or
- * resumes, the seasons as a row of posters, and the episodes of the chosen season
- * (a virtualized list of fixed rows) with what the caller has watched. The main
- * button resumes the episode in progress; with none it plays the first episode
- * not yet watched. The jump button and a season change land on the first
- * unwatched episode of the season, centred.
+ * MediaSeriesScreen — a series: its picture and facts, one button that plays or resumes, the
+ * seasons (posters on a phone, pills on a computer) and the episodes of the chosen one: a
+ * virtualized list of fixed rows with what the caller has watched, the ones the library lacks set
+ * among them. The main button resumes the episode in progress; with none it plays the first episode
+ * not yet watched. The jump button and a season change land on the first unwatched episode of the
+ * season, centred.
  */
 import { MediaErrorState } from './MediaErrorState.js'
-import { cardMenuProps } from './media-card-menu.js'
-import { authedSource, type MediaUrls } from './media-urls.js'
+import { authedSource } from './media-urls.js'
 import { useIsFocused } from '@react-navigation/native'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -16,7 +15,6 @@ import {
   type FlatListHandle,
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -25,19 +23,32 @@ import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { MediaPoster } from './components/MediaPoster.js'
+import { AbsentEpisodeRow, EpisodeRow } from './components/MediaEpisodeRow.js'
+import { MediaFactsBox } from './components/MediaFactsBox.js'
+import { MediaSeasonPicker } from './components/MediaSeasonPicker.js'
+import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
+import {
+  MediaTitleBackdrop,
+  MediaTitlePoster,
+  SERIES_POSTER_WIDTH,
+  titlePosterWidth,
+} from './components/MediaTitleBackdrop.js'
+import { MediaGenrePills, MediaTitleMeta } from './components/MediaTitleMeta.js'
+import { seasonChoices, seriesRows, type SeriesRow } from './media-absent.js'
+import { useMediaFrame } from './media-frame.js'
+import { useAbsentEpisodes } from './use-absent-episodes.js'
+import { useTitleFacts } from './use-title-facts.js'
 import {
   episodeCode,
   formatDuration,
-  progressFraction,
   remainingMs,
   resumePositionMs,
   selectPlayEntry,
 } from './media-progress.js'
 import { playPath } from './media-routes.js'
 import {
-  EPISODE_ROW_HEIGHT,
-  EPISODE_THUMB,
+  PHONE_EPISODE_ROW,
+  computerEpisodeRow,
   episodeItemLayout,
   episodeIndexById,
   firstUnwatchedIndex,
@@ -45,16 +56,8 @@ import {
   openingSeason,
   overviewNeedsMore,
   resumingEpisode,
-  seasonCardPoster,
-  seasonLabelKey,
 } from './media-series.js'
-import {
-  episodeOverlay,
-  episodeThumbPath,
-  markSeason,
-  singleOutcome,
-  watchActions,
-} from './media-watched.js'
+import { episodeThumbPath, markSeason, singleOutcome, watchActions } from './media-watched.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
@@ -62,7 +65,7 @@ import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
 import { detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
-import type { MediaItemSummary, MediaSummaryRow } from './media-model.js'
+import type { MediaItemSummary } from './media-model.js'
 import {
   useContinue,
   useEpisodes,
@@ -86,9 +89,13 @@ import { CAST_BAR_SPACE } from './media-bottom-inset.js'
 import { useCastSheet } from './use-cast-sheet.js'
 import { useActiveCast } from './use-media-cast.js'
 
-export const HERO_HEIGHT = 320
-const SEASON_CARD = { width: 100, height: 150 } as const
-const SEASON_FRAME = 2
+export const HERO_HEIGHT = 240
+const WIDE_TITLE = 34
+/** Below the bar that floats over a computer's page. */
+const WIDE_TOP = 72
+/** Room for the facts under the poster when a season has few rows. */
+const WIDE_FACTS_SPACE = 240
+const POSTER_RATIO = 1.5
 const FAB_SIZE = 56
 
 export interface MediaSeriesScreenProps {
@@ -98,6 +105,14 @@ export interface MediaSeriesScreenProps {
   /** An episode item id to scroll into view once its season has loaded (a NEW EPISODES card). */
   readonly episodeId?: string | null
 }
+
+const NOT_HELD = { id: '', playable: false, progress: null } as const
+const heldOf = (rows: readonly SeriesRow[]) =>
+  rows.map((row) => (row.kind === 'episode' ? row.episode : NOT_HELD))
+/** The same choices as over the episodes, by the row they stand on: an absent row takes a place. */
+const unwatchedRowIndex = (rows: readonly SeriesRow[]): number => firstUnwatchedIndex(heldOf(rows))
+const episodeRowIndex = (rows: readonly SeriesRow[], id: string): number =>
+  episodeIndexById(heldOf(rows), id)
 
 export function MediaSeriesScreen({
   seriesId,
@@ -144,32 +159,53 @@ export function MediaSeriesScreen({
   const [headerHeight, setHeaderHeight] = useState(0)
   // A season was chosen or jumped to: once its episodes are on screen, land on its first unwatched one.
   const landOnUnwatched = useRef(false)
-  const episodeList = episodes.data
+  // What the library lacks, set among the episodes once those are read. The seasons are read from the season the page opened on, so choosing
+  // another does not take one away while its own answer is on the way.
+  const lacking = useAbsentEpisodes(seriesId, season)
+  const lackingSeasons = useAbsentEpisodes(seriesId, opening).absent
+  const rows = useMemo(
+    () => (episodes.data === undefined ? [] : seriesRows(episodes.data, lacking.absent, season)),
+    [episodes.data, lacking.absent, season],
+  )
+  // The rows move when the absent ones arrive: nothing is scrolled to before that is settled.
+  const landable = episodes.data !== undefined && lacking.settled ? rows : undefined
+  const choices = useMemo(
+    () => seasonChoices(seasons.data ?? [], lackingSeasons),
+    [seasons.data, lackingSeasons],
+  )
+  // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
+  const { computer } = useMediaDevice()
+  const { contentWidth } = useMediaFrame()
+  const posterWidth = titlePosterWidth(contentWidth, SERIES_POSTER_WIDTH)
+  const size = useMemo(
+    () => (computer ? computerEpisodeRow(SPACING['3xl'] * 2 + posterWidth) : PHONE_EPISODE_ROW),
+    [computer, posterWidth],
+  )
   // A requested episode is scrolled to once, when its season's rows are on screen; an id not in the list is ignored.
   const landOnEpisode = useRef(episodeId)
   useEffect(() => {
-    if (landOnEpisode.current === null || episodeList === undefined || headerHeight === 0) return
+    if (landOnEpisode.current === null || landable === undefined || headerHeight === 0) return
     if (season !== opening) return
-    const index = episodeIndexById(episodeList, landOnEpisode.current)
+    const index = episodeRowIndex(landable, landOnEpisode.current)
     landOnEpisode.current = null
     if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true })
-  }, [episodeList, season, opening, headerHeight])
+  }, [landable, season, opening, headerHeight])
   const getItemLayout = useCallback(
-    (_data: readonly MediaSummaryRow[] | null | undefined, index: number) =>
-      episodeItemLayout(index, headerHeight),
-    [headerHeight],
+    (_data: readonly SeriesRow[] | null | undefined, index: number) =>
+      episodeItemLayout(index, headerHeight, size.height),
+    [headerHeight, size.height],
   )
   useEffect(() => {
-    if (!landOnUnwatched.current || episodeList === undefined || headerHeight === 0) return
+    if (!landOnUnwatched.current || landable === undefined || headerHeight === 0) return
     landOnUnwatched.current = false
-    if (episodeList.length === 0) return
-    const index = firstUnwatchedIndex(episodeList)
+    if (landable.length === 0) return
+    const index = unwatchedRowIndex(landable)
     listRef.current?.scrollToIndex(
       index < 0
         ? { index: 0, viewPosition: 0, animated: true }
         : { index, viewPosition: 0.5, animated: true },
     )
-  }, [episodeList, season, headerHeight])
+  }, [landable, season, headerHeight])
   const chooseSeason = (next: number): void => {
     if (next === season) return
     landOnUnwatched.current = true
@@ -180,8 +216,8 @@ export function MediaSeriesScreen({
     if (jumpTo === null) return
     haptics.tap()
     if (jumpTo !== season) chooseSeason(jumpTo)
-    else if (episodeList !== undefined) {
-      const index = firstUnwatchedIndex(episodeList)
+    else {
+      const index = unwatchedRowIndex(rows)
       if (index >= 0)
         listRef.current?.scrollToIndex({
           index,
@@ -233,8 +269,6 @@ export function MediaSeriesScreen({
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openSeriesMenu)
   const cast = useCastSheet()
-  // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
-  const { computer } = useMediaDevice()
   // Under the player or the remote this page does not keep asking the hub what plays.
   const playing = useActiveCast(useIsFocused())
   // an episode of this series is on a TV: the page says so itself, in place of the bar
@@ -294,6 +328,14 @@ export function MediaSeriesScreen({
     [hasDetail, computer, castable, castLabel, menuLabel, onMenu, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
+  // The file the main button opens: a series has none of its own.
+  const playable = useItem(entry?.item.id ?? null).data ?? null
+  const facts = useTitleFacts(
+    playable,
+    computer
+      ? { labelKey: 'media.info.creators', people: details.data?.creators ?? [] }
+      : undefined,
+  )
 
   if (item.isError || (item.isSuccess && detail === null)) {
     return (
@@ -304,17 +346,130 @@ export function MediaSeriesScreen({
   }
 
   const seasonCount = seasons.data?.length ?? 0
-  const meta = [
-    detail?.year ?? null,
+  const metaParts = [
+    detail?.year?.toString() ?? null,
     seasonCount > 0 ? t('media.series.seasonCount', { count: seasonCount }) : null,
-  ]
-    .filter((p) => p !== null)
-    .join(' · ')
+  ].filter((p) => p !== null)
+  const meta = metaParts.join(' · ')
+  const genres = details.data?.genres ?? []
   const hero = urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null)
   const seriesPoster = detail?.posterPath ?? null
 
-  const header = (
-    <View onLayout={(e: LayoutChangeEvent) => setHeaderHeight(e.nativeEvent.layout.height)}>
+  const title =
+    detail === undefined ? (
+      <SkeletonBox style={styles.titleSkeleton} />
+    ) : (
+      <Text
+        style={[styles.title, computer ? styles.titleWide : null, { color: colors.foreground }]}
+        accessibilityRole="header"
+      >
+        {detail?.title}
+      </Text>
+    )
+  const metaLine = (
+    <MediaTitleMeta
+      parts={metaParts}
+      certification={details.data?.certification ?? null}
+      after={
+        computer && seriesTotal > 0
+          ? [t('media.series.episodesWatched', { watched: seriesWatched, total: seriesTotal })]
+          : []
+      }
+      genres={computer ? [] : genres}
+    />
+  )
+  const overview = detail?.overview ? (
+    <Text style={[styles.overview, { color: colors.foregroundMuted }]} numberOfLines={3}>
+      {detail.overview}
+      {!computer && overviewNeedsMore(detail.overview) ? (
+        <Text style={{ color: colors.foreground }}>{` ${t('media.series.more')}`}</Text>
+      ) : null}
+    </Text>
+  ) : null
+  const banners = (
+    <>
+      {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
+      {elsewhere !== null && entry !== null ? (
+        <MediaPausedOnCard paused={elsewhere} onContinue={() => play(entry.item)} />
+      ) : null}
+    </>
+  )
+  const buttons = (
+    <MediaSeriesActions
+      computer={computer}
+      playLabel={
+        entry === null
+          ? null
+          : entry.resume
+            ? t('media.series.resume', {
+                code: episodeCode(entry.item),
+                time: formatDuration(
+                  entry.item.progress === null
+                    ? 0
+                    : remainingMs(entry.item.progress, entry.item.durationMs),
+                ),
+              })
+            : t('media.series.play', { code: episodeCode(entry.item) })
+      }
+      onPlay={() => entry !== null && play(entry.item)}
+      onFromStart={entry !== null && fromStart ? () => nav.open(playPath(entry.item.id, 0)) : null}
+      onCast={castable ? () => onCast() : null}
+      onMenu={hasDetail ? () => onMenu() : null}
+      watchlisted={detail !== undefined && detail !== null ? detail.watchlisted === true : null}
+      onWatchlist={(next) => void setWatchlisted(seriesId, next)}
+    />
+  )
+  const tracks = <MediaStartTracksRow detail={playable} />
+  // Under the episodes: the seasons follow the buttons, as on the approved page.
+  const people = (
+    <View
+      testID="media-series-people"
+      style={[styles.body, computer ? { paddingLeft: size.left, paddingRight: size.right } : null]}
+    >
+      {detail !== undefined && detail !== null ? (
+        <MediaBlockedFor itemId={seriesId} title={detail.title} />
+      ) : null}
+      <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
+    </View>
+  )
+  const seasonPicker = (
+    <MediaSeasonPicker
+      seasons={choices}
+      selected={season}
+      computer={computer}
+      seriesPoster={seriesPoster}
+      onChoose={chooseSeason}
+    />
+  )
+  const markSeasonPills =
+    seasonActions.length > 0 ? (
+      <View style={styles.pills}>
+        {seasonActions.map((action) => {
+          const label = t(
+            action === 'watched'
+              ? 'media.series.markSeasonWatched'
+              : 'media.series.markSeasonUnwatched',
+          )
+          return (
+            <Pressable
+              key={action}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              style={[styles.pill, { borderColor: colors.border }]}
+              onPress={() => {
+                haptics.tap()
+                markSeasonNow(action === 'watched')
+              }}
+            >
+              <Text style={[styles.pillText, { color: colors.foreground }]}>{label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    ) : null
+
+  const phoneHeader = (
+    <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('media.series.info')}
@@ -336,159 +491,61 @@ export function MediaSeriesScreen({
           pointerEvents="none"
         />
         <View style={styles.heroText}>
-          {detail === undefined ? (
-            <SkeletonBox style={styles.titleSkeleton} />
-          ) : (
-            <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-              {detail?.title}
-            </Text>
-          )}
-          {meta.length > 0 ? (
-            <Text style={[styles.meta, { color: colors.foregroundMuted }]}>{meta}</Text>
-          ) : null}
-          {detail?.overview ? (
-            <Text style={[styles.overview, { color: colors.foregroundMuted }]} numberOfLines={3}>
-              {detail.overview}
-              {overviewNeedsMore(detail.overview) ? (
-                <Text style={{ color: colors.foreground }}>{` ${t('media.series.more')}`}</Text>
-              ) : null}
-            </Text>
-          ) : null}
+          {title}
+          {metaLine}
+          {overview}
         </View>
       </Pressable>
-
       <View style={styles.body}>
-        {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
-        {elsewhere !== null && entry !== null ? (
-          <MediaPausedOnCard paused={elsewhere} onContinue={() => play(entry.item)} />
-        ) : null}
-        <MediaSeriesActions
-          computer={computer}
-          playLabel={
-            entry === null
-              ? null
-              : entry.resume
-                ? t('media.series.resume', {
-                    code: episodeCode(entry.item),
-                    time: formatDuration(
-                      entry.item.progress === null
-                        ? 0
-                        : remainingMs(entry.item.progress, entry.item.durationMs),
-                    ),
-                  })
-                : t('media.series.play', { code: episodeCode(entry.item) })
-          }
-          onPlay={() => entry !== null && play(entry.item)}
-          onFromStart={
-            entry !== null && fromStart ? () => nav.open(playPath(entry.item.id, 0)) : null
-          }
-          onCast={castable ? () => onCast() : null}
-          onMenu={hasDetail ? () => onMenu() : null}
-          watchlisted={detail !== undefined && detail !== null ? detail.watchlisted === true : null}
-          onWatchlist={(next) => void setWatchlisted(seriesId, next)}
-        />
-        {detail !== undefined && detail !== null ? (
-          <MediaBlockedFor itemId={seriesId} title={detail.title} />
-        ) : null}
-        <MediaCastRow details={details.data} resolve={urls.resolve} headersFor={urls.headersFor} />
-
-        {seasonCount > 1 ? (
-          // scroll-inset-ok: a horizontal strip, not a screen scroller
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.seasonCards}
-          >
-            {(seasons.data ?? []).map((s) => {
-              const on = s.seasonNumber === season
-              return (
-                <Pressable
-                  key={s.seasonNumber}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  style={styles.seasonCard}
-                  onPress={() => {
-                    haptics.tap()
-                    chooseSeason(s.seasonNumber)
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.seasonFrame,
-                      { borderColor: on ? colors.primary : colors.background },
-                    ]}
-                  >
-                    <MediaPoster
-                      uri={urls.resolve(seasonCardPoster(s, seriesPoster))}
-                      headersFor={urls.headersFor}
-                      width={SEASON_CARD.width}
-                      height={SEASON_CARD.height}
-                    />
-                  </View>
-                  <Text
-                    style={[styles.seasonName, { color: on ? colors.primary : colors.foreground }]}
-                    numberOfLines={1}
-                  >
-                    {t(seasonLabelKey(s.seasonNumber), {
-                      number: s.seasonNumber,
-                    })}
-                  </Text>
-                  <Text style={[styles.seasonCount, { color: colors.foregroundMuted }]}>
-                    {t('media.series.seasonProgress', {
-                      watched: s.watchedCount,
-                      total: s.episodeCount,
-                    })}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </ScrollView>
-        ) : null}
+        {banners}
+        {buttons}
+        <MediaFactsBox facts={facts} layout="rows" />
+        {tracks}
+        {seasonPicker}
       </View>
-
       <View style={styles.episodes}>
         {seasonRow !== undefined ? (
-          <>
-            <View style={styles.seasonHead}>
-              <Text style={[styles.seasonTitle, { color: colors.foregroundMuted }]}>
-                {t('media.series.seasonWatched', {
-                  number: seasonRow.seasonNumber,
-                  watched: seasonRow.watchedCount,
-                  total: seasonRow.episodeCount,
-                })}
-              </Text>
-            </View>
-            {seasonActions.length > 0 ? (
-              <View style={styles.pills}>
-                {seasonActions.map((action) => (
-                  <Pressable
-                    key={action}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(
-                      action === 'watched'
-                        ? 'media.series.markSeasonWatched'
-                        : 'media.series.markSeasonUnwatched',
-                    )}
-                    style={[styles.pill, { borderColor: colors.border }]}
-                    onPress={() => {
-                      haptics.tap()
-                      markSeasonNow(action === 'watched')
-                    }}
-                  >
-                    <Text style={[styles.pillText, { color: colors.foreground }]}>
-                      {t(
-                        action === 'watched'
-                          ? 'media.series.markSeasonWatched'
-                          : 'media.series.markSeasonUnwatched',
-                      )}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-          </>
+          <Text style={[styles.seasonTitle, { color: colors.foregroundMuted }]}>
+            {t('media.series.seasonWatched', {
+              number: seasonRow.seasonNumber,
+              watched: seasonRow.watchedCount,
+              total: seasonRow.episodeCount,
+            })}
+          </Text>
         ) : null}
+        {markSeasonPills}
       </View>
+    </>
+  )
+  // The poster and the facts under it stand beside the head and the first rows, which leave them room.
+  const wideHeader = (
+    <>
+      <MediaTitleBackdrop path={detail?.fanartPath ?? null} />
+      <View style={[styles.aside, { width: posterWidth }]}>
+        <MediaTitlePoster
+          path={seriesPoster}
+          width={posterWidth}
+          label={t('media.series.info')}
+          onPress={() => setInfoOpen(true)}
+        />
+        <MediaFactsBox facts={facts} layout="rows" />
+      </View>
+      <View style={[styles.wideHead, { paddingLeft: size.left, paddingRight: size.right }]}>
+        {title}
+        {metaLine}
+        <MediaGenrePills genres={genres} />
+        {banners}
+        {buttons}
+        {overview}
+        {tracks}
+        {seasonPicker}
+        {markSeasonPills}
+      </View>
+    </>
+  )
+  const header = (
+    <View onLayout={(e: LayoutChangeEvent) => setHeaderHeight(e.nativeEvent.layout.height)}>
+      {computer ? wideHeader : phoneHeader}
     </View>
   )
 
@@ -499,7 +556,7 @@ export function MediaSeriesScreen({
         onRetry={() => void episodes.refetch()}
       />
     </View>
-  ) : episodes.data === undefined ? (
+  ) : episodes.data === undefined || !lacking.settled ? (
     <View style={styles.episodes}>
       <SkeletonBox style={styles.episodeSkeleton} />
     </View>
@@ -512,12 +569,12 @@ export function MediaSeriesScreen({
         ref={listRef}
         testID="media-series-list"
         style={dock > 0 ? { marginBottom: dock } : undefined}
-        data={episodes.data ?? []}
-        keyExtractor={(ep) => ep.id}
+        data={rows}
+        keyExtractor={(row) => row.key}
         getItemLayout={getItemLayout}
         onScrollToIndexFailed={({ index }) =>
           listRef.current?.scrollToOffset({
-            offset: episodeItemLayout(index, headerHeight).offset,
+            offset: episodeItemLayout(index, headerHeight, size.height).offset,
             animated: true,
           })
         }
@@ -525,18 +582,32 @@ export function MediaSeriesScreen({
         windowSize={7}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
+        ListFooterComponent={people}
         contentContainerStyle={{
           paddingBottom: insets.bottom + SPACING['3xl'] + (dock > 0 ? 0 : barSpace),
+          ...(computer
+            ? { minHeight: WIDE_TOP + posterWidth * POSTER_RATIO + WIDE_FACTS_SPACE }
+            : {}),
         }}
-        renderItem={({ item: ep }) => (
-          <EpisodeRow
-            episode={ep}
-            onPlay={onPlayRow}
-            onMenu={onMenuRow}
-            thumb={urls.resolve(episodeThumbPath(ep, detail))}
-            headersFor={urls.headersFor}
-          />
-        )}
+        renderItem={({ item: row }) =>
+          row.kind === 'absent' ? (
+            <AbsentEpisodeRow
+              absent={row.absent}
+              thumb={urls.resolve(detail?.fanartPath ?? seriesPoster)}
+              headersFor={urls.headersFor}
+              size={size}
+            />
+          ) : (
+            <EpisodeRow
+              episode={row.episode}
+              onPlay={onPlayRow}
+              onMenu={onMenuRow}
+              thumb={urls.resolve(episodeThumbPath(row.episode, detail))}
+              headersFor={urls.headersFor}
+              size={size}
+            />
+          )
+        }
       />
       {jumpTo !== null ? (
         <Pressable
@@ -576,95 +647,6 @@ export function MediaSeriesScreen({
   )
 }
 
-interface EpisodeRowProps {
-  readonly episode: MediaSummaryRow
-  readonly thumb: string | null
-  readonly headersFor: MediaUrls['headersFor']
-  /** The publish date of an album video, shown first in the meta line; an episode has none. */
-  readonly date?: string | null
-  readonly onPlay: (episode: MediaItemSummary) => void
-  readonly onMenu: (episode: MediaItemSummary) => void
-}
-
-export const EpisodeRow = React.memo(function EpisodeRow({
-  episode,
-  thumb,
-  headersFor,
-  date = null,
-  onPlay,
-  onMenu,
-}: EpisodeRowProps): React.JSX.Element {
-  const t = useMediaT()
-  const { colors } = useKitTheme()
-  const progress = episode.progress
-  const watched = progress?.watched === true
-  const fraction = progressFraction(progress, episode.durationMs)
-  const overlay = episodeOverlay(episode, fraction)
-  const parts: string[] = []
-  if (date !== null) parts.push(date)
-  if (episode.durationMs !== null) parts.push(formatDuration(episode.durationMs))
-  if (!episode.playable) parts.push(t('media.series.unavailable'))
-  else if (watched) parts.push(t('media.series.watched'))
-  else if (progress !== null && fraction > 0)
-    parts.push(
-      t('media.series.left', {
-        time: formatDuration(remainingMs(progress, episode.durationMs)),
-      }),
-    )
-  return (
-    <View style={styles.rowSlot}>
-      <View style={[styles.row, { borderBottomColor: colors.borderSubtle }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !episode.playable }}
-          disabled={!episode.playable}
-          style={[styles.rowMain, { opacity: episode.playable ? 1 : 0.5 }]}
-          onPress={() => onPlay(episode)}
-          {...cardMenuProps(() => onMenu(episode), t('media.common.options'))}
-        >
-          <MediaPoster
-            uri={thumb}
-            headersFor={headersFor}
-            width={EPISODE_THUMB.width}
-            height={EPISODE_THUMB.height}
-            {...(overlay.kind === 'progress' ? { progress: overlay.fraction } : {})}
-            {...(overlay.kind === 'watched' ? { watchedLabel: t('media.series.watched') } : {})}
-          />
-          <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={1}>
-              {episode.episodeNumber === null
-                ? episode.title
-                : `${episode.episodeNumber} · ${episode.title}`}
-            </Text>
-            <Text style={[styles.rowMeta, { color: colors.foregroundMuted }]} numberOfLines={1}>
-              {parts.join(' · ')}
-            </Text>
-            {episode.overview !== undefined &&
-            episode.overview !== null &&
-            episode.overview.length > 0 ? (
-              <Text
-                style={[styles.rowOverview, { color: colors.foregroundMuted }]}
-                numberOfLines={2}
-              >
-                {episode.overview}
-              </Text>
-            ) : null}
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('media.watch.episodeMenu')}
-          hitSlop={SPACING.sm}
-          style={styles.menuButton}
-          onPress={() => onMenu(episode)}
-        >
-          <Icon name="ellipsis" size={20} color={colors.foregroundMuted} />
-        </Pressable>
-      </View>
-    </View>
-  )
-})
-
 const styles = StyleSheet.create({
   page: { flex: 1 },
   hero: { height: HERO_HEIGHT, justifyContent: 'flex-end' },
@@ -674,8 +656,10 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   title: { fontSize: 26, fontWeight: TYPOGRAPHY.weight.bold },
+  titleWide: { fontSize: WIDE_TITLE },
+  aside: { position: 'absolute', top: WIDE_TOP, left: SPACING['3xl'], gap: SPACING.xl },
+  wideHead: { paddingTop: WIDE_TOP, paddingBottom: SPACING.lg, gap: SPACING.xl },
   titleSkeleton: { height: 30, width: 220 },
-  meta: { fontSize: 13 },
   body: {
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.lg,
@@ -709,49 +693,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowOverview: { fontSize: TYPOGRAPHY.size.sm },
-  seasonCards: { gap: SPACING.lg },
-  seasonCard: { width: SEASON_CARD.width + 2 * SEASON_FRAME, gap: SPACING.xs },
-  seasonFrame: { borderWidth: SEASON_FRAME, borderRadius: RADIUS.xl },
-  seasonName: {
-    fontSize: TYPOGRAPHY.size.sm,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
-  seasonCount: { fontSize: TYPOGRAPHY.size.xs },
   episodes: { paddingHorizontal: SCREEN_GUTTER, paddingTop: SPACING.lg },
   episodeSkeleton: { height: 68 },
-  rowSlot: { height: EPISODE_ROW_HEIGHT, paddingHorizontal: SCREEN_GUTTER },
-  row: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    paddingVertical: SPACING.xl,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.lg,
-  },
-  rowText: { flex: 1, gap: SPACING.sm },
-  rowTitle: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
-  rowMeta: { fontSize: TYPOGRAPHY.size.sm },
-  menuButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  seasonHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   seasonTitle: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.medium,

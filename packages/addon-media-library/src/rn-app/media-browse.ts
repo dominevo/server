@@ -154,6 +154,8 @@ export interface BrowseAsk {
   readonly choice: BrowseChoice
   readonly personId: number | null
   readonly cursor: string | null
+  /** How many titles to ask for; a list's page unless said. */
+  readonly limit?: number
 }
 
 /** The input of `mediaLibrary.browse`: only what was chosen is sent. */
@@ -167,7 +169,7 @@ export function browseInput(ask: BrowseAsk): Record<string, unknown> {
   }
   return {
     section: ask.section,
-    limit: BROWSE_PAGE_SIZE,
+    limit: ask.limit ?? BROWSE_PAGE_SIZE,
     sort: { by: choice.sort.by, direction: choice.sort.direction },
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
     ...(ask.cursor !== null ? { cursor: ask.cursor } : {}),

@@ -13,17 +13,23 @@ import { MediaAlbumScreen } from './MediaAlbumScreen.js'
 import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
+import { MediaListScreen } from './MediaListScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
 import { MediaPlayerScreen } from './MediaPlayerScreen.js'
 import { MediaPersonScreen } from './MediaPersonScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
-import { popStack } from './media-back.js'
+import { popStack, popToRoot } from './media-back.js'
+import { MediaFrameProvider } from './media-frame.js'
 import {
+  MEDIA_SETTINGS,
   initialStateFor,
+  openingSection,
+  parseMediaPath,
   type BrowseParams,
   type ItemParams,
+  type MediaListParams,
   type NoParams,
   type PersonParams,
   type PlayParams,
@@ -83,6 +89,11 @@ function PersonRoute({ route }: RouteProps<PersonParams>): React.JSX.Element {
   return withCastBar(<MediaPersonScreen personId={route.params.id} />)
 }
 
+function ListRoute({ route }: RouteProps<MediaListParams>): React.JSX.Element {
+  const { id, genre } = route.params
+  return withCastBar(<MediaListScreen list={id} {...(genre !== undefined ? { genre } : {})} />)
+}
+
 function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaSettingsScreen />)
 }
@@ -101,26 +112,37 @@ export function MediaPluginApp({ initialPath }: PluginRootProps): React.JSX.Elem
   // read at mount only: the host never changes a running plugin's path
   const initialState = useMemo(() => initialStateFor(initialPath), [])
   useHostBack(() => popStack(navRef.current))
+  const openSettings = (): void => {
+    const route = parseMediaPath(MEDIA_SETTINGS)
+    if (route !== null) navRef.current?.navigate(route.name, route.params)
+  }
   return (
-    <NavigationContainer ref={navRef} initialState={initialState}>
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          animation: 'slide_from_right',
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
-        <Stack.Screen name="Series" component={SeriesRoute} />
-        <Stack.Screen name="Album" component={AlbumRoute} />
-        <Stack.Screen name="Movie" component={MovieRoute} />
-        <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
-        <Stack.Screen name="Cast" component={CastRoute} />
-        <Stack.Screen name="Search" component={SearchRoute} />
-        <Stack.Screen name="Person" component={PersonRoute} />
-        <Stack.Screen name="Settings" component={SettingsRoute} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <MediaFrameProvider
+      initial={openingSection(initialPath)}
+      onRoot={() => popToRoot(navRef.current)}
+      onSettings={openSettings}
+    >
+      <NavigationContainer ref={navRef} initialState={initialState}>
+        <Stack.Navigator
+          screenOptions={{
+            headerShown: false,
+            animation: 'slide_from_right',
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
+          <Stack.Screen name="Browse" component={MediaBrowseRoot} initialParams={HOME_PARAMS} />
+          <Stack.Screen name="Series" component={SeriesRoute} />
+          <Stack.Screen name="Album" component={AlbumRoute} />
+          <Stack.Screen name="Movie" component={MovieRoute} />
+          <Stack.Screen name="Play" component={PlayRoute} options={{ animation: 'fade' }} />
+          <Stack.Screen name="Cast" component={CastRoute} />
+          <Stack.Screen name="Search" component={SearchRoute} />
+          <Stack.Screen name="Person" component={PersonRoute} />
+          <Stack.Screen name="List" component={ListRoute} />
+          <Stack.Screen name="Settings" component={SettingsRoute} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </MediaFrameProvider>
   )
 }
 

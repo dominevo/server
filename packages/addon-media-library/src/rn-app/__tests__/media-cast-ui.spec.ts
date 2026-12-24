@@ -109,6 +109,21 @@ describe('the "Play on" sheet', () => {
     expect(await view.findByTestId('media-cast-none')).toBeTruthy()
   })
 
+  it('tells an administrator where a Chromecast is added when there is none', async () => {
+    const { view } = mountSheet({ 'mediaCast.listTargets': [] }, 0, (host) => {
+      host.isAdmin = true
+    })
+    expect((await view.findByTestId('media-cast-none')).textContent).toBe(
+      'No TV to play on yet. Add your Chromecast in the admin panel, under Integrations.',
+    )
+  })
+
+  it('tells anybody else to ask an administrator, and names no panel they cannot open', async () => {
+    const { view } = mountSheet({ 'mediaCast.listTargets': [] })
+    const none = (await view.findByTestId('media-cast-none')).textContent
+    expect(none).toBe('No TV to play on yet. Ask an administrator to add the Chromecast.')
+  })
+
   it('shows each TV with its state in words and starts the chosen one', async () => {
     const { view, seen } = mountSheet({
       'mediaCast.listTargets': [
