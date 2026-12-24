@@ -10,7 +10,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * `notification-answers` — how an answer given inside a notification reaches the addon that
  * raised it (planning#1504). An addon that raises a content with an `ask` block registers a
  * provider; the notification centre hands it every answer a person gave, one call per answered
- * step, routed to ONE provider by the `addonId` the generated collection router takes from the
+ * step and one for a tapped choice button of the raise (`choices`), routed to ONE provider by the `addonId` the generated collection router takes from the
  * call input.
  *
  * The hand-over is AT LEAST ONCE: the centre keeps the answer in a durable ledger and calls
@@ -43,24 +43,44 @@ export function isNotificationAnswersCaller(input: unknown): boolean {
   return Reflect.get(input, 'callerAddonId') === NOTIFICATION_ANSWERS_CALLER
 }
 
-export const NotificationAnswerDeliverInputSchema = z.object({
-  /** Stable for (addon, occurrence, user, step): the same on every attempt. */
-  answerId: z.string().min(1).max(64),
-  /** What was answered: a step of an `ask` block. */
-  kind: z.literal('step'),
-  /** The key the addon raised the notification under. */
-  occurrenceKey: z.string().min(1).max(200),
-  /** The person who answered: the verified user of the device that posted it. */
-  userId: z.string().min(1),
-  stepId: NotificationAskStepIdSchema,
-  choiceId: NotificationAskChoiceIdSchema,
-  /** Whether the choice is the step's right one. Absent when the step has none. */
-  correct: z.boolean().optional(),
-  /** Epoch ms of the tap, clamped by the hub to between the send and the receipt. */
-  answeredAt: z.number().int().nonnegative(),
-  /** 1 on the first call, one more on every retry. */
-  attempt: z.number().int().min(1),
-})
+/**
+ * One plain object for both kinds (the generated router extends it, so it cannot be a union): the
+ * refinement keeps `stepId` and `correct` to kind `step`.
+ */
+export const NotificationAnswerDeliverInputSchema = z
+  .object({
+    /** Stable for (addon, occurrence, user, step or choice): the same on every attempt. */
+    answerId: z.string().min(1).max(64),
+    /**
+     * What was answered: a `step` of an `ask` block, or a `choice` button of the raise. A provider
+     * answers `ignored` with reason `unknown-kind` for a kind it does not know.
+     */
+    kind: z.enum(['step', 'choice']),
+    /** The key the addon raised the notification under. */
+    occurrenceKey: z.string().min(1).max(200),
+    /** The person who answered: the verified user of the device that posted it. */
+    userId: z.string().min(1),
+    /** The answered step. Present with kind `step`, absent with kind `choice`. */
+    stepId: NotificationAskStepIdSchema.optional(),
+    /** The step's choice, or with kind `choice` the id of the raise's choice. */
+    choiceId: NotificationAskChoiceIdSchema,
+    /** Whether the choice is the step's right one. Absent when the step has none, and with kind `choice`. */
+    correct: z.boolean().optional(),
+    /**
+     * Epoch ms of the answer. A step: the tap, clamped by the hub to between the send and the
+     * receipt. A choice: when the hub received it.
+     */
+    answeredAt: z.number().int().nonnegative(),
+    /** 1 on the first call, one more on every retry. */
+    attempt: z.number().int().min(1),
+  })
+  .refine(
+    (input) =>
+      input.kind === 'step'
+        ? input.stepId !== undefined
+        : input.stepId === undefined && input.correct === undefined,
+    { message: 'stepId goes with kind step, and only with it' },
+  )
 export type NotificationAnswerDeliverInput = z.infer<typeof NotificationAnswerDeliverInputSchema>
 
 export const NotificationAnswerDeliverOutputSchema = z.object({

@@ -3858,9 +3858,12 @@ export {
   notificationGroupsCapability,
 } from './notification-groups.cap.js'
 export {
+  NOTIFICATION_CHOICE_CODE_PREFIX,
+  NOTIFICATION_RAISE_MAX_CHOICES,
   NotificationCancelInputSchema,
   NotificationCancelOutputSchema,
   NotificationCancelStatusSchema,
+  NotificationRaiseChoiceSchema,
   NotificationRaiseContentRefusalSchema,
   NotificationRaiseInputSchema,
   NotificationRaiseOutputSchema,
@@ -3876,6 +3879,7 @@ export {
   type NotificationCancelInput,
   type NotificationCancelOutput,
   type NotificationCancelStatus,
+  type NotificationRaiseChoice,
   type NotificationRaiseContentRefusal,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
