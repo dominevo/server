@@ -192,9 +192,9 @@ describe('the Notifications page: what it knows', () => {
     await view.findByText('No calendar notifications')
   })
 
-  it('calendars that did not answer are a failure to retry, never a hub without the feature', async () => {
+  it.each([{ status: 'unavailable' }, { status: 'partial', skipped: 1 }])('calendars that answered $status are a failure to retry, never a hub without the feature', async (answer) => {
     hubWith()
-    host.hub['appRules.list'] = { rules: [], sources: [{ addonId: 'calendars', status: 'unavailable' }] }
+    host.hub['appRules.list'] = { rules: [], sources: [{ addonId: 'calendars', ...answer }] }
     const view = page()
     await view.findByText('Notifications not available')
     expect(view.queryByText('No calendar notifications')).toBeNull()
