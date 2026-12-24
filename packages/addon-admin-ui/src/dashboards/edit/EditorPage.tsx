@@ -119,10 +119,10 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const isAdmin = user?.isAdmin === true
   // Inside the admin layout the menu, the page and the catalogue do not fit side by side.
   useFoldMenuWhileOpen(base === '/dashboards')
-  const onScreen = breakpointOf(width)
-  const narrow = onScreen === 'phone'
-  const [chosen, setChosen] = useState<DashboardBreakpoint | null>(null)
-  const breakpoint = narrow ? 'phone' : (chosen ?? onScreen)
+  const narrow = breakpointOf(width) === 'phone'
+  // The size the person was looking at. The menu, folded or opened, changes the width of the page:
+  // only the size switch changes what is edited.
+  const [breakpoint, setBreakpoint] = useState(() => breakpointOf(width))
 
   const leaveTo = useRef<(pageId: string) => void>(() => undefined)
   const onSaved = useCallback((shown: string) => leaveTo.current(shown), [])
@@ -165,7 +165,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
         title={draft.content.title}
         narrow={narrow}
         breakpoint={breakpoint}
-        onBreakpoint={setChosen}
+        onBreakpoint={setBreakpoint}
         saving={editor.saving}
         dirty={dirty}
         onRename={questions.renameDashboard}

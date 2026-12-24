@@ -2,7 +2,7 @@
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RenderResult, render } from '@testing-library/react'
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useMenuFold } from '../../../hooks/use-menu-fold'
 import type { DashboardsPort } from '../../data/port'
 import { DashboardsPortContext } from '../../data/use-dashboards'
@@ -15,8 +15,24 @@ function Address() {
 
 /** The menu of the admin layout, open by the person's choice. */
 function Menu() {
-  const { folded } = useMenuFold(false, () => undefined)
-  return <output data-testid="menu">{folded ? 'folded' : 'open'}</output>
+  const { folded, toggle } = useMenuFold(false, () => undefined)
+  return (
+    <>
+      <output data-testid="menu">{folded ? 'folded' : 'open'}</output>
+      <button type="button" onClick={toggle}>
+        Menu arrow
+      </button>
+    </>
+  )
+}
+
+function BrowserBack() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      Browser back
+    </button>
+  )
 }
 
 export function openAt(path: string, port: DashboardsPort): RenderResult {
@@ -28,6 +44,7 @@ export function openAt(path: string, port: DashboardsPort): RenderResult {
           <MemoryRouter initialEntries={[path]}>
             <Address />
             <Menu />
+            <BrowserBack />
             <Link to="/devices">Devices</Link>
             <Routes>
               <Route

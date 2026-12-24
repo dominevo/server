@@ -393,6 +393,18 @@ describe('the menu of the admin layout', () => {
     expect(menu()).toBe('open')
   })
 
+  it('opens again with the back button of the browser', async () => {
+    const port = newPort()
+    await port.create(HOME)
+    openAt('/dashboards/dash1', port)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit the dashboard' }))
+    await screen.findByRole('button', { name: 'Save' })
+    expect(menu()).toBe('folded')
+    press('Browser back')
+    await screen.findByRole('button', { name: 'Edit the dashboard' })
+    expect(menu()).toBe('open')
+  })
+
   it('is given back when the page goes without leaving the editor', async () => {
     const { unmount, port } = await openEditorAt(INSIDE)
     expect(menu()).toBe('folded')
@@ -405,6 +417,88 @@ describe('the menu of the admin layout', () => {
   it('is not concerned by a dashboard that has the whole window', async () => {
     await openEditor()
     expect(menu()).toBe('open')
+  })
+})
+
+describe('the size the editor opens on', () => {
+  const OPEN_MENU_PX = 224
+  const FOLDED_MENU_PX = 48
+  /** The page beside the menu, in a window of this width. */
+  function windowOf(width: number): void {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(() => {
+      const folded = screen.queryByTestId('menu')?.textContent === 'folded'
+      return new DOMRect(0, 0, width - (folded ? FOLDED_MENU_PX : OPEN_MENU_PX), 94)
+    })
+  }
+  const observers = new Set<() => void>()
+  class Observer implements ResizeObserver {
+    readonly measure: () => void
+    constructor(callback: ResizeObserverCallback) {
+      this.measure = () => callback([], this)
+    }
+    observe(): void {
+      observers.add(this.measure)
+    }
+    unobserve(): void {
+      observers.delete(this.measure)
+    }
+    disconnect(): void {
+      observers.delete(this.measure)
+    }
+  }
+  const resized = (): void => act(() => observers.forEach((measure) => measure()))
+  const shown = (): string | null => screen.getByRole('radio', { checked: true }).textContent
+
+  beforeEach(() => vi.stubGlobal('ResizeObserver', Observer))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    observers.clear()
+  })
+
+  const pressAndMeasure = (name: string): void => {
+    press(name)
+    resized()
+  }
+  async function openWithPencil(width: number): Promise<void> {
+    windowOf(width)
+    const port = newPort()
+    await port.create(HOME)
+    openAt('/dashboards/dash1', port)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit the dashboard' }))
+    await screen.findByRole('button', { name: 'Save' })
+    resized()
+  }
+
+  it.each([
+    [820, 'Phone'],
+    [1280, 'Tablet'],
+    [1366, 'Tablet'],
+    [1440, 'Computer'],
+  ])('is the one the person was looking at, in a window of %i px', async (width, size) => {
+    await openWithPencil(width)
+    expect(shown()).toBe(size)
+  })
+
+  it('stays when the arrow of the menu makes the page wider or narrower', async () => {
+    await openWithPencil(1366)
+    pressAndMeasure('Menu arrow')
+    expect(shown()).toBe('Tablet')
+    pressAndMeasure('Menu arrow')
+    expect(shown()).toBe('Tablet')
+    fireEvent.click(screen.getByRole('radio', { name: 'Computer' }))
+    pressAndMeasure('Menu arrow')
+    expect(shown()).toBe('Computer')
+  })
+
+  it('stays the chosen one after the page was too narrow for the switch', async () => {
+    await openWithPencil(820)
+    fireEvent.click(screen.getByRole('radio', { name: 'Tablet' }))
+    pressAndMeasure('Menu arrow')
+    // A page of 596 px has the header of a phone; the layout being edited is still the tablet one.
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Drag a tile here' })).toBeTruthy()
+    pressAndMeasure('Menu arrow')
+    expect(shown()).toBe('Tablet')
   })
 })
 
