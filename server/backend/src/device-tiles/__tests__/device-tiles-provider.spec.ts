@@ -1284,6 +1284,33 @@ describe('listSections', () => {
   })
 })
 
+// The Watch and the phone read their cameras here with a device credential, not a session
+// (planning#1544). The provider judges by the person's live row, so both callers read the same.
+describe('a device credential of a plain person (planning#1544)', () => {
+  const EVERY_DEVICE: Opts = {
+    subject: { isAdmin: false, scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] },
+  }
+
+  it("listSections answers the person's cameras, the same as for their own session", async () => {
+    const { provider } = world(EVERY_DEVICE)
+    const phone = await provider.listSections({ caller: PHONE })
+    expect(phone.cameras).toEqual([CAMERA])
+    expect(phone.devices).toContain(LOCK)
+    expect(phone.devices).not.toContain(OWNED_BY_OTHER)
+    expect(phone).toEqual(await provider.listSections({ caller: CALLER }))
+  })
+
+  it("getTiles answers a real tile per device, and null for another person's device", async () => {
+    const { provider } = world(EVERY_DEVICE)
+    const r = await provider.getTiles({
+      deviceIds: [CAMERA, LOCK, OWNED_BY_OTHER],
+      caller: PHONE,
+    })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles.map((t) => t?.authority ?? null)).toEqual([CAMERA, LOCK, null])
+  })
+})
+
 describe('listSections — containers (planning#1361)', () => {
   it('a container lists once, in place of its children, naming the primary child', async () => {
     const { provider } = world({ containers: true })
