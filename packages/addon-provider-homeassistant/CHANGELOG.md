@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-24
+
 ### Changed
 
 - While Home Assistant is not connected its calendars are listed as unreachable instead of disappearing, so planned calendar reminders are kept.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.165] - 2026-12-24
+
 ### Changed
 
 - The AI provider form shows an extra header's value as a secret field: leave it to keep it, type to replace it

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-24
+
 ### Changed
 
 - The values of a provider's extra HTTP headers are stored in the keychain and never shown again; existing plain values move there at the next start

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-24
+
 ### Changed
 
 - A hub restart no longer republishes a HomeKit accessory two or three times: it is published once, when it has what it had before, and every republish logs which part changed
