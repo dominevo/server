@@ -32,6 +32,7 @@ import { useBootGate } from './hooks/useBootGate'
 import { BootProbeBanner } from './components/system/BootProbeBanner'
 import { useSocketWatchdog } from './hooks/useSocketWatchdog'
 import { AddonPageLoader } from './layouts/AddonPageLoader'
+import { adminDashboardRoutes, standaloneDashboardRoutes } from './dashboards/routes'
 import { bareAppRoutes } from './layouts/BareAppLayout'
 import { PageRequiresCapability } from './components/PageRequiresCapability'
 import { AppLayout } from './layouts/AppLayout'
@@ -391,6 +392,8 @@ export function App() {
                                     </ProtectedRoute>
                                   }
                                 />
+                                {/* The dashboards with the whole window, login required. */}
+                                {standaloneDashboardRoutes}
                                 {/* An app opened from the viewer shell: the addon page alone,
                         no sidebar and no top bar. Same admin guard as `/addon/:pagePath`. */}
                                 {bareAppRoutes}
@@ -409,6 +412,7 @@ export function App() {
                           deep-link can still reach pages they DO have
                           access to without a fresh login. */}
                                   <Route path="/access-denied" element={<AccessDeniedPage />} />
+                                  {adminDashboardRoutes}
                                   <Route path="/devices" element={<DevicesPage />} />
                                   <Route path="/integrations" element={<IntegrationsPage />} />
                                   <Route
