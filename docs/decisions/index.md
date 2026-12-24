@@ -4,7 +4,7 @@
 
 # Decisions
 
-1198 architecture decision records. One file per decision, never
+1199 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1213,6 +1213,7 @@ that rots.
 | D1234 | [A calendar reminder is a row planned on the hub, per person, and a read that failed never cancels it](adr-1234-a-calendar-reminder-is-a-row-planned-on-the-hub-per-person-and-a-read-that-failed-never-cancels-it.md) | ✅ accepted | 2026-12-24 |
 | D1235 | [Extra header values of an AI provider live in the keychain, and plain ones move there at start](adr-1235-extra-header-values-of-an-ai-provider-live-in-the-keychain-and-move-there-at-start.md) | ✅ accepted | 2026-12-24 |
 | D1236 | [A standalone HomeKit accessory is published at start only when it has what it had, under a bound](adr-1236-a-standalone-homekit-accessory-is-published-at-start-only-when-it-has-what-it-had.md) | ✅ accepted | 2026-12-24 |
+| D1237 | [An answer to a notification is kept on the hub first, the first answer of a step stands, and it is handed to the addon that asked by a call that is retried; the hub says `unknown` or `expired` only when it knows](adr-1237-an-answer-to-a-notification-is-kept-on-the-hub-first-and-handed-to-the-addon-that-asked-by-a-call-that-is-retried.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

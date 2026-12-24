@@ -5859,9 +5859,9 @@ the hub registered a delivery for.
 
 A notification may carry a content: a small tree and the values it shows, drawn by the phone
 when the notification is expanded. The row's field takes only what the judge answered
-(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). No producer field exists yet: it comes with
-the send door (`raise` gets an optional `content` that calls the judge and answers `refused`
-with the reason, planning#1504). The shape is `NotificationContentSchema` in `@dominevo/types`
+(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). The one producer is
+the send door: `raise` takes an optional `content`, judged once (see "A notification that asks"
+below). The shape is `NotificationContentSchema` in `@dominevo/types`
 (`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
 `list` (`divided: true` draws a line between items), `spacer`, `divider`, `text`, `icon`, `swatch`,
 and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v }` under
@@ -5904,6 +5904,55 @@ plane that reads it (`controls`, `live`, `review`, `content`): a stranger gets `
 reference past its day, held or already dropped, before and after a restart. A delivery about no
 device asks for no camera; a disabled or deleted account never gets this far, the hub's
 credential verifier authenticates nobody for it.
+
+## A notification that asks: `ask`, `content/<dlv>/answers`, `notification-answers` (planning#1504, [D1237](../decisions/adr-1237-an-answer-to-a-notification-is-kept-on-the-hub-first-and-handed-to-the-addon-that-asked-by-a-call-that-is-retried.md))
+
+A content may carry one question block, `ask`, top level beside `tree` and `data`
+(`schemas/notification-ask.ts`): `pick-one`, 1 to 10 steps, each with 2 to 4 choices and an
+optional `correct`. A content with `ask` has `minRenderer` 2. Every text is the addon's: a
+required one has at least one character after trimming, an optional one is absent or not blank;
+ids are unique; `end.titles` has one entry per possible score. A violation is `bad-ask <path>`.
+
+| Step | Where | What |
+| --- | --- | --- |
+| Raise | `raise/provider.ts` (`plan`) | `content` is judged once, before any row. A refusal answers every recipient `refused: content-refused` with `contentRefusal { reason, detail? }` (a path, never a value) and stores nothing. The judged value goes on each row's `payload.content`; a `duplicate` keeps the first. |
+| Bound | `raise/limits.ts` | the contents of an addon's waiting rows hold at most 4 MiB (`RAISE_PENDING_CONTENT_MAX_BYTES`): over it is `rate-limited`, limit `pending-content` |
+| Answer | `content-answers-plane.ts` | `POST content/<dlv>/answers` (at most 4 KB, 1 to 10 `{ step, choice, at }`) answers `{ results }`, each `saved`, `already` (with the choice that stands) or `refused` (`unknown-step`, `unknown-choice`); `GET` answers `{ v: 1, answers }` |
+| Ledger | `content-answers-store.ts`, kind `content-answers` | one row per (addon, occurrence key, person), written before the phone is told `saved`; changes of one row run one after another; kept 7 days after the last write |
+| Hand-over | `content-answer-handover.ts` | `notificationAnswers.deliver` to the raising addon, from the ledger |
+
+The key is the occurrence, not the delivery: a person with two devices has two deliveries and
+one row, so a step answered on one is `already` on the other. `at` is the phone's tap time,
+clamped between the delivery's registration and now. `correct` in the hand-over is read from
+the frozen content, never from the phone.
+
+Refusals of the route, in order: 405; 401 `no-caller`; 404 `unknown` (a bad reference, a
+stranger, a delivery with no content, a content with no `ask`, a row no addon raised: the log
+line `answers refused` names the real reason); 404 `expired`; 503 `unavailable`; 413; 400
+`malformed`; 429 with `retry-after` (60 posts a minute per person). **Every 404 names `unknown`
+or `expired`, and only when the hub knows**: the phone deletes the answers it kept on those two
+and keeps them on anything else. So 503 covers a node with no answers store, a failed read of
+the content, the raised row (`NcOutbox.readEntry`, which throws where `getEntry` answers
+`null`) or the ledger, a failed write, and a delivery index whose store has not answered since
+the restart (`NcDeliveryIndex.isRead`): the index swallows a failed read, so an unknown
+reference is `unknown` only after a read was answered, and the route asks for one more read
+first (`ncDeliveryIndexRead` in `pipeline-analytics/index.ts`).
+
+The hand-over runs when an answer is saved and on every drain tick, one pass at a time
+(`NcAnswerHandover.run`). The ledger is the queue (index `due` on `dueAt`), so an answer saved
+just before a restart is handed over after it. `deliver` carries `{ answerId, kind: 'step',
+occurrenceKey, userId, stepId, choiceId, correct?, answeredAt, attempt }`; `answerId` is the
+same on every attempt and the addon applies it once. `accepted` and `ignored` are final. A call
+that throws is tried again after 5 s, 30 s, 2 min, then every 10 min, until 24 h after the
+answer; then the step is `dead`, reason `not-taken-in-time`. An addon whose removal the roster
+confirmed (`raise/addon-state.ts`, only for an addon listed when it raised) ends its steps
+`dead`, `source-unavailable`, without a call. Each gives ONE error line, `an answer was never
+taken by its addon: it is given up`, with `addonId`, `occurrenceKey`, `stepId`. No line of the
+route or of the hand-over carries a choice or a word.
+
+The cap is a collection routed by `addonId`, caller-stamped: the provider can refuse a
+`deliver` that does not come from the centre. The examples both sides test against are
+`packages/types/src/schemas/notification-ask-contract-vectors.json`.
 
 ## An addon raises its own notification: `notification-send` ([D1230](../decisions/adr-1230-an-addon-raises-its-own-notification-through-one-door-keyed-by-its-own-occurrence-key.md), planning#1504)
 
