@@ -45,6 +45,7 @@ import type {
   RegisteredChild,
   SetLogLevelMessage,
 } from './child-cap-protocol.js'
+import { childNativeCapsDelta } from './child-cap-protocol.js'
 import { ADDON_KEYED_CAPS, ActingAddonRefusedError } from './acting-addon.js'
 import { unpackPayload } from './frame-codec.js'
 import type { LocalChannel, LocalTransportServer } from './local-transport.js'
@@ -1300,6 +1301,13 @@ export class LocalChildRegistry {
             incarnation,
           })
         }
+        // Against the previous frame of THIS connection only: what another
+        // connection listed is a restart's leftover, never a retraction.
+        const nativeCapsDelta = childNativeCapsDelta(
+          msg.childId,
+          superseded !== undefined && superseded.channel === channel ? superseded.caps : null,
+          msg.caps,
+        )
         this.children.set(msg.childId, {
           childId: msg.childId,
           channel,
@@ -1340,6 +1348,7 @@ export class LocalChildRegistry {
           childId: msg.childId,
           caps: msg.caps,
           incarnation,
+          nativeCapsDelta,
           // Passed through as declared: absent stays absent ("not described
           // yet"), so the consumer can tell a pre-init register from a child
           // that described an empty catalog.

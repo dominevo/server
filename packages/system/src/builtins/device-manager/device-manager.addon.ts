@@ -142,7 +142,7 @@ import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import { runLocationBackfillAtBoot } from './location-alignment.js'
-import { reconcilePushedNativeCaps } from './manifest-native-caps.js'
+import { applyChildNativeCapsChange } from './child-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
@@ -1608,7 +1608,8 @@ export class DeviceManagerAddon extends BaseAddon {
     const featureDeriver = new FeatureDeriver({
       bindingsOf: async (deviceId) => (await getBindings(this.bindingsDeps, { deviceId })).entries,
       allBindings: () => getAllBindings(this.bindingsDeps),
-      apply: (deviceId, entries) => metaActions.applyDerivedFeatures(pctx, deviceId, entries),
+      apply: (deviceId, entries, retractedCaps) =>
+        metaActions.applyDerivedFeatures(pctx, deviceId, entries, retractedCaps),
       wouldChange: (deviceId, entries) =>
         metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries),
       ownerAddonId: (deviceId) => syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
@@ -1619,22 +1620,23 @@ export class DeviceManagerAddon extends BaseAddon {
       logger: this.ctx.logger.child('features'),
     })
     const unsubscribeBindingEvents = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
-    // An applied node manifest is the registry's own word on a device's native
-    // caps (planning#1510): the push cache is brought in line with it, and every
-    // device it changed is settled, with or without the event that announced it.
-    const manifestLogger = this.ctx.logger.child('features')
-    const unsubscribeManifests = this.ctx.kernel.onClusterNativeCapsChanged?.((change) => {
-      for (const deviceId of reconcilePushedNativeCaps(
+    // A hub child's register frame says what changed in its device caps over a
+    // channel that does not drop (planning#1510): the push cache is brought in
+    // line with it and every device it touched is settled, with or without the
+    // event that announced the change.
+    const childFrameLogger = this.ctx.logger.child('features')
+    const unsubscribeChildFrames = this.ctx.kernel.onChildNativeCapsChanged?.((change) => {
+      for (const { deviceId, retractedCaps } of applyChildNativeCapsChange(
         this.remoteNativeCaps,
         change,
-        manifestLogger,
+        childFrameLogger,
       )) {
-        void featureDeriver.onManifestChanged(deviceId)
+        void featureDeriver.onChildCapsChanged(deviceId, retractedCaps)
       }
     })
     this.unsubscribeFeatureDeriver = () => {
       unsubscribeBindingEvents()
-      unsubscribeManifests?.()
+      unsubscribeChildFrames?.()
     }
     // A claims index that could not load at boot loads later (on demand, or with the
     // next claim write): the settles it deferred run again then, from the same event.

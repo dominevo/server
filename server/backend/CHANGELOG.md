@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub serves the calendar reminder settings and the reminders of a calendar event to the apps
 ### Changed
 
-- A device's features now follow its provider's registration itself: a capability a running provider adds or drops is reflected at once, even when the notification about it was lost, and a provider restart still removes nothing.
+- A device keeps a feature (PTZ, audio, reboot ...) while its capability is merely not registered yet: at hub start, during a provider restart or an agent reconnect, and for a capability a driver registers only after it reached the device. A feature is removed when its provider retracts the capability, and for providers running on the hub that works even when the notification was lost. A capability that disappears across a provider restart keeps its feature until it is retracted.
 
 ## [0.1.205] - 2026-12-24
 

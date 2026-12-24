@@ -480,6 +480,31 @@ Two properties are not optional, and both are [D49](../decisions/adr-0049.md):
   agrees; a read that throws keeps the previous value. One bad `getBindings`
   looks exactly like an unbind.
 
+## A device's stored features: added on presence, removed on a retraction ([D1238](../decisions/adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md))
+
+The `derived` features on a device row (PTZ, audio, reboot ...) follow its
+bindings, through `FeatureDeriver`. A feature the bindings imply is stored. A
+stored one they do not imply is removed only when its cap was **retracted**:
+
+- a `native-unregistered` / `wrapper-deactivated` event for that device and cap;
+- for a provider running on the hub, a register frame that no longer lists a
+  device cap the same connection had listed. `LocalChildRegistry` computes that
+  difference and the device manager hears it through
+  `kernel.onChildNativeCapsChanged`, so it does not depend on the event. The
+  same frame adds to the bindings a cap whose register event was lost.
+
+A cap that is only not bound removes nothing: at hub boot, during a provider
+restart or an agent reconnect, and for a cap a driver registers after it
+reached the device, "not bound" means "not bound yet". The deriver logs
+`stored feature kept` once per device and cap.
+
+Limits: a cap that disappears across a provider restart keeps its feature (the
+new process never retracts what it never listed). Providers on an agent have
+no frame on the hub; their caps follow the events alone, so a lost unregister
+event leaves the feature until the next one. The node registry carries no
+native cap of a hub child, and must not while its readers match on cap name
+and node only (`native-caps-routing-pin.spec.ts`).
+
 ## Extensions: what a device is extended with by OTHER devices
 
 A camera's linked devices are "this device, extended by those devices", and

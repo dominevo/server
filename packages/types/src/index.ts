@@ -1918,7 +1918,9 @@ export type {
   FeatureDerivation,
   FeatureMissing,
   FeatureRequirement,
+  FeatureSettlement,
   FeatureSupplier,
+  KeptFeature,
   ReportedFeature,
 } from './device/device-feature-requirements.js'
 export {
@@ -1927,6 +1929,7 @@ export {
   isKernelDerivedFeature,
   reconcileReportedFeatures,
   settleDeviceFeatures,
+  settleStoredFeatures,
 } from './device/device-feature-requirements.js'
 export { implementedMethodsOf } from './device/implemented-methods.js'
 export {

@@ -1,6 +1,7 @@
 import type {
   AddonEventKind,
   ChildCustomActionCatalogs,
+  ChildNativeCapRef,
   CommandHoldOptions,
   CommandOriginClaim,
   CustomActionCaller,
@@ -409,6 +410,56 @@ export interface RegisteredChild {
   readonly customActions?: ChildCustomActionCatalogs
   /** See {@link RegisterMessage.eventKinds}. */
   readonly eventKinds?: ChildAddonEventKinds
+  /**
+   * See {@link ChildNativeCapsDelta}. Present when a register frame is handed
+   * to `onChildRegistered` (both lists empty when it changed nothing); absent
+   * on the `listChildren` view, which is not a frame.
+   */
+  readonly nativeCapsDelta?: ChildNativeCapsDelta
+}
+
+/**
+ * What one register frame changed in the child's device-scoped caps, against
+ * the frame the SAME connection sent before it (planning#1510). The registry
+ * already holds the previous frame's descriptors, so this is a comparison at
+ * the one place a frame is applied, not a second record. A connection's first
+ * frame is compared with nothing: everything it lists is `added`, and nothing
+ * is `removed`, whatever the connection it replaced had listed.
+ */
+export interface ChildNativeCapsDelta {
+  readonly added: readonly ChildNativeCapRef[]
+  readonly removed: readonly ChildNativeCapRef[]
+}
+
+function nativeCapRefsOf(
+  childId: string,
+  caps: readonly ChildCapDescriptor[],
+): Map<string, ChildNativeCapRef> {
+  const refs = new Map<string, ChildNativeCapRef>()
+  for (const cap of caps) {
+    if (cap.deviceId === undefined) continue
+    const addonId = cap.addonId ?? childId
+    refs.set(`${cap.deviceId}|${cap.capName}|${addonId}`, {
+      deviceId: cap.deviceId,
+      capName: cap.capName,
+      addonId,
+    })
+  }
+  return refs
+}
+
+/** `previous` is `null` for a connection's first frame. */
+export function childNativeCapsDelta(
+  childId: string,
+  previous: readonly ChildCapDescriptor[] | null,
+  next: readonly ChildCapDescriptor[],
+): ChildNativeCapsDelta {
+  const before = nativeCapRefsOf(childId, previous ?? [])
+  const after = nativeCapRefsOf(childId, next)
+  return {
+    added: [...after].filter(([key]) => !before.has(key)).map(([, ref]) => ref),
+    removed: [...before].filter(([key]) => !after.has(key)).map(([, ref]) => ref),
+  }
 }
 
 /** Arguments to route a cap method call (the `cap-call` message minus its discriminant). */

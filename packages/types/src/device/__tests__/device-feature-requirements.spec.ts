@@ -6,6 +6,7 @@ import {
   deriveFeatureProvenance,
   reconcileReportedFeatures,
   settleDeviceFeatures,
+  settleStoredFeatures,
 } from '../device-feature-requirements.js'
 import { implementedMethodsOf } from '../implemented-methods.js'
 import { DeviceFeature } from '../device-type.js'
@@ -139,6 +140,61 @@ describe('settleDeviceFeatures', () => {
     expect(out).toContain(DeviceFeature.BatteryOperated)
     expect(out).toContain(DeviceFeature.CoverTilt)
     expect(out).not.toContain('bogus')
+  })
+})
+
+describe('settleStoredFeatures: added on presence, removed on evidence (planning#1510)', () => {
+  const none: ReadonlySet<string> = new Set()
+
+  it('adds what the bindings imply', () => {
+    expect(settleStoredFeatures([entry('ptz')], [], none)).toEqual({
+      features: [DeviceFeature.PanTiltZoom],
+      kept: [],
+    })
+  })
+
+  it('keeps a stored feature whose cap is merely not bound, and names it', () => {
+    expect(settleStoredFeatures([entry('camera-info')], [DeviceFeature.PanTiltZoom], none)).toEqual(
+      {
+        features: [DeviceFeature.PanTiltZoom],
+        kept: [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }],
+      },
+    )
+  })
+
+  it('removes a stored feature whose cap was retracted', () => {
+    expect(
+      settleStoredFeatures([entry('camera-info')], [DeviceFeature.PanTiltZoom], new Set(['ptz'])),
+    ).toEqual({ features: [], kept: [] })
+  })
+
+  it('a retraction of another cap removes nothing', () => {
+    const out = settleStoredFeatures(
+      [entry('camera-info')],
+      [DeviceFeature.PanTiltZoom],
+      new Set(['reboot']),
+    )
+    expect(out.features).toEqual([DeviceFeature.PanTiltZoom])
+  })
+
+  it('a retracted cap that is bound again keeps its feature: presence wins', () => {
+    const out = settleStoredFeatures([entry('ptz')], [DeviceFeature.PanTiltZoom], new Set(['ptz']))
+    expect(out).toEqual({ features: [DeviceFeature.PanTiltZoom], kept: [] })
+  })
+
+  it('removes a stored feature whose cap is bound by a provider that lacks its methods', () => {
+    const out = settleStoredFeatures(
+      [entry('battery'), entry('low-power-sleep', [])],
+      [DeviceFeature.Sleeps],
+      none,
+    )
+    expect(out.features).not.toContain(DeviceFeature.Sleeps)
+    expect(out.kept).toEqual([])
+  })
+
+  it('never invents a feature that was not stored, and leaves a driver claim alone', () => {
+    const out = settleStoredFeatures([], [DeviceFeature.BatteryOperated, 'bogus'], none)
+    expect(out).toEqual({ features: [DeviceFeature.BatteryOperated], kept: [] })
   })
 })
 

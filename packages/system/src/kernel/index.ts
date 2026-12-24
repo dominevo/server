@@ -292,7 +292,6 @@ export type {
   RegisterNodeResult,
   NodeCapEntry,
   NodeNativeCapEntry,
-  NodeNativeCapsDelta,
 } from './moleculer/node-registry.js'
 export {
   callRegisterNodeWithRetry,

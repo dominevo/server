@@ -38,7 +38,8 @@ import {
   normalizeUnit,
   reconcileReportedFeatures,
   type RoleDisplayDefault,
-  settleDeviceFeatures,
+  type KeptFeature,
+  settleStoredFeatures,
 } from '@dominevo/types'
 import { canonicalDeviceFingerprint } from '@dominevo/types/node'
 import { clearDeviceSettings } from '../../kernel/device-settings-store.js'
@@ -892,6 +893,7 @@ export async function registerDevice(
  * Would settling `entries` move a registered device's stored features? A read
  * with no lock and no write: the boot reconcile's screen over the fleet
  * snapshot, after which only a device that would move is read again (planning#1509).
+ * The same rule as {@link applyDerivedFeatures}, with nothing retracted.
  */
 export async function derivedFeaturesWouldMove(
   pctx: ProviderContext,
@@ -901,13 +903,24 @@ export async function derivedFeaturesWouldMove(
   const row = await pctx.metaStore.rows.get(deviceId)
   if (row === null || !row.registered) return false
   const stored = row.meta.features ?? []
-  const settled = settleDeviceFeatures(entries, stored)
+  const settled = settleStoredFeatures(entries, stored, NOTHING_RETRACTED).features
   return !(settled.length === stored.length && settled.every((value, i) => value === stored[i]))
+}
+
+const NOTHING_RETRACTED: ReadonlySet<string> = new Set()
+
+/** What one settle did: whether the stored set moved, and what it kept without proof either way. */
+export interface DerivedFeaturesOutcome {
+  readonly moved: boolean
+  readonly kept: readonly KeptFeature[]
 }
 
 /**
  * Re-derive a device's features from its bindings and persist them when they
- * moved (#459). The settle runs INSIDE the meta write lock against the row as
+ * moved (#459). A feature the bindings imply is added; a stored one they no
+ * longer imply is removed only when its cap is in `retractedCaps` (or is bound
+ * without the methods), and is otherwise kept (planning#1510, D1238). The
+ * settle runs INSIDE the meta write lock against the row as
  * it is there, so a concurrent `registerDevice` cannot land between the read
  * and the write. A row that does not exist is left alone (a binding event can
  * outlive the device), and an unchanged set writes nothing and announces
@@ -918,12 +931,16 @@ export async function applyDerivedFeatures(
   pctx: ProviderContext,
   deviceId: number,
   entries: readonly DeviceBindingEntry[],
-): Promise<boolean> {
+  retractedCaps: ReadonlySet<string>,
+): Promise<DerivedFeaturesOutcome> {
+  let kept: readonly KeptFeature[] = []
   const outcome = await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(deviceId)
     if (row === null || !row.registered) return null
-    const settled = settleDeviceFeatures(entries, row.meta.features ?? [])
     const stored = row.meta.features ?? []
+    const settlement = settleStoredFeatures(entries, stored, retractedCaps)
+    const settled = settlement.features
+    kept = settlement.kept
     if (settled.length === stored.length && settled.every((value, i) => value === stored[i])) {
       return null
     }
@@ -935,7 +952,7 @@ export async function applyDerivedFeatures(
     await pctx.metaStore.rows.patch(deviceId, { features: settled, exportFingerprint: fingerprint })
     return { fingerprint, features: settled, previous: stored }
   })
-  if (outcome === null) return false
+  if (outcome === null) return { moved: false, kept }
   pctx.host.ctx.logger.info('device features re-derived from bindings', {
     tags: { deviceId },
     meta: { from: outcome.previous, to: outcome.features },
@@ -947,7 +964,7 @@ export async function applyDerivedFeatures(
     category: EventCategory.DeviceProvisioned,
     data: { deviceId, fingerprint: outcome.fingerprint, generation: Date.now() },
   })
-  return true
+  return { moved: true, kept }
 }
 
 /**

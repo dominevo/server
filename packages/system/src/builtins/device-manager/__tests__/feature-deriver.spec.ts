@@ -3,10 +3,20 @@
  * what a failed or empty read is allowed to do. What a settle MEANS is pinned
  * in `derived-features.spec.ts` (the addon end to end) and in the types spec.
  */
-import type { DeviceBindingEntry, IEventBus, IScopedLogger, SystemEvent } from '@dominevo/types'
-import { COMPOSER_ADDON_ID, EventCategory } from '@dominevo/types'
+import type {
+  DeviceBindingEntry,
+  IEventBus,
+  IScopedLogger,
+  KeptFeature,
+  SystemEvent,
+} from '@dominevo/types'
+import { COMPOSER_ADDON_ID, DeviceFeature, EventCategory } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { FeatureDeriver, subscribeFeatureDeriver } from '../feature-deriver.js'
+import {
+  FeatureDeriver,
+  type FeatureSettleOutcome,
+  subscribeFeatureDeriver,
+} from '../feature-deriver.js'
 
 function logger(): IScopedLogger {
   const l: IScopedLogger = {
@@ -29,6 +39,11 @@ function entry(capName: string): DeviceBindingEntry {
   }
 }
 
+/** A settle that moved the stored features and kept nothing without proof. */
+const MOVED: FeatureSettleOutcome = { moved: true, kept: [] }
+const NOTHING: ReadonlySet<string> = new Set()
+const STILL: FeatureSettleOutcome = { moved: false, kept: [] }
+
 function gate(): { open: () => void; wait: Promise<void> } {
   let open: () => void = () => {}
   const wait = new Promise<void>((resolve) => {
@@ -39,7 +54,7 @@ function gate(): { open: () => void; wait: Promise<void> } {
 
 describe('FeatureDeriver', () => {
   it('settles from the bindings it just read', async () => {
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [entry('ptz')],
       allBindings: async () => [],
@@ -51,14 +66,14 @@ describe('FeatureDeriver', () => {
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')])
+    expect(apply).toHaveBeenCalledWith(7, [entry('ptz')], NOTHING)
   })
 
   it('collapses a burst for one device into the run already waiting', async () => {
     const first = gate()
     const started = gate()
     let reads = 0
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => {
         reads += 1
@@ -83,7 +98,7 @@ describe('FeatureDeriver', () => {
     first.open()
     await Promise.all([running, ...burst])
     expect(apply).toHaveBeenCalledTimes(2)
-    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')])
+    expect(apply).toHaveBeenLastCalledWith(7, [entry('cap-2')], NOTHING)
   })
 
   it('never lets two settles of one device overlap', async () => {
@@ -97,7 +112,7 @@ describe('FeatureDeriver', () => {
         peak = Math.max(peak, inFlight)
         await new Promise((resolve) => setTimeout(resolve, 5))
         inFlight -= 1
-        return false
+        return STILL
       },
       claimsKnown: async () => true,
       wouldChange: async () => true,
@@ -111,7 +126,7 @@ describe('FeatureDeriver', () => {
   })
 
   it('changes nothing when the bindings read fails (D49)', async () => {
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const log = logger()
     const deriver = new FeatureDeriver({
       bindingsOf: async () => {
@@ -134,7 +149,7 @@ describe('FeatureDeriver', () => {
   })
 
   it('does not derive from an empty answer', async () => {
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [],
       allBindings: async () => [{ deviceId: 8, entries: [] }],
@@ -161,7 +176,7 @@ describe('FeatureDeriver', () => {
       providerNodeId: 'hub',
       nativeAddonId: '',
     })
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [wrapper('snapshot'), wrapper('motion-detection')],
       allBindings: async () => [{ deviceId: 8, entries: [wrapper('snapshot')] }],
@@ -185,7 +200,7 @@ describe('FeatureDeriver', () => {
       nativeAddonId: 'prov',
     }
     const native: DeviceBindingEntry = { ...entry('ptz'), providerNodeId: 'agent-1' }
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [wrapped, native],
       allBindings: async () => [],
@@ -197,7 +212,7 @@ describe('FeatureDeriver', () => {
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [wrapped, native])
+    expect(apply).toHaveBeenCalledWith(7, [wrapped, native], NOTHING)
   })
 
   it('does not derive from a cached native whose agent is offline', async () => {
@@ -205,7 +220,7 @@ describe('FeatureDeriver', () => {
     // so an offline agent's camera still answers ptz/reboot/intercom from the
     // cache. Those are stale, not known: the stored features stay.
     const native: DeviceBindingEntry = { ...entry('ptz'), providerNodeId: 'agent-1' }
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [native],
       allBindings: async () => [{ deviceId: 8, entries: [native] }],
@@ -231,7 +246,7 @@ describe('FeatureDeriver', () => {
       providerNodeId: 'hub',
       nativeAddonId: 'prov',
     }
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [wrapped],
       allBindings: async () => [],
@@ -254,7 +269,7 @@ describe('FeatureDeriver', () => {
       nativeAddonId: COMPOSER_ADDON_ID,
     }
     const build = (owner: string | null, entries: readonly DeviceBindingEntry[]) => {
-      const apply = vi.fn(async () => true)
+      const apply = vi.fn(async () => MOVED)
       const deriver = new FeatureDeriver({
         bindingsOf: async () => entries,
         allBindings: async () => [{ deviceId: 7, entries }],
@@ -278,7 +293,7 @@ describe('FeatureDeriver', () => {
     it('a device the composer itself owns still derives from its composed caps', async () => {
       const { apply, deriver } = build(COMPOSER_ADDON_ID, [composed])
       await deriver.onBindingsChanged(7)
-      expect(apply).toHaveBeenCalledWith(7, [composed])
+      expect(apply).toHaveBeenCalledWith(7, [composed], NOTHING)
     })
 
     it('a composer-owned camera served by its engine addon derives from the natives of the engine', async () => {
@@ -291,7 +306,7 @@ describe('FeatureDeriver', () => {
       const { apply, deriver } = build(COMPOSER_ADDON_ID, [engine])
       await deriver.onBindingsChanged(7)
       expect(await deriver.reconcileAll()).toBe(1)
-      expect(apply).toHaveBeenCalledWith(7, [engine])
+      expect(apply).toHaveBeenCalledWith(7, [engine], NOTHING)
     })
 
     it("another addon's native does not stand in for an owner that is not the composer", async () => {
@@ -308,7 +323,7 @@ describe('FeatureDeriver', () => {
     it('with the owner online, a cap that is no longer registered is dropped from the entries it settles from', async () => {
       const { apply, deriver } = build('prov', [composed, entry('camera-info')])
       await deriver.onBindingsChanged(7)
-      expect(apply).toHaveBeenCalledWith(7, [composed, entry('camera-info')])
+      expect(apply).toHaveBeenCalledWith(7, [composed, entry('camera-info')], NOTHING)
     })
 
     it('an unknown owner is unknown, never absent', async () => {
@@ -319,7 +334,7 @@ describe('FeatureDeriver', () => {
 
     it('an agent-hosted owner is judged by its real node', async () => {
       const native: DeviceBindingEntry = { ...entry('ptz'), providerNodeId: 'agent-1' }
-      const apply = vi.fn(async () => true)
+      const apply = vi.fn(async () => MOVED)
       let online = false
       const deriver = new FeatureDeriver({
         bindingsOf: async () => [composed, native],
@@ -343,7 +358,7 @@ describe('FeatureDeriver', () => {
     const log = logger()
     const apply = vi.fn(async (deviceId: number) => {
       if (deviceId === 1) throw new Error('disk full')
-      return true
+      return MOVED
     })
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [entry('ptz')],
@@ -366,7 +381,7 @@ describe('FeatureDeriver', () => {
   })
 
   it('the boot reconcile repairs what a dropped event never settled', async () => {
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [entry('ptz')],
       allBindings: async () => [
@@ -399,7 +414,7 @@ describe('FeatureDeriver', () => {
         started.open()
         await hold.wait
       }
-      return true
+      return MOVED
     })
     const deriver = new FeatureDeriver({
       bindingsOf: async (deviceId) => live.get(deviceId) ?? [],
@@ -432,7 +447,7 @@ describe('FeatureDeriver', () => {
     const deriver = new FeatureDeriver({
       bindingsOf: async () => live,
       allBindings: async () => [{ deviceId: 2, entries: snapshot }],
-      apply: async () => true,
+      apply: async () => MOVED,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
@@ -457,7 +472,7 @@ describe('FeatureDeriver', () => {
 
   it('the fleet read only screens: a device that would not change is never read again, and moved counts the applied ones', async () => {
     const bindingsOf = vi.fn(async () => [entry('ptz')])
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf,
       allBindings: async () => [
@@ -479,7 +494,7 @@ describe('FeatureDeriver', () => {
   })
 
   it('a failed fleet read skips the reconcile instead of settling from nothing', async () => {
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => [],
       allBindings: async () => {
@@ -515,7 +530,7 @@ describe('subscribeFeatureDeriver', () => {
       new FeatureDeriver({
         bindingsOf: async () => [],
         allBindings: async () => [],
-        apply: async () => false,
+        apply: async () => STILL,
         claimsKnown: async () => true,
         wouldChange: async () => true,
         ownerAddonId: () => 'prov',
@@ -538,14 +553,28 @@ describe('subscribeFeatureDeriver', () => {
         nodeId: 'n',
       },
     })
-    expect(onBindingsChanged).toHaveBeenCalledWith(9)
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, undefined)
+    captured.handler?.({
+      id: 'f',
+      timestamp: new Date(),
+      source: { type: 'device', id: 9 },
+      category: EventCategory.DeviceBindingsChanged,
+      data: {
+        deviceId: 9,
+        capName: 'ptz',
+        reason: 'native-unregistered',
+        addonId: 'a',
+        nodeId: 'n',
+      },
+    })
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, 'ptz')
     stop()
     expect(unsubscribe).toHaveBeenCalled()
   })
 
   it('reads the claims BEFORE the bindings, so a load that succeeds on this call is in the entries', async () => {
     let claimsLoaded = false
-    const apply = vi.fn(async () => true)
+    const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       claimsKnown: async () => {
         claimsLoaded = true
@@ -563,9 +592,103 @@ describe('subscribeFeatureDeriver', () => {
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenLastCalledWith(7, [entry('prov-cap'), entry('doorbell')])
+    expect(apply).toHaveBeenLastCalledWith(7, [entry('prov-cap'), entry('doorbell')], NOTHING)
     claimsLoaded = false
     await deriver.reconcileAll()
-    expect(apply).toHaveBeenLastCalledWith(8, [entry('prov-cap'), entry('doorbell')])
+    expect(apply).toHaveBeenLastCalledWith(8, [entry('prov-cap'), entry('doorbell')], NOTHING)
+  })
+})
+
+describe('FeatureDeriver: removal needs a retraction (planning#1510)', () => {
+  interface Built {
+    readonly deriver: FeatureDeriver
+    readonly retractedSeen: string[][]
+    readonly log: IScopedLogger
+    readonly world: { entries: DeviceBindingEntry[]; kept: KeptFeature[]; failApply: boolean }
+  }
+
+  function build(): Built {
+    const world: Built['world'] = { entries: [entry('camera-info')], kept: [], failApply: false }
+    const retractedSeen: string[][] = []
+    const log = logger()
+    const deriver = new FeatureDeriver({
+      bindingsOf: async () => world.entries,
+      allBindings: async () => [{ deviceId: 7, entries: world.entries }],
+      apply: async (_deviceId, _entries, retracted) => {
+        if (world.failApply) throw new Error('disk full')
+        retractedSeen.push([...retracted].sort())
+        return { moved: false, kept: world.kept }
+      },
+      claimsKnown: async () => true,
+      wouldChange: async () => true,
+      ownerAddonId: () => 'prov',
+      nodeOnline: () => true,
+      logger: log,
+    })
+    return { deriver, retractedSeen, log, world }
+  }
+
+  it('a settle with no retraction hands none to the write: by event, by frame, by boot', async () => {
+    const { deriver, retractedSeen } = build()
+    await deriver.onBindingsChanged(7)
+    await deriver.onChildCapsChanged(7, [])
+    await deriver.reconcileAll()
+    expect(retractedSeen).toEqual([[], [], []])
+  })
+
+  it('a retraction reaches the settle that follows it and no later one', async () => {
+    const { deriver, retractedSeen } = build()
+    await deriver.onBindingsChanged(7, 'ptz')
+    await deriver.onChildCapsChanged(7, ['siren', 'reboot'])
+    await deriver.onBindingsChanged(7)
+    expect(retractedSeen).toEqual([['ptz'], ['reboot', 'siren'], []])
+  })
+
+  it('a retraction heard while a settle waits belongs to that settle', async () => {
+    const { deriver, retractedSeen } = build()
+    const first = deriver.onBindingsChanged(7, 'ptz')
+    const second = deriver.onBindingsChanged(7, 'siren')
+    await Promise.all([first, second])
+    expect(retractedSeen).toEqual([['ptz', 'siren']])
+  })
+
+  it('a retraction is spent by a settle the gate deferred: it never waits for a later boot', async () => {
+    const { deriver, retractedSeen, world } = build()
+    world.entries = []
+    await deriver.onBindingsChanged(7, 'ptz')
+    world.entries = [entry('camera-info')]
+    await deriver.onBindingsChanged(7)
+    expect(retractedSeen).toEqual([[]])
+  })
+
+  it('a retraction whose write threw is handed to the next settle', async () => {
+    const { deriver, retractedSeen, world } = build()
+    world.failApply = true
+    await deriver.onBindingsChanged(7, 'ptz')
+    world.failApply = false
+    await deriver.onBindingsChanged(7)
+    expect(retractedSeen).toEqual([['ptz']])
+  })
+
+  it('a kept feature is said once per device and cap, with the device tag, and again after it came back', async () => {
+    const { deriver, log, world } = build()
+    const said = (): unknown[][] =>
+      vi
+        .mocked(log.info)
+        .mock.calls.filter(([message]) => message.startsWith('stored feature kept'))
+    world.kept = [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }]
+    await deriver.onBindingsChanged(7)
+    await deriver.onBindingsChanged(7)
+    expect(said()).toEqual([
+      [
+        expect.any(String),
+        { tags: { deviceId: 7 }, meta: { feature: DeviceFeature.PanTiltZoom, capName: 'ptz' } },
+      ],
+    ])
+    world.kept = []
+    await deriver.onBindingsChanged(7)
+    world.kept = [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }]
+    await deriver.onBindingsChanged(7)
+    expect(said()).toHaveLength(2)
   })
 })

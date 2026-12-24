@@ -236,29 +236,30 @@ export interface AddonInitResult<TCatalog extends CustomActionsSpec = CustomActi
 
 // ── Kernel services ─────────────────────────────────────────────────────
 
-/** One device-scoped native cap as a node's manifest lists it. */
-export interface ClusterNativeCapRef {
+/** One device-scoped native cap as a hub child lists it in a register frame. */
+export interface ChildNativeCapRef {
   readonly deviceId: number
   readonly capName: string
   readonly addonId: string
 }
 
-/** What one applied node manifest changed in the cluster's native caps. */
-export interface ClusterNativeCapsChange {
-  /** The node whose manifest was applied (a runner's composite id, `hub/<runner>`). */
+/**
+ * What one register frame of a hub child changed in its device-scoped native
+ * caps, against the previous frame of the SAME connection.
+ *
+ * `removed` is therefore always a retraction: one live process listed the cap
+ * and then stopped listing it. The first frames of a new connection remove
+ * nothing, whatever the process before it had listed: a restart is not proof
+ * that a device lost a cap (D49).
+ */
+export interface ChildNativeCapsChange {
+  /** The child's composite node id, `hub/<runner>`. */
   readonly nodeId: string
-  readonly added: readonly ClusterNativeCapRef[]
-  readonly removed: readonly ClusterNativeCapRef[]
-  /**
-   * True only when `removed` was retracted by the SAME live process that had
-   * registered it (one incarnation, two manifests). False when the previous
-   * manifest belonged to another incarnation, or the node carries no
-   * incarnation at all: a restart is not proof that a device lost a cap (D49).
-   */
-  readonly removalConfirmed: boolean
+  readonly added: readonly ChildNativeCapRef[]
+  readonly removed: readonly ChildNativeCapRef[]
 }
 
-export type ClusterNativeCapsListener = (change: ClusterNativeCapsChange) => void
+export type ChildNativeCapsListener = (change: ChildNativeCapsChange) => void
 
 /**
  * Infrastructure services injected by the kernel at boot time.
@@ -439,14 +440,15 @@ export interface IKernelServices {
     readonly deviceId: number
   }>
   /**
-   * Told every time an APPLIED node manifest changed the device-scoped native
-   * caps the cluster registry holds for a node (hub only; a direct call, not a
-   * bus event, so it cannot be dropped). The registry already holds the new
-   * manifest when the listener runs. A node going away is NOT announced here:
-   * a process that left has not said its devices lost anything. Returns the
-   * unsubscribe. Absent on forked workers and remote agents.
+   * Told every time a register frame of a hub child changed the device-scoped
+   * native caps that child lists (hub only; a direct call, not a bus event, so
+   * it cannot be dropped). Fed from the frame itself, before any manifest gate.
+   * Agents are NOT covered: their native caps reach the hub by event only. A
+   * child going away is not announced: a process that left has not said its
+   * devices lost anything. Returns the unsubscribe. Absent on forked workers
+   * and remote agents.
    */
-  readonly onClusterNativeCapsChanged?: (listener: ClusterNativeCapsListener) => () => void
+  readonly onChildNativeCapsChanged?: (listener: ChildNativeCapsListener) => () => void
   /**
    * Is `nodeId` online in the cluster registry (hub only)? The same
    * membership cap dispatch's `nodeOnline` reads: a node is removed on

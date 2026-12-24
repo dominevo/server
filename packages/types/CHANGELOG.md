@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
 - The hub kernel tells its builtins when a node's applied registration changes a device's native capabilities (onClusterNativeCapsChanged).
+- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted.
 
 ## [0.1.136] - 2026-12-24
 
