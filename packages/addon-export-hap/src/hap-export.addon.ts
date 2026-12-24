@@ -150,7 +150,9 @@ import {
   type AccessoryShape,
   accessoryShapeKey,
   type BuiltAccessoryShape,
+  AccessoryShapeSchema,
   describeShapeChange,
+  normaliseShapeInputs,
   SHAPE_REMOVAL_CONFIRM_MS,
   shapeCapsFor,
   shapeRemovals,
@@ -335,6 +337,17 @@ interface ExportHapConfig {
  *  attach. Drives `diffExportTargets`: an unchanged restart hashes to the same
  *  fingerprint → no rebuild. */
 export const ExportSyncStateSchema = z.record(z.string(), ExportTargetEntrySchema)
+
+/**
+ * The shape each exposed accessory was last PUBLISHED with, under the addon-store
+ * key `lastPublishedShapes`, keyed `<instanceId>:<deviceId>`. A fingerprint says
+ * THAT a shape moved; this says what it was, so a start can tell "the device
+ * stack is not up yet" from "the device changed while the addon was down".
+ */
+export const LastPublishedShapesSchema = z.record(z.string(), AccessoryShapeSchema)
+
+/** What a start that cannot read a device's shape at all holds its publish on. */
+const SHAPE_UNREAD_AT_START = 'shape unreadable at start'
 
 /** Generic `device-export` setup block — pairing QR + copyable rows + note. */
 type ExportSetup = z.infer<typeof ExportSetupSchema>
@@ -847,6 +860,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const log = this.ctx.logger.withTags({
       deviceId: Number.parseInt(entry.deviceId, 10),
     })
+    if (await this.startPublishHeld(inst, entry, log)) return
     try {
       // `attachMapper` records and persists the shape the accessory was built from.
       await this.attachMapper(inst, entry)
@@ -861,6 +875,37 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         meta: { error: errMsg(err) },
       })
     }
+  }
+
+  /**
+   * Whether a start must NOT publish this device yet. A hub restart brings the
+   * addon up before the providers and the composer: the bindings, the features
+   * and the stream profiles read then are a fraction of the device, and an
+   * accessory built from them was republished once per piece that arrived
+   * (three publishes per start, planning#1340). What is missing against the
+   * shape last published is an unconfirmed removal (D49): the publish waits for
+   * the shape to be whole, or for the confirming read `SHAPE_REMOVAL_CONFIRM_MS`
+   * later, whichever comes first. A device never published, or one whose shape
+   * only gained something, is published at once.
+   */
+  private async startPublishHeld(
+    inst: BridgeInstance,
+    entry: ExposedConfigEntry,
+    log: IScopedLogger,
+  ): Promise<boolean> {
+    const numericId = Number.parseInt(entry.deviceId, 10)
+    if (!Number.isFinite(numericId)) return false
+    const last = await this.lastPublishedShape(inst, numericId)
+    if (last === undefined) return false
+    const current = await this.readCurrentShape(inst, numericId)
+    const missing =
+      current === null
+        ? [SHAPE_UNREAD_AT_START]
+        : shapeRemovals(last, current.shape, {
+            featuresCompared: current.featuresCompared,
+            unbuilt: true,
+          })
+    return !this.removalsConfirmed(inst, entry.deviceId, missing, log, 'unbuilt')
   }
 
   /** Bring a record's runtime up from the record: (re)publish its bridge and every exposed device. */
@@ -1008,6 +1053,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     for (const uuid of uuids) clearPairingFiles(uuid, this.ctx.logger, `bridge ${id} removed`)
     await this.exposureHandle().delete(id)
     if (id === HAP_DEFAULT_INSTANCE_ID) await this.exportSyncState.set({})
+    await this.forgetPublishedShapes((key) => key.startsWith(`${id}:`))
     await this.pruneBridgeNames(id)
     this.ctx.logger.info('export-hap: bridge removed', {
       meta: { instanceId: id },
@@ -1926,6 +1972,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       }
       inst.builtShapes.set(entry.deviceId, built)
       await this.persistFingerprint(inst, deviceId, built.key)
+      await this.rememberPublishedShape(inst, deviceId, shape)
     } catch (err) {
       this.ctx.logger.withTags({ deviceId }).debug('export-hap: built shape not recorded', {
         meta: { error: errMsg(err) },
@@ -1957,6 +2004,62 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     } catch {
       return null
     }
+  }
+
+  /** The shape every exposed accessory was last published with (store key `lastPublishedShapes`). */
+  protected readonly lastPublishedShapes = this.state(
+    'lastPublishedShapes',
+    LastPublishedShapesSchema,
+    {},
+  )
+
+  /** Tail of the pending `lastPublishedShapes` writes: one read-modify-write at a time, across bridges. */
+  private shapeWrites: Promise<void> = Promise.resolve()
+
+  private serialisedShapeWrite(write: () => Promise<void>): Promise<void> {
+    const next = this.shapeWrites.then(write)
+    this.shapeWrites = next.catch(() => undefined)
+    return next
+  }
+
+  /** The shape this device's accessory was last published with; `undefined` when none is known or readable. */
+  private async lastPublishedShape(
+    inst: BridgeInstance,
+    deviceId: number,
+  ): Promise<AccessoryShape | undefined> {
+    try {
+      return (await this.lastPublishedShapes.get())[publishedShapeKey(inst.id, deviceId)]
+    } catch (err) {
+      this.ctx.logger
+        .withTags({ deviceId })
+        .debug('export-hap: last published shape unreadable', { meta: { error: errMsg(err) } })
+      return undefined
+    }
+  }
+
+  /** Persist the shape an accessory was just published with. Unchanged → no write. */
+  private rememberPublishedShape(
+    inst: BridgeInstance,
+    deviceId: number,
+    shape: AccessoryShape,
+  ): Promise<void> {
+    const key = publishedShapeKey(inst.id, deviceId)
+    const next: AccessoryShape = { ...shape, inputs: normaliseShapeInputs(shape.inputs) }
+    return this.serialisedShapeWrite(async () => {
+      const stored = await this.lastPublishedShapes.get()
+      if (JSON.stringify(stored[key]) === JSON.stringify(next)) return
+      await this.lastPublishedShapes.set({ ...stored, [key]: next })
+    })
+  }
+
+  /** Drop the remembered shapes `matches` selects (an unexposed device, a removed bridge). */
+  private forgetPublishedShapes(matches: (key: string) => boolean): Promise<void> {
+    return this.serialisedShapeWrite(async () => {
+      const stored = await this.lastPublishedShapes.get()
+      const kept = Object.fromEntries(Object.entries(stored).filter(([key]) => !matches(key)))
+      if (Object.keys(kept).length === Object.keys(stored).length) return
+      await this.lastPublishedShapes.set(kept)
+    })
   }
 
   /** Tail of the pending cache writes of each bridge: a read-modify-write of one bridge never overlaps another. */
@@ -1994,8 +2097,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /** Drop a device's `exportSyncState` entry (on unexpose). Serialised with the writes above. */
-  private forgetFingerprint(inst: BridgeInstance, deviceId: number): Promise<void> {
-    return this.serialisedSyncWrite(inst, async () => {
+  private async forgetFingerprint(inst: BridgeInstance, deviceId: number): Promise<void> {
+    const shapeKey = publishedShapeKey(inst.id, deviceId)
+    await this.forgetPublishedShapes((key) => key === shapeKey)
+    await this.serialisedSyncWrite(inst, async () => {
       const state = await this.syncStateOf(inst)
       if (!state.has(deviceId)) return
       state.delete(deviceId)
@@ -2191,6 +2296,11 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       return
     }
     const built = inst.builtShapes.get(deviceId)
+    if (!inst.exposed.has(deviceId) && built === undefined) {
+      inst.forcedRebuilds.delete(deviceId)
+      await this.publishUnbuilt(inst, entry, current, log)
+      return
+    }
     const builtKey = built?.key ?? (await this.syncStateOf(inst)).get(numericId)?.fingerprint
     const forced = inst.forcedRebuilds.delete(deviceId)
 
@@ -2215,21 +2325,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       return
     }
 
-    if (!inst.exposed.has(deviceId) && built === undefined) {
-      // Exposed in config, never built (the boot attach had nothing to build
-      // from): there is no live accessory to preserve, so this is a first
-      // publish from the current shape, not a rebuild in place.
-      try {
-        await this.attachMapper(inst, entry)
-        await this.dropIfUnexposed(inst, deviceId)
-      } catch (err) {
-        log.warn('export-hap: reconcile attach failed', {
-          meta: { error: errMsg(err) },
-        })
-      }
-      return
-    }
-
     const removals =
       built === undefined
         ? []
@@ -2242,7 +2337,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         : describeShapeChange(built.shape, current.shape)
     log.info('export-hap: rebuilding accessory — shape changed', {
       meta: {
-        changed: changed.join('; '),
+        changed: changed.length === 0 && forced ? 'requested by its builder' : changed.join('; '),
         from: builtKey?.slice(0, 12) ?? 'none',
         to: current.key.slice(0, 12),
       },
@@ -2251,6 +2346,45 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       await this.rebuildInPlace(inst, entry, current.shape.inputs.name)
     } catch (err) {
       log.warn('export-hap: reconcile rebuild failed', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
+  /**
+   * Publish an exposed device that has no accessory in this process: the start
+   * held it, its attach failed, or it had nothing to build from yet. There is no
+   * live accessory to preserve, so this is a publish from the current shape, not
+   * a rebuild in place — but HomeKit still holds the accessory published before
+   * the restart, so what that one had and this shape lacks is confirmed first,
+   * exactly as for a live one.
+   */
+  private async publishUnbuilt(
+    inst: BridgeInstance,
+    entry: ExposedConfigEntry,
+    current: CurrentAccessoryShape,
+    log: IScopedLogger,
+  ): Promise<void> {
+    const last = await this.lastPublishedShape(inst, Number.parseInt(entry.deviceId, 10))
+    const missing =
+      last === undefined
+        ? []
+        : shapeRemovals(last, current.shape, {
+            featuresCompared: current.featuresCompared,
+            unbuilt: true,
+          })
+    if (!this.removalsConfirmed(inst, entry.deviceId, missing, log, 'unbuilt')) return
+    const changed = last === undefined ? [] : describeShapeChange(last, current.shape)
+    if (changed.length > 0) {
+      log.info('export-hap: publishing accessory — shape changed since it was last published', {
+        meta: { changed: changed.join('; '), to: current.key.slice(0, 12) },
+      })
+    }
+    try {
+      await this.attachMapper(inst, entry)
+      await this.dropIfUnexposed(inst, entry.deviceId)
+    } catch (err) {
+      log.warn('export-hap: reconcile attach failed', {
         meta: { error: errMsg(err) },
       })
     }
@@ -2272,6 +2406,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     deviceId: string,
     removals: readonly string[],
     log: IScopedLogger,
+    holding: 'live' | 'unbuilt' = 'live',
   ): boolean {
     const pending = inst.deferredRemovals.get(deviceId)
     if (removals.length === 0) {
@@ -2297,9 +2432,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }, SHAPE_REMOVAL_CONFIRM_MS)
     if (typeof timer.unref === 'function') timer.unref()
     inst.deferredRemovals.set(deviceId, { removals, timer, due: false })
-    log.info('export-hap: shape removal deferred — accessory kept until a second read', {
-      meta: { removed: removals.join('; '), confirmInMs: SHAPE_REMOVAL_CONFIRM_MS },
-    })
+    log.info(
+      holding === 'live'
+        ? 'export-hap: shape removal deferred — accessory kept until a second read'
+        : 'export-hap: publish held — the shape lacks what the last published accessory had, waiting for it or for a second read',
+      { meta: { removed: removals.join('; '), confirmInMs: SHAPE_REMOVAL_CONFIRM_MS } },
+    )
     return false
   }
 
@@ -2731,8 +2869,11 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         kind === 'camera'
           ? 'Publish this camera as its own HomeKit accessory so iOS Home can pair with it.'
           : kind === 'television'
-            ? 'Publish this media player as its own HomeKit Television, with a remote, inputs and volume as far as the player has them.'
+            ? 'Publish this media player as its own HomeKit Television, with a remote, inputs and volume as far as the player has them. A television paired in Home before it had sources must be removed from Home and added again to show them.'
             : 'Publish this device as its own HomeKit accessory. Its capabilities decide which controls iOS Home shows.',
+      ...(kind === 'television'
+        ? { descriptionKey: 'export-hap:exportHapAddon.devicePanel.television.description' }
+        : {}),
       tab: 'export',
       columns: 1,
       order: 10 + index,
@@ -3167,6 +3308,11 @@ function bridgeIdsInPatch(
 }
 
 const HAP_DEVICE_KEY = /^hap:([^:]+):(\d+):\w+$/
+
+/** The `lastPublishedShapes` key of one device on one bridge. */
+function publishedShapeKey(instanceId: string, deviceId: number): string {
+  return `${instanceId}:${deviceId}`
+}
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err)

@@ -16,10 +16,11 @@
  * rename — rebuilds it, and nothing else does.
  */
 import { canonicalHash } from '@dominevo/types/node'
+import { z } from 'zod'
 
-import { withRecordabilityToken } from '../hksv/recordability-token.js'
+import { RECORDABILITY_NONE, withRecordabilityToken } from '../hksv/recordability-token.js'
 import { hapExportableCapNames } from '../mappers/builders/generic/cap-service-table.js'
-import type { MapperKind } from '../mappers/kind.js'
+import { SUPPORTED_MAPPER_KINDS, type MapperKind } from '../mappers/kind.js'
 
 /**
  * Every binding a camera accessory branches on (`mappers/camera-accessory.ts`):
@@ -55,24 +56,36 @@ export interface MapperShapeReport {
   readonly role: string | null
 }
 
-/** Every input of an accessory's shape. */
-export interface AccessoryShapeInputs {
-  readonly kind: MapperKind
-  readonly deviceType: string
-  readonly features: readonly string[]
-  /** Shape-relevant bound caps ({@link shapeCapsFor}). */
-  readonly caps: readonly string[]
-  readonly role: string | null
-  /** The accessory's HomeKit name (the bridge's exposed name, else the device name). */
-  readonly name: string
-}
+/**
+ * Every input of an accessory's shape: `features` are the device's persisted ones,
+ * `caps` the shape-relevant bound caps ({@link shapeCapsFor}), `role` is read by
+ * generic accessories only, `name` is the accessory's HomeKit name (the bridge's
+ * exposed name, else the device name).
+ */
+export const AccessoryShapeInputsSchema = z
+  .object({
+    kind: z.enum(SUPPORTED_MAPPER_KINDS),
+    deviceType: z.string(),
+    features: z.array(z.string()).readonly(),
+    caps: z.array(z.string()).readonly(),
+    role: z.string().nullable(),
+    name: z.string(),
+  })
+  .readonly()
+export type AccessoryShapeInputs = z.infer<typeof AccessoryShapeInputsSchema>
 
-/** A shape with its recording token: what one accessory was (or would be) built from. */
-export interface AccessoryShape {
-  readonly inputs: AccessoryShapeInputs
-  /** `recordabilityTokenFor`'s answer; `null` = the profiles were unreadable. */
-  readonly recordability: string | null
-}
+/**
+ * A shape with its recording token: what one accessory was (or would be) built
+ * from. `recordability` is `recordabilityTokenFor`'s answer; `null` = the
+ * profiles were unreadable.
+ */
+export const AccessoryShapeSchema = z
+  .object({
+    inputs: AccessoryShapeInputsSchema,
+    recordability: z.string().nullable(),
+  })
+  .readonly()
+export type AccessoryShape = z.infer<typeof AccessoryShapeSchema>
 
 /** What one live accessory was built from, with the key that shape had then. */
 export interface BuiltAccessoryShape {
@@ -148,7 +161,7 @@ export function describeShapeChange(built: AccessoryShape, current: AccessorySha
  */
 export const SHAPE_REMOVAL_CONFIRM_MS = 120_000
 
-/** Which list inputs {@link shapeRemovals} compares. */
+/** Which inputs {@link shapeRemovals} compares. */
 export interface ShapeRemovalScope {
   /**
    * Whether the features take part in the key right now. They do not while the
@@ -156,13 +169,20 @@ export interface ShapeRemovalScope {
    * not compared has nothing removed from it.
    */
   readonly featuresCompared: boolean
+  /**
+   * No accessory is live: `built` is the one published before a restart. A live
+   * accessory keeps its recording service while the profiles are unreadable; a
+   * build made now would leave it out, so an unreadable slot is a removal here.
+   */
+  readonly unbuilt?: boolean
 }
 
 /**
- * The features and bound caps the built accessory has and the current shape
- * lacks, named as {@link describeShapeChange} names them (`caps -doorbell`).
- * A rebuild on these TAKES something off a paired accessory, so the reconcile
- * confirms them with a second read (D49); every other change applies at once.
+ * The features, bound caps and recording slot the built accessory has and the
+ * current shape lacks, named as {@link describeShapeChange} names them
+ * (`caps -doorbell`, `recordability -rec:mid`). A rebuild on these TAKES
+ * something off a paired accessory, so the reconcile confirms them with a second
+ * read (D49); every other change applies at once.
  */
 export function shapeRemovals(
   built: AccessoryShape,
@@ -174,7 +194,19 @@ export function shapeRemovals(
   return [
     ...(scope.featuresCompared ? listRemoved('features', a.features, b.features) : []),
     ...listRemoved('caps', a.caps, b.caps),
+    ...recordingRemoved(built.recordability, current.recordability, scope.unbuilt === true),
   ]
+}
+
+/** A recording slot the accessory had and the camera no longer offers (or, unbuilt, cannot say). */
+function recordingRemoved(
+  built: string | null,
+  current: string | null,
+  unbuilt: boolean,
+): string[] {
+  if (built === null || built === RECORDABILITY_NONE) return []
+  const gone = current === RECORDABILITY_NONE || (unbuilt && current === null)
+  return gone ? [`recordability -${built}`] : []
 }
 
 function listRemoved(label: string, from: readonly string[], to: readonly string[]): string[] {

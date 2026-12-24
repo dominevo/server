@@ -10,9 +10,9 @@ import { uuid } from '@homebridge/hap-nodejs'
 import { instanceSalt } from '../hap-instance-kinds.js'
 
 /** Mapper kind id — the orchestrator that builds a device's accessory. */
-export type MapperKind = 'camera' | 'generic' | 'television'
+export const SUPPORTED_MAPPER_KINDS = ['camera', 'generic', 'television'] as const
 
-export const SUPPORTED_MAPPER_KINDS: readonly MapperKind[] = ['camera', 'generic', 'television']
+export type MapperKind = (typeof SUPPORTED_MAPPER_KINDS)[number]
 
 /**
  * The device types the Export picker offers, and the answer to the cap's
