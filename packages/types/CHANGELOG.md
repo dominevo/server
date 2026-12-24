@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The rule option "Ask me to confirm detections" is removed; a rule that still has it works as before without the buttons
 - A list in a notification's content can turn pages
+- The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
+- The dashboards capability, and a view or edit level when a dashboard is shared
+- A dashboard document that is too large is refused at once, and one person can own at most 50 dashboards
+- A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
+- A dashboard that names one long web address thousands of times is refused at once instead of holding up the hub
 
 ## [0.1.140] - 2026-12-24
 
@@ -44,12 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A thermostat or air conditioner in auto or heat/cool mode is shown in amber, as a device that is on, even while it rests
 - A media player in a small widget, on the Watch and in a device row keeps its volume and mute the longest, then play and pause, then previous and next
 - A jammed lock in a device row offers Lock and Unlock side by side instead of only Retry; Unlock still asks for a confirmation
-### Changed
-
-- The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
-- The dashboards capability, and a view or edit level when a dashboard is shared
-- A dashboard document that is too large is refused at once, and one person can own at most 50 dashboards
-- A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
 
 ## [0.1.138] - 2026-12-24
 

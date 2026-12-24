@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   DASHBOARD_BOUNDS,
   DashboardContentSchema,
@@ -245,9 +245,28 @@ describe('jsonWeightUpTo', () => {
     ['text of more than one byte', 'èè'],
     ['what JSON leaves out', { a: undefined, b: () => 1, c: [undefined] }],
     ['a date', { at: new Date(0) }],
+    ['a date that is none', { at: new Date(Number.NaN) }],
+    ['a date far away', { at: new Date(8.64e15) }],
+    ['a web address', { at: new URL('https://example.com/a?b="c"#d') }],
   ])('never weighs %s over what JSON writes', (_what, value) => {
     const written = new TextEncoder().encode(JSON.stringify(value)).byteLength
     expect(jsonWeightUpTo(value, ROOMY).bytes).toBeLessThanOrEqual(written)
+  })
+
+  it('weighs a web address and a date by what JSON writes for them', () => {
+    for (const value of [new URL('https://example.com/x'), new Date(0), new Date(Number.NaN)]) {
+      expect(jsonWeightUpTo(value, ROOMY).bytes).toBe(JSON.stringify(value).length)
+    }
+  })
+
+  it('refuses any other value that writes itself, and never lets it', () => {
+    const toJSON = vi.fn(() => 'x')
+    const date = Object.assign(new Date(0), { toJSON })
+    for (const value of [{ toJSON }, [{ a: { toJSON } }], date, Buffer.from('x')]) {
+      expect(jsonWeightUpTo(value, ROOMY).over).toBe('foreign')
+      expect(refusals(documentOf({ later: value }))).toEqual(['the dashboard is not JSON'])
+    }
+    expect(toJSON).not.toHaveBeenCalled()
   })
 
   it('weighs plain text and structure exactly', () => {

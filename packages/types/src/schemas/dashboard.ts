@@ -374,6 +374,7 @@ function oversize(content: unknown): string | null {
   const { bytes, pages } = DASHBOARD_BOUNDS
   const { over } = jsonWeightUpTo(content, WEIGHT_LIMIT)
   if (over === 'keys') return 'the dashboard has more keys than one can hold'
+  if (over === 'foreign') return 'the dashboard is not JSON'
   if (over === 'bytes') {
     const heaviest = heaviestRawPageId(content, pages, WEIGHT_LIMIT)
     const named = heaviest === null ? '' : `; its heaviest page is "${heaviest}"`

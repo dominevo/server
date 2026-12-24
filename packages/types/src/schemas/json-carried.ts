@@ -32,8 +32,24 @@ export interface JsonWeight {
   readonly bytes: number
   /** Object keys looked at, those JSON leaves out included. */
   readonly keys: number
-  /** The limit the walk stopped at, or `null` when it saw everything. */
-  readonly over: 'bytes' | 'keys' | null
+  /**
+   * The limit the walk stopped at, or `null` when it saw everything. `foreign`: it met a value that
+   * writes itself as something the walk cannot weigh.
+   */
+  readonly over: 'bytes' | 'keys' | 'foreign' | null
+}
+
+/**
+ * At least what a value with a `toJSON` of its own is as JSON; `null` when that is not known. The
+ * two the transport carries are known by the function they inherit. Nothing here calls a `toJSON`:
+ * it is the caller's, and what it returns can be of any size.
+ */
+function selfWrittenWeight(value: object, toJSON: unknown): number | null {
+  if (value instanceof URL && toJSON === URL.prototype.toJSON) return value.href.length + 2
+  if (value instanceof Date && toJSON === Date.prototype.toJSON) {
+    return Number.isNaN(value.getTime()) ? 4 : 26
+  }
+  return null
 }
 
 /**
@@ -41,7 +57,9 @@ export interface JsonWeight {
  * caller sent. Bytes alone do not bound the work: a member that is `undefined` weighs nothing, and
  * one object full of them can be named thousands of times. So the keys looked at are counted on
  * their own, once for every time an object is reached, and never added to the bytes. A list needs
- * no count: each entry weighs at least one byte. A loop ends at a limit as well.
+ * no count: each entry weighs at least one byte. A loop ends at a limit as well. A web address and
+ * a date are weighed as they are written, each time they are named; any other value that writes
+ * itself ends the walk.
  */
 export function jsonWeightUpTo(value: unknown, limit: JsonWeightLimit): JsonWeight {
   const pending: unknown[] = [value]
@@ -53,7 +71,13 @@ export function jsonWeightUpTo(value: unknown, limit: JsonWeightLimit): JsonWeig
       weight += leafWeight(next)
       continue
     }
-    if (typeof Reflect.get(next, 'toJSON') === 'function') continue
+    const toJSON: unknown = Reflect.get(next, 'toJSON')
+    if (typeof toJSON === 'function') {
+      const written = selfWrittenWeight(next, toJSON)
+      if (written === null) return { bytes: weight, keys, over: 'foreign' }
+      weight += written
+      continue
+    }
     weight += 2
     if (Array.isArray(next)) {
       // One byte an entry at the least: a list that cannot fit is not opened.

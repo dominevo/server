@@ -14,7 +14,8 @@ function listIn(value: unknown, key: string): readonly unknown[] {
 
 /**
  * The page to name in a document that is too heavy; `null` when none has a legal id. All pages
- * share one count of keys: when it runs out the heaviest is not known, and none is named.
+ * share one count of keys: when it runs out, or a page cannot be weighed, the heaviest is not known
+ * and none is named.
  */
 export function heaviestRawPageId(
   content: unknown,
@@ -27,7 +28,7 @@ export function heaviestRawPageId(
     const id = member(page, 'id')
     if (typeof id !== 'string' || !DASHBOARD_ID_PATTERN.test(id)) continue
     const weighed = jsonWeightUpTo(page, { bytes: limit.bytes, keys })
-    if (weighed.over === 'keys') return null
+    if (weighed.over === 'keys' || weighed.over === 'foreign') return null
     keys -= weighed.keys
     if (heaviest === null || weighed.bytes > heaviest.weight) {
       heaviest = { id, weight: weighed.bytes }
