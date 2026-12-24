@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1947 method paths across 260 capabilities.
+ * Coverage: 1954 method paths across 261 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -310,6 +310,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'cover.stop': { capName: "cover", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'customModelRegistry.importModelBundle': { capName: "custom-model-registry", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'customModelRegistry.listModels': { capName: "custom-model-registry", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'dashboards.countForUser': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'dashboards.create': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.delete': { capName: "dashboards", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.duplicate': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.get': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.list': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.update': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'databaseSnapshot.listDatabases': { capName: "database-snapshot", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'databaseSnapshot.writeSnapshot': { capName: "database-snapshot", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'dataStoreProvider.aggregate': { capName: "data-store-provider", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -2040,6 +2047,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "core-blocks",
   "cover",
   "custom-model-registry",
+  "dashboards",
   "data-store-provider",
   "database-snapshot",
   "day-night",
@@ -2401,6 +2409,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "composer",
   "core-blocks",
   "custom-model-registry",
+  "dashboards",
   "data-store-provider",
   "database-snapshot",
   "daylight-phase",

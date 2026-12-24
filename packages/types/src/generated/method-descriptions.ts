@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1931 of 1947 methods.
+ * Coverage: 1938 of 1954 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -286,6 +286,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "cover.stop": "Stop the cover where it is.",
   "customModelRegistry.importModelBundle": "Register a model whose files arrive as ONE bundle tar (D806): the tar is taken over ctx.peerBytes, checked against bundle.sha256 and every row of files, unpacked into the hub's flat modelsDir (directory formats included), each format's .revision record written, the rows upserted under the operator's name, the hub marked available and — when asked — engine formats converted and the model distributed. A model id already registered by another source is refused, never overwritten.",
   "customModelRegistry.listModels": "internal: true did not gate the mount (see the 2026-08-26 note on data-store-provider) — this was reachable on the AppRouter by ANY authenticated session at the default auth: 'protected'. The only consumer, the detection-pipeline's model resolution (addon-pipeline/src/detection-pipeline/provider.ts), calls ctx.api.customModelRegistry.listModels.query() — UDS/Moleculer, never tRPC — so auth: 'admin' costs it nothing.",
+  "dashboards.countForUser": "How many dashboards go with a user who is deleted, and how many of them are shared.",
+  "dashboards.create": "Store a new dashboard owned by the caller. content is a dashboard document.",
+  "dashboards.delete": "Delete a dashboard and stop sharing it. Its owner or an administrator only.",
+  "dashboards.duplicate": "Copy a dashboard; the caller owns the copy, without the devices they cannot see on their own.",
+  "dashboards.get": "One dashboard with its content.",
+  "dashboards.list": "The dashboards the caller may open, without their widgets: their own and those shared with them.",
+  "dashboards.update": "Replace the content of a dashboard. baseRevision is the revision the edit started from; when another one is stored nothing is written and the stored one is returned.",
   "databaseSnapshot.listDatabases": "EVERY database file this owner has open, with its id. Answered from memory — no file is touched — so a backup can ask it before deciding anything. A file created at runtime is listed from the moment it opens, so no backup can leave it out (D693).",
   "databaseSnapshot.writeSnapshot": "Write <db>.backup-snapshot for ONE database and return what it holds. Throws — and leaves no file under the final name — when the copy fails integrity_check or its row counts differ from the pinned source's, or when the database is not open. A second call for the SAME database while one is running joins it; different databases run one after the other (the disk reserve check is per copy).",
   "dataStoreProvider.aggregate": "COUNT(*) plus one SUM/MIN/MAX per field, in one statement. Mirror of settings-store.aggregate — see it for why an unresolvable field is refused rather than dropped.",
@@ -1620,7 +1627,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "settingsStore.updateWhere": "Apply data to every record matching filter, in one statement, returning how many rows changed. Same filter contract as {@link deleteWhere} — an unresolvable predicate is an error.",
   "settingsStore.upsert": "Make a SLOT hold this row — insert it, or update whatever already occupies the slot — and answer with the id the row HAS.",
   "settingsStore.upsertMany": "{@link upsert} for a BATCH, in ONE transaction on ONE prepared statement.",
-  "sharing.grant": "Share a resource with a user. Owner or admin only; granting twice keeps one grant.",
+  "sharing.grant": "Share a resource with a user. Owner or admin only; granting twice keeps one grant, and a new level replaces the old one.",
   "sharing.grantsForResource": "Every grant of one resource. For enforcement points in other processes; admin or in-process callers only.",
   "sharing.listGrants": "Who a resource is shared with. Owner or admin only.",
   "sharing.listSharedWithMe": "What other people shared with the caller.",

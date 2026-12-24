@@ -4,7 +4,7 @@
 
 # Decisions
 
-1203 architecture decision records. One file per decision, never
+1208 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1217,6 +1217,11 @@ that rots.
 | D1238 | [A stored device feature is added on presence and removed only on a retraction](adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md) | ✅ accepted | 2026-12-24 |
 | D1239 | [A button on a raised notification is a choice id judged against the row, never a grant; the first choice of a person stands and is handed over like an answer](adr-1239-a-button-on-a-raised-notification-is-a-choice-id-judged-against-the-row-never-a-grant.md) | ✅ accepted | 2026-12-24 |
 | D1240 | [A person's token may carry a cap whose admin methods are all mounted behind the admin gate, and stored device credentials follow the rule at boot](adr-1240-a-persons-token-may-carry-a-cap-whose-admin-methods-are-mounted-behind-the-admin-gate.md) | ✅ accepted | 2026-12-24 |
+| D1241 | [A dashboard save is judged on the own reach of the person who saves it](adr-1241-a-dashboard-save-is-judged-on-the-reach-of-the-person-who-saves.md) | ✅ accepted | 2026-12-24 |
+| D1242 | [A person's own tile choice is kept by the app, travels with the read, and never opens a control](adr-1242.md) | ✅ accepted | 2026-12-24 |
+| D1243 | [A blank HomeKit interface is the network of the hub's internal address, not every network](adr-1243-a-blank-homekit-interface-is-the-hub-internal-network.md) | ✅ accepted | 2026-12-24 |
+| D1245 | [A restream is cut only between pictures, and a GPU error in a decode worker gets a new device context or ends the session](adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md) | ✅ accepted | 2026-12-24 |
+| D1246 | [An alarm message draws its lists in the notification's content, a list may turn pages, and a refused drawing never costs the message](adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md) | ✅ accepted | 2026-12-24 |
 | D1247 | [One read of auth is bridged to the hub's own runners by path, and the namespace stays closed](adr-1247-one-read-of-auth-is-bridged-to-the-hubs-own-runners-by-path-and-the-namespace-stays-closed.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:

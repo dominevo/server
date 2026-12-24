@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1642 shared schemas.**
+**1656 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2231,6 +2231,78 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `stepId`: `string`
 - `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: { weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
 
+### `DashboardAccessSchema`
+
+Enum: `"owner" \| "edit" \| "view"`
+
+### `DashboardCreateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `DashboardRefusedSchema`
+
+### `DashboardDeleteResultSchema`
+
+- `{ status: "deleted" }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: "not-allowed" }`
+
+### `DashboardDuplicateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: "invalid"; message: string }`
+
+### `DashboardGetResultSchema`
+
+- `{ status: "ok"; dashboard: DashboardSchema }`
+- `{ status: "not-found" }`
+
+### `DashboardPageSummarySchema`
+
+- `id`: `string`
+- `title`: `string`
+- `icon?`: `string`
+
+### `DashboardRefusedSchema`
+
+- `{ status: "refused"; code: "not-allowed" }`
+- `{ status: "refused"; code: "invalid"; message: string }`
+- `{ status: "refused"; code: "device-not-visible"; deviceIds: number[] }`
+- `{ status: "refused"; code: "device-not-allowed"; deviceIds: number[] }`
+
+### `DashboardSchema`
+
+- `id`: `string`
+- `ownerUserId`: `string`
+- `access`: `DashboardAccessSchema`
+- `revision`: `number`
+- `updatedAt`: `number`
+- `updatedBy`: `string`
+- `content`: `{ title: string; icon?: string; pages: ({ id: string; title: string; icon?: string; sections: ({ id: string; title: string; icon?: string; locationId?: string; widgets: {…}[] })[]; layouts: { phone?: {…}; tablet?: {…}; desktop?: {…} } })[] }`
+
+### `DashboardSummarySchema`
+
+- `id`: `string`
+- `title`: `string`
+- `icon?`: `string`
+- `ownerUserId`: `string`
+- `access`: `DashboardAccessSchema`
+- `revision`: `number`
+- `updatedAt`: `number`
+- `pages`: `DashboardPageSummarySchema[]`
+
+### `DashboardUpdateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `{ status: "conflict"; current: DashboardSchema }`
+- `{ status: "not-found" }`
+- `DashboardRefusedSchema`
+
+### `DashboardUserCountSchema`
+
+- `total`: `number`
+- `shared`: `number`
+
 ### `DatabaseSnapshotRequestSchema`
 
 - `databaseId`: `DataStoreDatabaseSchema`
@@ -2606,7 +2678,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -2624,7 +2696,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceRepointedReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -8194,6 +8266,11 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `text`: `string`
 - `position`: `OsdVirtualAnchorEnum`
 
+### `OwnTileChoiceEntrySchema`
+
+- `deviceId`: `number`
+- `choice`: `{ primaryValue?: string; primaryControl?: string; secondaryControls?: string[] }`
+
 ### `PackageInstallationSchema`
 
 - `packageName`: `string`
@@ -10295,10 +10372,15 @@ Enum: `"idle" \| "checking" \| "staging" \| "pending-restart" \| "awaiting-confi
 - `userId`: `string`
 - `grantedBy`: `string`
 - `grantedAt`: `number`
+- `level?`: `ShareLevelSchema`
+
+### `ShareLevelSchema`
+
+Enum: `"view" \| "edit"`
 
 ### `ShareResourceKindSchema`
 
-Enum: `"device" \| "notification-target"`
+Enum: `"device" \| "notification-target" \| "dashboard"`
 
 ### `ShareResourceSchema`
 
@@ -10954,6 +11036,14 @@ Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-valu
 - `devices`: `number[]`
 - `locations`: `TileLocationSchema[]`
 - `containers`: `TileContainerSchema[]`
+- `sources?`: `TileSourceSchema[]`
+- `childLocations?`: `TileLocationSchema[]`
+
+### `TileSourceSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `deviceIds`: `number[]`
 
 ### `TimedRunOptionsSchema`
 
