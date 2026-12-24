@@ -284,6 +284,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
+- An artifact handed over by another addon is read to its end instead of waiting for ever
 
 ### Removed
 

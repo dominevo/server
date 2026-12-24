@@ -165,6 +165,12 @@ async function remoteDownload(
     })
   }
   wire.on('error', () => undefined)
+  // The browser can leave while the stream is being opened, before anything listens for it.
+  if (res.destroyed) {
+    session.end('closed-local')
+    finish('peer-closed')
+    return
+  }
   res.writeHead(200, {
     'content-type': 'application/octet-stream',
     'content-length': String(declared),
@@ -363,6 +369,14 @@ export function createDownloadHandler(deps: FilesDataPlaneDeps): DataPlaneHandle
         meta: { hostId: a.hostId, code: opened.code },
       })
       return answer(res, 502, { reason: 'failed', detail: opened.code })
+    }
+    // The browser can leave while the file is being opened, before anything listens for it.
+    if (res.destroyed) {
+      opened.body.cancel('browser gone before the download started')
+      deps.logger.info('net-files: download finished', {
+        meta: { hostId: a.hostId, outcome: 'peer-closed', sentBytes: 0, declaredBytes: offer.size },
+      })
+      return
     }
     const { stream } = opened.body
     let sent = 0

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Files: downloading a file from a machine the hub reaches itself works again; it used to wait and end with a timeout
 - Files: copying or moving files from a machine the hub reaches itself to another machine starts again instead of waiting for ever
+- Files: closing the page while a file is still being opened frees the connection to the machine
 
 ## [0.1.17] - 2026-12-24
 
