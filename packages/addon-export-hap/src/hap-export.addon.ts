@@ -40,6 +40,7 @@
 
 import { spawn } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { networkInterfaces } from 'node:os'
 import * as path from 'node:path'
 import {
   type AddonInitResult,
@@ -81,6 +82,7 @@ import {
   unpublishAccessory,
 } from './accessory-publisher.js'
 import { type ActionExportEntry, ActionExports } from './action-exports.js'
+import { AnnounceNetworkWatch } from './announce-network.js'
 import { BridgeHost } from './bridge-host.js'
 import { BridgeInstance } from './bridge-instance.js'
 import { isBridgeable, shouldBridge } from './bridge-policy.js'
@@ -457,8 +459,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   private lastError: string | undefined
   /** The HomeKit instances (D985): one record per bridge identity. */
   private instances: RecordIntegrationInstances<HapBridgeBody> | null = null
-  /** Optional mDNS/bind interface (config.interfaceName), or undefined. */
-  private bind: string | undefined
+  /** Which network HomeKit is announced on (D1243). `null` until `startAnnouncing`. */
+  private announce: AnnounceNetworkWatch | null = null
   /**
    * What this PROCESS remembers about decode hardware, shared by every camera
    * mapper: the decoder addon's per-node reading (60 s), and the backend that
@@ -546,7 +548,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       onChanged: (id, change) => this.enqueue(() => this.applyChange(id, change)),
     })
     await this.ensureDefaultBridge()
-    this.bind = this.config.interfaceName || undefined
 
     try {
       // hap-nodejs library-internal pairing-state storage (one shared dir;
@@ -614,24 +615,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // pull and the route never registers.
     await this.serveHksvClipPlanes()
 
-    // Every enabled bridge, the default one first so it owns the unsalted accessory identities.
-    const resolved = await this.requireInstances().listResolved()
-    const ordered = resolved.toSorted(
-      (x, y) => Number(y.id === HAP_DEFAULT_INSTANCE_ID) - Number(x.id === HAP_DEFAULT_INSTANCE_ID),
-    )
-    for (const row of ordered) {
-      try {
-        await this.startInstance(row.id)
-      } catch (err) {
-        this.ctx.logger.error('export-hap: bridge failed to start', {
-          meta: { instanceId: row.id, error: errMsg(err) },
-        })
-      }
-    }
+    // Every enabled bridge starts once the network is known: at once in the usual start.
+    await this.startAnnouncing()
 
     this.ctx.addDisposer(async () => {
       // The bridges go down with the process, and otherwise only when the operator deletes,
       // disables or regenerates one: an unpublish drops the pairing the operator entered a code for.
+      this.announce?.stop()
       await this.enqueue(async () => {
         for (const id of Array.from(this.bridges.keys())) await this.stopInstance(id)
       })
@@ -851,8 +841,70 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     )
   }
 
+  /** The interface HAP is given; `undefined` = every network, on purpose or as the logged fallback. */
+  private get bind(): string | undefined {
+    return this.announce?.current?.bind
+  }
+
+  /** What stops every bridge from being published right now, or `null`. */
+  private get heldReason(): string | null {
+    if (this.announce === null || this.announce.current !== null) return null
+    return this.announce.problem ?? 'HomeKit is not announced yet: its network is being read.'
+  }
+
+  /**
+   * Find the network HomeKit is announced on and publish the bridges there. An address that is
+   * not known yet leaves them down, and the watch publishes them when it is or when its wait ends.
+   */
+  protected async startAnnouncing(): Promise<void> {
+    const watch = new AnnounceNetworkWatch({
+      configured: this.config.interfaceName.trim(),
+      readInternal: async () =>
+        (await this.ctx.api.localNetwork.getAddresses.query()).roles.internal.resolved,
+      interfaces: () => this.hostInterfaces(),
+      logger: this.ctx.logger,
+      publishOn: () => this.enqueue(() => this.publishEveryBridge()),
+    })
+    this.announce = watch
+    const unsubscribe = this.ctx.eventBus.subscribe(
+      { category: EventCategory.LocalNetworkChanged },
+      () => void watch.check(),
+    )
+    this.ctx.addDisposer(async () => {
+      unsubscribe()
+      watch.stop()
+    })
+    await watch.check()
+  }
+
+  protected hostInterfaces(): ReturnType<typeof networkInterfaces> {
+    return networkInterfaces()
+  }
+
+  /**
+   * Every enabled bridge, the default one first so it owns the unsalted accessory identities. On a
+   * move each running bridge is stopped and started again: the identities derive from the records
+   * and the pairing files stay, so nothing has to be paired again.
+   */
+  protected async publishEveryBridge(): Promise<void> {
+    const resolved = await this.requireInstances().listResolved()
+    const ordered = resolved.toSorted(
+      (x, y) => Number(y.id === HAP_DEFAULT_INSTANCE_ID) - Number(x.id === HAP_DEFAULT_INSTANCE_ID),
+    )
+    for (const row of ordered) {
+      try {
+        await this.startInstance(row.id)
+      } catch (err) {
+        this.ctx.logger.error('export-hap: bridge failed to start', {
+          meta: { instanceId: row.id, error: errMsg(err) },
+        })
+      }
+    }
+  }
+
   private requireBridge(instanceId: string): BridgeInstance {
     const inst = this.bridges.get(instanceId)
+    if (inst === undefined && this.heldReason !== null) throw new Error(this.heldReason)
     if (inst === undefined) throw new ExportInstanceUnknownError(EXPORT_HAP_ADDON_ID, instanceId)
     return inst
   }
@@ -919,8 +971,14 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /** Bring a record's runtime up from the record: (re)publish its bridge and every exposed device. */
-  private async startInstance(id: string): Promise<void> {
+  protected async startInstance(id: string): Promise<void> {
     await this.stopInstance(id)
+    if (this.heldReason !== null) {
+      this.ctx.logger.info('export-hap: bridge not started — it waits for its network', {
+        meta: { instanceId: id, reason: this.heldReason },
+      })
+      return
+    }
     const resolved = await this.requireInstances().readResolved(id)
     if (resolved === null || !resolved.enabled) return
     if (resolved.secrets === 'unavailable') {
@@ -1201,7 +1259,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const anyPaired = bridges.some((b) =>
       Array.from(b.exposed.values()).some((m) => accessoryPaired(m.accessory)),
     )
-    const linkState: 'linked' | 'unlinked' | 'error' = this.lastError
+    const error = this.lastError ?? this.announce?.problem ?? undefined
+    const linkState: 'linked' | 'unlinked' | 'error' = error
       ? 'error'
       : anyPaired
         ? 'linked'
@@ -1211,7 +1270,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     return {
       linkState,
       exposedDeviceCount: devices.size,
-      ...(this.lastError ? { error: this.lastError } : {}),
+      ...(error ? { error } : {}),
       ...(setup ? { setup } : {}),
     }
   }
@@ -1227,7 +1286,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   protected buildExportProvider(): IDeviceExportProvider {
     return {
       getStatus: async (input) =>
-        this.statusOf(this.bridgesOf(deviceExportStatusInstanceOf(input))),
+        // A status read answers while the bridges wait for their network, and says why.
+        this.statusOf(
+          this.heldReason === null ? this.bridgesOf(deviceExportStatusInstanceOf(input)) : [],
+        ),
       // A UI FILTER over `DeviceType`, and nothing else — the cap contract
       // says so and nothing enforces it on `exposeDevice`. Whether a device
       // publishes anything is decided by its bound capabilities: a camera's
@@ -2706,7 +2768,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       label: 'Network interface',
       labelKey: 'export-hap:exportHapAddon.interfaceNameField.interfaceName.label',
       description:
-        'Optional. Restrict mDNS advertisement and HAP bind to this node\'s interface (e.g. "en0"). Leave blank to advertise on all interfaces.',
+        'Optional. Announce HomeKit only on this network interface of the hub (e.g. "eth0"). Leave blank for automatic: the network of the hub\'s internal address (System → Network). Enter :: to announce on every network.',
       descriptionKey: 'export-hap:exportHapAddon.interfaceNameField.interfaceName.description',
       default: DEFAULT_CONFIG.interfaceName,
       requiresRestart: true,

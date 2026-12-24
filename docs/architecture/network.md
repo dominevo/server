@@ -11,6 +11,7 @@ covers:
   - packages/system/src/builtins/local-network/**
   - packages/addon-cloudflare/src/tunnel/**
   - packages/addon-tailscale/**
+  - packages/addon-export-hap/src/announce-network.ts
 ---
 
 # The hub network layer
@@ -172,6 +173,7 @@ Cap methods (`local-network.cap.ts`): `getAddresses`, `addCustomAddress`,
 | Device enrolment link | `publicEndpoint`, then every `appConnections` address | A phone leaves the LAN | `system/src/builtins/local-auth/local-auth.addon.ts` |
 | Agent downloads and pairing offer | `internal` | The agent dials on the LAN | `server/backend/src/api/hub-cluster-url.ts`, `server/backend/src/api/core/agent-pairing.router.ts` |
 | mDNS `_dominevo._tcp` advertisement | `internal` | Clients find the hub on the LAN (D838); TXT carries `nodeId`, `version`, `role`, `url`, `hubId` | `system/src/builtins/local-network/hub-mdns.ts` |
+| HomeKit export, blank network interface | `internal` | HomeKit is announced only on the interface that carries this address (D1243) | `addon-export-hap/src/announce-network.ts` |
 | Reolink webhook | `internal` | A camera posts to the hub's LAN http host | `addon-provider-reolink/src/baichuan-webhook-shared.ts` |
 | Camera relay broker host | `internal` | A broker on another node dials it | `addon-provider-dreame/src/devices/dreame-camera-stream.ts` |
 | SMTP | `internal` | Host for the mail client | `addon-smtp-nodemailer/src/smtp.addon.ts` |
@@ -193,8 +195,33 @@ setting turns it off. Agents advertise `_dominevo-agent._tcp` so a hub can find
 them to pair. The transport details and the CLI browse are in
 [transport](transport.md#clients-find-a-hub-over-mdns-not-the-mesh-channel-d838).
 
+### The HomeKit export announces on one network (D1243)
+
+`addon-export-hap` publishes its accessories with its own mDNS responder. Its
+**Network interface** setting decides where:
+
+| Setting | HomeKit is announced on |
+| --- | --- |
+| blank | The interface that carries the `internal` address |
+| an interface name or address of the hub | That one, always |
+| `::` | Every network of the hub |
+
+The start log says which one and why: `HomeKit is announced on one network
+(automatic)` or `(chosen)`. Attaching a second network to the hub changes nothing
+until the `internal` address itself moves; two reads must agree, then the bridges
+are restarted on the new interface with their pairings. The setting restricts the
+announcement only, not the addresses the HAP ports listen on.
+
 ## 7. Failure modes
 
+- HomeKit accessories do not respond and the export status shows an error about the
+  network: the chosen interface is not on the hub, or the `internal` address is not
+  known yet. An unknown address is waited for up to 60 s.
+- `HomeKit is announced on EVERY network of this hub (automatic failed)`: the address
+  stayed unknown, or no interface of the hub carries it (address translation, a
+  hostname flagged as `internal`). The line names the reason; enter the interface by
+  hand. On a hub with two networks and a gateway that repeats mDNS between them,
+  announcing on both can loop.
 - Retired variables: `DOMINEVO_HUB_PUBLIC_URL` and `DOMINEVO_PUBLIC_ORIGIN` are
   ignored. A container that still sets one logs a WARN in the `public-url` scope on
   every boot, and the hub removes it from its environment before any addon runner

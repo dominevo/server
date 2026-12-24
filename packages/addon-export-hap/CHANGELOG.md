@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HomeKit accessories are announced only on the network of the hub's internal address when the network interface is left blank, instead of on every network; enter an interface to choose another one, or :: for every network
+- The log line about a television control written by HomeKit no longer appears when the television reports its own state
+
 ## [0.1.17] - 2026-12-24
 
 ### Changed
