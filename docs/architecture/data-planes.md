@@ -493,14 +493,17 @@ missed-keyframe close (D447) read the true backlog
 Over `MAX_WRITE_BUFFER` (2 MiB) `PictureGate` first finishes the picture being
 sent, then drops to the next random access picture, which goes out with the
 parameter sets and SEI held for it. After a restart on a CRA or BLA the RASL
-pictures are skipped: they refer to pictures this client never got. The picture
+pictures are skipped: they refer to pictures this client never got. A picture with
+a recovery point SEI counts as random access (intra-refresh streams have no other).
+Where none comes at all, the client resumes at parameter sets after 100 pictures,
+at any picture after 600 (`resumedWithoutKeyframe`). The picture
 boundary comes from `rtp-picture-boundary.ts` (H.264 and H.265; any other codec
 falls back to marker, timestamp and the caller's keyframe flag). Finishing a
 picture stops at `MAX_PICTURE_BACKLOG` (8 MiB), where the picture IS cut inside
 and counted. Audio is not gated by pictures. The `restream dropped packets` line
 names each client (`clients[]`: consumer, purpose, packets and bytes dropped, `cuts`,
 `picturesFinishedOverBacklog` — cuts that would have been inside a picture —
-and `picturesCutInside`).
+`picturesCutInside` and `resumedWithoutKeyframe`).
 
 **The broker's heap is SHAPED, not only ceilinged.** The `stream-broker`
 manifest declares `semiSpaceMb: 8` and `initialOldSpaceMb: 512`; why, what the
@@ -1378,11 +1381,17 @@ is never excluded (cameras stay, the event says so). There is no software fallba
 one failed filter call costs one picture. A run of them, or of libav hardware
 errors, makes the worker drop its device context and make a new one (250 ms, 1 s,
 2.5 s). When that does not help it sends `hardwareFailed` and ends, and the session
-is journalled `no-first-frame`, also after a first frame. Each worker decodes one
+is journalled `no-first-frame`, also after a first frame. `first-frame` is
+journalled when the first pixels are delivered, not when a picture is decoded.
+A scale filter that cannot be CONFIGURED is not a GPU error: the session keeps its
+hardware decoder, downloads whole pictures and scales on the CPU. The INFO line
+`session-decode: detection first frame` says how a session decodes: `decodeBackend`
+(or `software`) and `scalePath` (the GPU filter, or `cpu`). Each worker decodes one
 camera with its own context, so a rebuild stops no other camera. The
 `session-decode metrics` line carries `missingRefs`, `corruptPictures`,
 `hardwareErrors`, `gpuFilterFailures` and `gpuRebuilds`, totals of the worker's
-life: libav still prints nothing below FATAL, its ERROR lines are only counted.
+life: libav's ERROR lines are counted and not printed; its FATAL lines are printed
+as `libav fatal: …`, one per 10 s with the number left out.
 `missingRefs` above zero means pictures were lost before the decoder.
 
 The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):

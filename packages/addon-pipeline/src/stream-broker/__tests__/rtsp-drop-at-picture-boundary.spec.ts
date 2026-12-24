@@ -90,4 +90,24 @@ describe('a slow client is cut at picture boundaries only', () => {
     expect.soft(partial.length, partial.slice(0, 5).join('\n')).toBe(0)
     expect(complaints.length, complaints.slice(0, 5).join('\n')).toBe(0)
   }, 60_000)
+
+  // One IDR, then parameter sets, a recovery point SEI and P pictures only, every 20 pictures.
+  it('an intra-refresh stream resumes at its next recovery point', async () => {
+    const stream: Bitstream = { name: 'intra-refresh.h264', codec: 'h264' }
+    const source = packetsOf(stream.codec, readBitstream(stream.name))
+    const from = source.findIndex(({ picture }) => picture === 25)
+    const client = scriptedClient(sdpFor(stream.codec))
+    const got = new Set<number>()
+    source.forEach(({ packet, picture, keyframeStart }, i) => {
+      client.setBacklog(i >= from && picture < 28 ? MAX_WRITE_BUFFER + 1 : 0)
+      const before = client.received().length
+      client.session.sendRtp(packet, false, keyframeStart)
+      if (client.received().length > before) got.add(picture)
+    })
+    const lost = [...new Set(source.map(({ picture }) => picture))].filter((p) => !got.has(p))
+    expect([lost[0], lost.at(-1)]).toEqual([25, 39])
+    const { frames } = await decodeAndJudge(stream.codec, rebuild(stream.codec, client.received()))
+    // libav holds its output back until the refresh that began at the restart is complete.
+    expect(frames).toBeGreaterThan(60)
+  })
 })

@@ -76,6 +76,11 @@ export interface WorkerDialTiming {
    * that predates the field — unknown, which is not `software`.
    */
   readonly decodeBackend?: string
+  /**
+   * Where pictures are cropped and scaled: the GPU scale filter (`scale_vaapi`,
+   * …), or `cpu` when each one is downloaded whole or decoded in software.
+   */
+  readonly scalePath?: string
 }
 
 /**
@@ -538,7 +543,8 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
         isFiniteNumber(value.decoderCreateMs) &&
         isFiniteNumber(value.firstDecodeMs) &&
         typeof value.streamInfoProbed === 'boolean' &&
-        (value.decodeBackend === undefined || typeof value.decodeBackend === 'string')
+        (value.decodeBackend === undefined || typeof value.decodeBackend === 'string') &&
+        (value.scalePath === undefined || typeof value.scalePath === 'string')
       )
     default:
       return false

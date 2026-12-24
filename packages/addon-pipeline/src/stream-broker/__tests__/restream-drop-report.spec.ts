@@ -84,6 +84,7 @@ describe('restream dropped packets, per client', () => {
             cuts: 1,
             picturesFinishedOverBacklog: 1,
             picturesCutInside: 0,
+            resumedWithoutKeyframe: 0,
           },
         ],
       },

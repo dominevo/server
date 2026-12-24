@@ -73,6 +73,7 @@ export interface ClientDropReport {
   readonly cuts: GateDropStats['cuts']
   readonly picturesFinishedOverBacklog: GateDropStats['picturesFinishedOverBacklog']
   readonly picturesCutInside: GateDropStats['picturesCutInside']
+  readonly resumedWithoutKeyframe: GateDropStats['resumedWithoutKeyframe']
   readonly droppedAudioPackets: number
   readonly droppedAudioBytes: number
 }
@@ -421,7 +422,14 @@ export class RtspSession {
     const video = this.gate.takeDropStats()
     const audio = this.audioDrops
     this.audioDrops = NO_AUDIO_DROPS
-    if (video.packets + video.picturesFinishedOverBacklog + audio.packets === 0) return null
+    if (
+      video.packets +
+        video.picturesFinishedOverBacklog +
+        video.resumedWithoutKeyframe +
+        audio.packets ===
+      0
+    )
+      return null
     const { attribution } = this.getInfo()
     return {
       sessionId: this.sessionId,
@@ -432,6 +440,7 @@ export class RtspSession {
       cuts: video.cuts,
       picturesFinishedOverBacklog: video.picturesFinishedOverBacklog,
       picturesCutInside: video.picturesCutInside,
+      resumedWithoutKeyframe: video.resumedWithoutKeyframe,
       droppedAudioPackets: audio.packets,
       droppedAudioBytes: audio.bytes,
     }

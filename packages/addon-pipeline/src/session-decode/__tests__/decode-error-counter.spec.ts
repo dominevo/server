@@ -10,7 +10,7 @@ import {
   rebuild,
 } from '../../stream-broker/__tests__/fixtures/slow-client.js'
 import { classifyDecodeError, DecodeErrorCounter } from '../decode-error-counter.js'
-import { countLibavErrors } from '../libav-error-tap.js'
+import { listenToLibavErrors } from '../libav-error-tap.js'
 
 async function countsFor(skipPicture: number | null) {
   const nav = await import('node-av')
@@ -18,7 +18,11 @@ async function countsFor(skipPicture: number | null) {
   const counter = new DecodeErrorCounter()
   const packets = packetsOf('h265', readBitstream('closed-gop-multi-slice.h265'))
   const kept = packets.filter(({ picture }) => picture !== skipPicture)
-  countLibavErrors(nav.Log, constants, (message) => counter.note(message))
+  const fatal: string[] = []
+  listenToLibavErrors(nav.Log, constants, {
+    onError: (message) => counter.note(message),
+    onFatal: (message) => fatal.push(message),
+  })
   expect(nav.Log.getLevel()).toBe(constants.AV_LOG_FATAL)
   try {
     const bytes = rebuild(
@@ -36,6 +40,8 @@ async function countsFor(skipPicture: number | null) {
   } finally {
     nav.Log.setCallback(null)
   }
+  // ERROR lines are only counted.
+  expect(fatal).toEqual([])
   return counter.totals
 }
 

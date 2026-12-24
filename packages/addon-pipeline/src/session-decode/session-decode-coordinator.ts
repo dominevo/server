@@ -36,8 +36,8 @@
  */
 
 import type { IScopedLogger } from '@dominevo/types'
-import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
 import type { DecodeOutcome } from './decode-outcome.js'
+import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
 import type { SessionHwaccelOffer } from './session-hwaccel.js'
 import type {
   FrameImage,
@@ -308,8 +308,8 @@ export interface SessionDecodeCoordinatorDeps {
    */
   onWorkerExit?: () => void
   /**
-   * How this session's cold start ended, reported once per outcome: its first
-   * decoded frame arrived, the first-frame ceiling gave up, or the GPU was lost for
+   * How this session's cold start ended, reported once per outcome: the
+   * pixels of its first frame arrived, the first-frame ceiling gave up, or the GPU was lost for
    * good (`no-first-frame`, also after a first frame).
    * The owner keeps the node-level tally that turns two cameras failing alike
    * into a node fault (planning#1424); the session itself judges nothing.
@@ -429,6 +429,12 @@ class SessionDecodeSession {
   private sigkillTimer: ReturnType<typeof setTimeout> | null = null
   private pullTimeoutTimer: ReturnType<typeof setTimeout> | null = null
   private firstFrameReceived = false
+  /**
+   * Pixels of a frame arrived. Only this is a good outcome of the node: a frame
+   * is announced before the GPU has cropped and scaled it, and a GPU that fails
+   * there would clear the ledger at every new session.
+   */
+  private firstBufferReceived = false
   /** The worker's demuxer handed the decoder at least one compressed packet. */
   private sourceDataReceived = false
   /** `Date.now()` of the FIRST `pull` — the origin of the cold-start ceiling. */
@@ -865,6 +871,7 @@ class SessionDecodeSession {
           firstDecodeMs: raw.firstDecodeMs,
           streamInfoProbed: raw.streamInfoProbed,
           ...(raw.decodeBackend !== undefined ? { decodeBackend: raw.decodeBackend } : {}),
+          ...(raw.scalePath !== undefined ? { scalePath: raw.scalePath } : {}),
         })
         return
       case 'preRollSettled':
@@ -971,10 +978,7 @@ class SessionDecodeSession {
     }
     this.pendingPull = null
     this.clearPullTimeout()
-    if (outcome.kind === 'frame') {
-      if (!this.firstFrameReceived) this.hooks.onDecodeOutcome?.('first-frame', this.deviceId)
-      this.firstFrameReceived = true
-    }
+    if (outcome.kind === 'frame') this.firstFrameReceived = true
     waiter.resolve(outcome)
   }
 
@@ -1095,6 +1099,10 @@ class SessionDecodeSession {
     }
     const waiter = queue.shift()
     if (queue.length === 0) this.pendingToBuffers.delete(frameId)
+    if (!this.firstBufferReceived) {
+      this.firstBufferReceived = true
+      this.hooks.onDecodeOutcome?.('first-frame', this.deviceId)
+    }
     waiter?.resolve(bytes)
     this.settleDrainIfDone()
   }

@@ -17,12 +17,18 @@
  *     what was dropped (RASL) are skipped: a decoder that is already running
  *     cannot know their references never came.
  *
+ *  5. Some streams show no random access picture for minutes, or ever. A cut
+ *     client is not left without video for that: past a bound counted in
+ *     pictures it resumes at parameter sets, and past a longer one at any
+ *     picture ({@link PICTURES_BEFORE_PARAMETER_SET_RESUME}). Counted apart
+ *     (`resumedWithoutKeyframe`), because it decodes with references missing.
+ *
  * A client that keeps up is written packet by packet, with nothing held.
  */
 import {
   OpaqueBoundaryTracker,
-  PictureBoundaryTracker,
   type PacketRole,
+  PictureBoundaryTracker,
   type PictureCodec,
 } from './rtp-picture-boundary.js'
 import { MAX_MISSED_KEYFRAMES, MAX_WRITE_BUFFER, type RtpPacket } from './rtsp-types.js'
@@ -33,6 +39,16 @@ import { MAX_MISSED_KEYFRAMES, MAX_WRITE_BUFFER, type RtpPacket } from './rtsp-t
  * around 2-3 MiB, so a picture that begins just under the threshold still fits.
  */
 export const MAX_PICTURE_BACKLOG = 4 * MAX_WRITE_BUFFER
+
+/**
+ * Pictures without a random access one before a cut client may resume at a
+ * picture that only has parameter sets: 4 s at 25 fps. A stream that sends them
+ * with its keyframes, however far apart, never gets here.
+ */
+export const PICTURES_BEFORE_PARAMETER_SET_RESUME = 100
+
+/** The same, before it may resume at any picture: longer than any usual keyframe interval. */
+export const PICTURES_BEFORE_BLIND_RESUME = 600
 
 /** Parameter sets and SEI held for one picture. Real ones are a few hundred bytes. */
 export const MAX_HELD_PREFIX_BYTES = 256 * 1024
@@ -74,6 +90,8 @@ export interface GateDropStats {
   readonly picturesFinishedOverBacklog: number
   /** Pictures that WERE cut inside, at {@link MAX_PICTURE_BACKLOG}. */
   readonly picturesCutInside: number
+  /** Restarts on a picture that is not a random access one, for want of any. */
+  readonly resumedWithoutKeyframe: number
 }
 
 type UnitState =
@@ -92,6 +110,7 @@ const NO_DROPS: GateDropStats = {
   cuts: 0,
   picturesFinishedOverBacklog: 0,
   picturesCutInside: 0,
+  resumedWithoutKeyframe: 0,
 }
 
 export class PictureGate {
@@ -107,6 +126,8 @@ export class PictureGate {
   private prefixIncomplete = false
   private overrunCounted = false
   private missedKeyframes = 0
+  /** Pictures since the last random access one, sent or dropped. */
+  private picturesSinceRandomAccess = 0
   private stats: GateDropStats = NO_DROPS
 
   constructor(codec: PictureCodec | null) {
@@ -116,6 +137,9 @@ export class PictureGate {
   offer(input: GateInput): GateDecision {
     const role = this.tracker.classify(input.packet.data, input.packet.marker, input.keyframeStart)
     if (input.prime && this.latched) this.restart()
+    if (role.startsPicture) {
+      this.picturesSinceRandomAccess = role.randomAccess ? 0 : this.picturesSinceRandomAccess + 1
+    }
     const cutNow = role.startsUnit && this.openUnit(input.backlogBytes)
     switch (this.unit) {
       case 'sending':
@@ -192,19 +216,36 @@ export class PictureGate {
       if (!role.leading) this.skippingLeading = false
       return this.sendPicture()
     }
-    if (role.randomAccess && input.backlogBytes > MAX_WRITE_BUFFER) {
+    const withoutKeyframe = !role.randomAccess && this.mayResumeWithoutKeyframe(role)
+    const resumePoint = role.randomAccess || withoutKeyframe
+    if (resumePoint && input.backlogBytes > MAX_WRITE_BUFFER) {
+      // The next chance on such a stream is a whole bound away, as a keyframe would be.
+      this.picturesSinceRandomAccess = 0
       return this.dropPicture(
         input.packet,
         !input.prime && this.missKeyframe() ? 'closed-backlog' : 'dropped-backlog',
       )
     }
-    if (!role.randomAccess || this.prefixIncomplete) {
+    if (!resumePoint || this.prefixIncomplete) {
       return this.dropPicture(input.packet, cutNow ? 'dropped-backlog' : 'dropped-latched')
     }
     this.latched = false
     this.skippingLeading = role.leadingMayFollow
     this.missedKeyframes = 0
+    if (withoutKeyframe) {
+      this.stats = {
+        ...this.stats,
+        resumedWithoutKeyframe: this.stats.resumedWithoutKeyframe + 1,
+      }
+    }
     return this.sendPicture()
+  }
+
+  private mayResumeWithoutKeyframe(role: PacketRole): boolean {
+    const waited = this.picturesSinceRandomAccess
+    if (role.skippedLeading) return false
+    if (role.afterParameterSets && waited >= PICTURES_BEFORE_PARAMETER_SET_RESUME) return true
+    return waited >= PICTURES_BEFORE_BLIND_RESUME
   }
 
   /** Still behind at a random access picture. True when that says the peer is gone. */

@@ -10,12 +10,16 @@
  * One failed filter call is not that. It is known to happen on a healthy
  * camera, just after a dial: the picture is dropped, the filter is built again
  * on the next one, and only a run of failures is taken as a GPU fault.
+ *
+ * A filter that cannot be CONFIGURED is not a fault at all: no picture reached
+ * the GPU. It is a property of the stream or of the driver, a new device context
+ * would answer the same, and the hardware can still decode with a full download.
  */
 
 export type GpuFault =
   /** The crop and scale filter failed several times in a row. */
   | 'filter'
-  /** The first surface of a dial did not pass through the filter. */
+  /** The filter was configured, and the first surface of a dial did not pass through it. */
   | 'filter-probe'
   /** libav reported hardware errors and no picture came out. */
   | 'decoder-errors'
@@ -27,6 +31,17 @@ export type GpuFault =
 export type GpuRecoveryStep =
   | { readonly kind: 'rebuild'; readonly attempt: number; readonly delayMs: number }
   | { readonly kind: 'give-up'; readonly rebuilds: number }
+
+/** Where a filter call failed: before any picture reached the GPU, or on a picture. */
+export type FilterFailure = 'configuration' | 'picture'
+
+/** What a filter failure says of the run it belongs to. */
+export type FilterVerdict =
+  /** The picture is lost, and that is all. */
+  | 'passing'
+  /** The filter never configures: decode without it. */
+  | 'unusable'
+  | 'gpu-fault'
 
 /** Consecutive filter failures that are a GPU fault and not a passing error. */
 export const FILTER_FAILURES_BEFORE_REBUILD = 3
@@ -48,6 +63,8 @@ export const GPU_HEALTHY_MS = 60_000
 
 export class GpuSessionRecovery {
   private filterFailures = 0
+  /** A failure of the run in progress was on a picture. */
+  private pictureFailed = false
   private hardwareErrors = 0
   private attempts = 0
   private lastRebuildAt = 0
@@ -66,16 +83,20 @@ export class GpuSessionRecovery {
 
   noteFilterSuccess(): void {
     this.filterFailures = 0
+    this.pictureFailed = false
   }
 
-  /** True when this failure completes a run that is a GPU fault. */
-  noteFilterFailure(): boolean {
+  /** A run is `unusable` only when EVERY failure in it was a configuration. */
+  noteFilterFailure(where: FilterFailure): FilterVerdict {
     this.totalFilterFailures += 1
     this.filterFailures += 1
-    return this.filterFailures >= FILTER_FAILURES_BEFORE_REBUILD
+    if (where === 'picture') this.pictureFailed = true
+    if (this.filterFailures < FILTER_FAILURES_BEFORE_REBUILD) return 'passing'
+    return this.pictureFailed ? 'gpu-fault' : 'unusable'
   }
 
-  noteDecodedSurface(): void {
+  /** A good picture came out of the decoder, as a surface or downloaded. */
+  noteDecodedPicture(): void {
     this.hardwareErrors = 0
   }
 
@@ -87,7 +108,7 @@ export class GpuSessionRecovery {
 
   /** A GPU fault: what to do next. */
   noteFault(now: number): GpuRecoveryStep {
-    this.filterFailures = 0
+    this.noteFilterSuccess()
     this.hardwareErrors = 0
     if (this.attempts > 0 && now - this.lastRebuildAt >= GPU_HEALTHY_MS) this.attempts = 0
     const delayMs = GPU_REBUILD_DELAYS_MS[this.attempts]

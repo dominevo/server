@@ -553,6 +553,29 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     expect(onDecodeOutcome).toHaveBeenCalledWith('no-source-data', source.deviceId)
   })
 
+  it('a frame that is never read is not a first frame of the ledger (D1245)', async () => {
+    const fake = createFakeChild()
+    const onDecodeOutcome = vi.fn()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger: makeLogger(),
+      onDecodeOutcome,
+    })
+    const it2 = coordinator.generateVideoFrames(source, {})
+    const first = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 2, height: 2, format: 'rgb' })
+    const frame = (await first).value
+    const read = frame?.image.toBuffer({ format: 'rgb' })
+    const refused = expect(read).rejects.toThrow()
+    fake.emit({ kind: 'error', message: 'toBuffer failed', frameId: 1 })
+    await refused
+    expect(onDecodeOutcome).not.toHaveBeenCalled()
+    await it2.return()
+  })
+
   it('reports first-frame once however many frames follow (planning#1424)', async () => {
     const fake = createFakeChild()
     const onDecodeOutcome = vi.fn()
@@ -567,11 +590,15 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     const first = it2.next()
     await vi.advanceTimersByTimeAsync(0)
     fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 2, height: 2, format: 'rgb' })
-    await first
+    const readFirst = (await first).value?.image.toBuffer({ format: 'rgb' })
+    fake.emit({ kind: 'buffer', frameId: 1, bytes: new Uint8Array(12) })
+    await readFirst
     const second = it2.next()
     await vi.advanceTimersByTimeAsync(0)
     fake.emit({ kind: 'frame', frameId: 2, timestamp: 2, width: 2, height: 2, format: 'rgb' })
-    await second
+    const readSecond = (await second).value?.image.toBuffer({ format: 'rgb' })
+    fake.emit({ kind: 'buffer', frameId: 2, bytes: new Uint8Array(12) })
+    await readSecond
     expect(onDecodeOutcome).toHaveBeenCalledTimes(1)
     expect(onDecodeOutcome).toHaveBeenCalledWith('first-frame', source.deviceId)
     await it2.return()

@@ -6,8 +6,13 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DecodeWorkerChild } from '../decode-worker-child.js'
-import { FILTER_FAILURES_BEFORE_REBUILD, GPU_REBUILD_DELAYS_MS } from '../gpu-session-recovery.js'
+import {
+  FILTER_FAILURES_BEFORE_REBUILD,
+  GPU_REBUILD_DELAYS_MS,
+  HARDWARE_ERRORS_BEFORE_REBUILD,
+} from '../gpu-session-recovery.js'
 import { NativeDisposer } from '../native-disposer.js'
+import type { SessionHwaccelOffer } from '../session-hwaccel.js'
 import type { WorkerReply } from '../worker-protocol.js'
 import { TEST_LEASE_KNOBS } from './test-lease-knobs.js'
 
@@ -41,6 +46,10 @@ const gpu = vi.hoisted(() => ({
   devicesLeft: Number.POSITIVE_INFINITY,
   /** Filter calls that throw, by device id. `probe` is the first call of a device. */
   failsOn: (_deviceId: number, _probe: boolean): boolean => false,
+  /** Filter graphs that do not configure, whatever the state of the GPU. */
+  unconfigurable: (_description: string): boolean => false,
+  /** The software format under the GPU surfaces; a graph downloads in that one only. */
+  surfaceFormat: 'nv12',
   surfaces: (_deviceId: number | null): boolean => true,
   filtersMade: 0,
   onLog: null as LogCallback | null,
@@ -60,11 +69,13 @@ function fakeFrame(hardware: boolean) {
     data: [Buffer.alloc(64 * 32 * 3)],
     linesize: [64 * 3],
     isHwFrame: () => hardware,
+    hwFramesCtx: hardware ? { swFormat: gpu.surfaceFormat } : null,
     free: () => undefined,
   }
 }
 
 vi.mock('node-av', () => ({
+  avGetPixFmtName: (format: string) => format,
   Log: {
     setLevel: () => undefined,
     setCallback: (callback: LogCallback) => {
@@ -121,8 +132,15 @@ vi.mock('node-av', () => ({
       if (options.hardware.disposed) throw new Error('filter on a disposed device')
       gpu.filtersMade += 1
       const probe = description.includes('w=iw:h=ih')
+      const downloadsIn = /hwdownload,format=(\w+)/.exec(description)?.[1]
       return {
-        processAllSync: () => {
+        // As in the binding: the graph is configured by its first picture.
+        isFilterInitialized: false,
+        processAllSync() {
+          if (downloadsIn !== gpu.surfaceFormat || gpu.unconfigurable(description)) {
+            throw new Error('Failed to configure filter graph: Invalid argument')
+          }
+          this.isFilterInitialized = true
           if (gpu.failsOn(options.hardware.id, probe)) throw new Error('Failed to sync surface')
           return [fakeFrame(false)]
         },
@@ -155,13 +173,13 @@ class Session {
     })
   }
 
-  async start(): Promise<void> {
+  async start(hwaccel: SessionHwaccelOffer = null): Promise<void> {
     this.worker.handleMessage({
       kind: 'start',
       source: { restreamUrl: 'rtsp://cam/1', deviceId: 7, codec: 'h265' },
       opts: {},
       lease: TEST_LEASE_KNOBS,
-      hwaccel: null,
+      hwaccel,
     })
     await settle()
   }
@@ -204,6 +222,8 @@ describe('decode worker: a GPU error', () => {
     gpu.decoders = []
     gpu.devicesLeft = Number.POSITIVE_INFINITY
     gpu.failsOn = () => false
+    gpu.unconfigurable = () => false
+    gpu.surfaceFormat = 'nv12'
     gpu.surfaces = () => true
     gpu.filtersMade = 0
     gpu.onLog = null
@@ -331,6 +351,136 @@ describe('decode worker: a GPU error', () => {
     await s.picture()
     expect(s.count('frame')).toBe(1)
     expect(s.count('hardwareFailed')).toBe(0)
+  })
+})
+
+describe('decode worker: a filter that cannot be configured is not a GPU error', () => {
+  const platform = process.platform
+  beforeAll(() => new Session().worker.warm())
+  beforeEach(() => {
+    vi.useFakeTimers()
+    gpu.devices = []
+    gpu.decoders = []
+    gpu.devicesLeft = Number.POSITIVE_INFINITY
+    gpu.failsOn = () => false
+    gpu.unconfigurable = () => false
+    gpu.surfaceFormat = 'nv12'
+    gpu.surfaces = () => true
+    gpu.onLog = null
+    gpu.feed = null
+  })
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: platform })
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  /** Full download: the hardware decodes, on the same device, into system memory. */
+  function expectFullDownload(s: Session): void {
+    expect(gpu.devices.map(({ disposed }) => disposed)).toEqual([false])
+    expect(gpu.decoders).toHaveLength(2)
+    expect(gpu.decoders[1]?.hardware).toBe(gpu.devices[0])
+    expect(gpu.decoders[1]?.rescale).toBeDefined()
+    expect(gpu.decoders[1]?.context.threadCount).toBe(1)
+    expect(s.count('hardwareFailed')).toBe(0)
+    expect(s.lines.filter((line) => line.includes('GPU fault'))).toEqual([])
+  }
+
+  it('a 10-bit stream is downloaded in its own format and stays on the GPU', async () => {
+    gpu.surfaceFormat = 'p010le'
+    const s = new Session()
+    await s.start()
+    expect(await s.readOne()).toBe('buffer')
+    expect(gpu.devices).toHaveLength(1)
+    expect(gpu.decoders).toHaveLength(1)
+    expect(s.last('dialTiming')?.scalePath).toMatch(/^scale_/)
+  })
+
+  it('a driver with no working scale filter decodes on the GPU with a full download', async () => {
+    gpu.unconfigurable = () => true
+    const s = new Session()
+    await s.start()
+    s.worker.handleMessage({ kind: 'pull' })
+    await s.picture()
+    await s.picture()
+    expect(s.count('frame')).toBe(1)
+    expectFullDownload(s)
+    // Reported for the dial whose picture was delivered, not for the one that was given up.
+    expect(s.count('dialTiming')).toBe(1)
+    expect(s.last('dialTiming')?.scalePath).toBe('cpu')
+    expect(s.last('dialTiming')?.decodeBackend).not.toBe('software')
+  })
+
+  it('a filter that passes the probe and never configures afterwards does the same', async () => {
+    gpu.unconfigurable = (description) => !description.includes('w=iw:h=ih')
+    const s = new Session()
+    await s.start()
+    for (let i = 0; i < FILTER_FAILURES_BEFORE_REBUILD; i += 1) {
+      expect(await s.readOne()).toBe('error')
+    }
+    await s.picture()
+    expectFullDownload(s)
+  })
+
+  it('one real failure in the run makes it a GPU fault', async () => {
+    const s = new Session()
+    await s.start()
+    await s.readOne()
+    gpu.failsOn = (device) => device === 0
+    await s.readOne()
+    gpu.unconfigurable = () => true
+    for (let i = 1; i < FILTER_FAILURES_BEFORE_REBUILD; i += 1) await s.readOne()
+    expect(s.lines.filter((line) => line.includes('GPU fault'))).toHaveLength(1)
+  })
+
+  it('with a full download a GPU that is lost still gets a new device', async () => {
+    gpu.unconfigurable = () => true
+    const s = new Session()
+    await s.start()
+    await s.picture()
+    await s.picture()
+    for (let i = 0; i < HARDWARE_ERRORS_BEFORE_REBUILD; i += 1) {
+      gpu.onLog?.(16, 'Failed to sync surface 0x4: 1')
+    }
+    await vi.advanceTimersByTimeAsync(GPU_REBUILD_DELAYS_MS[0] ?? 0)
+    await settle()
+    expect(gpu.devices).toHaveLength(2)
+  })
+
+  it('no scale filter on the platform: rare error lines between good pictures never add up', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    const s = new Session()
+    await s.start()
+    expect(gpu.decoders[0]?.rescale).toBeDefined()
+    for (let i = 0; i < HARDWARE_ERRORS_BEFORE_REBUILD * 2; i += 1) {
+      gpu.onLog?.(16, 'Failed to sync surface 0x4: 1')
+      await s.picture()
+    }
+    await vi.advanceTimersByTimeAsync(GPU_REBUILD_DELAYS_MS[0] ?? 0)
+    await settle()
+    expect(gpu.devices).toHaveLength(1)
+  })
+
+  it('a node that offers no hardware says so once, and reports software', async () => {
+    const s = new Session()
+    await s.start([])
+    s.worker.handleMessage({ kind: 'pull' })
+    await s.picture()
+    expect(s.lines.filter((line) => line.includes('decoding in software'))).toHaveLength(1)
+    expect(s.last('dialTiming')).toMatchObject({ decodeBackend: 'software', scalePath: 'cpu' })
+  })
+
+  it('a FATAL line of libav is written, at most once per interval, with what was held back', async () => {
+    const s = new Session()
+    await s.start()
+    const fatal = (): readonly string[] => s.lines.filter((line) => line.includes('libav fatal'))
+    for (let i = 0; i < 50; i += 1) gpu.onLog?.(8, 'the decoder is gone')
+    gpu.onLog?.(16, 'Could not find ref with POC 13')
+    expect(fatal()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(METRICS_INTERVAL_MS)
+    gpu.onLog?.(8, 'the decoder is gone')
+    expect(fatal()).toHaveLength(2)
+    expect(fatal()[1]).toContain('49 more')
   })
 })
 

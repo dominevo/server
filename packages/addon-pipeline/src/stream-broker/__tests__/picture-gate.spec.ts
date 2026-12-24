@@ -3,10 +3,15 @@
  * The proof on real bitstreams is `rtsp-drop-at-picture-boundary.spec.ts`.
  */
 import { describe, expect, it } from 'vitest'
-import { MAX_PICTURE_BACKLOG, PictureGate } from '../rtsp/picture-gate.js'
 import {
-  type PictureCodec,
+  MAX_PICTURE_BACKLOG,
+  PICTURES_BEFORE_BLIND_RESUME,
+  PICTURES_BEFORE_PARAMETER_SET_RESUME,
+  PictureGate,
+} from '../rtsp/picture-gate.js'
+import {
   PictureBoundaryTracker,
+  type PictureCodec,
   pictureCodecOf,
 } from '../rtsp/rtp-picture-boundary.js'
 import { MAX_MISSED_KEYFRAMES, MAX_WRITE_BUFFER, type RtpPacket } from '../rtsp/rtsp-types.js'
@@ -45,6 +50,8 @@ const I = [0x41, 0x88]
 const SPS = [0x67, 0x42]
 const PPS = [0x68, 0xce]
 const SEI = [0x06, 0x05]
+// A user-data SEI message of three bytes, then a recovery point.
+const RECOVERY_SEI = [0x06, 0x05, 3, 1, 2, 3, 0x06, 1, 0x84, 0x80]
 // H.265: trailing, CRA, RASL, RADL, IDR; VPS, prefix SEI, suffix SEI.
 const h265 = (type: number, first = true): readonly number[] => [type << 1, 1, first ? 0x80 : 0]
 const TRAIL = 1
@@ -55,6 +62,7 @@ const CRA = 21
 const VPS = 32
 const SEI_PREFIX = 39
 const SEI_SUFFIX = 40
+const RECOVERY_SEI_H265 = [SEI_PREFIX << 1, 1, 0x06, 1, 0x84, 0x80]
 
 function driver(codec: PictureCodec | null) {
   const gate = new PictureGate(codec)
@@ -253,5 +261,83 @@ describe('what a client that is behind is sent', () => {
         reason: 'dropped-backlog',
       })
     }
+  })
+
+  it.each([
+    ['h264', RECOVERY_SEI, P],
+    ['h265', RECOVERY_SEI_H265, h265(TRAIL)],
+  ] as const)('%s intra refresh: a picture with a recovery point is a resume point', (codec, sei, p) => {
+    const { offer } = cutGate(codec)
+    expect(offer(rtp(p, { ts: 3, marker: true }))).toBe('dropped-latched')
+    expect(offer(rtp(sei, { ts: 4 }))).toBe('held')
+    expect(offer(rtp(p, { ts: 4, marker: true }))).toBe('send+1')
+    expect(offer(rtp(p, { ts: 5, marker: true }))).toBe('send')
+  })
+
+  it('a recovery point says nothing about the pictures after its own', () => {
+    const { offer } = cutGate('h264')
+    offer(rtp(RECOVERY_SEI, { ts: 3 }))
+    offer(rtp([0x41, 0x1a], { ts: 3, marker: true })) // its first slice was lost
+    expect(offer(rtp(P, { ts: 4, marker: true }))).toBe('dropped-latched')
+  })
+
+  it('still behind at recovery points counts towards the close', () => {
+    const { offer } = driver('h264')
+    offer(rtp(P, { ts: 1, marker: true }))
+    const outcomes = Array.from({ length: MAX_MISSED_KEYFRAMES }, (_, k) => {
+      offer(rtp(RECOVERY_SEI, { ts: 10 + k }), OVER)
+      return offer(rtp(P, { ts: 10 + k, marker: true }), OVER)
+    })
+    expect(outcomes.at(-1)).toBe('closed-backlog')
+  })
+
+  /** Pictures offered after the cut until one goes out; null when none of `limit` does. */
+  const picturesUntilResume = (
+    offerPicture: (n: number) => string,
+    limit: number,
+  ): number | null => {
+    for (let n = 1; n <= limit; n += 1) if (offerPicture(n).startsWith('send')) return n
+    return null
+  }
+
+  it('no random access point at all: resumes at parameter sets, after a bound, and counts it', () => {
+    const { gate, offer } = cutGate('h264')
+    const after = picturesUntilResume((n) => {
+      if (n % 20 === 0) offer(rtp(SPS, { ts: 10 + n }))
+      return offer(rtp(P, { ts: 10 + n, marker: true }))
+    }, 1_000)
+    expect(after).toBe(PICTURES_BEFORE_PARAMETER_SET_RESUME)
+    expect(gate.takeDropStats().resumedWithoutKeyframe).toBe(1)
+  })
+
+  it('no random access point and no parameter sets: resumes at any picture, after a longer bound', () => {
+    const { offer } = cutGate('h265')
+    const after = picturesUntilResume(
+      (n) => offer(rtp(h265(TRAIL), { ts: 10 + n, marker: true })),
+      1_000,
+    )
+    // The two pictures before the cut count too.
+    expect(after).toBe(PICTURES_BEFORE_BLIND_RESUME - 2)
+  })
+
+  it('a stream that shows keyframes waits for one, whatever parameter sets come between', () => {
+    const { offer } = cutGate('h264')
+    offer(rtp(IDR, { ts: 5, marker: true }), OVER)
+    const after = picturesUntilResume((n) => {
+      offer(rtp(SPS, { ts: 10 + n }))
+      return offer(rtp(n === 60 ? IDR : P, { ts: 10 + n, marker: true }))
+    }, 1_000)
+    expect(after).toBe(60)
+  })
+
+  it('a client that never drains is closed on a stream without random access points too', () => {
+    const { offer } = driver('h264')
+    offer(rtp(P, { ts: 1, marker: true }))
+    let closedAt: number | null = null
+    for (let n = 1; n <= 1_000 && closedAt === null; n += 1) {
+      if (n % 20 === 0) offer(rtp(SPS, { ts: 10 + n }), OVER)
+      if (offer(rtp(P, { ts: 10 + n, marker: true }), OVER) === 'closed-backlog') closedAt = n
+    }
+    expect(closedAt).toBe(MAX_MISSED_KEYFRAMES * PICTURES_BEFORE_PARAMETER_SET_RESUME)
   })
 })

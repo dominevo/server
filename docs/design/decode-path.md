@@ -751,7 +751,10 @@ in the logs signals a FLOW problem (wrong args / undecodable input), not missing
   GPU that had hung. It now rebuilds the context up to three times, then ends the
   session as a decode failure of the node. libav's ERROR lines are counted on the
   metrics line. The restreamer cuts a slow client only between pictures, and
-  skips the RASL pictures after a CRA restart.
+  skips the RASL pictures after a CRA restart. A scale filter that cannot be
+  configured is not a GPU error: the session downloads whole pictures. The filter
+  graphs now name the surface's own download format, so 10-bit HEVC scales on the
+  GPU too.
 - 2026-10-08: the `decoder` cap's session surface is removed and
   `decoder-ffmpeg` and `@dominevo/shm-ring` are deleted (D763). The cap is
   `getInfo` + `reprobeHwaccel` on `decoder-nodeav`; push-mode sessions, the

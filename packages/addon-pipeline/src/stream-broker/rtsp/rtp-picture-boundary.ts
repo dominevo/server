@@ -34,7 +34,11 @@ export interface PacketRole {
   readonly startsUnit: boolean
   /** First packet with slice data of a picture. */
   readonly startsPicture: boolean
-  /** With `startsPicture`: a decoder can start here (IDR, IRAP, or an I picture after an SPS). */
+  /**
+   * With `startsPicture`: a decoder can start here. An IDR or IRAP, an I picture
+   * after an SPS, or a picture whose SEI declares a recovery point: a stream with
+   * intra refresh has no other sign.
+   */
   readonly randomAccess: boolean
   /** With `randomAccess`: pictures that refer BEHIND it may follow (H.265 CRA and BLA). */
   readonly leadingMayFollow: boolean
@@ -42,6 +46,8 @@ export interface PacketRole {
   readonly skippedLeading: boolean
   /** With `startsPicture`: precedes the random access point on screen (H.265 RASL and RADL). */
   readonly leading: boolean
+  /** With `startsPicture`: its first slice came right after an SPS. */
+  readonly afterParameterSets: boolean
 }
 
 type NalKind = 'prefix' | 'slice' | 'other'
@@ -62,15 +68,22 @@ const CONTINUES: PacketRole = {
   leadingMayFollow: false,
   skippedLeading: false,
   leading: false,
+  afterParameterSets: false,
 }
 const EMPTY: Buffer = Buffer.alloc(0)
+const EMULATION_PREVENTION = Buffer.from([0, 0, 3])
 
 const H264_IDR = 5
+const H264_SEI = 6
 const H264_SPS = 7
 const H264_STAP_A = 24
 const H265_AP = 48
 const H265_FIRST_NON_SLICE = 32
 const H265_CRA = 21
+const H265_SPS = 33
+const H265_PREFIX_SEI = 39
+/** `payloadType` of the recovery point SEI message, the same in both codecs. */
+const SEI_RECOVERY_POINT = 6
 
 /** The video codec an SDP declares, or null for one this module cannot read. */
 export function pictureCodecOf(sdp: string): PictureCodec | null {
@@ -161,6 +174,37 @@ function isIntraSlice(body: Buffer): boolean {
   return value % 5 === 2 || value % 5 === 4
 }
 
+/** The SEI body without its emulation prevention bytes, which the message sizes do not count. */
+function unescaped(body: Buffer): Buffer {
+  if (body.indexOf(EMULATION_PREVENTION) < 0) return body
+  return Buffer.from(
+    body.filter((byte, i) => !(byte === 3 && body[i - 1] === 0 && body[i - 2] === 0)),
+  )
+}
+
+/** Whether an SEI NAL carries a recovery point message. One cut short by fragmentation is read as far as it goes. */
+function hasRecoveryPoint(body: Buffer): boolean {
+  const sei = unescaped(body)
+  let offset = 0
+  const varSize = (): number => {
+    let value = 0
+    while (sei[offset] === 0xff) {
+      value += 0xff
+      offset += 1
+    }
+    value += sei[offset] ?? 0
+    offset += 1
+    return value
+  }
+  // The last byte is the trailing bits, so a message needs two more.
+  while (offset + 2 < sei.length) {
+    if (varSize() === SEI_RECOVERY_POINT) return true
+    const size = varSize()
+    offset += size
+  }
+  return false
+}
+
 /** Follows one RTP stream, packet by packet, and names the role of each. */
 export class PictureBoundaryTracker {
   /** RTP timestamp of the slice data last seen; null before any. */
@@ -170,6 +214,7 @@ export class PictureBoundaryTracker {
   /** A unit was opened by a prefix NAL and no slice of it arrived yet. */
   private prefixOpen = false
   private prefixHasSps = false
+  private prefixHasRecoveryPoint = false
 
   constructor(private readonly codec: PictureCodec) {}
 
@@ -214,9 +259,20 @@ export class PictureBoundaryTracker {
       this.sliceTimestamp === null || (this.markerSeen && timestamp !== this.sliceTimestamp)
     if (kind === 'other' && !outsidePicture) return CONTINUES
     const startsUnit = !this.prefixOpen
-    if (startsUnit) this.prefixHasSps = false
+    if (startsUnit) {
+      this.prefixHasSps = false
+      this.prefixHasRecoveryPoint = false
+    }
     this.prefixOpen = true
-    if (this.codec === 'h264' && nal.type === H264_SPS) this.prefixHasSps = true
+    const h264 = this.codec === 'h264'
+    if (nal.type === (h264 ? H264_SPS : H265_SPS)) this.prefixHasSps = true
+    if (
+      nal.opens &&
+      nal.type === (h264 ? H264_SEI : H265_PREFIX_SEI) &&
+      hasRecoveryPoint(nal.body)
+    ) {
+      this.prefixHasRecoveryPoint = true
+    }
     return { ...CONTINUES, startsUnit }
   }
 
@@ -228,7 +284,9 @@ export class PictureBoundaryTracker {
       this.sliceTimestamp === null ||
       timestamp !== this.sliceTimestamp ||
       (this.markerSeen && first)
-    const intraAfterSps = afterPrefix && this.prefixHasSps && first && isIntraSlice(nal.body)
+    const afterParameterSets = afterPrefix && this.prefixHasSps && first
+    const recoveryPoint = afterPrefix && this.prefixHasRecoveryPoint && first
+    const intraAfterSps = afterParameterSets && isIntraSlice(nal.body)
     this.sliceTimestamp = timestamp
     this.prefixOpen = false
     if (!startsPicture) return CONTINUES
@@ -236,28 +294,31 @@ export class PictureBoundaryTracker {
     return {
       startsUnit: !afterPrefix,
       startsPicture,
-      ...this.pictureKind(nal.type, first, intraAfterSps),
+      afterParameterSets,
+      ...this.pictureKind(nal.type, first, recoveryPoint, intraAfterSps),
     }
   }
 
   private pictureKind(
     type: number,
     first: boolean,
+    recoveryPoint: boolean,
     intraAfterSps: boolean,
-  ): Omit<PacketRole, 'startsUnit' | 'startsPicture'> {
+  ): Omit<PacketRole, 'startsUnit' | 'startsPicture' | 'afterParameterSets'> {
     if (this.codec === 'h264') {
       return {
-        randomAccess: first && (type === H264_IDR || intraAfterSps),
+        randomAccess: recoveryPoint || (first && (type === H264_IDR || intraAfterSps)),
         leadingMayFollow: false,
         skippedLeading: false,
         leading: false,
       }
     }
+    const leading = type >= 6 && type <= 9
     return {
-      randomAccess: first && type >= 16 && type <= H265_CRA,
+      randomAccess: (recoveryPoint && !leading) || (first && type >= 16 && type <= H265_CRA),
       leadingMayFollow: (type >= 16 && type <= 18) || type === H265_CRA,
       skippedLeading: type === 8 || type === 9,
-      leading: type >= 6 && type <= 9,
+      leading,
     }
   }
 }
