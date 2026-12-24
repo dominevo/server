@@ -1511,6 +1511,9 @@ export const useDeviceTilesGetDeviceDesigns: typeof trpc.deviceTiles.getDeviceDe
 /** Generated alias around `trpc.deviceTiles.getTileChoice.useQuery`. */
 export const useDeviceTilesGetTileChoice: typeof trpc.deviceTiles.getTileChoice.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getTileChoice.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.getOwnTileChoiceOptions.useQuery`. */
+export const useDeviceTilesGetOwnTileChoiceOptions: typeof trpc.deviceTiles.getOwnTileChoiceOptions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getOwnTileChoiceOptions.useQuery)
+
 /** Generated alias around `trpc.deviceTiles.setTileChoice.useMutation`. */
 export const useDeviceTilesSetTileChoice: typeof trpc.deviceTiles.setTileChoice.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.setTileChoice.useMutation)
 

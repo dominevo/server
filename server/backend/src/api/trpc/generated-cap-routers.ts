@@ -6502,6 +6502,15 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTileChoice(methodInput as any)
       }),
+    getOwnTileChoiceOptions: protectedProcedure
+      .input(deviceTilesCapability.methods.getOwnTileChoiceOptions.input.loose())
+      .output(deviceTilesCapability.methods.getOwnTileChoiceOptions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnTileChoiceOptions(methodInput as any)
+      }),
     setTileChoice: adminProcedure
       .input(deviceTilesCapability.methods.setTileChoice.input.loose())
       .output(deviceTilesCapability.methods.setTileChoice.output)

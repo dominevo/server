@@ -2438,6 +2438,7 @@ export type {
   WidgetLibraryListResult,
   WidgetLibraryRefusal,
   WidgetLibraryResult,
+  OwnTileChoiceEntry,
   ReadValueItem,
   ReadValueReason,
   ReadValueResult,
@@ -2446,10 +2447,12 @@ export type {
   TileRunRefusal,
   TileRunResult,
   TileSections,
+  TileSource,
 } from './device-tiles.cap.js'
 export {
   DeviceTilesBatchResultSchema,
   DeviceTilesResultSchema,
+  OwnTileChoiceEntrySchema,
   ReadValueItemSchema,
   ReadValueReasonSchema,
   ReadValueResultSchema,
@@ -2458,6 +2461,7 @@ export {
   TileRunRefusalSchema,
   TileRunResultSchema,
   TileSectionsSchema,
+  TileSourceSchema,
   WidgetLibraryListResultSchema,
   WidgetLibraryRefusalSchema,
   WidgetLibraryResultSchema,

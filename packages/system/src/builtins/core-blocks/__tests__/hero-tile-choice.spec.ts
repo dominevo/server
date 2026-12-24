@@ -251,4 +251,100 @@ describe('a container choice reaches the child that stands in for it, on every r
     await svc.getDetail({ caller: SESSION, deviceId: CONTAINER, locale: 'en' })
     expect(logs).toEqual([])
   })
+
+  describe("the caller's own choice (planning#1543)", () => {
+    it('wins over the choice of the container and over the one of the child, on every read', async () => {
+      const { svc } = rig(ALARM, {
+        container: { primaryControl: 'armAway' },
+        child: { primaryControl: 'armAway' },
+      })
+      const ownChoice: TileChoice = { primaryControl: 'armHome' }
+      for (const through of [true, false]) {
+        const from = through ? { choiceFrom: CONTAINER } : {}
+        const [listed] = await svc.getTiles({
+          items: [{ ...item(through), ownChoice }],
+          locale: 'en',
+        })
+        expect(listed?.primary?.id).toBe('armHome')
+        const detail = await svc.getDetail({
+          caller: SESSION,
+          deviceId: CHILD,
+          ...from,
+          ownChoice,
+          locale: 'en',
+        })
+        expect(detail?.tile).toEqual(listed)
+        const run = await svc.resolveTileCall({
+          deviceId: CHILD,
+          ...from,
+          ownChoice,
+          action: 'armHome',
+          locale: 'en',
+        })
+        expect(run.status === 'ok' ? run.tile : null).toEqual(listed)
+      }
+    })
+
+    it('a detail control runs whatever the choice; the tile it answers follows it', async () => {
+      const { svc } = rig(LIGHT, {})
+      const control = {
+        deviceId: CHILD,
+        controlId: 'brightness.level',
+        value: 80,
+        locale: 'en' as const,
+      }
+      const plain = await svc.resolveControlCall(control)
+      const own = await svc.resolveControlCall({ ...control, ownChoice: { secondaryControls: [] } })
+      expect(plain.status === 'ok' ? plain.tile.secondary.length : 0).toBeGreaterThan(0)
+      expect(own.status === 'ok' ? own.tile.secondary : null).toEqual([])
+      expect(own.status === 'ok' ? own.call : null).toEqual(
+        plain.status === 'ok' ? plain.call : undefined,
+      )
+    })
+
+    it('a key no longer offered falls back to the stored choice and is no stale stored key', async () => {
+      const { svc, logs } = rig(ALARM, { child: { primaryControl: 'armHome' } })
+      const [tile] = await svc.getTiles({
+        items: [{ ...item(false), ownChoice: { primaryControl: 'dock' } }],
+        locale: 'en',
+      })
+      expect(tile?.primary?.id).toBe('armHome')
+      expect(logs).toEqual([])
+    })
+
+    it('a view-only read draws no control through it', async () => {
+      const { svc } = rig(LIGHT, {})
+      const [tile] = await svc.getTiles({
+        items: [
+          {
+            ...item(false),
+            ownChoice: { primaryControl: 'turnOn', secondaryControls: ['setLevel'] },
+          },
+        ],
+        canActuate: false,
+        locale: 'en',
+      })
+      expect(tile?.primary).toBeNull()
+      expect(tile?.secondary).toEqual([])
+    })
+  })
+
+  it('the picker names the automatic pick, not the stored one, as automatic', async () => {
+    const CLIMATE = {
+      type: DeviceType.Sensor,
+      caps: ['temperature-sensor', 'humidity-sensor'],
+      slice: {
+        'temperature-sensor': { temperature: 21, lastFetchedAt: 1 },
+        'humidity-sensor': { humidity: 40, lastFetchedAt: 1 },
+      },
+    }
+    const ask = { deviceId: CHILD, locale: 'en' as const }
+    const plain = await rig(CLIMATE, {}).svc.getTileChoiceOptions(ask)
+    const stored: TileChoice = { primaryValue: 'measurement:humidity' }
+    const options = await rig(CLIMATE, { child: stored }).svc.getTileChoiceOptions(ask)
+    expect(options?.stored).toEqual(stored)
+    expect(options?.stale).toEqual([])
+    expect(options?.automatic).toEqual(plain?.automatic)
+    expect(options?.values).toEqual(plain?.values)
+  })
 })

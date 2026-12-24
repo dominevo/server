@@ -511,6 +511,7 @@
   "deviceTiles.getDetail": "protected",
   "deviceTiles.getDeviceDesigns": "protected",
   "deviceTiles.getGridPreset": "protected",
+  "deviceTiles.getOwnTileChoiceOptions": "protected",
   "deviceTiles.getTileChoice": "admin",
   "deviceTiles.getTiles": "protected",
   "deviceTiles.listGridPresets": "protected",

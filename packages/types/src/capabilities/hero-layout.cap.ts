@@ -10,7 +10,7 @@ import {
   TILE_CALL_REFUSALS,
   TileRequestSchema,
 } from '../device/tile/tile-schema.js'
-import { TileChoiceOptionsSchema } from '../device/tile/tile-choice.js'
+import { TileChoiceOptionsSchema, TileChoiceSchema } from '../device/tile/tile-choice.js'
 import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 
@@ -64,6 +64,8 @@ const tileCallInput = z.object({
    * Absent = the device itself.
    */
   choiceFrom: z.number().int().nonnegative().optional(),
+  /** The caller's OWN choice (planning#1543): it wins, field by field, over the stored one. */
+  ownChoice: TileChoiceSchema.optional(),
   action: z.union([TileActionIdSchema, TileValueActionIdSchema]),
   value: z.union([z.number(), z.string()]).optional(),
   locale: LocaleSchema,
@@ -123,6 +125,8 @@ export const heroLayoutCapability = {
         canActuate: z.boolean().optional(),
         /** {@link tileCallInput}'s `choiceFrom`: the detail is drawn with the same choice as the tile. */
         choiceFrom: z.number().int().nonnegative().optional(),
+        /** {@link tileCallInput}'s `ownChoice`. */
+        ownChoice: TileChoiceSchema.optional(),
         locale: LocaleSchema,
       }),
       DeviceDetailSchema.nullable(),
@@ -149,6 +153,8 @@ export const heroLayoutCapability = {
         value: z.union([z.number(), z.string()]).optional(),
         /** {@link tileCallInput}'s `choiceFrom`. */
         choiceFrom: z.number().int().nonnegative().optional(),
+        /** {@link tileCallInput}'s `ownChoice`. */
+        ownChoice: TileChoiceSchema.optional(),
         locale: LocaleSchema,
       }),
       TileCallResultSchema,
@@ -156,7 +162,8 @@ export const heroLayoutCapability = {
     ),
     /**
      * What a picker needs to choose a device's primary value and controls (planning#1420). Server-internal:
-     * the checks (administrator, the caller may see the device) are `deviceTiles.getTileChoice`'s, so this
+     * the checks (who asks, the caller may see the device) are `deviceTiles.getTileChoice`'s and
+     * `getOwnTileChoiceOptions`'s, so this
      * is never mounted on the router.
      */
     getTileChoiceOptions: method(

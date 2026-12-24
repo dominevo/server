@@ -40,6 +40,8 @@ import {
   type SwitchOptions,
   type TileChoice,
   applyChoiceToHero,
+  mergeOwnTileChoice,
+  tileChoiceParts,
   staleTileChoiceKeys,
   tileChoiceOptions,
   resolveTileText,
@@ -235,8 +237,12 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     where: WhereAsk | null = null,
     /** The device whose stored tile choice applies; absent = the device itself (a container keeps its own). */
     choiceFrom: number = deviceId,
+    /** The caller's OWN choice (planning#1543): wins, field by field, over the stored one. */
+    ownChoice?: TileChoice,
   ): Promise<{
     readonly draft: Draft<HeroModel>
+    /** The same model before any choice led it: what the automatic rules read. */
+    readonly plain: Draft<HeroModel>
     readonly changedAt: number | null
     readonly talk: boolean
     readonly choice: TileChoice | null
@@ -275,8 +281,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         ? await this.movement(deviceId, where)
         : undefined
     // A container's stored choice is about the child that stands in for it: its own model never reads it.
-    const own = device.type === DeviceType.Container ? null : (device.tileChoice ?? null)
-    const choice = await this.choiceOf(deviceId, choiceFrom, own)
+    const kept = device.type === DeviceType.Container ? null : (device.tileChoice ?? null)
+    const stored = await this.choiceOf(deviceId, choiceFrom, kept)
     const built = buildHeroModel({
       device: {
         id: deviceId,
@@ -299,10 +305,19 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       powerSupplySettable,
       ...(movement === undefined ? {} : { movement }),
     })
-    const stale = staleTileChoiceKeys(built, choice)
+    const stale = staleTileChoiceKeys(built, stored)
     if (stale.length > 0) this.logStale(choiceFrom, stale)
+    const choice =
+      ownChoice === undefined
+        ? stored
+        : mergeOwnTileChoice(
+            ownChoice,
+            stored,
+            tileChoiceParts(built, tileIdentityOf(built.type, built.role)),
+          )
     const draft = applyChoiceToHero(built, choice)
-    return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound), choice }
+    const talk = hasIntercomBinding(bound)
+    return { draft, plain: built, changedAt: latestChange(slices), talk, choice }
   }
 
   /** The stored choice that applies: the device's own, or the container's when it stands in a child. */
@@ -355,8 +370,9 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     const built = await this.read(deviceId, canActuate, null, from)
     if (built === null) return null
     const lookup = this.deps.lookups(locale)
+    // The candidates and the automatic pick are read from the model no choice has led.
     const draft = tileChoiceOptions(
-      built.draft,
+      built.plain,
       {
         ref: { kind: 'device', deviceId: from },
         authority: from,
@@ -403,6 +419,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     deviceId,
     canActuate,
     choiceFrom,
+    ownChoice,
     locale,
     caller,
   }) => {
@@ -412,6 +429,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         canActuate,
         whereAsk(locale, caller),
         choiceFrom ?? deviceId,
+        ownChoice,
       )
       if (built === null) return null
       const lookup = this.deps.lookups(locale)
@@ -472,6 +490,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         canActuate,
         null,
         item.choiceFrom ?? item.deviceId,
+        item.ownChoice,
       )
       if (built === null) return null
       return resolveDeviceTile(
@@ -504,13 +523,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     deviceId,
     canActuate,
     choiceFrom,
+    ownChoice,
     action,
     value,
     locale,
   }): Promise<TileCallResult> => {
     let built: Awaited<ReturnType<HeroLayoutService['read']>>
     try {
-      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId)
+      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId, ownChoice)
     } catch (error) {
       this.deps.logger.warn('device tile: the device could not be read for an action', {
         tags: { deviceId },
@@ -548,13 +568,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     deviceId,
     canActuate,
     choiceFrom,
+    ownChoice,
     controlId,
     value,
     locale,
   }): Promise<TileCallResult> => {
     let built: Awaited<ReturnType<HeroLayoutService['read']>>
     try {
-      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId)
+      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId, ownChoice)
     } catch (error) {
       this.deps.logger.warn('device detail: the device could not be read for a control', {
         tags: { deviceId },

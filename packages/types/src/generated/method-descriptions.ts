@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1930 of 1946 methods.
+ * Coverage: 1931 of 1947 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -551,6 +551,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
   "deviceTiles.getDeviceDesigns": "The design of each requested device at every level (S / M / L / Row), in the caller's language, with the commands and controls its buttons bind. Same visibility and view-only rules as getDetail: a device the caller may not see is unavailable, one whose read failed is failed, one it may see but not act on is drawn with no actions. known maps a device id to the designVersion the client holds. choiceFrom maps a device id to the choiceFrom of the tile it is drawn beside (a tile that stands in for a container): the design, its version and the commands follow that container's choice.",
   "deviceTiles.getGridPreset": "One of the caller's presets. null ONLY when it was deleted or is not the caller's; a read that failed is an error, never null, so a widget keeps its last layout.",
+  "deviceTiles.getOwnTileChoiceOptions": "The candidates a person picks their OWN value and controls from (planning#1543): the answer of getTileChoice, for any device the caller may see, null otherwise. What applies WITHOUT an own choice is, per field, stored unless its key is in stale, else automatic; the labels are in values and controls. The person's choice is kept by the app and sent on each read; the hub stores nothing, and a candidate listed here grants no right to run it.",
   "deviceTiles.getTileChoice": "What a picker needs to choose a device's primary value and controls (planning#1420): the stored choice (and its stale keys), the candidate values (label + what each reads now), the candidate controls (label + kind toggle / stepper / modes, and which slot each may take) and what the automatic rules pick now. A container drawn as its primary child answers from that child. Operator-only.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listGridPresets": "The caller's own grid presets (planning#1431); another user's are never listed.",
