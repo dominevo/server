@@ -36,7 +36,6 @@ import type { BackendAppRouter } from './backend-router.js'
 import { CommandDelivery, DEFAULT_COMMAND_SEND_LIMIT_MS } from './command-delivery.js'
 import type { BackendConnectionState } from './types.js'
 import { jwtExpiresAt } from './session-keeper.js'
-import { takeBackLink } from './take-back-link.js'
 import { ReconnectPace } from './ws-reconnect-delay.js'
 
 /**
@@ -1247,7 +1246,6 @@ export class System {
       }
       return createTRPCClient<BackendAppRouter>({
         links: [
-          takeBackLink<BackendAppRouter>(),
           splitLink({
             condition: (op) => PRE_AUTH_PATHS.has(op.path),
             true: httpLink({

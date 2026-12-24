@@ -7,9 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- A command that was not delivered within its time limit is taken back, instead of running late when the connection to the hub returns
 ### Changed
 
 - `@trpc/client` 11.9 or later is declared as a peer dependency

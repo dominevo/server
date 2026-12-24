@@ -1,4 +1,5 @@
 /** Runs what a person pressed on a tile, through the hub and with the authority the tile names. */
+import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
 import {
   type DeviceTile,
   devicePath,
@@ -13,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { usePageTilesContext } from '../data/page-tiles'
-import { CommandNotSent, sendNow } from '../data/send-now'
+import { sendNow } from '../data/send-now'
 
 const PROBLEM_SHOWN_MS = 6_000
 
@@ -128,10 +129,14 @@ export function useTileCommands(deviceId: number, tile: DeviceTile): TileCommand
         }
         return refused
       } catch (error) {
-        if (error instanceof CommandNotSent) return t('dashboards.tile.notConnected')
+        if (isHubNotConnectedError(error)) return t('dashboards.tile.notConnected')
         // The command may have run: what is shown is read again, not guessed.
         settle()
-        return t('dashboards.tile.commandFailed')
+        return t(
+          isCommandOutcomeUnknownError(error)
+            ? 'dashboards.tile.outcomeUnknown'
+            : 'dashboards.tile.commandFailed',
+        )
       } finally {
         setRunning((n) => n - 1)
       }

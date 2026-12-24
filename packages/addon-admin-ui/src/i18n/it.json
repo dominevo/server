@@ -16305,7 +16305,8 @@
         "invalidValue": "Valore non accettato",
         "unavailable": "Ora non è possibile"
       },
-      "notConnected": "Non inviato: l'hub non è connesso"
+      "notConnected": "Non inviato: l'hub non è connesso",
+      "outcomeUnknown": "Nessuna risposta: forse è stato eseguito"
     },
     "edit": {
       "dragHere": "Trascina qui un riquadro",

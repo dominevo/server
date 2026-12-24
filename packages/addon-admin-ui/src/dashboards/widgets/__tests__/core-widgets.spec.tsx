@@ -1,5 +1,6 @@
 /** The chart, the scene and the media player over a page of tiles, and a widget that throws. */
 
+import { CommandOutcomeUnknownError, HubNotConnectedError } from '@dominevo/sdk'
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
@@ -171,6 +172,23 @@ describe('a command', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
     expect(await screen.findByText('Not sent: the hub is not connected')).toBeTruthy()
     expect(hub.run).not.toHaveBeenCalled()
+  })
+
+  it('that the SDK could not send says that it was not sent, and reads nothing again', async () => {
+    hub.run.mockRejectedValue(new HubNotConnectedError())
+    draw(plug, lampOn(101))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+    expect(await screen.findByText('Not sent: the hub is not connected')).toBeTruthy()
+    expect(page.settle).not.toHaveBeenCalled()
+  })
+
+  it('sent and never answered says that it may have run, and reads the tile again', async () => {
+    hub.run.mockRejectedValue(new CommandOutcomeUnknownError())
+    draw(plug, lampOn(101))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }))
+    expect(await screen.findByText('No answer: it may have run')).toBeTruthy()
+    expect(page.settle).toHaveBeenCalledOnce()
+    expect(page.replace).not.toHaveBeenCalled()
   })
 
   it('leaves no problem timer behind', async () => {

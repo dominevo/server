@@ -1,89 +1,99 @@
-/** A command over the real tRPC socket: a hub that is away never receives it later. */
-import { createTRPCClient, createWSClient, wsLink } from '@trpc/client'
-import { initTRPC } from '@trpc/server'
-import { applyWSSHandler } from '@trpc/server/adapters/ws'
+/** A command through the SDK's own client and a real socket: a hub that is away never runs it later. */
+import {
+  createSystem,
+  isCommandOutcomeUnknownError,
+  isHubNotConnectedError,
+  type System,
+} from '@dominevo/sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WebSocket, WebSocketServer } from 'ws'
-import { takeBackLink } from '../../../../../sdk/src/take-back-link'
-import { reportSdkConnectionState } from '../../../lib/connection-health'
-import { CommandNotSent, sendNow } from '../send-now'
+import { WebSocket } from 'ws'
+import { freePort, gate, LocalHub } from '../../../../../sdk/src/__tests__/local-hub'
+import { getConnectionHealthStore, reportSdkConnectionState } from '../../../lib/connection-health'
+import { sendNow } from '../send-now'
 
-const received: string[] = []
-const t = initTRPC.create()
-const router = t.router({
-  unlock: t.procedure.mutation(() => {
-    received.push('unlock')
-    return 'done'
-  }),
-  hello: t.procedure.query(() => 'hello'),
-})
+const LOCK = 101
+const RETRY_MS = 20
+/** No test waits this long: what is refused under it was not refused by it. */
+const UNREACHED_MS = 60_000
 
-interface Hub {
-  readonly port: number
-  readonly stop: () => Promise<void>
+interface PageOptions {
+  /** `false` is the moment before the page notices that the socket is gone. */
+  readonly told?: boolean
+  readonly commandSendLimitMs?: number
 }
 
-async function startHub(port: number): Promise<Hub> {
-  const wss = new WebSocketServer({ port, host: '127.0.0.1' })
-  applyWSSHandler({ wss, router })
-  await new Promise<void>((resolve) => wss.once('listening', () => resolve()))
-  const address = wss.address()
-  if (address === null || typeof address === 'string') throw new Error('no TCP address')
-  return {
-    port: address.port,
-    stop: () =>
-      new Promise((resolve) => {
-        for (const socket of wss.clients) socket.terminate()
-        wss.close(() => resolve())
-      }),
-  }
+interface OpenPage {
+  readonly system: System
+  readonly states: string[]
+  /** How the command ended: `done`, or its error. */
+  readonly press: (deadlineMs?: number) => Promise<unknown>
+  readonly close: () => void
 }
 
-/** `told: false` is the moment before the page notices that the socket is gone. */
-function connect(port: number, told = true) {
+let hub: LocalHub
+let page: OpenPage
+
+async function open(options: PageOptions = {}): Promise<OpenPage> {
+  const { told = true, commandSendLimitMs = UNREACHED_MS } = options
   const states: string[] = []
-  const tell = (state: 'connected' | 'disconnected') => (): void => {
+  const system = createSystem({
+    serverUrl: hub.url,
+    useWebSocket: true,
+    retryDelayMs: RETRY_MS,
+    maxRetryDelayMs: RETRY_MS,
+    commandSendLimitMs,
+  })
+  const stopTelling = system.subscribeConnectionEvents((state) => {
     states.push(state)
     if (told) reportSdkConnectionState(state)
+  })
+  const press = (deadlineMs = UNREACHED_MS): Promise<unknown> =>
+    sendNow(
+      (signal) => system.trpcClient.lockControl.unlock.mutate({ deviceId: LOCK }, { signal }),
+      deadlineMs,
+    ).then(
+      () => 'done',
+      (error: unknown) => error,
+    )
+  // Silent first: a closing socket must not speak in the next test.
+  const close = (): void => {
+    stopTelling()
+    system.close()
   }
-  const socket = createWSClient({
-    url: `ws://127.0.0.1:${port}`,
-    retryDelayMs: () => 20,
-    onOpen: tell('connected'),
-    onClose: tell('disconnected'),
-  })
-  const client = createTRPCClient<typeof router>({
-    links: [takeBackLink<typeof router>(), wsLink({ client: socket })],
-  })
-  const press = (deadlineMs?: number): Promise<string> =>
-    sendNow((signal) => client.unlock.mutate(undefined, { signal }), deadlineMs)
-  return { client, press, socket, states }
+  await system.getMe()
+  return { system, states, press, close }
 }
-
-let hub: Hub
-let page: ReturnType<typeof connect>
 
 async function hubGoes(): Promise<void> {
   await hub.stop()
-  await vi.waitFor(() => expect(page.states).toContain('disconnected'))
+  await vi.waitFor(() => expect(page.states.at(-1)).toBe('disconnected'))
 }
 
-/** The answer to a later question: whatever was queued has been delivered before it. */
+/** The hub is gone and the page still believes that it is connected. */
+async function hubGoesUnnoticed(): Promise<void> {
+  await hubGoes()
+  expect(getConnectionHealthStore().getSnapshot().kind).toBe('connected')
+}
+
+/** The answers to later questions: whatever was queued has been delivered before them. */
 async function hubIsBack(): Promise<void> {
-  hub = await startHub(hub.port)
-  // The client refuses a question asked between two tries to connect.
-  await vi.waitFor(async () => expect(await page.client.hello.query()).toBe('hello'))
+  await hub.start()
+  await vi.waitFor(() => expect(page.states.at(-1)).toBe('connected'))
+  await page.system.getMe()
+  await page.system.getMe()
 }
 
 beforeEach(async () => {
-  received.length = 0
   // The socket of Node refuses the events of the test page.
   vi.stubGlobal('WebSocket', WebSocket)
   vi.stubGlobal('fetch', () => Promise.reject(new Error('down')))
-  hub = await startHub(0)
+  reportSdkConnectionState('connected')
+  hub = new LocalHub(await freePort())
+  await hub.start()
 })
 afterEach(async () => {
-  await page.socket.close()
+  hub.answerGate?.open()
+  page.close()
   await hub.stop()
   reportSdkConnectionState('connected')
   vi.unstubAllGlobals()
@@ -91,39 +101,57 @@ afterEach(async () => {
 
 describe('a command to a hub', () => {
   it('runs while it is connected', async () => {
-    page = connect(hub.port)
-    await page.client.hello.query()
-    await expect(page.press()).resolves.toBe('done')
-    expect(received).toEqual(['unlock'])
+    page = await open()
+    expect(await page.press()).toBe('done')
+    expect(hub.unlocked).toEqual([LOCK])
   })
 
   it('is refused while the hub is away, and is not delivered when it is back', async () => {
-    page = connect(hub.port)
-    await page.client.hello.query()
+    page = await open()
     await hubGoes()
-    const pressed = page.press().catch((error: unknown) => error)
+    const pressed = page.press()
     await hubIsBack()
-    expect(received).toEqual([])
-    expect(await pressed).toBeInstanceOf(CommandNotSent)
+    expect(hub.unlocked).toEqual([])
+    expect(await pressed).toSatisfy(isHubNotConnectedError)
   })
 
-  it('is given up at its deadline when nobody noticed that the hub went', async () => {
-    page = connect(hub.port, false)
-    await page.client.hello.query()
-    await hubGoes()
-    await expect(page.press(30)).rejects.toThrow()
+  it('is given up at the send limit of the SDK when nobody noticed that the hub went', async () => {
+    page = await open({ told: false, commandSendLimitMs: 30 })
+    await hubGoesUnnoticed()
+    expect(await page.press()).toSatisfy(isHubNotConnectedError)
     await hubIsBack()
-    expect(received).toEqual([])
+    expect(hub.unlocked).toEqual([])
   })
 
   it('is given up as soon as the page notices', async () => {
-    page = connect(hub.port, false)
-    await page.client.hello.query()
-    await hubGoes()
+    page = await open({ told: false })
+    await hubGoesUnnoticed()
     const pressed = page.press()
     reportSdkConnectionState('disconnected')
-    await expect(pressed).rejects.toThrow()
+    expect(await pressed).toSatisfy(isHubNotConnectedError)
     await hubIsBack()
-    expect(received).toEqual([])
+    expect(hub.unlocked).toEqual([])
+  })
+})
+
+describe('a command the hub received and did not answer', () => {
+  beforeEach(() => {
+    hub.answerGate = gate()
+  })
+
+  it('ends as unknown when the hub goes, and is not sent again', async () => {
+    page = await open()
+    const pressed = page.press()
+    await vi.waitFor(() => expect(hub.unlocked).toEqual([LOCK]))
+    await hubGoes()
+    expect(await pressed).toSatisfy(isCommandOutcomeUnknownError)
+    await hubIsBack()
+    expect(hub.unlocked).toEqual([LOCK])
+  })
+
+  it('ends as unknown at the deadline of the page', async () => {
+    page = await open()
+    expect(await page.press(300)).toSatisfy(isCommandOutcomeUnknownError)
+    expect(hub.unlocked).toEqual([LOCK])
   })
 })

@@ -1,34 +1,31 @@
 /**
  * Sends a command to the hub now, or not at all.
  *
- * The socket keeps what is asked while the hub is away and delivers it when the hub is back: an
- * "unlock" confirmed offline would run minutes later. So a command is refused when there is no
- * connection, and taken back when the connection goes or when no answer came in time.
+ * An "unlock" pressed while the hub is away must not run minutes later. The SDK gives up what it
+ * cannot send within its limit; a person who can already see that the hub is away is told at once,
+ * and a command whose connection goes, or that nobody answers in time, is aborted. The SDK then
+ * says which it was: `isHubNotConnectedError` never ran, `isCommandOutcomeUnknownError` may have.
  */
+import { HubNotConnectedError } from '@dominevo/sdk'
 import { getConnectionHealthStore } from '../../lib/connection-health'
 
 const COMMAND_DEADLINE_MS = 10_000
 
-/** The hub is away: the command never left the page. */
-export class CommandNotSent extends Error {
-  override readonly name = 'CommandNotSent'
-}
-
-/** `send` must hand the signal to the call: the SDK takes a command not yet delivered back with it. */
+/** `send` must hand the signal to the call: aborting it is how the SDK is told to give up. */
 export async function sendNow<T>(
   send: (signal: AbortSignal) => Promise<T>,
   deadlineMs = COMMAND_DEADLINE_MS,
 ): Promise<T> {
   const health = getConnectionHealthStore()
   const connected = (): boolean => health.getSnapshot().kind === 'connected'
-  if (!connected()) throw new CommandNotSent('the hub is not connected')
-  const taking = new AbortController()
-  const deadline = setTimeout(() => taking.abort(), deadlineMs)
+  if (!connected()) throw new HubNotConnectedError()
+  const giving = new AbortController()
+  const deadline = setTimeout(() => giving.abort(), deadlineMs)
   const unsubscribe = health.subscribe(() => {
-    if (!connected()) taking.abort()
+    if (!connected()) giving.abort()
   })
   try {
-    return await send(taking.signal)
+    return await send(giving.signal)
   } finally {
     clearTimeout(deadline)
     unsubscribe()

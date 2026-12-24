@@ -16283,7 +16283,8 @@
         "invalidValue": "Value not accepted",
         "unavailable": "Not possible now"
       },
-      "notConnected": "Not sent: the hub is not connected"
+      "notConnected": "Not sent: the hub is not connected",
+      "outcomeUnknown": "No answer: it may have run"
     },
     "edit": {
       "dragHere": "Drag a tile here",
