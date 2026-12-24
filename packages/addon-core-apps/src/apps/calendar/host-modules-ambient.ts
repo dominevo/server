@@ -18,6 +18,7 @@ declare module 'react-native' {
     readonly width?: Size
     readonly height?: Size
     readonly minWidth?: Size
+    readonly maxWidth?: Size
     readonly padding?: number
     readonly paddingTop?: number
     readonly paddingBottom?: number
@@ -40,6 +41,11 @@ declare module 'react-native' {
     readonly borderBottomColor?: string
     readonly borderBottomWidth?: number
     readonly overflow?: 'hidden' | 'visible'
+    readonly position?: 'absolute' | 'relative'
+    readonly top?: number
+    readonly bottom?: number
+    readonly left?: number
+    readonly right?: number
     readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
     readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
     readonly alignSelf?: 'center' | 'flex-start' | 'flex-end' | 'stretch'

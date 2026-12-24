@@ -1,0 +1,163 @@
+/** The Notifications page's model: what a row reads, and the one change each control sends to the hub. */
+import { describe, expect, it } from 'vitest'
+import {
+  REMINDERS_MAX,
+  addReminder,
+  allDayTimeText,
+  calendarSummary,
+  destinationsShown,
+  followPatch,
+  muteChoices,
+  mutePatch,
+  muteText,
+  reminderChoices,
+  reminderLabel,
+  remindersPatch,
+  remindersSummary,
+  removeReminder,
+} from '../calendar-notify-model.js'
+import type { MyCalendarNotifications } from '../calendar-types.js'
+import { englishText } from './host-stubs/english-text.js'
+
+const t = englishText()
+const local = (y: number, m: number, d: number, h = 0, min = 0): number => new Date(y, m - 1, d, h, min).getTime()
+const minutes = (...values: number[]): { minutesBefore: number }[] => values.map((minutesBefore) => ({ minutesBefore }))
+
+const SETTINGS: MyCalendarNotifications = {
+  remindersEnabled: true,
+  followed: {
+    family: { enabled: true, reminders: minutes(1440, 60) },
+    work: { enabled: false, reminders: minutes(15) },
+    birthdays: { enabled: true, reminders: [] },
+  },
+  allDayTime: { daysBefore: 1, minuteOfDay: 1140 },
+  mute: null,
+  destinationIds: [],
+}
+
+describe('a reminder as text', () => {
+  it('names the largest whole unit, singular and plural', () => {
+    expect(reminderLabel(1440, t)).toBe('1 day before')
+    expect(reminderLabel(60, t)).toBe('1 hour before')
+    expect(reminderLabel(30, t)).toBe('30 minutes before')
+    expect(reminderLabel(2880, t)).toBe('2 days before')
+    expect(reminderLabel(10080, t)).toBe('1 week before')
+    expect(reminderLabel(90, t)).toBe('90 minutes before')
+    expect(reminderLabel(0, t)).toBe('At the start')
+  })
+  it('sums a list up in one line, longest notice first', () => {
+    expect(remindersSummary(minutes(60, 1440), t)).toBe('1 day and 1 hour before')
+    expect(remindersSummary(minutes(60), t)).toBe('1 hour before')
+    expect(remindersSummary(minutes(10, 1440, 60), t)).toBe('1 day, 1 hour and 10 minutes before')
+    expect(remindersSummary(minutes(0, 60), t)).toBe('1 hour before and at the start')
+    expect(remindersSummary(minutes(0), t)).toBe('At the start')
+  })
+})
+
+describe('what a calendar row says', () => {
+  it('a followed calendar reads its reminders', () => {
+    expect(calendarSummary(SETTINGS.followed['family'], t)).toBe('1 day and 1 hour before')
+  })
+  it('a followed calendar with no timed reminder reads "only all-day events"', () => {
+    expect(calendarSummary(SETTINGS.followed['birthdays'], t)).toBe('All-day events only')
+  })
+  it('a calendar never followed, and one switched off, read "does not notify me"', () => {
+    expect(calendarSummary(undefined, t)).toBe('Does not notify me')
+    expect(calendarSummary(SETTINGS.followed['work'], t)).toBe('Does not notify me')
+  })
+})
+
+describe('following a calendar', () => {
+  const suggested = minutes(30)
+  it('the first follow starts from the reminders the hub suggests', () => {
+    expect(followPatch(SETTINGS, 'waste', true, suggested)).toEqual({ followed: { waste: { enabled: true, reminders: suggested } } })
+  })
+  it('switching off keeps the reminders, and switching back on brings them back', () => {
+    expect(followPatch(SETTINGS, 'family', false, suggested)).toEqual({ followed: { family: { enabled: false, reminders: minutes(1440, 60) } } })
+    expect(followPatch(SETTINGS, 'work', true, suggested)).toEqual({ followed: { work: { enabled: true, reminders: minutes(15) } } })
+  })
+  it('sends nothing when the switch already says so', () => {
+    expect(followPatch(SETTINGS, 'waste', false, suggested)).toBeNull()
+    expect(followPatch(SETTINGS, 'family', true, suggested)).toBeNull()
+  })
+  it('names only the calendar that changed', () => {
+    expect(Object.keys(followPatch(SETTINGS, 'family', false, suggested) ?? {})).toEqual(['followed'])
+  })
+})
+
+describe('the reminders of one calendar', () => {
+  it('adds in order of notice, without doubles, up to the limit', () => {
+    expect(addReminder(minutes(60), 1440)).toEqual(minutes(1440, 60))
+    expect(addReminder(minutes(60), 60)).toEqual(minutes(60))
+    const full = minutes(10080, 1440, 120, 60, 30)
+    expect(full).toHaveLength(REMINDERS_MAX)
+    expect(addReminder(full, 5)).toEqual(full)
+  })
+  it('removes one', () => {
+    expect(removeReminder(minutes(1440, 60), 1440)).toEqual(minutes(60))
+  })
+  it('offers the notices not yet in the list, and none once it is full', () => {
+    const offered = reminderChoices(minutes(1440, 60))
+    expect(offered).not.toContain(60)
+    expect(offered).not.toContain(1440)
+    expect(offered).toContain(30)
+    expect(reminderChoices(minutes(10080, 1440, 120, 60, 30))).toEqual([])
+  })
+  it('a change keeps whether the calendar is switched on', () => {
+    expect(remindersPatch(SETTINGS, 'work', minutes(15, 5))).toEqual({ followed: { work: { enabled: false, reminders: minutes(15, 5) } } })
+    expect(remindersPatch(SETTINGS, 'family', [])).toEqual({ followed: { family: { enabled: true, reminders: [] } } })
+  })
+  it('a calendar never followed has no reminders to change', () => {
+    expect(remindersPatch(SETTINGS, 'waste', minutes(5))).toBeNull()
+  })
+})
+
+describe('the time of an all-day reminder', () => {
+  it('reads the evening before, the day before, the same day, and days ahead', () => {
+    expect(allDayTimeText({ daysBefore: 1, minuteOfDay: 1140 }, 'en-GB', t)).toBe('Evening before, 19:00')
+    expect(allDayTimeText({ daysBefore: 1, minuteOfDay: 480 }, 'en-GB', t)).toBe('Day before, 08:00')
+    expect(allDayTimeText({ daysBefore: 0, minuteOfDay: 450 }, 'en-GB', t)).toBe('Same day, 07:30')
+    expect(allDayTimeText({ daysBefore: 3, minuteOfDay: 1140 }, 'en-GB', t)).toBe('3 days before, 19:00')
+  })
+})
+
+describe('mute', () => {
+  const now = local(2026, 12, 24, 10)
+  it('reads no, until a time today, until another day, and until switched back on', () => {
+    expect(muteText(null, now, 'en-GB', t)).toBe('No')
+    expect(muteText({ untilMs: local(2026, 12, 24, 11) }, now, 'en-GB', t)).toBe('Until 11:00')
+    expect(muteText({ untilMs: local(2026, 12, 25, 8) }, now, 'en-GB', t)).toBe('Until Fri 25 Dec, 08:00')
+    expect(muteText({ untilMs: null }, now, 'en-GB', t)).toBe('Until I turn it back on')
+  })
+  it('a mute whose time has passed is no mute', () => {
+    expect(muteText({ untilMs: now - 1 }, now, 'en-GB', t)).toBe('No')
+    expect(muteChoices({ untilMs: now - 1 }, now)).not.toContain('off')
+  })
+  it('offers to switch it off only while it is on', () => {
+    expect(muteChoices(null, now)).toEqual(['hour', 'tomorrow', 'open'])
+    expect(muteChoices({ untilMs: null }, now)).toEqual(['off', 'hour', 'tomorrow', 'open'])
+  })
+  it('sends the mute alone', () => {
+    expect(mutePatch('hour', now)).toEqual({ mute: { untilMs: now + 3_600_000 } })
+    expect(mutePatch('tomorrow', now)).toEqual({ mute: { untilMs: local(2026, 12, 25, 8) } })
+    expect(mutePatch('open', now)).toEqual({ mute: { untilMs: null } })
+    expect(mutePatch('off', now)).toEqual({ mute: null })
+  })
+})
+
+describe('where reminders go', () => {
+  const options = [
+    { id: 'phone', label: "Alice's phone", kind: 'push' },
+    { id: 'tablet', label: 'Tablet', kind: 'push' },
+  ]
+  it('no choice means every own device', () => {
+    expect(destinationsShown([], options)).toEqual({ all: true, chosen: [] })
+  })
+  it('counts the chosen ones the hub still offers', () => {
+    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ all: false, chosen: ['phone', 'tablet'] })
+    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ all: false, chosen: ['phone'] })
+  })
+  it('a choice of which nothing is left falls back to every own device, as the hub does', () => {
+    expect(destinationsShown(['gone'], options)).toEqual({ all: true, chosen: [] })
+  })
+})

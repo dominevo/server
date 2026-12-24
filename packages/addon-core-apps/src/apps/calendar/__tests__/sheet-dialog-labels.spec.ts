@@ -15,6 +15,7 @@ import { CalendarsList } from '../CalendarsList.js'
 import { DateTimeSheet } from '../DateTimeSheet.js'
 import { DayEventsSheet } from '../DayEventsSheet.js'
 import { EventDetailSheet } from '../EventDetailSheet.js'
+import { AllDayTimeSheet } from '../AllDayTimeSheet.js'
 import { EventFormSheet } from '../EventFormSheet.js'
 import { resetHost } from './host-stubs/fake-host.js'
 
@@ -64,13 +65,18 @@ describe('dialogLabel on every sheet', () => {
     expect(labelOf(view)).toBe('Colour')
   })
 
+  it('the all-day reminder time sheet is named by the setting it changes', () => {
+    const view = render(createElement(AllDayTimeSheet, { visible: true, value: { daysBefore: 1, minuteOfDay: 1140 }, onConfirm: noop, onClose: noop }))
+    expect(labelOf(view)).toBe('All-day events')
+  })
+
   it('no sheet in the source is without a dialogLabel', () => {
     // An opening tag ends at the end of a line; an arrow function inside it does not.
     const dir = join(__dirname, '..')
     const sheets = readdirSync(dir)
       .filter((file) => file.endsWith('.tsx'))
       .flatMap((file) => [...readFileSync(join(dir, file), 'utf8').matchAll(/<SheetModal\b[\s\S]*?>\n/g)].map((match) => ({ file, tag: match[0] })))
-    expect(sheets.length).toBe(5)
+    expect(sheets.length).toBe(6)
     expect(sheets.filter(({ tag }) => !tag.includes('dialogLabel=')).map(({ file }) => file)).toEqual([])
   })
 })

@@ -1,7 +1,10 @@
 /**
  * EventFormSheet — create or change an event: title, all-day, start and end, calendar, place and notes. Save is disabled
- * until `problemsOf` is empty (and, on a repeating event, until a move is not combined with other edits); a refusal from the hub is printed under the form and the sheet stays open. Reminders,
- * repeat and links are not here: the hub's event has no such fields yet (`calendar-types.ts`).
+ * until `problemsOf` is empty (and, on a repeating event, until a move is not combined with other edits); a refusal from the hub is printed under the form and the sheet stays open.
+ * The reminders are shown once the person's own notifications are known: a timed event shows its own list, or the
+ * person's own for its calendar until they change it here (then it is the event's, for everybody who follows the
+ * calendar); an all-day event shows the one switch it has. Like every field of the form they are saved by Save.
+ * Repeat and links are not here: the hub's event has no such fields yet (`calendar-types.ts`).
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -12,10 +15,11 @@ import { useCalendarText } from './use-calendar-text.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { seriesMoveWithEdits } from './calendar-move-model.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
-import { isFormDirty, problemsOf, withAllDay, withEnd, withStart, writableCalendars, type EventFormState, type FormProblem } from './calendar-form-model.js'
+import { isFormDirty, personalReminders, problemsOf, withAllDay, withEnd, withStart, writableCalendars, type EventFormState, type FormProblem } from './calendar-form-model.js'
 import { SOURCE_KEYS } from './calendar-messages.js'
-import type { CalendarEntry } from './calendar-types.js'
+import type { CalendarEntry, MyCalendarNotifications } from './calendar-types.js'
 import { DateTimeSheet } from './DateTimeSheet.js'
+import { ReminderList } from './ReminderList.js'
 
 export interface EventFormSheetProps {
   readonly visible: boolean
@@ -30,6 +34,11 @@ export interface EventFormSheetProps {
   readonly colorOf?: (calendarId: string) => string
   /** The event repeats: it moves as a whole, and not together with other edits. */
   readonly series?: boolean
+  /**
+   * The calendars the person follows, with their own reminders, once the hub has answered. Absent (not answered, or a
+   * hub without calendar notifications) hides the reminders: what is not known is not drawn as "none".
+   */
+  readonly followed?: FollowedCalendars
   readonly locale: string
   readonly saving: boolean
   /** A delete is in flight: Save is off meanwhile, as Delete is while a save is. */
@@ -45,6 +54,7 @@ export interface EventFormSheetProps {
 }
 
 type Picking = 'start' | 'end' | 'calendar' | null
+type FollowedCalendars = MyCalendarNotifications['followed']
 
 const NO_CALENDARS: readonly CalendarEntry[] = []
 
@@ -52,7 +62,7 @@ export function EventFormSheet(props: EventFormSheetProps): React.JSX.Element {
   return props.visible ? <OpenEventForm {...props} /> : <></>
 }
 
-function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, colorOf, series = false, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
+function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, colorOf, series = false, followed, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -104,6 +114,37 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
           </Text>
         ) : null}
         {!editing && writable.length === 0 ? <Text style={[styles.note, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.form.noWritable')}</Text> : null}
+        {followed === undefined ? null : (
+          <>
+            <Text style={[styles.label, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.form.reminders.title')}</Text>
+            {state.allDay ? (
+              <View>
+                <ToggleRow
+                  label={t('v2.calendarApp.form.reminders.allDay')}
+                  value={state.allDayReminder ?? true}
+                  onValueChange={(on) => setState({ ...state, allDayReminder: on ? (initial.allDayReminder === false ? true : initial.allDayReminder) : false })}
+                  switchTestID="calendar-form-allday-reminder"
+                  last
+                />
+              </View>
+            ) : (
+              <View>
+                <ReminderList
+                  reminders={(state.reminders ?? personalReminders(followed[state.calendarId ?? ''])).map((minutesBefore) => ({ minutesBefore }))}
+                  onChange={(reminders) => setState({ ...state, reminders: reminders.map((reminder) => reminder.minutesBefore) })}
+                  moreRows={state.reminders !== null}
+                  testID="calendar-form-reminder"
+                />
+                {state.reminders !== null ? (
+                  <Row label={t('v2.calendarApp.form.reminders.reset')} action onPress={() => setState({ ...state, reminders: null })} testID="calendar-form-reminder-reset" last />
+                ) : null}
+              </View>
+            )}
+            <Text style={[styles.note, { color: colors.foregroundMuted }]} testID="calendar-form-reminder-note">
+              {t(reminderNoteKey(state, followed), { name: chosen?.name ?? t('v2.calendarApp.unknownCalendar') })}
+            </Text>
+          </>
+        )}
         <TextField label={t('v2.calendarApp.form.location')} placeholder={t('v2.calendarApp.form.location')} value={state.location} onChangeText={(location) => setState({ ...state, location })} />
         <TextField label={t('v2.calendarApp.form.notes')} placeholder={t('v2.calendarApp.form.notes')} value={state.notes} onChangeText={(notes) => setState({ ...state, notes })} />
         {hint !== null && state.title.trim() !== '' ? <Text style={[styles.note, { color: colors.danger }]}>{hint}</Text> : null}
@@ -158,6 +199,13 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
       />
     </SheetModal>
   )
+}
+
+/** The line under the reminders: whose they are, and whom a change reaches. */
+function reminderNoteKey(state: EventFormState, followed: FollowedCalendars): string {
+  if (state.allDay) return 'v2.calendarApp.form.reminders.noteAllDay'
+  if (state.reminders !== null) return 'v2.calendarApp.form.reminders.noteOwn'
+  return followed[state.calendarId ?? '']?.enabled === true ? 'v2.calendarApp.form.reminders.noteMine' : 'v2.calendarApp.form.reminders.noteNotFollowed'
 }
 
 function problemHint(problems: readonly FormProblem[], t: (key: string) => string): string | null {

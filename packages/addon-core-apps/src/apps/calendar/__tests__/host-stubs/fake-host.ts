@@ -233,6 +233,37 @@ interface ButtonLike {
   readonly testID?: string
 }
 
+interface RowLike {
+  readonly label: string
+  readonly description?: string
+  readonly value?: string
+  readonly onPress?: () => void
+  readonly testID?: string
+  readonly leading?: ReactNode
+  readonly right?: ReactNode
+  readonly disabled?: boolean
+}
+interface ToggleRowLike {
+  readonly label: string
+  readonly description?: string
+  readonly value: boolean
+  readonly onValueChange: (next: boolean) => void
+  readonly accessory?: ReactNode
+  readonly detail?: ReactNode
+  readonly descriptionTestID?: string
+  readonly switchTestID?: string
+}
+/** The multi-choice selector as the app uses it: controlled open, ticks handed back one by one, a Done that closes. */
+interface SelectorLike {
+  readonly label: string
+  readonly options?: readonly { readonly value: string; readonly label: string }[]
+  readonly value: readonly string[]
+  readonly onChange: (value: readonly string[]) => void
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+  readonly testID?: string
+}
+
 const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
   createElement(Pressable, { onPress, disabled: disabled === true, testID }, createElement('span', null, label))
 
@@ -303,10 +334,51 @@ export const kit = {
   SheetIconButton: ({ label, onPress, testID }: { readonly label: string; readonly onPress: () => void; readonly testID?: string }): ReactNode =>
     createElement(Pressable, { onPress, testID, accessibilityLabel: label }),
   Button: button,
-  Row: ({ label, value, onPress, testID, leading }: { readonly label: string; readonly value?: string; readonly onPress?: () => void; readonly testID?: string; readonly leading?: ReactNode }): ReactNode =>
-    createElement(Pressable, { onPress, testID, disabled: onPress === undefined }, leading, createElement('span', null, label), createElement('span', null, value)),
-  ToggleRow: ({ label, description, value, onValueChange, accessory, detail }: { readonly label: string; readonly description?: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly accessory?: ReactNode; readonly detail?: ReactNode }): ReactNode =>
-    createElement('div', null, createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label), createElement('span', { 'data-testid': 'row-description' }, description)), accessory, detail),
+  Row: ({ label, description, value, onPress, testID, leading, right, disabled }: RowLike): ReactNode =>
+    createElement(
+      'div',
+      null,
+      createElement(Pressable, { onPress, testID, disabled: onPress === undefined || disabled === true }, leading, createElement('span', null, label), createElement('span', null, description), createElement('span', null, value)),
+      // Beside the row, not inside it: a trailing control takes its own press, as on the host.
+      right,
+    ),
+  ToggleRow: ({ label, description, value, onValueChange, accessory, detail, descriptionTestID, switchTestID }: ToggleRowLike): ReactNode =>
+    createElement(
+      'div',
+      null,
+      createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label), createElement('span', { 'data-testid': descriptionTestID ?? 'row-description' }, description)),
+      // The switch itself: it takes its own press, so a row that is pressable around it does not also open.
+      switchTestID === undefined
+        ? null
+        : createElement('div', {
+            role: 'switch',
+            'aria-checked': value ? 'true' : 'false',
+            'data-testid': switchTestID,
+            onClick: (event: { stopPropagation: () => void }) => {
+              event.stopPropagation()
+              onValueChange(!value)
+            },
+          }),
+      accessory,
+      detail,
+    ),
+  Section: ({ title, children, testID }: Children & { readonly title?: string; readonly testID?: string }): ReactNode =>
+    createElement('div', { 'data-testid': testID }, title === undefined ? null : createElement('span', null, title), children),
+  Selector: ({ label, options = [], value, onChange, open, onOpenChange, testID }: SelectorLike): ReactNode =>
+    open === true
+      ? createElement(
+          'div',
+          { role: 'dialog', 'aria-label': label, 'data-testid': testID },
+          options.map((option) =>
+            createElement(
+              Pressable,
+              { key: option.value, onPress: () => onChange(value.includes(option.value) ? value.filter((id) => id !== option.value) : [...value, option.value]), testID: `${testID ?? 'selector'}-${option.value}` },
+              createElement('span', null, option.label),
+            ),
+          ),
+          createElement(Pressable, { onPress: () => onOpenChange?.(false), testID: `${testID ?? 'selector'}-done` }, createElement('span', null, 'Done')),
+        )
+      : null,
   TextField: ({ value, onChangeText, testID, placeholder }: { readonly value: string; readonly onChangeText: (text: string) => void; readonly testID?: string; readonly placeholder?: string }): ReactNode =>
     createElement('input', { value, placeholder, 'data-testid': testID, onChange: (event: { target: { value: string } }) => onChangeText(event.target.value) }),
   ActionSheet: ({ visible, actions }: { readonly visible: boolean; readonly actions: readonly ActionLike[] }): ReactNode =>

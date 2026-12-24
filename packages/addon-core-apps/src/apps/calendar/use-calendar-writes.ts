@@ -7,7 +7,7 @@
  */
 import { useConfirm } from '@dominevo/viewer-kit'
 import { isMoving } from './calendar-move-model.js'
-import { toDraft, type EventFormState } from './calendar-form-model.js'
+import { toDraft, toUpdateDraft, type EventFormState } from './calendar-form-model.js'
 import { REFUSAL_KEYS } from './calendar-messages.js'
 import { SHEET_CLOSED, type CalendarSheet } from './calendar-sheet-state.js'
 import type { CalendarEvent, CalendarWriteResult } from './calendar-types.js'
@@ -46,12 +46,11 @@ export function useCalendarWrites(sheet: CalendarSheet, sheets: SheetRequests, w
       return move(editing, sheet.initial, state)
     const started = instance()
     setSheetError(null)
-    const event = toDraft(state)
     await settle(
       started,
       editing !== null
-        ? writers.update({ calendarId: editing.calendarId, eventId: editing.id, event })
-        : writers.create({ calendarId: state.calendarId, event }),
+        ? writers.update({ calendarId: editing.calendarId, eventId: editing.id, event: toUpdateDraft(sheet.initial, state) })
+        : writers.create({ calendarId: state.calendarId, event: toDraft(state) }),
     )
   }
 

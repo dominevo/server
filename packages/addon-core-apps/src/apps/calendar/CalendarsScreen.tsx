@@ -10,6 +10,7 @@ import { ErrorState } from './kit-parts.js'
 import { SCREEN_GUTTER, SPACING } from './tokens.js'
 import { CalendarsList } from './CalendarsList.js'
 import type { CalendarNavigation } from './CalendarScreen.js'
+import { NotifyEntryRow } from './NotifyEntryRow.js'
 import { useCalendars } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
 
@@ -28,6 +29,7 @@ export function CalendarsScreen(): React.JSX.Element {
         <EmptyState icon="calendar" title={t('v2.calendarApp.noCalendars.title')} body={t('v2.calendarApp.noCalendars.body')} />
       ) : (
         <KitScreenScroll contentContainerStyle={styles.content}>
+          <NotifyEntryRow onPress={() => navigation.navigate('Notifications')} />
           <CalendarsList calendars={calendars} />
         </KitScreenScroll>
       )}

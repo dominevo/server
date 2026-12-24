@@ -4,18 +4,41 @@
  * `@dominevo/types` reaches the bundle.
  */
 import type {
+  CALENDAR_REMINDERS_MAX,
+  CalendarAllDayTime,
   CalendarEntry,
   CalendarEvent,
   CalendarEventDraft,
+  CalendarEventUpdateDraft,
   CalendarMoveEventInput,
   CalendarMoveLoss,
   CalendarMoveRefusalReason,
   CalendarMoveResult,
+  CalendarNotificationDestination,
+  CalendarNotificationsAnswer,
+  CalendarNotificationsPatch,
+  CalendarReminder,
   CalendarWriteRefusalReason,
   CalendarWriteResult,
+  FollowedCalendar,
+  MyCalendarNotifications,
 } from '@dominevo/types'
 
 export type { CalendarEntry, CalendarEvent, CalendarEventDraft, CalendarMoveEventInput, CalendarMoveLoss, CalendarMoveRefusalReason, CalendarMoveResult, CalendarWriteResult }
+export type {
+  CalendarAllDayTime,
+  CalendarEventUpdateDraft,
+  CalendarNotificationDestination,
+  CalendarNotificationsAnswer,
+  CalendarNotificationsPatch,
+  CalendarReminder,
+  FollowedCalendar,
+  MyCalendarNotifications,
+}
+/** How many reminders one calendar or one event holds: the hub's own limit, by type. */
+export type RemindersMax = typeof CALENDAR_REMINDERS_MAX
+/** What a person's mute holds: nothing, a time it ends at, or no end until they switch it back on. */
+export type CalendarMute = MyCalendarNotifications['mute']
 type MoveRefused = Extract<CalendarMoveResult, { readonly ok: false }>
 
 /**
