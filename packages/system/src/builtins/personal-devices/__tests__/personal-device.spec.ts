@@ -286,22 +286,107 @@ describe('PersonalDevice', () => {
     expect(quiet.warn.mock.calls.filter(([m]) => String(m).includes('history'))).toEqual([])
   })
 
-  it('keeps the live state when the history refuses the trail, and warns with the device tag', async () => {
+  /** The three ways a history says "not now": the call fails, or it could not check the batch. */
+  const NOT_NOW: ReadonlyArray<readonly [string, () => void]> = [
+    ['the call fails', () => recordCapSamples.mockRejectedValue(new Error('history is starting'))],
+    [
+      'the newest stored point cannot be read',
+      () =>
+        recordCapSamples.mockResolvedValue({
+          accepted: 0,
+          refused: [{ key: 'cap:location.latitude', reason: 'unverifiable', count: 1 }],
+        }),
+    ],
+    [
+      'the history does not know the device yet',
+      () =>
+        recordCapSamples.mockResolvedValue({
+          accepted: 0,
+          refused: [{ key: 'cap:location', reason: 'not-a-real-device', count: 1 }],
+        }),
+    ],
+  ]
+
+  it.each(
+    NOT_NOW,
+  )('leaves the live position alone when %s, and still applies battery and network (planning#1317)', async (_name, arrange) => {
     const { device } = await phone()
-    recordCapSamples.mockRejectedValue(new Error('history down'))
-    await device.applyReport(
+    arrange()
+    quiet.warn.mockClear()
+    const out = await device.applyReport(
       {
         ...BASE,
         at: 10,
         locations: [{ latitude: 45, longitude: 9, fixAt: 100 }],
+        battery: { level: 55, charging: false },
+        network: { type: 'wifi' },
+        positionAccess: { background: true, permission: 'always' },
       },
       1_000,
     )
-    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(100)
+    expect(out.trail).toBe('not-recorded')
+    expect(out.locationsApplied).toBe(0)
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBeNull()
+    expect(device.runtimeState.getCapState<BatteryStatus>('battery')?.level).toBe(55)
+    expect(device.runtimeState.getCapState<NetworkLinkStatus>('network-link')?.linkUp).toBe(true)
+    expect(device.snapshot().positionAccess).toEqual({ background: true, permission: 'always' })
     expect(quiet.warn).toHaveBeenCalledWith(
       expect.stringContaining('history'),
       expect.objectContaining({ tags: { deviceId: 42 } }),
     )
+  })
+
+  it('takes the same trail on the next report: nothing of it became stale', async () => {
+    const { device } = await phone()
+    const locations = [
+      { latitude: 45, longitude: 9, fixAt: 100 },
+      { latitude: 46, longitude: 9, fixAt: 200 },
+    ]
+    recordCapSamples.mockRejectedValueOnce(new Error('history is starting'))
+    await device.applyReport({ ...BASE, at: 10, locations }, 1_000)
+    const out = await device.applyReport({ ...BASE, at: 11, locations }, 20_000)
+    expect(out).toMatchObject({ trail: 'recorded', locationsApplied: 2, locationsIgnored: null })
+    expect(recordCapSamples.mock.calls[1]?.[0].samples.map((s) => s.at)).toEqual([100, 200])
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(200)
+  })
+
+  it.each([
+    'opted-out',
+    'out-of-order',
+    'unknown-cap',
+    'no-history-field',
+    'out-of-range',
+  ])('takes a refusal that will never change (%s) as done: the phone must not resend it', async (reason) => {
+    const { device } = await phone()
+    recordCapSamples.mockResolvedValue({
+      accepted: 0,
+      refused: [{ key: 'cap:location', reason, count: 1 }],
+    })
+    const out = await device.applyReport(
+      { ...BASE, at: 10, locations: [{ latitude: 45, longitude: 9, fixAt: 100 }] },
+      1_000,
+    )
+    expect(out.trail).toBe('refused')
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(100)
+  })
+
+  it('keeps what the phone last said about background position; null until it says so', async () => {
+    const { device } = await phone()
+    expect(device.snapshot().positionAccess).toBeNull()
+    await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        positionAccess: { background: false, permission: 'when-in-use', precise: true },
+      },
+      1_000,
+    )
+    await device.applyReport({ ...BASE, at: 11 }, 20_000)
+    expect(device.snapshot().positionAccess).toEqual({
+      background: false,
+      permission: 'when-in-use',
+      precise: true,
+    })
   })
 
   it('creates the reading child once: reprobe on the first report that carries it only', async () => {

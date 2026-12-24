@@ -4951,7 +4951,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:742`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:779`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`

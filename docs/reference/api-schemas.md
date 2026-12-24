@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1643 shared schemas.**
+**1645 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8399,6 +8399,16 @@ Enum: `"group" \| "category"`
 - `type`: `PersonalDeviceLinkTypeSchema`
 - `ssid?`: `string`
 
+### `PersonalDevicePositionAccessSchema`
+
+- `background`: `boolean`
+- `permission`: `PersonalDevicePositionPermissionSchema`
+- `precise?`: `boolean`
+
+### `PersonalDevicePositionPermissionSchema`
+
+Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
+
 ### `PersonalDevicePushRelayInfoSchema`
 
 - `relayBaseUrl`: `string`
@@ -8462,11 +8472,12 @@ Enum: `"group" \| "category"`
 - `network?`: `PersonalDeviceNetworkReportSchema`
 - `appState?`: `PersonalDeviceAppStateSchema`
 - `readings?`: `PersonalDeviceReadingsSchema`
+- `positionAccess?`: `PersonalDevicePositionAccessSchema`
 
 ### `PersonalDeviceReportResultSchema`
 
 - `accepted`: `boolean`
-- `reason?`: `"too-soon"`
+- `reason?`: `"too-soon" \| "trail-not-recorded"`
 
 ### `PersonalDeviceSendSelfTestCallInputSchema`
 

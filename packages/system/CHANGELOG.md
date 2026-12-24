@@ -319,6 +319,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
+- A phone's position trail is no longer lost when the device history cannot take it at that moment: the hub asks the phone to send it again, and the phone's page says whether it may report its position in the background
 
 ## [1.2.537] - 2026-11-01
 

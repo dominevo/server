@@ -30,9 +30,19 @@ A backfilled sample older than the newest point of its series is refused (`out-o
 
 The 10 s report spacing still bounds calls, not fixes. A trail finer than the capture floor is
 thinned like live data. The call order matters: the live event is stamped now, so recording the
-trail after it would refuse the whole trail. A history failure costs only the trail.
+trail after it would refuse the whole trail.
+
+**Amended (planning#1317): a trail the history cannot take NOW is not lost.** At first a history
+failure cost the trail: the live position moved anyway, so the same fixes were stale on the next
+report, and the phone, told `accepted`, had already dropped them. Now a call that fails, a newest
+stored point that cannot be read (`unverifiable`) and a device type the history has not learnt yet
+answer `accepted: false, reason: 'trail-not-recorded'`: the live position stays, battery, network
+and readings are applied, and the phone sends the fixes again. A refusal that will not change
+(`opted-out`, `out-of-order`, no history field) is `accepted: true`, or the phone would resend it
+for days. The 10 s spacing applies to the retry and is the longest it can wait.
 
 ## Enforcement
 
-Specs: `personal-device.spec.ts` (order, own-time samples, stale/future, sort),
+Specs: `personal-device.spec.ts` (order, own-time samples, stale/future, sort, not-now against never),
+`personal-device-late-trail.spec.ts` (a batch hours old over the real history, sent twice),
 `capture-engine.spec.ts` (backfill, refusals), `personal-device-report.spec.ts` (501 refused).

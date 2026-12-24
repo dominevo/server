@@ -692,5 +692,15 @@
   "notification-group.limit-reached": "Hai già {max} gruppi, il massimo per una persona",
   "recording.events-band-no-trigger": "Una fascia Eventi richiede almeno un innesco (movimento, un tipo di oggetto, audio o un sensore), altrimenti la telecamera non registra nulla.",
   "recording.events-band-no-post-buffer": "Una fascia Eventi richiede un tempo di registrazione dopo l'innesco maggiore di zero, altrimenti la telecamera non registra nulla.",
-  "ecowitt.gateway-restoring": "Il Gateway è salvato ma è ancora in ripristino. Riprova tra poco."
+  "ecowitt.gateway-restoring": "Il Gateway è salvato ma è ancora in ripristino. Riprova tra poco.",
+  "personalDevicesAddon.positionAccess.title": "Posizione inviata dal telefono",
+  "personalDevicesAddon.positionAccess.backgroundLabel": "Posizione in background",
+  "personalDevicesAddon.positionAccess.preciseLabel": "Posizione precisa",
+  "personalDevicesAddon.positionAccess.unknown": "Non ancora noto. Il telefono non l'ha comunicato all'hub; una versione recente dell'app lo farà.",
+  "personalDevicesAddon.positionAccess.on": "Attiva. Il telefono invia la posizione anche quando l'app è chiusa.",
+  "personalDevicesAddon.positionAccess.offInApp": "Non attiva. Il telefono lo consente, ma l'app non sta inviando la posizione in background: controlla nelle impostazioni dell'app.",
+  "personalDevicesAddon.positionAccess.whenInUse": "Non attiva. Il telefono condivide la posizione solo mentre l'app è aperta. Nelle impostazioni del telefono, imposta Posizione su \"Sempre\" per l'app.",
+  "personalDevicesAddon.positionAccess.denied": "Non attiva. Il telefono non permette all'app di usare la posizione. Consentilo nelle impostazioni del telefono.",
+  "personalDevicesAddon.positionAccess.notDetermined": "Non attiva. L'app non ha ancora chiesto la posizione: aprila sul telefono e consentila.",
+  "personalDevicesAddon.positionAccess.approximate": "Non attiva. Il telefono dà all'app solo una posizione approssimativa, che può essere lontana chilometri."
 }

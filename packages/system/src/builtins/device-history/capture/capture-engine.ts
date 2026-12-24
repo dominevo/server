@@ -266,8 +266,10 @@ export class CaptureEngine {
     if (this.deps.catalog[capName] === undefined && this.deps.itemCatalog[capName] === undefined) {
       return refuseAll(capKey, 'unknown-cap')
     }
-    const type = this.deps.directory.typeOf(deviceId)
     const optedOut = this.deps.optedOut().has(deviceId)
+    // The live path parks a device it does not know and looks it up; a batch asks here, or the
+    // first trail of a device registered since the last listing would be refused.
+    const type = optedOut ? undefined : await this.deps.directory.ensure(deviceId)
     if (optedOut || type === undefined || !isRealDeviceType(type)) {
       const reason = optedOut ? 'opted-out' : 'not-a-real-device'
       this.deps.counters.skip(reason, samples.length)

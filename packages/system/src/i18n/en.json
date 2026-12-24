@@ -692,5 +692,15 @@
   "notification-group.limit-reached": "You already have {max} groups, the most one person can have",
   "recording.events-band-no-trigger": "An Events band needs at least one trigger (motion, an object type, sound or a sensor), or the camera records nothing.",
   "recording.events-band-no-post-buffer": "An Events band needs a recording time after a trigger greater than zero, or the camera records nothing.",
-  "ecowitt.gateway-restoring": "The Gateway is saved but still being restored. Try again in a moment."
+  "ecowitt.gateway-restoring": "The Gateway is saved but still being restored. Try again in a moment.",
+  "personalDevicesAddon.positionAccess.title": "Position reported by the phone",
+  "personalDevicesAddon.positionAccess.backgroundLabel": "Position in the background",
+  "personalDevicesAddon.positionAccess.preciseLabel": "Precise position",
+  "personalDevicesAddon.positionAccess.unknown": "Not known yet. The phone has not told the hub; a recent version of the app will.",
+  "personalDevicesAddon.positionAccess.on": "On. The phone sends its position even when the app is closed.",
+  "personalDevicesAddon.positionAccess.offInApp": "Off. The phone allows it, but the app is not sending its position in the background: check it in the app settings.",
+  "personalDevicesAddon.positionAccess.whenInUse": "Off. The phone shares its position only while the app is open. In the phone settings, set Location to \"Always\" for the app.",
+  "personalDevicesAddon.positionAccess.denied": "Off. The phone does not let the app use its position. Allow it in the phone settings.",
+  "personalDevicesAddon.positionAccess.notDetermined": "Off. The app has not asked for the position yet: open it on the phone and allow it.",
+  "personalDevicesAddon.positionAccess.approximate": "Off. The phone gives the app only an approximate position, which can be kilometres away."
 }

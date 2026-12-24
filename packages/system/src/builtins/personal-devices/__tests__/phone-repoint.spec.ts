@@ -33,7 +33,7 @@ function backend() {
       new Map(ids.map((id) => [id, blobs.get(id) ?? {}] as const)),
     listDeviceStoreIds: async () => [...blobs.keys()],
     writeDeviceStore: async (id: number, patch: Record<string, unknown>) => {
-      const next = { ...(blobs.get(id) ?? {}), ...patch }
+      const next = { ...blobs.get(id), ...patch }
       for (const [key, value] of Object.entries(next)) if (value === undefined) delete next[key]
       blobs.set(id, next)
     },
@@ -58,6 +58,7 @@ function handle(
     appVersion: '',
     lastReportAt: null,
     pairedWith: null,
+    positionAccess: null,
     ...over,
   }
   const live: PersonalDeviceHandle = {

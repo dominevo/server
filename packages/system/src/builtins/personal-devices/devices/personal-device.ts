@@ -6,6 +6,7 @@ import {
   NETWORK_LINK_UNKNOWN,
   type AccessoryChildSpec,
   type BatteryStatus,
+  type ConfigUISchemaWithValues,
   type DeviceContext,
   type InferNativeProvider,
   type LocationStatus,
@@ -23,6 +24,7 @@ import type {
   PersonalDeviceHandle,
   PersonalDeviceSnapshot,
   PersonalReportOutcome,
+  TrailOutcome,
 } from '../personal-device-ports.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import {
@@ -34,10 +36,17 @@ import {
   readingsCarriedBy,
 } from '../personal-device-state.js'
 import { personalReadingChildren } from './personal-reading-children.js'
+import { positionAccessSections } from './position-access-section.js'
 
 const LOCATION_CAP = locationCapability.name
 const BATTERY_CAP = batteryCapability.name
 const NETWORK_CAP = networkLinkCapability.name
+
+/**
+ * Refusals that say "not now", not "never": the newest stored point could not be read, or the
+ * history has not learnt this device's type yet (a personal device always has a real one).
+ */
+const TEMPORARY_REFUSALS: ReadonlySet<string> = new Set(['unverifiable', 'not-a-real-device'])
 
 const BATTERY_UNKNOWN: BatteryStatus = {
   level: null,
@@ -112,6 +121,14 @@ export class PersonalDevice
       appVersion: this.config.get('appVersion'),
       lastReportAt: this.config.get('lastReportAt'),
       pairedWith: this.config.get('pairedWith'),
+      positionAccess: this.config.get('positionAccess'),
+    }
+  }
+
+  /** Read-only: what the phone said of itself. Nothing on it is saved from the page. */
+  override getSettingsUISchema(): ConfigUISchemaWithValues {
+    return {
+      sections: positionAccessSections(this.config.get('kind'), this.config.get('positionAccess')),
     }
   }
 
@@ -158,6 +175,7 @@ export class PersonalDevice
     await this.config.setAll({
       lastReportAt: now,
       ...(fresh.length > 0 ? { readings: [...seen, ...fresh] } : {}),
+      ...(report.positionAccess !== undefined ? { positionAccess: report.positionAccess } : {}),
     })
     // The accessory list follows the stored readings: re-run the reconcile once, on the first sight.
     if (fresh.length > 0) await this.reprobe()
@@ -169,14 +187,20 @@ export class PersonalDevice
    * The trail goes to the device history FIRST, each fix at its own `fixAt`; then the live state
    * moves once, to the newest fix. In the other order the live change (stamped at report time)
    * would be the newest point of the series and the older fixes would be refused as out of order.
-   * A history that cannot take the trail does not stop the live position.
+   * A history that cannot take the trail NOW stops the live position too: moved, it would make the
+   * same fixes stale and the phone's next report could not bring them back (planning#1317).
    */
   private async applyLocations(
     locations: PersonalDeviceReportInput['locations'],
     now: number,
   ): Promise<Omit<PersonalReportOutcome, 'newReadings'>> {
     if (locations === undefined) {
-      return { locationsIgnored: null, locationsApplied: 0, locationsSorted: false }
+      return {
+        trail: 'none',
+        locationsIgnored: null,
+        locationsApplied: 0,
+        locationsSorted: false,
+      }
     }
     const plan = planLocationBatch(
       locations,
@@ -184,23 +208,24 @@ export class PersonalDevice
       now,
     )
     const newest = plan.applied[plan.applied.length - 1]
-    if (newest !== undefined) {
-      await this.recordTrail(plan.applied, now)
+    const trail = newest === undefined ? 'none' : await this.recordTrail(plan.applied, now)
+    if (newest !== undefined && trail !== 'not-recorded') {
       this.runtimeState.setCapState(LOCATION_CAP, { ...newest, lastFetchedAt: now })
     }
     return {
+      trail,
       locationsIgnored:
         plan.stale + plan.future > 0 ? { stale: plan.stale, future: plan.future } : null,
-      locationsApplied: plan.applied.length,
+      locationsApplied: trail === 'not-recorded' ? 0 : plan.applied.length,
       locationsSorted: plan.sorted,
     }
   }
 
-  private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<void> {
+  private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<TrailOutcome> {
     const samples = fixes.flatMap((fix) =>
       fix.fixAt === null ? [] : [{ at: fix.fixAt, slice: { ...fix, lastFetchedAt: now } }],
     )
-    if (samples.length === 0) return
+    if (samples.length === 0) return 'none'
     try {
       const result = await this.ctx.api.deviceHistory.recordCapSamples.mutate({
         deviceId: this.id,
@@ -217,11 +242,16 @@ export class PersonalDevice
           meta: { sent: samples.length, accepted: result.accepted, refused: byReason },
         })
       }
+      if (result.accepted > 0 || result.refused.length === 0) return 'recorded'
+      return result.refused.some((refusal) => TEMPORARY_REFUSALS.has(refusal.reason))
+        ? 'not-recorded'
+        : 'refused'
     } catch (err: unknown) {
       this.ctx.logger.warn('personal device location trail not recorded in the history', {
         tags: { deviceId: this.id },
         meta: { fixes: samples.length, error: err instanceof Error ? err.message : String(err) },
       })
+      return 'not-recorded'
     }
   }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Personal device reports may say whether the phone can report its position in the background, and a report whose trail could not be recorded is answered trail-not-recorded
+
 ## [0.1.140] - 2026-12-24
 
 ### Changed
