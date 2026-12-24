@@ -53,8 +53,8 @@ export interface SaveDraft {
 
 async function sendDraft(port: DashboardsPort, draft: DashboardDraft): Promise<SaveDraftOutcome> {
   const { id, revision, content } = draft
-  const reason = documentRefusal(content)
-  if (reason) return { status: 'refused', reason }
+  const refusal = documentRefusal(content)
+  if (refusal) return refusal
   try {
     const answer = await port.update({ id, baseRevision: revision, content })
     if (answer.status !== 'not-found') return answer

@@ -1,8 +1,13 @@
 import type { DashboardContent, DashboardDeviceUse } from '@dominevo/types/client'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { HOME, HOME_PAGE, widget } from '../../__fixtures__/documents'
+import { at, HOME, HOME_PAGE, pos, widget } from '../../__fixtures__/documents'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
-import type { Dashboard, DashboardUpdateAnswer } from '../port'
+import type { Dashboard, DashboardCreateAnswer, DashboardUpdateAnswer } from '../port'
+
+function savedOf(answer: DashboardCreateAnswer): Dashboard {
+  if (answer.status !== 'saved') throw new Error(`refused: ${answer.code}`)
+  return answer.dashboard
+}
 
 const all = (level: DashboardDeviceUse['level']): DashboardDeviceUse => ({
   level,
@@ -57,7 +62,7 @@ describe('createFakePort', () => {
       ],
     })
     bob = alice.as('bob')
-    home = (await alice.create(HOME)).dashboard
+    home = savedOf(await alice.create(HOME))
   })
 
   const update = (
@@ -114,26 +119,69 @@ describe('createFakePort', () => {
 
   it('a viewer opens it and may neither save nor delete; an admin is an owner', async () => {
     await alice.share({ id: home.id, userId: 'bob', level: 'view' })
-    const refused = { status: 'refused', reason: { code: 'not-allowed' } }
+    const refused = { status: 'refused', code: 'not-allowed' }
     expect(await bob.get(home.id)).toMatchObject({ status: 'ok', dashboard: { access: 'view' } })
     expect(await update(bob, HOME)).toEqual(refused)
     expect(await bob.delete(home.id)).toEqual(refused)
     expect(await alice.as('root').get(home.id)).toMatchObject({ dashboard: { access: 'owner' } })
   })
 
-  it('refuses an invalid document with its message', async () => {
-    expect(await update(alice, { ...HOME, pages: [] })).toEqual({
+  const invalid = {
+    status: 'refused',
+    code: 'invalid',
+    message: 'a dashboard needs at least one page',
+  }
+
+  it('answers an invalid document with its message, and creates none', async () => {
+    expect(await update(alice, { ...HOME, pages: [] })).toEqual(invalid)
+    expect(await alice.create({ ...HOME, pages: [] })).toEqual(invalid)
+    expect(await alice.list()).toHaveLength(1)
+  })
+
+  it('checks in order: found, allowed, revision, document, devices', async () => {
+    const broken = { ...withCameraAs('device-tile', 6), title: 'x'.repeat(121) }
+    expect(await update(bob, broken, 0)).toEqual({ status: 'not-found' })
+    await alice.share({ id: home.id, userId: 'bob', level: 'view' })
+    expect(await update(bob, broken, 0)).toEqual({ status: 'refused', code: 'not-allowed' })
+    await alice.share({ id: home.id, userId: 'bob', level: 'edit' })
+    expect(await update(bob, broken, 0)).toMatchObject({ status: 'conflict' })
+    expect(await update(bob, broken)).toMatchObject({ code: 'invalid' })
+    expect(await bob.create(broken)).toMatchObject({ code: 'invalid' })
+    expect(await update(bob, withCameraAs('device-tile', 6))).toMatchObject({
+      code: 'device-not-visible',
+    })
+  })
+
+  it('checks every device of a new document', async () => {
+    expect(await bob.create(HOME)).toEqual({
       status: 'refused',
-      reason: { code: 'invalid', message: 'a dashboard needs at least one page' },
+      code: 'device-not-visible',
+      deviceIds: [1, 2, 3],
+    })
+  })
+
+  it('an owner needs only to see a device to place any widget on it', async () => {
+    const onlySeen = (widgetId: string): DashboardContent => {
+      const sections = [{ id: 'kitchen1', title: '', widgets: [widget('tileoven', widgetId, [4])] }]
+      const layouts = {
+        phone: { sections: [pos('kitchen1', 0, 0, 4, at('tileoven', 0, 0, 2, 1))] },
+      }
+      return { ...HOME, pages: [{ ...HOME_PAGE, sections, layouts }] }
+    }
+    const own = savedOf(await bob.create(onlySeen('sensor-chart')))
+    const content = onlySeen('device-tile')
+    expect(await bob.update({ id: own.id, baseRevision: 1, content })).toMatchObject({
+      status: 'saved',
+    })
+    expect(await update(alice, withCameraAs('camera', 9))).toMatchObject({
+      code: 'device-not-visible',
+      deviceIds: [9],
     })
   })
 
   describe('an editor', () => {
     beforeEach(() => alice.share({ id: home.id, userId: 'bob', level: 'edit' }))
-    const refused = (deviceIds: number[]) => ({
-      status: 'refused',
-      reason: { code: 'device-not-visible', deviceIds },
-    })
+    const refused = (code: string, deviceIds: number[]) => ({ status: 'refused', code, deviceIds })
 
     it('keeps devices already there that they cannot see', async () => {
       expect(await update(bob, { ...HOME, title: 'Renamed' })).toMatchObject({
@@ -143,14 +191,27 @@ describe('createFakePort', () => {
     })
 
     it('cannot turn a camera into something that operates its device', async () => {
-      expect(await update(bob, withCameraAs('device-tile', 2))).toEqual(refused([2]))
-      expect(await update(bob, withCameraAs('sensor-chart', 2))).toEqual(refused([2]))
+      expect(await update(bob, withCameraAs('device-tile', 2))).toEqual(
+        refused('device-not-visible', [2]),
+      )
+      expect(await update(bob, withCameraAs('sensor-chart', 2))).toEqual(
+        refused('device-not-visible', [2]),
+      )
     })
 
     it('adds only what they reach on their own, with that very right', async () => {
-      expect(await update(bob, withCameraAs('device-tile', 6))).toEqual(refused([6]))
-      expect(await update(bob, withCameraAs('device-tile', 4))).toEqual(refused([4]))
-      expect(await update(bob, withCameraAs('camera', 5))).toEqual(refused([5]))
+      expect(await update(bob, withCameraAs('device-tile', 6))).toEqual(
+        refused('device-not-visible', [6]),
+      )
+      expect(await update(bob, withCameraAs('device-tile', 4))).toEqual(
+        refused('device-not-allowed', [4]),
+      )
+      expect(await update(bob, withCameraAs('camera', 5))).toEqual(
+        refused('device-not-allowed', [5]),
+      )
+      expect(await update(bob, withCameraAs('sensor-chart', 5))).toEqual(
+        refused('device-not-allowed', [5]),
+      )
       expect(await update(bob, withCameraAs('device-tile', 5))).toMatchObject({ status: 'saved' })
     })
 

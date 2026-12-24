@@ -9,7 +9,7 @@ import {
   type SectionPos,
 } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
-import { layoutFor, reconcile, sectionItem, withLayout } from '../derive'
+import { layoutFor, readLayout, reconcile, sectionItem, withLayout } from '../derive'
 import { overlaps } from '../layout'
 
 const at = (id: string, x: number, y: number, w: number, h: number): GridItem => ({
@@ -373,11 +373,15 @@ describe('reconcile keeps what a newer version wrote', () => {
     return reconcile(pageOf(sections, layouts))
   }
 
-  it('a breakpoint it does not know loses a deleted widget and a deleted section', () => {
+  it('a breakpoint it does not know loses a deleted widget, and keeps where a deleted section was', () => {
     const page = withWall([section('sectaaaa', 'widgbbbb'), section('sectcccc')])
     expect(wallOf(page)).toEqual({
       dense: true,
-      sections: [pos('sectaaaa', 0, 0, 10, at('widgbbbb', 3, 0, 2, 1)), pos('sectcccc', 0, 1, 10)],
+      sections: [
+        pos('sectaaaa', 0, 0, 10, at('widgbbbb', 3, 0, 2, 1)),
+        pos('sectbbbb', 10, 0, 6, at('widgcccc', 0, 0, 2, 1)),
+        pos('sectcccc', 0, 1, 10),
+      ],
     })
   })
 
@@ -409,5 +413,55 @@ describe('reconcile keeps what a newer version wrote', () => {
   it('leaves alone what is not a layout this version can read', () => {
     const layouts = { desktop, wall: { sections: 'auto' }, tv: 'mirror of desktop' }
     expect(reconcile(pageOf(home.sections, layouts)).layouts).toEqual(layouts)
+  })
+})
+
+describe('readLayout, for a breakpoint older pages do not know', () => {
+  const placedAll = [
+    pos('sectaaaa', 0, 0, 10, at('widgaaaa', 0, 0, 6, 2), at('widgbbbb', 6, 0, 2, 1)),
+    pos('sectbbbb', 10, 0, 6, at('widgcccc', 0, 0, 2, 1)),
+  ]
+  const read = (sections: SectionPos[]): PageLayout => {
+    const layouts = { desktop, wall: { dense: true, sections } }
+    return readLayout(pageOf(home.sections, layouts), 'wall', 16).layout
+  }
+
+  it('derives the position of a section and of a widget it misses', () => {
+    const [first] = placedAll
+    if (!first) throw new Error('the fixture has a section')
+    expect(read([{ ...first, widgets: first.widgets.slice(0, 1) }])).toEqual({
+      dense: true,
+      sections: [first, pos('sectbbbb', 10, 0, 4, at('widgcccc', 0, 0, 2, 1))],
+    })
+  })
+
+  it('ignores a position that names nothing', () => {
+    const stale = pos('sectgone', 0, 0, 16, at('widggone', 0, 0, 4, 4))
+    expect(read([stale, ...placedAll])).toEqual({ dense: true, sections: placedAll })
+  })
+
+  it('answers a complete layout as it is, a gap above the sections included', () => {
+    const spaced = placedAll.map((placed) => ({ ...placed, y: placed.y + 3 }))
+    expect(read(spaced)).toEqual({ dense: true, sections: spaced })
+  })
+
+  it('derives one not stored from the next larger layout, else the nearest smaller', () => {
+    const one = (w: number): PageLayout => ({
+      sections: [pos('sectaaaa', 0, 0, w, at('widgaaaa', 0, 0, w, 1))],
+    })
+    const layouts = { phone: one(1), tablet: one(2), desktop: one(3) }
+    const page = pageOf([section('sectaaaa', 'widgaaaa')], layouts)
+    const width = (columns: number): number =>
+      sectionOf(readLayout(page, 'wall', columns).layout, 'sectaaaa').w
+    expect([width(6), width(10), width(16)]).toEqual([2, 3, 3])
+    expect(readLayout(page, 'wall', 16).derived).toBe(true)
+  })
+
+  it('phone, tablet and desktop stay strict: a position naming nothing is refused there', () => {
+    const stale = { sections: [...desktop.sections, pos('sectgone', 0, 5, 4)] }
+    const accepted = (layouts: DashboardPage['layouts']): boolean =>
+      DashboardPageSchema.safeParse(pageOf(home.sections, layouts)).success
+    const onWall = { desktop, wall: stale }
+    expect([accepted({ desktop: stale }), accepted(onWall)]).toEqual([false, true])
   })
 })

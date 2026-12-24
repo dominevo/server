@@ -2,8 +2,9 @@
  * Everything the dashboards app asks of the hub. The app talks to this port only, so it runs on the
  * fake one as on the hub.
  *
- * A method answers what the hub decided; it rejects when the call failed, when a document it creates
- * is not valid, and when somebody else than the owner or an admin asks about sharing.
+ * A method answers what the hub decided, an invalid document included: page and hub can be of
+ * different versions, and the person must read why. It rejects when the call failed, and when somebody
+ * else than the owner or an admin asks about sharing.
  */
 import {
   type DashboardContent,
@@ -39,10 +40,25 @@ export interface Dashboard {
   readonly content: DashboardContent
 }
 
-export type DashboardRefusal =
-  | { readonly code: 'not-allowed' }
-  | { readonly code: 'device-not-visible'; readonly deviceIds: readonly number[] }
-  | { readonly code: 'invalid'; readonly message: string }
+export interface DashboardNotAllowed {
+  readonly status: 'refused'
+  readonly code: 'not-allowed'
+}
+
+export interface DashboardInvalid {
+  readonly status: 'refused'
+  readonly code: 'invalid'
+  readonly message: string
+}
+
+export interface DashboardDevicesRefused {
+  readonly status: 'refused'
+  /** The caller cannot see the devices, or sees them without the right the widget opens. */
+  readonly code: 'device-not-visible' | 'device-not-allowed'
+  readonly deviceIds: readonly number[]
+}
+
+export type DashboardRefused = DashboardNotAllowed | DashboardInvalid | DashboardDevicesRefused
 
 export interface DashboardSaved {
   readonly status: 'saved'
@@ -52,11 +68,6 @@ export interface DashboardSaved {
 /** Also the answer for a dashboard the caller may not open. */
 export interface DashboardNotFound {
   readonly status: 'not-found'
-}
-
-export interface DashboardRefused {
-  readonly status: 'refused'
-  readonly reason: DashboardRefusal
 }
 
 /** Somebody saved after `baseRevision`: nothing was written. */
@@ -69,6 +80,8 @@ export type DashboardReadAnswer =
   | { readonly status: 'ok'; readonly dashboard: Dashboard }
   | DashboardNotFound
 
+export type DashboardCreateAnswer = DashboardSaved | DashboardInvalid | DashboardDevicesRefused
+
 export type DashboardUpdateAnswer =
   | DashboardSaved
   | DashboardConflict
@@ -80,7 +93,7 @@ export type DashboardDuplicateAnswer = DashboardSaved | DashboardNotFound
 export type DashboardDeleteAnswer =
   | { readonly status: 'deleted' }
   | DashboardNotFound
-  | DashboardRefused
+  | DashboardNotAllowed
 
 export interface DashboardUpdate {
   readonly id: string
@@ -116,7 +129,7 @@ export interface DashboardUnshared {
 export interface DashboardsPort {
   readonly list: () => Promise<readonly DashboardSummary[]>
   readonly get: (id: string) => Promise<DashboardReadAnswer>
-  readonly create: (content: DashboardContent) => Promise<DashboardSaved>
+  readonly create: (content: DashboardContent) => Promise<DashboardCreateAnswer>
   readonly update: (update: DashboardUpdate) => Promise<DashboardUpdateAnswer>
   /** The caller owns the copy, which leaves out the devices they cannot see on their own. */
   readonly duplicate: (copy: DashboardDuplicate) => Promise<DashboardDuplicateAnswer>
@@ -128,8 +141,9 @@ export interface DashboardsPort {
 }
 
 /** Why the hub would refuse the document whatever is stored, by the rule the hub itself uses. */
-export function documentRefusal(content: DashboardContent): DashboardRefusal | null {
+export function documentRefusal(content: DashboardContent): DashboardInvalid | null {
   const parsed = DashboardContentSchema.safeParse(content)
   if (parsed.success) return null
-  return { code: 'invalid', message: parsed.error.issues.map((issue) => issue.message).join('; ') }
+  const message = parsed.error.issues.map((issue) => issue.message).join('; ')
+  return { status: 'refused', code: 'invalid', message }
 }

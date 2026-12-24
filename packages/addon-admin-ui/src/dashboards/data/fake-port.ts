@@ -11,6 +11,7 @@ import {
 import {
   type Dashboard,
   type DashboardAccess,
+  type DashboardDevicesRefused,
   type DashboardGrant,
   type DashboardsPort,
   type DashboardSummary,
@@ -42,7 +43,7 @@ interface StoredDashboard extends Omit<Dashboard, 'access'> {
 }
 
 const NOT_FOUND = { status: 'not-found' } as const
-const NOT_ALLOWED = { status: 'refused', reason: { code: 'not-allowed' } } as const
+const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
 
 /** The hub's memory, shared by everybody who calls it. */
 class FakeStore {
@@ -77,31 +78,60 @@ function accessOf(person: FakePerson, stored: StoredDashboard): DashboardAccess 
   return stored.grants.find((grant) => grant.userId === person.id)?.level ?? null
 }
 
-/** Whether `next` opens on a device more than `before` did, and more than `own` allows. */
-function risesPast(
-  next: DashboardDeviceUse,
-  before: DashboardDeviceUse | undefined,
-  own: DashboardDeviceUse | undefined,
-): boolean {
-  if (!before && !own) return true
-  return (
-    (next.level === 'command' && before?.level !== 'command' && own?.level !== 'command') ||
-    (next.camera && !before?.camera && !own?.camera) ||
-    (next.chart && !before?.chart && !own?.chart)
-  )
+const NOTHING_OPEN: ReadonlyMap<number, DashboardDeviceUse> = new Map()
+
+/** A device the document opens further than before, and what is new about it. */
+interface DeviceRise {
+  readonly device: number
+  readonly command: boolean
+  readonly camera: boolean
+  readonly chart: boolean
 }
 
-/** The devices the person may not open the way `next` does, unless `stored` already did. */
-function devicesOutOfReach(
-  person: FakePerson,
-  stored: DashboardContent,
+function risesOf(
+  before: ReadonlyMap<number, DashboardDeviceUse>,
   next: DashboardContent,
-): readonly number[] {
-  if (person.admin) return []
-  const before = devicesOfDashboard(stored)
-  return [...devicesOfDashboard(next)]
-    .filter(([device, use]) => risesPast(use, before.get(device), person.reach?.get(device)))
-    .map(([device]) => device)
+): readonly DeviceRise[] {
+  return [...devicesOfDashboard(next)].flatMap(([device, use]) => {
+    const was = before.get(device)
+    const rise: DeviceRise = {
+      device,
+      command: use.level === 'command' && was?.level !== 'command',
+      camera: use.camera && !was?.camera,
+      chart: use.chart && !was?.chart,
+    }
+    return !was || rise.command || rise.camera || rise.chart ? [rise] : []
+  })
+}
+
+const allows = (own: DashboardDeviceUse | undefined, rise: DeviceRise): boolean =>
+  own !== undefined &&
+  (!rise.command || own.level === 'command') &&
+  (!rise.camera || own.camera) &&
+  (!rise.chart || own.chart)
+
+/**
+ * Judged on what the person reaches on their own. An owner needs only to see the device, since what
+ * the dashboard opens never goes past the owner's reach; an editor needs the very right that is new.
+ */
+function devicesRefusal(
+  person: FakePerson,
+  access: DashboardAccess,
+  before: ReadonlyMap<number, DashboardDeviceUse>,
+  next: DashboardContent,
+): DashboardDevicesRefused | null {
+  if (person.admin) return null
+  const rises = risesOf(before, next)
+  const hidden = rises.filter(({ device }) => !person.reach?.has(device))
+  if (hidden.length > 0) {
+    const deviceIds = hidden.map(({ device }) => device)
+    return { status: 'refused', code: 'device-not-visible', deviceIds }
+  }
+  if (access === 'owner') return null
+  const deviceIds = rises
+    .filter((rise) => !allows(person.reach?.get(rise.device), rise))
+    .map(({ device }) => device)
+  return deviceIds.length > 0 ? { status: 'refused', code: 'device-not-allowed', deviceIds } : null
 }
 
 function withVisibleDevices(person: FakePerson, content: DashboardContent): DashboardContent {
@@ -186,7 +216,11 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       return opened ? { status: 'ok', dashboard: answered(...opened) } : NOT_FOUND
     },
 
-    create: async (content) => ({ status: 'saved', dashboard: add(content) }),
+    create: async (content) => {
+      const refusal =
+        documentRefusal(content) ?? devicesRefusal(caller, 'owner', NOTHING_OPEN, content)
+      return refusal ?? { status: 'saved', dashboard: add(content) }
+    },
 
     update: async ({ id, baseRevision, content }) => {
       const opened = open(id)
@@ -196,12 +230,9 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       if (baseRevision !== stored.revision) {
         return { status: 'conflict', current: answered(stored, access) }
       }
-      const reason = documentRefusal(content)
-      if (reason) return { status: 'refused', reason }
-      const deviceIds = devicesOutOfReach(caller, stored.content, content)
-      if (deviceIds.length > 0) {
-        return { status: 'refused', reason: { code: 'device-not-visible', deviceIds } }
-      }
+      const opens = devicesOfDashboard(stored.content)
+      const refusal = documentRefusal(content) ?? devicesRefusal(caller, access, opens, content)
+      if (refusal) return refusal
       const saved = store.put({
         ...stored,
         revision: stored.revision + 1,

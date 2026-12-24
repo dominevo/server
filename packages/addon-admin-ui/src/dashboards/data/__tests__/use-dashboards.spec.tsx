@@ -12,7 +12,7 @@ import {
   isDirty,
 } from '../../model/draft'
 import { createFakePort } from '../fake-port'
-import type { Dashboard, DashboardsPort } from '../port'
+import type { Dashboard, DashboardRefused, DashboardsPort } from '../port'
 import {
   DashboardsPortContext,
   type SaveDraftOutcome,
@@ -47,7 +47,9 @@ describe('useSaveDraft', () => {
 
   beforeEach(async () => {
     port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
-    home = (await port.create(HOME)).dashboard
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    home = made.dashboard
     draft = draftReducer(draftOf(home), rename('Mine'))
   })
 
@@ -87,12 +89,13 @@ describe('useSaveDraft', () => {
     })
   })
 
-  it("carries the hub's reason of a refusal", async () => {
-    const reason = { code: 'device-not-visible', deviceIds: [7] } as const
-    expect(await save({ update: async () => ({ status: 'refused', reason }) })).toEqual({
-      status: 'refused',
-      reason,
-    })
+  it.each<DashboardRefused>([
+    { status: 'refused', code: 'not-allowed' },
+    { status: 'refused', code: 'invalid', message: 'too new' },
+    { status: 'refused', code: 'device-not-visible', deviceIds: [7] },
+    { status: 'refused', code: 'device-not-allowed', deviceIds: [7, 8] },
+  ])('carries the refusal of the hub as it is: $code', async (refusal) => {
+    expect(await save({ update: async () => refusal })).toEqual(refusal)
   })
 
   it('reports a document over a limit without calling the hub', async () => {
@@ -110,7 +113,8 @@ describe('useSaveDraft', () => {
     }
     expect(await save({ update }, { ...draft, content })).toEqual({
       status: 'refused',
-      reason: { code: 'invalid', message: 'widget "tilelamp" goes past row 10000' },
+      code: 'invalid',
+      message: 'widget "tilelamp" goes past row 10000',
     })
     expect(update).not.toHaveBeenCalled()
   })
