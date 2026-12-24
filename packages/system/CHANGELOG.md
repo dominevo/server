@@ -285,6 +285,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - An artifact handed over by another addon is read to its end instead of waiting for ever
+- A notification group hands each member its own list of pictures, and only app members the correction bar.
 
 ### Removed
 

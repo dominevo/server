@@ -152,6 +152,19 @@ describe('readNcTargets', () => {
     ])
   })
 
+  it('says a target takes several pictures from what its kind declares, and not when it is unknown', async () => {
+    const withImages = (mediaTypes: ('image' | 'video')[], max: number): TargetKind => ({
+      ...TELEGRAM,
+      caps: { ...TELEGRAM.caps, attachments: { mediaTypes, mode: 'url', max } },
+    })
+    const several = async (kinds: readonly TargetKind[]): Promise<boolean | undefined> =>
+      (await readNcTargets(instanceSourceOverApi(await api()), kinds)).targets[0]?.severalImages
+    expect(await several([withImages(['image'], 2)])).toBe(true)
+    expect(await several([withImages(['image'], 1)])).toBeUndefined()
+    expect(await several([withImages(['video'], 5)])).toBeUndefined()
+    expect(await several([])).toBeUndefined()
+  })
+
   it('names the holder that cannot be read and still returns the readable targets', async () => {
     const read = await readNcTargets(instanceSourceOverApi(await api(true)), [TELEGRAM])
     expect(read.targets.map((t) => t.id)).toEqual(['tg-1'])

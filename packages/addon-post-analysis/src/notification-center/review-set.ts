@@ -12,6 +12,8 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { NcTrackAtInstant } from './notification-image.js'
+import { subjectPathAt } from './subject-path-at.js'
+import type { NcSubjectTrailPoint } from './trigger-zone-still.js'
 
 /** How long a set lives after its last registration. */
 /** The media location the frames live under: a tenant of the `artifacts` class, like the retrain frames. */
@@ -24,6 +26,8 @@ export const REVIEW_SET_MAX = 500
 export const REVIEW_SET_MAX_BOXES = 32
 /** The instant tolerance a box is read with, ms. */
 export const REVIEW_SET_BOX_TOLERANCE_MS = 750
+/** The most points the subject's path keeps; a longer one is thinned, its two ends kept. */
+export const REVIEW_SET_MAX_PATH_POINTS = 64
 
 const NormBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
 
@@ -66,6 +70,8 @@ export const ReviewSetRowSchema = z.object({
   boxes: z.array(ReviewSetBoxSchema),
   /** The box of the notified subject; `null` when it had no box at that instant. */
   subjectBoxId: z.string().nullable(),
+  /** Where the subject went until `at`, oldest first, normalised; absent when there is no path. */
+  path: z.array(z.tuple([z.number(), z.number()])).optional(),
   createdAt: z.number(),
   expiresAt: z.number(),
   /** False from the first write until the frame is stored: a reader treats a not-ready set as absent. */
@@ -106,6 +112,8 @@ export interface BuildReviewSetInput {
   readonly tracks: readonly NcTrackAtInstant[] | null
   /** `null` = the zone read failed. */
   readonly zones: readonly ReviewZoneInput[] | null
+  /** The notified subject's trail, normalised, oldest first; `null` = the read failed. */
+  readonly trail: readonly NcSubjectTrailPoint[] | null
   readonly now: number
 }
 
@@ -113,12 +121,18 @@ export interface BuildReviewSetInput {
 export type ReviewSetNote =
   | 'tracks-unreadable'
   | 'zones-unreadable'
+  | 'trail-unreadable'
   | 'subject-without-box'
   | 'boxes-capped'
 
 export interface BuiltReviewSet {
   readonly row: ReviewSetRow
   readonly notes: readonly ReviewSetNote[]
+}
+
+/** Four decimals: a tenth of a pixel on a 1000 px picture, and a short answer. */
+function round4(n: number): number {
+  return Math.round(n * 10_000) / 10_000
 }
 
 /**
@@ -144,6 +158,13 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
     bbox: { x: t.bbox.x, y: t.bbox.y, w: t.bbox.w, h: t.bbox.h },
     answered: null,
   }))
+  if (input.trail === null) notes.push('trail-unreadable')
+  const path = subjectPathAt({
+    trail: input.trail ?? [],
+    at: input.at,
+    subjectBox: subject?.bbox ?? null,
+    maxPoints: REVIEW_SET_MAX_PATH_POINTS,
+  }).points.map((p): [number, number] => [round4(p.x), round4(p.y)])
   const id = reviewSetIdOf(reviewSetKey(input.recordId, input.deviceId, input.subjectTrackId))
   return {
     notes,
@@ -162,6 +183,7 @@ export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
       })),
       boxes,
       subjectBoxId: subject === undefined ? null : 'b1',
+      ...(path.length > 0 ? { path } : {}),
       createdAt: input.now,
       expiresAt: input.now + REVIEW_SET_TTL_MS,
       ready: false,

@@ -5820,10 +5820,25 @@ whole, which is why the six methods are a cap of their own. Every call names a `
 A target override with `debugTools: true` (admin-ui: the "Debug tools" switch on a picture-capable
 target) makes an app notification carry `review: "review/<dlv>"`. The dispatcher freezes a review set
 AFTER the confirm gate (a suppressed row writes nothing) and before the send: the clean frame, the
-boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised) and the zones.
+boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised), the zones, and
+`path`: the subject's trail up to the frame, ending at its box, at most 64 points, absent with fewer than two.
 One set per `recordId | deviceId | subjectTrackId`; the row is written first (not ready), then the frame, then the row is marked ready, so a crash leaves a row
-the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A flagged row that is not one still gets the one-still
-rule, and a group member's mosaic uses the primary subject's frame.
+the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A grouped row's
+set uses the primary subject's frame.
+
+A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
+every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
+(`NcTargetRef.severalImages`: `attachments.mediaTypes` has `image` and `max` is 2 or more):
+
+| The kind takes | First picture | Second picture | The rule's gif, clip, sound |
+| --- | --- | --- | --- |
+| several pictures | the rule's own | the debug still | kept |
+| one picture, or unknown | the debug still | none | replaced by the still |
+
+A rule with no picture sends the still alone. In a group the place is chosen per member, from the
+member's own kind, through `memberAttachments`; app members get the rule's media and the bar. A still
+that cannot be drawn beside the rule's picture is left out (`notification goes without its debug still`,
+with the reason) and the rest goes. Buttons are the same either way.
 
 The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GET review/<dlv>/frame`
 (`image/jpeg`, `private, no-store`), and answers with `POST review/<dlv>` (16 KB cap, 1..64 answers).
@@ -5840,9 +5855,8 @@ FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects
 are one frame carrying `verdictSubjects[]`), records the verdict ledger row and stamps the box answered.
 On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
 never pre-confirmed. A push keeps `review` through every shrink step but the last.
-In a group send the app members get the rule's own media (resolved once per row, no button minted for
-it) and the index registers the codes of the notification that was sent; `review` reaches only a member
-the hub registered a delivery for.
+In a group send the app members get the rule's own media, the group's; `review` reaches only an app
+member the hub registered a delivery for.
 
 ## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
 

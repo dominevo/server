@@ -48,12 +48,10 @@
  * Center (the pipeline-analytics runner), which already carries `sharp`.
  */
 import {
-  buildSubjectPath,
   bundledDominevo,
   eventKindLabel,
   type EventKindLabelLocale,
   type IScopedLogger,
-  isDrawableSubjectPath,
   isEventKindLabelKey,
   type MediaFileKind,
   type NcMediaImage,
@@ -61,13 +59,13 @@ import {
   projectSubjectPath,
   type SubjectPathPoint,
   type SubjectPathRect,
-  subjectPathSampleFromBox,
   subjectPathSvgPoints,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { NcOutboxEntry, NcOutboxPayload } from './outbox.js'
 import { isLinkedStillId } from './linked-stills.js'
 import { isStillShelfId } from './still-shelf.js'
+import { subjectPathAt } from './subject-path-at.js'
 import { layoutBoxLabels, NC_LABEL_MIN_FONT_PX } from './notification-label-layout.js'
 import { type NcSubjectTrailPoint, type NcZonePolygon, trailAt } from './trigger-zone-still.js'
 
@@ -743,7 +741,8 @@ export class NcNotificationImageStage {
       input.entry.recordId,
       payload.subject.trackId ?? '',
       mode,
-      zoneIds.length > 0 ? 'z' : '-',
+      // The ids, not just "some": a debug still outlines every zone of the camera.
+      zoneIds.length > 0 ? `z:${zoneIds.join(',')}` : '-',
       withPath ? 'p' : '-',
       String(input.camera),
       locale,
@@ -825,7 +824,7 @@ export class NcNotificationImageStage {
         },
       })
     }
-    const path = withPath ? this.subjectPath(input, trail) : []
+    const path = withPath ? this.subjectPath(input, trail, trailBox) : []
     const locale = input.locale ?? 'en'
     const subject =
       subjectBox !== null
@@ -1026,12 +1025,10 @@ export class NcNotificationImageStage {
   private subjectPath(
     input: NcImageStageInput,
     trail: readonly NcSubjectTrailPoint[],
+    subjectBox: NcNormBox | null,
   ): readonly SubjectPathPoint[] {
-    const path = buildSubjectPath(
-      trail.map((p) => subjectPathSampleFromBox(p.bbox, p.timestamp)),
-      { untilTimestamp: input.source.timestamp },
-    )
-    if (isDrawableSubjectPath(path)) return path.nodes.map((n) => ({ x: n.x, y: n.y }))
+    const path = subjectPathAt({ trail, at: input.source.timestamp, subjectBox })
+    if (path.points.length > 0) return path.points
     const camera =
       input.camera === 'composite' ? input.entry.payload.subject.deviceId : input.camera
     this.deps.logger.debug('subject path not drawn — fewer than two trail points', {
@@ -1040,7 +1037,7 @@ export class NcNotificationImageStage {
         ruleId: input.entry.ruleId,
         recordId: input.entry.recordId,
         trailPoints: trail.length,
-        nodes: path.nodes.length,
+        nodes: path.nodes,
         unlocalized: path.unlocalized,
       },
     })

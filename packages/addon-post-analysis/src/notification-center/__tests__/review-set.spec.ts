@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { NcTrackAtInstant } from '../notification-image.js'
 import {
   buildReviewSet,
+  REVIEW_SET_MAX_PATH_POINTS,
   reviewSetIdOf,
   reviewSetKey,
   type BuildReviewSetInput,
@@ -34,6 +35,7 @@ const base: BuildReviewSetInput = {
       ],
     },
   ],
+  trail: [],
   now: 1_766_480_001_000,
 }
 
@@ -73,5 +75,51 @@ describe('buildReviewSet', () => {
     expect(buildReviewSet({ ...base, now: base.now + 5 }).row.id).toBe(a)
     expect(reviewSetIdOf(reviewSetKey('rec-1', 12, 't-other'))).not.toBe(a)
     expect(reviewSetIdOf(reviewSetKey('rec-1', 13, 't-subject'))).not.toBe(a)
+  })
+
+  describe('the subject path', () => {
+    const at = base.at
+    const pos = (dt: number, x: number, y = 0.2) => ({
+      timestamp: at + dt,
+      bbox: { x, y, w: 0.1, h: 0.3 },
+    })
+
+    it('is the trail up to the frame, oldest first, ending at the subject box', () => {
+      const { row } = buildReviewSet({
+        ...base,
+        trail: [pos(-2000, 0.7), pos(-1000, 0.4), pos(400, 0.05)],
+      })
+      expect(row.path).toEqual([
+        [0.75, 0.35],
+        [0.45, 0.35],
+        [0.15, 0.35],
+      ])
+    })
+
+    it('is absent with no trail, with one point, and with a trail that starts after the frame', () => {
+      for (const trail of [[], [pos(-10, 0.1)], [pos(10, 0.4), pos(20, 0.6)]]) {
+        const { row, notes } = buildReviewSet({ ...base, trail })
+        expect(row).not.toHaveProperty('path')
+        expect(notes).toEqual([])
+      }
+    })
+
+    it('an unreadable trail is its own note and never blocks the set', () => {
+      const { row, notes } = buildReviewSet({ ...base, trail: null })
+      expect(notes).toEqual(['trail-unreadable'])
+      expect(row).not.toHaveProperty('path')
+      expect(row.boxes).toHaveLength(2)
+    })
+
+    it('a long trail is thinned to the bound, its two ends kept, four decimals at most', () => {
+      const trail = Array.from({ length: 300 }, (_, i) =>
+        pos(-300_000 + i * 1000, (i / 300) * 0.8, i % 2 === 0 ? 0.2 : 0.61234567),
+      )
+      const path = buildReviewSet({ ...base, trail }).row.path ?? []
+      expect(path).toHaveLength(REVIEW_SET_MAX_PATH_POINTS)
+      expect(path[0]).toEqual([0.05, 0.35])
+      expect(path.at(-1)).toEqual([0.15, 0.35])
+      expect(path.flat().every((n) => Number(n.toFixed(4)) === n)).toBe(true)
+    })
   })
 })

@@ -66,3 +66,24 @@ delivered before the update is unknown to the restarted process: the action plan
 hub's language and nothing changes. The ledger, the retrain marks, the "Notification verdicts"
 collection and the 24 h hold on an answered track stay. The cost: a target that is not an app has no
 way to answer from the notification.
+
+## Amendment 2026-12-24: the subject's path, and the debug still beside the rule's picture
+
+The review set carries an optional `path`: the subject's own trail up to the frame's instant, as
+fractions of the frame, oldest first, ending at the subject's box. At most 64 points (first and last
+kept). No trail, or fewer than two points, means no `path`; a read that failed is logged and never
+blocks the set. It is frozen with the set.
+
+A target that is not an app gets the debug STILL instead of a set: the same frame with every box, every
+zone of the camera and the same path burnt in. Where it goes is read from the target KIND's descriptor:
+a kind that takes two pictures or more keeps the rule's own picture first and gets the still second; a
+kind that takes one, or whose descriptor could not be read, gets the still in place of the rule's media.
+A group's own descriptor is no evidence (it declares the most any member could take): the choice is made
+per member, from the member's kind, and an app member gets the rule's media and the bar. A still beside
+the rule's picture that could not be drawn is left out with a logged reason and the notification goes.
+
+Rejected: always replacing the rule's picture (the person loses the notification they chose in order to
+see the debug one), and a list of notifier names (a new notifier would silently be on the wrong side).
+
+`dispatcher-review-set.spec`, `debug-still.spec`, `nc-target-instances.spec` and
+`group-face-and-live.spec` hold this.

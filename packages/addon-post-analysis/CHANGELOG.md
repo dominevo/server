@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification button that is expired, used or no longer known answers in the hub's language
+- Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
+
+### Removed
+
 - Notification rules no longer have "Ask me to confirm detections": the review bar of a target with Debug tools replaces the Correct / Wrong buttons. A button on an older notification answers that it is no longer available; earlier answers are kept
 - Alarm messages list open, skipped, active and triggering devices in the expanded notification
 - The arming message says no device is active when the rules exclude every device they name; it said there was no device restriction

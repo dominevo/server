@@ -57,6 +57,7 @@ function input(over: Partial<BuildReviewSetInput> = {}): BuildReviewSetInput {
     height: 50,
     tracks: [{ trackId: 't1', className: 'person', bbox: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } }],
     zones: [],
+    trail: [],
     now: clock,
     ...over,
   }

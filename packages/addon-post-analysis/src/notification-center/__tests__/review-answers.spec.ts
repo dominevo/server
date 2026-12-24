@@ -66,6 +66,7 @@ async function harness(
       { trackId: 't2', className: 'dog', bbox: { x: 0.5, y: 0.5, w: 0.2, h: 0.2 } },
     ],
     zones: [],
+    trail: [],
     now: NOW,
   }).row
   await sets.ensure(built, Buffer.from('frame'))

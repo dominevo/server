@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Discord shows every picture of a notification, in order; a second picture sent as a link was lost before.
+
 ## [0.1.11] - 2026-12-21
 
 ### Changed

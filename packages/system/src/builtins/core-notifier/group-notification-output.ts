@@ -144,14 +144,17 @@ const CANNED: Notification = {
  * group's when the member has an entry, the map itself never forwarded, and the group's face on it
  * only when the member's kind shows a sender face (`caps.senderFace`) and the group has a look (a
  * glyph or an image). The group's id always rides in `metadata.groupId`, look or not: it is the
- * scope a recipient mutes. The review path and the content path ride only with a member's own entry: that entry exists
- * exactly when the hub registered the delivery for that member's owner.
+ * scope a recipient mutes. The review path and the content path ride only to an APP member with an
+ * entry of its own: that entry exists exactly when the hub registered the delivery for that member's
+ * owner. A member of another kind can have an entry too (its debug still), and opens no path.
  */
 function notificationForMember(
   group: Target,
   member: GroupMember,
   notification: Notification,
   face: NotificationFace | undefined,
+  kind: string,
+  ownCaps: TargetKindCaps | undefined,
 ): Notification {
   const {
     memberAttachments,
@@ -163,15 +166,26 @@ function notificationForMember(
   } = notification
   const { [NOTIFICATION_META_RETRY_MEMBERS]: _retry, ...kept } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
+  const opensPaths = own !== undefined && isAppKind(kind, ownCaps)
   return {
     ...rest,
     metadata: { ...kept, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
-    // A member the hub registered no delivery for (no entry) would open a path that answers 404.
-    ...(own !== undefined && review !== undefined ? { review } : {}),
-    ...(own !== undefined && content !== undefined ? { content } : {}),
+    // A member the hub registered no delivery for would open a path that answers 404.
+    ...(opensPaths && review !== undefined ? { review } : {}),
+    ...(opensPaths && content !== undefined ? { content } : {}),
     ...(face === undefined ? {} : { face }),
   }
+}
+
+/**
+ * Whether a kind is an app, by the same test the hub registers a delivery with: it takes a live
+ * view. A kind whose caps could not be read is one only by its own id.
+ */
+function isAppKind(kind: string, ownCaps: TargetKindCaps | undefined): boolean {
+  return ownCaps === undefined
+    ? kind === DOMINEVO_APP_TARGET_KIND
+    : ownCaps.attachments.mediaTypes.includes('live-grant')
 }
 
 /** Why a member goes without the group's face, when the group has one to give. */
@@ -396,7 +410,7 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
         meta: { groupId: group.id, targetId: member.targetId, kind: target.kind, reason: miss },
       })
     }
-    const own = notificationForMember(group, member, notification, face)
+    const own = notificationForMember(group, member, notification, face, target.kind, ownCaps)
     const opens = openInAppFor(own, target, minted)
     const shaped = shapeForMember(member, opens === undefined ? own : { ...own, open: opens })
     try {

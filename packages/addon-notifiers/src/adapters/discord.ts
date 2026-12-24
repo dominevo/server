@@ -8,6 +8,7 @@
  *   - `embeds[0]`    — a single embed carrying `title`, the body overflow beyond
  *                      2000 as `description` (≤4096), `url` (clickUrl), a
  *                      level-mapped `color`, and the first image (`image.url`).
+ *   - `embeds[1..]`  — one per further image, in order: an embed shows one.
  *   - `flags`        — `4096` (SUPPRESS_NOTIFICATIONS) for the `silent` level.
  *   - `allowed_mentions` — `{ parse: [] }` so a body can never inject an
  *                      `@everyone` / `@here` / role ping.
@@ -175,7 +176,6 @@ interface DiscordPayload {
 interface ByteFile {
   readonly part: MultipartPart
   readonly filename: string
-  readonly isImage: boolean
 }
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -194,7 +194,9 @@ function buildByteFiles(prepared: PreparedNotification): readonly ByteFile[] {
   let index = 0
   for (const att of prepared.attachments) {
     if (att.bytes === undefined) continue
-    const filename = att.name ?? `attachment-${index}`
+    const name = att.name ?? `attachment-${index}`
+    // `attachment://<name>` finds a file by name: two of one name would show the first twice.
+    const filename = files.some((f) => f.filename === name) ? `${index}-${name}` : name
     files.push({
       part: {
         kind: 'file',
@@ -204,7 +206,6 @@ function buildByteFiles(prepared: PreparedNotification): readonly ByteFile[] {
         ...(att.mime !== undefined ? { contentType: att.mime } : {}),
       },
       filename,
-      isImage: att.mediaType === 'image',
     })
     index += 1
   }
@@ -212,33 +213,37 @@ function buildByteFiles(prepared: PreparedNotification): readonly ByteFile[] {
 }
 
 /**
- * Resolve the embed `image.url`: a byte-image references its uploaded file via
- * `attachment://<name>`; otherwise fall back to the first URL image.
+ * Every image's embed `image.url`, in order: a byte image references its uploaded file via
+ * `attachment://<name>`, any other is its URL. Each must be in an embed, because an uploaded image
+ * no embed names is shown ABOVE the embeds, out of order.
  */
-function resolveEmbedImageUrl(
+function embedImageUrls(
   prepared: PreparedNotification,
   byteFiles: readonly ByteFile[],
-): string | undefined {
-  const byteImage = byteFiles.find((f) => f.isImage)
-  if (byteImage) return `attachment://${byteImage.filename}`
-  const urlImage = prepared.attachments.find(
-    (a) => a.mediaType === 'image' && a.url !== undefined && a.bytes === undefined,
-  )
-  return urlImage?.url
+): readonly string[] {
+  const uploaded = byteFiles.values()
+  return prepared.attachments.flatMap((att) => {
+    const file = att.bytes === undefined ? undefined : uploaded.next().value
+    if (att.mediaType !== 'image') return []
+    if (file !== undefined) return [`attachment://${file.filename}`]
+    return att.url === undefined ? [] : [att.url]
+  })
 }
 
 function buildPayload(
   config: TargetConfig,
   prepared: PreparedNotification,
-  embedImageUrl: string | undefined,
+  imageUrls: readonly string[],
 ): DiscordPayload {
   const silent = prepared.level?.flags?.silent === true
+  const [firstImage, ...furtherImages] = imageUrls
+  const color = colorForLevel(prepared.level)
   const embed: DiscordEmbed = {
     ...(prepared.title !== undefined ? { title: prepared.title } : {}),
     ...(bodyOverflow(prepared) !== undefined ? { description: bodyOverflow(prepared) } : {}),
     ...(prepared.clickUrl !== null ? { url: prepared.clickUrl } : {}),
-    color: colorForLevel(prepared.level),
-    ...(embedImageUrl !== undefined ? { image: { url: embedImageUrl } } : {}),
+    color,
+    ...(firstImage !== undefined ? { image: { url: firstImage } } : {}),
   }
 
   const username = nonEmptyString(config['username'])
@@ -248,7 +253,7 @@ function buildPayload(
     ...(username !== undefined ? { username } : {}),
     ...(avatarUrl !== undefined ? { avatar_url: avatarUrl } : {}),
     ...(prepared.body.length > 0 ? { content: prepared.body } : {}),
-    embeds: [embed],
+    embeds: [embed, ...furtherImages.map((url) => ({ color, image: { url } }))],
     flags: silent ? FLAG_SUPPRESS_NOTIFICATIONS : 0,
     allowed_mentions: { parse: [] },
   }
@@ -264,8 +269,7 @@ export const discordAdapter: HttpNotifierAdapter = {
   buildRequest(config: TargetConfig, prepared: PreparedNotification): HttpRequestPlan {
     const webhookUrl = String(config['webhookUrl'] ?? '')
     const byteFiles = buildByteFiles(prepared)
-    const embedImageUrl = resolveEmbedImageUrl(prepared, byteFiles)
-    const payload = buildPayload(config, prepared, embedImageUrl)
+    const payload = buildPayload(config, prepared, embedImageUrls(prepared, byteFiles))
 
     if (byteFiles.length > 0) {
       const parts: MultipartPart[] = [
