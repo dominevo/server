@@ -376,17 +376,25 @@ capability schemas as `import type` — `scripts/check-cap-status-type-imports.t
 fails the build on a value import, because that would pull a Zod schema into the
 client bundle.
 
-### A command never waits for the hub to come back
+### A command does not wait for a hub that is not connected
 
 A query asked while the hub socket is down waits and is answered later. A command must not: "unlock"
-would run whenever the hub returned. The SDK (`packages/sdk/src/command-delivery.ts`) sends a
-mutation within 5 s or rejects it for good
+would run whenever the hub returned. The SDK (`packages/sdk/src/command-delivery.ts`) writes a
+mutation to the socket within 5 s or rejects it for good
 ([D1248](../decisions/adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md)):
 
 | Error | Guard | Meaning | What the UI may offer |
 | --- | --- | --- | --- |
 | `HubNotConnectedError` | `isHubNotConnectedError` | never sent, will not run | try again |
-| `CommandOutcomeUnknownError` | `isCommandOutcomeUnknownError` | sent, the connection dropped before the answer | check the state first |
+| `CommandOutcomeUnknownError` | `isCommandOutcomeUnknownError` | sent, the connection dropped before the answer: it may have run, or may still run | check the state first |
+
+The second case is not only a formality. When the network drops silently the socket looks open for up
+to about 16 s, and a command written in that time can reach the hub when the path heals. D1248 records
+this as an open gap.
+
+A bounded retry loop around a mutation must not count a `HubNotConnectedError`: an outage would use up
+its attempts in minutes. `CameraStreamPlayer` leaves its budget alone and reconnects on the SDK's
+`connected` event.
 
 React Query has its own offline queue for mutations, so every `QueryClient` that carries hub commands
 takes `COMMAND_MUTATION_DEFAULTS` from `@dominevo/ui-library` as `defaultOptions.mutations`.
