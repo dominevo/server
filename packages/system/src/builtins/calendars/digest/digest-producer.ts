@@ -2,6 +2,9 @@
  * Sends the calendar digests (planning#1452). When a window of a rule's schedule has closed, the
  * coming events are read once and handed to `notification-send`, one raise per target.
  *
+ * The owner must exist, be enabled and still see the calendars when a digest is sent. Without that
+ * the window is closed unsent and the rule stays.
+ *
  * A window is DONE only when every target answered for good, and what is done is stored per target,
  * so a restart in the middle goes on where it stopped. Whatever cannot be known now (the people,
  * the owner's mute, a calendar, the send door) leaves the window owed: it is tried again until a
@@ -19,6 +22,7 @@ import {
   type NotificationTargetsRead,
 } from '@dominevo/types'
 import { usableDestinations } from '../calendar-destinations.js'
+import { calendarAccessOf, type CalendarPerson } from '../calendar-people.js'
 import { isMuted } from '../calendar-reminder-plan.js'
 import { messageOf } from '../calendars-write-access.js'
 import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'
@@ -38,16 +42,12 @@ export const DIGEST_UNREAD_GRACE_MS: number = 10 * MINUTE_MS
 const RETRY_UNREAD_MS = 2 * MINUTE_MS
 const RETRY_MAX_MS = HOUR_MS
 
-export interface DigestUser {
-  readonly id: string
-  readonly isAdmin: boolean
-}
-
 export interface DigestProducerDeps extends DigestReadDeps {
   readonly store: Pick<DigestStore, 'list' | 'get' | 'update'>
   /** The owner's reminder rule: its mute stops digests too. A throw: could not be read. */
   readonly reminderRule: (userId: string) => Promise<MyCalendarNotifications>
-  readonly users: () => Promise<readonly DigestUser[]>
+  /** Everybody and whether they may see the calendars NOW. A throw: could not be read. */
+  readonly people: () => Promise<readonly CalendarPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
   readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
   readonly logger: IScopedLogger
@@ -63,6 +63,12 @@ interface DueDigest {
 type TargetOutcome =
   | { readonly kind: 'settled'; readonly why?: string }
   | { readonly kind: 'owed'; readonly why: string; readonly retryMs: number }
+
+const NO_ACCESS = {
+  gone: 'its owner no longer exists',
+  disabled: 'its owner is disabled',
+  'not-allowed': 'its owner may not see the calendars',
+} as const
 
 const TARGET_GONE: readonly string[] = ['unknown-target', 'target-disabled', 'too-late']
 
@@ -117,17 +123,17 @@ export class CalendarDigestProducer {
     this.running = true
     try {
       const { rules, unreadable } = await this.deps.store.list()
-      for (const ruleId of unreadable) {
+      for (const { id: ruleId } of unreadable) {
         this.logOnce(`${ruleId}:row`, 'calendar digest not sent: its stored rule cannot be read', {
           ruleId,
         })
       }
       const due = rules.flatMap((rule) => this.dueOf(rule) ?? [])
       if (due.length === 0) return
-      const users = await this.deps.users()
+      const people = await this.deps.people()
       for (const digest of due) {
         try {
-          await this.run(digest, users)
+          await this.run(digest, people)
         } catch (err: unknown) {
           this.owe(digest, `failed: ${messageOf(err)}`, MINUTE_MS)
         }
@@ -211,7 +217,7 @@ export class CalendarDigestProducer {
     return stored === null ? null : { firstTriedMs, settled: [] }
   }
 
-  private async settleTarget(digest: DueDigest, targetId: string): Promise<void> {
+  private async settleTarget(digest: DueDigest, targetId: string, sent: boolean): Promise<void> {
     const windowEndMs = digest.window.endMs
     await this.deps.store.update(digest.rule.id, (current) => {
       const progress =
@@ -220,6 +226,7 @@ export class CalendarDigestProducer {
           : { windowEndMs, firstTriedMs: this.deps.now(), settledTargetIds: [] }
       return {
         ...current,
+        ...(sent ? { lastSentAt: this.deps.now() } : {}),
         progress: {
           ...progress,
           settledTargetIds: [...new Set([...progress.settledTargetIds, targetId])],
@@ -240,12 +247,17 @@ export class CalendarDigestProducer {
     })
   }
 
-  private async run(digest: DueDigest, users: readonly DigestUser[]): Promise<void> {
+  private async run(digest: DueDigest, people: readonly CalendarPerson[]): Promise<void> {
     const { deps } = this
     const { rule, config, window } = digest
     const now = deps.now()
-    if (!users.some((user) => user.id === rule.ownerUserId)) {
-      this.owe(digest, 'its owner no longer exists', RETRY_MAX_MS)
+    const access = calendarAccessOf(people, rule.ownerUserId)
+    if (access === 'unknown') {
+      this.owe(digest, 'the access of its owner cannot be read', RETRY_UNREAD_MS)
+      return
+    }
+    if (access !== 'allowed') {
+      await this.finish(digest, `not sent: ${NO_ACCESS[access]}`, { ownerUserId: rule.ownerUserId })
       return
     }
     // Judged for the moment the digest is for, and again now: muting stops one that is still owed.
@@ -271,7 +283,7 @@ export class CalendarDigestProducer {
       await this.finish(digest, 'not sent: nothing planned')
       return
     }
-    await this.handOver(digest, progress.settled, events, now, users)
+    await this.handOver(digest, progress.settled, events, now, people)
   }
 
   private async handOver(
@@ -279,7 +291,7 @@ export class CalendarDigestProducer {
     settled: readonly string[],
     events: readonly CalendarEvent[],
     now: number,
-    users: readonly DigestUser[],
+    people: readonly CalendarPerson[],
   ): Promise<void> {
     const { deps } = this
     const { rule, config, window } = digest
@@ -288,7 +300,7 @@ export class CalendarDigestProducer {
     const usable = await usableDestinations(
       {
         targets: deps.targets,
-        isAdmin: async (userId) => users.some((user) => user.id === userId && user.isAdmin),
+        isAdmin: async (userId) => people.some((person) => person.id === userId && person.isAdmin),
         logger: deps.logger,
       },
       { what: 'calendar digest', userId: rule.ownerUserId, chosen: left, meta },
@@ -318,7 +330,7 @@ export class CalendarDigestProducer {
           meta: { ...meta, targetId, reason: outcome.why },
         })
       }
-      await this.settleTarget(digest, targetId)
+      await this.settleTarget(digest, targetId, outcome.why === undefined)
     }
     if (owed !== null) {
       this.owe(digest, owed.why, owed.retryMs)

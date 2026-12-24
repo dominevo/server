@@ -3,6 +3,7 @@
  * a failed read and an edit, and never an "empty" one because a calendar could not be read.
  */
 import { describe, expect, it } from 'vitest'
+import type { CalendarPerson } from '../calendar-people.js'
 import {
   CONFIG,
   DAY,
@@ -11,6 +12,7 @@ import {
   HOUR,
   MIN,
   mute,
+  person,
   sentTo,
   W0,
 } from './support/digest-world.js'
@@ -193,11 +195,64 @@ describe('the owner', () => {
     expect(sentTo(w)).toEqual(['phone', 'bobs', 'phone'])
   })
 
-  it('a deleted person gets nothing', async () => {
+  it.each<[string, readonly CalendarPerson[]]>([
+    ['deleted', []],
+    ['disabled', [person('ann', 'disabled')]],
+    ['without the calendars', [person('ann', 'not-allowed')]],
+  ])('%s: nothing is sent, said once per window, and the rule stays', async (_what, people) => {
     const w = await digestWorld()
-    await w.store.create('r1', digestBodyRow({ ownerUserId: 'gone' }))
-    await w.producer().tick()
+    await w.store.create('r1', digestBodyRow())
+    w.users = people
+    const producer = w.producer()
+    await producer.tick()
+    w.now += 2 * HOUR
+    await producer.tick()
     expect(w.raised).toHaveLength(0)
+    expect(w.logger.lines.filter((l) => l.includes('calendar digest not sent: its owner'))).toEqual(
+      [expect.stringContaining('r1')],
+    )
+    expect(await w.store.get('r1')).toMatchObject({ enabled: true, generatedAt: W0 })
+    w.users = [person('ann')]
+    w.now = W0 + DAY + MIN
+    w.events = [{ ...w.events[0]!, startMs: w.now + HOUR, endMs: w.now + 2 * HOUR }]
+    await producer.tick()
+    expect(w.raised).toHaveLength(1)
+  })
+
+  it('whose access cannot be told: owed, not closed', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.users = [person('ann', 'unknown')]
+    const producer = w.producer()
+    await producer.tick()
+    expect(w.raised).toHaveLength(0)
+    expect((await w.store.get('r1'))?.generatedAt).toBeUndefined()
+    w.users = [person('ann')]
+    w.now += 2 * MIN
+    await producer.tick()
+    expect(w.raised).toHaveLength(1)
+  })
+})
+
+describe('when it was last sent', () => {
+  it('is the hand-over, and a window with nothing to send does not move it', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    await w.producer().tick()
+    const sentAt = w.now
+    expect((await w.store.get('r1'))?.lastSentAt).toBe(sentAt)
+    w.events = []
+    w.now = W0 + DAY + MIN
+    await w.producer().tick()
+    expect(await w.store.get('r1')).toMatchObject({ generatedAt: W0 + DAY, lastSentAt: sentAt })
+  })
+
+  it('a target that took nothing is not a send', async () => {
+    const w = await digestWorld()
+    await w.store.create('r1', digestBodyRow())
+    w.answer = () => ({ recipient: 0, status: 'refused', reason: 'target-disabled' })
+    await w.producer().tick()
+    expect((await w.store.get('r1'))?.lastSentAt).toBeUndefined()
   })
 })
 

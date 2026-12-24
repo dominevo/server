@@ -6,7 +6,6 @@
 import {
   CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
   defaultCalendarNotifications,
-  MyCalendarNotificationsSchema,
   type INotificationSourceProvider,
   type IScopedLogger,
   type Locale,
@@ -14,14 +13,21 @@ import {
   type RuleIssue,
   type SaveSourceRuleInput,
   type SourceRule,
+  type SourceRuleList,
+  type UnreadableSourceRule,
 } from '@dominevo/types'
-import type { z } from 'zod'
-import type { CalendarNotifyStore, StoredCalendarRule } from './calendar-notify-store.js'
+import { z } from 'zod'
+import {
+  CalendarRuleUnreadableError,
+  type CalendarNotifyStore,
+  type StoredCalendarRule,
+} from './calendar-notify-store.js'
 import { isMuted } from './calendar-reminder-plan.js'
 import {
   digestKind,
   digestSummary,
   REMINDERS_KIND_ID,
+  SUGGESTED_REMINDERS_KEY,
   remindersConfigOf,
   remindersKind,
   remindersSummary,
@@ -29,6 +35,7 @@ import {
 import { calendarText } from './calendar-texts.js'
 import { DIGEST_KIND_ID, DigestConfigSchema, type DigestRule } from './digest/digest-rule.js'
 import type { DigestStore } from './digest/digest-store.js'
+import { KeptCalendarNotificationsSchema } from './record-kinds.js'
 
 const REMINDERS_ID_PREFIX = 'reminders:'
 const NOT_FOUND: RuleChangeResult = { status: 'not-found' }
@@ -53,12 +60,28 @@ function userOfRemindersId(id: string): string | null {
   return id.startsWith(REMINDERS_ID_PREFIX) ? id.slice(REMINDERS_ID_PREFIX.length) : null
 }
 
+/** What is wrong with a setting, in the person's language. */
+const ISSUE_TEXTS: Readonly<Record<Locale, z.core.$ZodErrorMap>> = {
+  en: z.locales.en().localeError,
+  it: z.locales.it().localeError,
+}
+
 function invalid(error: z.ZodError): RuleChangeResult {
   const issues: RuleIssue[] = error.issues.map((issue) => ({
     path: issue.path.join('.'),
     message: issue.message,
   }))
   return { status: 'invalid', issues }
+}
+
+interface ListedDigests {
+  readonly rules: readonly DigestRule[]
+  readonly unreadable: readonly UnreadableSourceRule[]
+}
+
+interface ListedReminders {
+  readonly rules: readonly StoredCalendarRule[]
+  readonly unreadable: readonly UnreadableSourceRule[]
 }
 
 export function createCalendarRuleSource(
@@ -76,8 +99,9 @@ export function createCalendarRuleSource(
       ownerUserId: rule.ownerUserId,
       config: { ...rule.config },
       rev: rule.rev,
-      targetIds: parsed.success ? [...parsed.data.targetIds] : [],
+      targets: { kind: 'ids', ids: parsed.success ? [...parsed.data.targetIds] : [] },
       ...(parsed.success ? { summary: digestSummary(locale, parsed.data) } : {}),
+      ...(rule.lastSentAt !== undefined ? { lastSentAt: rule.lastSentAt } : {}),
       createdAt: rule.createdAt,
       updatedAt: rule.updatedAt,
     }
@@ -93,74 +117,88 @@ export function createCalendarRuleSource(
       ownerUserId: userId,
       config: { ...remindersConfigOf(settings) },
       rev,
-      targetIds: [...settings.destinationIds],
+      targets:
+        settings.destinationIds.length === 0
+          ? { kind: 'own-devices' }
+          : { kind: 'ids', ids: [...settings.destinationIds] },
       summary: remindersSummary(locale, settings, isMuted(settings, deps.now())),
       createdAt: rev,
       updatedAt: rev,
     }
   }
 
-  async function digestsOf(ownerUserId: string | undefined): Promise<readonly DigestRule[]> {
+  /** `null` owner: the calendars have no house rule. */
+  async function digestsOf(ownerUserId: string | null | undefined): Promise<ListedDigests> {
+    if (ownerUserId === null) return { rules: [], unreadable: [] }
     const { rules, unreadable } = await digests.list()
-    if (unreadable.length > 0) {
-      logger.warn('calendar digests that cannot be read are left out of the list', {
-        meta: { ruleIds: [...unreadable] },
-      })
+    const isTheirs = (row: { readonly ownerUserId?: string }): boolean =>
+      ownerUserId === undefined || row.ownerUserId === ownerUserId
+    return {
+      rules: rules.filter(isTheirs),
+      unreadable: unreadable
+        .filter(isTheirs)
+        .map((row): UnreadableSourceRule => ({ ...row, kindId: DIGEST_KIND_ID })),
     }
-    return ownerUserId === undefined
-      ? rules
-      : rules.filter((rule) => rule.ownerUserId === ownerUserId)
   }
 
-  async function remindersOf(
-    ownerUserId: string | undefined,
-  ): Promise<readonly StoredCalendarRule[]> {
-    if (ownerUserId !== undefined) return [await reminders.read(ownerUserId)]
-    const { rules, unreadable } = await reminders.listAll()
-    if (unreadable.length > 0) {
-      logger.warn('calendar reminder rules that cannot be read are left out of the list', {
-        meta: { userIds: [...unreadable] },
-      })
+  function unreadableReminders(userId: string): UnreadableSourceRule {
+    return { id: remindersRuleId(userId), kindId: REMINDERS_KIND_ID, ownerUserId: userId }
+  }
+
+  async function remindersOf(ownerUserId: string | null | undefined): Promise<ListedReminders> {
+    if (ownerUserId === null) return { rules: [], unreadable: [] }
+    if (ownerUserId === undefined) {
+      const { rules, unreadable } = await reminders.listAll()
+      return { rules, unreadable: unreadable.map(unreadableReminders) }
     }
-    return rules
+    try {
+      return { rules: [await reminders.read(ownerUserId)], unreadable: [] }
+    } catch (err: unknown) {
+      if (!(err instanceof CalendarRuleUnreadableError)) throw err
+      return { rules: [], unreadable: [unreadableReminders(ownerUserId)] }
+    }
   }
 
   async function saveReminders(input: SaveSourceRuleInput): Promise<RuleChangeResult> {
-    const userId = input.ownerUserId
+    const { ownerUserId: userId, locale = 'en' } = input
     if (userId === null || input.id !== remindersRuleId(userId)) return NOT_FOUND
     // A cleared `mute` arrives as an absent key: the front door removes a `null`.
-    const parsed = MyCalendarNotificationsSchema.safeParse({
-      ...remindersConfigOf(defaultCalendarNotifications()),
-      ...input.config,
-      remindersEnabled: input.enabled,
-    })
+    const { [SUGGESTED_REMINDERS_KEY]: _hint, ...config } = input.config
+    const parsed = KeptCalendarNotificationsSchema.safeParse(
+      {
+        ...remindersConfigOf(defaultCalendarNotifications()),
+        ...config,
+        remindersEnabled: input.enabled,
+      },
+      { error: ISSUE_TEXTS[locale] },
+    )
     if (!parsed.success) return invalid(parsed.error)
     if (Object.keys(parsed.data.followed).length > CALENDAR_NOTIFICATIONS_FOLLOWED_MAX) {
-      const message = calendarText('en', 'reminders.tooManyFollowed', {
+      const message = calendarText(locale, 'reminders.tooManyFollowed', {
         count: CALENDAR_NOTIFICATIONS_FOLLOWED_MAX,
       })
       return { status: 'invalid', issues: [{ path: 'followed', message }] }
     }
     const done = await reminders.change(userId, input.ifRev, () => parsed.data, deps.now())
     if (done.status === 'conflict') {
-      return { status: 'conflict', rule: remindersView(done.rule, 'en') }
+      return { status: 'conflict', rule: remindersView(done.rule, locale) }
     }
     deps.onRemindersChanged()
-    return { status: 'saved', rule: remindersView(done.rule, 'en') }
+    return { status: 'saved', rule: remindersView(done.rule, locale) }
   }
 
   async function saveDigest(input: SaveSourceRuleInput): Promise<RuleChangeResult> {
-    const { ownerUserId, id, ifRev, enabled } = input
+    const { ownerUserId, id, ifRev, enabled, locale = 'en' } = input
     if (ownerUserId === null) return NOT_FOUND
-    const parsed = DigestConfigSchema.safeParse(input.config)
+    const parsed = DigestConfigSchema.safeParse(input.config, { error: ISSUE_TEXTS[locale] })
     if (!parsed.success) return invalid(parsed.error)
     const issues: RuleIssue[] = []
     const name = input.name.trim()
     if (name === '') {
-      issues.push({ path: 'name', message: calendarText('en', 'digest.nameRequired') })
+      issues.push({ path: 'name', message: calendarText(locale, 'digest.nameRequired') })
     }
     if (parsed.data.schedule.modes !== undefined) {
-      issues.push({ path: 'schedule', message: calendarText('en', 'digest.modesRefused') })
+      issues.push({ path: 'schedule', message: calendarText(locale, 'digest.modesRefused') })
     }
     if (issues.length > 0) return { status: 'invalid', issues }
     const now = deps.now()
@@ -176,7 +214,7 @@ export function createCalendarRuleSource(
         updatedAt: now,
       })
       if (created === null) throw new Error('a new calendar digest got an id already in use')
-      return { status: 'saved', rule: digestView(created, 'en') }
+      return { status: 'saved', rule: digestView(created, locale) }
     }
     let conflict = false
     const stored = await digests.update(id, (current) => {
@@ -186,7 +224,7 @@ export function createCalendarRuleSource(
       return { ...current, name, enabled, config, rev: current.rev + 1, updatedAt: now }
     })
     if (stored === null || stored.ownerUserId !== ownerUserId) return NOT_FOUND
-    return { status: conflict ? 'conflict' : 'saved', rule: digestView(stored, 'en') }
+    return { status: conflict ? 'conflict' : 'saved', rule: digestView(stored, locale) }
   }
 
   return {
@@ -195,14 +233,20 @@ export function createCalendarRuleSource(
       return [digestKind(locale, options), remindersKind(locale, defaultCalendarNotifications())]
     },
 
-    listRules: async ({ kindId, ownerUserId, locale = 'en' }) => [
-      ...(kindId === undefined || kindId === REMINDERS_KIND_ID
-        ? (await remindersOf(ownerUserId)).map((rule) => remindersView(rule, locale))
-        : []),
-      ...(kindId === undefined || kindId === DIGEST_KIND_ID
-        ? (await digestsOf(ownerUserId)).map((rule) => digestView(rule, locale))
-        : []),
-    ],
+    listRules: async ({ kindId, ownerUserId, locale = 'en' }): Promise<SourceRuleList> => {
+      const nothing = { rules: [], unreadable: [] }
+      const wants = (id: string): boolean => kindId === undefined || kindId === id
+      const people = wants(REMINDERS_KIND_ID) ? await remindersOf(ownerUserId) : nothing
+      const listed = wants(DIGEST_KIND_ID) ? await digestsOf(ownerUserId) : nothing
+      const unreadable = [...people.unreadable, ...listed.unreadable]
+      return {
+        rules: [
+          ...people.rules.map((rule) => remindersView(rule, locale)),
+          ...listed.rules.map((rule) => digestView(rule, locale)),
+        ],
+        ...(unreadable.length > 0 ? { unreadable } : {}),
+      }
+    },
 
     saveRule: async (input) => {
       if (input.kindId === REMINDERS_KIND_ID) return saveReminders(input)
@@ -210,7 +254,7 @@ export function createCalendarRuleSource(
       return NOT_FOUND
     },
 
-    setRuleEnabled: async ({ id, enabled }) => {
+    setRuleEnabled: async ({ id, enabled, locale = 'en' }) => {
       const userId = userOfRemindersId(id)
       if (userId !== null) {
         const done = await reminders.change(
@@ -220,14 +264,14 @@ export function createCalendarRuleSource(
           deps.now(),
         )
         deps.onRemindersChanged()
-        return { status: 'saved', rule: remindersView(done.rule, 'en') }
+        return { status: 'saved', rule: remindersView(done.rule, locale) }
       }
       const stored = await digests.update(id, (current) =>
         current.enabled === enabled
           ? null
           : { ...current, enabled, rev: current.rev + 1, updatedAt: deps.now() },
       )
-      return stored === null ? NOT_FOUND : { status: 'saved', rule: digestView(stored, 'en') }
+      return stored === null ? NOT_FOUND : { status: 'saved', rule: digestView(stored, locale) }
     },
 
     deleteRule: async ({ id }) => {
@@ -241,17 +285,17 @@ export function createCalendarRuleSource(
       return (await digests.remove(id, deps.now())) ? { status: 'done' } : NOT_FOUND
     },
 
-    testRule: async () => ({
+    testRule: async ({ locale = 'en' }) => ({
       status: 'refused',
       code: 'cannot-test',
-      message: 'Calendar rules cannot be tested.',
+      message: calendarText(locale, 'cannotTest'),
     }),
 
     removeUser: async ({ userId }) => {
       const { rules, unreadable } = await digests.list()
       if (unreadable.length > 0) {
         logger.warn('a deleted person may keep a calendar digest that cannot be read', {
-          meta: { userId, ruleIds: [...unreadable] },
+          meta: { userId, ruleIds: unreadable.map((row) => row.id) },
         })
       }
       const theirs = rules.filter((rule) => rule.ownerUserId === userId)

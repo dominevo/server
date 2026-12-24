@@ -4,16 +4,23 @@
  * "there is no digest".
  */
 import type { RecordKindHandle, RecordsAccess } from '@dominevo/types'
+import { z } from 'zod'
 import { calendarsRecordKinds } from '../record-kinds.js'
 import { DigestRuleBodySchema, type DigestRule, type DigestRuleBody } from './digest-rule.js'
 
 const PAGE = 200
 
+export interface UnreadableDigest {
+  readonly id: string
+  /** As far as the row still says it. */
+  readonly ownerUserId?: string
+}
+
 export interface StoredDigests {
   /** The rules that exist: one deleted by its owner is not among them. */
   readonly rules: readonly DigestRule[]
-  /** The ids of the rows that could not be read as a rule. */
-  readonly unreadable: readonly string[]
+  /** The rows that could not be read as a rule. */
+  readonly unreadable: readonly UnreadableDigest[]
 }
 
 export class DigestRuleUnreadableError extends Error {
@@ -21,6 +28,11 @@ export class DigestRuleUnreadableError extends Error {
     super('the stored calendar digest cannot be read')
     this.name = 'DigestRuleUnreadableError'
   }
+}
+
+function unreadableRow(id: string, data: unknown): UnreadableDigest {
+  const owner = z.object({ ownerUserId: z.string().min(1) }).safeParse(data)
+  return owner.success ? { id, ownerUserId: owner.data.ownerUserId } : { id }
 }
 
 /** The stored row after a change, or `null` to leave it as it is. */
@@ -57,7 +69,7 @@ export class DigestStore {
 
   async list(): Promise<StoredDigests> {
     const rules: DigestRule[] = []
-    const unreadable: string[] = []
+    const unreadable: UnreadableDigest[] = []
     let cursor: string | undefined
     do {
       const page = await this.kind.query({
@@ -67,7 +79,7 @@ export class DigestStore {
       })
       for (const row of page.records) {
         const parsed = DigestRuleBodySchema.safeParse(row.data)
-        if (!parsed.success) unreadable.push(row.id)
+        if (!parsed.success) unreadable.push(unreadableRow(row.id, row.data))
         else if (parsed.data.removedAt === undefined) rules.push({ ...parsed.data, id: row.id })
       }
       cursor = page.nextCursor ?? undefined

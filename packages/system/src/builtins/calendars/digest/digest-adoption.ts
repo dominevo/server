@@ -13,9 +13,13 @@ import {
   type NotificationTargetsRead,
 } from '@dominevo/types'
 import { messageOf } from '../calendars-write-access.js'
-import type { DigestUser } from './digest-producer.js'
 import { DigestConfigSchema, type DigestConfig } from './digest-rule.js'
-import type { DigestStore } from './digest-store.js'
+import { DigestRuleUnreadableError, type DigestStore } from './digest-store.js'
+
+export interface DigestUser {
+  readonly id: string
+  readonly isAdmin: boolean
+}
 
 export interface DigestAdoptionDeps {
   readonly store: Pick<DigestStore, 'row' | 'create'>
@@ -60,8 +64,21 @@ export function createDigestAdoption(deps: DigestAdoptionDeps): ICalendarDigestA
    */
   let queue: Promise<unknown> = Promise.resolve()
 
+  /** Whether something is stored under that id; the reason when it is and cannot be read. */
+  async function storedUnder(id: string): Promise<boolean | string> {
+    try {
+      return (await deps.store.row(id)) !== null
+    } catch (err: unknown) {
+      if (!(err instanceof DigestRuleUnreadableError)) throw err
+      return `the calendars already hold a digest under the id ${id} and cannot read it`
+    }
+  }
+
   async function adopt(rule: CalendarDigestAdoptInput): Promise<CalendarDigestAdoptOutput> {
-    if ((await deps.store.row(rule.id)) !== null) return { status: 'already' }
+    const stored = await storedUnder(rule.id)
+    // An answer, not a throw: after a throw the rule would wait for ever and nobody would send it.
+    if (typeof stored === 'string') return { status: 'refused', reason: stored }
+    if (stored) return { status: 'already' }
     const parsed = DigestConfigSchema.safeParse(rule.config)
     if (!parsed.success) {
       const fields = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')
