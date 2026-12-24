@@ -30,10 +30,10 @@ export function visibleRange(view: CalendarView, anchorMs: number): DayRange {
   }
 }
 
-/** The days the Agenda section lists: from the given day on. */
-export function agendaRange(fromMs: number): DayRange {
+/** The days the Agenda section lists: from the given day on, `windows` times its window of days. */
+export function agendaRange(fromMs: number, windows = 1): DayRange {
   const day = startOfDay(fromMs)
-  return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS) }
+  return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS * windows) }
 }
 
 /** The window asked of the hub: the visible days with a day of slack each side (all-day events are UTC dates). */

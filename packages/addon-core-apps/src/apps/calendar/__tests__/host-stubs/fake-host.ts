@@ -16,6 +16,13 @@ interface Children {
   readonly children?: ReactNode
 }
 
+interface ScrollMetrics {
+  readonly offsetY: number
+  readonly viewportHeight: number
+  readonly contentHeight: number
+}
+const AT_END: ScrollMetrics = { offsetY: 1200, viewportHeight: 800, contentHeight: 2000 }
+
 /** Everything a spec can steer or read. `setHost` re-renders every consumer. */
 export interface FakeHost {
   hub: Record<string, Handler>
@@ -41,6 +48,12 @@ export interface FakeHost {
   bottomInset: number
   /** The section each `AppSections` state key was left on, as the kit remembers it. */
   sectionMemory: Map<string, string>
+  /** Where a screen scroller is when a spec scrolls it; the default is its very end. */
+  scrollMetrics: ScrollMetrics
+  /** The hub and the person signed in: what the host keys `useKitStorage` by. */
+  scope: string
+  /** The device store per hub and person (`useKitStorage`). */
+  personStored: Map<string, string>
 }
 
 /** The made-up sizes of a measured host: one child of a row, and the width a scroller shows. */
@@ -50,11 +63,11 @@ export const STRIP = 200
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map() }
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() }
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map() })
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [], back: null, bottomInset: 0, sectionMemory: new Map(), scrollMetrics: AT_END, scope: 'hub-a/alice', personStored: new Map() })
   platform.OS = 'ios'
   bump()
 }
@@ -161,10 +174,10 @@ function View({ children, testID, accessibilityLabel, style, onLayout }: ViewLik
 interface ScrollHandle {
   readonly scrollTo: (to: { readonly x?: number }) => void
 }
-function ScrollView({ children, testID, onLayout, ref }: ViewLike & { readonly ref?: Ref<ScrollHandle> }): ReactNode {
+function ScrollView({ children, testID, onLayout, ref, contentContainerStyle }: ViewLike & { readonly ref?: Ref<ScrollHandle>; readonly contentContainerStyle?: Style }): ReactNode {
   const element = useLayoutOnce(onLayout, () => ({ x: 0, width: STRIP }))
   useImperativeHandle(ref, () => ({ scrollTo: ({ x }) => void host.scrolled.push(x ?? 0) }), [])
-  return createElement('div', { ref: element, 'data-testid': testID }, children)
+  return createElement('div', { ref: element, 'data-testid': testID, 'data-pad-bottom': padBottomOf(contentContainerStyle) }, children)
 }
 
 const plain =
@@ -244,9 +257,24 @@ function answer(cap: string, method: string, input: unknown): Promise<unknown> {
  * when a later read fails, and resolves `refetch` with the result: a screen that relies on a new object per read, or on the
  * data going away, must fail here as it would there.
  */
-function useCapQuery(cap: string, method: string, input?: unknown): QueryState & { readonly refetch: () => Promise<QueryState> } {
+interface CapQueryOptions {
+  readonly enabled?: boolean
+  readonly keepPrevious?: boolean
+}
+interface KeyedQueryState extends QueryState {
+  readonly key: string
+}
+const UNANSWERED: QueryState = { data: undefined, error: null, isError: false, isPending: true, isFetching: true }
+
+/**
+ * The host's query. As there, an input that changes starts unanswered at once, in the same render: only
+ * `keepPrevious` leaves the previous input's data up while the next loads (and drops it if that read fails).
+ */
+function useCapQuery(cap: string, method: string, input?: unknown, opts?: CapQueryOptions): QueryState & { readonly refetch: () => Promise<QueryState> } {
+  const enabled = opts?.enabled !== false
+  const keepPrevious = opts?.keepPrevious === true
   const key = JSON.stringify([cap, method, input ?? null])
-  const [state, setState] = useState<QueryState>({ data: undefined, error: null, isError: false, isPending: true, isFetching: true })
+  const [state, setState] = useState<KeyedQueryState>({ ...UNANSWERED, key })
   const latest = useRef<unknown>(undefined)
   const run = useCallback(async (): Promise<QueryState> => {
     setState((previous) => ({ ...previous, isFetching: true }))
@@ -258,16 +286,18 @@ function useCapQuery(cap: string, method: string, input?: unknown): QueryState &
     } catch (error) {
       result = { data: latest.current, error: error instanceof Error ? error : new Error(String(error)), isError: true, isPending: false, isFetching: false }
     }
-    setState(result)
+    setState({ ...result, key })
     return result
     // `key` stands for the input: a new object each render must not re-read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  // A query that is switched off asks nothing, as on the host.
   useEffect(() => {
     latest.current = undefined
-    void run()
-  }, [run])
-  return { ...state, refetch: run }
+    if (enabled) void run()
+  }, [run, enabled])
+  const shown: QueryState = state.key === key ? state : { ...UNANSWERED, data: keepPrevious ? state.data : undefined }
+  return { ...shown, refetch: run }
 }
 
 function useCapMutation(cap: string, method: string): { readonly mutateAsync: (input: unknown) => Promise<unknown>; readonly isPending: boolean } {
@@ -357,6 +387,34 @@ interface SelectorLike {
 const button = ({ label, onPress, disabled, testID }: ButtonLike): ReactNode =>
   createElement(Pressable, { onPress, disabled: disabled === true, testID }, createElement('span', null, label))
 
+/** `useKitStorage`: one store per hub and person, as the host keys it. */
+const personStorage = {
+  ready: true,
+  getItem: (key: string): Promise<string | null> => Promise.resolve(host.personStored.get(`${host.scope}/${key}`) ?? null),
+  setItem: (key: string, value: string): Promise<void> => {
+    host.personStored.set(`${host.scope}/${key}`, value)
+    return Promise.resolve()
+  },
+  removeItem: (key: string): Promise<void> => {
+    host.personStored.delete(`${host.scope}/${key}`)
+    return Promise.resolve()
+  },
+}
+
+interface ScrollEventLike {
+  readonly nativeEvent: { readonly contentOffset: { readonly y: number }; readonly layoutMeasurement: { readonly height: number }; readonly contentSize: { readonly height: number } }
+}
+interface ScreenScrollLike extends Children {
+  readonly testID?: string
+  readonly onScroll?: (event: ScrollEventLike) => void
+}
+/** The kit's screen scroller: a scroll tells `onScroll` where `host.scrollMetrics` says the list is. It measures nothing. */
+function ScreenScroll({ children, testID, onScroll }: ScreenScrollLike): ReactNode {
+  const scrolled = (): void =>
+    onScroll?.({ nativeEvent: { contentOffset: { y: host.scrollMetrics.offsetY }, layoutMeasurement: { height: host.scrollMetrics.viewportHeight }, contentSize: { height: host.scrollMetrics.contentHeight } } })
+  return createElement('div', { 'data-testid': testID, onScroll: scrolled }, children)
+}
+
 const DISMISS_MS = 450
 
 interface SectionLike {
@@ -373,7 +431,8 @@ interface AppSectionsLike {
 
 /**
  * The kit's bottom bar, as the host behaves: the active section is its own state, set once at mount from what the
- * state key remembers, else `initial`, else the first section; only the active section is rendered; a press on a tab
+ * state key remembers, else `initial`, else the first section; only the active section is rendered, in ONE slot (so
+ * two sections that render the same component are the same React instance unless they carry a key); a press on a tab
  * reports through `onChange`; a section that is no longer listed falls back WITHOUT reporting.
  */
 function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSectionsLike): ReactNode {
@@ -387,7 +446,7 @@ function AppSections({ sections, initial, stateKey = 'app', onChange }: AppSecti
   return createElement(
     'div',
     { 'data-testid': 'app-sections', 'data-active': active?.id },
-    createElement('div', { key: active?.id }, active?.render()),
+    createElement('div', null, active?.render()),
     sections.map((section) => createElement(Pressable, { key: section.id, onPress: () => choose(section.id), testID: `section-tab-${section.id}`, accessibilityLabel: section.label })),
   )
 }
@@ -409,6 +468,10 @@ export const kit = {
     return host.launch
   },
   useKitHubStorage: () => storage,
+  useKitStorage: () => {
+    useHostVersion()
+    return personStorage
+  },
   useDateLocale: (): string => 'en',
   weekdayInitials: (): readonly string[] => ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
   useKitWideDetailLayout: (): boolean => {
@@ -449,7 +512,7 @@ export const kit = {
       { 'data-testid': 'swatch-grid', 'data-selected': selected },
       swatches.map((swatch) => createElement('div', { key: swatch.id, 'data-swatch': swatch.id, 'data-color': swatch.color, role: 'button', onClick: () => onSelect(swatch.id) })),
     ),
-  KitScreenScroll: plain('div'),
+  KitScreenScroll: ScreenScroll,
   ScreenToolbar: ({ title, actions }: { readonly title: string; readonly actions?: readonly ActionLike[] }): ReactNode =>
     createElement(
       'div',

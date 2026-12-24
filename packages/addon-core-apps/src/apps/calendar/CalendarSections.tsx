@@ -4,49 +4,82 @@
  * three; a hub that answered it has no notification rules for the calendars has no Notifications section.
  *
  * The bar is the kit's `AppSections`, unchanged. It is mounted again under a new key whenever the app asks for a
- * section (`calendar-sections-context`): the host's Back, a launch target, a window that became wide on "Calendars".
+ * section (`calendar-sections-context`): the host's Back, a day link, a window that became wide on "Calendars".
  */
-import React, { useEffect, useMemo } from 'react'
-import { AppSections, type KitAppSection } from '@dominevo/viewer-kit'
+import React, { useEffect, useLayoutEffect, useMemo } from 'react'
+import { AppSections, useKitLaunchParams, type KitAppSection } from '@dominevo/viewer-kit'
 import { useKitWideDetailLayout } from './kit-parts.js'
 import { CalendarScreen } from './CalendarScreen.js'
 import { CalendarsScreen } from './CalendarsScreen.js'
 import { NotificationsScreen } from './NotificationsScreen.js'
+import { useCalendarDay } from './calendar-day-context.js'
 import { useCalendarNotify } from './calendar-notify-context.js'
 import { useCalendarSections } from './calendar-sections-context.js'
-import { isSectionId, sectionIds, sectionsStateKey, shownSection, type CalendarSectionId } from './calendar-sections.js'
+import { sectionIds, shownSection, type CalendarSectionId } from './calendar-sections.js'
 import { useCalendarText } from './use-calendar-text.js'
 
-type SectionParts = Omit<KitAppSection, 'id'>
+type SectionParts = Omit<KitAppSection, 'id' | 'render'> & { readonly page: React.JSX.Element }
 
-export function CalendarSections(): React.JSX.Element {
+interface SectionFrameProps {
+  readonly id: CalendarSectionId
+  readonly children: React.ReactNode
+}
+
+/**
+ * One section as the bar mounts it. It tells the app it is the one showing, whatever made the kit show it (a press, a
+ * section the kit restored, a fallback). It is keyed by its id where it is rendered: the kit draws every section in one
+ * slot, and the Calendar and the Agenda are the same component, so without a key React would hand one's state (an open
+ * sheet, a tap still waiting for the hub) to the other.
+ */
+function SectionFrame({ id, children }: SectionFrameProps): React.JSX.Element {
+  const { noteActive } = useCalendarSections()
+  // Before any effect of the section itself: an effect in it may already ask the app for another section.
+  useLayoutEffect(() => noteActive(id), [id, noteActive])
+  return <>{children}</>
+}
+
+export function CalendarSections(): React.JSX.Element | null {
   const t = useCalendarText()
   const wide = useKitWideDetailLayout()
   const notify = useCalendarNotify()
-  const { active, initial, request, open, noteActive } = useCalendarSections()
+  const { active, initial, stateKey, open } = useCalendarSections()
   const ids = useMemo(() => sectionIds({ wide, notifyAbsent: notify.read === 'absent' }), [wide, notify.read])
   const shown = shownSection(active, ids)
   // The section the person was on is gone (the window became wide on "Calendars"): show the first one.
   useEffect(() => {
     if (shown !== active) open(shown)
   }, [shown, active, open])
+  // A link that has not been answered yet, while a section that cannot answer it is showing: the Calendar answers it.
+  const params = useKitLaunchParams()
+  const { landingApplied } = useCalendarDay()
+  useEffect(() => {
+    if (params['target'] === undefined || landingApplied.current === params) return
+    if (active === 'calendars' || active === 'notify') open('calendar')
+  }, [params, active, open, landingApplied])
 
   const parts: Readonly<Record<CalendarSectionId, SectionParts>> = {
-    calendar: { label: t('v2.calendarApp.title'), icon: 'calendar', render: () => <CalendarScreen mode="calendar" /> },
-    agenda: { label: t('v2.calendarApp.view.agenda'), icon: 'list', render: () => <CalendarScreen mode="agenda" /> },
-    calendars: { label: t('v2.calendarApp.calendars'), icon: 'layers', render: () => <CalendarsScreen /> },
-    notify: { label: t('v2.calendarApp.notify.title'), icon: 'bell', render: () => <NotificationsScreen /> },
+    calendar: { label: t('v2.calendarApp.title'), icon: 'calendar', page: <CalendarScreen mode="calendar" /> },
+    agenda: { label: t('v2.calendarApp.view.agenda'), icon: 'list', page: <CalendarScreen mode="agenda" /> },
+    calendars: { label: t('v2.calendarApp.calendars'), icon: 'layers', page: <CalendarsScreen /> },
+    notify: { label: t('v2.calendarApp.notify.title'), icon: 'bell', page: <NotificationsScreen /> },
   }
-  const stateKey = sectionsStateKey(request)
+  // Whose bar this is has not been read yet (one turn of the device store).
+  if (stateKey === null) return null
   return (
     <AppSections
       key={stateKey}
       stateKey={stateKey}
       initial={shownSection(initial, ids)}
-      sections={ids.map((id) => ({ id, ...parts[id] }))}
-      onChange={(id) => {
-        if (isSectionId(id)) noteActive(id)
-      }}
+      sections={ids.map((id) => ({
+        id,
+        label: parts[id].label,
+        icon: parts[id].icon,
+        render: () => (
+          <SectionFrame key={id} id={id}>
+            {parts[id].page}
+          </SectionFrame>
+        ),
+      }))}
     />
   )
 }

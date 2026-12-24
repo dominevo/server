@@ -39,6 +39,11 @@ export interface SheetRequests {
   readonly dismiss: () => void
   readonly requestEvent: (event: CalendarEvent) => void
   readonly requestSheet: (next: CalendarSheet) => void
+  /**
+   * Something wants to take the person away from what is open (a link to a day). Like any request it waits for a write
+   * in flight and asks before typed input is thrown away; only then is the sheet closed and `then` run.
+   */
+  readonly requestLeave: (then: () => void) => void
   /** The person did something else: whatever is still waiting to open is dropped. */
   readonly supersede: () => void
   /** The open sheet's identity, to be checked when a write answers. */
@@ -137,6 +142,19 @@ export function useSheetRequests(deps: SheetRequestDeps): SheetRequests {
     },
     [request],
   )
+  const requestLeave = useCallback(
+    (then: () => void): void => {
+      void request(
+        () => {
+          then()
+          return SHEET_CLOSED
+        },
+        { waitForAnswers: false },
+        'leave',
+      )
+    },
+    [request],
+  )
   const supersede = useCallback(() => {
     ticketRef.current += 1
     queued.current = null
@@ -181,6 +199,7 @@ export function useSheetRequests(deps: SheetRequestDeps): SheetRequests {
     dismiss,
     requestEvent,
     requestSheet,
+    requestLeave,
     supersede,
     instance: useCallback(() => instanceRef.current, []),
     isCurrent: useCallback((instance: number) => mounted.current && instanceRef.current === instance, []),

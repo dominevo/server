@@ -3,7 +3,7 @@
  * is gone, the host's Back, and the key the bar is mounted under.
  */
 import { describe, expect, it } from 'vitest'
-import { FIRST_SECTION, backStep, isSectionId, sectionIds, sectionsStateKey, shownSection } from '../calendar-sections.js'
+import { FIRST_SECTION, backStep, sectionIds, sectionsStateKey, shownSection } from '../calendar-sections.js'
 
 describe('sectionIds', () => {
   it('a phone has four sections, in the bar order', () => {
@@ -46,16 +46,17 @@ describe('backStep', () => {
 })
 
 describe('sectionsStateKey', () => {
-  it('resumes under one key, and gives every request a key of its own', () => {
-    expect(sectionsStateKey(0)).toBe('calendar')
-    expect(sectionsStateKey(1)).not.toBe(sectionsStateKey(0))
-    expect(sectionsStateKey(2)).not.toBe(sectionsStateKey(1))
+  const key = (scope: string, evaluation: string, request: number): string => sectionsStateKey({ scope, evaluation, request })
+  it('before any request is the same at every evaluation, so the kit restores the section last chosen there', () => {
+    expect(key('p1', 'e1', 0)).toBe(key('p1', 'e2', 0))
   })
-})
-
-describe('isSectionId', () => {
-  it('knows the four sections and nothing else', () => {
-    expect(isSectionId('agenda')).toBe(true)
-    expect(isSectionId('settings')).toBe(false)
+  it('is another key for another hub or person, with or without a request', () => {
+    expect(key('p1', 'e1', 0)).not.toBe(key('p2', 'e1', 0))
+    expect(key('p1', 'e1', 3)).not.toBe(key('p2', 'e1', 3))
+  })
+  it('a request gets a key of its own, never one another evaluation used', () => {
+    expect(key('p1', 'e1', 1)).not.toBe(key('p1', 'e1', 0))
+    expect(key('p1', 'e1', 2)).not.toBe(key('p1', 'e1', 1))
+    expect(key('p1', 'e1', 1)).not.toBe(key('p1', 'e2', 1))
   })
 })
