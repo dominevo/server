@@ -102,7 +102,7 @@ export function createSystemEventsRouter(eb: EventBusService) {
   return trpcRouter({
     getRecent: protectedProcedure.input(GetRecentInputSchema).query(({ input, ctx }) => {
       // SECURITY (F0.5): filter the history to what a device-restricted scoped
-      // token may view. null ⇒ admin / broad category-view operator ⇒ unfiltered.
+      // token may view. null ⇒ admin ⇒ unfiltered.
       // An owner-only category (D224) is not history anyone may read. Both
       // projections run BEFORE the limit, so N asked is N public rows answered.
       const keep = scopedEventVisibility(ctx.user, ctx.deviceScopeLookup)

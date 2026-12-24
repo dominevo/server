@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The hub answers which devices a person reaches when they save a dashboard
+- Dashboards are open to administrators only until the dashboards app ships
+- The dashboards changed hint reaches only the people who may open that dashboard
 
 ## [0.1.207] - 2026-12-24
 

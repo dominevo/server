@@ -13,18 +13,23 @@ const lookup: DeviceScopeLookup = {
   getLocation: () => null,
 }
 
-function rights(items: readonly GrantItem[] | null, isAdmin = false, deviceId = CAMERA) {
+function rights(
+  items: readonly GrantItem[] | null,
+  isAdmin = false,
+  deviceId = CAMERA,
+  over: Partial<DeviceScopeLookup> = {},
+) {
   const scopes: UserScope[] = items === null ? [] : [{ type: 'grants', items: [...items] }]
-  const reach = personDeviceReachOf(lookup)({ userId: 'ann', isAdmin, scopes })
+  const reach = personDeviceReachOf({ ...lookup, ...over })({ userId: 'ann', isAdmin, scopes })
   return {
-    sees: reach.sees(deviceId),
+    sight: reach.sight(deviceId),
     command: reach.mayCommand(deviceId),
     watch: reach.mayWatch(deviceId),
     chart: reach.mayChart(deviceId),
   }
 }
 
-const NOTHING = { sees: false, command: false, watch: false, chart: false }
+const NOTHING = { sight: 'hidden', command: false, watch: false, chart: false }
 
 describe('personDeviceReachOf', () => {
   beforeEach(async () => {
@@ -35,16 +40,39 @@ describe('personDeviceReachOf', () => {
   it('a person with no grant reaches nothing, an administrator everything', () => {
     expect(rights(null)).toEqual(NOTHING)
     expect(rights([])).toEqual(NOTHING)
-    expect(rights(null, true)).toEqual({ sees: true, command: true, watch: true, chart: true })
+    expect(rights(null, true)).toEqual({
+      sight: 'seen',
+      command: true,
+      watch: true,
+      chart: true,
+    })
   })
 
   it('a device grant opens that device only', () => {
     const items: GrantItem[] = [{ kind: 'device', deviceId: CAMERA }]
-    expect(rights(items)).toMatchObject({ sees: true, watch: true })
+    expect(rights(items)).toMatchObject({ sight: 'seen', watch: true })
     expect(rights(items, false, OTHER)).toEqual(NOTHING)
   })
 
   it('the history is an administrator read today, so nobody else may chart', () => {
-    expect(rights([{ kind: 'all-devices' }])).toMatchObject({ sees: true, chart: false })
+    expect(rights([{ kind: 'all-devices' }])).toMatchObject({ sight: 'seen', chart: false })
+  })
+
+  it('a device the mirror does not know is unknown, never hidden, but for an administrator', () => {
+    const all: GrantItem[] = [{ kind: 'all-devices' }]
+    const PARENT = 70
+    const cold: Partial<DeviceScopeLookup>[] = [
+      { getType: () => null },
+      { getOwner: () => undefined },
+      // An accessory follows its camera: not knowing the camera is not knowing it.
+      { getAncestors: () => [PARENT], getOwner: (id) => (id === PARENT ? undefined : null) },
+    ]
+    for (const over of cold) {
+      expect(rights(all, false, CAMERA, over).sight).toBe('unknown')
+      expect(rights([], false, CAMERA, over).sight).toBe('unknown')
+      expect(rights(null, true, CAMERA, over).sight).toBe('seen')
+    }
+    const owned: Partial<DeviceScopeLookup> = { getOwner: () => 'bob' }
+    expect(rights(all, false, CAMERA, owned).sight).toBe('hidden')
   })
 })

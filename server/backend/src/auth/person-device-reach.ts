@@ -23,6 +23,17 @@ const CAMERA_PROBES = ['snapshot.getSnapshot', 'webrtcSession.createSession'] as
  */
 const CHART_PROBE = 'deviceHistory.query'
 
+/**
+ * Whether the hub's mirror knows the device and what it hangs from. Ownership is the read that
+ * tells: `undefined` is a mirror still cold, or a device just added, and asking has it fetched.
+ */
+function isKnown(deviceId: number, lookup: DeviceScopeLookup): boolean {
+  if (lookup.getType(deviceId) === null) return false
+  const chain = [deviceId, ...lookup.getAncestors(deviceId)]
+  const { getOwner } = lookup
+  return getOwner === undefined || chain.every((id) => getOwner(id) !== undefined)
+}
+
 export function personDeviceReachOf(lookup: DeviceScopeLookup): PersonDeviceReachOf {
   return (person) => {
     const principal: AuthPrincipal = {
@@ -34,7 +45,11 @@ export function personDeviceReachOf(lookup: DeviceScopeLookup): PersonDeviceReac
     const may = (path: string, deviceId: number): boolean =>
       authorize(principal, { kind: 'procedure', path, input: { deviceId }, lookup }).ok
     return {
-      sees: (deviceId) => may(DEVICE_VIEW_PROBE, deviceId),
+      sight: (deviceId) => {
+        // An administrator sees every device, known here or not.
+        if (!person.isAdmin && !isKnown(deviceId, lookup)) return 'unknown'
+        return may(DEVICE_VIEW_PROBE, deviceId) ? 'seen' : 'hidden'
+      },
       mayCommand: (deviceId) => may(DEVICE_COMMAND_PROBE, deviceId),
       mayWatch: (deviceId) => CAMERA_PROBES.every((path) => may(path, deviceId)),
       mayChart: (deviceId) => may(CHART_PROBE, deviceId),

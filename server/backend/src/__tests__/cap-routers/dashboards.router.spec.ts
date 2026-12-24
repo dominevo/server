@@ -12,6 +12,7 @@ const REFUSED = { status: 'refused', code: 'invalid', message: 'no' } as const
 const spy = vi.fn(async (_input: unknown): Promise<unknown> => REFUSED)
 const router = buildMountedCapRouterForTest('dashboards', () => new Proxy({}, { get: () => spy }))
 const FEATURE: GrantItem = { kind: 'feature', featureId: 'dashboards', effect: 'grant' }
+const DENIED: GrantItem = { kind: 'feature', featureId: 'dashboards', effect: 'revoke' }
 
 function person(items: readonly GrantItem[]): TrpcContext {
   const scopes: readonly UserScope[] = [{ type: 'grants', items: [...items] }]
@@ -51,13 +52,18 @@ describe('dashboards router', () => {
     expect(spy.mock.calls[0]?.[0]).toMatchObject(input)
   })
 
-  it('is refused on every method to a person without the feature', async () => {
+  it('is open to a person with the feature, and refused on every method without it', async () => {
     for (const [method, input] of CALLS) {
-      expect(
-        await invokeProcedure(router, method, person([{ kind: 'all-devices' }]), input),
-      ).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+      const call = (items: readonly GrantItem[]) =>
+        invokeProcedure(router, method, person([{ kind: 'all-devices' }, ...items]), input)
+      spy.mockClear()
+      expect(await call([DENIED])).toMatchObject({ ok: false, code: 'FORBIDDEN' })
+      expect(spy).not.toHaveBeenCalled()
+      // The same person without the denial: the viewer role holds the feature. What the provider
+      // answers here is no list or document, so only the call itself says it was let in.
+      await call([])
+      expect(spy).toHaveBeenCalledTimes(1)
     }
-    expect(spy).not.toHaveBeenCalled()
   })
 
   it('stamps the caller of the session over the one in the input', async () => {
