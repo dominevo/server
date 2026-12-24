@@ -148,6 +148,9 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
     // its own: a request that carries both a length and `transfer-encoding: chunked` is refused
     // by the upstream's parser with an empty 400.
     delete headers['transfer-encoding']
+    // `trailer` belongs to that framing too: node throws on it when the body has a length, and
+    // the client, already hijacked from the framework, would never be answered.
+    delete headers.trailer
     headers['content-length'] = replayBody.byteLength
   }
   headers[DATAPLANE_SECRET_HEADER] = secret

@@ -129,6 +129,58 @@ describe('proxyToUpstream', () => {
     expect(framing).toEqual({ length: String(Buffer.byteLength(body)), encoding: undefined })
   })
 
+  it('answers a client that announced a trailer: the announcement is dropped with its framing', async () => {
+    let announced: string | undefined = 'unset'
+    const upstreamPort = await listen(
+      createServer((req, res) => {
+        announced = req.headers.trailer
+        req.resume()
+        req.on('end', () => res.writeHead(200, { 'content-length': '2' }).end('ok'))
+      }),
+    )
+    let thrown: unknown = null
+    const proxyPort = await listen(
+      createServer((req, res) => {
+        req.resume()
+        req.on('end', () => {
+          try {
+            proxyToUpstream({
+              baseUrl: `http://127.0.0.1:${upstreamPort}`,
+              secret: 'test-secret',
+              upstreamPath: req.url ?? '/',
+              clientReq: req,
+              clientRes: res,
+              replayBody: Buffer.from('{}'),
+            })
+          } catch (err) {
+            thrown = err
+            res.writeHead(500).end()
+          }
+        })
+      }),
+    )
+    const status = await new Promise<number>((resolve, reject) => {
+      const post = request(
+        {
+          host: '127.0.0.1',
+          port: proxyPort,
+          path: '/backend/say',
+          method: 'POST',
+          headers: { 'transfer-encoding': 'chunked', trailer: 'x-t' },
+        },
+        (res) => {
+          res.resume()
+          res.on('end', () => resolve(res.statusCode ?? 0))
+        },
+      )
+      post.on('error', reject)
+      post.end('{}')
+    })
+    expect(thrown).toBeNull()
+    expect(status).toBe(200)
+    expect(announced).toBeUndefined()
+  })
+
   it('keeps the CORS headers the edge stamped on the hijacked response (D707)', async () => {
     const upstreamPort = await listen(
       createServer((_req, res) => {
