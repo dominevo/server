@@ -60,12 +60,16 @@ describe('the controls of a tile', () => {
       parts.map((part) => (part.type === 'action' ? part.label.text : part.type)),
     )
 
-  it('of a player give up the volume, never the mute, for what comes after it', () => {
+  it('of a player keep volume, mute and remote before play and the tracks', () => {
     const playing = playerPlaying(101)
+    // Too narrow for the volume beside the remote: the mute stays, and what follows takes the room.
     expect(partsAt(playing, 80)).toEqual(['Mute'])
     expect(partsAt(playing, 150)).toEqual(['Mute', 'Pause'])
-    expect(partsAt(playing, 198)).toEqual(['Mute', 'Pause', 'Previous', 'Next'])
-    expect(partsAt(playing, 300)).toEqual(['stepper', 'Mute', 'Pause', 'Previous', 'Next'])
+    expect(partsAt(playing, 177)).toEqual(['Mute', 'Pause'])
+    expect(partsAt(playing, 178)).toEqual(['stepper', 'Mute'])
+    expect(partsAt(playing, 198)).toEqual(['stepper', 'Mute'])
+    expect(partsAt(playing, 218)).toEqual(['stepper', 'Mute', 'Pause'])
+    expect(partsAt(playing, 298)).toEqual(['stepper', 'Mute', 'Pause', 'Previous', 'Next'])
     expect(partsAt(playerOff(101), 300)).toEqual(['Turn on'])
   })
 
@@ -73,15 +77,22 @@ describe('the controls of a tile', () => {
     expect(partsAt(lampOn(101), 140)).toEqual(['Turn off', 'stepper'])
   })
 
-  it('are never fewer on a wider tile', () => {
-    const offered = [playerPlaying(101), playerOff(101), lampOn(101), lockLocked(101)]
+  it('never show a lower unit while a higher one, stepper included, is missing and would fit', () => {
+    const offered = [playerPlaying(101), playerOff(101), lampOn(101)]
+    const widthOf = (part: string): number => (part === 'stepper' ? 98 : 34)
+    const widthOfRow = (parts: readonly string[]): number =>
+      parts.reduce((sum, part) => sum + widthOf(part) + 6, -6)
     for (const one of offered) {
-      for (const height of [94, 146, 198]) {
-        const counts = Array.from(
-          { length: 400 },
-          (_, width) => shownControls(one, width, height).units.length,
-        )
-        expect(counts).toEqual([...counts].sort((a, b) => a - b))
+      const all = partsAt(one, 1000)
+      const remote = one.remote === true ? 40 : 0
+      for (let width = 0; width < 400; width += 1) {
+        const shown = partsAt(one, width)
+        const missing = all.findIndex((part) => !shown.includes(part))
+        if (missing < 0) continue
+        // The unit of the first part missing, whole, after everything above it.
+        const units = unitsOf(one).map(({ parts }) => parts.length)
+        const end = units.reduce((sum, count) => (sum > missing ? sum : sum + count), 0)
+        expect(widthOfRow(all.slice(0, end)) + remote).toBeGreaterThan(width)
       }
     }
   })

@@ -78,14 +78,18 @@ export interface ShownControls {
   readonly labelled: boolean
 }
 
-/** A unit without its stepper: the volume goes, its mute button stays. A stepper alone stays too. */
-function withoutStepper(unit: TileRowUnit): TileRowUnit {
+/** A unit without its stepper: the volume goes, its mute button stays. A stepper alone has no rest. */
+function withoutStepper(unit: TileRowUnit): readonly TileRowUnit[] {
   const buttons = unit.parts.filter(({ type }) => type !== 'stepper')
-  return buttons.length === 0 ? unit : { ...unit, parts: buttons }
+  const same = buttons.length === 0 || buttons.length === unit.parts.length
+  return same ? [] : [{ ...unit, parts: buttons }]
 }
 
-/** Drops whole units from the end, in priority order, never a `keep` one. */
-function leadingThatFit(
+/**
+ * Fills the rows in priority order. A unit that does not fit after those above it gives up its
+ * stepper; one that still does not fit closes the rows to all that follow, but a `keep` one.
+ */
+function fitting(
   units: readonly TileRowUnit[],
   width: number,
   rows: number,
@@ -93,35 +97,20 @@ function leadingThatFit(
   let row = 1
   let used = 0
   let full = false
-  return units.filter((unit) => {
+  const placed = (unit: TileRowUnit): boolean => {
     const wanted = unitWidth(unit, false)
     const next = used === 0 ? wanted : used + CONTROL_GAP_PX + wanted
-    if (!full && next <= width) {
-      used = next
-      return true
-    }
-    if (!full && row < rows && wanted <= width) {
-      row += 1
-      used = wanted
-      return true
-    }
+    if (next > width && (row === rows || wanted > width)) return false
+    if (next > width) row += 1
+    used = next > width ? wanted : next
+    return true
+  }
+  return units.flatMap((unit) => {
+    const fits = full ? undefined : [unit, ...withoutStepper(unit)].find(placed)
+    if (fits) return [fits]
     full = true
-    return unit.keep === true
+    return unit.keep === true ? [unit] : []
   })
-}
-
-/**
- * Steppers give way when more units fit without them. The larger of two counts that only grow with
- * the width: a wider tile never offers fewer units than a narrower one.
- */
-function fitting(
-  units: readonly TileRowUnit[],
-  width: number,
-  rows: number,
-): readonly TileRowUnit[] {
-  const whole = leadingThatFit(units, width, rows)
-  const compact = leadingThatFit(units.map(withoutStepper), width, rows)
-  return compact.length > whole.length ? compact : whole
 }
 
 /** A guarded tile (a lock, an alarm) spells its actions out when they all fit. */
