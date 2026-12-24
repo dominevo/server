@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
 - The dashboards capability, and a view or edit level when a dashboard is shared
 - A dashboard document that is too large is refused at once, and one person can own at most 50 dashboards
+- A dashboard sent with a very large number of left-out members is refused at once instead of holding up the hub.
 
 ## [0.1.138] - 2026-12-24
 

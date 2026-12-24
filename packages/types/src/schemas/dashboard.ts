@@ -8,7 +8,7 @@
 import { z } from 'zod'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
-import { jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
+import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
 
 /**
  * A loose schema typed as the plain one: parsing keeps unknown keys, while the type names only the
@@ -47,10 +47,10 @@ export const DASHBOARD_BOUNDS = {
 /** How many dashboards one person can own. */
 export const DASHBOARDS_PER_OWNER = 50
 
-/** Client-made, unique in the whole document: pages, sections and widgets share one namespace. */
 /** How much of what is not an id a message repeats. */
 const SHOWN_ID_LENGTH = 40
 
+/** Client-made, unique in the whole document: pages, sections and widgets share one namespace. */
 export const DashboardIdSchema = z.string().regex(DASHBOARD_ID_PATTERN, {
   error: (issue) =>
     `"${String(issue.input).slice(0, SHOWN_ID_LENGTH)}" is not a dashboard id (8 to 24 of a-z and 0-9)`,
@@ -358,6 +358,12 @@ const MOST_ENTRIES: number = (() => {
 })()
 const MOST_DEVICES: number = DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget
 
+/** A key that is written takes four bytes or more, so only members left out can reach this. */
+const WEIGHT_LIMIT: JsonWeightLimit = {
+  bytes: DASHBOARD_BOUNDS.bytes,
+  keys: DASHBOARD_BOUNDS.bytes / 4,
+}
+
 /**
  * What stops a document before anything walks it, or `null`. What arrives can be a hundred times
  * the largest legal document, and one problem for each of its entries is more than a parser can
@@ -365,9 +371,11 @@ const MOST_DEVICES: number = DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devices
  * size and names the entry that is one too many.
  */
 function oversize(content: unknown): string | null {
-  const { bytes } = DASHBOARD_BOUNDS
-  if (jsonWeightUpTo(content, bytes) > bytes) {
-    const heaviest = heaviestRawPageId(content, DASHBOARD_BOUNDS)
+  const { bytes, pages } = DASHBOARD_BOUNDS
+  const { over } = jsonWeightUpTo(content, WEIGHT_LIMIT)
+  if (over === 'keys') return 'the dashboard has more keys than one can hold'
+  if (over === 'bytes') {
+    const heaviest = heaviestRawPageId(content, pages, WEIGHT_LIMIT)
     const named = heaviest === null ? '' : `; its heaviest page is "${heaviest}"`
     return `the dashboard is over ${bytes} bytes${named}`
   }

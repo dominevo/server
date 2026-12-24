@@ -113,6 +113,51 @@ describe('a dashboard document over the size limit', () => {
   })
 })
 
+/**
+ * The transport carries what JSON leaves out and shared references: one object of members that are
+ * `undefined`, named many times, weighs next to nothing and is walked once for each name.
+ */
+describe('a dashboard document of members that are left out', () => {
+  const MOST_KEYS = DASHBOARD_BOUNDS.bytes / 4
+
+  function hollow(keys: number) {
+    let touched = 0
+    const members = Object.fromEntries(Array.from({ length: keys }, (_, i) => [`k${i}`, undefined]))
+    const value = new Proxy(members, {
+      get: (target, key, receiver) => {
+        if (typeof key === 'string' && /^k\d+$/.test(key)) touched += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    return { value, touched: () => touched }
+  }
+
+  it('is refused after a bounded number of keys, and nothing walks it again', () => {
+    const shared = hollow(2_000)
+    const messages = refusals(documentOf({ later: Array(2_000).fill(shared.value) }))
+    expect(messages).toEqual(['the dashboard has more keys than one can hold'])
+    expect(shared.touched()).toBeLessThanOrEqual(MOST_KEYS + 1)
+  })
+
+  it('is not walked page after page to name the heaviest one', () => {
+    const shared = hollow(2_000)
+    const page = (i: number, over: object): object => ({ id: `pageaaa${i}`, title: '', ...over })
+    const messages = refusals({
+      title: 'Mine',
+      pages: [
+        ...Array.from({ length: 8 }, (_, i) => page(i, { later: Array(30).fill(shared.value) })),
+        page(9, { later: 'x'.repeat(DASHBOARD_BOUNDS.bytes) }),
+      ],
+    })
+    expect(messages).toEqual([expect.stringContaining(`over ${DASHBOARD_BOUNDS.bytes} bytes`)])
+    expect(shared.touched()).toBeLessThanOrEqual(MOST_KEYS + 1)
+  })
+
+  it('is taken when it is small', () => {
+    expect(refusals(documentOf({ later: hollow(100).value }))).toEqual([])
+  })
+})
+
 describe('a dashboard document under the size limit', () => {
   it('stops at the number of devices: one problem, no other look at them', () => {
     const many = Array.from({ length: 5_000 }, (_, i) => i)
@@ -190,6 +235,8 @@ describe('a dashboard document under the size limit', () => {
 })
 
 describe('jsonWeightUpTo', () => {
+  const ROOMY = { bytes: 1_000, keys: 1_000 }
+
   it.each<[string, unknown]>([
     ['text', 'plain'],
     ['a list', [1, 'two', null, true, [], {}]],
@@ -200,11 +247,15 @@ describe('jsonWeightUpTo', () => {
     ['a date', { at: new Date(0) }],
   ])('never weighs %s over what JSON writes', (_what, value) => {
     const written = new TextEncoder().encode(JSON.stringify(value)).byteLength
-    expect(jsonWeightUpTo(value, 1_000)).toBeLessThanOrEqual(written)
+    expect(jsonWeightUpTo(value, ROOMY).bytes).toBeLessThanOrEqual(written)
   })
 
   it('weighs plain text and structure exactly', () => {
     const value = { a: [10, 'two', null, true, false], b: {}, c: [] }
-    expect(jsonWeightUpTo(value, 1_000)).toBe(JSON.stringify(value).length)
+    expect(jsonWeightUpTo(value, ROOMY)).toEqual({
+      bytes: JSON.stringify(value).length,
+      keys: 3,
+      over: null,
+    })
   })
 })

@@ -1,5 +1,5 @@
 /** Looks into a dashboard document nobody has parsed (planning#765). No rule lives here. */
-import { jsonWeightUpTo } from './json-carried.js'
+import { type JsonWeightLimit, jsonWeightUpTo } from './json-carried.js'
 
 export const DASHBOARD_ID_PATTERN: RegExp = /^[a-z0-9]{8,24}$/
 
@@ -12,17 +12,26 @@ function listIn(value: unknown, key: string): readonly unknown[] {
   return Array.isArray(found) ? found : []
 }
 
-/** The page to name in a document that is too heavy; `null` when none has a legal id. */
+/**
+ * The page to name in a document that is too heavy; `null` when none has a legal id. All pages
+ * share one count of keys: when it runs out the heaviest is not known, and none is named.
+ */
 export function heaviestRawPageId(
   content: unknown,
-  bounds: { readonly pages: number; readonly bytes: number },
+  mostPages: number,
+  limit: JsonWeightLimit,
 ): string | null {
   let heaviest: { readonly id: string; readonly weight: number } | null = null
-  for (const page of listIn(content, 'pages').slice(0, bounds.pages)) {
+  let keys = limit.keys
+  for (const page of listIn(content, 'pages').slice(0, mostPages)) {
     const id = member(page, 'id')
     if (typeof id !== 'string' || !DASHBOARD_ID_PATTERN.test(id)) continue
-    const weight = jsonWeightUpTo(page, bounds.bytes)
-    if (heaviest === null || weight > heaviest.weight) heaviest = { id, weight }
+    const weighed = jsonWeightUpTo(page, { bytes: limit.bytes, keys })
+    if (weighed.over === 'keys') return null
+    keys -= weighed.keys
+    if (heaviest === null || weighed.bytes > heaviest.weight) {
+      heaviest = { id, weight: weighed.bytes }
+    }
   }
   return heaviest?.id ?? null
 }

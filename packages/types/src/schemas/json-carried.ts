@@ -21,15 +21,33 @@ function leafWeight(value: unknown): number {
   return value === null ? 4 : 0
 }
 
+/** What a walk may cost: bytes that are written, and keys that are looked at, written or not. */
+export interface JsonWeightLimit {
+  readonly bytes: number
+  readonly keys: number
+}
+
+export interface JsonWeight {
+  /** At least how many bytes the value is as JSON: never more, and exact for plain ASCII. */
+  readonly bytes: number
+  /** Object keys looked at, those JSON leaves out included. */
+  readonly keys: number
+  /** The limit the walk stopped at, or `null` when it saw everything. */
+  readonly over: 'bytes' | 'keys' | null
+}
+
 /**
- * At least how many bytes `value` is as JSON, counted only until it is over `limit`: never more
- * than the real size, and exact for plain ASCII. The work is bounded by `limit`, not by the value,
- * so it is safe on what a caller sent. A loop ends at the limit as well.
+ * How much `value` is as JSON, counted only until it is over a limit, so it is safe on what a
+ * caller sent. Bytes alone do not bound the work: a member that is `undefined` weighs nothing, and
+ * one object full of them can be named thousands of times. So the keys looked at are counted on
+ * their own, once for every time an object is reached, and never added to the bytes. A list needs
+ * no count: each entry weighs at least one byte. A loop ends at a limit as well.
  */
-export function jsonWeightUpTo(value: unknown, limit: number): number {
+export function jsonWeightUpTo(value: unknown, limit: JsonWeightLimit): JsonWeight {
   const pending: unknown[] = [value]
   let weight = 0
-  while (pending.length > 0 && weight <= limit) {
+  let keys = 0
+  while (pending.length > 0 && weight <= limit.bytes) {
     const next = pending.pop()
     if (typeof next !== 'object' || next === null) {
       weight += leafWeight(next)
@@ -39,7 +57,9 @@ export function jsonWeightUpTo(value: unknown, limit: number): number {
     weight += 2
     if (Array.isArray(next)) {
       // One byte an entry at the least: a list that cannot fit is not opened.
-      if (weight + next.length * 2 - 1 > limit) return limit + 1
+      if (weight + next.length * 2 - 1 > limit.bytes) {
+        return { bytes: limit.bytes + 1, keys, over: 'bytes' }
+      }
       weight += Math.max(0, next.length - 1)
       for (const entry of next) pending.push(isLeftOut(entry) ? null : entry)
       continue
@@ -47,15 +67,17 @@ export function jsonWeightUpTo(value: unknown, limit: number): number {
     let members = 0
     // Keys, not entries: reading every value of a huge object first is the cost to avoid.
     for (const key of Object.keys(next)) {
+      keys += 1
+      if (keys > limit.keys) return { bytes: weight, keys, over: 'keys' }
       const entry: unknown = Reflect.get(next, key)
       if (isLeftOut(entry)) continue
       weight += key.length + 3 + (members > 0 ? 1 : 0)
       members += 1
-      if (weight > limit) break
+      if (weight > limit.bytes) break
       pending.push(entry)
     }
   }
-  return weight
+  return { bytes: weight, keys, over: weight > limit.bytes ? 'bytes' : null }
 }
 
 function isPlainObject(value: object): boolean {
