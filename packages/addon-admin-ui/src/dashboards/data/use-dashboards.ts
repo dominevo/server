@@ -1,16 +1,25 @@
 /** The dashboards as React reads and saves them, over whichever port the app was given. */
+
+import type { DashboardContent } from '@dominevo/types/client'
 import {
   type QueryClient,
+  type UseQueryResult,
   useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
-  type UseQueryResult,
 } from '@tanstack/react-query'
 import { createContext, useCallback, useContext } from 'react'
 import type { DashboardDraft } from '../model/draft'
 import { DraftSaver, type SaveDraftOutcome } from './draft-saver'
-import type { Dashboard, DashboardReadAnswer, DashboardsPort, DashboardSummary } from './port'
+import type {
+  Dashboard,
+  DashboardCreateAnswer,
+  DashboardReadAnswer,
+  DashboardSummary,
+  DashboardsPort,
+} from './port'
+import { NOT_READY_RETRY } from './read-errors'
 
 export type { SaveDraftOutcome, SaveFailed, SaveFailure } from './draft-saver'
 
@@ -37,7 +46,12 @@ const saveKey = (callerId: string): readonly string[] => ['dashboards', callerId
 
 export function useDashboardList(callerId: string): UseQueryResult<readonly DashboardSummary[]> {
   const port = useDashboardsPort()
-  return useQuery({ queryKey: listKey(callerId), queryFn: () => port.list(), networkMode })
+  return useQuery({
+    queryKey: listKey(callerId),
+    queryFn: () => port.list(),
+    networkMode,
+    ...NOT_READY_RETRY,
+  })
 }
 
 export function useDashboard(callerId: string, id: string): UseQueryResult<DashboardReadAnswer> {
@@ -46,6 +60,7 @@ export function useDashboard(callerId: string, id: string): UseQueryResult<Dashb
     queryKey: dashboardKey(callerId, id),
     queryFn: () => port.get(id),
     networkMode,
+    ...NOT_READY_RETRY,
   })
 }
 
@@ -64,6 +79,22 @@ async function remember(
   const read: DashboardReadAnswer = { status: 'ok', dashboard }
   queries.setQueryData(one, read)
   void queries.invalidateQueries({ queryKey: list })
+}
+
+/** Creates a dashboard; one that was saved is read from memory and is in the list. */
+export function useCreateDashboard(
+  callerId: string,
+): (content: DashboardContent) => Promise<DashboardCreateAnswer> {
+  const port = useDashboardsPort()
+  const queries = useQueryClient()
+  return useCallback(
+    async (content) => {
+      const answer = await port.create(content)
+      if (answer.status === 'saved') await remember(queries, callerId, answer.dashboard)
+      return answer
+    },
+    [port, queries, callerId],
+  )
 }
 
 type Savers = Map<string, DraftSaver>
