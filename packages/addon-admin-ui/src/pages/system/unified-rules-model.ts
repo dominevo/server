@@ -1,6 +1,6 @@
 /**
  * One list of every Rules producer — event NcRules plus scheduled Summaries,
- * Timelapses, Calendar-events and Energy summaries — so All and the strip tabs share one table.
+ * Timelapses and Energy summaries, and the rules of the apps — so All and the strip tabs share one table.
  */
 
 import type { NcRule } from '@dominevo/types'
@@ -9,12 +9,12 @@ import type { RulesAreaKey } from './notification-rules-area'
 import { isProducerAreaKey, isRuleSectionArea } from './notification-rules-area'
 import type { SummaryRuleView } from './notification-summaries.helpers'
 import type { TimelapseRuleView } from './notification-timelapse.helpers'
-import type { CalendarEventsRuleView } from './notification-calendar-events.helpers'
+import type { SourceRuleView } from './source-rules.helpers'
 import type { DeviceReportRuleView } from './notification-device-report.helpers'
 import { ruleMatchesSection } from './notification-rules.helpers'
 import i18n from '../../i18n/index'
 
-export type UnifiedProducerKind = 'summary' | 'timelapse' | 'calendar-events' | 'device-report'
+export type UnifiedProducerKind = 'summary' | 'timelapse' | 'source' | 'device-report'
 
 /** Discriminator shown in the Type column and used by create/open routing. */
 export type UnifiedRuleKind = NcRuleKind | UnifiedProducerKind
@@ -45,12 +45,12 @@ export type UnifiedRuleRow =
       readonly rule: TimelapseRuleView
     }
   | {
-      readonly family: 'calendar-events'
-      readonly kind: 'calendar-events'
+      readonly family: 'source'
+      readonly kind: 'source'
       readonly id: string
       readonly name: string
       readonly enabled: boolean
-      readonly rule: CalendarEventsRuleView
+      readonly rule: SourceRuleView
     }
   | {
       readonly family: 'device-report'
@@ -73,7 +73,7 @@ export interface UnifiedRuleBags {
   readonly events: readonly NcRule[]
   readonly summaries: readonly SummaryRuleView[]
   readonly timelapses: readonly TimelapseRuleView[]
-  readonly calendarEvents: readonly CalendarEventsRuleView[]
+  readonly sourceRules: readonly SourceRuleView[]
   readonly deviceReports: readonly DeviceReportRuleView[]
 }
 
@@ -99,8 +99,8 @@ export function unifiedKindLabel(kind: UnifiedRuleKind): string {
       return i18n.t('helpers.unifiedRulesModel.kind_summary')
     case 'timelapse':
       return i18n.t('helpers.unifiedRulesModel.kind_timelapse')
-    case 'calendar-events':
-      return i18n.t('helpers.unifiedRulesModel.kind_calendar_events')
+    case 'source':
+      return i18n.t('helpers.unifiedRulesModel.kind_source')
     case 'device-report':
       return i18n.t('helpers.unifiedRulesModel.kind_device_report')
   }
@@ -139,11 +139,12 @@ function timelapseRow(rule: TimelapseRuleView): UnifiedRuleRow {
   }
 }
 
-function calendarRow(rule: CalendarEventsRuleView): UnifiedRuleRow {
+function sourceRow(rule: SourceRuleView): UnifiedRuleRow {
   return {
-    family: 'calendar-events',
-    kind: 'calendar-events',
-    id: rule.id,
+    family: 'source',
+    kind: 'source',
+    // A rule id is unique within its addon only.
+    id: `${rule.addonId}:${rule.id}`,
     name: rule.name,
     enabled: rule.enabled,
     rule,
@@ -167,9 +168,14 @@ export function unifyRuleBags(bags: UnifiedRuleBags): readonly UnifiedRuleRow[] 
     ...bags.events.map(eventRow),
     ...bags.summaries.map(summaryRow),
     ...bags.timelapses.map(timelapseRow),
-    ...bags.calendarEvents.map(calendarRow),
+    ...bags.sourceRules.map(sourceRow),
     ...bags.deviceReports.map(deviceReportRow),
   ]
+}
+
+/** What the Type column says: an app's rule carries its kind's own name. */
+export function unifiedTypeLabel(row: UnifiedRuleRow): string {
+  return row.family === 'source' ? row.rule.kindLabel : unifiedKindLabel(row.kind)
 }
 
 function matchesArea(row: UnifiedRuleRow, area: RulesAreaKey): boolean {
@@ -177,7 +183,7 @@ function matchesArea(row: UnifiedRuleRow, area: RulesAreaKey): boolean {
   if (isProducerAreaKey(area)) {
     if (area === 'summaries') return row.family === 'summary'
     if (area === 'timelapses') return row.family === 'timelapse'
-    if (area === 'calendar-events') return row.family === 'calendar-events'
+    if (area === 'apps') return row.family === 'source'
     return row.family === 'device-report'
   }
   if (isRuleSectionArea(area) && row.family === 'event') {

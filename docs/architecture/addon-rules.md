@@ -55,3 +55,6 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 - Reads wait at most 5 s for an addon, changes 10 s; one slow addon does not hold the others.
 - A change is always answered: `saved`, `done`, `invalid`, `conflict`, `not-found`, or `refused`
   with a code from `app-rules-service.ts`.
+
+The web admin lists and edits these rules, and the calendar digests moved to them:
+[notifications.md](notifications.md), "The rules of the apps".

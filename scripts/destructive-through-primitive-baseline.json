@@ -26,7 +26,6 @@
       "packages/addon-admin-ui/src/pages/build/templates/TemplatesTab.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
       "packages/addon-admin-ui/src/pages/system/NetworkAddresses.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
       "packages/addon-admin-ui/src/pages/system/NotificationAlarm.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
-      "packages/addon-admin-ui/src/pages/system/NotificationCalendarEventsPage.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
       "packages/addon-admin-ui/src/pages/system/NotificationProducerRules.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
       "packages/addon-admin-ui/src/pages/system/NotificationRules.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",
       "packages/addon-admin-ui/src/pages/system/NotificationSummaries.tsx": "confirms (or acts) and then fires the mutation with no loader until it settles; move to useConfirm({ action }) or table.destructive",

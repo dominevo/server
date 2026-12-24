@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendar digests move to the calendars: the notification centre hands each one over once, and keeps sending any it cannot move, with the reason in the rules list.
+
 ## [0.1.91] - 2026-12-24
 
 ### Changed

@@ -1,17 +1,11 @@
 /**
- * #487 / D1032 — the summary, timelapse and calendar-events editors round-trip
+ * #487 / D1032 — the summary and timelapse editors round-trip
  * `targetOverrides`: load a rule, edit ONE target, save, and the payload carries
  * the edit plus every untouched target. The patch merges over the stored rule,
  * so a map that named only the edited target would wipe the others.
  */
 import type { NcTargetOverrides } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import {
-  buildCalendarEventsCreateInput,
-  buildCalendarEventsPatch,
-  calendarEventsRuleToForm,
-  parseCalendarEventsRules,
-} from '../notification-calendar-events.helpers'
 import {
   buildTimelapsePatch,
   parseTimelapseRules,
@@ -78,19 +72,6 @@ const TIMELAPSE_WIRE = {
   readOnly: false,
 }
 
-const CALENDAR_WIRE = {
-  id: 'cal_1',
-  name: 'Morning calendar',
-  enabled: true,
-  schedule: SCHEDULE,
-  horizonDays: 1,
-  deliverEmpty: false,
-  targets: [{ targetId: 'phone' }, { targetId: 'echo' }],
-  priority: 3,
-  targetOverrides: STORED,
-  readOnly: false,
-}
-
 describe('summary editor', () => {
   const rule = parseSummaryRules({ rules: [SUMMARY_WIRE] })![0]!
   if (!isEditableSummaryRule(rule)) throw new Error('fixture must be editable')
@@ -153,44 +134,5 @@ describe('timelapse editor', () => {
   it('clearing every override sends `{}`', () => {
     const patch = buildTimelapsePatch({ ...timelapseRuleToForm(rule), targetOverrides: {} }, rule)
     expect(patch).toEqual({ targetOverrides: {} })
-  })
-})
-
-describe('calendar-events editor', () => {
-  const rule = parseCalendarEventsRules({ rules: [CALENDAR_WIRE] })![0]!
-
-  it('reads the stored overrides (a hub answer is not stripped of them)', () => {
-    expect(rule.targetOverrides).toEqual(STORED)
-    expect(calendarEventsRuleToForm(rule).targetOverrides).toEqual(STORED)
-  })
-
-  it('editing one target sends that edit AND the untouched target', () => {
-    const patch = buildCalendarEventsPatch(
-      { ...calendarEventsRuleToForm(rule), targetOverrides: EDITED },
-      rule,
-    )
-    expect(patch['targetOverrides']).toEqual(EDITED)
-  })
-
-  it('clearing every override on a rule that had some sends `{}`', () => {
-    const patch = buildCalendarEventsPatch(
-      { ...calendarEventsRuleToForm(rule), targetOverrides: {} },
-      rule,
-    )
-    expect(patch['targetOverrides']).toEqual({})
-  })
-
-  it('a create names the map only when something is set', () => {
-    const form = calendarEventsRuleToForm(rule)
-    expect(buildCalendarEventsCreateInput({ ...form, targetOverrides: {} })).not.toHaveProperty(
-      'targetOverrides',
-    )
-  })
-
-  it('a rule that never had overrides is not given an empty map by a save', () => {
-    const { targetOverrides: _none, ...bare } = CALENDAR_WIRE
-    const plain = parseCalendarEventsRules({ rules: [bare] })![0]!
-    const patch = buildCalendarEventsPatch(calendarEventsRuleToForm(plain), plain)
-    expect(patch).not.toHaveProperty('targetOverrides')
   })
 })

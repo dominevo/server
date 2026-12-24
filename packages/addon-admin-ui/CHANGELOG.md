@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The calls for the rules of the apps are listed with the other API methods
+- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone.
 
 ## [0.1.167] - 2026-12-24
 
