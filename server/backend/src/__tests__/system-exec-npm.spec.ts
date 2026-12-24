@@ -13,7 +13,11 @@
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { NpmInvocation } from '@dominevo/server/system'
+import {
+  type NpmChildContext,
+  type NpmInvocation,
+  resolveNodeNpmCacheDir,
+} from '@dominevo/server/system'
 import { NPM_INSTALL_STALL_MS, type RunWatchedCommandOptions } from '../server-root/index.js'
 import { buildSystemExecNpm } from '../core/server-update/system-exec-npm.js'
 
@@ -33,9 +37,11 @@ const SYSTEM_NPM: NpmInvocation = { command: 'npm', argsPrefix: [] }
 
 function harness(invocation: NpmInvocation): {
   readonly calls: RunWatchedCommandOptions[]
+  readonly tracked: NpmChildContext[]
   readonly execNpm: ReturnType<typeof buildSystemExecNpm>
 } {
   const calls: RunWatchedCommandOptions[] = []
+  const tracked: NpmChildContext[] = []
   const execNpm = buildSystemExecNpm(
     { cacheDir: '/tmp/cache', logger: fakeLogger(), registry: 'https://npm.example' },
     {
@@ -45,9 +51,13 @@ function harness(invocation: NpmInvocation): {
         return { stdout: 'ok' }
       },
       progressDirs: async () => ['/tmp/npm-cache'],
+      track: async (ctx, run) => {
+        tracked.push(ctx)
+        return run()
+      },
     },
   )
-  return { calls, execNpm }
+  return { calls, tracked, execNpm }
 }
 
 describe('buildSystemExecNpm', () => {
@@ -89,5 +99,15 @@ describe('buildSystemExecNpm', () => {
     await execNpm(['view', '@dominevo/server@latest', 'version'], { timeoutMs: 20000 })
     expect(calls[0]).toMatchObject({ watchProgress: false, ceilingMs: 20000 })
     expect(calls[0]?.progressDirs).toBeUndefined()
+  })
+
+  it('points npm at the node cache and runs it as a counted child of the node', async () => {
+    // npm's default cache is the runtime user's home: unbounded in a container,
+    // the person's own on a desktop. The count is what lets the cleanup know
+    // no install is in flight.
+    const { calls, tracked, execNpm } = harness(SYSTEM_NPM)
+    await execNpm(['install', 'x@1.0.0'], { cwd: '/tmp/staging', timeoutMs: 1000 })
+    expect(calls[0]?.env?.['npm_config_cache']).toBe(resolveNodeNpmCacheDir())
+    expect(tracked.map((ctx) => ctx.args)).toEqual([['install', 'x@1.0.0']])
   })
 })

@@ -21,7 +21,12 @@
  * `deps` is the DI seam so the mapping is unit-testable without npm or disk.
  */
 import * as path from 'node:path'
-import { type NpmInvocation, buildNpmChildEnv, resolveNpmInvocation } from '@dominevo/server/system'
+import {
+  type NpmInvocation,
+  buildNpmChildEnv,
+  resolveNpmInvocation,
+  trackNpmChild,
+} from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import {
   NPM_INSTALL_KILL_GRACE_MS,
@@ -46,6 +51,11 @@ export interface SystemExecNpmDeps {
   readonly runWatched: (options: RunWatchedCommandOptions) => Promise<{ stdout: string }>
   /** Directories outside the staging dir whose growth is progress (npm cache). */
   readonly progressDirs: (env: NodeJS.ProcessEnv) => Promise<readonly string[]>
+  /**
+   * Counts the child while it runs and, after an install that succeeded, asks
+   * for the node's npm cache to be emptied when it is over its limit.
+   */
+  readonly track: typeof trackNpmChild
 }
 
 /**
@@ -59,6 +69,7 @@ const DEFAULT_DEPS: SystemExecNpmDeps = {
   resolveInvocation: resolveNpmInvocation,
   runWatched: runWatchedCommand,
   progressDirs: npmInstallProgressDirs,
+  track: trackNpmChild,
 }
 
 function installLogger(logger: IScopedLogger): NpmInstallLogger {
@@ -92,20 +103,22 @@ export function buildSystemExecNpm(
     progressDirsPromise ??= watchProgress ? resolved.progressDirs(env) : null
     const progressDirs =
       watchProgress && progressDirsPromise !== null ? await progressDirsPromise : undefined
-    return resolved.runWatched({
-      command: invocation.command,
-      args: [...invocation.argsPrefix, ...args],
-      cwd: opts.cwd ?? path.resolve(process.cwd()),
-      stallMs: NPM_INSTALL_STALL_MS,
-      ceilingMs: opts.timeoutMs,
-      pollMs: NPM_INSTALL_POLL_MS,
-      graceMs: NPM_INSTALL_KILL_GRACE_MS,
-      now: Date.now,
-      sleep,
-      env,
-      watchProgress,
-      ...(progressDirs !== undefined ? { progressDirs } : {}),
-      log,
-    })
+    return resolved.track({ args, logger: options.logger }, () =>
+      resolved.runWatched({
+        command: invocation.command,
+        args: [...invocation.argsPrefix, ...args],
+        cwd: opts.cwd ?? path.resolve(process.cwd()),
+        stallMs: NPM_INSTALL_STALL_MS,
+        ceilingMs: opts.timeoutMs,
+        pollMs: NPM_INSTALL_POLL_MS,
+        graceMs: NPM_INSTALL_KILL_GRACE_MS,
+        now: Date.now,
+        sleep,
+        env,
+        watchProgress,
+        ...(progressDirs !== undefined ? { progressDirs } : {}),
+        log,
+      }),
+    )
   }
 }

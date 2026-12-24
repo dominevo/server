@@ -16,6 +16,8 @@ import {
   decideAddonVersionMove,
   ensureDir,
   scheduleSelfRestart,
+  trackNpmChild,
+  withNodeNpmCache,
   writePendingRestart,
 } from '@dominevo/server/system'
 import type {
@@ -76,6 +78,23 @@ import {
 } from './addon-requirements.js'
 
 const execFileAsync = promisify(execFile)
+
+/**
+ * `npm <args>` as a child of this node: counted while it runs and pointed at
+ * the node's own cache, never at the one in the runtime user's home.
+ */
+function execNodeNpm(
+  args: readonly string[],
+  timeoutMs: number,
+  logger: IScopedLogger,
+): Promise<{ stdout: string; stderr: string }> {
+  return trackNpmChild({ args, logger }, () =>
+    execFileAsync('npm', [...args], {
+      timeout: timeoutMs,
+      env: withNodeNpmCache(process.env),
+    }),
+  )
+}
 
 /**
  * The package that carries the kernel and the builtins. They ship INSIDE
@@ -881,9 +900,7 @@ export class AddonPackageService {
     if (!fs.existsSync(path.join(installedDir, 'package.json'))) return null
     const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-local-'))
     try {
-      await execFileAsync('npm', ['pack', installedDir, '--pack-destination', destDir], {
-        timeout: 120_000,
-      })
+      await execNodeNpm(['pack', installedDir, '--pack-destination', destDir], 120_000, this.logger)
       const onDisk = fs.readdirSync(destDir).find((f) => f.endsWith('.tgz'))
       if (onDisk === undefined) return null
       const buffer = fs.readFileSync(path.join(destDir, onDisk))
@@ -908,7 +925,7 @@ export class AddonPackageService {
    * Throws when the registry cannot answer.
    */
   async resolveRegistryVersion(name: string): Promise<string> {
-    return resolveNpmVersion(name, 'latest', process.env['DOMINEVO_NPM_REGISTRY'])
+    return resolveNpmVersion(name, 'latest', process.env['DOMINEVO_NPM_REGISTRY'], this.logger)
   }
 
   /**
@@ -926,12 +943,17 @@ export class AddonPackageService {
     version?: string,
   ): Promise<{ buffer: Buffer; version: string; filename: string }> {
     const registry = process.env['DOMINEVO_NPM_REGISTRY']
-    const resolvedVersion = await resolveNpmVersion(name, version ?? 'latest', registry)
+    const resolvedVersion = await resolveNpmVersion(
+      name,
+      version ?? 'latest',
+      registry,
+      this.logger,
+    )
     const spec = `${name}@${resolvedVersion}`
     const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-'))
     try {
       const args = ['pack', spec, '--pack-destination', destDir, ...buildNpmRegistryArgs(registry)]
-      await execFileAsync('npm', args, { timeout: 120_000 })
+      await execNodeNpm(args, 120_000, this.logger)
       const onDisk = fs.readdirSync(destDir).find((f) => f.endsWith('.tgz'))
       if (onDisk === undefined) {
         throw new Error(`packPackage: npm pack produced no tarball for ${spec}`)
@@ -1388,7 +1410,7 @@ export class AddonPackageService {
       const dirName = name.replace(/^@dominevo\//, '')
       const targetDir = path.join(addonsDir, dirName)
       const packageSpec = version ? `${name}@${version}` : name
-      await installPackageFromNpm(packageSpec, targetDir)
+      await installPackageFromNpm(packageSpec, targetDir, this.logger)
 
       // Core packages install FLAT (`<addonsDir>/<dirName>`), which the
       // installer's lookup covers alongside the scoped form.
@@ -1646,7 +1668,7 @@ export class AddonPackageService {
             'version',
             ...buildNpmRegistryArgs(registry),
           ]
-          const { stdout } = await execFileAsync('npm', args, { timeout: 15_000 })
+          const { stdout } = await execNodeNpm(args, 15_000, this.logger)
           const trimmed = stdout.trim()
           latestVersion = trimmed.length > 0 ? trimmed : null
         } catch (err) {
@@ -2739,6 +2761,7 @@ async function resolveNpmVersion(
   packageName: string,
   versionSpec: string,
   registry: string | undefined,
+  logger: IScopedLogger,
 ): Promise<string> {
   const args = [
     'view',
@@ -2747,7 +2770,7 @@ async function resolveNpmVersion(
     ...buildNpmRegistryArgs(registry),
   ]
   try {
-    const { stdout } = await execFileAsync('npm', args, { timeout: 30_000 })
+    const { stdout } = await execNodeNpm(args, 30_000, logger)
     const trimmed = stdout.trim()
     // `npm view` returns just the version line for a single match, or
     // "pkg@1.2.3 '1.2.3'" lines for a range. Take the last token on the
