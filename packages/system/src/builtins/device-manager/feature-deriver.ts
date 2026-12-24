@@ -60,8 +60,10 @@ export interface FeatureDeriverDeps {
  * Keeps each device's persisted features equal to what its bindings imply (#459).
  *
  * Event-driven AND reconciled: `DeviceBindingsChanged` is telemetry and may be
- * dropped (D8/D49), so {@link reconcileAll} runs at boot and a missed event
- * costs only until the next one. The reconcile never writes from its fleet
+ * dropped (D8/D49), so {@link reconcileAll} runs at boot, and every applied
+ * node manifest that changes a device's native caps settles that device
+ * ({@link onManifestChanged}, planning#1510): the manifest is the statement an
+ * event only announces. The reconcile never writes from its fleet
  * snapshot: the fleet read takes whole seconds on a large hub, and a device
  * whose provider registered meanwhile was settled full by its event, then cut
  * by the older snapshot (planning#1509). It only names the devices that would
@@ -83,8 +85,8 @@ export interface FeatureDeriverDeps {
  * Writes for one device run one after another and a burst collapses into the
  * run already waiting, so a worker registering twenty caps costs two settles.
  */
-/** What started a settle: the boot reconcile, or a binding event. */
-export type SettleOrigin = 'boot' | 'event'
+/** What started a settle: the boot reconcile, a binding event, or an applied node manifest. */
+export type SettleOrigin = 'boot' | 'event' | 'manifest'
 
 /** What a boot settle compares its fresh read against: the entries its fleet snapshot carried. */
 interface SettleSource {
@@ -101,6 +103,16 @@ export class FeatureDeriver {
   /** A binding of `deviceId` changed (or may have): settle it after the settles already queued. */
   async onBindingsChanged(deviceId: number): Promise<void> {
     await this.enqueue(deviceId, { origin: 'event' })
+  }
+
+  /**
+   * An applied node manifest changed `deviceId`'s native caps (planning#1510).
+   * The manifest is what the registry holds, whether or not the events that
+   * described it arrived, and a settle an event ran before it landed read the
+   * registry as it was: the same queue, one more settle.
+   */
+  async onManifestChanged(deviceId: number): Promise<void> {
+    await this.enqueue(deviceId, { origin: 'manifest' })
   }
 
   /**

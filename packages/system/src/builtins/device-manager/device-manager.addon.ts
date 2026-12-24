@@ -142,6 +142,7 @@ import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
 import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
 import { runLocationBackfillAtBoot } from './location-alignment.js'
+import { reconcilePushedNativeCaps } from './manifest-native-caps.js'
 import { createMigrationGuard } from './migrate-guard.js'
 import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
@@ -1617,7 +1618,24 @@ export class DeviceManagerAddon extends BaseAddon {
       claimsKnown: () => fieldClaims.load(settings),
       logger: this.ctx.logger.child('features'),
     })
-    this.unsubscribeFeatureDeriver = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
+    const unsubscribeBindingEvents = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
+    // An applied node manifest is the registry's own word on a device's native
+    // caps (planning#1510): the push cache is brought in line with it, and every
+    // device it changed is settled, with or without the event that announced it.
+    const manifestLogger = this.ctx.logger.child('features')
+    const unsubscribeManifests = this.ctx.kernel.onClusterNativeCapsChanged?.((change) => {
+      for (const deviceId of reconcilePushedNativeCaps(
+        this.remoteNativeCaps,
+        change,
+        manifestLogger,
+      )) {
+        void featureDeriver.onManifestChanged(deviceId)
+      }
+    })
+    this.unsubscribeFeatureDeriver = () => {
+      unsubscribeBindingEvents()
+      unsubscribeManifests?.()
+    }
     // A claims index that could not load at boot loads later (on demand, or with the
     // next claim write): the settles it deferred run again then, from the same event.
     fieldClaims.onLoaded(() => void featureDeriver.reconcileAll())
