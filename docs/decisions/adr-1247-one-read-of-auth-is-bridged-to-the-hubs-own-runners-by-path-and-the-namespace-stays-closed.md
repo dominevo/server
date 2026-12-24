@@ -40,8 +40,11 @@ protects nothing.
 
 - A new `auth` procedure is unreachable from an addon until its path is added here.
 - An addon that runs on an agent cannot ask this question. `pipeline-analytics` is declared
-  `any-node`: a copy placed on an agent would answer review reads with an error and notify
-  administrators only.
+  `any-node`, but a copy that is only placed on an agent is inert, and the review and content
+  routes are always answered by the hub's copy. The refusal is felt only when
+  `postProcessingNodeId` names an agent: the rules then run there, and a non-admin in a rule's
+  `targetUsers` is not notified about a camera nobody owns. Administrators, and the owners and
+  grantees of an owned device, still are.
 - A spec that fakes a hub read proves the consumer, not the route.
 
 ## Enforcement
