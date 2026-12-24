@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
 - The hub kernel tells its builtins when a node's applied registration changes a device's native capabilities (onClusterNativeCapsChanged).
 - The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted.
+- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted. capAdmission names why a capability is not offered on a device (its kind, or a missing companion capability).
 
 ## [0.1.136] - 2026-12-24
 

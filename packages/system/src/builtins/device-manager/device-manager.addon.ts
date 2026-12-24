@@ -78,7 +78,9 @@ import * as aliasActions from './device-alias-actions.js'
 import {
   type BindingsDeps,
   getAllBindings,
+  getAllBindingsVerdicts,
   getBindings,
+  getBindingsVerdict,
   getBindingsBatch,
   hasFunctionCapOf,
   type ListDeviceIdsByCapsInput,
@@ -1098,6 +1100,9 @@ export class DeviceManagerAddon extends BaseAddon {
       get foldAutopilot(): FoldAutopilot {
         return foldAutopilot
       },
+      get featureDeriver(): FeatureDeriver {
+        return featureDeriver
+      },
     }
 
     // A container fold the provider declared applies by itself (planning#1204): on the
@@ -1606,12 +1611,12 @@ export class DeviceManagerAddon extends BaseAddon {
     // the device, and a boot pass settles the fleet for the events that were
     // dropped or fired before this subscription existed.
     const featureDeriver = new FeatureDeriver({
-      bindingsOf: async (deviceId) => (await getBindings(this.bindingsDeps, { deviceId })).entries,
-      allBindings: () => getAllBindings(this.bindingsDeps),
+      bindingsOf: (deviceId) => getBindingsVerdict(this.bindingsDeps, { deviceId }),
+      allBindings: () => getAllBindingsVerdicts(this.bindingsDeps),
       apply: (deviceId, entries, retractedCaps) =>
         metaActions.applyDerivedFeatures(pctx, deviceId, entries, retractedCaps),
-      wouldChange: (deviceId, entries) =>
-        metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries),
+      wouldChange: (deviceId, entries, retractedCaps) =>
+        metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries, retractedCaps),
       ownerAddonId: (deviceId) => syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
       nodeOnline: (nodeId) =>
         nodeId === (this.ctx.kernel.localNodeId ?? 'hub') ||

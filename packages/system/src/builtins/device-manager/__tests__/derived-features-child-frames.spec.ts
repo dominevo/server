@@ -10,6 +10,7 @@
  */
 import { CapabilityRegistry } from '@dominevo/server/system'
 import type {
+  CapabilityDefinition,
   ChildNativeCapsListener,
   EventFilter,
   IEventBus,
@@ -19,7 +20,12 @@ import type {
   TypedEventFilter,
   TypedSystemEvent,
 } from '@dominevo/types'
-import { DeviceFeature, EventCategory } from '@dominevo/types'
+import {
+  DeviceFeature,
+  EventCategory,
+  ptzAutotrackCapability,
+  timedRunCapability,
+} from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { LocalChildRegistry } from '../../../kernel/transport/local-child-registry.js'
 import type {
@@ -182,25 +188,42 @@ interface World {
   readonly id: number
 }
 
+/** The default-active wrappers of a world, and the type its one device is persisted with. */
+interface WorldOptions {
+  readonly wrappers?: readonly CapabilityDefinition[]
+  readonly deviceType?: string
+}
+
+const WRAPPER_ADDON = 'wrapper-addon'
+
 /** A hub with one camera whose stored features are `features`, and no native cap known yet. */
-async function world(features: readonly DeviceFeature[]): Promise<World> {
+async function world(
+  features: readonly DeviceFeature[],
+  { wrappers = [], deviceType = 'camera' }: WorldOptions = {},
+): Promise<World> {
   const bus = new DeliveringBus()
   const hub = new HubChildren()
   await hub.start()
+  const capabilityRegistry = new CapabilityRegistry(logger())
+  for (const definition of wrappers) {
+    capabilityRegistry.declareCapability(definition)
+    capabilityRegistry.registerWrapper(definition.name, WRAPPER_ADDON, { defaultActive: true })
+  }
   const h = await setup({
     eventBus: bus,
-    capabilityRegistry: new CapabilityRegistry(logger()),
+    capabilityRegistry,
     childNativeCaps: hub.kernel,
     isNodeRegistered: (nodeId) => nodeId === CHILD || nodeId === AGENT,
   })
   const dev = new FakeDevice('cam-1510')
+  dev.type = deviceType
   h.registry.register(ADDON, asDevice(dev))
   await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'cam-1510' })
   await h.provider.registerDevice({
     addonId: ADDON,
     stableId: 'cam-1510',
     id: dev.id,
-    type: 'camera',
+    type: deviceType,
     name: 'cam-1510',
     parentDeviceId: null,
     features: [...features],
@@ -386,5 +409,90 @@ describe('the limit of removal on evidence (planning#1510)', () => {
     await w.hub.frame(second, w.id, ['camera-info'])
     await settle()
     expect(await featuresOf(w)).toEqual(PTZ)
+  })
+})
+
+describe('a wrapper cap the hub itself stopped binding is retracted with no event (planning#1510)', () => {
+  /** A running child whose device has `camera-info` and `caps`, events delivered. */
+  async function serving(w: World, caps: readonly string[]): Promise<ChildChannel> {
+    const channel = w.hub.connect()
+    for (const cap of ['camera-info', ...caps]) {
+      w.bus.emit(bindingEvent(w.id, cap, 'native-registered'))
+    }
+    await w.hub.frame(channel, w.id, ['camera-info', ...caps])
+    return channel
+  }
+
+  it('a wrapper bound through a companion cap goes when the companion is retracted', async () => {
+    const w = await world([], { wrappers: [timedRunCapability] })
+    const channel = await serving(w, ['switch'])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).toContain(DeviceFeature.TimedRun)
+    })
+
+    // The driver drops the switch; no event says anything about `timed-run`.
+    w.bus.emit(bindingEvent(w.id, 'switch', 'native-unregistered'))
+    await w.hub.frame(channel, w.id, ['camera-info'])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).not.toContain(DeviceFeature.TimedRun)
+    })
+  })
+
+  it('a companion that is merely not bound yet takes nothing with it', async () => {
+    const w = await world([], { wrappers: [timedRunCapability] })
+    const first = await serving(w, ['switch'])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).toContain(DeviceFeature.TimedRun)
+    })
+
+    // The child restarts and restores `camera-info` before `switch`.
+    first.close()
+    const second = w.hub.connect()
+    await w.hub.frame(second, w.id, ['camera-info'])
+    await settle()
+    expect(await featuresOf(w)).toContain(DeviceFeature.TimedRun)
+  })
+
+  it('a wrapper the device type excludes is removed at the next settle', async () => {
+    const w = await world([DeviceFeature.PtzAutotrack], {
+      wrappers: [ptzAutotrackCapability],
+      deviceType: 'sensor',
+    })
+    await serving(w, [])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).toEqual([])
+    })
+  })
+
+  it('a wrapper the operator switched off while the provider restarts is removed once it is back', async () => {
+    const w = await world([], { wrappers: [ptzAutotrackCapability] })
+    await serving(w, ['ptz'])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).toEqual(
+        expect.arrayContaining([DeviceFeature.PanTiltZoom, DeviceFeature.PtzAutotrack]),
+      )
+    })
+
+    // The provider stops: its teardown unregisters every cap, and nothing is removed.
+    for (const cap of ['camera-info', 'ptz']) {
+      w.bus.emit(bindingEvent(w.id, cap, 'native-unregistered'))
+    }
+    await settle()
+    await w.h.provider.setWrapperActive({
+      deviceId: w.id,
+      capName: 'ptz-autotrack',
+      wrapperAddonId: WRAPPER_ADDON,
+      active: false,
+    })
+    await settle()
+    expect(await featuresOf(w)).toEqual(
+      expect.arrayContaining([DeviceFeature.PanTiltZoom, DeviceFeature.PtzAutotrack]),
+    )
+
+    await serving(w, ['ptz'])
+    await vi.waitFor(async () => {
+      expect(await featuresOf(w)).not.toContain(DeviceFeature.PtzAutotrack)
+    })
+    expect(await featuresOf(w)).toContain(DeviceFeature.PanTiltZoom)
   })
 })

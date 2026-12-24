@@ -6,6 +6,7 @@ import {
   type IScopedLogger,
   type KeptFeature,
 } from '@dominevo/types'
+import type { WrapperExclusion } from './device-bindings-store.js'
 
 /** What one settle did: whether the stored set moved, and what it kept without proof either way. */
 export interface FeatureSettleOutcome {
@@ -13,21 +14,40 @@ export interface FeatureSettleOutcome {
   readonly kept: readonly KeptFeature[]
 }
 
+/** One read of a device's bindings: what is bound, and the wrapper caps the same gates refused. */
+export interface DeviceBindingsReading {
+  readonly entries: readonly DeviceBindingEntry[]
+  readonly excluded: readonly WrapperExclusion[]
+}
+
+/** One device of the fleet read. */
+export interface FleetBindingsReading extends DeviceBindingsReading {
+  readonly deviceId: number
+}
+
+/**
+ * A cap taken away from a device, and who said so. A `provider` says it while
+ * it unregisters a native cap, which it also does for every cap when it stops;
+ * an `operator` says it by switching a wrapper off.
+ */
+export interface BindingRetraction {
+  readonly capName: string
+  readonly statedBy: 'provider' | 'operator'
+}
+
 /** What the deriver needs from the device manager; every read may fail. */
 export interface FeatureDeriverDeps {
-  /** The device's bindings as `getBindings` answers (D12/D13). Rejects when the read failed. */
-  readonly bindingsOf: (deviceId: number) => Promise<readonly DeviceBindingEntry[]>
+  /**
+   * The device's bindings as `getBindings` answers (D12/D13), with the wrapper
+   * caps the same gates refused it. Rejects when the read failed.
+   */
+  readonly bindingsOf: (deviceId: number) => Promise<DeviceBindingsReading>
   /**
    * Every device's bindings; rejects when the read failed. Only a SNAPSHOT: the
    * boot reconcile uses it to name the devices and to screen the ones that would
    * not change, never as the entries a write is settled from (planning#1509).
    */
-  readonly allBindings: () => Promise<
-    ReadonlyArray<{
-      readonly deviceId: number
-      readonly entries: readonly DeviceBindingEntry[]
-    }>
-  >
+  readonly allBindings: () => Promise<readonly FleetBindingsReading[]>
   /**
    * Settle and persist. A feature the entries imply is added; a stored one they
    * do not imply is removed only when its cap is in `retractedCaps`, otherwise
@@ -39,13 +59,15 @@ export interface FeatureDeriverDeps {
     retractedCaps: ReadonlySet<string>,
   ) => Promise<FeatureSettleOutcome>
   /**
-   * Would settling `entries` move the device's stored features? Read-only; the
-   * boot reconcile asks it of the fleet snapshot so only a device that would
-   * change is read again at its turn. `false` for a row that does not exist.
+   * Would settling `entries` under `retractedCaps` move the device's stored
+   * features? Read-only; the boot reconcile asks it of the fleet snapshot so
+   * only a device that would change is read again at its turn. `false` for a
+   * row that does not exist.
    */
   readonly wouldChange: (
     deviceId: number,
     entries: readonly DeviceBindingEntry[],
+    retractedCaps: ReadonlySet<string>,
   ) => Promise<boolean>
   /**
    * The addon that owns the device, as the persisted row records it; `null`
@@ -76,22 +98,31 @@ export interface FeatureDeriverDeps {
  *
  * ADDS on presence, REMOVES on evidence (planning#1510, D1238). A feature the
  * bindings imply is stored. A stored feature they no longer imply is removed
- * only when its cap was RETRACTED: a `native-unregistered` or
- * `wrapper-deactivated` event for it, or a hub child's register frame that no
- * longer lists a cap the same connection had listed
- * ({@link onChildCapsChanged}, which needs no event). A cap that is merely not
- * bound proves nothing: at hub boot, while a provider restores one cap before
- * the next, after a child restart or an agent reconnect, and for a cap a
- * driver registers only once it reached the device, "not bound" means "not
- * bound yet". Such a feature is kept and said once per device and cap. A
- * wrong removal took PTZ, audio and reboot from ten cameras; a late one costs
- * a control that answers "not available".
+ * only when something SAID its cap is gone:
  *
- * A retraction is evidence for the settle that follows it and no longer: it is
- * consumed there, whether or not it removed anything. A provider that tears
- * its devices down while it stops retracts every cap; by the time that settle
- * runs nothing of the device is served, the gate below defers, and the marks
- * are gone before the restarted provider restores its first cap.
+ * - a `native-unregistered` event for it, or a hub child's register frame that
+ *   no longer lists a cap the same connection had listed
+ *   ({@link onChildCapsChanged}, which needs no event): the provider's word;
+ * - a `wrapper-deactivated` event for it: the operator's word;
+ * - the bindings read itself, for a default-active wrapper cap the hub refused
+ *   the device ({@link retractionEvidence}): the device's persisted type or
+ *   role excludes it, or it binds through a companion cap that was retracted.
+ *
+ * A cap that is merely not bound proves nothing: at hub boot, while a provider
+ * restores one cap before the next, after a child restart or an agent
+ * reconnect, "not bound" means "not bound yet". Such a feature is kept and
+ * said once per device and cap. A wrong removal took PTZ, audio and reboot
+ * from ten cameras; a late one costs a control that answers "not available".
+ *
+ * How long a statement lasts depends on who made it. A PROVIDER's is evidence
+ * for the settle that follows it and no longer, whether or not that settle
+ * could use it: a provider that stops unregisters every cap of every device,
+ * and those are not removals. Nothing orders that against the settle, though:
+ * the settle defers only when it reads the bindings after the provider's last
+ * cap went, and a settle that reads them earlier, with another cap of the
+ * owner still bound, removes the feature until the restarted provider
+ * registers the cap again. An OPERATOR's stays until a settle really ran with
+ * the device's provider online, and is dropped when the cap binds again.
  *
  * Event-driven AND reconciled: `DeviceBindingsChanged` is telemetry and may be
  * dropped (D8/D49), so {@link reconcileAll} runs at boot and a missed event
@@ -118,8 +149,10 @@ const NOTHING_RETRACTED: ReadonlySet<string> = new Set()
 export class FeatureDeriver {
   private readonly tails = new Map<number, Promise<void>>()
   private readonly queued = new Map<number, Promise<boolean>>()
-  /** Caps retracted since the device's last settle; consumed by the next one. */
+  /** Caps a provider retracted since the device's last settle; taken by the next one. */
   private readonly retractions = new Map<number, Set<string>>()
+  /** Caps the operator switched off; each stays until a settle ran with the provider online. */
+  private readonly operatorRetractions = new Map<number, Set<string>>()
   /** `deviceId|cap` of every kept feature already said, so it is said once. */
   private readonly keptSaid = new Set<string>()
 
@@ -127,10 +160,13 @@ export class FeatureDeriver {
 
   /**
    * A binding of `deviceId` changed (or may have): settle it after the settles
-   * already queued. `retractedCap` names the cap the event took away.
+   * already queued. `retraction` names the cap the event took away.
    */
-  async onBindingsChanged(deviceId: number, retractedCap?: string): Promise<void> {
-    if (retractedCap !== undefined) this.retract(deviceId, [retractedCap])
+  async onBindingsChanged(deviceId: number, retraction?: BindingRetraction): Promise<void> {
+    if (retraction !== undefined) {
+      const marks = retraction.statedBy === 'operator' ? this.operatorRetractions : this.retractions
+      mark(marks, deviceId, [retraction.capName])
+    }
     await this.enqueue(deviceId, { origin: 'event' })
   }
 
@@ -141,15 +177,18 @@ export class FeatureDeriver {
    * `native-unregistered` event would have made.
    */
   async onChildCapsChanged(deviceId: number, retractedCaps: readonly string[]): Promise<void> {
-    this.retract(deviceId, retractedCaps)
+    mark(this.retractions, deviceId, retractedCaps)
     await this.enqueue(deviceId, { origin: 'child-frame' })
   }
 
-  private retract(deviceId: number, capNames: readonly string[]): void {
-    if (capNames.length === 0) return
-    const marks = this.retractions.get(deviceId) ?? new Set<string>()
-    for (const capName of capNames) marks.add(capName)
-    this.retractions.set(deviceId, marks)
+  /** The device is gone: nothing said about it is kept for an id that may be reused. */
+  forget(deviceId: number): void {
+    this.retractions.delete(deviceId)
+    this.operatorRetractions.delete(deviceId)
+    const prefix = `${deviceId}|`
+    for (const key of this.keptSaid) {
+      if (key.startsWith(prefix)) this.keptSaid.delete(key)
+    }
   }
 
   /**
@@ -192,7 +231,7 @@ export class FeatureDeriver {
       this.deps.logger.warn('feature reconcile deferred — the composer claims are not known yet')
       return 0
     }
-    let all: Awaited<ReturnType<FeatureDeriverDeps['allBindings']>>
+    let all: readonly FleetBindingsReading[]
     try {
       all = await this.deps.allBindings()
     } catch (err) {
@@ -202,9 +241,10 @@ export class FeatureDeriver {
       return 0
     }
     let moved = 0
-    for (const { deviceId, entries } of all) {
-      if (!(await this.screen(deviceId, entries))) continue
-      if (await this.enqueue(deviceId, { origin: 'boot', snapshot: entries })) moved += 1
+    for (const reading of all) {
+      if (!(await this.screen(reading))) continue
+      const source: SettleSource = { origin: 'boot', snapshot: reading.entries }
+      if (await this.enqueue(reading.deviceId, source)) moved += 1
     }
     this.deps.logger.info('feature reconcile done', {
       meta: { devices: all.length, moved },
@@ -213,12 +253,13 @@ export class FeatureDeriver {
   }
 
   /** The fleet snapshot's verdict: could this device move? A failed check leaves it for its next event. */
-  private async screen(deviceId: number, entries: readonly DeviceBindingEntry[]): Promise<boolean> {
+  private async screen({ deviceId, entries, excluded }: FleetBindingsReading): Promise<boolean> {
     if (!ownerProviderOnline(entries, this.deps.ownerAddonId(deviceId), this.deps.nodeOnline)) {
       return false
     }
     try {
-      return await this.deps.wouldChange(deviceId, entries)
+      const evidence = retractionEvidence(NOTHING_RETRACTED, excluded)
+      return await this.deps.wouldChange(deviceId, entries, evidence)
     } catch (err) {
       this.deps.logger.warn(
         'feature reconcile skipped a device — its stored features could not be read',
@@ -238,16 +279,25 @@ export class FeatureDeriver {
       })
       return false
     }
-    let entries: readonly DeviceBindingEntry[]
+    // The statements are taken BEFORE the read: one made while the read is in
+    // flight may describe a change the read did not see, and it queued a settle
+    // of its own, so it is left for that one.
+    const fromProvider = this.retractions.get(deviceId) ?? NOTHING_RETRACTED
+    this.retractions.delete(deviceId)
+    const fromOperator = new Set(this.operatorRetractions.get(deviceId))
+    let reading: DeviceBindingsReading
     try {
-      entries = await this.deps.bindingsOf(deviceId)
+      reading = await this.deps.bindingsOf(deviceId)
     } catch (err) {
+      // Nothing was decided: the evidence goes to the settle that can use it.
+      mark(this.retractions, deviceId, [...fromProvider])
       this.deps.logger.warn('feature derive skipped — bindings could not be read', {
         tags: { deviceId },
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
       return false
     }
+    const { entries } = reading
     this.deps.logger.debug('feature settle', {
       tags: { deviceId },
       meta: { origin: source.origin, entries: entries.length },
@@ -258,12 +308,21 @@ export class FeatureDeriver {
         meta: { origin: source.origin },
       })
     }
-    return this.applyOne(deviceId, entries)
+    // A cap the operator switched off that is bound again was switched back on,
+    // or a native serves it: the statement no longer describes the device.
+    const boundAgain = [...fromOperator].filter((capName) =>
+      entries.some((entry) => entry.capName === capName),
+    )
+    this.spendOperator(deviceId, boundAgain)
+    for (const capName of boundAgain) fromOperator.delete(capName)
+    return this.applyOne(deviceId, reading, fromProvider, fromOperator)
   }
 
   private async applyOne(
     deviceId: number,
-    entries: readonly DeviceBindingEntry[],
+    { entries, excluded }: DeviceBindingsReading,
+    fromProvider: ReadonlySet<string>,
+    fromOperator: ReadonlySet<string>,
   ): Promise<boolean> {
     // Unknown is not absent (D315, D49). A device's bindings are never empty
     // just because its provider is missing: the `defaultActive` wrappers bind
@@ -272,29 +331,41 @@ export class FeatureDeriver {
     // itself, answering from a node the registry calls online; otherwise the
     // derived features stay as stored rather than being settled to absent.
     //
-    // The retractions are evidence for THIS settle only, used or not.
-    const retracted = this.retractions.get(deviceId) ?? NOTHING_RETRACTED
-    this.retractions.delete(deviceId)
+    // A provider's retractions end here, used or not. The operator's are left
+    // where they are until a settle gets past this gate.
     if (!ownerProviderOnline(entries, this.deps.ownerAddonId(deviceId), this.deps.nodeOnline)) {
       this.deps.logger.debug('feature derive deferred — the device provider is not online', {
         tags: { deviceId },
-        meta: { entries: entries.length, retracted: [...retracted] },
+        meta: {
+          entries: entries.length,
+          retracted: [...fromProvider],
+          pending: [...fromOperator],
+        },
       })
       return false
     }
+    const stated = new Set([...fromProvider, ...fromOperator])
     try {
-      const outcome = await this.deps.apply(deviceId, entries, retracted)
+      const outcome = await this.deps.apply(deviceId, entries, retractionEvidence(stated, excluded))
+      this.spendOperator(deviceId, [...fromOperator])
       this.sayKept(deviceId, outcome.kept)
       return outcome.moved
     } catch (err) {
       // Nothing was decided: the evidence goes to the settle that can use it.
-      this.retract(deviceId, [...retracted])
+      mark(this.retractions, deviceId, [...fromProvider])
       this.deps.logger.warn('feature derive failed — stored features left as they were', {
         tags: { deviceId },
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
       return false
     }
+  }
+
+  private spendOperator(deviceId: number, capNames: readonly string[]): void {
+    const pending = this.operatorRetractions.get(deviceId)
+    if (pending === undefined) return
+    for (const capName of capNames) pending.delete(capName)
+    if (pending.size === 0) this.operatorRetractions.delete(deviceId)
   }
 
   /** A kept feature is said once per device and cap, and again only after it stopped being kept. */
@@ -314,6 +385,50 @@ export class FeatureDeriver {
       )
     }
   }
+}
+
+function mark(
+  marks: Map<number, Set<string>>,
+  deviceId: number,
+  capNames: readonly string[],
+): void {
+  if (capNames.length === 0) return
+  const caps = marks.get(deviceId) ?? new Set<string>()
+  for (const capName of capNames) caps.add(capName)
+  marks.set(deviceId, caps)
+}
+
+/**
+ * The caps a settle may remove features for: the ones somebody `stated` gone,
+ * plus the default-active wrapper caps the bindings read refused the device
+ * for a reason the hub knows (`excluded`, from the gates `getBindings` itself
+ * applies). Nothing emits an event when such a wrapper stops binding.
+ *
+ * - A cap the device's persisted type or role excludes is gone by that fact.
+ * - A cap that binds through a companion is gone when one of its companions
+ *   is: a companion that is merely not bound (its provider is restarting) takes
+ *   nothing with it.
+ */
+export function retractionEvidence(
+  stated: ReadonlySet<string>,
+  excluded: readonly WrapperExclusion[],
+): ReadonlySet<string> {
+  if (excluded.length === 0) return stated
+  const gone = new Set(stated)
+  for (const exclusion of excluded) {
+    if (exclusion.reason === 'device-kind') gone.add(exclusion.capName)
+  }
+  // A companion may itself be a wrapper that binds through a companion.
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const exclusion of excluded) {
+      if (exclusion.reason !== 'companion' || gone.has(exclusion.capName)) continue
+      if (!exclusion.companions.some((companion) => gone.has(companion))) continue
+      gone.add(exclusion.capName)
+      grew = true
+    }
+  }
+  return gone
 }
 
 /**
@@ -361,7 +476,12 @@ function bindingsKey(entries: readonly DeviceBindingEntry[]): string {
 export function subscribeFeatureDeriver(eventBus: IEventBus, deriver: FeatureDeriver): () => void {
   return eventBus.subscribe({ category: EventCategory.DeviceBindingsChanged }, (event) => {
     const { deviceId, capName, reason } = event.data
-    const retracts = reason === 'native-unregistered' || reason === 'wrapper-deactivated'
-    void deriver.onBindingsChanged(deviceId, retracts ? capName : undefined)
+    void deriver.onBindingsChanged(deviceId, retractionOf(capName, reason))
   })
+}
+
+function retractionOf(capName: string, reason: string): BindingRetraction | undefined {
+  if (reason === 'native-unregistered') return { capName, statedBy: 'provider' }
+  if (reason === 'wrapper-deactivated') return { capName, statedBy: 'operator' }
+  return undefined
 }

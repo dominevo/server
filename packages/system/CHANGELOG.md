@@ -276,7 +276,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- A device keeps a feature (PTZ, audio, reboot ...) while its capability is merely not registered yet: at hub start, during a provider restart or an agent reconnect, and for a capability a driver registers only after it reached the device. A feature is removed when its provider retracts the capability, and for providers running on the hub that works even when the notification was lost. A capability that disappears across a provider restart keeps its feature until it is retracted.
+- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A feature is removed when its provider withdraws the capability while it keeps serving the device (for providers running on the hub also when the notification was lost), when the operator switches the capability off, when the device's type excludes it, or when the capability it depends on was withdrawn. Not covered: a provider that reloads a device without restarting still loses the feature until the capability is registered again, and a capability that disappears across a provider restart keeps its feature.
 
 ### Removed
 

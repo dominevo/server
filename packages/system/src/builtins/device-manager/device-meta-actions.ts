@@ -50,6 +50,7 @@ import {
 } from './device-alias-actions.js'
 import { readBindingsStoreFresh, writeBindingsStore } from './device-bindings-store.js'
 import { removeLinkedDeviceRefs } from './device-linked-devices.js'
+import type { FeatureSettleOutcome } from './feature-deriver.js'
 import {
   loadDeviceConfigWithSecrets,
   persistDeviceConfigWithSecrets,
@@ -893,26 +894,19 @@ export async function registerDevice(
  * Would settling `entries` move a registered device's stored features? A read
  * with no lock and no write: the boot reconcile's screen over the fleet
  * snapshot, after which only a device that would move is read again (planning#1509).
- * The same rule as {@link applyDerivedFeatures}, with nothing retracted.
+ * The same rule as {@link applyDerivedFeatures}, under the same evidence.
  */
 export async function derivedFeaturesWouldMove(
   pctx: ProviderContext,
   deviceId: number,
   entries: readonly DeviceBindingEntry[],
+  retractedCaps: ReadonlySet<string>,
 ): Promise<boolean> {
   const row = await pctx.metaStore.rows.get(deviceId)
   if (row === null || !row.registered) return false
   const stored = row.meta.features ?? []
-  const settled = settleStoredFeatures(entries, stored, NOTHING_RETRACTED).features
+  const settled = settleStoredFeatures(entries, stored, retractedCaps).features
   return !(settled.length === stored.length && settled.every((value, i) => value === stored[i]))
-}
-
-const NOTHING_RETRACTED: ReadonlySet<string> = new Set()
-
-/** What one settle did: whether the stored set moved, and what it kept without proof either way. */
-export interface DerivedFeaturesOutcome {
-  readonly moved: boolean
-  readonly kept: readonly KeptFeature[]
 }
 
 /**
@@ -932,7 +926,7 @@ export async function applyDerivedFeatures(
   deviceId: number,
   entries: readonly DeviceBindingEntry[],
   retractedCaps: ReadonlySet<string>,
-): Promise<DerivedFeaturesOutcome> {
+): Promise<FeatureSettleOutcome> {
   let kept: readonly KeptFeature[] = []
   const outcome = await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(deviceId)
@@ -1193,6 +1187,7 @@ async function removeOneDevice(pctx: ProviderContext, deviceId: number): Promise
   // Hub-local natives live in the CapabilityRegistry — clear them too
   // so in-process devices don't linger in `getNativeCapsForDevice`.
   pctx.host.capabilityRegistry?.unregisterAllNativeForDevice(deviceId)
+  pctx.featureDeriver?.forget(deviceId)
 
   pctx.metaStore.idToAddonId.delete(deviceId)
 

@@ -60,6 +60,7 @@ import {
   type DeviceCallRedirectHook,
 } from '@dominevo/server/system'
 import type {
+  IScopedLogger,
   CapabilityDefinition,
   ChildNativeCapsChange,
   ChildNativeCapsListener,
@@ -747,28 +748,7 @@ export class MoleculerService {
           this.runnerIdResolver?.(addonId) ?? addonId,
       })
       await registry.start()
-      // E1: apply child manifest + cleanup from the UDS lifecycle (hub-local children).
-      // When a runner connects over UDS, apply its cap descriptors to the
-      // CapabilityRegistry — same effect as the `$hub.registerNode` RPC for
-      // `hub/<runner>` nodes. This runs in PARALLEL with the RPC path until
-      // Phase F removes the child broker; `onRegisterNode`'s diff logic ensures
-      // double-apply is idempotent (same nodeId + same caps → no-op on the second call).
-      registry.onChildRegistered((child) => this.onUdsChildRegistered(this.broker.nodeID, child))
-      // E1: cleanup on child disconnect — same effect as `$node.disconnected`
-      // for hub-local children. The Moleculer path stays for AGENT nodes.
-      registry.onChildGone((childId, incarnation) => {
-        const hubNodeId = this.broker.nodeID
-        const childNodeId = `${hubNodeId}/${childId}`
-        // The successor's first register must be a FIRST register: leaving the
-        // record behind would let a same-incarnation reconnect (mixed-version
-        // child, or a socket that came back) be skipped against a manifest the
-        // registry no longer holds.
-        this.childManifestGate.forget(childId)
-        logger.info('UDS child gone — removing from registry', {
-          meta: { childId, incarnation },
-        })
-        this.removeNodeFromRegistry(childNodeId, childOwnerToken(childNodeId, incarnation))
-      })
+      this.wireChildRegistry(registry, logger)
       // B2: ingest UDS child logs into the hub's LoggingService so they appear
       // in the LogManager / admin-UI log stream alongside broker-forwarded logs.
       // This runs in PARALLEL with the existing $hub.log / onLog broker path —
@@ -1241,6 +1221,36 @@ export class MoleculerService {
       rejected: [
         { kind: 'hub-in-process', why: 'CapRouteResolver not initialised (pre-onModuleInit)' },
       ],
+    })
+  }
+
+  /**
+   * Hub-local children reach the registries through these two handlers: every
+   * register frame, and every exit. Without the first, neither a child's
+   * manifest nor what its frame changed in its device caps is ever applied.
+   */
+  private wireChildRegistry(registry: LocalChildRegistry, logger: IScopedLogger): void {
+    // E1: apply child manifest + cleanup from the UDS lifecycle (hub-local children).
+    // When a runner connects over UDS, apply its cap descriptors to the
+    // CapabilityRegistry — same effect as the `$hub.registerNode` RPC for
+    // `hub/<runner>` nodes. This runs in PARALLEL with the RPC path until
+    // Phase F removes the child broker; `onRegisterNode`'s diff logic ensures
+    // double-apply is idempotent (same nodeId + same caps → no-op on the second call).
+    registry.onChildRegistered((child) => this.onUdsChildRegistered(this.broker.nodeID, child))
+    // E1: cleanup on child disconnect — same effect as `$node.disconnected`
+    // for hub-local children. The Moleculer path stays for AGENT nodes.
+    registry.onChildGone((childId, incarnation) => {
+      const hubNodeId = this.broker.nodeID
+      const childNodeId = `${hubNodeId}/${childId}`
+      // The successor's first register must be a FIRST register: leaving the
+      // record behind would let a same-incarnation reconnect (mixed-version
+      // child, or a socket that came back) be skipped against a manifest the
+      // registry no longer holds.
+      this.childManifestGate.forget(childId)
+      logger.info('UDS child gone — removing from registry', {
+        meta: { childId, incarnation },
+      })
+      this.removeNodeFromRegistry(childNodeId, childOwnerToken(childNodeId, incarnation))
     })
   }
 

@@ -121,4 +121,28 @@ describe('LocalChildRegistry hands the change over with each register frame', ()
     ])
     expect(seen.map((child) => child.incarnation)).toEqual([1, 1, 2])
   })
+  it('a late frame of a replaced connection says nothing and leaves the successor its baseline', async () => {
+    const server = new Server()
+    const registry = new LocalChildRegistry({ server })
+    const seen: RegisteredChild[] = []
+    registry.onChildRegistered((child) => seen.push(child))
+    await registry.start()
+    const send = (channel: Channel, caps: readonly ChildCapDescriptor[]): Promise<unknown> =>
+      channel.handler({ kind: 'register', childId: 'child', caps, rawForward: true })
+
+    const old = new Channel()
+    server.accept(old)
+    await send(old, [cap('ptz', 7), cap('reboot', 7)])
+    const successor = new Channel()
+    server.accept(successor)
+    await send(successor, [cap('ptz', 7), cap('reboot', 7)])
+    // The old process, still stopping, sheds a cap the successor serves.
+    await send(old, [cap('reboot', 7)])
+    await send(successor, [cap('ptz', 7)])
+
+    expect(seen.map((child) => child.nativeCapsDelta).slice(2)).toEqual([
+      undefined,
+      { added: [], removed: [{ deviceId: 7, capName: 'reboot', addonId: 'child' }] },
+    ])
+  })
 })

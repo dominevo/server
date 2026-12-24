@@ -9,6 +9,7 @@ applies-to:
   - packages/system/src/builtins/device-manager/feature-deriver.ts
   - packages/system/src/builtins/device-manager/child-native-caps.ts
   - packages/system/src/kernel/transport/child-cap-protocol.ts
+  - packages/types/src/device/device-kind.ts
 ---
 
 ## Context
@@ -39,24 +40,45 @@ the probe-gated caps above.
 ## Decision
 
 A feature the bindings imply is stored. A stored feature they do not imply is
-removed only when its cap was RETRACTED, or when the cap is bound by a
-provider that lacks the feature's methods. A retraction is one of:
+removed only when something SAID its cap is gone, or when the cap is bound by a
+provider that lacks the feature's methods. Three parties can say it.
 
-- a `native-unregistered` or `wrapper-deactivated` event for that device and
-  cap;
+**The provider**, for a native cap:
+
+- a `native-unregistered` event for that device and cap;
 - a hub child's register frame that no longer lists a device cap the SAME
   connection had listed. `LocalChildRegistry`, which already holds the
   descriptors, computes that difference per connection and the hub hands it to
   the device manager through `kernel.onChildNativeCapsChanged`, before the
   manifest gate. It is the statement a dropped event would have made, over a
   channel that does not drop. The first frame of a new connection removes
-  nothing.
+  nothing, and a connection a newer one has replaced says nothing at all: its
+  late frames are the old process shedding caps the successor serves.
 
-A retraction is evidence for the settle that follows it and no longer. A cap
-that is merely not bound keeps its feature, and the deriver says so once per
-device and cap. The existing gate (the owner serves a cap from an online node)
-still stands in front of every settle, so a removal happens in a subset of the
-cases it happened in before.
+**The operator**: a `wrapper-deactivated` event for that device and cap.
+
+**The hub itself**, for a default-active wrapper cap, which stops binding with
+no event at all. The bindings resolver names the wrapper caps its own gates
+refused the device (`WrapperExclusion`, from `capAdmission`, the gate
+`getBindings` applies), and the settle reads them with the bindings:
+
+- a cap the device's persisted type or role excludes is gone by that fact. A
+  kind taken from the live registry because the row was not read is not used;
+- a cap that binds through a companion (`bindsWhenDeviceHas`) is gone when one
+  of its companions is gone by any of the statements here. A companion that is
+  merely not bound takes nothing with it.
+
+How long a statement lasts depends on who made it. The provider's is evidence
+for the settle that follows it and no longer, whether or not that settle could
+use it, because a provider that stops unregisters every cap of every device.
+It is taken before the settle reads the bindings, so one made during the read
+is left for the settle it queued. The operator's stays until a settle really
+ran with the device's provider online, and is dropped when the cap binds
+again. The hub's is read again at every settle, the boot reconcile included.
+
+A cap that is merely not bound keeps its feature, and the deriver says so once
+per device and cap. The existing gate (the owner serves a cap from an online
+node) still stands in front of every settle.
 
 The same frame also ADDS: a cap it lists that the push cache does not hold is
 written there, so a dropped `native-registered` event no longer hides a cap.
@@ -76,11 +98,32 @@ The node registry carries no native cap of a hub child.
 - A cap taken from a frame has no method list, so it reads as "all methods"
   until its event arrives.
 - A provider that unregisters some caps of a device while it keeps serving
-  others removes those features, as before.
+  others removes those features, as before. That includes a provider that
+  reloads a device in place: a cap it registers only after reaching the device
+  again is retracted and its feature is gone until then.
+- A provider stopping is a RACE, not a guarantee. It unregisters every cap,
+  and the settle defers only if it reads the bindings after the last one went.
+  A settle that reads them earlier, with another cap of the owner still bound,
+  removes the feature; the restarted provider's registration adds it back.
+- A wrapper whose addon the operator uninstalled keeps its feature. The
+  capability registry forgets a wrapper the same way when its addon is
+  uninstalled, restarting or crashed, and no addon can be disabled. The only
+  fact that tells them apart is the installed-package roster (`addons.list`),
+  which the bindings gate does not read.
+- A wrapper cap with companions whose device changed type keeps its feature
+  until a companion is retracted: the companion rule cannot tell which of the
+  two admitted it.
+- A late frame of a replaced connection still replaces the child's entry in
+  `LocalChildRegistry` (routing, as before this decision); only its device-cap
+  change is ignored.
 
 ## Enforcement
 
 `derived-features-child-frames.spec.ts` (boot order, child restart, crossed
-connections, lost events, agent devices, the limit above), the retraction cases
-of `feature-deriver.spec.ts`, `child-native-caps-announce.spec.ts` (the real
-frame path, before the gate) and `native-caps-routing-pin.spec.ts`. No guard.
+connections, lost events, agent devices, the wrapper cases, the limit above),
+the retraction cases of `feature-deriver.spec.ts`,
+`child-native-caps-delta.spec.ts` (per connection, replaced connection),
+`child-native-caps-announce.spec.ts` (the service's own wiring of its child
+registry, before the gate), `kernel-child-native-caps.spec.ts` (the hook is in
+the kernel services an addon receives) and `native-caps-routing-pin.spec.ts`.
+No guard.

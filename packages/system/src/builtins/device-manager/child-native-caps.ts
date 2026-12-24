@@ -26,6 +26,13 @@ export interface ChildCapsDeviceChange {
  * - A cap the frame REMOVED is retracted only when the cache entry belongs to
  *   that addon on that node, as the event itself would have required (D663).
  *
+ * A runner emits the event the moment a cap is registered or unregistered and
+ * sends the frame later (after its devices restored, then 200 ms after a
+ * change), so the event normally lands first and nothing is written or said
+ * here. The two lines below mean only that no event had arrived when the frame
+ * did: it may have been dropped, or it may still be on its way, and the code
+ * cannot tell which.
+ *
  * Covers hub children only. An agent's children have no such frame on the
  * hub: their caps follow the events alone.
  */
@@ -41,7 +48,7 @@ export function applyChildNativeCapsChange(
     if (perDevice.has(capName)) continue
     perDevice.set(capName, { addonId, nodeId: change.nodeId })
     remoteNativeCaps.set(deviceId, perDevice)
-    logger.info('native cap taken from its register frame — the register event never arrived', {
+    logger.info('native cap taken from its register frame — no register event had arrived for it', {
       tags: { deviceId, addonId },
       meta: { capName, nodeId: change.nodeId },
     })
@@ -55,10 +62,13 @@ export function applyChildNativeCapsChange(
     if (pushed.addonId !== addonId || pushed.nodeId !== change.nodeId) continue
     perDevice.delete(capName)
     if (perDevice.size === 0) remoteNativeCaps.delete(deviceId)
-    logger.info('native cap retracted by its register frame — the unregister event never arrived', {
-      tags: { deviceId, addonId },
-      meta: { capName, nodeId: change.nodeId },
-    })
+    logger.info(
+      'native cap retracted by its register frame — no unregister event had arrived for it',
+      {
+        tags: { deviceId, addonId },
+        meta: { capName, nodeId: change.nodeId },
+      },
+    )
   }
   return [...retracted].map(([deviceId, retractedCaps]) => ({ deviceId, retractedCaps }))
 }

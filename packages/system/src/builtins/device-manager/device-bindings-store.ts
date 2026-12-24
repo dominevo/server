@@ -21,7 +21,7 @@ import type {
 import {
   COMPOSER_ADDON_ID,
   EventCategory,
-  capAdmitsDevice,
+  capAdmission,
   capAppliesToDeviceKind,
   hasFunctionCap,
   implementedMethodsOf,
@@ -394,6 +394,31 @@ export async function resolveDevicePresence(
 export type LedgerNonEmpty = () => Promise<boolean>
 
 /**
+ * A default-active wrapper cap the resolver did NOT bind, for a reason the hub
+ * itself knows (planning#1510, D1238). Nothing emits an event when such a cap
+ * stops binding, so this is the only statement of it.
+ *
+ * - `device-kind`: the device's persisted type or role is not one the cap names.
+ * - `companion`: the cap binds through a companion cap and the device has none
+ *   of `companions` right now. Whether that is an absence or only a "not yet"
+ *   is the companion's own question.
+ */
+export type WrapperExclusion =
+  | { readonly capName: string; readonly reason: 'device-kind' }
+  | {
+      readonly capName: string
+      readonly reason: 'companion'
+      readonly companions: readonly string[]
+    }
+
+/** One device's bindings and the wrapper caps the same gates refused it. */
+export interface DeviceBindingsVerdict {
+  readonly deviceId: number
+  readonly entries: DeviceBindingEntry[]
+  readonly excluded: readonly WrapperExclusion[]
+}
+
+/**
  * The fleet-wide inputs of a binding resolution, read ONCE for the whole pass.
  *
  * Everything here answers the same question for every device in the pass, so a
@@ -529,6 +554,20 @@ export async function getBindings(
     deviceId: number
   },
 ): Promise<{ deviceId: number; entries: DeviceBindingEntry[] }> {
+  const { deviceId, entries } = await getBindingsVerdict(deps, input)
+  return { deviceId, entries }
+}
+
+/**
+ * `getBindings` with the wrapper caps its gates refused the device. The cap
+ * answers `getBindings`; this is for the hub's own feature settle.
+ */
+export async function getBindingsVerdict(
+  deps: BindingsDeps,
+  input: {
+    deviceId: number
+  },
+): Promise<DeviceBindingsVerdict> {
   // Two settings-store round trips, and they answer INDEPENDENT questions —
   // this device's ledger row, and the fleet-wide wrapper-activation blob.
   // Awaited in series they add up: measured on the live hub 2026-08-30,
@@ -677,7 +716,7 @@ async function resolveBindingsForDevice(
   deviceId: number,
   row: DeviceRow | null,
   pass: BindingsPass,
-): Promise<{ deviceId: number; entries: DeviceBindingEntry[] }> {
+): Promise<DeviceBindingsVerdict> {
   // Every map (bindings store, native-cap registry, remoteNativeCaps) is
   // keyed by numeric deviceId now that Phase 2 finished the migration.
   const storeKey = String(deviceId)
@@ -695,6 +734,8 @@ async function resolveBindingsForDevice(
 
   const entries: DeviceBindingEntry[] = []
   const seenCaps = new Set<string>()
+  // Default-active wrapper caps step 2 refused for a reason the hub itself knows.
+  const refused: WrapperExclusion[] = []
 
   // ── 0. COLLECTION caps, and they are owned here end to end
   //
@@ -829,8 +870,21 @@ async function resolveBindingsForDevice(
         skippedSystem.push(capName)
         continue
       }
-      if (!capAdmitsDevice(definition, deviceType, deviceRole, hasBound)) {
+      const admission = capAdmission(definition, deviceType, deviceRole, hasBound)
+      if (admission !== 'admitted') {
         skippedForType.push(capName)
+        if (admission === 'needs-companion') {
+          refused.push({
+            capName,
+            reason: 'companion',
+            companions: definition?.bindsWhenDeviceHas ?? [],
+          })
+        } else if (row !== null) {
+          // Only a type and role read from the persisted row: a kind taken from
+          // the live registry because the row was not read is not a statement
+          // a removal may rest on (D49).
+          refused.push({ capName, reason: 'device-kind' })
+        }
         continue
       }
       const defaultWrapperAddonId = deps.capabilityRegistry.getDefaultWrapperForCap(capName)
@@ -921,7 +975,9 @@ async function resolveBindingsForDevice(
     }
   }
 
-  return { deviceId, entries }
+  // A cap refused in step 2 that a native or a composer claim bound after all is bound.
+  const excluded = refused.filter((exclusion) => !seenCaps.has(exclusion.capName))
+  return { deviceId, entries, excluded }
 }
 
 /**
@@ -965,7 +1021,8 @@ export async function getBindingsBatch(
   const pass: BindingsPass = { store, ledgerNonEmpty: onceLedgerNonEmpty(deps) }
   const out: Array<{ deviceId: number; entries: DeviceBindingEntry[] }> = []
   for (const deviceId of ids) {
-    out.push(await resolveBindingsForDevice(deps, deviceId, rows.get(deviceId) ?? null, pass))
+    const verdict = await resolveBindingsForDevice(deps, deviceId, rows.get(deviceId) ?? null, pass)
+    out.push({ deviceId: verdict.deviceId, entries: verdict.entries })
   }
   return out
 }
@@ -993,6 +1050,12 @@ export async function getBindingsBatch(
 export async function getAllBindings(
   deps: BindingsDeps,
 ): Promise<Array<{ deviceId: number; entries: DeviceBindingEntry[] }>> {
+  const verdicts = await getAllBindingsVerdicts(deps)
+  return verdicts.map(({ deviceId, entries }) => ({ deviceId, entries }))
+}
+
+/** `getAllBindings` with each device's refused wrapper caps, for the boot feature reconcile. */
+export async function getAllBindingsVerdicts(deps: BindingsDeps): Promise<DeviceBindingsVerdict[]> {
   // The PERSISTED ledger is the device index — it is what `getBindings` itself
   // reads, and it is present wherever this provider runs. The registry is not:
   // `ctx.kernel.deviceRegistry` is hub-only, and this returned `[]` on the live
@@ -1026,7 +1089,7 @@ export async function getAllBindings(
   // `resolveBindingsForDevice` already treats `null` as "not in the ledger"
   // via `resolveDevicePresence`'s registry-first check.
   const pass: BindingsPass = { store, ledgerNonEmpty: onceLedgerNonEmpty(deps) }
-  const out: Array<{ deviceId: number; entries: DeviceBindingEntry[] }> = []
+  const out: DeviceBindingsVerdict[] = []
   for (const deviceId of [...ids].sort((a, b) => a - b)) {
     out.push(await resolveBindingsForDevice(deps, deviceId, rowById.get(deviceId) ?? null, pass))
   }

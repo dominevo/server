@@ -184,11 +184,32 @@ export function capAdmitsDevice(
   role: string | null | undefined,
   hasCap: (capName: string) => boolean,
 ): boolean {
+  return capAdmission(gate, deviceType, role, hasCap) === 'admitted'
+}
+
+/**
+ * Why a capability is or is not offered on a device:
+ *
+ * - `admitted`: offered.
+ * - `excluded-by-kind`: the device's KNOWN type or role is not one the cap names,
+ *   and no cap the device could gain would change that.
+ * - `needs-companion`: the cap binds through a companion cap
+ *   (`bindsWhenDeviceHas`) and the device has none of them right now.
+ */
+export type CapAdmission = 'admitted' | 'excluded-by-kind' | 'needs-companion'
+
+/** The one gate behind {@link capAdmitsDevice}, with the reason of a refusal. */
+export function capAdmission(
+  gate: DeviceKindGate | undefined,
+  deviceType: string | undefined,
+  role: string | null | undefined,
+  hasCap: (capName: string) => boolean,
+): CapAdmission {
   const companions = gate?.bindsWhenDeviceHas
   if (companions === undefined || companions.length === 0) {
-    return capAppliesToDeviceKind(gate, deviceType, role)
+    return capAppliesToDeviceKind(gate, deviceType, role) ? 'admitted' : 'excluded-by-kind'
   }
-  if (companions.some(hasCap)) return true
-  if (deviceType === undefined || (gate?.deviceTypes?.length ?? 0) === 0) return false
-  return capAppliesToDeviceKind(gate, deviceType, role)
+  if (companions.some(hasCap)) return 'admitted'
+  if (deviceType === undefined || (gate?.deviceTypes?.length ?? 0) === 0) return 'needs-companion'
+  return capAppliesToDeviceKind(gate, deviceType, role) ? 'admitted' : 'needs-companion'
 }

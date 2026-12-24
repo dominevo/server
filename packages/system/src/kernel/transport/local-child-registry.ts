@@ -450,6 +450,8 @@ export class LocalChildRegistry {
   private readonly lifecycleEvents?: ChildLifecycleEvents
   /** Per childId: the incarnation `WorkerOnline` was last said for. */
   private readonly announcedIncarnation = new Map<string, number>()
+  /** Per childId: the newest incarnation that sent a `register` frame. */
+  private readonly newestIncarnation = new Map<string, number>()
   private readonly getActiveSingletonAddonId?: (capName: string) => string | null
   private readonly resolveChildIdForAddon?: (addonId: string) => string
   /** This node's own Moleculer nodeId (see {@link LocalChildRegistryOptions.ownNodeId}). */
@@ -1233,6 +1235,8 @@ export class LocalChildRegistry {
   private onConnection(channel: LocalChannel): void {
     let childId: string | null = null
     const incarnation = this.nextIncarnation++
+    // The caps this connection listed in its previous `register` frame.
+    let ownCaps: readonly ChildCapDescriptor[] | null = null
 
     // The per-action census, wired before anything can be served. `childId` is
     // read at RECORD time, not captured: a connection has no id until its
@@ -1302,12 +1306,15 @@ export class LocalChildRegistry {
           })
         }
         // Against the previous frame of THIS connection only: what another
-        // connection listed is a restart's leftover, never a retraction.
-        const nativeCapsDelta = childNativeCapsDelta(
-          msg.childId,
-          superseded !== undefined && superseded.channel === channel ? superseded.caps : null,
-          msg.caps,
-        )
+        // connection listed is a restart's leftover, never a retraction. A
+        // connection a newer one has replaced says nothing at all: its late
+        // frame is the old process shedding caps the successor now serves, and
+        // it must not reset what the successor's next frame is compared with.
+        const newest = Math.max(this.newestIncarnation.get(msg.childId) ?? incarnation, incarnation)
+        this.newestIncarnation.set(msg.childId, newest)
+        const nativeCapsDelta =
+          incarnation < newest ? undefined : childNativeCapsDelta(msg.childId, ownCaps, msg.caps)
+        ownCaps = msg.caps
         this.children.set(msg.childId, {
           childId: msg.childId,
           channel,

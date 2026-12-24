@@ -16,7 +16,6 @@ import type {
   LocalChannel,
   LocalTransportServer,
   RegisterNodeParams,
-  RegisteredChild,
   RequestHandler,
 } from '@dominevo/server/system'
 import type { ChildNativeCapsChange, IScopedLogger, SystemEvent } from '@dominevo/types'
@@ -27,9 +26,9 @@ import type { LoggingService } from '../core/logging/logging.service.js'
 import type { CapabilityService } from '../core/capability/capability.service.js'
 import type { StreamProbeService } from '../core/streaming/stream-probe.service.js'
 
-/** The service's private frame handler and registration entrypoint, as production calls them. */
+/** The service's private wiring of its child registry and its registration entrypoint, as production calls them. */
 interface FrameDriver {
-  onUdsChildRegistered: (hubNodeId: string, child: RegisteredChild) => void
+  wireChildRegistry: (registry: LocalChildRegistry, logger: IScopedLogger) => void
   onRegisterNode: (params: RegisterNodeParams, owner?: string) => void
   onChildNativeCapsChanged: MoleculerService['onChildNativeCapsChanged']
 }
@@ -79,7 +78,7 @@ interface World {
   readonly listen: FrameDriver['onChildNativeCapsChanged']
 }
 
-/** A real `MoleculerService` (constructor only, as the idempotency spec builds it) behind a real child registry. */
+/** A real `MoleculerService` (constructor only, as the idempotency spec builds it) wired to a real child registry by its own method. */
 async function world(): Promise<World> {
   const capabilities = new CapabilityRegistry(logger())
   capabilities.ready()
@@ -102,7 +101,9 @@ async function world(): Promise<World> {
 
   const server = new Server()
   const registry = new LocalChildRegistry({ server })
-  registry.onChildRegistered((child) => driver.onUdsChildRegistered('hub', child))
+  // The service's own wiring, the one `onModuleInit` hands its registry to:
+  // nothing here subscribes to the registry on the service's behalf.
+  driver.wireChildRegistry(registry, logger())
   await registry.start()
   return {
     server,
