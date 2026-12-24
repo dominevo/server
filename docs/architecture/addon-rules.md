@@ -34,15 +34,17 @@ capability, `notification-source`. It changes no core code, no web admin page an
    - `deviceFields`: the top-level `config` keys that hold a device id or a list of them. The hub
      then saves a rule only when its owner sees every one of these devices.
    - `targetFields`: the top-level `config` keys that hold notification targets. The hub checks them
-     on save and takes them out of what a reader of a house rule gets.
+     on save and takes them out of what a reader of a house rule gets, the form included.
    - `houseRules: 'readable'` shows a house rule, read-only, to a person who holds the feature and
      sees every device it names. Absent = administrators only. That person is not told where the
      rule sends, but reads its `name`, its `summary` and the rest of `config`: name no target there.
 4. `listRules` answers `{ rules, unreadable? }`: with `ownerUserId`, that person's rules only, a `one-per-person` rule they never
    saved included (`rev: 0`, the defaults). **A failed read throws.** An empty list means there
    is no rule. One stored row you cannot read goes into `unreadable` with its id; the others are
-   answered. `targets` says where the rule sends: `{ kind: 'own-devices' }` (all of its owner's,
-   later ones included) or `{ kind: 'ids', ids }` with EVERY target; an empty list means none.
+   answered. `targets` says where the rule sends: `{ kind: 'ids', ids }` with EVERY target. **An
+   empty list means nothing is sent**, and the web admin warns about a rule that is on and has one.
+   `{ kind: 'own-devices' }` (all of its owner's, later ones included) is only for a person who chose
+   exactly that; never answer it because the list is empty.
    `lastSentAt` is when it last sent something. `{ kind: 'not-shown' }` is the hub's word, not
    yours: a rule you answer with it is unreadable.
 5. `saveRule`: validate `config` with your own schema and answer `invalid` with the field paths.
@@ -75,8 +77,10 @@ each naming the `addonId`. The provider is never reached by a call the door refu
   administrator only.
 - A person who reads a house rule gets `targets: { kind: 'not-shown' }` ("it sends somewhere, you
   are not told where"), `config` without its target fields (the declared ones, and every target
-  field of the form, declared or not) and without the ids in `targets`, and the kind's `defaults`
-  without the target fields too. A save or a test whose target field says `not-shown` is refused
+  field of the form, declared or not) and without the ids in `targets`. The kind they get has no
+  target field either, in `defaults` or in `form`, and nothing else there that names one of its
+  targets (a choice, a default, a `showWhen`); `targetFields` and `deviceFields` name only what is
+  left. A save or a test whose target field says `not-shown` is refused
   (`target-not-allowed`).
 - `save` merges `config` by top-level key: an absent key keeps its value, `null` clears it.
 - Reads wait at most 5 s for an addon, changes 10 s; one slow addon does not hold the others.
@@ -89,7 +93,8 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 Kinds and rules are read ONE BY ONE, by the hub and by every app. One that an app cannot read (a
 field type, a `targets.kind` or a status of a later version) is left out and counted; the others
 stay usable. An unknown status of a change is a refusal, never a success. One example of every
-shape: `packages/types/src/capabilities/__tests__/fixtures/app-rules-contract.json`.
+shape: `appRulesContractFixture` from `@dominevo/types/testing`
+(`packages/types/src/capabilities/__tests__/fixtures/app-rules-contract.ts`), which the hub's specs use too.
 
 The web admin lists and edits these rules, and the calendar digests moved to them:
 [notifications.md](notifications.md), "The rules of the apps".

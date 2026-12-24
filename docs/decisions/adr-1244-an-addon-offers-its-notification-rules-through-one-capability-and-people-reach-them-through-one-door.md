@@ -33,14 +33,15 @@ credentials, share links and tokens that are no person are refused.
   else in the config, and the `targets` of what was stored. A stored target whose device is
   gone does not block an edit; one that belongs to another person does.
 - Targets are a value with a kind, "all of the owner's devices" or a list, so an empty list can
-  only mean "none".
+  only mean "none": nothing is sent. No code answers "all of the owner's devices" for an empty
+  list; it stays in the schema for a person who chooses exactly that.
 - Devices a kind declares (`deviceFields`) are judged against the OWNER's live access at every
   save. An answer that cannot be read refuses. The addon judges again when it sends, because a
   rule outlives its owner's access.
 - A house rule is for administrators, unless its kind is `houseRules: 'readable'`: then a person
   who holds the feature and sees every device it names reads it, without its targets: `targets` is
   `{ kind: 'not-shown' }`, which only the door says, and the target fields leave `config` and the
-  kind's `defaults`. The target ids are other people's phones. The door strips by the declared
+  kind's `defaults` and `form`. The target ids are other people's phones. The door strips by the declared
   `targetFields`, by the form's target fields and by the ids in `targets`; it cannot judge free
   text, so the addon names no target in `name` or `summary`.
 - Kinds and rules are parsed one by one. One bad item is left out, counted and named (`partial`);
@@ -72,6 +73,6 @@ credentials, share links and tokens that are no person are refused.
 above, with a provider that checks nothing, each seen failing with its check removed.
 `app-rules-devices.spec.ts`, `app-rules-reader.spec.ts` and `app-rules-partial.spec.ts` beside it:
 devices, house rules, what their reader is not told, and the item-by-item reading. `packages/types/src/capabilities/__tests__/app-rules-contract.spec.ts`
-parses the fixture the apps test against.
+parses the fixture the apps test against (`appRulesContractFixture`, `@dominevo/types/testing`).
 `server/backend/src/__tests__/cap-routers/app-rules-caller.router.spec.ts`: the caller is the
 session, a `caller` field from the client is discarded, a share link does not get in.

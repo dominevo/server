@@ -6091,6 +6091,7 @@ delivers what such a rule raises.
   is chosen. A field type the form does not know is named as not supported and left out of the
   save, so the stored value stays. An app that did not answer is named above the list, never "no
   rules", and so is one that answered in part, with the ids it could not read.
+  A rule that is on and has no destination says so next to its name: nothing is sent.
   "Last sent" is the rule's `lastSentAt`. A save answered `conflict` keeps the person's changes over the new version.
 - **Not offered on these rules:** tags, a text template and per-target settings.
 - **An app may draw its own page** over the same methods.
