@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device lists: the controls column has one maximum width for every device type, so names stay readable; longer controls fold behind More controls, or into the row's sheet on a phone
 ### Fixed
 
-- A command started while the hub is unreachable is no longer held and run when the hub returns
+- A command started while the hub is known to be unreachable is no longer held and run when the hub returns
+- A live player no longer gives up during a long hub outage: it keeps trying, and reconnects as soon as the hub is back
 
 ## [0.1.102] - 2026-12-24
 
