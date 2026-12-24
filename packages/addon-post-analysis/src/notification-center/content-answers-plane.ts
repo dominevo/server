@@ -34,6 +34,7 @@ import {
 import type { AnswerLedgerChange } from './content-answers-store.js'
 import type { ContentSetRow } from './content-set.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
+import type { NcOutboxRaise } from './raise/raise-row.js'
 import { answerJson, callerOfRequest } from './plane-http.js'
 
 export const CONTENT_ANSWERS_SEGMENT = 'answers'
@@ -42,6 +43,16 @@ export const CONTENT_ANSWERS_SEGMENT = 'answers'
 export interface NcAnswersRaise {
   readonly addonId: string
   readonly occurrenceKey: string
+  readonly sourceListed?: boolean
+}
+
+/** The owner of the answers of one raised row. */
+export function answersRaiseOf(raise: NcOutboxRaise): NcAnswersRaise {
+  return {
+    addonId: raise.addonId,
+    occurrenceKey: raise.occurrenceKey,
+    ...(raise.sourceListed !== undefined ? { sourceListed: raise.sourceListed } : {}),
+  }
 }
 
 /** What the route reads and writes. Absent on a node that keeps no answers: it answers 503. */

@@ -22,7 +22,7 @@ import {
 } from '../../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcAnswerRateLimiter } from '../../content-answers.js'
-import type { NcContentAnswersPorts } from '../../content-answers-plane.js'
+import { answersRaiseOf, type NcContentAnswersPorts } from '../../content-answers-plane.js'
 import { NcContentAnswersStore } from '../../content-answers-store.js'
 import { createContentHandler } from '../../content-plane.js'
 import { NcDeliveryIndex } from '../../delivery-index.js'
@@ -268,9 +268,7 @@ export function answersPorts(
     raiseOf: async (deliveryId) => {
       const entry = await world.outbox.readEntry(deliveryId)
       const raise = entry === null ? undefined : raiseOf(entry)
-      return raise === undefined
-        ? null
-        : { addonId: raise.addonId, occurrenceKey: raise.occurrenceKey }
+      return raise === undefined ? null : answersRaiseOf(raise)
     },
     read: (owner) => ledger.read(owner),
     change: (owner, decide) => ledger.change(owner, decide),

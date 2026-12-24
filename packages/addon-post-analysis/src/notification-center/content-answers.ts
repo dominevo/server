@@ -64,6 +64,8 @@ export interface AnswerLedgerRow {
   readonly addonId: string
   readonly occurrenceKey: string
   readonly userId: string
+  /** Whether the hub's roster listed the addon when it raised: only then can its removal be told. */
+  readonly sourceListed?: boolean
   readonly steps: readonly AnswerLedgerStep[]
 }
 

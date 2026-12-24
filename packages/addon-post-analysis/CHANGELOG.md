@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An addon's notification can carry a content with questions to answer; a draft the hub refuses is answered with the reason and queues nothing.
 - A notification with a question keeps each person's answer on the hub: the phone posts it to content/<delivery>/answers, the first answer stands, and a hub that cannot know yet answers 503 so the phone keeps the answer.
+- An answer given from a notification is handed to the addon that asked, and tried again (5 s, 30 s, 2 min, then every 10 min, for 24 h) when the addon is not answering; an answer saved before a hub restart is handed over after it.
 
 ## [0.1.90] - 2026-12-24
 

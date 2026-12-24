@@ -38,6 +38,7 @@ const StoredRowSchema = z.object({
   addonId: z.string().min(1),
   occurrenceKey: z.string().min(1),
   userId: z.string().min(1),
+  sourceListed: z.boolean().optional(),
   steps: z.array(StoredStepSchema),
 })
 
@@ -90,7 +91,14 @@ export class NcContentAnswersStore {
       // Never repaired and never read as "nothing answered": that would save a second answer.
       throw new Error(`the answers row ${id} does not parse`)
     }
-    return { ...parsed.data, steps: parsed.data.steps.map(strip) }
+    const { addonId, occurrenceKey, userId, sourceListed } = parsed.data
+    return {
+      addonId,
+      occurrenceKey,
+      userId,
+      ...(sourceListed !== undefined ? { sourceListed } : {}),
+      steps: parsed.data.steps.map(strip),
+    }
   }
 
   /**
