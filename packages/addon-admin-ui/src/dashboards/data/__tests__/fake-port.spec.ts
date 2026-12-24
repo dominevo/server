@@ -1,6 +1,6 @@
 import type { DashboardContent, DashboardDeviceUse } from '@dominevo/types/client'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { at, HOME, HOME_PAGE, pos, widget } from '../../__fixtures__/documents'
+import { at, HOME, HOME_PAGE, LAMP, OVEN, pos, widget } from '../../__fixtures__/documents'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
 import type { Dashboard, DashboardCreateAnswer, DashboardUpdateAnswer } from '../port'
 
@@ -138,6 +138,57 @@ describe('createFakePort', () => {
     expect(await alice.list()).toHaveLength(1)
   })
 
+  it('answers a copy with an invalid title, and makes none', async () => {
+    expect(await alice.duplicate({ id: home.id, title: 'x'.repeat(121) })).toEqual({
+      status: 'refused',
+      code: 'invalid',
+      message: 'the dashboard has a title over 120 characters',
+    })
+    expect(await alice.list()).toHaveLength(1)
+    expect(await bob.duplicate({ id: home.id, title: 'x'.repeat(121) })).toEqual({
+      status: 'not-found',
+    })
+  })
+
+  it('shares no object with its callers, in or out, and keeps unknown keys', async () => {
+    const filter = { rooms: ['Kitchen'] }
+    const later = { ...HOME, theme: { accent: 'warm' } }
+    const nested = (): DashboardContent => {
+      const sections = HOME_PAGE.sections.map((section) => ({
+        ...section,
+        widgets: section.widgets.map((w) => ({ ...w, config: { filter } })),
+      }))
+      return { ...later, pages: [{ ...HOME_PAGE, sections }] }
+    }
+    const expected = structuredClone(nested())
+    const made = savedOf(await alice.create(nested()))
+    const saved = await update(alice, nested())
+    filter.rooms.push('Hall')
+    const reread = async (id: string): Promise<DashboardContent> => {
+      const read = await alice.get(id)
+      if (read.status !== 'ok') throw new Error(read.status)
+      return read.dashboard.content
+    }
+    expect(await reread(made.id)).toEqual(expected)
+    expect(await reread(home.id)).toEqual(expected)
+
+    if (saved.status !== 'saved') throw new Error(saved.status)
+    for (const content of [made.content, saved.dashboard.content, await reread(home.id)]) {
+      content.pages.splice(0)
+    }
+    expect(await reread(made.id)).toEqual(expected)
+    expect(await reread(home.id)).toEqual(expected)
+  })
+
+  it('answers a grant as a new object every time', async () => {
+    const given = await alice.share({ id: home.id, userId: 'bob', level: 'view' })
+    const [first] = await alice.listGrants(home.id)
+    const [second] = await alice.listGrants(home.id)
+    expect(first).toEqual(given)
+    expect(first).not.toBe(given)
+    expect(second).not.toBe(first)
+  })
+
   it('checks in order: found, allowed, revision, document, devices', async () => {
     const broken = { ...withCameraAs('device-tile', 6), title: 'x'.repeat(121) }
     expect(await update(bob, broken, 0)).toEqual({ status: 'not-found' })
@@ -220,10 +271,50 @@ describe('createFakePort', () => {
       if (copy.status !== 'saved') throw new Error('the copy was not made')
       expect(copy.dashboard).toMatchObject({ ownerUserId: 'bob', access: 'owner', revision: 1 })
       expect(copy.dashboard.content.title).toBe('Mine')
-      const devices = copy.dashboard.content.pages.flatMap((page) =>
-        page.sections.flatMap((section) => section.widgets.flatMap((w) => w.devices)),
-      )
-      expect(devices).toEqual([])
+    })
+
+    it('copies without the widgets that lose every device, wherever they are placed', async () => {
+      const chart = (...devices: number[]) => widget('chartall', 'sensor-chart', devices)
+      const scene = widget('scenebye', 'scene-button', [])
+      const placed = [
+        pos('kitchen1', 0, 0, 4, at('tileoven', 0, 0, 2, 1), at('chartall', 0, 1, 4, 2)),
+        pos('hallway1', 0, 3, 4, at('tilelamp', 0, 0, 2, 1), at('scenebye', 2, 0, 2, 1)),
+      ]
+      const left = [
+        pos('kitchen1', 0, 0, 4, at('chartall', 0, 1, 4, 2)),
+        pos('hallway1', 0, 3, 4, at('scenebye', 2, 0, 2, 1)),
+      ]
+      const page = {
+        ...HOME_PAGE,
+        sections: [
+          { id: 'kitchen1', title: 'Kitchen', widgets: [OVEN, chart(3, 4)] },
+          { id: 'hallway1', title: 'Hall', widgets: [LAMP, scene] },
+        ],
+        layouts: {
+          phone: { sections: placed },
+          desktop: { sections: placed },
+          wide: { sections: placed },
+        },
+      }
+      expect(await update(alice, { ...HOME, pages: [page] })).toMatchObject({ status: 'saved' })
+
+      const copy = await bob.duplicate({ id: home.id, title: 'Mine' })
+      if (copy.status !== 'saved') throw new Error('the copy was not made')
+      expect(copy.dashboard.content.pages).toEqual([
+        {
+          ...page,
+          sections: [
+            { id: 'kitchen1', title: 'Kitchen', widgets: [chart(4)] },
+            { id: 'hallway1', title: 'Hall', widgets: [scene] },
+          ],
+          layouts: {
+            phone: { sections: left },
+            desktop: { sections: left },
+            wide: { sections: left },
+          },
+        },
+      ])
+      expect(await alice.get(home.id)).toMatchObject({ dashboard: { content: { pages: [page] } } })
     })
   })
 

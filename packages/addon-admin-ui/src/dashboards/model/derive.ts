@@ -24,6 +24,13 @@ export interface PageLayoutView {
 /** Used only when neither a layout nor a seed says how large a widget is. */
 const DEFAULT_WIDGET_SIZE: GridSize = { w: 2, h: 1 }
 
+/** The next larger layout first, then the nearest smaller. */
+const SOURCES: Readonly<Record<DashboardBreakpoint, readonly DashboardBreakpoint[]>> = {
+  phone: ['tablet', 'desktop'],
+  tablet: ['desktop', 'phone'],
+  desktop: ['tablet', 'phone'],
+}
+
 /** A section as an item of the page grid: as tall as its content, never less than one row. */
 export function sectionItem(pos: SectionPos): GridItem {
   return { id: pos.id, x: pos.x, y: pos.y, w: pos.w, h: Math.max(1, bottomOf(pos.widgets)) }
@@ -155,28 +162,15 @@ function completeLayout(
   return { ...layout, sections: [...sections] }
 }
 
-/** The stored layouts of other widths: the next larger ones first, then the nearest smaller. */
-function sourcesOf(page: DashboardPage, columns: number): readonly PageLayout[] {
-  const known = DashboardBreakpointSchema.options.map((source) => ({
-    width: DASHBOARD_COLUMNS[source],
-    layout: page.layouts[source],
-  }))
-  const larger = known.filter(({ width }) => width > columns)
-  const smaller = known.filter(({ width }) => width < columns)
-  return [
-    ...larger.toSorted((a, b) => a.width - b.width),
-    ...smaller.toSorted((a, b) => b.width - a.width),
-  ].flatMap(({ layout }) => layout ?? [])
+function sourcesOf(page: DashboardPage, breakpoint: DashboardBreakpoint): readonly PageLayout[] {
+  return SOURCES[breakpoint].flatMap((source) => page.layouts[source] ?? [])
 }
 
 export function layoutFor(page: DashboardPage, breakpoint: DashboardBreakpoint): PageLayoutView {
   const stored = page.layouts[breakpoint]
   if (stored) return { layout: stored, derived: false }
-  return derivedLayout(page, DASHBOARD_COLUMNS[breakpoint])
-}
-
-function derivedLayout(page: DashboardPage, columns: number): PageLayoutView {
-  const sources = sourcesOf(page, columns)
+  const columns = DASHBOARD_COLUMNS[breakpoint]
+  const sources = sourcesOf(page, breakpoint)
   const [source] = sources
   const start = source ? deriveLayout(source, columns) : { sections: [] }
   return { layout: completeLayout(page, start, sources, columns, NO_SEEDS), derived: true }
@@ -208,29 +202,10 @@ function agrees(page: DashboardPage, layout: PageLayout): boolean {
 }
 
 /**
- * The layout of a breakpoint that is not phone, tablet or desktop, once a version knows its
- * `columns`. A page that does not know it neither places a new section there nor takes a deleted one
- * out, so here a missing position is derived and one that names nothing is ignored.
- */
-export function readLayout(
-  page: DashboardPage,
-  breakpoint: string,
-  columns: number,
-): PageLayoutView {
-  const stored = PageLayoutSchema.safeParse(new Map(Object.entries(page.layouts)).get(breakpoint))
-  if (!stored.success) return derivedLayout(page, columns)
-  const layout = stored.data
-  if (idsOf(layout.sections) === idsOf(page.sections) && agrees(page, layout)) {
-    return { layout, derived: false }
-  }
-  const sources = sourcesOf(page, columns)
-  return { layout: completeLayout(page, layout, sources, columns, NO_SEEDS), derived: false }
-}
-
-/**
  * A layout of a breakpoint only a newer version knows, its sections holding the widgets they have
  * now. How many columns it has is unknown, so it is only settled inside the ones it already uses.
- * Which sections it places is left to that version: see `readLayout`.
+ * A section it misses is not placed, and one it still places after its deletion stays: that version
+ * derives the first and ignores the second.
  */
 function followSections(page: DashboardPage, layout: PageLayout, seeds: WidgetSeeds): PageLayout {
   const itemOf = itemsFrom(layout, [], seeds)
@@ -263,7 +238,7 @@ export function reconcile(page: DashboardPage, seeds: WidgetSeeds = NO_SEEDS): D
   const complete = (breakpoint: DashboardBreakpoint): PageLayout | undefined => {
     const stored = page.layouts[breakpoint]
     if (!stored) return undefined
-    const others = sourcesOf(page, DASHBOARD_COLUMNS[breakpoint])
+    const others = sourcesOf(page, breakpoint)
     return completeLayout(page, stored, others, DASHBOARD_COLUMNS[breakpoint], seeds)
   }
   const phone = complete('phone')

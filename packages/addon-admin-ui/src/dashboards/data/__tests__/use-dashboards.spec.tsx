@@ -1,9 +1,9 @@
-import { type DashboardContent, DASHBOARD_BOUNDS } from '@dominevo/types/client'
+import { DASHBOARD_BOUNDS } from '@dominevo/types/client'
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { at, HOME, HOME_PAGE, pos } from '../../__fixtures__/documents'
+import { HOME } from '../../__fixtures__/documents'
 import {
   type DashboardDraft,
   type DraftAction,
@@ -12,7 +12,13 @@ import {
   isDirty,
 } from '../../model/draft'
 import { createFakePort } from '../fake-port'
-import type { Dashboard, DashboardRefused, DashboardsPort } from '../port'
+import type {
+  Dashboard,
+  DashboardRefused,
+  DashboardsPort,
+  DashboardUpdate,
+  DashboardUpdateAnswer,
+} from '../port'
 import {
   DashboardsPortContext,
   type SaveDraftOutcome,
@@ -35,7 +41,7 @@ function mount(port: DashboardsPort) {
     </QueryClientProvider>
   )
   return renderHook(
-    () => ({ save: useSaveDraft(), list: useDashboardList(), one: useDashboard('dash1') }),
+    () => ({ save: useSaveDraft('alice'), list: useDashboardList(), one: useDashboard('dash1') }),
     { wrapper },
   ).result
 }
@@ -98,25 +104,15 @@ describe('useSaveDraft', () => {
     expect(await save({ update: async () => refusal })).toEqual(refusal)
   })
 
-  it('reports a document over a limit without calling the hub', async () => {
+  it('leaves the bounds to the hub, which may be newer than the page', async () => {
     const update = vi.fn(port.update)
-    const tooLow = at('tilelamp', 0, DASHBOARD_BOUNDS.gridRows, 2, 1)
-    const content: DashboardContent = {
-      ...HOME,
-      pages: [
-        {
-          ...HOME_PAGE,
-          sections: HOME_PAGE.sections.slice(1),
-          layouts: { phone: { sections: [pos('hallway1', 0, 0, 4, tooLow)] } },
-        },
-      ],
-    }
-    expect(await save({ update }, { ...draft, content })).toEqual({
+    const tooLong = draftReducer(draft, rename('x'.repeat(DASHBOARD_BOUNDS.titleLength + 1)))
+    expect(await save({ update }, tooLong)).toEqual({
       status: 'refused',
       code: 'invalid',
-      message: 'widget "tilelamp" goes past row 10000',
+      message: 'the dashboard has a title over 120 characters',
     })
-    expect(update).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledTimes(1)
   })
 
   it('a call that fails, and a dashboard that is gone, are failures with their cause', async () => {
@@ -140,6 +136,207 @@ describe('useSaveDraft', () => {
   })
 })
 
+/** An update that waits: each call to `release` lets the oldest waiting one through. */
+function heldUpdate(update: DashboardsPort['update']) {
+  const held: (() => void)[] = []
+  return {
+    update: vi.fn(async (sent: DashboardUpdate) => {
+      await new Promise<void>((resolve) => held.push(resolve))
+      return update(sent)
+    }),
+    release: () => held.shift()?.(),
+  }
+}
+
+describe('a save whose answer is lost', () => {
+  const lossy = (port: DashboardsPort, losses: number): DashboardsPort => {
+    let left = losses
+    return {
+      ...port,
+      update: async (sent) => {
+        const answer = await port.update(sent)
+        left -= 1
+        if (left >= 0) throw new Error('connection reset')
+        return answer
+      },
+    }
+  }
+
+  async function setup(losses = 1) {
+    const port = createFakePort({
+      caller: 'alice',
+      people: [
+        { id: 'alice', admin: true },
+        { id: 'bob', admin: true },
+      ],
+    })
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    const hook = mount(lossy(port, losses))
+    const save = (draft: DashboardDraft): Promise<SaveDraftOutcome> =>
+      act(() => hook.current.save.save(draft))
+    return { port, save, mine: draftReducer(draftOf(made.dashboard), rename('Mine')) }
+  }
+
+  it('is recognised by the retry: saved, at the revision it got', async () => {
+    const { save, mine } = await setup()
+    expect(await save(mine)).toMatchObject({ status: 'failed', cause: { code: 'error' } })
+    expect(await save(mine)).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
+  })
+
+  it('keeps what was typed since as a draft on it', async () => {
+    const { save, mine } = await setup(2)
+    await save(mine)
+    const later = draftReducer(mine, rename('Later'))
+    await save(later)
+    const outcome = await save(later)
+    if (outcome.status !== 'saved') throw new Error(outcome.status)
+    expect(outcome.dashboard).toMatchObject({ revision: 2, content: { title: 'Mine' } })
+    const rebased = draftReducer(later, { type: 'saved', dashboard: outcome.dashboard })
+    expect([rebased.revision, rebased.content.title, isDirty(rebased)]).toEqual([2, 'Later', true])
+    expect(await save(rebased)).toMatchObject({ status: 'saved', dashboard: { revision: 3 } })
+  })
+
+  it('stays a conflict when somebody else saved, even the same content', async () => {
+    const { port, mine } = await setup()
+    const failing = mount({
+      ...port,
+      update: vi.fn(port.update).mockRejectedValueOnce(new Error('network down')),
+    })
+    await act(() => failing.current.save.save(mine))
+    await port.as('bob').update({ id: mine.id, baseRevision: 1, content: mine.content })
+    expect(await act(() => failing.current.save.save(mine))).toMatchObject({ status: 'conflict' })
+  })
+
+  it('stays a conflict when the caller saved something else, in another window', async () => {
+    const { port, save, mine } = await setup()
+    await save(mine)
+    await port.update({ id: mine.id, baseRevision: 2, content: { ...HOME, title: 'Window' } })
+    expect(await save(mine)).toMatchObject({ status: 'conflict', current: { revision: 3 } })
+  })
+
+  it('a conflict on content that was never sent before is a conflict', async () => {
+    const { port, mine } = await setup()
+    await port.update({ id: mine.id, baseRevision: 1, content: mine.content })
+    const hook = mount(port)
+    expect(await act(() => hook.current.save.save(mine))).toMatchObject({ status: 'conflict' })
+  })
+})
+
+describe('a save asked while another runs', () => {
+  async function setup() {
+    const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    const held = heldUpdate(port.update)
+    const hook = mount({ ...port, update: held.update })
+    const base = draftOf(made.dashboard)
+    const saveAll = (...titles: string[]): Promise<SaveDraftOutcome[]> =>
+      Promise.all(titles.map((title) => hook.current.save.save(draftReducer(base, rename(title)))))
+    return { port, held, hook, base, saveAll }
+  }
+
+  it('runs once after it, from the new revision, with the newest draft', async () => {
+    const { held, hook, saveAll } = await setup()
+    const outcomes = saveAll('One', 'Two', 'Three')
+    await waitFor(() => expect(hook.current.save.saving).toBe(true))
+    expect(held.update).toHaveBeenCalledTimes(1)
+    held.release()
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(2))
+    expect(hook.current.save.saving).toBe(true)
+    held.release()
+    const [one, two, three] = await outcomes
+    expect(one).toMatchObject({ status: 'saved', dashboard: { revision: 2 } })
+    expect(three).toMatchObject({
+      status: 'saved',
+      dashboard: { revision: 3, content: { title: 'Three' } },
+    })
+    expect(two).toEqual(three)
+    expect(held.update).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(hook.current.save.saving).toBe(false))
+  })
+
+  it('a third one waits for the second', async () => {
+    const { held, saveAll } = await setup()
+    const first = saveAll('One', 'Two')
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(1))
+    held.release()
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(2))
+    const last = saveAll('Three')
+    held.release()
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(3))
+    held.release()
+    await first
+    expect(await last).toMatchObject([{ status: 'saved', dashboard: { revision: 4 } }])
+  })
+
+  it.each<readonly [string, DashboardUpdateAnswer | Error, string]>([
+    ['refusal', { status: 'refused', code: 'not-allowed' }, 'refused'],
+    ['missing dashboard', { status: 'not-found' }, 'failed'],
+    ['failure', new Error('network down'), 'failed'],
+  ])('does not run after a %s, and gets the same answer', async (_name, answer, status) => {
+    const { held, saveAll } = await setup()
+    held.update.mockImplementationOnce(async () => {
+      if (answer instanceof Error) throw answer
+      return answer
+    })
+    expect(await act(() => saveAll('One', 'Two'))).toMatchObject([{ status }, { status }])
+    expect(held.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not run after a conflict', async () => {
+    const { port, held, base, saveAll } = await setup()
+    await port.update({ id: base.id, baseRevision: 1, content: { ...HOME, title: 'Theirs' } })
+    const outcomes = saveAll('One', 'Two')
+    await waitFor(() => expect(held.update).toHaveBeenCalledTimes(1))
+    held.release()
+    expect(await outcomes).toMatchObject([{ status: 'conflict' }, { status: 'conflict' }])
+    expect(held.update).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('what is read after a save', () => {
+  async function setup() {
+    const port = createFakePort({ caller: 'alice', people: [{ id: 'alice', admin: true }] })
+    const made = await port.create(HOME)
+    if (made.status !== 'saved') throw new Error(made.code)
+    return { port, mine: draftReducer(draftOf(made.dashboard), rename('Mine')) }
+  }
+
+  it('is not overwritten by older reads that end later, the first ones included', async () => {
+    const { port, mine } = await setup()
+    const old = { one: await port.get(mine.id), list: await port.list() }
+    const late: (() => void)[] = []
+    const lateOnce = <T,>(value: T): Promise<T> =>
+      new Promise((resolve) => late.push(() => resolve(value)))
+    const hook = mount({
+      ...port,
+      get: vi.fn(port.get).mockImplementationOnce(() => lateOnce(old.one)),
+      list: vi.fn(port.list).mockImplementationOnce(() => lateOnce(old.list)),
+    })
+    await waitFor(() => expect(late).toHaveLength(2))
+    await act(() => hook.current.save.save(mine))
+    await act(async () => late.forEach((finish) => finish()))
+    await waitFor(() => expect(hook.current.list.data?.[0]?.title).toBe('Mine'))
+    expect(hook.current.one.data).toMatchObject({ dashboard: { revision: 2 } })
+  })
+
+  it('is the current one after a conflict, the draft untouched', async () => {
+    const { port, mine } = await setup()
+    const hook = mount(port)
+    await waitFor(() => expect(hook.current.one.data?.status).toBe('ok'))
+    await port.update({ id: mine.id, baseRevision: 1, content: { ...HOME, title: 'Theirs' } })
+    const before = structuredClone(mine)
+    await act(() => hook.current.save.save(mine))
+    await waitFor(() =>
+      expect(hook.current.one.data).toMatchObject({
+        dashboard: { revision: 2, content: { title: 'Theirs' } },
+      }),
+    )
+    expect(mine).toEqual(before)
+  })
+})
+
 describe('reading', () => {
   it('a failed read is an error, never an empty list', async () => {
     const port = createFakePort({ caller: 'alice', people: [{ id: 'alice' }] })
@@ -147,5 +344,16 @@ describe('reading', () => {
     await waitFor(() => expect(hook.current.list.isError).toBe(true))
     expect(hook.current.list.data).toBeUndefined()
     await waitFor(() => expect(hook.current.one.data).toEqual({ status: 'not-found' }))
+  })
+
+  it('reads while the browser believes it is offline', async () => {
+    onlineManager.setOnline(false)
+    try {
+      const hook = mount(createFakePort({ caller: 'alice', people: [{ id: 'alice' }] }))
+      await waitFor(() => expect(hook.current.list.data).toEqual([]))
+      await waitFor(() => expect(hook.current.one.data).toEqual({ status: 'not-found' }))
+    } finally {
+      onlineManager.setOnline(true)
+    }
   })
 })

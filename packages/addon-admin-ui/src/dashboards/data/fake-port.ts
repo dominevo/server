@@ -6,16 +6,19 @@ import {
   type DashboardContent,
   DashboardContentSchema,
   type DashboardDeviceUse,
+  type DashboardPage,
+  type DashboardWidget,
   devicesOfDashboard,
+  PageLayoutSchema,
 } from '@dominevo/types/client'
 import {
   type Dashboard,
   type DashboardAccess,
   type DashboardDevicesRefused,
   type DashboardGrant,
+  type DashboardInvalid,
   type DashboardsPort,
   type DashboardSummary,
-  documentRefusal,
 } from './port'
 
 export interface FakePerson {
@@ -78,6 +81,13 @@ function accessOf(person: FakePerson, stored: StoredDashboard): DashboardAccess 
   return stored.grants.find((grant) => grant.userId === person.id)?.level ?? null
 }
 
+function documentRefusal(content: DashboardContent): DashboardInvalid | null {
+  const parsed = DashboardContentSchema.safeParse(content)
+  if (parsed.success) return null
+  const message = parsed.error.issues.map((issue) => issue.message).join('; ')
+  return { status: 'refused', code: 'invalid', message }
+}
+
 const NOTHING_OPEN: ReadonlyMap<number, DashboardDeviceUse> = new Map()
 
 /** A device the document opens further than before, and what is new about it. */
@@ -134,19 +144,43 @@ function devicesRefusal(
   return deviceIds.length > 0 ? { status: 'refused', code: 'device-not-allowed', deviceIds } : null
 }
 
-function withVisibleDevices(person: FakePerson, content: DashboardContent): DashboardContent {
-  if (person.admin) return content
-  const pages = content.pages.map((page) => ({
-    ...page,
-    sections: page.sections.map((section) => ({
-      ...section,
-      widgets: section.widgets.map((widget) => ({
-        ...widget,
-        devices: widget.devices.filter((device) => person.reach?.has(device)),
-      })),
-    })),
+/** The widget with the devices the person sees; none when it had some and loses them all. */
+function visibleWidget(person: FakePerson, widget: DashboardWidget): readonly DashboardWidget[] {
+  const devices = widget.devices.filter((device) => person.reach?.has(device))
+  return devices.length === 0 && widget.devices.length > 0 ? [] : [{ ...widget, devices }]
+}
+
+/** Every layout without the positions of `gone`, those of breakpoints a newer version knows too. */
+function layoutsWithout(
+  layouts: DashboardPage['layouts'],
+  gone: ReadonlySet<string>,
+): DashboardPage['layouts'] {
+  const kept = Object.entries(layouts).flatMap(([breakpoint, stored]) => {
+    const layout = PageLayoutSchema.safeParse(stored)
+    if (!layout.success) return []
+    const sections = layout.data.sections.map((pos) => ({
+      ...pos,
+      widgets: pos.widgets.filter(({ id }) => !gone.has(id)),
+    }))
+    return [[breakpoint, { ...layout.data, sections }] as const]
+  })
+  return { ...layouts, ...Object.fromEntries(kept) }
+}
+
+function visiblePage(person: FakePerson, page: DashboardPage): DashboardPage {
+  const sections = page.sections.map((section) => ({
+    ...section,
+    widgets: section.widgets.flatMap((widget) => visibleWidget(person, widget)),
   }))
-  return { ...content, pages }
+  const left = new Set(sections.flatMap(({ widgets }) => widgets.map(({ id }) => id)))
+  const before = page.sections.flatMap(({ widgets }) => widgets.map(({ id }) => id))
+  const gone = new Set(before.filter((id) => !left.has(id)))
+  return { ...page, sections, layouts: layoutsWithout(page.layouts, gone) }
+}
+
+function visibleContent(person: FakePerson, content: DashboardContent): DashboardContent {
+  if (person.admin) return content
+  return { ...content, pages: content.pages.map((page) => visiblePage(person, page)) }
 }
 
 function summaryOf(stored: StoredDashboard, access: DashboardAccess): DashboardSummary {
@@ -160,11 +194,12 @@ function summaryOf(stored: StoredDashboard, access: DashboardAccess): DashboardS
   return { id, title: content.title, ...icon, ownerUserId, access, revision, updatedAt, pages }
 }
 
+/** A copy, as a call to the hub answers one: nobody holds an object of the store. */
 function answered(
   { grants: _grants, ...stored }: StoredDashboard,
   access: DashboardAccess,
 ): Dashboard {
-  return { ...stored, access }
+  return structuredClone({ ...stored, access })
 }
 
 function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
@@ -188,7 +223,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     return stored
   }
 
-  /** As the hub stores it: what it parsed. An invalid document throws. */
+  /** `content` was found valid; parsing keeps every key, so a copy is what the hub would store. */
   function add(content: DashboardContent): Dashboard {
     const stored = store.put({
       id: store.nextId(),
@@ -196,7 +231,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       revision: 1,
       updatedAt: now(),
       updatedBy: caller.id,
-      content: DashboardContentSchema.parse(content),
+      content: structuredClone(content),
       grants: [],
     })
     return answered(stored, 'owner')
@@ -238,7 +273,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
         revision: stored.revision + 1,
         updatedAt: now(),
         updatedBy: caller.id,
-        content: DashboardContentSchema.parse(content),
+        content: structuredClone(content),
       })
       return { status: 'saved', dashboard: answered(saved, access) }
     },
@@ -246,8 +281,8 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
     duplicate: async ({ id, title }) => {
       const opened = open(id)
       if (!opened) return NOT_FOUND
-      const copy = { ...withVisibleDevices(caller, opened[0].content), title }
-      return { status: 'saved', dashboard: add(copy) }
+      const copy = { ...visibleContent(caller, opened[0].content), title }
+      return documentRefusal(copy) ?? { status: 'saved', dashboard: add(copy) }
     },
 
     delete: async (id) => {
@@ -273,7 +308,7 @@ function portFor(store: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       return { removed: grants.length < stored.grants.length }
     },
 
-    listGrants: async (id) => owned(id).grants,
+    listGrants: async (id) => structuredClone(owned(id).grants),
   }
 }
 

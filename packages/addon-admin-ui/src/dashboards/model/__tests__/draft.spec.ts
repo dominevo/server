@@ -101,6 +101,11 @@ describe('moving and resizing', () => {
     )
   })
 
+  it('closes the room a widget leaves in its section', () => {
+    const draft = play(start(), move('phone', 'tileoven', 'hallway1', 0, 1))
+    expect(placed(draft, 'phone', 'kitchen1').widgets).toEqual([at('camkitch', 0, 0, 4, 2)])
+  })
+
   it('stores a breakpoint nobody had edited when it is', () => {
     const draft = play(start(), move('tablet', 'tilelamp', 'hallway1', 2, 0))
     expect(placed(draft, 'tablet', 'hallway1').widgets).toEqual([at('tilelamp', 2, 0, 2, 1)])
@@ -318,6 +323,23 @@ describe('isDirty', () => {
     const changed = play(start(), change)
     expect(isDirty(changed)).toBe(true)
     expect(isDirty(play(changed, undo))).toBe(false)
+  })
+
+  it('a layout arranged and put back counts as untouched: it gets its gap back after an undone add', () => {
+    const draft = play(
+      start(),
+      move('phone', 'tilelamp', 'hallway1', 2, 0),
+      move('phone', 'tilelamp', 'hallway1', 0, 0),
+      {
+        type: 'add-widget',
+        sectionId: 'kitchen1',
+        widget: widget('tilenew1', 'device-tile', [4]),
+        size: { w: 2, h: 1 },
+      },
+      { type: 'delete-widget', widgetId: 'tilenew1' },
+    )
+    expect(pageOf(draft).layouts.phone).toEqual(PHONE)
+    expect(isDirty(draft)).toBe(false)
   })
 
   it('undoing one change keeps another made on a different breakpoint', () => {

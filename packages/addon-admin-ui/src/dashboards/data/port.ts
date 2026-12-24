@@ -6,11 +6,7 @@
  * different versions, and the person must read why. It rejects when the call failed, and when somebody
  * else than the owner or an admin asks about sharing.
  */
-import {
-  type DashboardContent,
-  DashboardContentSchema,
-  type DashboardPage,
-} from '@dominevo/types/client'
+import type { DashboardContent, DashboardPage } from '@dominevo/types/client'
 
 /** What the caller may do; an admin is an `owner` of every dashboard. */
 export type DashboardAccess = 'owner' | 'edit' | 'view'
@@ -45,6 +41,7 @@ export interface DashboardNotAllowed {
   readonly code: 'not-allowed'
 }
 
+/** The hub alone judges a document and its bounds; `message` is what the person is told. */
 export interface DashboardInvalid {
   readonly status: 'refused'
   readonly code: 'invalid'
@@ -88,7 +85,7 @@ export type DashboardUpdateAnswer =
   | DashboardNotFound
   | DashboardRefused
 
-export type DashboardDuplicateAnswer = DashboardSaved | DashboardNotFound
+export type DashboardDuplicateAnswer = DashboardSaved | DashboardNotFound | DashboardInvalid
 
 export type DashboardDeleteAnswer =
   | { readonly status: 'deleted' }
@@ -131,19 +128,14 @@ export interface DashboardsPort {
   readonly get: (id: string) => Promise<DashboardReadAnswer>
   readonly create: (content: DashboardContent) => Promise<DashboardCreateAnswer>
   readonly update: (update: DashboardUpdate) => Promise<DashboardUpdateAnswer>
-  /** The caller owns the copy, which leaves out the devices they cannot see on their own. */
+  /**
+   * The caller owns the copy, which leaves out the devices they cannot see on their own, and the
+   * widgets that lose all of theirs.
+   */
   readonly duplicate: (copy: DashboardDuplicate) => Promise<DashboardDuplicateAnswer>
   readonly delete: (id: string) => Promise<DashboardDeleteAnswer>
   /** Sharing again with the same person replaces the level. */
   readonly share: (share: DashboardShare) => Promise<DashboardGrant>
   readonly unshare: (share: DashboardUnshare) => Promise<DashboardUnshared>
   readonly listGrants: (id: string) => Promise<readonly DashboardGrant[]>
-}
-
-/** Why the hub would refuse the document whatever is stored, by the rule the hub itself uses. */
-export function documentRefusal(content: DashboardContent): DashboardInvalid | null {
-  const parsed = DashboardContentSchema.safeParse(content)
-  if (parsed.success) return null
-  const message = parsed.error.issues.map((issue) => issue.message).join('; ')
-  return { status: 'refused', code: 'invalid', message }
 }
