@@ -98,7 +98,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "alerts.update": "Change fields of an existing alert.",
   "ambientLightSensor.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "appRules.delete": "Delete one rule.",
-  "appRules.list": "The caller's rules and the house rules they may read; every rule for an administrator. sources names exactly the addons listSources shows this caller.",
+  "appRules.list": "The caller's rules and the house rules they may read; every rule for an administrator. sources names to a person exactly the addons listSources shows them.",
   "appRules.listSources": "The rule kinds of every addon the caller may use, and the targets the owner may use.",
   "appRules.removeUser": "A person was deleted: tell every addon to remove their rules.",
   "appRules.save": "Create a rule, or change one the caller may change.",

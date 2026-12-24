@@ -38,6 +38,7 @@ export const APP_RULE_REFUSAL_CODES = [
   'already-exists',
   'cannot-test',
   'read-only',
+  'rule-unreadable',
   'owner-not-allowed',
   'owner-fixed',
   'owner-not-taken',
@@ -52,8 +53,8 @@ export const APP_RULE_REFUSAL_CODES = [
 export type AppRuleRefusalCode = (typeof APP_RULE_REFUSAL_CODES)[number]
 
 /**
- * `partial`: the addon answered, and some of its kinds or rules could not be read; the others are
- * there. `unavailable`: it did not answer in time, or nothing of its answer was readable. Neither
+ * `partial`: the addon answered, and some of its kinds or rules could not be read or judged; the
+ * others are there. `unavailable`: it did not answer in time, or nothing of its answer was readable. Neither
  * is ever "no rules".
  */
 export const AppRuleSourceStatusSchema = z.object({
@@ -157,7 +158,7 @@ export const appRulesCapability = {
     ),
     /**
      * The caller's rules and the house rules they may read; every rule for an administrator.
-     * `sources` names exactly the addons `listSources` shows this caller.
+     * `sources` names to a person exactly the addons `listSources` shows them.
      */
     list: method(
       z.object({

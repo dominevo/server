@@ -166,6 +166,8 @@ const ChangeLocale = LocaleSchema.optional()
 export const UnreadableSourceRuleSchema = z.object({
   id: z.string().min(1),
   kindId: z.string().min(1).optional(),
+  /** Absent when the row does not say it any more. */
+  ownerUserId: z.string().min(1).nullable().optional(),
 })
 export type UnreadableSourceRule = z.infer<typeof UnreadableSourceRuleSchema>
 

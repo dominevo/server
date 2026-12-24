@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1652 shared schemas.**
+**1655 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -608,9 +608,10 @@ Enum: `"admin" \| "user"`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
 - `rev`: `number`
-- `targetIds`: `string[]`
+- `targets`: `RuleTargetsSchema`
 - `summary?`: `string`
 - `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
 - `createdAt`: `number`
 - `updatedAt`: `number`
 - `addonId`: `string`
@@ -619,7 +620,9 @@ Enum: `"admin" \| "user"`
 ### `AppRuleSourceSchema`
 
 - `addonId`: `string`
-- `status`: `"ok" \| "unavailable"`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
 - `kinds`: `RuleKindSchema[]`
 
 ### `AppRuleSourcesSchema`
@@ -630,7 +633,9 @@ Enum: `"admin" \| "user"`
 ### `AppRuleSourceStatusSchema`
 
 - `addonId`: `string`
-- `status`: `"ok" \| "unavailable"`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
 
 ### `AppRuleTargetOptionSchema`
 
@@ -4993,11 +4998,12 @@ Enum: `"manual"`
 ### `ListRuleKindsInputSchema`
 
 - `locale?`: `"en" \| "it"`
+- `ownerUserId?`: `string`
 
 ### `ListSourceRulesInputSchema`
 
 - `kindId?`: `string`
-- `ownerUserId?`: `string`
+- `ownerUserId?`: `string \| null`
 - `locale?`: `"en" \| "it"`
 
 ### `LiveViewerCountSchema`
@@ -9911,7 +9917,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `{ status: "invalid"; issues: RuleIssueSchema[] }`
 - `{ status: "conflict"; rule: SourceRuleSchema }`
 - `{ status: "not-found" }`
-- `{ status: "refused"; code: string; message: string }`
+- `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
 
 ### `RuleIssueSchema`
 
@@ -9925,12 +9931,19 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `description?`: `string`
 - `icon`: `string`
 - `level`: `"personal" \| "admin"`
+- `houseRules?`: `"admin" \| "readable"`
 - `cardinality`: `"many" \| "one-per-person"`
 - `feature?`: `string`
 - `form`: `<custom>`
 - `defaults`: `Record<string, unknown>`
+- `deviceFields?`: `string[]`
 - `canTest`: `boolean`
 - `canCreate`: `boolean`
+
+### `RuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
 
 ### `RunnerBootCheckSchema`
 
@@ -10037,6 +10050,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `name`: `string`
 - `enabled`: `boolean`
 - `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
 
 ### `SaveSourceRuleInputSchema`
 
@@ -10047,6 +10061,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `name`: `string`
 - `enabled`: `boolean`
 - `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
 
 ### `SceneCheckSchema`
 
@@ -10472,6 +10487,11 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `base64`: `string`
 - `contentType`: `string`
 
+### `SourceRuleListSchema`
+
+- `rules`: `SourceRuleSchema[]`
+- `unreadable?`: `UnreadableSourceRuleSchema[]`
+
 ### `SourceRuleSchema`
 
 - `id`: `string`
@@ -10481,9 +10501,10 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
 - `rev`: `number`
-- `targetIds`: `string[]`
+- `targets`: `RuleTargetsSchema`
 - `summary?`: `string`
 - `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
 - `createdAt`: `number`
 - `updatedAt`: `number`
 
@@ -11027,6 +11048,7 @@ Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
 - `kindId`: `string`
 - `ownerUserId`: `string \| null`
 - `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
 
 ### `TileContainerSchema`
 
@@ -11521,6 +11543,12 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `success`: `boolean`
 - `packageName`: `string`
 - `results`: `UninstallNodeResultSchema[]`
+
+### `UnreadableSourceRuleSchema`
+
+- `id`: `string`
+- `kindId?`: `string`
+- `ownerUserId?`: `string \| null`
 
 ### `UnreleasedClaimSchema`
 

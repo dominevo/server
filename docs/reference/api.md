@@ -2250,7 +2250,7 @@
 
 ### `app-rules` → `appRules.*`
 
-- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:100`
+- **Source:** `packages/types/src/capabilities/app-rules.cap.ts:144`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppRulesProvider`
@@ -2260,9 +2260,9 @@
 | listSources | `appRules.listSources` | query | protected | `{ locale?: "en" \| "it"; ownerUserId?: string }` | `AppRuleSourcesSchema` |
 | list | `appRules.list` | query | protected | `{ addonId?: string; mine?: boolean; locale?: "en" \| "it" }` | `AppRuleListSchema` |
 | save | `appRules.save` | mutation | protected | `SaveAppRuleInputSchema` | `RuleChangeResultSchema` |
-| setEnabled | `appRules.setEnabled` | mutation | protected | `{ addonId: string; id: string; enabled: boolean }` | `RuleChangeResultSchema` |
-| delete | `appRules.delete` | mutation | protected | `{ addonId: string; id: string }` | `RuleChangeResultSchema` |
-| test | `appRules.test` | mutation | protected | `{ addonId: string; kindId: string; ownerUserId?: string; config: Record<string, unknown> }` | `RuleChangeResultSchema` |
+| setEnabled | `appRules.setEnabled` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it"; enabled: boolean }` | `RuleChangeResultSchema` |
+| delete | `appRules.delete` | mutation | protected | `{ addonId: string; id: string; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| test | `appRules.test` | mutation | protected | `{ addonId: string; kindId: string; ownerUserId?: string; config: Record<string, unknown>; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
 | removeUser | `appRules.removeUser` | mutation | admin | `{ userId: string }` | `{ unavailable: string[] }` |
 
 ### `app-source` → `appSource.*`
@@ -4887,7 +4887,7 @@
 
 ### `notification-source` → `notificationSource.*`
 
-- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:130`
+- **Source:** `packages/types/src/capabilities/notification-source.cap.ts:204`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `INotificationSourceProvider`
@@ -4895,10 +4895,10 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listKinds | `notificationSource.listKinds` | query | admin | `ListRuleKindsInputSchema` | `RuleKindSchema[]` |
-| listRules | `notificationSource.listRules` | query | admin | `ListSourceRulesInputSchema` | `SourceRuleSchema[]` |
+| listRules | `notificationSource.listRules` | query | admin | `ListSourceRulesInputSchema` | `SourceRuleListSchema` |
 | saveRule | `notificationSource.saveRule` | mutation | admin | `SaveSourceRuleInputSchema` | `RuleChangeResultSchema` |
-| setRuleEnabled | `notificationSource.setRuleEnabled` | mutation | admin | `{ id: string; enabled: boolean }` | `RuleChangeResultSchema` |
-| deleteRule | `notificationSource.deleteRule` | mutation | admin | `{ id: string }` | `RuleChangeResultSchema` |
+| setRuleEnabled | `notificationSource.setRuleEnabled` | mutation | admin | `{ id: string; enabled: boolean; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
+| deleteRule | `notificationSource.deleteRule` | mutation | admin | `{ id: string; locale?: "en" \| "it" }` | `RuleChangeResultSchema` |
 | testRule | `notificationSource.testRule` | mutation | admin | `TestSourceRuleInputSchema` | `RuleChangeResultSchema` |
 | removeUser | `notificationSource.removeUser` | mutation | admin | `{ userId: string }` | `RuleChangeResultSchema` |
 
