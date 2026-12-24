@@ -11,10 +11,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTestObjectEvent } from '../../__tests__/support/events.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcActionPlane } from '../action-plane.js'
-import { buildActionUrl, type NcActionGrant, NcActionTokenRegistry } from '../action-token.js'
+import { buildActionUrl, type NcActionGrant } from '../action-token.js'
 import type { NcSendInput, NcTargetRef } from '../dispatcher.js'
 import { NotificationCenter } from '../index.js'
 import { ncRecordKinds } from '../record-kinds.js'
+import { REVIEW_SET_TTL_MS } from '../review-set.js'
 import { NcRuleStore } from '../rule-store.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
@@ -44,7 +45,7 @@ const OLD_APP_RULE = {
   askVerdict: true,
 }
 
-async function makeCenter(world = makeNcRecords()) {
+async function makeCenter(world = makeNcRecords(), now: () => number = () => T0) {
   const targets: readonly NcTargetRef[] = [
     {
       id: 'target-1',
@@ -77,7 +78,7 @@ async function makeCenter(world = makeNcRecords()) {
     },
     listObjectEventsSince: async () => [],
     listRecentTracks: async () => [],
-    now: () => T0,
+    now,
     drainIntervalMs: 3_600_000,
     ruleReloadIntervalMs: 3_600_000,
     mintActionUrl: async ({ id, expMs }) =>
@@ -155,6 +156,28 @@ describe('a rule that still carries askVerdict', () => {
   })
 })
 
+describe('the hold on a track a notification reported (#315)', () => {
+  it('lasts as long as the review set of that notification, no more and no less', async () => {
+    let clock = T0
+    const { center } = await makeCenter(makeNcRecords(), () => clock)
+    await center.buildProvider().createRule({
+      caller: ADMIN,
+      rule: NcRuleInputSchema.parse(OLD_APP_RULE),
+    })
+    center.onObjectEventPersisted(
+      makeTestObjectEvent({ trackId: 'trk-1', deviceId: 101, timestamp: T0, zones: [] }),
+    )
+    await vi.waitFor(async () =>
+      expect(await center.holdsDeliveredNotification(101, 'trk-1')).toBe(true),
+    )
+    await center.drainNow()
+    clock = T0 + REVIEW_SET_TTL_MS - 1
+    expect(await center.holdsDeliveredNotification(101, 'trk-1')).toBe(true)
+    clock = T0 + REVIEW_SET_TTL_MS + 1
+    expect(await center.holdsDeliveredNotification(101, 'trk-1')).toBe(false)
+  })
+})
+
 describe('a tap on a Correct / Wrong button delivered before the update', () => {
   /** The link as it was signed then; the registry of the updated process never minted it. */
   function oldButton(ageMs: number): string {
@@ -212,13 +235,4 @@ describe('a tap on a Correct / Wrong button delivered before the update', () => 
       expect(answer.body).toContain('Questo link non è valido.')
     })
   }
-})
-
-describe('the registry of a restarted process', () => {
-  it('knows no button of the process before it', () => {
-    expect(new NcActionTokenRegistry(() => T0).claim('old-verdict-token')).toEqual({
-      ok: false,
-      reason: 'unknown',
-    })
-  })
 })

@@ -4294,9 +4294,6 @@ export const pipelineAnalyticsCapability = {
         collectionId: z.string(),
         deviceId: z.number(),
         epochMs: z.number(),
-        /** The notified subject, when a verdict landed this still: stored as
-         *  the frame's own subject proposal so neighbours stay secondary. */
-        verdictSubject: RetrainVerdictSubjectSchema.optional(),
       }),
       AddRetrainFrameFromRecordingResultSchema,
       {

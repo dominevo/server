@@ -5787,13 +5787,6 @@ whole, which is why the six methods are a cap of their own. Every call names a `
   refused `unavailable`; a group skips its DND members and is `unavailable` only when every member
   is skipped. Every refusal and skip is logged with `tags: { deviceId }`.
 
-The verdict freezes a box only when it was measured at the event instant
-(`subject.bboxAtEventInstant`, set by the object-event and package-event builders).
-A track-end subject's `bbox` is the track's envelope, the union of its whole walk,
-so it freezes none: the recording frame is stored with its subject and opens in the
-training screen without an own box, the neighbours still drawn. Delivery images and
-zone conditions keep reading `subject.bbox` unchanged.
-
 ## The correction bar: a review set answered box by box (planning#1499, D1229)
 
 A target override with `debugTools: true` (admin-ui: the "Debug tools" switch on a picture-capable

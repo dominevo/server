@@ -49,7 +49,7 @@ import {
   type NotificationOpen,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
-import { attachmentRecords, shippedFile, type NcShippedFile } from './attachment-records.js'
+import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
 import { deliverableNotification } from './deliverable-fields.js'
@@ -3436,12 +3436,11 @@ export class NcDispatcher {
     readonly attachmentRecords: readonly NcHistoryAttachment[]
   }> {
     const index = this.deps.indexArtifact
-    const className = entry.payload.subject.className
     if (index === undefined) {
       return {
         attachments: [...attachments],
         artifactIds: [],
-        attachmentRecords: attachmentRecords(attachments.map(shippedFile), className),
+        attachmentRecords: attachmentRecords(attachments),
       }
     }
     const out: Array<{
@@ -3487,17 +3486,17 @@ export class NcDispatcher {
           meta: { ruleId: entry.ruleId, targetId: target.id, kind },
         })
         out.push({ ...att })
-        shipped.push(shippedFile(att))
+        shipped.push({ mediaType: att.mediaType })
         continue
       }
       artifactIds.push(pub.artifactId)
       out.push({ ...att, artifactId: pub.artifactId })
-      shipped.push({ ...shippedFile(att), artifactId: pub.artifactId })
+      shipped.push({ mediaType: att.mediaType, artifactId: pub.artifactId })
     }
     return {
       attachments: out,
       artifactIds,
-      attachmentRecords: attachmentRecords(shipped, className),
+      attachmentRecords: attachmentRecords(shipped),
     }
   }
 
