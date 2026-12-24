@@ -80,6 +80,11 @@ export const SECTION_RULES: readonly SectionRule[] = [
     section: { kind: 'admin' },
     why: 'camera storage/events management and the rule scope pickers — rendered for an admin only',
   },
+  {
+    match: /^plugins\/kit-ai-hub-calls\.ts$/,
+    section: app('ai.assist'),
+    why: 'the hub engine of the AI kit — the only viewer file that calls aiAssist',
+  },
 ]
 
 /**
