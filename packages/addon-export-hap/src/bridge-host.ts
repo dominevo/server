@@ -75,7 +75,15 @@ export class BridgeHost {
       return false
     }
     bridge.addBridgedAccessory(accessory)
-    await this.publishOnce()
+    try {
+      await this.publishOnce()
+    } catch (err) {
+      // The caller tries again with a new accessory under the same UUID, which the bridge refuses
+      // while it holds this one. An unpublished bridge starts over too: its publish got half way.
+      this.remove(accessory)
+      if (!this.published && this.size === 0) this.bridge = null
+      throw err
+    }
     return true
   }
 

@@ -71,13 +71,19 @@ export class ActionExports {
     return [...this.mappers.values()].flatMap((m) => m.accessories.map((a) => a.UUID))
   }
 
-  /** Re-publish the persisted selection (boot). One failure does not stop the rest. */
+  /** The selected actions that have no live switch: their publish failed. */
+  unpublished(): readonly string[] {
+    return this.entries.filter((e) => !this.mappers.has(e.actionId)).map((e) => e.actionId)
+  }
+
+  /** Publish what of the persisted selection is not live yet. One failure does not stop the rest. */
   async attachAll(): Promise<void> {
     for (const entry of this.entries) {
+      if (this.mappers.has(entry.actionId)) continue
       try {
         await this.attach(entry)
       } catch (err) {
-        this.ports.logger.warn('export-hap: failed to re-attach exported action on boot', {
+        this.ports.logger.warn('export-hap: failed to attach exported action', {
           tags: { actionId: entry.actionId },
           meta: { error: errMsg(err) },
         })
@@ -149,9 +155,9 @@ export class ActionExports {
     await this.save(this.entries.filter((e) => !gone.has(e.actionId)))
   }
 
+  /** Take every switch down: one published on its own has a server the bridge does not stop. */
   async dispose(): Promise<void> {
-    for (const mapper of this.mappers.values()) await mapper.dispose()
-    this.mappers.clear()
+    for (const actionId of Array.from(this.mappers.keys())) await this.detach(actionId)
   }
 
   private async attach(entry: ActionExportEntry): Promise<void> {
@@ -166,7 +172,13 @@ export class ActionExports {
         })
       },
     })
-    for (const accessory of mapper.accessories) await this.ports.publish(accessory)
+    try {
+      for (const accessory of mapper.accessories) await this.ports.publish(accessory)
+    } catch (err) {
+      for (const accessory of mapper.accessories) await this.ports.unpublish(accessory)
+      await mapper.dispose()
+      throw err
+    }
     this.mappers.set(entry.actionId, mapper)
   }
 

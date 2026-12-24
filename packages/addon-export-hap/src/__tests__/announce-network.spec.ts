@@ -3,10 +3,12 @@
  * of the hub's `internal` address, never every network without a log line that says why.
  */
 import type { NetworkInterfaceInfo } from 'node:os'
+import type { LocalInterface } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type AnnounceNetwork,
   AnnounceNetworkWatch,
+  type HubNetworks,
   NETWORK_FALLBACK_RECHECK_MS,
   NETWORK_HELD_RECHECK_MS,
   NETWORK_HOLD_MAX_MS,
@@ -28,11 +30,51 @@ const ipv4 = (address: string): NetworkInterfaceInfo => ({
   cidr: `${address}/24`,
 })
 
+type Kind = LocalInterface['kind']
+
+/** The names `local-network` does not know on their own; everything else here is a LAN name. */
+const KINDS: Readonly<Record<string, Kind>> = {
+  lo: 'loopback',
+  docker0: 'docker',
+  'br-1a2b3c': 'docker',
+  veth12: 'docker',
+  wg0: 'vpn',
+  utun4: 'vpn',
+  wlan0: 'wifi',
+  tailscale0: 'other',
+  ztabcdef: 'other',
+  br0: 'other',
+  bond0: 'other',
+  enp3s0: 'other',
+  eno1: 'other',
+  ens18: 'other',
+  'Wi-Fi': 'other',
+}
+
+const listed = (host: Record<string, NetworkInterfaceInfo[]>): readonly LocalInterface[] =>
+  Object.entries(host).flatMap(([name, infos]) =>
+    infos.map((info) => ({
+      name,
+      family: info.family,
+      address: info.address,
+      cidr: info.cidr ?? '',
+      netmask: info.netmask,
+      internal: name === 'lo',
+      mac: info.mac,
+      kind: KINDS[name] ?? 'lan',
+      preferred: false,
+      plausible: true,
+      plausibleReason: '',
+    })),
+  )
+
 class Harness {
   host: Record<string, NetworkInterfaceInfo[]> = { eth0: [ipv4(MAIN)] }
   /** What `local-network` answers; an Error is a failed read. */
   internal: string | null | Error = `https://${MAIN}:4443`
   reads = 0
+  /** How many of the next publishes reject. */
+  failing = 0
   readonly published: AnnounceNetwork[] = []
   readonly logger = new RecordingLogger()
   readonly watch: AnnounceNetworkWatch
@@ -40,15 +82,18 @@ class Harness {
   constructor(configured = '') {
     this.watch = new AnnounceNetworkWatch({
       configured,
-      readInternal: async () => {
+      readNetworks: async () => {
         this.reads += 1
         if (this.internal instanceof Error) throw this.internal
-        return this.internal
+        return { internal: this.internal, interfaces: listed(this.host) }
       },
       interfaces: () => this.host,
       logger: this.logger,
       publishOn: async (network) => {
         this.published.push(network)
+        if (this.failing === 0) return
+        this.failing -= 1
+        throw new Error('not published: Main bridge')
       },
     })
   }
@@ -127,24 +172,20 @@ describe('a blank interface', () => {
     expect(h.watch.problem).toBeNull()
   })
 
-  it.each([
-    ['unreadable', new Error('no provider registered for local-network'), /no provider registered/],
-    ['null', null, /no internal address/],
-  ])('announces everywhere once the wait is over and the address is still %s, and says why', async (_name, internal, reason) => {
+  it('announces everywhere once the wait for a failing read is over, and says why', async () => {
     const h = new Harness()
-    h.internal = internal
+    h.internal = new Error('no provider registered for local-network')
     await started(h)
     await vi.advanceTimersByTimeAsync(NETWORK_HOLD_MAX_MS - NETWORK_HELD_RECHECK_MS)
     expect(h.published).toEqual([])
 
     await vi.advanceTimersByTimeAsync(NETWORK_HELD_RECHECK_MS)
-    expect(h.published).toEqual([
-      { kind: 'every', bind: undefined, reason: expect.stringMatching(reason) },
-    ])
+    const reason = expect.stringMatching(/no provider registered/)
+    expect(h.published).toEqual([{ kind: 'every', bind: undefined, reason, answered: false }])
     expect(h.logger.lines.at(-1)).toMatchObject({
       level: 'warn',
       message: expect.stringContaining('EVERY network'),
-      meta: { reason: expect.stringMatching(reason) },
+      meta: { reason },
     })
   })
 
@@ -152,7 +193,7 @@ describe('a blank interface', () => {
     const published: AnnounceNetwork[] = []
     const watch = new AnnounceNetworkWatch({
       configured: '',
-      readInternal: () => new Promise<string | null>(() => {}),
+      readNetworks: () => new Promise<HubNetworks>(() => {}),
       interfaces: () => ({ eth0: [ipv4(MAIN)] }),
       logger: new RecordingLogger(),
       publishOn: async (network) => {
@@ -169,27 +210,13 @@ describe('a blank interface', () => {
 
   it('moves to the right network when the answer comes after the fallback', async () => {
     const h = new Harness()
-    h.internal = null
+    h.internal = new Error('no provider registered')
     await started(h)
     await vi.advanceTimersByTimeAsync(NETWORK_HOLD_MAX_MS)
     h.internal = `https://${MAIN}:4443`
     await vi.advanceTimersByTimeAsync(NETWORK_FALLBACK_RECHECK_MS + NETWORK_UNSETTLED_RECHECK_MS)
 
     expect(h.binds()).toEqual([undefined, 'eth0'])
-  })
-
-  it('announces everywhere at once, with a warning, when no interface carries the address', async () => {
-    const h = new Harness()
-    h.internal = 'https://203.0.113.5:4443'
-    await started(h)
-
-    expect(h.binds()).toEqual([undefined])
-    expect(h.logger.lines).toEqual([
-      expect.objectContaining({
-        level: 'warn',
-        meta: { reason: expect.stringContaining('203.0.113.5') },
-      }),
-    ])
   })
 
   it('changes nothing on a later read that fails or answers null', async () => {
@@ -199,7 +226,6 @@ describe('a blank interface', () => {
       await vi.advanceTimersByTimeAsync(3 * NETWORK_SETTLED_RECHECK_MS)
     }
     expect(h.binds()).toEqual(['eth0'])
-    expect(h.watch.current?.bind).toBe('eth0')
   })
 
   it('moves only when a second read confirms the new network', async () => {
@@ -217,6 +243,145 @@ describe('a blank interface', () => {
     await h.watch.check()
     await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
     expect(h.binds()).toEqual(['eth0', 'eth1'])
+    expect(h.logger.lines.at(-1)?.meta).toMatchObject({ interfaceName: 'eth1', movedFrom: 'eth0' })
+  })
+})
+
+/** Hosts where the interface of the internal address is, or may be, not the LAN. */
+describe('a blank interface on a hub whose LAN is not certain', () => {
+  const at = (...names: string[]): Record<string, NetworkInterfaceInfo[]> =>
+    Object.fromEntries(names.map((name, i) => [name, [ipv4(i === 0 ? MAIN : `198.51.100.${i}`)]]))
+
+  it.each([
+    ['a bridge beside its port', at('eth1', 'br0'), `https://${MAIN}:4443`, /"br0"/],
+    ['the bridge itself', at('br0', 'eth1'), `https://${MAIN}:4443`, /"br0"/],
+    ['a bond', at('eth0', 'bond0'), `https://${MAIN}:4443`, /"bond0"/],
+    ['a mesh address', at('tailscale0', 'enp3s0'), `https://${MAIN}:4443`, /"tailscale0"/],
+    [
+      'a mesh address beside a LAN',
+      at('tailscale0', 'eth0'),
+      `https://${MAIN}:4443`,
+      /"tailscale0"/,
+    ],
+    ['a VPN address', at('wg0', 'eth0'), `https://${MAIN}:4443`, /"wg0"/],
+    ['a container address', at('docker0', 'eth0'), `https://${MAIN}:4443`, /"docker0"/],
+    ['enp3s0 with no address answered', at('enp3s0'), null, /no internal address/],
+    ['eno1', at('eno1'), `https://${MAIN}:4443`, /"eno1"/],
+    ['ens18', at('ens18'), `https://${MAIN}:4443`, /"ens18"/],
+    ['Wi-Fi', at('Wi-Fi'), `https://${MAIN}:4443`, /"Wi-Fi"/],
+    ['an address of no interface', at('eth0'), 'https://203.0.113.5:4443', /203\.0\.113\.5/],
+  ])('announces on every network at once, with one INFO line: %s', async (_name, host, internal, reason) => {
+    const h = new Harness()
+    h.host = host
+    h.internal = internal
+    await started(h)
+
+    expect(h.published).toEqual([
+      { kind: 'every', bind: undefined, reason: expect.stringMatching(reason), answered: true },
+    ])
+    expect(h.logger.lines).toEqual([
+      expect.objectContaining({
+        level: 'info',
+        message: expect.stringContaining('every network'),
+        meta: { reason: expect.stringMatching(reason) },
+      }),
+    ])
+    expect(h.watch.problem).toBeNull()
+    expect(h.watch.everyNetworkReason).toMatch(reason)
+
+    await vi.advanceTimersByTimeAsync(3 * NETWORK_FALLBACK_RECHECK_MS)
+    expect(h.published).toHaveLength(1)
+  })
+
+  it.each([
+    ['a mesh', at('eth0', 'tailscale0', 'ztabcdef', 'wg0', 'utun4')],
+    ['containers', at('eth0', 'docker0', 'br-1a2b3c', 'veth12', 'lo')],
+    ['a second LAN', at('eth0', 'eth1', 'wlan0')],
+  ])('still narrows beside %s', async (_name, host) => {
+    const h = new Harness()
+    h.host = host
+    await started(h)
+    expect(h.binds()).toEqual(['eth0'])
+    expect(h.watch.everyNetworkReason).toBeNull()
+  })
+
+  it('goes back to every network when a second read confirms the doubt', async () => {
+    const h = await started(new Harness())
+    h.host = { ...h.host, br0: [ipv4(SECOND)] }
+    await h.watch.check()
+    expect(h.binds()).toEqual(['eth0'])
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', undefined])
+  })
+})
+
+describe('a publish that failed', () => {
+  const ANNOUNCED = 'export-hap: HomeKit is announced on one network (automatic)'
+
+  it('is not announced as done, stays in the status, and is tried again until it works', async () => {
+    const h = new Harness()
+    h.failing = 2
+    await started(h)
+    expect(h.watch.problem).toContain('not published: Main bridge')
+    expect(h.lines('info')).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth0'])
+    expect(h.watch.problem).toContain('not published: Main bridge')
+
+    await vi.advanceTimersByTimeAsync(2 * NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth0', 'eth0'])
+    expect(h.watch.problem).toBeNull()
+    expect(h.lines('info')).toEqual([ANNOUNCED])
+
+    await vi.advanceTimersByTimeAsync(3 * NETWORK_SETTLED_RECHECK_MS)
+    expect(h.published).toHaveLength(3)
+  })
+
+  it('is tried less and less often, and not by every network event', async () => {
+    const h = new Harness()
+    h.failing = Number.POSITIVE_INFINITY
+    await started(h)
+    for (let i = 0; i < 20; i += 1) await h.watch.check()
+    expect(h.published).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    // 15, 30, 60, 120, 240 s, then one every 5 minutes.
+    expect(h.published.length).toBeGreaterThan(12)
+    expect(h.published.length).toBeLessThan(18)
+  })
+
+  it('is tried again although the address cannot be read meanwhile', async () => {
+    const h = new Harness()
+    h.failing = 1
+    await started(h)
+    h.internal = new Error('timeout')
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth0'])
+  })
+
+  it('is tried again on a chosen interface', async () => {
+    const h = new Harness('eth0')
+    h.failing = 1
+    await started(h)
+    expect(h.watch.problem).toContain('not published')
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth0'])
+    expect(h.watch.problem).toBeNull()
+  })
+
+  it('is tried again after a move, and says where it came from once it is there', async () => {
+    const h = await started(new Harness())
+    h.host = { eth0: [ipv4(MAIN)], eth1: [ipv4(SECOND)] }
+    h.internal = `https://${SECOND}:4443`
+    h.failing = 1
+    await h.watch.check()
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth1'])
+    expect(h.watch.problem).toContain('"eth1"')
+
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth1', 'eth1'])
     expect(h.logger.lines.at(-1)?.meta).toMatchObject({ interfaceName: 'eth1', movedFrom: 'eth0' })
   })
 })

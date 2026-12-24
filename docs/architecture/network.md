@@ -173,7 +173,7 @@ Cap methods (`local-network.cap.ts`): `getAddresses`, `addCustomAddress`,
 | Device enrolment link | `publicEndpoint`, then every `appConnections` address | A phone leaves the LAN | `system/src/builtins/local-auth/local-auth.addon.ts` |
 | Agent downloads and pairing offer | `internal` | The agent dials on the LAN | `server/backend/src/api/hub-cluster-url.ts`, `server/backend/src/api/core/agent-pairing.router.ts` |
 | mDNS `_dominevo._tcp` advertisement | `internal` | Clients find the hub on the LAN (D838); TXT carries `nodeId`, `version`, `role`, `url`, `hubId` | `system/src/builtins/local-network/hub-mdns.ts` |
-| HomeKit export, blank network interface | `internal` | HomeKit is announced only on the interface that carries this address (D1243) | `addon-export-hap/src/announce-network.ts` |
+| HomeKit export, blank network interface | `internal` | HomeKit is announced only on the interface that carries this address, when that is certain (D1243) | `addon-export-hap/src/announce-network.ts` |
 | Reolink webhook | `internal` | A camera posts to the hub's LAN http host | `addon-provider-reolink/src/baichuan-webhook-shared.ts` |
 | Camera relay broker host | `internal` | A broker on another node dials it | `addon-provider-dreame/src/devices/dreame-camera-stream.ts` |
 | SMTP | `internal` | Host for the mail client | `addon-smtp-nodemailer/src/smtp.addon.ts` |
@@ -202,25 +202,36 @@ them to pair. The transport details and the CLI browse are in
 
 | Setting | HomeKit is announced on |
 | --- | --- |
-| blank | The interface that carries the `internal` address |
+| blank | The interface that carries the `internal` address when that is certain, otherwise every network |
 | an interface name or address of the hub | That one, always |
 | `::` | Every network of the hub |
 
+It is certain when the address is on an interface classified as `lan` or `wifi`
+and no other interface has the kind `other`, mesh interfaces aside. Names such as
+`br0`, `bond0`, `enp3s0`, `eno1`, `ens18` and `Wi-Fi` have the kind `other`: a hub
+with one of them announces on every network until an interface is entered.
+
 The start log says which one and why: `HomeKit is announced on one network
-(automatic)` or `(chosen)`. Attaching a second network to the hub changes nothing
-until the `internal` address itself moves; two reads must agree, then the bridges
-are restarted on the new interface with their pairings. The setting restricts the
+(automatic)` or `(chosen)`, or `HomeKit is announced on every network of this hub
+(no certain one)`; the last one is also a hint in the export status. Attaching a
+second recognised network changes nothing until the `internal` address itself
+moves; two reads must agree, then the bridges are restarted on the new interface
+with their pairings. The setting restricts the
 announcement only, not the addresses the HAP ports listen on.
 
 ## 7. Failure modes
 
 - HomeKit accessories do not respond and the export status shows an error about the
-  network: the chosen interface is not on the hub, or the `internal` address is not
-  known yet. An unknown address is waited for up to 60 s.
+  network: the chosen interface is not on the hub, the `internal` address could not be
+  read yet (waited for up to 60 s), or a publish failed. A failed publish is tried
+  again by itself, after 15 s and then at most every 5 minutes, and the status names
+  the bridge.
+- HomeKit accessories stop responding after an update, with no error, on a hub with
+  two networks: the home hub is on the network HomeKit is no longer announced on.
+  Enter that interface in **Network interface**, or `::`.
 - `HomeKit is announced on EVERY network of this hub (automatic failed)`: the address
-  stayed unknown, or no interface of the hub carries it (address translation, a
-  hostname flagged as `internal`). The line names the reason; enter the interface by
-  hand. On a hub with two networks and a gateway that repeats mDNS between them,
+  could not be read for 60 s. The line names the reason, and HomeKit moves when the
+  address is read. On a hub with two networks and a gateway that repeats mDNS between them,
   announcing on both can loop.
 - Retired variables: `DOMINEVO_HUB_PUBLIC_URL` and `DOMINEVO_PUBLIC_ORIGIN` are
   ignored. A container that still sets one logs a WARN in the `public-url` scope on
