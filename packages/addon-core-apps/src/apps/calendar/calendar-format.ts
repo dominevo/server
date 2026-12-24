@@ -72,7 +72,6 @@ export function weekTitle(ms: number, locale: string): string {
 export function viewTitle(view: CalendarView, anchorMs: number, locale: string): string {
   switch (view) {
     case 'month':
-    case 'agenda':
       return monthTitle(anchorMs, locale)
     case 'week':
       return weekTitle(anchorMs, locale)

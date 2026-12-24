@@ -27,9 +27,13 @@ export function visibleRange(view: CalendarView, anchorMs: number): DayRange {
     }
     case 'day':
       return { firstDayMs: day, endDayMs: addDays(day, 1) }
-    case 'agenda':
-      return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS) }
   }
+}
+
+/** The days the Agenda section lists: from the given day on. */
+export function agendaRange(fromMs: number): DayRange {
+  const day = startOfDay(fromMs)
+  return { firstDayMs: day, endDayMs: addDays(day, AGENDA_DAYS) }
 }
 
 /** The window asked of the hub: the visible days with a day of slack each side (all-day events are UTC dates). */
@@ -37,13 +41,12 @@ export function fetchWindow(range: DayRange): { readonly startMs: number; readon
   return { startMs: addDays(range.firstDayMs, -1), endMs: addDays(range.endDayMs, 1) }
 }
 
-/** The anchor after a previous / next step: a month, a week, a day, or an agenda page of a week. */
+/** The anchor after a previous / next step: a month, a week or a day. */
 export function stepAnchor(view: CalendarView, anchorMs: number, direction: -1 | 1): number {
   switch (view) {
     case 'month':
       return addMonths(anchorMs, direction)
     case 'week':
-    case 'agenda':
       return addDays(anchorMs, direction * 7)
     case 'day':
       return addDays(anchorMs, direction)
