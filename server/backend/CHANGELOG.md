@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub serves the rules of the apps (app-rules): one door that decides who may read and change a rule an add-on offers
+
 ## [0.1.209] - 2026-12-24
 
 ### Fixed
