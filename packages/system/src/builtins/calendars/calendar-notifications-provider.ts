@@ -87,7 +87,12 @@ export function createCalendarNotificationsProvider(
           target.ownerUserId === chooser.ownerUserId ||
           (chooser.onBehalf === true && target.ownerUserId === undefined),
       )
-      .map((target) => ({ id: target.id, label: target.name, kind: target.kind }))
+      .map((target) => ({
+        id: target.id,
+        label: target.name,
+        kind: target.kind,
+        enabled: target.enabled,
+      }))
   }
 
   /**
@@ -123,6 +128,7 @@ export function createCalendarNotificationsProvider(
     return {
       settings,
       destinationOptions: optionsFor(read, chooser),
+      destinationsComplete: read.unreadable.length === 0,
       suggestedReminders: [...SUGGESTED_CALENDAR_REMINDERS],
     }
   }

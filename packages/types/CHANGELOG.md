@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Contract wording: a notification sent to a person means that person's own phones and tablets; a calendar reminder with no chosen destination is sent to nobody
+- Calendar reminder destinations say whether each device is switched on, and whether all devices could be read
 
 ## [0.1.140] - 2026-12-24
 

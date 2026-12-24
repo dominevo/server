@@ -388,7 +388,13 @@ targets and icons are those of the builtin `native` declarations.
   comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
   is read again before the next one goes. Opening either page reads the hub again behind the values
   shown. A saved device the hub no longer offers is shown as unavailable and kept until the person
-  removes it: only an empty choice reads "All". A calendar followed for the first time takes the answer's
+  removes it, and one that is switched off (`enabled: false` on its option) stays in the picker, marked.
+  An empty choice reads "None chosen" and nobody is told. While reminders are on and no chosen device can
+  receive (none chosen, all switched off or gone, or none to choose from), a warning above the settings says
+  that no reminder is sent; it opens the picker when there is something to pick or remove. An answer with
+  `destinationsComplete: false` (a target source did not answer) claims none of this: no warning, and the
+  row and a missing device say that it cannot be checked right now. A hub that sends neither field is read
+  as "switched on" and "all read". A calendar followed for the first time takes the answer's
   `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an
   unknown procedure (`NOT_FOUND`, `calendar-hub-errors.ts`) has no such feature and draws no entry row;

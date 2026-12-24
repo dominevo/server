@@ -108,10 +108,15 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   const hasDestinations = destinationOptions.length > 0
   // A saved device the hub no longer offers can still be removed, so the row opens for it too.
   const canPickDestinations = hasDestinations || destinations.chosen.length > 0
-  const nothingSent = nothingSentOf(settings, destinationOptions)
+  // A hub that does not say whether it read every device is taken at its word, as before it could say.
+  const complete = answer.destinationsComplete !== false
+  const nothingSent = nothingSentOf(settings, destinationOptions, complete)
+  const uncertain = !complete && (!hasDestinations || destinations.unavailable.length > 0)
+  const destinationsHint = uncertain ? 'v2.calendarApp.notify.destinations.partial' : hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
+  const missingLabel = t(complete ? 'v2.calendarApp.notify.destinations.unavailable' : 'v2.calendarApp.notify.destinations.unread')
   const destinationRows = [
-    ...destinationOptions.map((option) => ({ value: option.id, label: option.label })),
-    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
+    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, ...(option.enabled === false ? { detail: t('v2.calendarApp.notify.destinations.off') } : {}) })),
+    ...destinations.unavailable.map((id) => ({ value: id, label: missingLabel })),
   ]
   const openDestinations = (): void => {
     setOpenedDestinations(destinations.chosen)
@@ -153,7 +158,7 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         />
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
-          description={t(hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none')}
+          description={t(destinationsHint)}
           value={canPickDestinations ? (destinations.chosen.length === 0 ? t('v2.calendarApp.notify.destinations.empty') : String(destinations.chosen.length)) : undefined}
           onPress={canPickDestinations ? openDestinations : undefined}
           testID="calendar-notify-destinations"

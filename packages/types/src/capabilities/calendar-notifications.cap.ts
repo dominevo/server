@@ -77,6 +77,11 @@ export const CalendarNotificationDestinationSchema = z.object({
   id: z.string().min(1),
   label: z.string(),
   kind: z.string(),
+  /**
+   * `false` = the target is switched off: a reminder does not use it, chosen or not. Absent = the
+   * hub does not say (an older one), read as switched on.
+   */
+  enabled: z.boolean().optional(),
 })
 export type CalendarNotificationDestination = z.infer<typeof CalendarNotificationDestinationSchema>
 
@@ -84,6 +89,12 @@ export const CalendarNotificationsAnswerSchema = z.object({
   settings: MyCalendarNotificationsSchema,
   /** Own targets for a regular person; an administrator is offered the others too. */
   destinationOptions: z.array(CalendarNotificationDestinationSchema),
+  /**
+   * `false` = a source of targets did not answer, so an id or an option missing from
+   * `destinationOptions` may still exist: nothing may be called gone or absent. Absent = the hub
+   * does not say (an older one), read as complete.
+   */
+  destinationsComplete: z.boolean().optional(),
   /** What a calendar followed for the first time starts with, so no app holds a default. */
   suggestedReminders: z.array(CalendarReminderSchema).max(CALENDAR_REMINDERS_MAX),
 })

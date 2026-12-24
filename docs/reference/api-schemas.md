@@ -1287,11 +1287,13 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 - `id`: `string`
 - `label`: `string`
 - `kind`: `string`
+- `enabled?`: `boolean`
 
 ### `CalendarNotificationsAnswerSchema`
 
 - `settings`: `MyCalendarNotificationsSchema`
 - `destinationOptions`: `CalendarNotificationDestinationSchema[]`
+- `destinationsComplete?`: `boolean`
 - `suggestedReminders`: `CalendarReminderSchema[]`
 
 ### `CalendarNotificationsPatchSchema`

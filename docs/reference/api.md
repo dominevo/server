@@ -2516,7 +2516,7 @@
 
 ### `calendar-notifications` → `calendarNotifications.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-notifications.cap.ts:119`
+- **Source:** `packages/types/src/capabilities/calendar-notifications.cap.ts:130`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICalendarNotificationsProvider`

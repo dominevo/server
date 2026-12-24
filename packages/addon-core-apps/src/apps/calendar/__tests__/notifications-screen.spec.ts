@@ -11,7 +11,7 @@ import { NotificationsScreen } from '../NotificationsScreen.js'
 import { NotifyCalendarScreen } from '../NotifyCalendarScreen.js'
 import { CalendarNotifyProvider, useCalendarNotify } from '../calendar-notify-context.js'
 import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
-import type { CalendarEntry, CalendarNotificationsAnswer, CalendarNotificationsPatch, MyCalendarNotifications } from '../calendar-types.js'
+import type { CalendarEntry, CalendarNotificationDestination, CalendarNotificationsAnswer, CalendarNotificationsPatch, MyCalendarNotifications } from '../calendar-types.js'
 import { CELL, HubError, STRIP, host, resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
@@ -34,7 +34,9 @@ const SETTINGS: MyCalendarNotifications = {
   mute: null,
   destinationIds: [],
 }
-const answerOf = (settings: MyCalendarNotifications, destinationOptions = [{ id: 'phone', label: "Alice's phone", kind: 'push' }]): CalendarNotificationsAnswer => ({
+const PHONE: CalendarNotificationDestination = { id: 'phone', label: "Alice's phone", kind: 'push' }
+/** Without `destinationsComplete`: the answer of a hub that does not say it. */
+const answerOf = (settings: MyCalendarNotifications, destinationOptions: CalendarNotificationDestination[] = [PHONE]): CalendarNotificationsAnswer => ({
   settings,
   destinationOptions,
   suggestedReminders: minutes(30),
@@ -417,6 +419,39 @@ describe('the Notifications page: changes', () => {
     expect(warning.getAttribute('role')).not.toBe('button')
     fireEvent.click(warning)
     expect(view.queryByTestId('calendar-notify-destinations-sheet')).toBeNull()
+  })
+
+  it('with the chosen device switched off, the warning shows and the picker keeps it, marked', async () => {
+    const settings = { ...SETTINGS, destinationIds: ['phone'] }
+    hubWith(settings)
+    host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf(settings, [{ ...PHONE, enabled: false }]), destinationsComplete: true })
+    const view = page()
+    const warning = await view.findByTestId('calendar-notify-nothing-sent')
+    expect(warning.textContent).toContain('switched off or not available')
+    fireEvent.click(warning)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-phone').textContent).toBe("Alice's phoneNotifications switched off")
+  })
+
+  it('while not every device could be read, a chosen one that is missing is not called unavailable, nor is nothing said to be sent', async () => {
+    const settings = { ...SETTINGS, destinationIds: ['away'] }
+    hubWith(settings)
+    host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf(settings), destinationsComplete: false })
+    const view = page()
+    const row = await view.findByTestId('calendar-notify-destinations')
+    expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    expect(row.textContent).toContain('Some devices cannot be checked right now.')
+    fireEvent.click(row)
+    expect(view.getByTestId('calendar-notify-destinations-sheet-away').textContent).toBe('Device that cannot be checked right now')
+  })
+
+  it('while not every device could be read, an empty list is not "none of your devices"', async () => {
+    hubWith()
+    host.hub['calendarNotifications.getMine'] = () => ({ ...answerOf(SETTINGS, []), destinationsComplete: false })
+    const view = page()
+    const row = await view.findByTestId('calendar-notify-destinations')
+    expect(view.queryByTestId('calendar-notify-nothing-sent')).toBeNull()
+    expect(row.textContent).toContain('Some devices cannot be checked right now.')
+    expect(row.textContent).not.toContain('None')
   })
 
   it('a device the hub no longer offers travels with a change of the others, and can be removed', async () => {

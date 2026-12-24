@@ -49,7 +49,10 @@ const TARGETS: readonly NotificationTargetRef[] = [
 const ann: CapCaller = { userId: 'ann', isAdmin: false }
 const root: CapCaller = { userId: 'root', isAdmin: true }
 
-async function world(unreadableTargets = false) {
+async function world(
+  unreadableTargets = false,
+  targets: readonly NotificationTargetRef[] = TARGETS,
+) {
   const records = makeRecordsWorld()
   await records.provider.init()
   const access = createRecordsAccess({
@@ -65,7 +68,7 @@ async function world(unreadableTargets = false) {
     logger: quietLogger(),
     now: () => 1_000,
     targets: async () => ({
-      targets: TARGETS,
+      targets,
       unreadable: unreadableTargets ? [{ addonId: 'y', error: 'down' }] : [],
     }),
     users: async () => [
@@ -86,6 +89,32 @@ describe('calendar-notifications: every person has their own rule', () => {
     expect(mine.settings.followed).toEqual({})
     expect(mine.destinationOptions.map((o) => o.id)).toEqual(['t-ann'])
     expect(mine.suggestedReminders).toEqual(SUGGESTED_CALENDAR_REMINDERS)
+  })
+
+  it('an option says whether its target is switched on, and a switched off one stays in the list', async () => {
+    const { provider } = await world(
+      false,
+      TARGETS.map((target) => (target.id === 't-hall' ? { ...target, enabled: false } : target)),
+    )
+    const mine = await provider.getMine({ caller: root })
+    expect(mine.destinationOptions.map((o) => [o.id, o.enabled])).toEqual([
+      ['t-ann', true],
+      ['t-bob', true],
+      ['t-hall', false],
+    ])
+  })
+
+  it('every answer says whether all the target sources were read', async () => {
+    const whole = await world()
+    expect((await whole.provider.getMine({ caller: ann })).destinationsComplete).toBe(true)
+    const partial = await world(true, [])
+    const mine = await partial.provider.getMine({ caller: ann })
+    expect(mine.destinationOptions).toEqual([])
+    expect(mine.destinationsComplete).toBe(false)
+    const saved = await partial.provider.setMine({ caller: ann, remindersEnabled: true })
+    expect(saved.destinationsComplete).toBe(false)
+    const set = await partial.provider.setFor({ userId: 'ann', remindersEnabled: true })
+    expect(set.destinationsComplete).toBe(false)
   })
 
   it('an administrator is offered the other targets too', async () => {
