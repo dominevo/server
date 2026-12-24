@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/sdk/src/command-delivery.ts
   - packages/sdk/src/system.ts
+  - packages/sdk/src/ws-reconnect-delay.ts
   - packages/ui-library/src/lib/command-mutation-defaults.ts
 ---
 
@@ -27,11 +28,12 @@ mechanisms did it, each correct for a query:
 
 ## Decision
 
-A command (a tRPC mutation) over the SDK's WebSocket is written to the hub within
+A command (a tRPC mutation) over the SDK's WebSocket is written to the socket within
 `commandSendLimitMs` (5 s) of being asked, or it is dequeued and rejected with
 `HubNotConnectedError` and never runs. Once written it is never written again: if its socket goes
-before the answer, it is rejected with `CommandOutcomeUnknownError`. The limit does not apply to a
-command the hub received, however slow the answer. Queries and subscriptions still wait and resume.
+before the answer, it is rejected with `CommandOutcomeUnknownError`. The limit is on the write, not
+on the arrival: written bytes are out of the SDK's hands (see the open gap below). It does not apply
+to a slow answer either. Queries and subscriptions still wait and resume.
 A React Query client that carries hub commands takes `COMMAND_MUTATION_DEFAULTS`
 (`networkMode: 'always'`, no retry), so the SDK is the only layer that decides.
 
@@ -42,16 +44,33 @@ clock at the write too, because a timer stands still while a phone suspends the 
 Rejected: a race with a timeout around `mutate()`. The caller sees an error and the command still
 runs. Rejected: one error for both cases. "Not sent" is safe to repeat, "unknown" is not.
 
+## Open gap: a silent network drop
+
+When the network goes without closing the socket (a dead path, not a stopped hub), the socket looks
+open until the keepalive gives up: up to 10 s to the next ping plus 6 s for its pong, about 16 s. A
+command given in that time is written at once, and the operating system delivers the bytes when the
+path heals. Measured with a relay that freezes the connection: the caller got
+`CommandOutcomeUnknownError` after 55 s, and the hub ran the command after the thaw. So "unlock" can
+still run late in this case, once, with its caller told "unknown", never "not sent".
+
+The client cannot close this gap, because it cannot take back what it has written. The fix is on the
+hub: refuse a command older than the limit on arrival. That is a separate slice and is not built.
+
 ## Consequences
 
-- Reconnect attempts back off (2 s, then 4 s more), so a hub that returns within 5 s can still find
-  the command given up. The operator is told and asks again.
+- Reconnect attempts fall at 0.9, 1.8, 2.7, 3.6 and 4.5 s after the close (then 4, 8, 16 and 30 s
+  apart), so a hub back within about 4 s is found before a command given at the drop is given up.
+  Later than that the operator is told and asks again.
+- A bounded retry loop around a mutation now meets quick refusals during an outage, where one attempt
+  used to wait for the hub. It must not count `HubNotConnectedError`. The live player would have been
+  dead after about 13 minutes; it now keeps its budget and reconnects when the socket is back.
 - tRPC's scheduled reconnect closes the active socket even when a request has already opened a good
   one. A command whose answer is still due at that moment ends as `CommandOutcomeUnknownError`
   though the hub is fine. It is not repeated; before this record it failed the same way, untyped.
 - `system.reconnect()` rejects at once the commands still queued on the old socket.
 - Both errors keep the socket's close event as `cause`, where apps read the hub's close code.
-- The SDK needs `@trpc/client` 11.9 or later, the first with a socket encoder.
+- The SDK needs `@trpc/client` 11.9 or later, the first with a socket encoder, and declares it as a
+  peer dependency.
 - The HTTP transport (the CLI, and the sign-in procedures of every client) has no queue and no
   replay of ours; its errors are unchanged.
 - An app with its own React Query client must set the same mutation defaults.
@@ -60,4 +79,5 @@ runs. Rejected: one error for both cases. "Not sent" is safe to repeat, "unknown
 
 `packages/sdk/src/__tests__/command-delivery.spec.ts` (a real client, a real server, a relay that
 freezes a connection) counts what the hub executed. `command-mutation-defaults.spec.tsx` covers the
-React Query half. That every new `QueryClient` takes the defaults is review only.
+React Query half, `ws-reconnect-delay.spec.ts` the reconnect pace and
+`camera-stream-player-hub-away.spec.tsx` the live player. That every new `QueryClient` takes the defaults is review only.
