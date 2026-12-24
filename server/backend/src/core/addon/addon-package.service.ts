@@ -14,10 +14,9 @@ import {
   ADDON_VERSION_REASON_REGISTRY_LATEST,
   AddonInstaller,
   decideAddonVersionMove,
+  execSystemNpm,
   ensureDir,
   scheduleSelfRestart,
-  trackNpmChild,
-  withNodeNpmCache,
   writePendingRestart,
 } from '@dominevo/server/system'
 import type {
@@ -78,23 +77,6 @@ import {
 } from './addon-requirements.js'
 
 const execFileAsync = promisify(execFile)
-
-/**
- * `npm <args>` as a child of this node: counted while it runs and pointed at
- * the node's own cache, never at the one in the runtime user's home.
- */
-function execNodeNpm(
-  args: readonly string[],
-  timeoutMs: number,
-  logger: IScopedLogger,
-): Promise<{ stdout: string; stderr: string }> {
-  return trackNpmChild({ args, logger }, () =>
-    execFileAsync('npm', [...args], {
-      timeout: timeoutMs,
-      env: withNodeNpmCache(process.env),
-    }),
-  )
-}
 
 /**
  * The package that carries the kernel and the builtins. They ship INSIDE
@@ -900,7 +882,10 @@ export class AddonPackageService {
     if (!fs.existsSync(path.join(installedDir, 'package.json'))) return null
     const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-local-'))
     try {
-      await execNodeNpm(['pack', installedDir, '--pack-destination', destDir], 120_000, this.logger)
+      await execSystemNpm('npm', ['pack', installedDir, '--pack-destination', destDir], {
+        timeout: 120_000,
+        logger: this.logger,
+      })
       const onDisk = fs.readdirSync(destDir).find((f) => f.endsWith('.tgz'))
       if (onDisk === undefined) return null
       const buffer = fs.readFileSync(path.join(destDir, onDisk))
@@ -953,7 +938,7 @@ export class AddonPackageService {
     const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-pack-'))
     try {
       const args = ['pack', spec, '--pack-destination', destDir, ...buildNpmRegistryArgs(registry)]
-      await execNodeNpm(args, 120_000, this.logger)
+      await execSystemNpm('npm', args, { timeout: 120_000, logger: this.logger })
       const onDisk = fs.readdirSync(destDir).find((f) => f.endsWith('.tgz'))
       if (onDisk === undefined) {
         throw new Error(`packPackage: npm pack produced no tarball for ${spec}`)
@@ -1668,7 +1653,10 @@ export class AddonPackageService {
             'version',
             ...buildNpmRegistryArgs(registry),
           ]
-          const { stdout } = await execNodeNpm(args, 15_000, this.logger)
+          const { stdout } = await execSystemNpm('npm', args, {
+            timeout: 15_000,
+            logger: this.logger,
+          })
           const trimmed = stdout.trim()
           latestVersion = trimmed.length > 0 ? trimmed : null
         } catch (err) {
@@ -2770,7 +2758,7 @@ async function resolveNpmVersion(
     ...buildNpmRegistryArgs(registry),
   ]
   try {
-    const { stdout } = await execNodeNpm(args, 30_000, logger)
+    const { stdout } = await execSystemNpm('npm', args, { timeout: 30_000, logger: logger })
     const trimmed = stdout.trim()
     // `npm view` returns just the version line for a single match, or
     // "pkg@1.2.3 '1.2.3'" lines for a range. Take the last token on the

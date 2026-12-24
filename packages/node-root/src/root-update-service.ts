@@ -85,13 +85,8 @@ import { seedStagingFromCurrent } from './closure-stage-seed.js'
 import { assertInstalledClosureTree } from './closure-tree-check.js'
 import {
   NPM_INSTALL_CEILING_MS,
-  NPM_INSTALL_KILL_GRACE_MS,
-  NPM_INSTALL_POLL_MS,
   NPM_INSTALL_STALL_MS,
   NpmInstallError,
-  npmCommandWatchesProgress,
-  npmInstallProgressDirs,
-  runWatchedCommand,
 } from './npm-install-watch.js'
 
 function isJsonObject(value: unknown): value is { readonly [key: string]: unknown } {
@@ -258,8 +253,14 @@ export interface RootUpdateServiceOptions {
    * `undefined` until the one-shot check has run.
    */
   readonly runnerBootCheck?: () => RunnerBootCheck | undefined
+  /**
+   * How this node starts npm. Required: the caller hands in the one that runs
+   * npm as a counted child of the node on the node's own cache, so a server
+   * install is seen by the cache cleanup. This package starts npm for nobody
+   * on its own.
+   */
+  readonly execNpm: NpmExecFn
   /** Overrides for tests. */
-  readonly execNpm?: NpmExecFn
   readonly env?: NodeJS.ProcessEnv
   readonly now?: () => number
   /**
@@ -440,7 +441,6 @@ export class RootUpdateService {
   private readonly runnerBootCheckFn: () => RunnerBootCheck | undefined
   private readonly execNpm: NpmExecFn
   /** `npm config get cache`, once per service — not on each progress poll. */
-  private npmProgressDirsPromise: Promise<readonly string[]> | null = null
   private readonly ensureNativePrebuildsFn: (closureDir: string) => Promise<void>
   private readonly applyClosurePatchesFn: (closureDir: string) => Promise<void>
   private readonly env: NodeJS.ProcessEnv
@@ -477,35 +477,7 @@ export class RootUpdateService {
     this.updatePreflightFn = options.updatePreflight ?? null
     this.installedAddonVersionsFn = options.installedAddonVersions ?? null
     this.runnerBootCheckFn = options.runnerBootCheck ?? (() => undefined)
-    this.execNpm =
-      options.execNpm ??
-      (async (args, opts) => {
-        const watchProgress = npmCommandWatchesProgress(args, opts.cwd)
-        return runWatchedCommand({
-          command: 'npm',
-          args,
-          cwd: opts.cwd ?? process.cwd(),
-          stallMs: NPM_INSTALL_STALL_MS,
-          ceilingMs: opts.timeoutMs,
-          pollMs: NPM_INSTALL_POLL_MS,
-          graceMs: NPM_INSTALL_KILL_GRACE_MS,
-          now: () => this.now(),
-          sleep: (ms) => this.sleep(ms),
-          env: this.env,
-          watchProgress,
-          progressDirs: watchProgress ? await this.installProgressDirs() : undefined,
-          log: {
-            debug: (message, context) =>
-              this.logger.debug(message, { tags: this.logTags, ...context }),
-            info: (message, context) =>
-              this.logger.info(message, { tags: this.logTags, ...context }),
-            warn: (message, context) =>
-              this.logger.warn(message, { tags: this.logTags, ...context }),
-            error: (message, context) =>
-              this.logger.error(message, { tags: this.logTags, ...context }),
-          },
-        })
-      })
+    this.execNpm = options.execNpm
     this.ensureNativePrebuildsFn = options.ensureNativePrebuilds ?? (async () => undefined)
     this.applyClosurePatchesFn = options.applyClosurePatches ?? (async () => undefined)
     this.env = options.env ?? process.env
@@ -1102,19 +1074,6 @@ export class RootUpdateService {
       this.logClosureSource(target, stagingDir, 'clean')
       return stagingDir
     }
-  }
-
-  /** npm's cache directory, resolved once. Empty means progress ignores the cache. */
-  private installProgressDirs(): Promise<readonly string[]> {
-    this.npmProgressDirsPromise ??= npmInstallProgressDirs(this.env).then((dirs) => {
-      if (dirs.length === 0) {
-        this.logger.warn('npm cache directory unknown — install progress ignores the cache', {
-          tags: this.logTags,
-        })
-      }
-      return dirs
-    })
-    return this.npmProgressDirsPromise
   }
 
   /** The running closure has the files a seed copy needs. */
