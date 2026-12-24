@@ -1898,8 +1898,6 @@ export {
   featuresOfBoundCaps,
 } from './device/device-type.js'
 export {
-  type CapAdmission,
-  capAdmission,
   capAdmitsDevice,
   capAppliesToDeviceKind,
   canonicalStoredDeviceType,

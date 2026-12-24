@@ -116,7 +116,7 @@ describe('device features follow the bindings (#459)', () => {
     expect(await featuresOf(h, id)).toEqual([DeviceFeature.PanTiltZoom])
   })
 
-  it('unbinding the cap takes the feature away', async () => {
+  it("an agent runner unbinding the cap keeps the feature: the hub cannot name that runner's connection (D1238)", async () => {
     const { bus } = deliveringBus()
     const h = await setup({ eventBus: bus, isNodeRegistered: (nodeId) => nodeId === 'agent-a' })
     const id = await registerCamera(h, 'rtsp', 'cam-1')
@@ -125,10 +125,11 @@ describe('device features follow the bindings (#459)', () => {
     await vi.waitFor(async () => {
       expect(await featuresOf(h, id)).toEqual([DeviceFeature.Rebootable, DeviceFeature.PanTiltZoom])
     })
+    // What a live connection retracts is removed at the second look
+    // (`derived-features-child-frames.spec.ts`); an agent's word alone is not.
     bus.emit(bindingEvent(id, 'ptz', 'native-unregistered'))
-    await vi.waitFor(async () => {
-      expect(await featuresOf(h, id)).toEqual([DeviceFeature.Rebootable])
-    })
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(await featuresOf(h, id)).toEqual([DeviceFeature.Rebootable, DeviceFeature.PanTiltZoom])
   })
 
   it('a cap bound without the method a feature needs does not grant it', async () => {

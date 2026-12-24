@@ -1264,7 +1264,11 @@ export class MoleculerService {
   private onUdsChildRegistered(hubNodeId: string, child: RegisteredChild): void {
     const childNodeId = `${hubNodeId}/${child.childId}`
     if (child.nativeCapsDelta !== undefined) {
-      this.announceNativeCapsChange({ nodeId: childNodeId, ...child.nativeCapsDelta })
+      this.announceNativeCapsChange({
+        nodeId: childNodeId,
+        connection: childOwnerToken(childNodeId, child.incarnation),
+        ...child.nativeCapsDelta,
+      })
     }
     // The catalogs first, and unconditionally: the manifest gate below
     // judges CAPS, and a frame whose caps are unchanged may still be the
@@ -1598,6 +1602,21 @@ export class MoleculerService {
     return () => {
       this.nativeCapsListeners.delete(listener)
     }
+  }
+
+  /**
+   * The identity of the connection a hub child is on right now, the same value
+   * {@link onChildNativeCapsChanged} names as a frame's `connection`; `null`
+   * when that child is not connected, and for any node that is not a hub
+   * child. Whoever heard a child drop a cap asks this later to learn whether
+   * the same process is still there to mean it (planning#1510).
+   */
+  childConnectionOf(nodeId: string): string | null {
+    const prefix = `${this.broker.nodeID}/`
+    if (!nodeId.startsWith(prefix)) return null
+    const childId = nodeId.slice(prefix.length)
+    const child = this.childRegistry?.listChildren().find((c) => c.childId === childId)
+    return child === undefined ? null : childOwnerToken(nodeId, child.incarnation)
   }
 
   private announceNativeCapsChange(change: ChildNativeCapsChange): void {

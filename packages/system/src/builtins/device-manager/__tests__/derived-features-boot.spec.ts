@@ -165,17 +165,18 @@ const provisioned = (emitted: SystemEvent[]): number =>
   emitted.filter((e) => e.category === EventCategory.DeviceProvisioned).length
 
 describe('derived features and a composed provider that is pending or unknown (planning#754)', () => {
-  it('a persisted feature whose claim is gone is kept at boot, and removed when its cap is retracted', async () => {
+  it("a persisted feature whose claim is gone is kept at boot, and an agent runner's unregister event does not remove it", async () => {
     const { h: first, id } = await firstBoot(false)
     const { h, bus } = await reboot(first, { claimsUnreadable: false })
     bus.emit(bindingEvent(id, 'camera-info', 'native-registered', 'provider-hikvision'))
     await settle()
     expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
 
+    // The event comes from a runner on an agent: the hub cannot tell that
+    // runner's connection from its successor's, so it confirms nothing (D1238).
     bus.emit(bindingEvent(id, 'doorbell', 'native-unregistered', COMPOSER_ADDON_ID))
-    await vi.waitFor(async () => {
-      expect(await featuresOf(h, id)).toEqual([])
-    })
+    await settle()
+    expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
   })
 
   it('a composer runner restart (graft down then up) drops nothing and announces nothing', async () => {
@@ -261,17 +262,12 @@ describe('a composer claim is not the device provider (planning#1509)', () => {
     expect(provisioned(emitted)).toBe(0)
   })
 
-  it('once the owner provider is online, a cap it does not serve keeps its feature until it is retracted; the claimed one stays', async () => {
+  it('once the owner provider is online, a cap it does not serve keeps its feature, and so does the claimed one', async () => {
     const both = [DeviceFeature.DoorbellButton, DeviceFeature.PtzAutotrack]
     const { h: first, id } = await firstBoot(true, both)
     const { h, bus } = await reboot(first, { claimsUnreadable: false })
     bus.emit(bindingEvent(id, 'camera-info', 'native-registered', 'provider-hikvision'))
     await settle()
     expect(await featuresOf(h, id)).toEqual(both)
-
-    bus.emit(bindingEvent(id, 'ptz-autotrack', 'native-unregistered', 'provider-hikvision'))
-    await vi.waitFor(async () => {
-      expect(await featuresOf(h, id)).toEqual([DeviceFeature.DoorbellButton])
-    })
   })
 })

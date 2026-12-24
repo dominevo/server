@@ -10,27 +10,24 @@
  * so a frame that only adds or drops one is "unchanged" to the gate and is
  * never applied to the node registry.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { CapabilityRegistry, LocalChildRegistry } from '@dominevo/server/system'
-import type {
-  LocalChannel,
-  LocalTransportServer,
-  RegisterNodeParams,
-  RequestHandler,
-} from '@dominevo/server/system'
-import type { ChildNativeCapsChange, IScopedLogger, SystemEvent } from '@dominevo/types'
+import type { LocalChannel, LocalTransportServer, RequestHandler } from '@dominevo/server/system'
+import type { ChildNativeCapsChange, IScopedLogger } from '@dominevo/types'
+import { CapabilityService } from '../core/capability/capability.service.js'
+import { ConfigService } from '../core/config/config.service.js'
+import { EventBusService } from '../core/events/event-bus.service.js'
+import { LoggingService } from '../core/logging/logging.service.js'
 import { MoleculerService } from '../core/moleculer/moleculer.service.js'
-import type { EventBusService } from '../core/events/event-bus.service.js'
-import type { ConfigService } from '../core/config/config.service.js'
-import type { LoggingService } from '../core/logging/logging.service.js'
-import type { CapabilityService } from '../core/capability/capability.service.js'
-import type { StreamProbeService } from '../core/streaming/stream-probe.service.js'
+import { StreamProbeService } from '../core/streaming/stream-probe.service.js'
 
-/** The service's private wiring of its child registry and its registration entrypoint, as production calls them. */
-interface FrameDriver {
-  wireChildRegistry: (registry: LocalChildRegistry, logger: IScopedLogger) => void
-  onRegisterNode: (params: RegisterNodeParams, owner?: string) => void
-  onChildNativeCapsChanged: MoleculerService['onChildNativeCapsChanged']
+/** Test boundary: a Nest service stood in by the few members the code under test reads. */
+function stubOf<T extends object>(ctor: { readonly prototype: T }, members: object): T {
+  const instance: T = Object.create(ctor.prototype)
+  for (const [key, value] of Object.entries(members)) {
+    Object.defineProperty(instance, key, { value, writable: true, configurable: true })
+  }
+  return instance
 }
 
 class Channel implements LocalChannel {
@@ -43,8 +40,13 @@ class Channel implements LocalChannel {
     this.handler = h
   }
   onEvent(): void {}
-  onClose(): void {}
-  close(): void {}
+  private closed: () => void = () => {}
+  onClose(h: () => void): void {
+    this.closed = h
+  }
+  close(): void {
+    this.closed()
+  }
 }
 
 class Server implements LocalTransportServer {
@@ -59,9 +61,14 @@ class Server implements LocalTransportServer {
   }
 }
 
-function logger(): IScopedLogger {
+const MANIFEST_APPLIED = 'UDS child registered — manifest applied'
+
+/** A logger that keeps the messages it was given at info. */
+function logger(said: string[] = []): IScopedLogger {
   const l: IScopedLogger = {
-    info: () => undefined,
+    info: (message) => {
+      said.push(message)
+    },
     warn: () => undefined,
     error: () => undefined,
     debug: () => undefined,
@@ -73,47 +80,53 @@ function logger(): IScopedLogger {
 
 interface World {
   readonly server: Server
+  readonly service: MoleculerService
   readonly changes: ChildNativeCapsChange[]
   readonly manifestsApplied: () => number
-  readonly listen: FrameDriver['onChildNativeCapsChanged']
 }
 
 /** A real `MoleculerService` (constructor only, as the idempotency spec builds it) wired to a real child registry by its own method. */
 async function world(): Promise<World> {
   const capabilities = new CapabilityRegistry(logger())
   capabilities.ready()
-  // Test boundary: the Nest services are stood in by the few members the constructor reads.
+  const said: string[] = []
   const service = new MoleculerService(
-    {
-      emit: (_event: SystemEvent) => undefined,
+    stubOf(EventBusService, {
+      emit: () => undefined,
       subscribe: () => () => undefined,
       getRecent: () => [],
-    } as unknown as EventBusService,
-    { get: () => undefined, getAddonConfig: () => ({}) } as unknown as ConfigService,
-    { createLogger: logger, writeFromWorker: () => undefined } as unknown as LoggingService,
-    { getRegistry: () => capabilities } as unknown as CapabilityService,
-    {} as unknown as StreamProbeService,
+    }),
+    stubOf(ConfigService, { get: () => undefined, getAddonConfig: () => ({}) }),
+    stubOf(LoggingService, {
+      createLogger: () => logger(said),
+      writeFromWorker: () => undefined,
+    }),
+    stubOf(CapabilityService, { getRegistry: () => capabilities }),
+    stubOf(StreamProbeService, {}),
   )
-  const driver = service as unknown as FrameDriver
-  const applied = vi.spyOn(driver, 'onRegisterNode')
   const changes: ChildNativeCapsChange[] = []
-  driver.onChildNativeCapsChanged((change) => changes.push(change))
+  service.onChildNativeCapsChanged((change) => changes.push(change))
 
   const server = new Server()
   const registry = new LocalChildRegistry({ server })
   // The service's own wiring, the one `onModuleInit` hands its registry to:
-  // nothing here subscribes to the registry on the service's behalf.
-  driver.wireChildRegistry(registry, logger())
+  // nothing here subscribes to the registry on the service's behalf. It is
+  // private, so it is reached by name, as production reaches it from inside.
+  const wire: unknown = Reflect.get(service, 'wireChildRegistry')
+  if (typeof wire !== 'function') throw new Error('MoleculerService.wireChildRegistry is gone')
+  Reflect.apply(wire, service, [registry, logger()])
+  Reflect.set(service, 'localChildRegistry', registry)
   await registry.start()
   return {
     server,
+    service,
     changes,
-    manifestsApplied: () => applied.mock.calls.length,
-    listen: (listener) => driver.onChildNativeCapsChanged(listener),
+    manifestsApplied: () => said.filter((message) => message === MANIFEST_APPLIED).length,
   }
 }
 
 const CHILD = 'provider-cam'
+const NODE = `hub/${CHILD}`
 
 async function frame(channel: Channel, deviceCaps: readonly string[]): Promise<void> {
   await channel.handler({
@@ -141,14 +154,14 @@ describe('a hub child register frame announces its device-cap change (planning#1
 
     await frame(channel, ['camera-info'])
     expect(w.changes).toEqual([
-      { nodeId: `hub/${CHILD}`, added: [ref('camera-info')], removed: [] },
+      { nodeId: NODE, connection: `${NODE}#1`, added: [ref('camera-info')], removed: [] },
     ])
     expect(w.manifestsApplied()).toBe(1)
 
     await frame(channel, ['camera-info', 'ptz'])
-    expect(w.changes[1]).toEqual({ nodeId: `hub/${CHILD}`, added: [ref('ptz')], removed: [] })
+    expect(w.changes[1]).toMatchObject({ nodeId: NODE, added: [ref('ptz')], removed: [] })
     await frame(channel, ['camera-info'])
-    expect(w.changes[2]).toEqual({ nodeId: `hub/${CHILD}`, added: [], removed: [ref('ptz')] })
+    expect(w.changes[2]).toMatchObject({ nodeId: NODE, added: [], removed: [ref('ptz')] })
     // Neither frame changed the manifest: the gate skipped both.
     expect(w.manifestsApplied()).toBe(1)
   })
@@ -172,7 +185,8 @@ describe('a hub child register frame announces its device-cap change (planning#1
     w.server.accept(second)
     await frame(second, ['camera-info'])
     expect(w.changes[1]).toEqual({
-      nodeId: `hub/${CHILD}`,
+      nodeId: NODE,
+      connection: `${NODE}#2`,
       added: [ref('camera-info')],
       removed: [],
     })
@@ -183,15 +197,41 @@ describe('a hub child register frame announces its device-cap change (planning#1
 
   it('a listener that throws stops neither the other listeners nor the frame from being applied', async () => {
     const w = await world()
-    w.listen(() => {
+    w.service.onChildNativeCapsChanged(() => {
       throw new Error('listener failed')
     })
     const later: ChildNativeCapsChange[] = []
-    w.listen((change) => later.push(change))
+    w.service.onChildNativeCapsChanged((change) => later.push(change))
     const channel = new Channel()
     w.server.accept(channel)
     await frame(channel, ['camera-info'])
     expect(later).toHaveLength(1)
     expect(w.manifestsApplied()).toBe(1)
+  })
+
+  it('names the connection of each frame, and childConnectionOf answers the live one only', async () => {
+    const w = await world()
+    expect(w.service.childConnectionOf(NODE)).toBeNull()
+
+    const first = new Channel()
+    w.server.accept(first)
+    await frame(first, ['camera-info', 'ptz'])
+    await frame(first, ['camera-info'])
+    const retracting = w.changes[1]?.connection
+    expect(retracting).toBe(w.changes[0]?.connection)
+    expect(w.service.childConnectionOf(NODE)).toBe(retracting)
+
+    // The process is replaced: what the first connection retracted is no longer the live one's word.
+    const second = new Channel()
+    w.server.accept(second)
+    await frame(second, ['camera-info'])
+    expect(w.service.childConnectionOf(NODE)).toBe(w.changes[2]?.connection)
+    expect(w.service.childConnectionOf(NODE)).not.toBe(retracting)
+
+    second.close()
+    expect(w.service.childConnectionOf(NODE)).toBeNull()
+    // An agent's runner, or any node that is not a hub child, has no identity here.
+    expect(w.service.childConnectionOf('agent-1/provider-cam')).toBeNull()
+    expect(w.service.childConnectionOf('hub')).toBeNull()
   })
 })

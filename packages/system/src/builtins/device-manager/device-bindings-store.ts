@@ -21,7 +21,7 @@ import type {
 import {
   COMPOSER_ADDON_ID,
   EventCategory,
-  capAdmission,
+  capAdmitsDevice,
   capAppliesToDeviceKind,
   hasFunctionCap,
   implementedMethodsOf,
@@ -394,28 +394,30 @@ export async function resolveDevicePresence(
 export type LedgerNonEmpty = () => Promise<boolean>
 
 /**
- * A default-active wrapper cap the resolver did NOT bind, for a reason the hub
- * itself knows (planning#1510, D1238). Nothing emits an event when such a cap
- * stops binding, so this is the only statement of it.
- *
- * - `device-kind`: the device's persisted type or role is not one the cap names.
- * - `companion`: the cap binds through a companion cap and the device has none
- *   of `companions` right now. Whether that is an absence or only a "not yet"
- *   is the companion's own question.
+ * A default-active wrapper cap that binds through a companion cap
+ * (`bindsWhenDeviceHas`) and found none of `companions` on the device. Whether
+ * that is an absence or only a "not yet" is the companion's own question;
+ * nothing emits an event when such a wrapper stops binding (planning#1510, D1238).
  */
-export type WrapperExclusion =
-  | { readonly capName: string; readonly reason: 'device-kind' }
-  | {
-      readonly capName: string
-      readonly reason: 'companion'
-      readonly companions: readonly string[]
-    }
+export interface UnboundCompanionWrapper {
+  readonly capName: string
+  readonly companions: readonly string[]
+}
 
-/** One device's bindings and the wrapper caps the same gates refused it. */
+/**
+ * One device's bindings, and what the same resolution knows about the caps it
+ * did NOT bind:
+ *
+ * - `switchedOff`: the caps whose persisted wrapper activation is the
+ *   operator's explicit `null` and that no native serves. The stored row is
+ *   the statement, so it reads the same after a hub restart.
+ * - `unboundCompanionWrappers`: see {@link UnboundCompanionWrapper}.
+ */
 export interface DeviceBindingsVerdict {
   readonly deviceId: number
   readonly entries: DeviceBindingEntry[]
-  readonly excluded: readonly WrapperExclusion[]
+  readonly switchedOff: readonly string[]
+  readonly unboundCompanionWrappers: readonly UnboundCompanionWrapper[]
 }
 
 /**
@@ -559,8 +561,8 @@ export async function getBindings(
 }
 
 /**
- * `getBindings` with the wrapper caps its gates refused the device. The cap
- * answers `getBindings`; this is for the hub's own feature settle.
+ * `getBindings` with what the resolution knows about the caps it did not bind.
+ * The cap answers `getBindings`; this is for the hub's own feature settle.
  */
 export async function getBindingsVerdict(
   deps: BindingsDeps,
@@ -734,8 +736,10 @@ async function resolveBindingsForDevice(
 
   const entries: DeviceBindingEntry[] = []
   const seenCaps = new Set<string>()
-  // Default-active wrapper caps step 2 refused for a reason the hub itself knows.
-  const refused: WrapperExclusion[] = []
+  // Caps the operator's persisted `null` turned off with no native behind them.
+  const switchedOff: string[] = []
+  // Default-active wrapper caps step 2 refused for want of a companion cap.
+  const unboundCompanionWrappers: UnboundCompanionWrapper[] = []
 
   // ── 0. COLLECTION caps, and they are owned here end to end
   //
@@ -802,6 +806,7 @@ async function resolveBindingsForDevice(
     // defaultActive auto-bind doesn't silently re-bind the wrapper.
     if (wrapperAddonId === null && !nativeAddonId) {
       seenCaps.add(capName)
+      switchedOff.push(capName)
       continue
     }
     entries.push({
@@ -870,21 +875,10 @@ async function resolveBindingsForDevice(
         skippedSystem.push(capName)
         continue
       }
-      const admission = capAdmission(definition, deviceType, deviceRole, hasBound)
-      if (admission !== 'admitted') {
+      if (!capAdmitsDevice(definition, deviceType, deviceRole, hasBound)) {
         skippedForType.push(capName)
-        if (admission === 'needs-companion') {
-          refused.push({
-            capName,
-            reason: 'companion',
-            companions: definition?.bindsWhenDeviceHas ?? [],
-          })
-        } else if (row !== null) {
-          // Only a type and role read from the persisted row: a kind taken from
-          // the live registry because the row was not read is not a statement
-          // a removal may rest on (D49).
-          refused.push({ capName, reason: 'device-kind' })
-        }
+        const companions = definition?.bindsWhenDeviceHas ?? []
+        if (companions.length > 0) unboundCompanionWrappers.push({ capName, companions })
         continue
       }
       const defaultWrapperAddonId = deps.capabilityRegistry.getDefaultWrapperForCap(capName)
@@ -975,9 +969,15 @@ async function resolveBindingsForDevice(
     }
   }
 
-  // A cap refused in step 2 that a native or a composer claim bound after all is bound.
-  const excluded = refused.filter((exclusion) => !seenCaps.has(exclusion.capName))
-  return { deviceId, entries, excluded }
+  return {
+    deviceId,
+    entries,
+    switchedOff,
+    // A cap refused in step 2 that a native or a composer claim bound after all is bound.
+    unboundCompanionWrappers: unboundCompanionWrappers.filter(
+      ({ capName }) => !entries.some((entry) => entry.capName === capName),
+    ),
+  }
 }
 
 /**
@@ -1054,7 +1054,7 @@ export async function getAllBindings(
   return verdicts.map(({ deviceId, entries }) => ({ deviceId, entries }))
 }
 
-/** `getAllBindings` with each device's refused wrapper caps, for the boot feature reconcile. */
+/** `getAllBindings` as verdicts, for the boot feature reconcile. */
 export async function getAllBindingsVerdicts(deps: BindingsDeps): Promise<DeviceBindingsVerdict[]> {
   // The PERSISTED ledger is the device index — it is what `getBindings` itself
   // reads, and it is present wherever this provider runs. The registry is not:

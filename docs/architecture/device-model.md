@@ -483,35 +483,38 @@ Two properties are not optional, and both are [D49](../decisions/adr-0049.md):
 ## A device's stored features: added on presence, removed on a retraction ([D1238](../decisions/adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md))
 
 The `derived` features on a device row (PTZ, audio, reboot ...) follow its
-bindings, through `FeatureDeriver`. A feature the bindings imply is stored. A
-stored one they do not imply is removed only when something said its cap is
-gone:
+bindings, through `FeatureDeriver`. A feature the bindings imply is stored at
+once. A stored one they do not imply is removed only on one of these grounds:
 
-- **the provider**: a `native-unregistered` event, or, for a provider running
-  on the hub, a register frame that no longer lists a device cap the same
-  connection had listed. `LocalChildRegistry` computes that difference and the
-  device manager hears it through `kernel.onChildNativeCapsChanged`, so it does
-  not depend on the event. The same frame adds to the bindings a cap whose
-  register event had not arrived. Evidence for the next settle only;
-- **the operator**: a `wrapper-deactivated` event. It stays pending until a
-  settle ran with the device's provider online, and is dropped when the cap
-  binds again;
-- **the hub**: a default-active wrapper cap the bindings resolver refused the
-  device (`WrapperExclusion`), because the persisted type or role excludes it,
-  or because it binds through a companion cap that is itself gone. Read with
-  the bindings at every settle; nothing emits an event for it.
+- **a provider retraction confirmed by a second look.** A provider that stops
+  serving a cap makes a candidate that records the connection it spoke on. A
+  bindings read started at least 30 s later (`RETRACTION_CONFIRM_AFTER_MS`)
+  confirms it only if the read answered without the cap and the provider is
+  still on that same connection. A connection that closed or was replaced
+  ends its candidates, so a provider that stops, restarts or crashes removes
+  nothing. A failed read decides nothing and the candidate waits for the next
+  look. For a provider in a hub child runner the candidate comes from its
+  register frame (`kernel.onChildNativeCapsChanged`, which names the frame's
+  connection; `kernel.childConnectionOf` answers the live one); for one in the
+  hub's own process, from its `native-unregistered` event;
+- **the operator's switch-off**: the persisted wrapper binding with an
+  explicit `null`, for a cap no native serves. Read at every settle and at
+  boot, never remembered;
+- **a companion's removal**: a wrapper cap that binds through a companion
+  (`timed-run` through `switch`) goes when the companion is gone by one of the
+  two grounds above;
+- **a bound provider that lacks the feature's methods.**
 
-A cap that is only not bound removes nothing: at hub boot, after a provider
-restart or an agent reconnect, "not bound" means "not bound yet". The deriver
-logs `stored feature kept` once per device and cap.
+A cap that is only not bound removes nothing. The deriver logs
+`stored feature kept` once per device and cap, and
+`provider retraction confirmed by a second look` when it removes.
 
-Limits: a cap that disappears across a provider restart keeps its feature (the
-new process never retracts what it never listed), and so does a wrapper whose
-addon was uninstalled. A provider that stops, or reloads a device in place,
-unregisters its caps: a settle that still sees another cap of the owner bound
-removes those features until they are registered again. Providers on an agent
-have no frame on the hub; their caps follow the events alone, so a lost
-unregister event leaves the feature until the next one. The node registry
+Limits: a provider on an agent never makes a candidate (the hub cannot name an
+agent runner's connection), so nothing it retracts removes a feature. A cap
+that disappears across a provider restart keeps its feature, and so does a
+wrapper whose addon was uninstalled or whose device type stopped admitting it.
+A builtin in the hub's own process has one fixed identity: a cap it does not
+register again within the wait is removed until it does. The node registry
 carries no native cap of a hub child, and must not while its readers match on
 cap name and node only (`native-caps-routing-pin.spec.ts`).
 

@@ -138,7 +138,11 @@ import { getDeviceUse } from './device-use.js'
 import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import { DiscoveryProposalService } from './discovery-proposal-service.js'
 import { DiscoveryProposalStore } from './discovery-proposal-store.js'
-import { FeatureDeriver, subscribeFeatureDeriver } from './feature-deriver.js'
+import {
+  FeatureDeriver,
+  IN_PROCESS_CONNECTION,
+  subscribeFeatureDeriver,
+} from './feature-deriver.js'
 import { FieldClaimsIndex } from './field-claims-index.js'
 import { IdentityLinkReconciler } from './identity-link-reconciler.js'
 import { IdentityLinksStore } from './identity-links-store.js'
@@ -1610,6 +1614,7 @@ export class DeviceManagerAddon extends BaseAddon {
     // Device features follow the bindings (#459): every binding change settles
     // the device, and a boot pass settles the fleet for the events that were
     // dropped or fired before this subscription existed.
+    const localNodeId = this.ctx.kernel.localNodeId ?? 'hub'
     const featureDeriver = new FeatureDeriver({
       bindingsOf: (deviceId) => getBindingsVerdict(this.bindingsDeps, { deviceId }),
       allBindings: () => getAllBindingsVerdicts(this.bindingsDeps),
@@ -1619,29 +1624,38 @@ export class DeviceManagerAddon extends BaseAddon {
         metaActions.derivedFeaturesWouldMove(pctx, deviceId, entries, retractedCaps),
       ownerAddonId: (deviceId) => syncResolvers.resolveDeviceOwnerSync(pctx, deviceId),
       nodeOnline: (nodeId) =>
-        nodeId === (this.ctx.kernel.localNodeId ?? 'hub') ||
-        (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
+        nodeId === localNodeId || (this.ctx.kernel.isNodeRegistered?.(nodeId) ?? false),
+      connectionOf: (nodeId) =>
+        nodeId === localNodeId
+          ? IN_PROCESS_CONNECTION
+          : (this.ctx.kernel.childConnectionOf?.(nodeId) ?? null),
       claimsKnown: () => fieldClaims.load(settings),
       logger: this.ctx.logger.child('features'),
     })
-    const unsubscribeBindingEvents = subscribeFeatureDeriver(this.ctx.eventBus, featureDeriver)
+    const unsubscribeBindingEvents = subscribeFeatureDeriver(
+      this.ctx.eventBus,
+      featureDeriver,
+      localNodeId,
+    )
     // A hub child's register frame says what changed in its device caps over a
     // channel that does not drop (planning#1510): the push cache is brought in
     // line with it and every device it touched is settled, with or without the
-    // event that announced the change.
+    // event that announced the change. What the frame's connection stopped
+    // listing is a retraction candidate of that connection.
     const childFrameLogger = this.ctx.logger.child('features')
     const unsubscribeChildFrames = this.ctx.kernel.onChildNativeCapsChanged?.((change) => {
-      for (const { deviceId, retractedCaps } of applyChildNativeCapsChange(
+      for (const { deviceId, retractions } of applyChildNativeCapsChange(
         this.remoteNativeCaps,
         change,
         childFrameLogger,
       )) {
-        void featureDeriver.onChildCapsChanged(deviceId, retractedCaps)
+        void featureDeriver.onBindingsChanged(deviceId, retractions, 'child-frame')
       }
     })
     this.unsubscribeFeatureDeriver = () => {
       unsubscribeBindingEvents()
       unsubscribeChildFrames?.()
+      featureDeriver.dispose()
     }
     // A claims index that could not load at boot loads later (on demand, or with the
     // next claim write): the settles it deferred run again then, from the same event.

@@ -247,14 +247,18 @@ export interface ChildNativeCapRef {
  * What one register frame of a hub child changed in its device-scoped native
  * caps, against the previous frame of the SAME connection.
  *
- * `removed` is therefore always a retraction: one live process listed the cap
- * and then stopped listing it. The first frames of a new connection remove
- * nothing, whatever the process before it had listed: a restart is not proof
- * that a device lost a cap (D49).
+ * `removed` is therefore one live process that listed the cap and then stopped
+ * listing it. The first frames of a new connection remove nothing, whatever
+ * the process before it had listed. A process that is stopping sheds its caps
+ * the same way, so a consumer that would destroy something on `removed` checks
+ * later that `connection` is still the child's live one
+ * (`IKernelServices.childConnectionOf`, D49, D1238).
  */
 export interface ChildNativeCapsChange {
   /** The child's composite node id, `hub/<runner>`. */
   readonly nodeId: string
+  /** The connection that sent the frame, as `childConnectionOf(nodeId)` named it then. */
+  readonly connection: string
   readonly added: readonly ChildNativeCapRef[]
   readonly removed: readonly ChildNativeCapRef[]
 }
@@ -449,6 +453,15 @@ export interface IKernelServices {
    * and remote agents.
    */
   readonly onChildNativeCapsChanged?: (listener: ChildNativeCapsListener) => () => void
+  /**
+   * The identity of the connection a hub child (`hub/<runner>`) is on right
+   * now (hub only): a value no other connection of that child, earlier or
+   * later, ever has. `null` when the child is not connected, and for any node
+   * that is not a hub child: the hub cannot tell two processes of an agent's
+   * runner apart. A lookup of what is connected now, never a wait for a node
+   * to register (D3).
+   */
+  readonly childConnectionOf?: (nodeId: string) => string | null
   /**
    * Is `nodeId` online in the cluster registry (hub only)? The same
    * membership cap dispatch's `nodeOnline` reads: a node is removed on

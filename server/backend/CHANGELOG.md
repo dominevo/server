@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub serves the calendar reminder settings and the reminders of a calendar event to the apps
 ### Changed
 
-- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A feature is removed when its provider withdraws the capability while it keeps serving the device (for providers running on the hub also when the notification was lost), when the operator switches the capability off, when the device's type excludes it, or when the capability it depends on was withdrawn. Not covered: a provider that reloads a device without restarting still loses the feature until the capability is registered again, and a capability that disappears across a provider restart keeps its feature.
+- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches the capability off (also across a hub restart); or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, or one that disappears across a provider restart, keeps its feature.
 
 ## [0.1.205] - 2026-12-24
 

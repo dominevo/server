@@ -3,21 +3,23 @@
  * what a failed or empty read is allowed to do. What a settle MEANS is pinned
  * in `derived-features.spec.ts` (the addon end to end) and in the types spec.
  */
-import type {
-  DeviceBindingEntry,
-  IEventBus,
-  IScopedLogger,
-  KeptFeature,
-  SystemEvent,
-} from '@dominevo/types'
-import { COMPOSER_ADDON_ID, DeviceFeature, EventCategory } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
-import type { WrapperExclusion } from '../device-bindings-store.js'
+import type { DeviceBindingEntry, IEventBus, IScopedLogger, SystemEvent } from '@dominevo/types'
 import {
-  type BindingRetraction,
+  COMPOSER_ADDON_ID,
+  DeviceFeature,
+  EventCategory,
+  settleStoredFeatures,
+} from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { UnboundCompanionWrapper } from '../device-bindings-store.js'
+import {
   type DeviceBindingsReading,
   FeatureDeriver,
   type FeatureSettleOutcome,
+  IN_PROCESS_CONNECTION,
+  type ProviderRetraction,
+  RETRACTION_CONFIRM_AFTER_MS,
+  retractionEvidence,
   subscribeFeatureDeriver,
 } from '../feature-deriver.js'
 
@@ -42,11 +44,8 @@ function entry(capName: string): DeviceBindingEntry {
   }
 }
 
-function read(
-  entries: readonly DeviceBindingEntry[],
-  excluded: readonly WrapperExclusion[] = [],
-): DeviceBindingsReading {
-  return { entries, excluded }
+function read(entries: readonly DeviceBindingEntry[]): DeviceBindingsReading {
+  return { entries, switchedOff: [], unboundCompanionWrappers: [] }
 }
 
 /** A settle that moved the stored features and kept nothing without proof. */
@@ -73,6 +72,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -99,6 +99,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     const running = deriver.onBindingsChanged(7)
@@ -128,6 +129,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await Promise.all([deriver.onBindingsChanged(7), deriver.onBindingsChanged(7)])
@@ -148,6 +150,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: log,
     })
     await deriver.onBindingsChanged(7)
@@ -162,12 +165,15 @@ describe('FeatureDeriver', () => {
     const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read([]),
-      allBindings: async () => [{ deviceId: 8, entries: [], excluded: [] }],
+      allBindings: async () => [
+        { deviceId: 8, entries: [], switchedOff: [], unboundCompanionWrappers: [] },
+      ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -189,12 +195,20 @@ describe('FeatureDeriver', () => {
     const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read([wrapper('snapshot'), wrapper('motion-detection')]),
-      allBindings: async () => [{ deviceId: 8, entries: [wrapper('snapshot')], excluded: [] }],
+      allBindings: async () => [
+        {
+          deviceId: 8,
+          entries: [wrapper('snapshot')],
+          switchedOff: [],
+          unboundCompanionWrappers: [],
+        },
+      ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -219,6 +233,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: (nodeId) => nodeId === 'agent-1',
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -233,12 +248,15 @@ describe('FeatureDeriver', () => {
     const apply = vi.fn(async () => MOVED)
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read([native]),
-      allBindings: async () => [{ deviceId: 8, entries: [native], excluded: [] }],
+      allBindings: async () => [
+        { deviceId: 8, entries: [native], switchedOff: [], unboundCompanionWrappers: [] },
+      ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => false,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -265,6 +283,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -282,12 +301,15 @@ describe('FeatureDeriver', () => {
       const apply = vi.fn(async () => MOVED)
       const deriver = new FeatureDeriver({
         bindingsOf: async () => read(entries),
-        allBindings: async () => [{ deviceId: 7, entries, excluded: [] }],
+        allBindings: async () => [
+          { deviceId: 7, entries, switchedOff: [], unboundCompanionWrappers: [] },
+        ],
         apply,
         claimsKnown: async () => true,
         wouldChange: async () => true,
         ownerAddonId: () => owner,
         nodeOnline: () => true,
+        connectionOf: () => null,
         logger: logger(),
       })
       return { apply, deriver }
@@ -354,6 +376,7 @@ describe('FeatureDeriver', () => {
         wouldChange: async () => true,
         ownerAddonId: () => 'prov',
         nodeOnline: (nodeId) => nodeId === 'hub' || online,
+        connectionOf: () => null,
         logger: logger(),
       })
       await deriver.onBindingsChanged(7)
@@ -373,14 +396,15 @@ describe('FeatureDeriver', () => {
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read([entry('ptz')]),
       allBindings: async () => [
-        { deviceId: 1, entries: [entry('ptz')], excluded: [] },
-        { deviceId: 2, entries: [entry('ptz')], excluded: [] },
+        { deviceId: 1, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
+        { deviceId: 2, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
       ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: log,
     })
     expect(await deriver.reconcileAll()).toBe(1)
@@ -395,14 +419,15 @@ describe('FeatureDeriver', () => {
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read([entry('ptz')]),
       allBindings: async () => [
-        { deviceId: 1, entries: [entry('ptz')], excluded: [] },
-        { deviceId: 2, entries: [entry('reboot')], excluded: [] },
+        { deviceId: 1, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
+        { deviceId: 2, entries: [entry('reboot')], switchedOff: [], unboundCompanionWrappers: [] },
       ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(2)
@@ -429,14 +454,20 @@ describe('FeatureDeriver', () => {
     const deriver = new FeatureDeriver({
       bindingsOf: async (deviceId) => read(live.get(deviceId) ?? []),
       allBindings: async () => [
-        { deviceId: 1, entries: [entry('ptz')], excluded: [] },
-        { deviceId: 2, entries: [entry('camera-info')], excluded: [] },
+        { deviceId: 1, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
+        {
+          deviceId: 2,
+          entries: [entry('camera-info')],
+          switchedOff: [],
+          unboundCompanionWrappers: [],
+        },
       ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     const reconcile = deriver.reconcileAll()
@@ -456,12 +487,15 @@ describe('FeatureDeriver', () => {
     let live: readonly DeviceBindingEntry[] = [entry('camera-info'), entry('ptz')]
     const deriver = new FeatureDeriver({
       bindingsOf: async () => read(live),
-      allBindings: async () => [{ deviceId: 2, entries: snapshot, excluded: [] }],
+      allBindings: async () => [
+        { deviceId: 2, entries: snapshot, switchedOff: [], unboundCompanionWrappers: [] },
+      ],
       apply: async () => MOVED,
       claimsKnown: async () => true,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: log,
     })
     await deriver.reconcileAll()
@@ -486,15 +520,16 @@ describe('FeatureDeriver', () => {
     const deriver = new FeatureDeriver({
       bindingsOf,
       allBindings: async () => [
-        { deviceId: 1, entries: [entry('ptz')], excluded: [] },
-        { deviceId: 2, entries: [entry('ptz')], excluded: [] },
-        { deviceId: 3, entries: [entry('ptz')], excluded: [] },
+        { deviceId: 1, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
+        { deviceId: 2, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
+        { deviceId: 3, entries: [entry('ptz')], switchedOff: [], unboundCompanionWrappers: [] },
       ],
       apply,
       claimsKnown: async () => true,
       wouldChange: async (deviceId) => deviceId === 2,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(1)
@@ -515,6 +550,7 @@ describe('FeatureDeriver', () => {
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(0)
@@ -545,56 +581,42 @@ describe('subscribeFeatureDeriver', () => {
         wouldChange: async () => true,
         ownerAddonId: () => 'prov',
         nodeOnline: () => true,
+        connectionOf: () => null,
         logger: logger(),
       }),
       { onBindingsChanged },
     )
-    const stop = subscribeFeatureDeriver(bus, deriver)
-    captured.handler?.({
-      id: 'e',
-      timestamp: new Date(),
-      source: { type: 'device', id: 9 },
-      category: EventCategory.DeviceBindingsChanged,
-      data: {
-        deviceId: 9,
-        capName: 'ptz',
-        reason: 'native-registered',
-        addonId: 'a',
-        nodeId: 'n',
-      },
-    })
-    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, undefined)
-    captured.handler?.({
-      id: 'f',
-      timestamp: new Date(),
-      source: { type: 'device', id: 9 },
-      category: EventCategory.DeviceBindingsChanged,
-      data: {
-        deviceId: 9,
-        capName: 'ptz',
-        reason: 'native-unregistered',
-        addonId: 'a',
-        nodeId: 'n',
-      },
-    })
-    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, { capName: 'ptz', statedBy: 'provider' })
-    captured.handler?.({
-      id: 'g',
-      timestamp: new Date(),
-      source: { type: 'device', id: 9 },
-      category: EventCategory.DeviceBindingsChanged,
-      data: {
-        deviceId: 9,
-        capName: 'ptz-autotrack',
-        reason: 'wrapper-deactivated',
-        addonId: 'a',
-        nodeId: 'n',
-      },
-    })
-    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, {
-      capName: 'ptz-autotrack',
-      statedBy: 'operator',
-    })
+    const stop = subscribeFeatureDeriver(bus, deriver, 'hub')
+    const said = (
+      capName: string,
+      reason: 'native-registered' | 'native-unregistered' | 'wrapper-deactivated',
+      nodeId: string,
+    ): void => {
+      captured.handler?.({
+        id: `${capName}-${reason}-${nodeId}`,
+        timestamp: new Date(),
+        source: { type: 'device', id: 9 },
+        category: EventCategory.DeviceBindingsChanged,
+        data: { deviceId: 9, capName, reason, addonId: 'a', nodeId },
+      })
+    }
+    said('ptz', 'native-registered', 'hub/a')
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, [])
+    // A hub child's unregister settles the device and is no candidate: its frame is.
+    said('ptz', 'native-unregistered', 'hub/a')
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, [])
+    // Nor is an agent's: the hub cannot name the connection it was said on.
+    said('ptz', 'native-unregistered', 'agent-1')
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, [])
+    // The operator's switch-off is read from the persisted binding by the settle.
+    said('ptz-autotrack', 'wrapper-deactivated', 'hub')
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, [])
+    // The hub's own process is one fixed connection.
+    said('ptz', 'native-unregistered', 'hub')
+    expect(onBindingsChanged).toHaveBeenLastCalledWith(9, [
+      { capName: 'ptz', addonId: 'a', nodeId: 'hub', connection: IN_PROCESS_CONNECTION },
+    ])
+    expect(onBindingsChanged).toHaveBeenCalledTimes(5)
     stop()
     expect(unsubscribe).toHaveBeenCalled()
   })
@@ -614,13 +636,15 @@ describe('subscribeFeatureDeriver', () => {
         {
           deviceId: 8,
           entries: [entry('prov-cap'), ...(claimsLoaded ? [entry('doorbell')] : [])],
-          excluded: [],
+          switchedOff: [],
+          unboundCompanionWrappers: [],
         },
       ],
       apply,
       wouldChange: async () => true,
       ownerAddonId: () => 'prov',
       nodeOnline: () => true,
+      connectionOf: () => null,
       logger: logger(),
     })
     await deriver.onBindingsChanged(7)
@@ -631,211 +655,437 @@ describe('subscribeFeatureDeriver', () => {
   })
 })
 
-describe('FeatureDeriver: removal needs a retraction (planning#1510)', () => {
-  interface Built {
-    readonly deriver: FeatureDeriver
-    readonly retractedSeen: string[][]
-    readonly log: IScopedLogger
-    readonly world: World
-  }
+describe('FeatureDeriver: a provider retraction is a candidate, confirmed by a second look (planning#1510)', () => {
+  const OWNER = 'provider-x'
+  const NODE = `hub/${OWNER}`
+  const ALL = [DeviceFeature.Rebootable, DeviceFeature.TwoWayAudio, DeviceFeature.PanTiltZoom]
+  const CAPS = ['camera-info', 'ptz', 'reboot', 'intercom']
 
   interface World {
-    entries: DeviceBindingEntry[]
-    excluded: WrapperExclusion[]
-    kept: KeptFeature[]
-    failApply: boolean
+    readonly deriver: FeatureDeriver
+    readonly log: IScopedLogger
+    readonly bound: Set<string>
+    readonly reads: () => number
+    stored: readonly string[]
+    connection: string | null
+    failRead: boolean
+    failWrite: boolean
+    claims: boolean
+    switchedOff: string[]
+    unboundCompanionWrappers: UnboundCompanionWrapper[]
     /** Awaited by every bindings read after it took its entries, when set. */
     reading: Promise<void> | null
   }
 
-  const provider = (capName: string): BindingRetraction => ({ capName, statedBy: 'provider' })
-  const operator = (capName: string): BindingRetraction => ({ capName, statedBy: 'operator' })
-
-  function build(): Built {
-    const world: World = {
-      entries: [entry('camera-info')],
-      excluded: [],
-      kept: [],
-      failApply: false,
+  function world(stored: readonly string[] = ALL): World {
+    let reads = 0
+    const log = logger()
+    const w: World = {
+      deriver: new FeatureDeriver({
+        bindingsOf: async () => {
+          reads += 1
+          if (w.failRead) throw new Error('store busy')
+          const reading: DeviceBindingsReading = {
+            entries: [...w.bound].map((capName) => ({
+              capName,
+              providerAddonId: OWNER,
+              providerNodeId: 'hub',
+              nativeAddonId: OWNER,
+            })),
+            switchedOff: [...w.switchedOff],
+            unboundCompanionWrappers: [...w.unboundCompanionWrappers],
+          }
+          if (w.reading !== null) await w.reading
+          return reading
+        },
+        allBindings: async () => [],
+        apply: async (_deviceId, entries, retracted) => {
+          if (w.failWrite) throw new Error('disk full')
+          const settled = settleStoredFeatures(entries, w.stored, retracted)
+          const moved = settled.features.join() !== w.stored.join()
+          w.stored = settled.features
+          return { moved, kept: settled.kept }
+        },
+        wouldChange: async () => false,
+        ownerAddonId: () => OWNER,
+        nodeOnline: () => true,
+        connectionOf: (nodeId) => (nodeId === NODE ? w.connection : null),
+        claimsKnown: async () => w.claims,
+        logger: log,
+      }),
+      log,
+      bound: new Set(CAPS),
+      reads: () => reads,
+      stored,
+      connection: `${NODE}#1`,
+      failRead: false,
+      failWrite: false,
+      claims: true,
+      switchedOff: [],
+      unboundCompanionWrappers: [],
       reading: null,
     }
-    const retractedSeen: string[][] = []
-    const log = logger()
-    const deriver = new FeatureDeriver({
-      bindingsOf: async () => {
-        const reading = read(world.entries, world.excluded)
-        if (world.reading !== null) await world.reading
-        return reading
-      },
-      allBindings: async () => [{ deviceId: 7, entries: world.entries, excluded: world.excluded }],
-      apply: async (_deviceId, _entries, retracted) => {
-        if (world.failApply) throw new Error('disk full')
-        retractedSeen.push([...retracted].sort())
-        return { moved: false, kept: world.kept }
-      },
-      claimsKnown: async () => true,
-      wouldChange: async () => true,
-      ownerAddonId: () => 'prov',
-      nodeOnline: () => true,
-      logger: log,
-    })
-    return { deriver, retractedSeen, log, world }
+    return w
   }
 
-  it('a settle with no retraction hands none to the write: by event, by frame, by boot', async () => {
-    const { deriver, retractedSeen } = build()
-    await deriver.onBindingsChanged(7)
-    await deriver.onChildCapsChanged(7, [])
-    await deriver.reconcileAll()
-    expect(retractedSeen).toEqual([[], [], []])
+  const said = (w: World, capName: string): ProviderRetraction => ({
+    capName,
+    addonId: OWNER,
+    nodeId: NODE,
+    connection: w.connection ?? 'closed',
+  })
+  /** The provider stops serving `capName` on its current connection. */
+  const drop = (w: World, capName: string): Promise<void> => {
+    w.bound.delete(capName)
+    return w.deriver.onBindingsChanged(7, [said(w, capName)], 'child-frame')
+  }
+  /** The provider serves `capName` (again). */
+  const serve = (w: World, capName: string): Promise<void> => {
+    w.bound.add(capName)
+    return w.deriver.onBindingsChanged(7)
+  }
+  const after = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('a retraction reaches the settle that follows it and no later one', async () => {
-    const { deriver, retractedSeen } = build()
-    await deriver.onBindingsChanged(7, provider('ptz'))
-    await deriver.onChildCapsChanged(7, ['siren', 'reboot'])
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([['ptz'], ['reboot', 'siren'], []])
+  it('removes nothing when it is said, and removes the feature at the second look on the same connection', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    expect(w.stored).toEqual(ALL)
+    await after(RETRACTION_CONFIRM_AFTER_MS - 1)
+    expect(w.stored).toEqual(ALL)
+    await after(1)
+    expect(w.stored).toEqual([DeviceFeature.Rebootable, DeviceFeature.TwoWayAudio])
+    expect(w.log.info).toHaveBeenCalledWith(
+      'provider retraction confirmed by a second look',
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
   })
 
-  it('a retraction heard while a settle waits belongs to that settle', async () => {
-    const { deriver, retractedSeen } = build()
-    const first = deriver.onBindingsChanged(7, provider('ptz'))
-    const second = deriver.onBindingsChanged(7, provider('siren'))
-    await Promise.all([first, second])
-    expect(retractedSeen).toEqual([['ptz', 'siren']])
+  it.each([
+    0, 5, 200,
+  ])('a provider that stops, its caps going %i ms apart, costs the device nothing', async (gap) => {
+    const w = world()
+    for (const capName of ['ptz', 'reboot', 'intercom', 'camera-info']) {
+      void drop(w, capName)
+      await after(gap)
+    }
+    w.connection = null
+    await after(RETRACTION_CONFIRM_AFTER_MS * 3)
+    expect(w.stored).toEqual(ALL)
   })
 
-  it('a provider retraction is spent by a settle the gate deferred: it never waits for a later boot', async () => {
-    const { deriver, retractedSeen, world } = build()
-    world.entries = []
-    await deriver.onBindingsChanged(7, provider('ptz'))
-    world.entries = [entry('camera-info')]
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([[]])
+  it('a provider that stops while another cap of the device is still served costs nothing either', async () => {
+    const w = world()
+    for (const capName of ['ptz', 'reboot', 'intercom']) await drop(w, capName)
+    // `camera-info` never went: the owner gate is open for every settle.
+    w.connection = null
+    await after(RETRACTION_CONFIRM_AFTER_MS * 3)
+    expect(w.stored).toEqual(ALL)
   })
 
-  it('a retraction whose write threw is handed to the next settle', async () => {
-    const { deriver, retractedSeen, world } = build()
-    world.failApply = true
-    await deriver.onBindingsChanged(7, provider('ptz'))
-    world.failApply = false
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([['ptz']])
+  it('stop, then restart inside the wait: the new connection inherits no candidate', async () => {
+    const w = world()
+    for (const capName of [...CAPS].reverse()) await drop(w, capName)
+    w.connection = null
+    await after(10_000)
+    w.connection = `${NODE}#2`
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 10)
+    // The other caps registered minutes later, or never: either way nothing was removed.
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('stop, then restart after the wait: nothing was removed while it was away, nor when it came back', async () => {
+    const w = world()
+    for (const capName of [...CAPS].reverse()) await drop(w, capName)
+    w.connection = null
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+    w.connection = `${NODE}#2`
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a crash says nothing, and the successor restoring one cap first removes nothing', async () => {
+    const w = world()
+    w.connection = null
+    w.bound.clear()
+    await w.deriver.onBindingsChanged(7)
+    w.connection = `${NODE}#2`
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 10)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a replaced connection: what the old one retracted is not the word of the one that took its place', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    // The successor connects before the wait is over and serves the rest.
+    w.connection = `${NODE}#2`
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+    expect(w.log.debug).toHaveBeenCalledWith(
+      'provider retraction discarded — its connection closed or was replaced',
+      expect.objectContaining({ tags: { deviceId: 7, addonId: OWNER } }),
+    )
+  })
+
+  it('a failed read during a stop keeps the candidates, and they still die with the connection', async () => {
+    const w = world()
+    w.failRead = true
+    for (const capName of [...CAPS].reverse()) void drop(w, capName)
+    await after(100)
+    w.connection = null
+    w.failRead = false
+    w.connection = `${NODE}#2`
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 3)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('unknown claims during a stop leave nothing behind for the restart', async () => {
+    const w = world()
+    w.claims = false
+    for (const capName of [...CAPS].reverse()) void drop(w, capName)
+    await after(100)
+    w.claims = true
+    w.connection = `${NODE}#2`
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 3)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a look whose read failed decides nothing; the next look applies the same test', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    w.failRead = true
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).toEqual(ALL)
+    w.failRead = false
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).not.toContain(DeviceFeature.PanTiltZoom)
+
+    const gone = world()
+    await drop(gone, 'ptz')
+    gone.failRead = true
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    gone.failRead = false
+    gone.connection = null
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(gone.stored).toEqual(ALL)
+  })
+
+  it('a look whose write failed keeps the candidate for the next look', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    w.failWrite = true
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).toEqual(ALL)
+    w.failWrite = false
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).not.toContain(DeviceFeature.PanTiltZoom)
+  })
+
+  it('a cap that is bound again before the look ends its candidate', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    await after(1_000)
+    await serve(w, 'ptz')
+    w.bound.delete('ptz')
+    // Not bound at the look, and nobody retracted it since: kept.
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a settle that started reading before the retraction does not judge it', async () => {
+    const w = world()
+    let open: () => void = () => {}
+    w.reading = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const stale = w.deriver.onBindingsChanged(7)
+    await after(0)
+    // The read in flight still holds `ptz` bound; the retraction lands now.
+    const retracting = drop(w, 'ptz')
+    w.reading = null
+    open()
+    await Promise.all([stale, retracting])
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).not.toContain(DeviceFeature.PanTiltZoom)
+  })
+
+  it('an event-driven settle is a second look too, once the wait is over', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    await after(RETRACTION_CONFIRM_AFTER_MS - 1_000)
+    await w.deriver.onBindingsChanged(7)
+    expect(w.stored).toEqual(ALL)
+    w.failRead = true
+    await after(1_000)
+    w.failRead = false
+    await w.deriver.onBindingsChanged(7)
+    expect(w.stored).not.toContain(DeviceFeature.PanTiltZoom)
+  })
+
+  it('one look per device: candidates made together cost one read, later ones one more', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    await drop(w, 'reboot')
+    const before = w.reads()
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.reads() - before).toBe(1)
+    expect(w.stored).toEqual([DeviceFeature.TwoWayAudio])
+    expect(vi.getTimerCount()).toBe(0)
+
+    await after(5_000)
+    await drop(w, 'intercom')
+    await after(10_000)
+    // The same connection saying it again does not restart the wait.
+    await w.deriver.onBindingsChanged(7, [said(w, 'intercom')], 'child-frame')
+    expect(vi.getTimerCount()).toBe(1)
+    await after(RETRACTION_CONFIRM_AFTER_MS - 10_000)
+    expect(w.stored).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('the whole device torn down on a live connection takes no feature: its owner serves nothing', async () => {
+    const w = world()
+    for (const capName of [...CAPS].reverse()) await drop(w, capName)
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+    // Nothing is left to look at again.
+    expect(vi.getTimerCount()).toBe(0)
+    await serve(w, 'camera-info')
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a device removed while a look is pending is never read again, and a settle in flight leaves no timer', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    expect(vi.getTimerCount()).toBe(1)
+    w.deriver.forget(7)
+    expect(vi.getTimerCount()).toBe(0)
+    const before = w.reads()
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.reads()).toBe(before)
+    expect(w.stored).toEqual(ALL)
+
+    // Removed while a settle is reading: what the settle finishes with is not put back.
+    let open: () => void = () => {}
+    w.reading = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const settling = drop(w, 'reboot')
+    await after(0)
+    w.deriver.forget(7)
+    open()
+    await settling
+    expect(vi.getTimerCount()).toBe(0)
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('shutdown cancels every pending look', async () => {
+    const w = world()
+    await drop(w, 'ptz')
+    w.deriver.dispose()
+    expect(vi.getTimerCount()).toBe(0)
+    const before = w.reads()
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.reads()).toBe(before)
+    // And none is started after it.
+    await drop(w, 'reboot')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a provider on a node the hub cannot name a connection for never confirms', async () => {
+    const w = world()
+    w.bound.delete('ptz')
+    await w.deriver.onBindingsChanged(7, [
+      { capName: 'ptz', addonId: OWNER, nodeId: 'agent-1/runner', connection: 'agent-1/runner#?' },
+    ])
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('what the operator switched off is read from the bindings at every settle, with no memory of the event', async () => {
+    const w = world([...ALL, DeviceFeature.PtzAutotrack])
+    w.switchedOff = ['ptz-autotrack']
+    // A deriver that has just been built (a hub restart) and hears any event.
+    await w.deriver.onBindingsChanged(7)
+    expect(w.stored).toEqual(ALL)
+  })
+
+  it('a wrapper bound through a companion goes with the companion once it is confirmed, never before', async () => {
+    const w = world([DeviceFeature.TimedRun])
+    w.bound.add('switch')
+    w.unboundCompanionWrappers = [{ capName: 'timed-run', companions: ['switch'] }]
+    await drop(w, 'switch')
+    expect(w.stored).toContain(DeviceFeature.TimedRun)
+    await after(RETRACTION_CONFIRM_AFTER_MS)
+    expect(w.stored).not.toContain(DeviceFeature.TimedRun)
+
+    const restarted = world([DeviceFeature.TimedRun])
+    restarted.bound.add('switch')
+    restarted.unboundCompanionWrappers = [{ capName: 'timed-run', companions: ['switch'] }]
+    await drop(restarted, 'switch')
+    restarted.connection = `${NODE}#2`
+    await after(RETRACTION_CONFIRM_AFTER_MS * 2)
+    expect(restarted.stored).toContain(DeviceFeature.TimedRun)
   })
 
   it('a kept feature is said once per device and cap, with the device tag, and again after it came back', async () => {
-    const { deriver, log, world } = build()
-    const said = (): unknown[][] =>
+    const w = world()
+    w.bound.delete('ptz')
+    const keptLines = (): number =>
       vi
-        .mocked(log.info)
-        .mock.calls.filter(([message]) => message.startsWith('stored feature kept'))
-    world.kept = [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }]
-    await deriver.onBindingsChanged(7)
-    await deriver.onBindingsChanged(7)
-    expect(said()).toEqual([
-      [
-        expect.any(String),
-        { tags: { deviceId: 7 }, meta: { feature: DeviceFeature.PanTiltZoom, capName: 'ptz' } },
-      ],
+        .mocked(w.log.info)
+        .mock.calls.filter(
+          ([message]) =>
+            message ===
+            'stored feature kept — its capability is not bound and nothing retracted it',
+        ).length
+    await w.deriver.onBindingsChanged(7)
+    await w.deriver.onBindingsChanged(7)
+    expect(keptLines()).toBe(1)
+    expect(w.log.info).toHaveBeenCalledWith(
+      'stored feature kept — its capability is not bound and nothing retracted it',
+      { tags: { deviceId: 7 }, meta: { feature: DeviceFeature.PanTiltZoom, capName: 'ptz' } },
+    )
+    await serve(w, 'ptz')
+    w.bound.delete('ptz')
+    await w.deriver.onBindingsChanged(7)
+    expect(keptLines()).toBe(2)
+  })
+})
+
+describe('retractionEvidence', () => {
+  const none = { switchedOff: [], unboundCompanionWrappers: [] }
+
+  it('is the confirmed retractions and the switched-off caps', () => {
+    expect([...retractionEvidence(['ptz'], { ...none, switchedOff: ['ptz-autotrack'] })]).toEqual([
+      'ptz',
+      'ptz-autotrack',
     ])
-    world.kept = []
-    await deriver.onBindingsChanged(7)
-    world.kept = [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }]
-    await deriver.onBindingsChanged(7)
-    expect(said()).toHaveLength(2)
-  })
-  it('a retraction heard while a settle reads the bindings is left for the settle it queued', async () => {
-    const { deriver, retractedSeen, world } = build()
-    const read1 = gate()
-    world.reading = read1.wait
-    const first = deriver.onBindingsChanged(7)
-    // Let the first settle take its marks and start its read.
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    world.reading = null
-    const second = deriver.onBindingsChanged(7, provider('ptz'))
-    read1.open()
-    await Promise.all([first, second])
-    // The first read may predate the retraction: it must not spend it.
-    expect(retractedSeen).toEqual([[], ['ptz']])
   })
 
-  it('a retraction whose bindings read failed is handed to the next settle', async () => {
-    const { deriver, retractedSeen, world } = build()
-    world.reading = Promise.reject(new Error('registry unreachable'))
-    await deriver.onBindingsChanged(7, provider('ptz'))
-    world.reading = null
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([['ptz']])
-  })
-
-  it('what the operator switched off waits for a settle that ran with the provider online', async () => {
-    const { deriver, retractedSeen, world } = build()
-    // The provider is restarting: nothing of the device is served.
-    world.entries = []
-    await deriver.onBindingsChanged(7, operator('ptz-autotrack'))
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([])
-    world.entries = [entry('camera-info')]
-    await deriver.onBindingsChanged(7)
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([['ptz-autotrack'], []])
-  })
-
-  it('what the operator switched off is dropped when the cap binds again', async () => {
-    const { deriver, retractedSeen, world } = build()
-    world.entries = []
-    await deriver.onBindingsChanged(7, operator('ptz-autotrack'))
-    // Switched back on while the provider was away: bound again, provider still offline.
-    world.entries = [{ ...entry('ptz-autotrack'), providerAddonId: 'wrap', nativeAddonId: '' }]
-    await deriver.onBindingsChanged(7)
-    world.entries = [entry('camera-info')]
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([[]])
-  })
-
-  it('a wrapper cap the device kind excludes is evidence at every settle, the boot screen included', async () => {
-    const wouldChange = vi.fn(async () => false)
-    const apply = vi.fn(async () => STILL)
-    const excluded: WrapperExclusion[] = [{ capName: 'timed-run', reason: 'device-kind' }]
-    const deriver = new FeatureDeriver({
-      bindingsOf: async () => read([entry('camera-info')], excluded),
-      allBindings: async () => [{ deviceId: 7, entries: [entry('camera-info')], excluded }],
-      apply,
-      claimsKnown: async () => true,
-      wouldChange,
-      ownerAddonId: () => 'prov',
-      nodeOnline: () => true,
-      logger: logger(),
-    })
-    await deriver.reconcileAll()
-    expect(wouldChange).toHaveBeenCalledWith(7, [entry('camera-info')], new Set(['timed-run']))
-    await deriver.onBindingsChanged(7)
-    expect(apply).toHaveBeenCalledWith(7, [entry('camera-info')], new Set(['timed-run']))
-  })
-
-  it('a wrapper cap that binds through a companion goes with a retracted companion, never with one merely unbound', async () => {
-    const { deriver, retractedSeen, world } = build()
-    world.excluded = [{ capName: 'timed-run', reason: 'companion', companions: ['switch'] }]
-    await deriver.onBindingsChanged(7)
-    await deriver.onBindingsChanged(7, provider('switch'))
-    expect(retractedSeen).toEqual([[], ['switch', 'timed-run']])
-  })
-
-  it('a removed device takes its pending statements and its said-once memory with it', async () => {
-    const { deriver, retractedSeen, log, world } = build()
-    world.kept = [{ feature: DeviceFeature.PanTiltZoom, cap: 'ptz' }]
-    await deriver.onBindingsChanged(7)
-    world.entries = []
-    await deriver.onBindingsChanged(7, operator('ptz-autotrack'))
-    deriver.forget(7)
-    // The id is reused by a new device.
-    world.entries = [entry('camera-info')]
-    await deriver.onBindingsChanged(7)
-    expect(retractedSeen).toEqual([[], []])
-    const said = vi
-      .mocked(log.info)
-      .mock.calls.filter(([message]) => message.startsWith('stored feature kept'))
-    expect(said).toHaveLength(2)
+  it('takes a companion-bound wrapper with a gone companion, through a chain, and never with one merely unbound', () => {
+    const unboundCompanionWrappers = [
+      { capName: 'second', companions: ['timed-run'] },
+      { capName: 'timed-run', companions: ['switch', 'valve'] },
+      { capName: 'other', companions: ['light'] },
+    ]
+    expect(
+      [...retractionEvidence(['switch'], { switchedOff: [], unboundCompanionWrappers })].sort(),
+    ).toEqual(['second', 'switch', 'timed-run'])
+    expect([...retractionEvidence([], { switchedOff: [], unboundCompanionWrappers })]).toEqual([])
   })
 })
