@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With the network interface left blank, HomeKit accessories are announced only on the network of the hub's internal address when that network is certain, instead of on every network. If your home hub (Apple TV or HomePod) is on another network, its accessories stop responding after this update: enter that network interface, or :: for every network, to restore it
 - A HomeKit accessory that could not be published is tried again by itself, and the export status says so
 - The log line about a television control written by HomeKit no longer appears when the television reports its own state
+- A HomeKit camera of a bridge that is switched off or restarted while the camera is being rebuilt is no longer announced a second time
 
 ### Fixed
 

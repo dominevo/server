@@ -1969,21 +1969,20 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     entry: ExposedConfigEntry,
   ): Promise<{ childAccessoryUuids: readonly string[] }> {
     const mapper = await this.buildMapper(inst, entry)
-    if (inst.stopped) {
-      // The build took long enough for its bridge to go down: publishing now would put a second
-      // copy of the accessory next to the one of the bridge that replaced it.
-      await mapper.dispose()
-      throw new Error(
-        `bridge ${inst.id} was stopped while device ${entry.deviceId} was being built`,
-      )
-    }
+    // The build took long enough for its bridge to go down: publishing now would put a second
+    // copy of the accessory next to the one of the bridge that replaced it.
+    await this.endIfStopped(inst, entry, mapper)
     try {
-      await this.publishMapper(inst, entry, mapper)
+      await this.retireReplaced(inst, entry.deviceId, mapper)
+      // Taking the old accessory down waits too, and so does a publish: a bridge that went down
+      // meanwhile, disabled or restarted, must not have this accessory on the network.
+      if (!inst.stopped) await this.publishMapper(inst, entry, mapper)
     } catch (err) {
       inst.publishFailed.add(entry.deviceId)
       await this.retireMapper(inst, entry.deviceId, mapper)
       throw err
     }
+    await this.endIfStopped(inst, entry, mapper)
     inst.publishFailed.delete(entry.deviceId)
     await this.recordBuiltShape(inst, entry, mapper.builtFrom)
     // `childAccessoryUuids` is now vestigial — kept on the persisted
@@ -1991,6 +1990,34 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // standalone) still round-trip without a migration. Always empty
     // for fresh entries.
     return { childAccessoryUuids: [] as readonly string[] }
+  }
+
+  /** End an attach whose bridge was stopped while it waited, leaving nothing of it announced. */
+  private async endIfStopped(
+    inst: BridgeInstance,
+    entry: ExposedConfigEntry,
+    mapper: DeviceMapper,
+  ): Promise<void> {
+    if (!inst.stopped) return
+    // an accessory this one was to replace is the stop's own to take down
+    if (inst.exposed.get(entry.deviceId) === mapper) inst.exposed.delete(entry.deviceId)
+    await this.retireMapper(inst, entry.deviceId, mapper)
+    throw new Error(`bridge ${inst.id} was stopped while device ${entry.deviceId} was being built`)
+  }
+
+  /**
+   * A rebuild replaces the live accessory: take the old one down first, so its event subscriptions
+   * (the doorbell's among them) die with it and the new one is the only server under this UUID.
+   */
+  private async retireReplaced(
+    inst: BridgeInstance,
+    deviceId: string,
+    mapper: DeviceMapper,
+  ): Promise<void> {
+    const replaced = inst.exposed.get(deviceId)
+    if (replaced === undefined || replaced === mapper) return
+    inst.exposed.delete(deviceId)
+    await this.retireMapper(inst, deviceId, replaced)
   }
 
   /** Build the accessory of one exposed device (the mapper factory of its kind). */
@@ -2050,14 +2077,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       mapperKind: entry.mapperKind,
       useBridge: entry.settings?.useBridge,
     })
-    // A rebuild replaces the live accessory: take the old one down first, so
-    // its event subscriptions (the doorbell's among them) die with it and the
-    // new one is the only server under this UUID.
-    const replaced = inst.exposed.get(entry.deviceId)
-    if (replaced !== undefined && replaced !== mapper) {
-      inst.exposed.delete(entry.deviceId)
-      await this.retireMapper(inst, entry.deviceId, replaced)
-    }
     for (const accessory of mapper.accessories) {
       const bridged = wantsBridge && (await inst.bridgeHost.add(accessory))
       if (bridged) continue

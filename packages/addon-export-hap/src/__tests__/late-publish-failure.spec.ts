@@ -224,6 +224,68 @@ describe('the retry', () => {
   })
 })
 
+describe('a bridge stopped while a rebuild waits', () => {
+  /** A call that waits until it is let go. */
+  const held = () => {
+    let letGo = () => {}
+    const wait = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    return { wait, letGo: () => letGo() }
+  }
+
+  it('for the old accessory to go down publishes nothing', async () => {
+    const addon = await started()
+    const { wait, letGo } = held()
+    const [old] = addon.built
+    if (old === undefined) throw new Error('nothing was built')
+    vi.mocked(old.dispose).mockReturnValueOnce(wait)
+    const attached = addon.attach(MAIN_ID, CAMERA)
+    const ended = expect(attached).rejects.toThrow('was stopped while device 8')
+    await pass(0)
+    expect(old.dispose).toHaveBeenCalledOnce()
+    await addon.stopBridge(MAIN_ID)
+    letGo()
+    await ended
+    expect(hap.seen()).toEqual(['Camera@eth0'])
+    expect(addon.built[1]?.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('for its build leaves the old accessory to the stop, which takes it down', async () => {
+    const yard = { ...CAMERA, deviceId: '9', displayName: 'Yard' }
+    const addon = await started({ exposure: exposureOf([yard, CAMERA]) })
+    const [oldYard, old] = addon.built
+    if (oldYard === undefined || old === undefined) throw new Error('nothing was built')
+    const build = held()
+    addon.buildGate = build.wait
+    const ended = expect(addon.attach(MAIN_ID, CAMERA)).rejects.toThrow('was stopped')
+    // the stop is still at the first device when the build of the second one comes back
+    const first = held()
+    vi.mocked(oldYard.dispose).mockReturnValueOnce(first.wait)
+    const stopping = addon.stopBridge(MAIN_ID)
+    await pass(0)
+    build.letGo()
+    await ended
+    first.letGo()
+    await stopping
+    expect(old.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('for its publish takes the accessory off the network again', async () => {
+    const addon = await started()
+    const { wait, letGo } = held()
+    vi.mocked(Accessory.prototype.publish).mockReturnValueOnce(wait)
+    const ended = expect(addon.attach(MAIN_ID, CAMERA)).rejects.toThrow('was stopped')
+    await pass(0)
+    await addon.stopBridge(MAIN_ID)
+    letGo()
+    await ended
+    const rebuilt = addon.built[1]
+    expect(vi.mocked(Accessory.prototype.unpublish).mock.contexts).toContain(rebuilt?.accessory)
+    expect(rebuilt?.dispose).toHaveBeenCalledOnce()
+  })
+})
+
 describe('the status of a bridge', () => {
   /** Two bridges, the second one with a camera that cannot be published. */
   const oneFailing = async () => {
