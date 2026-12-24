@@ -262,6 +262,11 @@ function typeExpr(schema: ZSchema, depth: number): string {
       const opts = (d.options ?? []).map((o) => refOrInline(o, depth))
       return opts.join(' | ') || 'union'
     }
+    case 'pipe': {
+      // `z.preprocess` maps first and then checks: what it accepts is its second half.
+      const accepted = d.in?.def?.type === 'transform' ? d.out : d.in
+      return accepted ? refOrInline(accepted, depth) : 'unknown'
+    }
     case 'record': {
       const k = d.keyType ? typeExpr(d.keyType, depth) : 'string'
       const v = d.valueType ? refOrInline(d.valueType, depth) : 'unknown'
