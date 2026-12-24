@@ -47,6 +47,7 @@ import {
   signalAllRunnerGroups,
   getCommandFollowUpRegistry,
   getCommandObserverRegistry,
+  publishPersonDeviceReach,
   startEventLoopStallMonitor,
   startHeapWatch,
 } from '@dominevo/server/system'
@@ -106,6 +107,7 @@ import { dataPlaneReplayBody } from './api/data-plane/form-body.js'
 import { registerRawBodyParsers } from './api/data-plane/raw-body-parsers.js'
 import { canonicalPathOf, registerAddonPathGuard } from './api/data-plane/addon-path-guard.js'
 import { createAddonWsUpgradeHandler } from './api/data-plane/addon-ws-upgrade.js'
+import { personDeviceReachOf } from './auth/person-device-reach.js'
 import { createSocketTicketStore } from './auth/socket-ticket-store.js'
 import { registerOauth2Routes } from './api/oauth2/oauth2-routes.js'
 import { registerEmbedAuthRoute } from './auth/embed-auth-route.js'
@@ -898,6 +900,9 @@ async function bootstrap() {
       deviceState: () => capabilityRegistry.getSingleton<DeviceStatePort>('device-state') ?? null,
     }),
   )
+  // What a person reaches on their own: `local-auth` asks it for each device they put on a
+  // dashboard (planning#765). Until this is published such a save is refused.
+  publishPersonDeviceReach(personDeviceReachOf(makeDeviceScopeLookup(addonRegistry, null)))
   // The per-user grid presets (planning#1431) and the removal hook that empties a removed
   // device's cells: told by device-manager, and re-driven from the tombstones (D865).
   const gridPresets = createGridPresets({
