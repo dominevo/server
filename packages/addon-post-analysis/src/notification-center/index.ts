@@ -1818,6 +1818,7 @@ export class NotificationCenter implements NcEventConsumer {
         store: this.calendarEventsRules,
         outbox: this.outbox,
         calendars: calendarsPort,
+        people: calendarsPort.people,
         handover: this.calendarEventsHandover,
         texts: this.texts,
         logger: this.logger.child('calendar-events'),

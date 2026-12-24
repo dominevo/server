@@ -12,8 +12,10 @@
  * the send door drops a second raise of the same digest to the same target.
  */
 import {
+  calendarAccessOf,
   findLastClosedWindow,
   type CalendarEvent,
+  type CalendarPerson,
   type ClosedWindow,
   type IScopedLogger,
   type MyCalendarNotifications,
@@ -22,7 +24,6 @@ import {
   type NotificationTargetsRead,
 } from '@dominevo/types'
 import { usableDestinations } from '../calendar-destinations.js'
-import { calendarAccessOf, type CalendarPerson } from '../calendar-people.js'
 import { isMuted } from '../calendar-reminder-plan.js'
 import { messageOf } from '../calendars-write-access.js'
 import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'

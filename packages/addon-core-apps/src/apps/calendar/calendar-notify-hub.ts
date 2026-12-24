@@ -54,8 +54,11 @@ function followedOf(value: unknown): Record<string, FollowedCalendar> | null {
   return out
 }
 
+/** What of a rule holds its settings: a listed rule and a saved one both have it. */
+type RuleSettings = Pick<SourceRule, 'enabled' | 'config'>
+
 /** The settings of the rule; `null` when it holds something this app cannot read. */
-export function settingsOfRule(rule: SourceRule): MyCalendarNotifications | null {
+export function settingsOfRule(rule: RuleSettings): MyCalendarNotifications | null {
   const { allDayTime, mute, destinationIds } = rule.config
   const followed = followedOf(rule.config['followed'])
   if (followed === null || !isRecord(allDayTime) || !Array.isArray(destinationIds)) return null
@@ -74,19 +77,29 @@ export function settingsOfRule(rule: SourceRule): MyCalendarNotifications | null
 }
 
 /** The answer once the hub changed the rule: what may be chosen stays as it was read. */
-export function answerWithRule(answer: CalendarNotificationsAnswer, rule: SourceRule): CalendarNotificationsAnswer {
+export function answerWithRule(
+  answer: CalendarNotificationsAnswer,
+  rule: SourceRule,
+): CalendarNotificationsAnswer {
   const settings = settingsOfRule(rule)
   if (settings === null) throw new Error('the saved calendar notifications cannot be read')
   return { ...answer, settings, rule: { id: rule.id, name: rule.name, rev: rule.rev } }
 }
 
-export function readNotifyHub(list: AppRuleList | null, sources: AppRuleSources | null): NotifyHubRead {
+export function readNotifyHub(
+  list: AppRuleList | null,
+  sources: AppRuleSources | null,
+): NotifyHubRead {
   if (list === null || sources === null) return { status: 'absent' }
-  const rule = list.rules.find((entry) => entry.addonId === CALENDARS_ADDON_ID && entry.kindId === REMINDERS_KIND_ID)
+  const rule = list.rules.find(
+    (entry) => entry.addonId === CALENDARS_ADDON_ID && entry.kindId === REMINDERS_KIND_ID,
+  )
   const kinds = sources.sources.find((source) => source.addonId === CALENDARS_ADDON_ID)
   if (rule === undefined) {
     // Calendars that did not answer, or not in full, are not a hub without the rule.
-    const silent = [...list.sources, ...sources.sources].some((source) => source.addonId === CALENDARS_ADDON_ID && source.status !== 'ok')
+    const silent = [...list.sources, ...sources.sources].some(
+      (source) => source.addonId === CALENDARS_ADDON_ID && source.status !== 'ok',
+    )
     return silent ? FAILED : { status: 'absent' }
   }
   const settings = settingsOfRule(rule)
@@ -104,7 +117,10 @@ export function readNotifyHub(list: AppRuleList | null, sources: AppRuleSources 
   }
 }
 
-export function saveInputOf({ rule, settings }: CalendarNotificationsAnswer, patch: CalendarNotificationsPatch): SaveAppRuleInput {
+export function saveInputOf(
+  { rule, settings }: CalendarNotificationsAnswer,
+  patch: CalendarNotificationsPatch,
+): SaveAppRuleInput {
   const { remindersEnabled, followed, ...config } = patch
   return {
     addonId: CALENDARS_ADDON_ID,
@@ -113,6 +129,9 @@ export function saveInputOf({ rule, settings }: CalendarNotificationsAnswer, pat
     ifRev: rule.rev,
     name: rule.name,
     enabled: remindersEnabled ?? settings.remindersEnabled,
-    config: { ...config, ...(followed !== undefined ? { followed: { ...settings.followed, ...followed } } : {}) },
+    config: {
+      ...config,
+      ...(followed !== undefined ? { followed: { ...settings.followed, ...followed } } : {}),
+    },
   }
 }

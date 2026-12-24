@@ -13,7 +13,9 @@
  */
 import {
   OPEN_APP_CALENDAR,
+  calendarAccessOf,
   type CalendarEvent,
+  type CalendarPerson,
   type IScopedLogger,
   type MyCalendarNotifications,
   type NotificationCancelInput,
@@ -26,7 +28,6 @@ import {
 } from '@dominevo/types'
 import { usableDestinations } from './calendar-destinations.js'
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
-import { calendarAccessOf, type CalendarPerson } from './calendar-people.js'
 import {
   overlayReminderChoices,
   type ReminderChoiceLook,

@@ -33,14 +33,18 @@ capability, `notification-source`. It changes no core code, no web admin page an
    form is one THAT person may see.
    - `deviceFields`: the top-level `config` keys that hold a device id or a list of them. The hub
      then saves a rule only when its owner sees every one of these devices.
+   - `targetFields`: the top-level `config` keys that hold notification targets. The hub checks them
+     on save and takes them out of what a reader of a house rule gets.
    - `houseRules: 'readable'` shows a house rule, read-only, to a person who holds the feature and
-     sees every device it names. Absent = administrators only.
+     sees every device it names. Absent = administrators only. That person is not told where the
+     rule sends, but reads its `name`, its `summary` and the rest of `config`: name no target there.
 4. `listRules` answers `{ rules, unreadable? }`: with `ownerUserId`, that person's rules only, a `one-per-person` rule they never
    saved included (`rev: 0`, the defaults). **A failed read throws.** An empty list means there
    is no rule. One stored row you cannot read goes into `unreadable` with its id; the others are
    answered. `targets` says where the rule sends: `{ kind: 'own-devices' }` (all of its owner's,
    later ones included) or `{ kind: 'ids', ids }` with EVERY target; an empty list means none.
-   `lastSentAt` is when it last sent something.
+   `lastSentAt` is when it last sent something. `{ kind: 'not-shown' }` is the hub's word, not
+   yours: a rule you answer with it is unreadable.
 5. `saveRule`: validate `config` with your own schema and answer `invalid` with the field paths.
    Keep a stored key you do not know. Grow `rev` with every stored change, and answer `conflict`
    when `ifRev` is not the stored one. Answer `not-found` when the stored rule has another owner.
@@ -51,7 +55,8 @@ capability, `notification-source`. It changes no core code, no web admin page an
 8. **Judge the owner again when you send.** A rule outlives its owner's access. The owner must
    exist, be enabled and be an administrator or hold the kind's feature, and must still see the
    devices the rule names. If not: do not send, say it once in the log, keep the rule. If that
-   cannot be read, the send stays owed. Model: `calendars/calendar-people.ts`.
+   cannot be read, the send stays owed. Model: `calendarAccessOf` in
+   `packages/types/src/auth/calendar-people.ts`.
 
 ## At the door
 
@@ -68,6 +73,11 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 - `save` refuses a device its owner does not see (`device-not-visible`, with `deviceIds`), and
   refuses too when that cannot be read (`devices-unreadable`). A house rule is saved by an
   administrator only.
+- A person who reads a house rule gets `targets: { kind: 'not-shown' }` ("it sends somewhere, you
+  are not told where"), `config` without its target fields (the declared ones, and every target
+  field of the form, declared or not) and without the ids in `targets`, and the kind's `defaults`
+  without the target fields too. A save or a test whose target field says `not-shown` is refused
+  (`target-not-allowed`).
 - `save` merges `config` by top-level key: an absent key keeps its value, `null` clears it.
 - Reads wait at most 5 s for an addon, changes 10 s; one slow addon does not hold the others.
 - A change is always answered: `saved`, `done`, `invalid`, `conflict`, `not-found`, or `refused`

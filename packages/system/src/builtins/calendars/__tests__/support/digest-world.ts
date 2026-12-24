@@ -2,8 +2,10 @@
 import {
   createRecordsAccess,
   defaultCalendarNotifications,
+  type CalendarAccess,
   type CalendarEvent,
   type CalendarListEventsCheckedResult,
+  type CalendarPerson,
   type ICalendarSourceProvider,
   type IScopedLogger,
   type NotificationRaiseInput,
@@ -12,7 +14,6 @@ import {
 } from '@dominevo/types'
 import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/records-world.js'
 import { CalendarNotifyStore } from '../../calendar-notify-store.js'
-import type { CalendarAccess, CalendarPerson } from '../../calendar-people.js'
 import { CalendarDigestProducer } from '../../digest/digest-producer.js'
 import type { DigestConfig, DigestRuleBody } from '../../digest/digest-rule.js'
 import { DigestStore } from '../../digest/digest-store.js'

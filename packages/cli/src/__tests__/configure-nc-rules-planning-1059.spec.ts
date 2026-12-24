@@ -292,6 +292,7 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
         rules: [
           { ...rule, id: 'a2', targets: { kind: 'a-later-kind' } },
           { ...rule, targets: { kind: 'own-devices' } },
+          { ...rule, id: 'a3', targets: { kind: 'not-shown' } },
         ],
         sources: appRules.sources,
       },
@@ -300,6 +301,7 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
     expect(out.rules.filter((r) => r.kind === 'app')).toMatchObject([
       { id: 'a1', targets: 'own-devices' },
+      { id: 'a3', targets: 'not-shown' },
     ])
     expect(out.unreadKinds).toEqual(['app'])
   })

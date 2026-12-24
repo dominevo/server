@@ -1,6 +1,8 @@
 /** Which kinds and rules of an addon a caller sees, whatever the addon answered. */
 import {
   ruleDevicesOf,
+  unknownConfigFields,
+  type AppRule,
   type AppRuleSourceStatus,
   type CapCaller,
   type IScopedLogger,
@@ -9,6 +11,10 @@ import {
 } from '@dominevo/types'
 import type { DeviceSight } from './rule-devices.js'
 import type { ItemsRead, SkippedItem } from './rule-sources.js'
+import { withoutTargets } from './rule-targets.js'
+
+/** A rule as it is handed on. */
+export type ShownRule = Omit<AppRule, 'addonId' | 'ownerName'>
 
 function holdsFeature(feature: string | undefined, caller: CapCaller): boolean {
   return feature === undefined || (caller.features ?? []).includes(feature)
@@ -24,10 +30,26 @@ export function mayReadHouseRules(kind: RuleKind, caller: CapCaller): boolean {
   return kind.houseRules === 'readable' && holdsFeature(kind.feature, caller)
 }
 
+/** A kind whose house rules a person only reads: its defaults may name targets of other people. */
+function kindForReader(kind: RuleKind): RuleKind {
+  const defaults = withoutTargets(kind, kind.defaults, [])
+  // A declared field that was only in the defaults would now make the kind unreadable to an app.
+  const gone = unknownConfigFields({ form: kind.form, defaults }, kind.targetFields)
+  return {
+    ...kind,
+    defaults,
+    ...(kind.targetFields !== undefined
+      ? { targetFields: kind.targetFields.filter((field) => !gone.includes(field)) }
+      : {}),
+    canCreate: false,
+    canTest: false,
+  }
+}
+
 /** The kind as this caller is offered it; `null` when they are not. */
 function offered(kind: RuleKind, caller: CapCaller): RuleKind | null {
   if (mayUseKind(kind, caller)) return kind
-  return mayReadHouseRules(kind, caller) ? { ...kind, canCreate: false, canTest: false } : null
+  return mayReadHouseRules(kind, caller) ? kindForReader(kind) : null
 }
 
 /** An unreadable kind a person could never use is not told to them. */
@@ -105,20 +127,31 @@ export function ownRules(view: RuleView, read: ItemsRead<SourceRule>): ItemsRead
   return { items, skipped: [...skipped, ...unlisted] }
 }
 
+/** A house rule as a person reads it: where it sends is not told. */
+function ruleForReader(kind: RuleKind, rule: SourceRule): ShownRule {
+  const targetIds = rule.targets.kind === 'ids' ? rule.targets.ids : []
+  return {
+    ...rule,
+    config: withoutTargets(kind, rule.config, targetIds),
+    targets: { kind: 'not-shown' },
+    readOnly: true,
+  }
+}
+
 /** The house rules of one readable kind a person sees: only when they see every device named. */
 export async function readableHouseRules(
   view: RuleView,
   kind: RuleKind,
   read: ItemsRead<SourceRule>,
-): Promise<ItemsRead<SourceRule>> {
+): Promise<ItemsRead<ShownRule>> {
   const { addonId, caller, sight, logger } = view
   const skipped: SkippedItem[] = []
   const judged = await Promise.all(
-    read.items.map(async (rule): Promise<readonly SourceRule[]> => {
+    read.items.map(async (rule): Promise<readonly ShownRule[]> => {
       if (rule.ownerUserId !== null || rule.kindId !== kind.kindId) return []
       const { deviceIds, unreadable } = ruleDevicesOf(kind.deviceFields, rule.config)
       const hidden = unreadable.length > 0 ? null : await sight.hiddenFrom(caller.userId, deviceIds)
-      if (hidden !== null) return hidden.length === 0 ? [{ ...rule, readOnly: true }] : []
+      if (hidden !== null) return hidden.length === 0 ? [ruleForReader(kind, rule)] : []
       logger.warn('notification rules: a house rule cannot be judged for a person; left out', {
         meta: { addonId, ruleId: rule.id },
       })

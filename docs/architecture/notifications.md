@@ -6109,6 +6109,9 @@ whoever holds the rule, within 36 hours.
   by season or holiday, hub-wide wording for digests, too many targets, an owner who is gone) stays
   here, is still sent from here, and is listed in the admin UI with the reason. It can be deleted,
   not edited.
+- What is sent from here follows the calendars' owner rule (`calendarAccessOf`): nothing goes out
+  for an owner who is deleted, disabled or may no longer see the calendars. The rule is kept and the
+  window is closed, with one line in the log. While the users cannot be read, the window stays owed.
 - `nc.listCalendarEventsRules` and `nc.deleteCalendarEventsRule` remain for those rows; there is
   no way to create one here. The old rows, the producer, these actions and
   `calendar-digest-adoption` are deleted together one release later.

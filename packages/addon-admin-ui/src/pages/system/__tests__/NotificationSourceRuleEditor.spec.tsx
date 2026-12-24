@@ -1,11 +1,11 @@
 /** @vitest-environment jsdom */
 /** The editor of a rule an app offers (planning#1504). */
-import type { AppRule, AppRuleSources, RuleChangeResult } from '@dominevo/types'
+import type { AppRule, AppRuleSources, RuleChangeResult, SourceRule } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const RULE: AppRule = {
+const RULE: AppRule & SourceRule = {
   id: 'r1',
   addonId: 'calendars',
   kindId: 'digest',

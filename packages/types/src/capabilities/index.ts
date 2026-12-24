@@ -88,13 +88,14 @@ export {
   TestSourceRuleInputSchema,
   notificationSourceCapability,
 } from './notification-source.cap.js'
-export { ruleDevicesOf, unknownDeviceFields } from './source-rule-devices.js'
-export type { DeviceFieldsOfKind, RuleDevices } from './source-rule-devices.js'
+export { ruleDevicesOf, unknownConfigFields } from './source-rule-devices.js'
+export type { RuleDevices, SettingsOfKind } from './source-rule-devices.js'
 export type {
   AppRuleRefusalCode,
   AppRuleSourceStatus,
   AppRuleSource,
   AppRuleTargetOption,
+  AppRuleTargets,
   AppRuleSources,
   AppRule,
   AppRuleList,
@@ -106,6 +107,7 @@ export {
   AppRuleSourceStatusSchema,
   AppRuleSourceSchema,
   AppRuleTargetOptionSchema,
+  AppRuleTargetsSchema,
   AppRuleSourcesSchema,
   AppRuleSchema,
   AppRuleListSchema,

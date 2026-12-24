@@ -55,7 +55,7 @@ async function doorWorld() {
   }
   const change = (
     caller: CapCaller,
-    rule: SourceRule,
+    rule: SourceRule | AppRule,
     config: Record<string, unknown>,
     enabled = rule.enabled,
   ): Promise<RuleChangeResult> =>

@@ -1,9 +1,19 @@
 /**
  * Calendar-events producer — at a closed schedule window, list upcoming
  * events for the selected calendars and enqueue one outbox row per target.
+ *
+ * The owner must exist, be enabled and still see the calendars, as on the calendars' side
+ * (planning#1504): a digest that cannot move there, or not yet, is no way around it. Without that
+ * the window is closed unsent and the rule stays; an access that cannot be read leaves it owed.
  */
 
-import type { CalendarEvent, IScopedLogger, TimeSite } from '@dominevo/types'
+import {
+  calendarAccessOf,
+  type CalendarEvent,
+  type CalendarPerson,
+  type IScopedLogger,
+  type TimeSite,
+} from '@dominevo/types'
 import { EnqueueRetry, type EnqueueSettle, enqueueRetryKey } from '../enqueue-retry.js'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
@@ -38,6 +48,8 @@ export interface NcCalendarEventsProducerDeps {
   readonly store: NcCalendarEventsStore
   readonly outbox: NcOutbox
   readonly calendars: CalendarEventsListPort
+  /** Everybody and whether they may see the calendars NOW. A throw: could not be read. */
+  readonly people: () => Promise<readonly CalendarPerson[]>
   readonly texts: NcTextCatalog
   readonly logger: IScopedLogger
   readonly now?: () => number
@@ -59,6 +71,8 @@ export class NcCalendarEventsProducer {
   private inFlight = false
   /** `rule:windowEnd` keys whose unreadable calendars were already logged: once per window, not per tick. */
   private readonly loggedBlocked = new Set<string>()
+  /** The same, for windows owed because the access of the owner cannot be read. */
+  private readonly loggedOwner = new Set<string>()
   private readonly retry = new EnqueueRetry(() => this.deps.now?.() ?? Date.now())
   private readonly now: () => number
 
@@ -126,6 +140,39 @@ export class NcCalendarEventsProducer {
     return store.listEnabled().filter((rule) => ours.has(rule.id) && rule.handover === undefined)
   }
 
+  /** Whether the owner may be sent this digest now; what cannot be known leaves the window owed. */
+  private async ownerVerdict(
+    rule: NcCalendarEventsRule,
+    windowEndMs: number,
+  ): Promise<'send' | 'close' | 'owed'> {
+    const { logger, people, store } = this.deps
+    const ownerUserId = rule.ownerUserId ?? rule.createdBy
+    const meta = { ruleId: rule.id, ownerUserId, windowEndMs }
+    let access: ReturnType<typeof calendarAccessOf> = 'unknown'
+    let error: string | undefined
+    try {
+      access = calendarAccessOf(await people(), ownerUserId)
+    } catch (err: unknown) {
+      error = err instanceof Error ? err.message : String(err)
+    }
+    if (access === 'allowed') return 'send'
+    if (access === 'unknown') {
+      const key = `${rule.id}:${String(windowEndMs)}`
+      if (!this.loggedOwner.has(key)) {
+        this.loggedOwner.add(key)
+        logger.warn('calendar-events: the access of the owner cannot be read; it stays owed', {
+          meta: { ...meta, error },
+        })
+      }
+      return 'owed'
+    }
+    await store.markGenerated(rule.id, windowEndMs)
+    logger.warn('calendar-events: not sent, its owner may not see the calendars', {
+      meta: { ...meta, access },
+    })
+    return 'close'
+  }
+
   private async runRule(
     rule: NcCalendarEventsRule,
   ): Promise<'sent' | 'empty' | 'skipped' | 'failed'> {
@@ -133,6 +180,7 @@ export class NcCalendarEventsProducer {
     const scheduleWindow = this.closedWindow(rule)
     if (scheduleWindow === null) return 'skipped'
     if ((rule.generatedAt ?? 0) >= scheduleWindow.endMs) return 'skipped'
+    if ((await this.ownerVerdict(rule, scheduleWindow.endMs)) !== 'send') return 'skipped'
 
     const known = await this.deps.calendars.listCalendars()
     const scope = { calendars: rule.calendars, calendarsExclude: rule.calendarsExclude }

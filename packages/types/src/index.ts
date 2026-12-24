@@ -711,6 +711,14 @@ export {
   resolveEffectiveFeatures,
 } from './auth/features.js'
 export {
+  type CalendarAccess,
+  type CalendarAccount,
+  calendarAccessOf,
+  type CalendarPeopleReads,
+  type CalendarPerson,
+  readCalendarPeople,
+} from './auth/calendar-people.js'
+export {
   type PreferenceNamespace,
   PreferenceNamespaceSchema,
   type PreferenceRow,

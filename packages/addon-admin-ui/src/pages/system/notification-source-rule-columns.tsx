@@ -26,6 +26,7 @@ function textCell(text: string) {
 
 function targetsLabel(view: SourceRuleView, names: ReadonlyMap<string, string>): string {
   if (view.targets.kind === 'own-devices') return i18n.t('system.sourceRules.ownDevices')
+  if (view.targets.kind === 'not-shown') return i18n.t('system.sourceRules.targetsNotShown')
   const { ids } = view.targets
   const [first, ...others] = ids
   if (first === undefined) return i18n.t('system.sourceRules.noTargets')
