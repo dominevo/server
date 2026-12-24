@@ -11,6 +11,7 @@ import {
   type MyCalendarNotifications,
   type NotificationRaiseInput,
   type NotificationRaiseResult,
+  type NotificationTargetRef,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
@@ -74,8 +75,26 @@ interface World {
   readonly logger: TestLogger
   readonly raised: NotificationRaiseInput[]
   readonly cancelledKeys: string[]
-  /** What the source answers; `'down'` makes it throw, `'gone'` no longer lists the calendar. */
-  source: readonly CalendarEvent[] | 'down' | 'gone'
+  /**
+   * What the source answers; `'down'` makes it throw, `'gone'` no longer lists the calendar,
+   * `'offline'` still lists it and cannot read it (what a source that is not connected reports).
+   */
+  source: readonly CalendarEvent[] | 'down' | 'gone' | 'offline'
+  /** The notification targets as they are now. */
+  targets: readonly NotificationTargetRef[]
+  targetsUnreadable: boolean
+  failTargets: boolean
+  admins: readonly string[]
+  /** Awaited inside every read of the source's events, and inside every hand-over. */
+  duringRead: () => Promise<void>
+  duringRaise: () => Promise<void>
+  /** The window end of every read of the source's events, and how often it was asked its list. */
+  readonly reads: number[]
+  listCalls: number
+  /** How often the stored reminder choices were read. */
+  readonly choiceReads: () => number
+  /** Leaves a row that is not a rule where that person's rule was. */
+  readonly corruptRule: (userId: string) => Promise<void>
   now: number
   answer: (input: NotificationRaiseInput) => readonly NotificationRaiseResult[]
   failRules: boolean
@@ -90,9 +109,17 @@ interface World {
 async function world(): Promise<World> {
   const recordsWorld = makeRecordsWorld()
   await recordsWorld.provider.init()
+  const transport = recordsWorld.transportFor('calendars')
+  let choiceReads = 0
   const records = createRecordsAccess({
     owner: 'calendars',
-    transport: recordsWorld.transportFor('calendars'),
+    transport: {
+      ...transport,
+      query: (input) => {
+        if (input.kind === 'reminder-exceptions') choiceReads += 1
+        return transport.query(input)
+      },
+    },
     secrets: null,
   })
   await records.declare(calendarsRecordKinds)
@@ -104,15 +131,28 @@ async function world(): Promise<World> {
   const cancelledKeys: string[] = []
   const provider: ICalendarSourceProvider = {
     listCalendars: async () => {
+      w.listCalls += 1
       if (w.source === 'down') throw new Error('source is down')
-      return w.source === 'gone'
-        ? []
-        : [{ id: 'work', name: 'Work', source: 'addon', enabled: true, writes: [] }]
+      if (w.source === 'gone') return []
+      return [
+        {
+          id: 'work',
+          name: 'Work',
+          source: 'addon',
+          enabled: true,
+          writes: [],
+          ...(w.source === 'offline'
+            ? { readBlocked: { reason: 'unreachable' as const, detail: 'not connected' } }
+            : {}),
+        },
+      ]
     },
     listEvents: async () => [],
     listEventsChecked: async (input): Promise<CalendarListEventsCheckedResult> => {
+      w.reads.push(input.endMs)
+      await w.duringRead()
       if (w.source === 'down') throw new Error('source is down')
-      if (w.source === 'gone') {
+      if (w.source === 'gone' || w.source === 'offline') {
         return { events: [], unread: [{ calendarId: 'work', reason: 'unreachable' }] }
       }
       return {
@@ -129,6 +169,24 @@ async function world(): Promise<World> {
     raised,
     cancelledKeys,
     source: [],
+    targets: [
+      { id: 'tv', name: 'TV', kind: 'app', addonId: 'x', enabled: true },
+      { id: 'old', name: 'Old', kind: 'app', addonId: 'x', enabled: true },
+    ],
+    targetsUnreadable: false,
+    failTargets: false,
+    admins: [],
+    duringRead: async () => {},
+    duringRaise: async () => {},
+    reads: [],
+    listCalls: 0,
+    choiceReads: () => choiceReads,
+    corruptRule: async (userId) => {
+      await transport.put({
+        kind: 'notify-user',
+        record: { id: userId, data: { ownerUserId: userId, followed: 'not a rule' } },
+      })
+    },
     now: T0,
     failRules: false,
     answer: (input) =>
@@ -152,10 +210,20 @@ async function world(): Promise<World> {
       },
       ledger,
       choices: (ids) => exceptions.forCalendars(ids),
+      pruneChoices: (nowMs, stillThere) => exceptions.pruneEnded(nowMs, stillThere),
+      targets: async () => {
+        if (w.failTargets) throw new Error('targets are down')
+        return {
+          targets: [...w.targets],
+          unreadable: w.targetsUnreadable ? [{ addonId: 'y', error: 'down' }] : [],
+        }
+      },
+      isAdmin: async (userId) => w.admins.includes(userId),
       read: { sources: () => [{ id: 'src', provider }], timeoutMs: 1_000, logger },
       send: {
         raise: async (input) => {
           raised.push(input)
+          await w.duringRaise()
           return { results: [...w.answer(input)] }
         },
         cancel: async (input) => {
@@ -577,5 +645,310 @@ describe('handing over', () => {
     expect(all).not.toContain('Dentist')
     expect(all).not.toContain('Via Roma')
     expect(all).not.toContain(CAL)
+  })
+})
+
+/** A door the test opens: what waits on it stays inside the pass until then. */
+function door(): { readonly wait: () => Promise<void>; readonly open: () => void } {
+  let open: () => void = () => {}
+  const closed = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { wait: () => closed, open }
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !condition(); i += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+  expect(condition()).toBe(true)
+}
+
+describe('a source that is not connected (planning#1452 review)', () => {
+  it('a calendar still listed and not readable keeps its reminders, however many reads', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 2 * HOUR)]
+    await w.engine.sync('far')
+    w.source = 'offline'
+    for (let i = 0; i < 4; i += 1) await w.engine.sync('near')
+    expect(await w.rowOf('ann', 'e1', T0 + 2 * HOUR, 30)).toMatchObject({
+      state: 'planned',
+      absentReads: 0,
+    })
+  })
+
+  it('the sources are asked for their list only when a calendar could not be read', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 2 * HOUR)]
+    await w.engine.sync('far')
+    await w.engine.sync('near')
+    expect(w.listCalls).toBe(0)
+    w.source = 'gone'
+    await w.engine.sync('near')
+    expect(w.listCalls).toBe(1)
+  })
+})
+
+describe('one pass at a time', () => {
+  it('a hand-over that is still running is not started again', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    const gate = door()
+    w.duringRaise = gate.wait
+    const first = w.engine.fire()
+    await until(() => w.raised.length === 1)
+    await w.engine.fire()
+    gate.open()
+    await first
+    expect(w.raised).toHaveLength(1)
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'raised' })
+  })
+
+  it('plan passes asked for while one runs become ONE more pass, over the whole horizon', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 2 * HOUR)]
+    const gate = door()
+    w.duringRead = gate.wait
+    const first = w.engine.sync('near')
+    await until(() => w.reads.length === 1)
+    const second = w.engine.sync('near')
+    const third = w.engine.sync('near')
+    // Nothing else started while the first pass is inside its read.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(w.reads).toHaveLength(1)
+    gate.open()
+    await Promise.all([first, second, third])
+    expect(w.reads).toEqual([T0 + 3 * HOUR, T0 + 29 * DAY])
+  })
+})
+
+describe('a rule that cannot be read', () => {
+  it("leaves that person's plan as it is, while the others' follows the calendar", async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.rules.save('bob', rule(), T0)
+    w.source = [timed('e1', T0 + 2 * HOUR)]
+    await w.engine.sync('far')
+    await w.corruptRule('ann')
+    w.source = []
+    await w.engine.sync('far')
+    await w.engine.sync('far')
+    expect(await w.rowOf('ann', 'e1', T0 + 2 * HOUR, 30)).toMatchObject({
+      state: 'planned',
+      absentReads: 0,
+    })
+    expect(await w.rowOf('bob', 'e1', T0 + 2 * HOUR, 30)).toMatchObject({ state: 'cancelled' })
+    expect(w.logger.lines.some((l) => l.includes('rules that cannot be read'))).toBe(true)
+  })
+})
+
+describe('a hand-over that lands inside a plan pass', () => {
+  it('the reminder handed over meanwhile is called back at the send door, not just struck out', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    w.source = []
+    await w.engine.sync('far')
+    // The second read without the event: the pass has listed the row as planned and is reading.
+    const gate = door()
+    w.duringRead = gate.wait
+    const pass = w.engine.sync('far')
+    await until(() => w.reads.length === 3)
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(1)
+    gate.open()
+    await pass
+    expect(w.cancelledKeys).toEqual([w.raised[0]?.occurrenceKey])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'cancelled',
+      reason: 'cancelled-after-raise',
+    })
+  })
+
+  it('a reminder handed over while the event was being re-read is not planned a second time', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    // The same event with a new title: the pass is about to rewrite the planned copy.
+    w.source = [timed('e1', T0 + 31 * MIN, { title: 'Dentist, room 2' })]
+    const gate = door()
+    w.duringRead = gate.wait
+    const pass = w.engine.sync('far')
+    await until(() => w.reads.length === 2)
+    await w.engine.fire()
+    gate.open()
+    await pass
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'raised' })
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(1)
+  })
+})
+
+describe('the quiet time is judged for the moment the reminder is for', () => {
+  it('a reminder due after the quiet time ended is sent, though it is handed over before', async () => {
+    const w = await world()
+    // Due at T0 + 1 min, handed over at T0; quiet until T0 + 30 s.
+    await w.rules.save('ann', rule({ mute: { untilMs: T0 + 30_000 } }), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    await w.engine.fire()
+    expect(w.raised).toHaveLength(1)
+    expect(w.raised[0]?.notBefore).toBe(T0 + MIN)
+  })
+
+  it('a reminder due inside the quiet time is not sent', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule({ mute: { untilMs: T0 + 2 * MIN } }), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    await w.engine.fire()
+    expect(w.raised).toEqual([])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'skipped',
+      reason: 'muted',
+    })
+  })
+})
+
+describe('the chosen destinations are checked again when the reminder leaves', () => {
+  const TARGETS: readonly NotificationTargetRef[] = [
+    { id: 'shared', name: 'Shared', kind: 'app', addonId: 'x', enabled: true },
+    { id: 'mine', name: 'Mine', kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'ann' },
+    { id: 'bobs', name: 'Bob', kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'bob' },
+    { id: 'off', name: 'Off', kind: 'app', addonId: 'x', enabled: false, ownerUserId: 'ann' },
+  ]
+  const CHOSEN = ['shared', 'mine', 'bobs', 'off', 'deleted']
+
+  async function fired(change: (w: World) => void): Promise<World> {
+    const w = await world()
+    w.targets = TARGETS
+    await w.rules.save('ann', rule({ destinationIds: CHOSEN }), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    change(w)
+    await w.engine.fire()
+    return w
+  }
+
+  const targetIds = (w: World): (string | null)[][] =>
+    w.raised.map((r) => r.recipients.map((x) => (x.kind === 'target' ? x.targetId : null)))
+
+  it("another person's target, a disabled one and a deleted one are left out, each with a log line", async () => {
+    const w = await fired(() => {})
+    expect(targetIds(w)).toEqual([['shared', 'mine']])
+    for (const [targetId, reason] of [
+      ['bobs', 'not-allowed'],
+      ['off', 'disabled'],
+      ['deleted', 'deleted'],
+    ]) {
+      expect(
+        w.logger.lines.some(
+          (l) =>
+            l.includes('a chosen destination is not used') &&
+            l.includes(`"targetId":"${targetId}"`) &&
+            l.includes(`"reason":"${reason}"`),
+        ),
+      ).toBe(true)
+    }
+  })
+
+  it("an administrator keeps another person's target", async () => {
+    const w = await fired((world) => {
+      world.admins = ['ann']
+    })
+    expect(targetIds(w)).toEqual([['shared', 'mine', 'bobs']])
+  })
+
+  it('a target missing from a read that was not complete is not called deleted', async () => {
+    const w = await fired((world) => {
+      world.targetsUnreadable = true
+    })
+    expect(targetIds(w)).toEqual([['shared', 'mine', 'deleted']])
+  })
+
+  it('targets that cannot be read drop nothing', async () => {
+    const w = await fired((world) => {
+      world.failTargets = true
+    })
+    expect(targetIds(w)).toEqual([CHOSEN])
+  })
+
+  it("with none left the reminder goes to the person's own devices, and says so", async () => {
+    const w = await world()
+    w.targets = TARGETS
+    await w.rules.save('ann', rule({ destinationIds: ['bobs', 'deleted'] }), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    await w.engine.fire()
+    expect(w.raised.map((r) => r.recipients)).toEqual([[{ kind: 'user', userId: 'ann' }]])
+    expect(w.logger.lines.some((l) => l.includes('none of the chosen destinations'))).toBe(true)
+  })
+})
+
+describe('the reminder choices of ended events', () => {
+  const ENDED = T0 - 8 * DAY
+
+  it('one read of the choices serves every followed calendar', async () => {
+    const w = await world()
+    await w.rules.save(
+      'ann',
+      rule({
+        followed: {
+          [CAL]: { enabled: true, reminders: [{ minutesBefore: 30 }] },
+          'src:home': { enabled: true, reminders: [] },
+          'src:kids': { enabled: true, reminders: [] },
+        },
+      }),
+      T0,
+    )
+    w.source = [timed('e1', T0 + 2 * HOUR)]
+    await w.engine.sync('near')
+    expect(w.choiceReads()).toBe(1)
+  })
+
+  it('the far pass forgets the choice of a single event a week after it ended; the near pass does not', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.exceptions.replace(CAL, 'src:gone', { reminders: [] }, ENDED, { endMs: ENDED })
+    await w.exceptions.replace(CAL, 'src:recent', { reminders: [] }, T0, { endMs: T0 - 6 * DAY })
+    await w.engine.sync('near')
+    expect([...(await w.exceptions.forCalendars([CAL])).keys()]).toHaveLength(2)
+    await w.engine.sync('far')
+    const left = await w.exceptions.forCalendars([CAL])
+    expect(left.size).toBe(1)
+    expect(await w.exceptions.get(CAL, 'src:recent')).toEqual({ reminders: [] })
+  })
+
+  it('the choice of a series, or of an event the hub cannot tell from one, is never forgotten', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.exceptions.replace(CAL, 'src:series', { reminders: [] }, ENDED)
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:series')).toEqual({ reminders: [] })
+  })
+
+  it('an event still read keeps its choice: it became a series after the choice was saved', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.exceptions.replace(CAL, 'src:weekly', { reminders: [] }, ENDED, { endMs: ENDED })
+    w.source = [timed('occ-9', T0 + 2 * HOUR, { seriesId: 'weekly' })]
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:weekly')).toEqual({ reminders: [] })
+  })
+
+  it('a calendar that could not be read keeps every choice', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    await w.exceptions.replace(CAL, 'src:gone', { reminders: [] }, ENDED, { endMs: ENDED })
+    w.source = 'down'
+    await w.engine.sync('far')
+    expect(await w.exceptions.get(CAL, 'src:gone')).toEqual({ reminders: [] })
   })
 })

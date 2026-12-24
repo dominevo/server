@@ -13,15 +13,19 @@ import type {
   ICalendarsEditProvider,
   IScopedLogger,
 } from '@dominevo/types'
+import { createHash } from 'node:crypto'
 import {
   CalendarReminderExceptions,
   isEmptyChoice,
+  singleEventEndOf,
   type ReminderChoice,
 } from './calendar-reminder-exceptions.js'
 import {
+  CALENDAR_LISTING_FRESH_MS,
   localCalendarIdOf,
   owningSourceOf,
   stampCalendarId,
+  type CalendarListingMemo,
   type CalendarSourceEntry,
 } from './calendars-checked-read.js'
 import { messageOf, withTimeout } from './calendars-write-access.js'
@@ -32,6 +36,8 @@ export interface ReminderEditDeps {
   readonly timeoutMs: number
   readonly logger: IScopedLogger
   readonly now: () => number
+  /** The lists of calendars the sources answered lately: a write asks again only without one. */
+  readonly listing?: CalendarListingMemo
   /** Something that changes what fires was written; the event it was, when it is known. */
   readonly onWritten: (change: { readonly calendarId: string; readonly eventId?: string }) => void
 }
@@ -60,25 +66,55 @@ function forSource<T extends CalendarEventDraft | CalendarEventUpdateDraft>(
   return { ...rest, ...(stores && reminders !== undefined ? { reminders } : {}) }
 }
 
+/**
+ * What a log line says about an event: a short hash, the same for the same event, that names
+ * neither the calendar nor the event (D1234: a log never names a calendar).
+ */
+export function eventLogRef(calendarId: string, eventId: string): string {
+  return createHash('sha256').update(`${calendarId}\u0000${eventId}`).digest('hex').slice(0, 12)
+}
+
 export function withReminderChoices(
   inner: ICalendarsEditProvider,
   deps: ReminderEditDeps,
 ): ICalendarsEditProvider {
   const invalid = (op: string, calendarId: string, detail: string): CalendarWriteResult => {
     deps.logger.info('calendar write refused', {
-      meta: { op, calendarId, reason: 'invalid', detail },
+      meta: { op, sourceId: sourceIdOf(calendarId), reason: 'invalid', detail },
     })
     return { ok: false, reason: 'invalid', detail }
   }
 
-  /** Unknown (the source did not answer) reads as "does not store": the hub then keeps them. */
+  /** The source a calendar belongs to: what a log line may say about where a write went. */
+  function sourceIdOf(calendarId: string): string | null {
+    return owningSourceOf(calendarId, deps.sources())?.id ?? null
+  }
+
+  /**
+   * Unknown (the source did not answer) reads as "does not store": the hub then keeps them. A list
+   * the source answered in the last few minutes is used as it is: whether a calendar stores
+   * reminders does not change between two writes.
+   */
   async function storesReminders(calendarId: string): Promise<boolean> {
     const sources = deps.sources()
     const source = owningSourceOf(calendarId, sources)
     const localId = source === null ? null : localCalendarIdOf(calendarId, source.id)
     if (source === null || localId === null) return false
+    const recent = deps.listing?.recent(source.id, CALENDAR_LISTING_FRESH_MS) ?? null
+    if (recent !== null) {
+      return recent.find((c) => c.id === calendarId)?.storesReminders === true
+    }
     try {
       const listed = await withTimeout(source.provider.listCalendars(), deps.timeoutMs)
+      deps.listing?.remember(
+        source.id,
+        listed.map((cal) => ({
+          id: stampCalendarId(source.id, cal.id),
+          name: cal.name,
+          sourceId: source.id,
+          storesReminders: cal.storesReminders === true,
+        })),
+      )
       return listed.find((c) => c.id === localId)?.storesReminders === true
     } catch {
       return false
@@ -121,7 +157,7 @@ export function withReminderChoices(
       await save()
     } catch (err: unknown) {
       deps.logger.error('the reminder choice of a calendar event was not saved', {
-        meta: { calendarId, eventId, error: messageOf(err) },
+        meta: { event: eventLogRef(calendarId, eventId), error: messageOf(err) },
       })
     }
   }
@@ -144,12 +180,18 @@ export function withReminderChoices(
       if (created === undefined) {
         deps.logger.warn(
           'the reminder choice of a new calendar event was not kept: the source did not name the event',
-          { meta: { calendarId: input.calendarId } },
+          { meta: { sourceId: sourceIdOf(input.calendarId) } },
         )
         return result
       }
       await keep(input.calendarId, created.id, () =>
-        deps.exceptions.replace(input.calendarId, created.id, kept, deps.now()),
+        deps.exceptions.replace(
+          input.calendarId,
+          created.id,
+          kept,
+          deps.now(),
+          singleEventEndOf(created, created.id),
+        ),
       )
       return {
         ok: true,
@@ -181,6 +223,8 @@ export function withReminderChoices(
             ...(allDayReminder !== undefined ? { allDayReminder } : {}),
           },
           deps.now(),
+          // Without the event in the answer the hub cannot tell one event from a series.
+          singleEventEndOf(result.event, input.eventId),
         )
       })
       return result
@@ -201,7 +245,12 @@ export function withReminderChoices(
         const problem = reminderFieldsProblem(input.event)
         if (problem !== null) {
           deps.logger.info('calendar write refused', {
-            meta: { op: 'move', calendarId: input.calendarId, reason: 'invalid', detail: problem },
+            meta: {
+              op: 'move',
+              sourceId: sourceIdOf(input.calendarId),
+              reason: 'invalid',
+              detail: problem,
+            },
           })
           return { ok: false, reason: 'invalid', detail: problem }
         }
@@ -217,7 +266,7 @@ export function withReminderChoices(
         before = (await deps.exceptions.get(input.calendarId, oldKey)) ?? {}
       } catch (err: unknown) {
         deps.logger.warn('the reminder choice of a moved calendar event could not be read', {
-          meta: { calendarId: input.calendarId, eventId: input.eventId, error: messageOf(err) },
+          meta: { event: eventLogRef(input.calendarId, input.eventId), error: messageOf(err) },
         })
       }
       const targetStores = await storesReminders(input.targetCalendarId)
@@ -238,7 +287,7 @@ export function withReminderChoices(
         if (!isEmptyChoice(kept)) {
           deps.logger.warn(
             'the reminder choice of a moved calendar event was not carried: the source did not name the event',
-            { meta: { calendarId: input.targetCalendarId } },
+            { meta: { sourceId: sourceIdOf(input.targetCalendarId) } },
           )
         }
         return result
@@ -246,7 +295,13 @@ export function withReminderChoices(
       const newKey =
         input.scope === 'series' && moved.seriesId !== undefined ? moved.seriesId : moved.id
       await keep(input.targetCalendarId, newKey, async () => {
-        await deps.exceptions.replace(input.targetCalendarId, newKey, kept, deps.now())
+        await deps.exceptions.replace(
+          input.targetCalendarId,
+          newKey,
+          kept,
+          deps.now(),
+          input.scope === 'series' ? { endMs: null } : singleEventEndOf(moved, newKey),
+        )
         const sameRow = input.targetCalendarId === input.calendarId && newKey === oldKey
         // Still in the source (the delete after the copy did not complete): its choice stays.
         if (!sameRow && result.leftInSource === undefined) {

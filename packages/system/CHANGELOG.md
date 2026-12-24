@@ -270,6 +270,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - A tracked-event choice stored on a container follows the link to the container's main child instead of being dropped; the editor says that only that child is linked
+- Calendar reminders survive a calendar source that is not connected, are called back when their event goes while they are being handed over, respect a mute for the moment they are due, skip a destination that was removed, disabled or is not that person's, and read each calendar on its own so a slow one does not hold up the rest.
 
 ### Removed
 

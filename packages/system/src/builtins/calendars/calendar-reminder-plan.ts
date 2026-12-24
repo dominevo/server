@@ -19,7 +19,7 @@ const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
 /** A reminder is still sent this long after its due time (a restart, a slow pass); later it is dropped. */
-export const REMINDER_LATE_MS = 15 * MINUTE_MS
+export const REMINDER_LATE_MS: number = 15 * MINUTE_MS
 
 export interface WantedReminder {
   readonly key: string
@@ -145,7 +145,7 @@ export function wantedReminders(
   return [...out.values()]
 }
 
-/** Muted right now: forever (`untilMs: null`) or until a moment not yet reached. */
-export function isMuted(settings: MyCalendarNotifications, nowMs: number): boolean {
-  return settings.mute !== null && (settings.mute.untilMs === null || nowMs < settings.mute.untilMs)
+/** Muted at that moment: forever (`untilMs: null`) or until a moment it has not reached. */
+export function isMuted(settings: MyCalendarNotifications, atMs: number): boolean {
+  return settings.mute !== null && (settings.mute.untilMs === null || atMs < settings.mute.untilMs)
 }

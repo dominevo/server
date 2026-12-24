@@ -28,7 +28,11 @@ import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
 import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
 import { CalendarNotifyStore } from './calendar-notify-store.js'
-import { localCalendarIdOf, stampCalendarId } from './calendars-checked-read.js'
+import {
+  CalendarListingMemo,
+  localCalendarIdOf,
+  stampCalendarId,
+} from './calendars-checked-read.js'
 import { withReminderChoices } from './calendars-edit-reminders.js'
 import {
   CalendarReminderExceptions,
@@ -82,14 +86,23 @@ export class CalendarsAddon extends BaseAddon {
     const exceptions = CalendarReminderExceptions.of(records)
     this.exceptions = exceptions
     const notifyStore = CalendarNotifyStore.of(records)
+    // What the sources listed lately, shared by the plan pass and the write path.
+    const listing = new CalendarListingMemo(() => Date.now())
     const reminders = new CalendarReminderEngine({
       rules: notifyStore,
       ledger: CalendarReminderLedger.of(records),
       choices: (calendarIds) => exceptions.forCalendars(calendarIds),
+      pruneChoices: (nowMs, stillThere) => exceptions.pruneEnded(nowMs, stillThere),
+      targets: () => listNotificationTargets(this.ctx.api),
+      isAdmin: async (userId) =>
+        (await this.ctx.api.userManagement.listUsers.query()).some(
+          (user) => user.id === userId && user.isAdmin,
+        ),
       read: {
         sources: () => this.sources(),
         timeoutMs: PER_SOURCE_TIMEOUT_MS,
         logger: this.ctx.logger,
+        listing,
       },
       send: {
         raise: (input) => this.ctx.api.notificationSend.raise.mutate(input),
@@ -127,6 +140,7 @@ export class CalendarsAddon extends BaseAddon {
           }),
           {
             exceptions,
+            listing,
             sources: () => this.sources(),
             timeoutMs: PER_SOURCE_TIMEOUT_MS,
             logger: this.ctx.logger,
@@ -146,6 +160,7 @@ export class CalendarsAddon extends BaseAddon {
             (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
               userId: user.id,
               label: user.displayName ?? user.username,
+              isAdmin: user.isAdmin,
             })),
           onChanged: () => reminders.requestSync(),
         }),

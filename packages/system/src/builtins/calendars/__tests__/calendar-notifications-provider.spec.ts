@@ -69,8 +69,9 @@ async function world(unreadableTargets = false) {
       unreadable: unreadableTargets ? [{ addonId: 'y', error: 'down' }] : [],
     }),
     users: async () => [
-      { userId: 'ann', label: 'Ann' },
-      { userId: 'bob', label: 'Bob' },
+      { userId: 'ann', label: 'Ann', isAdmin: false },
+      { userId: 'bob', label: 'Bob', isAdmin: false },
+      { userId: 'root', label: 'Root', isAdmin: true },
     ],
     onChanged: (userId) => changed.push(userId),
   })
@@ -153,7 +154,7 @@ describe('calendar-notifications: every person has their own rule', () => {
     )
   })
 
-  it('an administrator sets another person rule, with any target, and the list names the person', async () => {
+  it('an administrator sets another person rule, with a target of nobody, and the list names the person', async () => {
     const { provider } = await world()
     const set = await provider.setFor({
       userId: 'ann',
@@ -167,6 +168,19 @@ describe('calendar-notifications: every person has their own rule', () => {
     expect(await provider.listAll({})).toEqual([
       { userId: 'ann', userName: 'Ann', settings: kept.settings },
     ])
+  })
+
+  it("an administrator cannot give a person somebody else's own target: it would not be used when a reminder leaves", async () => {
+    const { provider } = await world()
+    await expect(provider.setFor({ userId: 'ann', destinationIds: ['t-bob'] })).rejects.toThrow(
+      /forbidden/,
+    )
+    const own = await provider.setFor({ userId: 'ann', destinationIds: ['t-ann', 't-hall'] })
+    expect(own.settings.destinationIds).toEqual(['t-ann', 't-hall'])
+    expect(own.destinationOptions.map((o) => o.id)).toEqual(['t-ann', 't-hall'])
+    // A person who is an administrator may use any target, so any may be chosen for them.
+    const root = await provider.setFor({ userId: 'root', destinationIds: ['t-bob'] })
+    expect(root.settings.destinationIds).toEqual(['t-bob'])
   })
 
   it('a stored row that is not a rule is never read as "follows nothing"', async () => {

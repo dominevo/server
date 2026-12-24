@@ -48,6 +48,12 @@ export type CalendarReminderExceptionBody = {
   readonly eventId: string
   readonly reminders?: readonly { readonly minutesBefore: number }[] | undefined
   readonly allDayReminder?: boolean | undefined
+  /**
+   * When the event ends, present ONLY when the choice was saved for one event the hub knows is
+   * not a series and not part of one. A row with it is removed some time after that moment; a row
+   * without it (a series, or an event the hub could not tell) is never removed by age.
+   */
+  readonly eventEndMs?: number | undefined
   readonly updatedAt: number
 }
 export const CalendarReminderExceptionBodySchema: z.ZodType<CalendarReminderExceptionBody> =
@@ -56,6 +62,7 @@ export const CalendarReminderExceptionBodySchema: z.ZodType<CalendarReminderExce
     eventId: z.string().min(1),
     reminders: z.array(CalendarReminderSchema).max(CALENDAR_REMINDERS_MAX).optional(),
     allDayReminder: z.boolean().optional(),
+    eventEndMs: z.number().optional(),
     updatedAt: z.number(),
   })
 
@@ -116,7 +123,7 @@ export const CalendarReminderLedgerBodySchema: z.ZodType<CalendarReminderLedgerB
 })
 
 /** How long a reminder row outlives its due time: long enough to explain a missing reminder. */
-export const CALENDAR_REMINDER_LEDGER_TTL_MS = 45 * 24 * 60 * 60 * 1000
+export const CALENDAR_REMINDER_LEDGER_TTL_MS: number = 45 * 24 * 60 * 60 * 1000
 
 const _calendarsRecordKinds = defineRecordKinds({
   'notify-user': {
@@ -140,7 +147,7 @@ const _calendarsRecordKinds = defineRecordKinds({
     at: 'none',
     indexes: [{ name: 'calendar', fields: ['calendarId'] }],
     retention: {
-      none: 'the only copy of a reminder choice the calendar itself cannot store; a row whose event was deleted at its source stays, a few bytes',
+      none: 'the only copy of a reminder choice the calendar itself cannot store; the reminder plan removes the row of a single event a week after it ended, the row of a series or of an event deleted at its source stays, a few bytes',
     },
   },
   'reminder-ledger': {

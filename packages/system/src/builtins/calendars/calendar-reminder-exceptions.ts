@@ -18,6 +18,31 @@ import {
 
 const PAGE = 200
 
+/** How long the choice of a single event is kept after the event ended. */
+export const REMINDER_CHOICE_KEEP_AFTER_END_MS: number = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * What a write knows about the event a choice is saved for. `endMs` is given ONLY for one event
+ * that is neither a series nor part of one; anything else is `null` and is never removed by age.
+ */
+export interface ReminderChoiceEvent {
+  readonly endMs: number | null
+}
+
+/** Whether the event of a choice is still read, or cannot be told right now: its row then stays. */
+export type ReminderChoiceStillThere = (calendarId: string, eventId: string) => boolean
+
+/** The end of a written event when it is safe to forget its choice after it: a single event. */
+export function singleEventEndOf(
+  event: { readonly id: string; readonly endMs: number; readonly seriesId?: string } | undefined,
+  savedUnderId: string,
+): ReminderChoiceEvent {
+  if (event === undefined || event.seriesId !== undefined || event.id !== savedUnderId) {
+    return { endMs: null }
+  }
+  return { endMs: event.endMs }
+}
+
 /** The part of a row that changes what fires. */
 export interface ReminderChoice {
   readonly reminders?: readonly CalendarReminder[]
@@ -92,6 +117,7 @@ export class CalendarReminderExceptions {
     eventId: string,
     patch: ReminderChoicePatch,
     nowMs: number,
+    event: ReminderChoiceEvent = { endMs: null },
   ): Promise<ReminderChoice> {
     if (patch.reminders === undefined && patch.allDayReminder === undefined) {
       return (await this.get(calendarId, eventId)) ?? {}
@@ -104,7 +130,7 @@ export class CalendarReminderExceptions {
       ...(reminders !== undefined && reminders !== null ? { reminders } : {}),
       ...(allDayReminder !== undefined && allDayReminder !== null ? { allDayReminder } : {}),
     }
-    await this.replace(calendarId, eventId, next, nowMs)
+    await this.replace(calendarId, eventId, next, nowMs, event)
     return next
   }
 
@@ -113,6 +139,7 @@ export class CalendarReminderExceptions {
     eventId: string,
     choice: ReminderChoice,
     nowMs: number,
+    event: ReminderChoiceEvent = { endMs: null },
   ): Promise<void> {
     const id = rowId(calendarId, eventId)
     if (isEmptyChoice(choice)) {
@@ -123,6 +150,7 @@ export class CalendarReminderExceptions {
       calendarId,
       eventId,
       ...choice,
+      ...(event.endMs !== null ? { eventEndMs: event.endMs } : {}),
       updatedAt: nowMs,
     })
     await this.kind.put({ id, data })
@@ -132,27 +160,58 @@ export class CalendarReminderExceptions {
     await this.kind.delete(rowId(calendarId, eventId))
   }
 
+  /** Every stored row, read once. A failed read throws. */
+  private async rows(): Promise<
+    readonly { readonly id: string; readonly body: CalendarReminderExceptionBody }[]
+  > {
+    const out: { readonly id: string; readonly body: CalendarReminderExceptionBody }[] = []
+    let cursor: string | undefined
+    do {
+      const page = await this.kind.query({
+        limit: PAGE,
+        ...(cursor !== undefined ? { cursor } : {}),
+      })
+      for (const row of page.records) {
+        out.push({ id: row.id, body: CalendarReminderExceptionBodySchema.parse(row.data) })
+      }
+      cursor = page.nextCursor ?? undefined
+    } while (cursor !== undefined)
+    return out
+  }
+
   /**
-   * Every choice kept for these calendars. A failed read THROWS: a caller that plans reminders
-   * must not go on as if no event had a choice of its own.
+   * Every choice kept for these calendars, from ONE read of the kind however many calendars are
+   * asked for. A failed read THROWS: a caller that plans reminders must not go on as if no event
+   * had a choice of its own.
    */
   async forCalendars(calendarIds: readonly string[]): Promise<ReminderChoices> {
+    const wanted = new Set(calendarIds)
     const out = new Map<string, ReminderChoice>()
-    for (const calendarId of new Set(calendarIds)) {
-      let cursor: string | undefined
-      do {
-        const page = await this.kind.query({
-          where: { calendarId },
-          limit: PAGE,
-          ...(cursor !== undefined ? { cursor } : {}),
-        })
-        for (const row of page.records) {
-          const body = CalendarReminderExceptionBodySchema.parse(row.data)
-          out.set(keyOf(body.calendarId, body.eventId), choiceOf(body))
-        }
-        cursor = page.nextCursor ?? undefined
-      } while (cursor !== undefined)
+    if (wanted.size === 0) return out
+    for (const { body } of await this.rows()) {
+      if (!wanted.has(body.calendarId)) continue
+      out.set(keyOf(body.calendarId, body.eventId), choiceOf(body))
     }
     return out
+  }
+
+  /**
+   * Removes the choices of single events that ended more than
+   * {@link REMINDER_CHOICE_KEEP_AFTER_END_MS} ago. A row without `eventEndMs` (a series, or an
+   * event the hub could not tell from one) is never touched, and neither is one the caller says
+   * is `stillThere`: an event that became a series after its choice was saved is still read long
+   * after its first end. Returns how many rows went.
+   */
+  async pruneEnded(nowMs: number, stillThere: ReminderChoiceStillThere): Promise<number> {
+    const ended = (await this.rows())
+      .filter(
+        ({ body }) =>
+          body.eventEndMs !== undefined &&
+          body.eventEndMs + REMINDER_CHOICE_KEEP_AFTER_END_MS < nowMs &&
+          !stillThere(body.calendarId, body.eventId),
+      )
+      .map(({ id }) => id)
+    if (ended.length === 0) return 0
+    return this.kind.deleteMany(ended)
   }
 }

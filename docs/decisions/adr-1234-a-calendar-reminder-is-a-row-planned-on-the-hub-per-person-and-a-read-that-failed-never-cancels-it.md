@@ -14,6 +14,8 @@ applies-to:
   - packages/system/src/builtins/calendars/calendar-notify-store.ts
   - packages/system/src/builtins/calendars/calendars-checked-read.ts
   - packages/system/src/builtins/calendars/calendars-edit-reminders.ts
+  - packages/system/src/builtins/calendars/calendar-notifications-provider.ts
+  - packages/addon-provider-homeassistant/src/ha-calendar-source.ts
 ---
 
 ## Context
@@ -37,7 +39,8 @@ the source.
 ## Decision
 
 **Every person has their own rule** (`calendar-notifications`: `getMine` / `setMine`, and
-`listAll` / `setFor` for an administrator): reminders on or off, the calendars they follow
+`listAll` / `setFor` for an administrator only: both carry `role: 'admin'`, so holding the
+calendar feature does not open them): reminders on or off, the calendars they follow
 with the default reminders for each, their all-day time, a mute, and where it is sent. A
 person with no rule follows nothing.
 
@@ -54,20 +57,40 @@ recurring one), occurrence start and offset. The row carries a frozen copy of wh
 notification says. Planning (`sync`) and handing over (`fire`) are separate passes:
 
 - Planning reads the sources through `listEventsChecked`, which names every calendar it
-  could not read. A row whose calendar was not read completely is left alone. A row whose
-  event is missing from a complete read is cancelled on the SECOND such read, or on the
-  first when the event was just written through the hub. A rule that cannot be read ends
-  the pass.
+  could not read. Every calendar is read on its own, four of a source at a time, each with
+  its own timeout: a slow calendar is unread alone. A row whose calendar was not read
+  completely is left alone. A row whose event is missing from a complete read is cancelled
+  on the SECOND such read, or on the first when the event was just written through the
+  hub. A read of the rules that fails ends the pass; a stored row that is not a rule
+  leaves that person's plan as it is.
+- **A source that is not connected says so.** It still lists its calendars, each with
+  `readBlocked`, and reports them unread; it never answers an empty list for a connection
+  it does not have. The sources are asked what they list only when a calendar came back
+  unread, and only the ones that own it: unread and still listed is unknown, unread and
+  no longer listed by a source that answered is a calendar that was removed, and its rows
+  go after two reads.
+- A pass acts on a row as it is NOW: planning reads a row again before it cancels or
+  rewrites it, handing over before it raises it. A reminder handed over while a plan pass
+  was reading the calendars is called back at the send door, not struck out in the ledger
+  alone.
 - Handing over reads only planned rows that are due and raises them through
   `notification-send` under the row's key, from the frozen copy, no earlier than a minute
   before they are due. A raise that was not stored or was rate limited leaves the row
   planned; the same key is raised again. A row more than 15 minutes late is dropped, and
   the drop is logged. Turning reminders off or unfollowing cancels at the next plan; a
-  mute is judged when the reminder is due.
+  mute is judged for the instant the reminder is due, not for the earlier moment it is
+  handed over.
+- The chosen destinations are checked again at hand-over against the targets as they are:
+  one that was deleted or disabled, or that belongs to another person while this person is
+  not an administrator, is left out and logged; with none left the reminder goes to the
+  person's own devices. A target read that failed or was not complete drops nothing. The
+  same question is asked when a destination is saved (`setFor` included), so nothing can
+  be chosen that would not be used.
 - A row that was handed over is never planned again: its key is spent, also when the
   person later moves their all-day time (the all-day key carries no time).
 
-Log lines name the row key and the person's id, never a title, a place or a calendar.
+Log lines name the row key and the person's id, never a title, a place or a calendar. The
+write path names the source and, for one event, a short hash of calendar and event.
 
 ## Consequences
 
@@ -77,12 +100,25 @@ Log lines name the row key and the person's id, never a title, a place or a cale
   from the frozen copy, even if the event was meanwhile changed at the source.
 - An event deleted at the source can still remind once if it was due between the two
   reads that confirm it gone (planning runs every 2 minutes for the next 3 hours).
-- A choice kept for an event that was deleted at its source is not pruned.
+- A kept choice is removed a week after its event ended only when the write that saved
+  it returned ONE event that is not a series and not part of one, and only while the plan
+  no longer reads that event and its calendar was read. The choice of a series, of an
+  event the hub cannot tell from one, and of an event deleted at its source before it
+  ended stays until then or for good: a few bytes each.
+- The write path asks a source for its calendars at most once every five minutes to learn
+  whether it stores reminders; the writer's own check that the calendar takes the write
+  still asks every time.
 - Resetting a stored event's reminders to the calendar default on a source that also
   holds e-mail reminders drops that event's e-mail overrides; editing the popup list
   keeps them.
 - The engine depends on `notification-send` (D1231 and the outbox before it): its limits
   (per day, per ten minutes, the wait queue) bound how many reminders reach a person.
+
+## Open points
+
+- The start state of the contract (the operator follows the calendars of the two digests
+  that are live today) is not set by this code: a person with no rule follows nothing
+  until somebody saves one.
 
 ## Enforcement
 

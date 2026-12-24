@@ -19,9 +19,14 @@ import {
   type NotificationRaiseOutput,
   type NotificationRaiseResult,
   type NotificationSendRecipient,
+  type NotificationTargetsRead,
 } from '@dominevo/types'
 import type { CalendarNotifyStore } from './calendar-notify-store.js'
-import { overlayReminderChoices, type ReminderChoices } from './calendar-reminder-exceptions.js'
+import {
+  overlayReminderChoices,
+  type ReminderChoiceStillThere,
+  type ReminderChoices,
+} from './calendar-reminder-exceptions.js'
 import type { CalendarReminderLedger, LedgerRow } from './calendar-reminder-ledger.js'
 import {
   REMINDER_LATE_MS,
@@ -52,8 +57,8 @@ const FAR_AHEAD_MS = 29 * DAY_MS
 const FIRE_AHEAD_MS = MINUTE_MS
 
 export const REMINDER_FIRE_EVERY_MS = 30_000
-export const REMINDER_NEAR_SYNC_EVERY_MS = 2 * MINUTE_MS
-export const REMINDER_FAR_SYNC_EVERY_MS = 30 * MINUTE_MS
+export const REMINDER_NEAR_SYNC_EVERY_MS: number = 2 * MINUTE_MS
+export const REMINDER_FAR_SYNC_EVERY_MS: number = 30 * MINUTE_MS
 const SYNC_AFTER_CHANGE_MS = 2_000
 
 export type ReminderSyncScope = 'near' | 'far'
@@ -67,6 +72,12 @@ export interface ReminderEngineDeps {
   readonly rules: Pick<CalendarNotifyStore, 'load' | 'listAll'>
   readonly ledger: CalendarReminderLedger
   readonly choices: (calendarIds: readonly string[]) => Promise<ReminderChoices>
+  /** Forgets the choices of single events that ended long ago; how many rows went. */
+  readonly pruneChoices: (nowMs: number, stillThere: ReminderChoiceStillThere) => Promise<number>
+  /** Every notification target as it is NOW, with the holders that could not answer. */
+  readonly targets: () => Promise<NotificationTargetsRead>
+  /** Whether that person is an administrator NOW. A read that failed throws. */
+  readonly isAdmin: (userId: string) => Promise<boolean>
   readonly read: CalendarsCheckedReadDeps
   readonly send: ReminderSender
   readonly logger: IScopedLogger
@@ -206,6 +217,18 @@ function sameCopy(row: CalendarReminderLedgerBody, wanted: WantedReminder): bool
   )
 }
 
+/** What the plan pass writes over a row for a wanted reminder: nothing, a new plan, a new copy. */
+function planWrite(
+  row: CalendarReminderLedgerBody | null,
+  wanted: WantedReminder,
+): 'new' | 'copy' | null {
+  if (row === null) return 'new'
+  if (row.state === 'planned') return sameCopy(row, wanted) ? null : 'copy'
+  // Cancelled before it was ever handed over, and asked for again.
+  if (row.state === 'cancelled' && row.reason !== 'cancelled-after-raise') return 'new'
+  return null
+}
+
 function occurrenceId(calendarId: string, eventKey: string, startMs: number): string {
   return [calendarId, eventKey, String(startMs)].join('\u0000')
 }
@@ -317,17 +340,25 @@ export class CalendarReminderEngine {
       const read = await readCalendarsChecked(deps.read, { ...window, calendarIds: followed })
       events = overlayReminderChoices(read.events, await deps.choices(followed))
       for (const unread of read.unread) incomplete.add(unread.calendarId)
-      // A calendar its source no longer lists has no events; one whose source did not answer,
-      // or has no source right now, is unknown.
-      const listing = await listCalendarsChecked(deps.read)
-      const listed = new Set(listing.calendars.map((c) => c.id))
+      // A calendar with no source right now is unknown.
       const sources = deps.read.sources()
+      const unreadSources = new Set<string>()
       for (const calendarId of followed) {
-        if (listed.has(calendarId)) continue
         const source = owningSourceOf(calendarId, sources)
-        if (source !== null && !listing.unanswered.includes(source.id))
-          incomplete.delete(calendarId)
-        else incomplete.add(calendarId)
+        if (source === null) incomplete.add(calendarId)
+        else if (incomplete.has(calendarId)) unreadSources.add(source.id)
+      }
+      // The sources are asked what they list ONLY when a calendar could not be read, and only
+      // the ones that own it. A calendar a source that answered no longer lists has no events
+      // (it goes after two reads); one it still lists, or whose source did not answer, is unknown.
+      if (unreadSources.size > 0) {
+        const listing = await listCalendarsChecked(deps.read, { sourceIds: [...unreadSources] })
+        const listed = new Set(listing.calendars.map((c) => c.id))
+        for (const calendarId of [...incomplete]) {
+          const source = owningSourceOf(calendarId, sources)
+          if (source === null || listed.has(calendarId)) continue
+          if (!listing.unanswered.includes(source.id)) incomplete.delete(calendarId)
+        }
       }
     }
 
@@ -340,30 +371,34 @@ export class CalendarReminderEngine {
     for (const w of wanted) {
       // A row due before this pass's horizon is not in `rows`: an all-day reminder already
       // handed over must stay so when the person moves their all-day time afterwards.
-      const row = byKey.get(w.key) ?? (await deps.ledger.get(w.key))
-      if (row === null) {
-        await deps.ledger.put(w.key, rowOf(w, now))
-        planned += 1
-      } else if (row.state === 'planned' && !sameCopy(row, w)) {
-        await deps.ledger.put(w.key, rowOf(w, now))
-      } else if (row.state === 'cancelled' && row.reason !== 'cancelled-after-raise') {
-        // Cancelled before it was ever handed over, and asked for again.
-        await deps.ledger.put(w.key, rowOf(w, now))
-        planned += 1
-      }
+      const known = byKey.get(w.key)
+      let row = known ?? (await deps.ledger.get(w.key))
+      if (planWrite(row, w) === null) continue
+      // About to rewrite a row read BEFORE the calendars were: read it again, so a hand-over
+      // that ran meanwhile is not planned a second time.
+      if (known !== undefined) row = await deps.ledger.get(w.key)
+      const write = planWrite(row, w)
+      if (write === null) continue
+      await deps.ledger.put(w.key, rowOf(w, now))
+      if (write === 'new') planned += 1
     }
 
     const present = new Set(events.map((e) => occurrenceId(e.calendarId, eventKeyOf(e), e.startMs)))
     let cancelled = 0
-    for (const row of live) {
-      if (wantedKeys.has(row.key) || unreadableUsers.has(row.body.userId)) continue
-      const reason = this.goneReason(row.body, ruleOf.get(row.body.userId), {
+    for (const stale of live) {
+      if (wantedKeys.has(stale.key) || unreadableUsers.has(stale.body.userId)) continue
+      const reason = this.goneReason(stale.body, ruleOf.get(stale.body.userId), {
         present,
         incomplete,
         window,
         written,
       })
       if (reason === null) continue
+      // The row as it is NOW: it was read before the calendars were, and a hand-over may have
+      // run since. Cancelling the old copy would leave the notification at the send door.
+      const body = await deps.ledger.get(stale.key)
+      if (body === null || !isLive(body.state)) continue
+      const row: LedgerRow = { key: stale.key, body }
       if (reason === 'absent-once') {
         await deps.ledger.put(row.key, { ...row.body, absentReads: 1, updatedAt: now })
         continue
@@ -371,9 +406,43 @@ export class CalendarReminderEngine {
       await this.cancel(row, reason, now)
       cancelled += 1
     }
+    if (scope === 'far') await this.pruneChoices(now, events, incomplete)
     if (planned > 0 || cancelled > 0) {
       deps.logger.info('calendar reminder plan updated', {
         meta: { scope, planned, cancelled, unreadCalendars: incomplete.size },
+      })
+    }
+  }
+
+  /**
+   * Forgets the reminder choices of single events that ended long ago. An event this pass still
+   * read, or one of a calendar it could not read, keeps its choice. A failure changes nothing.
+   */
+  private async pruneChoices(
+    now: number,
+    events: readonly CalendarEvent[],
+    incomplete: ReadonlySet<string>,
+  ): Promise<void> {
+    const read = new Set(
+      events.flatMap((e) => [
+        `${e.calendarId}\u0000${e.id}`,
+        `${e.calendarId}\u0000${eventKeyOf(e)}`,
+      ]),
+    )
+    try {
+      const pruned = await this.deps.pruneChoices(
+        now,
+        (calendarId, eventId) =>
+          incomplete.has(calendarId) || read.has(`${calendarId}\u0000${eventId}`),
+      )
+      if (pruned > 0) {
+        this.deps.logger.info('calendar reminder choices of ended events forgotten', {
+          meta: { count: pruned },
+        })
+      }
+    } catch (err: unknown) {
+      this.deps.logger.warn('calendar reminder choices of ended events not forgotten this pass', {
+        meta: { error: messageOf(err) },
       })
     }
   }
@@ -458,8 +527,69 @@ export class CalendarReminderEngine {
     })
   }
 
-  private async fireOne(row: LedgerRow, now: number): Promise<void> {
+  /**
+   * The chosen destinations that may still be used for that person NOW: one that was deleted or
+   * disabled, or that belongs to somebody else while the person is not an administrator, is left
+   * out and logged. A read that failed drops nothing: the send door refuses what is really gone.
+   */
+  private async destinationsNow(row: LedgerRow, chosen: readonly string[]): Promise<string[]> {
     const { deps } = this
+    if (chosen.length === 0) return []
+    const userId = row.body.userId
+    let read: NotificationTargetsRead
+    try {
+      read = await deps.targets()
+    } catch (err: unknown) {
+      deps.logger.warn('calendar reminder destinations not checked: the targets cannot be read', {
+        meta: { key: row.key, userId, error: messageOf(err) },
+      })
+      return [...chosen]
+    }
+    const byId = new Map(read.targets.map((target) => [target.id, target]))
+    const ofOthers = chosen.some((id) => {
+      const owner = byId.get(id)?.ownerUserId
+      return owner !== undefined && owner !== userId
+    })
+    let admin: boolean | null = null
+    if (ofOthers) {
+      try {
+        admin = await deps.isAdmin(userId)
+      } catch (err: unknown) {
+        deps.logger.warn('calendar reminder destinations not checked against their owner', {
+          meta: { key: row.key, userId, error: messageOf(err) },
+        })
+      }
+    }
+    const kept: string[] = []
+    for (const id of chosen) {
+      const target = byId.get(id)
+      const why =
+        target === undefined
+          ? read.unreadable.length === 0
+            ? 'deleted'
+            : null
+          : !target.enabled
+            ? 'disabled'
+            : target.ownerUserId !== undefined && target.ownerUserId !== userId && admin === false
+              ? 'not-allowed'
+              : null
+      if (why === null) {
+        kept.push(id)
+        continue
+      }
+      deps.logger.warn('calendar reminder: a chosen destination is not used', {
+        meta: { key: row.key, userId, targetId: id, reason: why },
+      })
+    }
+    return kept
+  }
+
+  private async fireOne(due: LedgerRow, now: number): Promise<void> {
+    const { deps } = this
+    // The row as it is NOW: a plan pass may have cancelled or rewritten it since it was listed.
+    const current = await deps.ledger.get(due.key)
+    if (current === null || current.state !== 'planned') return
+    const row: LedgerRow = { key: due.key, body: current }
     const meta = { key: row.key, userId: row.body.userId }
     if (now > row.body.dueMs + REMINDER_LATE_MS) {
       await this.settle(row, 'dropped-late', 'due-passed', now)
@@ -483,7 +613,9 @@ export class CalendarReminderEngine {
         ? 'reminders-off'
         : settings.followed[row.body.calendarId]?.enabled !== true
           ? 'not-followed'
-          : isMuted(settings, now)
+          : // The quiet hours are judged for the moment the reminder is FOR: it is handed over a
+            // little earlier, and a reminder due at the first quiet minute must not slip out.
+            isMuted(settings, row.body.dueMs)
             ? 'muted'
             : null
       if (skip !== null) {
@@ -493,9 +625,18 @@ export class CalendarReminderEngine {
       }
     }
     const own: readonly NotificationSendRecipient[] = [{ kind: 'user', userId: row.body.userId }]
-    const chosen: readonly NotificationSendRecipient[] = (settings?.destinationIds ?? []).map(
-      (targetId) => ({ kind: 'target', targetId }),
-    )
+    const asked = settings?.destinationIds ?? []
+    const usable = await this.destinationsNow(row, asked)
+    if (asked.length > 0 && usable.length === 0) {
+      deps.logger.warn(
+        'calendar reminder: none of the chosen destinations may be used; sending to own devices',
+        { meta: { ...meta, destinations: asked.length } },
+      )
+    }
+    const chosen: readonly NotificationSendRecipient[] = usable.map((targetId) => ({
+      kind: 'target',
+      targetId,
+    }))
     let outcome = await this.raise(row, chosen.length > 0 ? chosen : own, chosen.length > 0, now)
     if (outcome.kind === 'targets-gone') {
       deps.logger.warn(

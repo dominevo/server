@@ -24,6 +24,7 @@ export const SUGGESTED_CALENDAR_REMINDERS: readonly CalendarReminder[] = [{ minu
 export interface CalendarUserName {
   readonly userId: string
   readonly label: string
+  readonly isAdmin: boolean
 }
 
 export interface CalendarNotificationsDeps {
@@ -37,10 +38,16 @@ export interface CalendarNotificationsDeps {
   readonly onChanged: (userId: string) => void
 }
 
-/** Who is choosing destinations: a regular person picks only what they own. */
+/**
+ * Whose destinations are being chosen, and by whom. A person picks only what they own, an
+ * administrator anything. An administrator choosing FOR a person (`onBehalf`) may also give them
+ * what belongs to nobody, never another person's own target: the reminder engine asks the same
+ * question again when a reminder leaves, and what could not be chosen is not used.
+ */
 interface DestinationChooser {
   readonly ownerUserId: string
   readonly isAdmin: boolean
+  readonly onBehalf?: boolean
 }
 
 /** The patch applied to a rule: an absent field is left, a `null` followed entry is removed. */
@@ -74,7 +81,12 @@ export function createCalendarNotificationsProvider(
     chooser: DestinationChooser,
   ): CalendarNotificationDestination[] {
     return read.targets
-      .filter((target) => chooser.isAdmin || target.ownerUserId === chooser.ownerUserId)
+      .filter(
+        (target) =>
+          chooser.isAdmin ||
+          target.ownerUserId === chooser.ownerUserId ||
+          (chooser.onBehalf === true && target.ownerUserId === undefined),
+      )
       .map((target) => ({ id: target.id, label: target.name, kind: target.kind }))
   }
 
@@ -154,7 +166,9 @@ export function createCalendarNotificationsProvider(
         settings: rule.settings,
       }))
     },
-    setFor: async ({ userId, ...patch }) =>
-      change(userId, patch, { ownerUserId: userId, isAdmin: true }),
+    setFor: async ({ userId, ...patch }) => {
+      const isAdmin = (await deps.users()).some((user) => user.userId === userId && user.isAdmin)
+      return change(userId, patch, { ownerUserId: userId, isAdmin, onBehalf: true })
+    },
   }
 }

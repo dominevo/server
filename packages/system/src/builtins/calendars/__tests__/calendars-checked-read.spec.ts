@@ -6,6 +6,9 @@ import type {
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  CALENDAR_LISTING_FRESH_MS,
+  CALENDAR_READ_CONCURRENCY,
+  CalendarListingMemo,
   listCalendarsChecked,
   readCalendarsChecked,
   type CalendarSourceEntry,
@@ -164,5 +167,102 @@ describe('the checked read of the calendar sources', () => {
       { id: 'ok:work', name: 'Work', sourceId: 'ok', storesReminders: true },
     ])
     expect(out.unanswered).toEqual(['down'])
+  })
+})
+
+describe('every calendar is read on its own (planning#1452 review)', () => {
+  it('a calendar that never answers is unread alone: the others of its source are read', async () => {
+    const provider: ICalendarSourceProvider = {
+      listCalendars: async () => [],
+      listEvents: async () => [],
+      listEventsChecked: (input) =>
+        input.calendarIds?.includes('slow') === true
+          ? new Promise<CalendarListEventsCheckedResult>(() => {})
+          : Promise.resolve({
+              events: (input.calendarIds ?? []).map((id) => event(id, `e-${id}`)),
+              unread: [],
+            }),
+    }
+    const out = await read([{ id: 'src', provider }], ['src:a', 'src:slow', 'src:b'], 20)
+    expect(out.unread).toEqual([{ calendarId: 'src:slow', reason: 'unreachable' }])
+    expect(out.events.map((e) => e.id).toSorted()).toEqual(['src:e-a', 'src:e-b'])
+  })
+
+  it('a source is asked for a few calendars at a time, and every one of them is read', async () => {
+    let running = 0
+    let most = 0
+    const provider: ICalendarSourceProvider = {
+      listCalendars: async () => [],
+      listEvents: async () => [],
+      listEventsChecked: async (input) => {
+        running += 1
+        most = Math.max(most, running)
+        await new Promise<void>((resolve) => setTimeout(resolve, 2))
+        running -= 1
+        return {
+          events: (input.calendarIds ?? []).map((id) => event(id, `e-${id}`)),
+          unread: [],
+        }
+      },
+    }
+    const ids = Array.from({ length: 11 }, (_, i) => `src:c${String(i)}`)
+    const out = await read([{ id: 'src', provider }], ids)
+    expect(out.unread).toEqual([])
+    expect(out.events).toHaveLength(11)
+    expect(most).toBe(CALENDAR_READ_CONCURRENCY)
+  })
+})
+
+describe('what the sources listed lately', () => {
+  function listingSource(calls: { n: number }): ICalendarSourceProvider {
+    return {
+      listCalendars: async () => {
+        calls.n += 1
+        return [{ id: 'work', name: 'Work', source: 'addon', enabled: true, writes: [] }]
+      },
+      listEvents: async () => [],
+    }
+  }
+
+  it('only the sources asked for are asked', async () => {
+    const a = { n: 0 }
+    const b = { n: 0 }
+    const out = await listCalendarsChecked(
+      {
+        sources: () => [
+          { id: 'a', provider: listingSource(a) },
+          { id: 'b', provider: listingSource(b) },
+        ],
+        timeoutMs: 1_000,
+        logger: quietLogger(),
+      },
+      { sourceIds: ['b'] },
+    )
+    expect([a.n, b.n]).toEqual([0, 1])
+    expect(out.calendars.map((c) => c.id)).toEqual(['b:work'])
+  })
+
+  it('an answer is remembered for a while, and a source that did not answer is not', async () => {
+    let now = 1_000
+    const listing = new CalendarListingMemo(() => now)
+    const failing: ICalendarSourceProvider = {
+      listCalendars: async () => {
+        throw new Error('down')
+      },
+      listEvents: async () => [],
+    }
+    await listCalendarsChecked({
+      sources: () => [
+        { id: 'ok', provider: listingSource({ n: 0 }) },
+        { id: 'down', provider: failing },
+      ],
+      timeoutMs: 1_000,
+      logger: quietLogger(),
+      listing,
+    })
+    expect(listing.recent('ok', CALENDAR_LISTING_FRESH_MS)?.map((c) => c.id)).toEqual(['ok:work'])
+    expect(listing.recent('down', CALENDAR_LISTING_FRESH_MS)).toBeNull()
+    now += CALENDAR_LISTING_FRESH_MS + 1
+    expect(listing.recent('ok', CALENDAR_LISTING_FRESH_MS)).toBeNull()
   })
 })
