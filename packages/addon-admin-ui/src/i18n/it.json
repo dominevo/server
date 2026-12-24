@@ -1687,7 +1687,8 @@
       "partial_one": "{{addon}}: {{count}} voce non leggibile",
       "partial_other": "{{addon}}: {{count}} voci non leggibili",
       "notRecorded": "Non registrato",
-      "targetsNotShown": "Non mostrate"
+      "targetsNotShown": "Non mostrate",
+      "sendsNowhere": "Nessuna destinazione, non viene inviato nulla"
     }
   },
   "common": {

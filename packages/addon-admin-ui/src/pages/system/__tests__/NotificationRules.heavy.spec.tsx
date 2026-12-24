@@ -2137,6 +2137,13 @@ describe('the rules of the apps on the Rules page', () => {
           { ...DIGEST_RULE, lastSentAt: Date.now() - 2 * 3_600_000 },
           { ...DIGEST_RULE, id: 'cal_2', name: 'Mine', targets: { kind: 'own-devices' } },
           { ...DIGEST_RULE, id: 'cal_3', name: 'Nobody', targets: { kind: 'ids', ids: [] } },
+          {
+            ...DIGEST_RULE,
+            id: 'cal_5',
+            name: 'Off',
+            enabled: false,
+            targets: { kind: 'ids', ids: [] },
+          },
           { ...DIGEST_RULE, id: 'cal_4', name: 'House', targets: { kind: 'not-shown' } },
         ],
       })
@@ -2149,7 +2156,11 @@ describe('the rules of the apps on the Rules page', () => {
     expect(screen.getByText('Alerts')).toBeTruthy()
     expect(screen.getByText('Own devices')).toBeTruthy()
     expect(screen.getByText('Not shown')).toBeTruthy()
-    expect(screen.getByText('None')).toBeTruthy()
+    // Only the rule that is ON and sends nowhere is warned about; "own devices" is not nobody.
+    const warned = screen.getAllByText('No destination, nothing is sent')
+    expect(warned).toHaveLength(1)
+    expect(warned[0]?.closest('tr')?.textContent).toContain('Nobody')
+    expect(screen.getAllByText('None')).toHaveLength(2)
   })
 
   it('an unreadable app rule list is an error, never "no rules"', async () => {

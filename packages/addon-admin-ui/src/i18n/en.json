@@ -1687,7 +1687,8 @@
       "partial_one": "{{addon}}: {{count}} entry cannot be read",
       "partial_other": "{{addon}}: {{count}} entries cannot be read",
       "notRecorded": "Not recorded",
-      "targetsNotShown": "Not shown"
+      "targetsNotShown": "Not shown",
+      "sendsNowhere": "No destination, nothing is sent"
     }
   },
   "common": {

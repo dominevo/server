@@ -127,7 +127,7 @@ const APP_RULES = [
     kindId: 'reminders',
     name: 'Event reminders',
     config: { destinationIds: [] },
-    targets: { kind: 'own-devices' },
+    targets: { kind: 'ids', ids: [] },
     summary: '2 calendars followed',
   },
 ]

@@ -24,6 +24,11 @@ function textCell(text: string) {
   return <span className="text-caption text-foreground-subtle">{text}</span>
 }
 
+/** Switched on with no destination at all: it looks at work and nothing is ever sent. */
+function sendsNowhere(view: SourceRuleView): boolean {
+  return view.enabled && view.targets.kind === 'ids' && view.targets.ids.length === 0
+}
+
 function targetsLabel(view: SourceRuleView, names: ReadonlyMap<string, string>): string {
   if (view.targets.kind === 'own-devices') return i18n.t('system.sourceRules.ownDevices')
   if (view.targets.kind === 'not-shown') return i18n.t('system.sourceRules.targetsNotShown')
@@ -50,9 +55,14 @@ export function sourceRuleColumns(
           {...(isEditableSourceRule(view) ? { onOpen: () => deps.onOpen(view) } : {})}
           openTestId={`source-rule-edit-${view.id}`}
           badges={
-            isEditableSourceRule(view) ? null : (
-              <Badge variant="warning">{i18n.t('system.sourceRules.readOnly')}</Badge>
-            )
+            <>
+              {!isEditableSourceRule(view) && (
+                <Badge variant="warning">{i18n.t('system.sourceRules.readOnly')}</Badge>
+              )}
+              {sendsNowhere(view) && (
+                <Badge variant="warning">{i18n.t('system.sourceRules.sendsNowhere')}</Badge>
+              )}
+            </>
           }
         />
       ),

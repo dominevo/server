@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
 - The Apps area says when each rule was last sent, names the app rules that could not be read, and shows the messages in your language
 - An app rule whose targets you may not see says Not shown in the Targets column
+- An app rule that is on but has no destination says so in the rules list: nothing is sent
 
 ## [0.1.168] - 2026-12-24
 
