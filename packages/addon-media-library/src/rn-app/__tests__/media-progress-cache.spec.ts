@@ -331,6 +331,68 @@ describe('a series marked unwatched while its pages cannot be read again', () =>
   })
 })
 
+describe('the rows of a series after a mark, before they are read again', () => {
+  const rowsKey = [...MEDIA_KEY, 'episodes', 'sr1', 1]
+  const mark = async (watched: boolean, answer: MediaProgress) => {
+    const later = Date.now() + HOUR
+    const rows = [
+      title({ id: 'e1', progress: place('e1', 600_000, 5) }),
+      title({ id: 'e2', progress: null }),
+      title({ id: 'e3', progress: { ...place('e3', 900_000, later), watched: !watched } }),
+    ]
+    client.setQueryData(rowsKey, rows)
+    client.setQueryData(
+      [...MEDIA_KEY, 'continue'],
+      rows.map((row) => ({
+        item: { ...row, seriesId: 'sr1' },
+        progress: row.progress,
+        upNext: false,
+      })),
+    )
+    // what is cached is what the page shows until the hub answers again
+    fakeHost.hub['mediaLibrary.markWatched'] = answer
+    const { result } = renderHook(() => useMediaProgressWriter(), { wrapper })
+    await act(() => result.current.markWatched('sr1', watched))
+    return client
+      .getQueryData<readonly { id: string; progress: MediaProgress | null }[]>(rowsKey)
+      ?.map(({ progress }) => [progress?.watched, progress?.positionMs])
+  }
+  const newer = (watched: boolean): MediaProgress => ({
+    ...place('e3', 900_000, Date.now() + HOUR),
+    watched,
+  })
+
+  it.each([
+    ['watched', true, 2 * HOUR],
+    ['not watched', false, 0],
+  ])('marked %s: what was asked, also when the hub answers with a newer row it kept', async (_name, watched, markedAt) => {
+    expect(await mark(watched, newer(!watched))).toEqual([
+      [watched, markedAt],
+      [watched, markedAt],
+      // left after the mark, on another device: the hub kept it and so does the page
+      [!watched, 900_000],
+    ])
+    const entries = client.getQueryData<readonly { item: { id: string } }[]>([
+      ...MEDIA_KEY,
+      'continue',
+    ])
+    expect(entries?.map(({ item }) => item.id)).toEqual(['e3'])
+  })
+
+  it('the tile of a series marked not watched does not take the mark of the episode that was kept', async () => {
+    const list = [...MEDIA_KEY, 'browse', 'series']
+    client.setQueryData(list, {
+      pages: [{ items: [title({ id: 'sr1', kind: 'series' })], total: 1 }],
+      pageParams: [0],
+    })
+    await mark(false, newer(true))
+    const data = client.getQueryData<{
+      pages: readonly { items: readonly { progress: MediaProgress | null }[] }[]
+    }>(list)
+    expect(data?.pages[0]?.items[0]?.progress?.watched).toBe(false)
+  })
+})
+
 describe('a title played on a TV', () => {
   const running = (state: string): Wire => ({
     sessionId: 's1',
@@ -388,6 +450,94 @@ describe('a title played on a TV', () => {
     const hook = await mount()
     await act(() => hook.current.cast.stop({ sessionId: 's1', itemId: 'm1' }))
     expect(cached()).toBeUndefined()
+  })
+
+  it('a closing write that fails after the TV was stopped does not bring the older position back', async () => {
+    const hook = await mount()
+    fakeHost.hub['mediaLibrary.setProgress'] = place('m1', 610_000, 6)
+    await act(() => hook.current.writer.write(write(610_000, true)))
+    let fail: () => void = () => undefined
+    fakeHost.hub['mediaLibrary.setProgress'] = () =>
+      new Promise((_done, reject) => {
+        fail = () => reject(new Error('down'))
+      })
+    await act(() => hook.current.cast.start(start))
+    let closing: Promise<unknown> = Promise.resolve()
+    act(() => {
+      closing = hook.current.writer.write(write(612_000, false))
+    })
+    await settle()
+    await act(() => hook.current.cast.stop({ sessionId: 's1', itemId: 'm1' }))
+    await act(async () => {
+      fail()
+      await closing
+    })
+    expect(cached()).toBeUndefined()
+    // nor does a later write of the same player that fails too
+    fakeHost.hub['mediaLibrary.setProgress'] = refuse
+    await act(() => hook.current.writer.write(write(701_000, false)))
+    expect(cached()).toBeUndefined()
+    // what is written after the TV is this device's again, whatever the hub's clock says
+    fakeHost.hub['mediaLibrary.setProgress'] = place('m1', 720_000, 7)
+    await act(() => hook.current.writer.write(write(720_000, false)))
+    expect(cached()?.positionMs).toBe(720_000)
+  })
+
+  it('nor one that is answered only then', async () => {
+    const hook = await mount()
+    await act(() => hook.current.cast.start(start))
+    let land: (row: MediaProgress) => void = () => undefined
+    fakeHost.hub['mediaLibrary.setProgress'] = () =>
+      new Promise((done) => {
+        land = done
+      })
+    let closing: Promise<unknown> = Promise.resolve()
+    act(() => {
+      closing = hook.current.writer.write(write(612_000, false))
+    })
+    await settle()
+    await act(() => hook.current.cast.stop({ sessionId: 's1', itemId: 'm1' }))
+    await act(async () => {
+      land(place('m1', 612_000, 6))
+      await closing
+    })
+    expect(cached()).toBeUndefined()
+  })
+
+  it('a playback the hub no longer knows drops what was remembered, once', async () => {
+    fakeHost.hub['mediaCast.get'] = running('playing')
+    const remote = () => renderHook(() => useCastSession('s1'), { wrapper })
+    const first = remote()
+    await waitFor(() => expect(first.result.current.data?.state).toBe('playing'))
+    expect(cached()?.positionMs).toBe(600_000)
+    fakeHost.hub['mediaCast.get'] = null
+    await act(() => first.result.current.refetch())
+    expect(cached()).toBeUndefined()
+    client.setQueryData(key('m1'), place('m1', 800_000, 9))
+    remote()
+    await settle()
+    expect(cached()?.positionMs).toBe(800_000)
+  })
+
+  it('also when the hub had lost it before the remote first asked', async () => {
+    const hook = await mount()
+    await act(() => hook.current.cast.start(start))
+    client.setQueryData(key('m1'), place('m1', 600_000, 5))
+    fakeHost.hub['mediaCast.get'] = null
+    renderHook(() => useCastSession('s1'), { wrapper })
+    await waitFor(() => expect(cached()).toBeUndefined())
+  })
+
+  it('and one another device started, known here only from the list', async () => {
+    client.setQueryData(['plugin', 'media', 'cast', 'sessions'], [running('playing')])
+    fakeHost.hub['mediaCast.get'] = null
+    renderHook(() => useCastSession('s1'), { wrapper })
+    await waitFor(() => expect(cached()).toBeUndefined())
+    // heard again it changes nothing, though the old list still names the playback
+    client.setQueryData(key('m1'), place('m1', 800_000, 9))
+    renderHook(() => useCastSession('s1'), { wrapper })
+    await settle()
+    expect(cached()?.positionMs).toBe(800_000)
   })
 
   it('and when the hub says the playback ended, once', async () => {

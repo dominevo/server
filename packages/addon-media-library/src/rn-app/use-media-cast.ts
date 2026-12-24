@@ -5,7 +5,13 @@
  * a read that failed is "unknown" and never an empty list.
  */
 import { useMemo } from 'react'
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { useCapClient } from '@dominevo/viewer-kit'
 import {
   activeSession,
@@ -19,7 +25,7 @@ import {
   type CastStart,
   type CastTarget,
 } from './media-cast.js'
-import { castEnded, castStarted, castStopped } from './media-progress-cache.js'
+import { castEnded, castLost, castStarted, castStopped } from './media-progress-cache.js'
 import { progressKey } from './use-media.js'
 
 export const CAST_CAP = 'mediaCast'
@@ -121,19 +127,34 @@ export function useActiveCast(watching = true): CastSession | null {
   return activeSession(useCastSessions(watching).data, userId)
 }
 
+const sessionKey = (sessionId: string) => [...CAST_KEY, 'session', sessionId] as const
+
+/**
+ * The hub answered that it does not know a playback. Heard again, or after "ended", it changes
+ * nothing. What it played is known from its last answer, or from the list of playbacks.
+ */
+function sessionLost(client: QueryClient, sessionId: string): void {
+  const last = client.getQueryData<CastSession | null>(sessionKey(sessionId))
+  if (last === null || last?.state === 'ended') return
+  const listed = client.getQueryData<readonly CastSession[] | null>([...CAST_KEY, 'sessions'])
+  const session = last ?? listed?.find((one) => one.sessionId === sessionId)
+  castLost(client, progressKey, session?.itemId ?? null)
+}
+
 /** One playback, followed while it runs. `data === null`: the hub no longer knows it. */
 export function useCastSession(sessionId: string): UseQueryResult<CastSession | null> {
   const client = useCapClient()
   const queryClient = useQueryClient()
   return useQuery({
-    queryKey: [...CAST_KEY, 'session', sessionId],
+    queryKey: sessionKey(sessionId),
     staleTime: 0,
     refetchInterval: (query) => sessionRefreshMs(query.state.data),
     queryFn: async () => {
       const session = parseCastSession(
         await client.query(CAST_CAP, 'get', { sessionId }, { deadlineMs: CAST_DEADLINE_MS }),
       )
-      if (session?.state === 'ended') castEnded(queryClient, progressKey, session.itemId)
+      if (session === null) sessionLost(queryClient, sessionId)
+      else if (session.state === 'ended') castEnded(queryClient, progressKey, session.itemId)
       return session
     },
   })

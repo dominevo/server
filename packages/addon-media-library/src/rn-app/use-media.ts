@@ -48,6 +48,7 @@ import {
   keepProgress,
   playsHere,
   readPastWrites,
+  tvTurn,
 } from './media-progress-cache.js'
 import { usePlaybackDevice } from './use-playback-device.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
@@ -462,13 +463,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
     mutationFn: async (input: {
       itemId: string
       watched: boolean
-    }): Promise<MediaProgress | null> => {
-      return parseProgress(
-        await client().mutate(MEDIA_CAP, 'markWatched', {
-          ...stampedWrite(input, Date.now()),
-        }),
-      )
-    },
+      updatedAt: number
+    }): Promise<MediaProgress | null> =>
+      parseProgress(await client().mutate(MEDIA_CAP, 'markWatched', input)),
     onSuccess: (progress, input) => {
       if (progress === null) {
         void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
@@ -476,14 +473,16 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       }
       // A mark on a series answers for one of its episodes; what is cached of the others is not known any more.
       if (progress.itemId !== input.itemId)
-        applyParentMark(queryClient, MEDIA_KEY, input.itemId, progress)
+        applyParentMark(queryClient, MEDIA_KEY, input, progress.itemId)
       keepProgress(queryClient, progressKey(progress.itemId), progress)
       // A paged list is not read again page after page for one mark: its tile takes the new
       // progress where it stands, and the list is only noted as old, to be read when next opened.
+      // One episode that was kept as watched does not make a series marked not watched a watched one.
+      const tile = { ...progress, watched: input.watched && progress.watched }
       queryClient.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: BROWSE_KEY }, (data) =>
         data === undefined
           ? data
-          : { ...data, pages: [...withProgress(data.pages, input.itemId, progress)] },
+          : { ...data, pages: [...withProgress(data.pages, input.itemId, tile)] },
       )
       void queryClient.invalidateQueries({ queryKey: BROWSE_KEY, refetchType: 'none' })
       void queryClient.invalidateQueries({
@@ -497,18 +496,22 @@ export function useMediaProgressWriter(): MediaProgressWriter {
     () => ({
       write: async (input) => {
         const key = progressKey(input.itemId)
+        const turn = tvTurn(queryClient, input.itemId)
         const keep = (position: MediaProgress | null): void => {
           if (position !== null && !isOnTv(queryClient, input.itemId))
             keepProgress(queryClient, key, position)
         }
         if (input.playing) playsHere(queryClient, input.itemId)
         // before the answer, which may never come: the title can be opened again meanwhile
-        keep(written.asked(input.itemId, input.playing))
+        keep(written.asked(input.itemId, input.playing, turn))
         const answer = await setProgress.mutateAsync(input).catch(() => null)
-        keep(written.settled(input.itemId, answer, queryClient.getQueryData(key)))
+        const last = written.settled(input.itemId, answer, queryClient.getQueryData(key), turn)
+        // a TV took or left the title meanwhile: this write is from before
+        if (tvTurn(queryClient, input.itemId) === turn) keep(last)
         return answer
       },
-      markWatched: (itemId, watched) => mark.mutateAsync({ itemId, watched }).catch(() => null),
+      markWatched: (itemId, watched) =>
+        mark.mutateAsync(stampedWrite({ itemId, watched }, Date.now())).catch(() => null),
     }),
     [setProgress.mutateAsync, mark.mutateAsync, queryClient, written],
   )

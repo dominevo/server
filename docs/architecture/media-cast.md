@@ -202,13 +202,19 @@ capability and holds no state of its own:
   hub's answer to `setProgress` is cached when playback stops and at the first position of a title
   that had none, a mark at once, and the later `updatedAt` wins. A stop
   keeps the last write that landed before its own answer, which may never come. A mark on a series
-  forgets the position of every other episode, also under an open page (`media-mark-cache.ts`).
+  forgets the position of every other episode, also under an open page, and the cached rows take the
+  mark that was asked, except a row newer than it, which the hub keeps too (`media-mark-cache.ts`).
 - **A title on a TV has no remembered position.** The hub writes it, so the app drops its cached
-  copy when a TV takes the title, when this person stops it, and when `get` says it ended; the
-  closing player's last write is not cached either, until this device plays the title again. The
+  copy when a TV takes the title, when this person stops it, when `get` says it ended, and when `get`
+  answers `null` (the hub no longer knows the session, so nobody will say where it got to; when the
+  app does not know what that session played, every title it sent to a TV is dropped). The
+  closing player's last write is not cached either, until this device plays the title again, and a
+  position written before a TV took or left the title is never cached after it. The
   app does not hear of an end while no remote is open, nor of a playback another device started:
-  there it learns the position from its next read. The series page sends no start position until
-  `getProgress` answered: the list's copy may be old.
+  there it learns the position from its next read. The film page, the series page and the
+  home's top title ask `getProgress` whatever the list says, "not begun" included, and send no
+  start position until it answered: the list's copy may be old. The position is tied to its title,
+  so a sheet left open while the page moves on to another episode does not start at that one's.
 - **Polling** stops when nobody looks: the sheet asks `listTargets` and `list` only while open,
   the bar only while its screen is focused, and a session that ended is no longer asked.
 - The capability has no method to change the audio or subtitles of a running session and none

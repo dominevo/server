@@ -90,7 +90,9 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   const durationMs = detail?.durationMs ?? null
   const entry = movieEntry(progress, durationMs)
   // Where the TV starts: the last answer about the saved position - not zero while there is none.
-  const cast = useCastSheet({ positionMs: positionKnown ? entry.positionMs : null })
+  const cast = useCastSheet({
+    position: positionKnown ? { itemId: movieId, positionMs: entry.positionMs } : null,
+  })
   // Left on another device of this person: the page says where; while it runs on a TV that banner speaks.
   const elsewhere = pausedElsewhere({
     progress,

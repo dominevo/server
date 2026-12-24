@@ -64,21 +64,34 @@ export function playsHere(client: QueryClient, itemId: string): void {
 
 type ProgressKeyOf = (itemId: string) => QueryKey
 
+/**
+ * How many times a TV took or left each title, per cache. A position this device wrote in an earlier
+ * turn is older than where the TV got to. Counted, not timed: the hub's clock is not this device's.
+ */
+const tvTurns = new WeakMap<QueryClient, ReadonlyMap<string, number>>()
+
+export function tvTurn(client: QueryClient, itemId: string): number {
+  return tvTurns.get(client)?.get(itemId) ?? 0
+}
+
 /** Not known any more: an open page asks again, the others when they open. */
-const forget = (client: QueryClient, key: QueryKey): void =>
-  void client.resetQueries({ queryKey: key, exact: true })
+function forget(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
+  const turns = new Map(tvTurns.get(client))
+  tvTurns.set(client, turns.set(itemId, tvTurn(client, itemId) + 1))
+  void client.resetQueries({ queryKey: keyOf(itemId), exact: true })
+}
 
 /** A TV took the title. It may have replaced an earlier one, so those are forgotten with it. */
 export function castStarted(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
   const sent = new Set([...onTv(client), itemId])
   sentToTv.set(client, sent)
-  for (const id of sent) forget(client, keyOf(id))
+  for (const id of sent) forget(client, keyOf, id)
 }
 
 /** This person stopped the TV: where it got to is the hub's to say. */
 export function castStopped(client: QueryClient, keyOf: ProgressKeyOf, itemId: string): void {
   playsHere(client, itemId)
-  forget(client, keyOf(itemId))
+  forget(client, keyOf, itemId)
 }
 
 /** The hub says the playback ended. Heard again later, or after a stop, it changes nothing. */
@@ -87,32 +100,49 @@ export function castEnded(client: QueryClient, keyOf: ProgressKeyOf, itemId: str
 }
 
 /**
+ * The hub no longer knows a playback (it restarted, or ended it long ago): the TV moved the position
+ * and nobody will say where to. `itemId: null` = this app does not know what it played, so every
+ * title it sent to a TV and has not played since is asked again.
+ */
+export function castLost(client: QueryClient, keyOf: ProgressKeyOf, itemId: string | null): void {
+  if (itemId !== null) castStopped(client, keyOf, itemId)
+  else for (const id of onTv(client)) forget(client, keyOf, id)
+}
+
+/**
  * The answers to one player's writes. Nothing is kept per periodic write, which would redraw the
  * player: `settled` returns the position to keep only once the last write asked said "stopped", or
  * while the cache holds no position at all. `asked` returns, for a stop, the last one that landed:
  * it is kept before the stop is answered, because that answer may never come. A stop whose own
- * write failed keeps it too, whichever order the answers come in.
+ * write failed keeps it too, whichever order the answers come in. `turn` is `tvTurn` when the write
+ * was asked: what landed before a TV took or left the title is never returned after it.
  */
 export interface WrittenProgress {
-  readonly asked: (itemId: string, playing: boolean) => MediaProgress | null
+  readonly asked: (itemId: string, playing: boolean, turn: number) => MediaProgress | null
   readonly settled: (
     itemId: string,
     answer: MediaProgress | null,
     cached: MediaProgress | null | undefined,
+    turn: number,
   ) => MediaProgress | null
 }
 
 export function createWrittenProgress(): WrittenProgress {
   const playingNow = new Map<string, boolean>()
-  const landed = new Map<string, MediaProgress>()
+  const landed = new Map<string, { readonly turn: number; readonly progress: MediaProgress }>()
+  const landedIn = (itemId: string, turn: number): MediaProgress | null => {
+    const last = landed.get(itemId)
+    return last?.turn === turn ? last.progress : null
+  }
   return {
-    asked: (itemId, playing) => {
+    asked: (itemId, playing, turn) => {
       playingNow.set(itemId, playing)
-      return playing ? null : (landed.get(itemId) ?? null)
+      return playing ? null : landedIn(itemId, turn)
     },
-    settled: (itemId, answer, cached) => {
-      if (answer !== null) landed.set(itemId, newerProgress(landed.get(itemId), answer))
-      const last = landed.get(itemId) ?? null
+    settled: (itemId, answer, cached, turn) => {
+      if (answer !== null)
+        landed.set(itemId, { turn, progress: newerProgress(landedIn(itemId, turn), answer) })
+      const last = landedIn(itemId, turn)
       const stopped = playingNow.get(itemId) === false
       return stopped || cached === null || cached === undefined ? last : null
     },

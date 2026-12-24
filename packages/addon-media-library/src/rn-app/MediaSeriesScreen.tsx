@@ -280,14 +280,13 @@ export function MediaSeriesScreen({
   // The episode to resume was left on another device of this person: the page says where.
   const thisDeviceId = usePlaybackDeviceId()
   // The episode's position is re-read while the page is looked at: the list's own copy is as old
-  // as the page. Until that answers the list's is shown, and it claims no playback; `null` is an
-  // answer (never begun), and then there is nothing to resume.
-  const live = useTitleProgress(entry !== null && entry.resume ? entry.item.id : null)
+  // as the page, also where it says "not begun". Until that answers the list's is shown, and it
+  // claims no playback; `null` is an answer (never begun), and then there is nothing to resume.
+  const live = useTitleProgress(entry?.item.id ?? null)
   const resumeProgress = live.data !== undefined ? live.data : (entry?.item.progress ?? null)
   const resumes =
     entry !== null &&
-    entry.resume &&
-    (live.data === undefined || movieEntry(live.data, entry.item.durationMs).resume)
+    (live.data === undefined ? entry.resume : movieEntry(live.data, entry.item.durationMs).resume)
   const elsewhere =
     entry !== null && resumes
       ? pausedElsewhere({
@@ -303,13 +302,15 @@ export function MediaSeriesScreen({
   // On a computer the list ends above the bar: a row of text is never read through it.
   const dock = computer && barSpace > 0 ? insets.bottom + SPACING.lg + barSpace : 0
   // Where a TV starts is the answer about the position, never the list's copy: that one may be old.
-  const castAtMs =
-    entry === null || (entry.resume && live.data === undefined)
-      ? null
-      : resumes
-        ? (resumeProgress?.positionMs ?? 0)
-        : 0
-  const cast = useCastSheet({ positionMs: castAtMs })
+  const cast = useCastSheet({
+    position:
+      entry === null || live.data === undefined
+        ? null
+        : {
+            itemId: entry.item.id,
+            positionMs: movieEntry(live.data, entry.item.durationMs).positionMs,
+          },
+  })
   const onCast = useLatest((): void => {
     if (entry === null) return
     if (live.failed) live.retry()

@@ -208,7 +208,7 @@ export function MediaPlayerScreen({
   // A TV took the title: this device stops its own picture and the remote takes the player's place.
   const cast = useCastSheet({
     replace: true,
-    positionMs: castPositionMs,
+    position: castPositionMs === null ? null : { itemId, positionMs: castPositionMs },
     onStarted: () => {
       reporter.flush(latest.current.positionMs, latest.current.durationMs)
       setPaused(true)

@@ -633,6 +633,72 @@ describe('the series page on a computer', () => {
       expect(starts()).toEqual([])
     }))
 
+  const left = (itemId: string, positionMs: number) => ({
+    itemId,
+    positionMs,
+    durationMs: 6_000_000,
+    watched: false,
+    updatedAt: 1,
+  })
+  const answered = (): Promise<unknown> => act(() => new Promise((done) => setTimeout(done, 30)))
+
+  it('an episode the old list calls not begun starts on the TV where the hub says it was left', () =>
+    onComputer(async () => {
+      const view = mount([], { 'mediaLibrary.getProgress': left('e1', 2_400_000) })
+      expect(await view.findByText(/^Resume S01E01/)).toBeTruthy()
+      fireEvent.click(view.getByTestId('media-series-cast-button'))
+      fireEvent.click(await view.findByText('Play on Living room TV'))
+      await waitFor(() => expect(starts().length).toBe(1))
+      expect(starts()[0]?.input).toMatchObject({ itemId: 'e1', positionMs: 2_397_000 })
+    }))
+
+  it.each([
+    ['has not answered', () => new Promise(() => undefined)],
+    ['failed', () => Promise.reject(new Error('down'))],
+  ])('nor is it sent at zero while the position %s', (_how, answer) =>
+    onComputer(async () => {
+      const view = mount([], { 'mediaLibrary.getProgress': answer })
+      fireEvent.click(await view.findByTestId('media-series-cast-button'))
+      expect(await view.findByTestId('media-cast-position-unknown')).toBeTruthy()
+      fireEvent.click(view.getByTestId('media-cast-start'))
+      await answered()
+      expect(starts()).toEqual([])
+    }))
+
+  it('one the hub says was never begun starts on the TV from the top', () =>
+    onComputer(async () => {
+      const view = mount([], { 'mediaLibrary.getProgress': null })
+      fireEvent.click(await view.findByTestId('media-series-cast-button'))
+      await waitFor(() => expect(view.queryByTestId('media-cast-position-unknown')).toBeNull())
+      fireEvent.click(await view.findByText('Play on Living room TV'))
+      await waitFor(() => expect(starts().length).toBe(1))
+      expect(starts()[0]?.input).toMatchObject({ itemId: 'e1', positionMs: 0 })
+    }))
+
+  it('an open sheet never takes the position of another episode the page moved on to', () =>
+    onComputer(async () => {
+      let answer: (rows: readonly unknown[]) => void = () => undefined
+      const second = { ...first, id: 'e2', episodeNumber: 2, progress: left('e2', 2_400_000) }
+      const view = mount([], {
+        'mediaLibrary.listEpisodes': [first, second].map((e) => ({ ...e, progress: null })),
+        'mediaLibrary.listContinue': () =>
+          new Promise((done) => {
+            answer = done
+          }),
+        'mediaLibrary.getProgress': (input: Readonly<Record<string, unknown>>) =>
+          input.itemId === 'e2' ? left('e2', 2_400_000) : null,
+      })
+      await view.findByText('Play S01E01')
+      fireEvent.click(view.getByTestId('media-series-cast-button'))
+      await view.findByText('Play on Living room TV')
+      answer([{ item: second, progress: left('e2', 2_400_000), upNext: false }])
+      await view.findByText(/^Resume S01E02/)
+      await answered()
+      fireEvent.click(view.getByTestId('media-cast-start'))
+      await answered()
+      expect(starts()).toEqual([])
+    }))
+
   it('the list ends above the bar, so no episode row is read through it', () =>
     onComputer(async () => {
       const view = mount([session()])

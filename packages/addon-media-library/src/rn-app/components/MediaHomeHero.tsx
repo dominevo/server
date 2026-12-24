@@ -62,7 +62,10 @@ export function MediaHomeHero({ hero }: { readonly hero: HomeHero }): React.JSX.
   const entry = movieEntry(hero.begun ? progress : null, durationMs)
   // Where the TV starts: the last answer about the saved position - not zero while there is none.
   const cast = useCastSheet({
-    positionMs: live.data === undefined ? null : movieEntry(live.data, durationMs).positionMs,
+    position:
+      play === null || live.data === undefined
+        ? null
+        : { itemId: play.id, positionMs: movieEntry(live.data, durationMs).positionMs },
   })
   const elsewhere = pausedElsewhere({
     progress,
