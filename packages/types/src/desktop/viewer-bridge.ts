@@ -239,7 +239,11 @@ export type DesktopHubFileRefusal =
  * - `refused`: the request was not acceptable; the hub was never asked.
  * - `failed`: the hub did not hand the file over. `httpStatus` is its answer
  *   (401, 403, 404...), or `null` when there was none: no connection, a redirect
- *   (never followed), or the file could not be written. Nothing is left on disk.
+ *   (never followed), an answer that stopped arriving, a window closed or an app
+ *   quit while it was being saved, or a file that could not be written. The
+ *   chosen file is untouched and the partial file is removed. Only a crash or a
+ *   kill of the app can leave a partial behind, as `<name>.<hex>.part` beside
+ *   the chosen place.
  */
 export type DesktopHubFileResult =
   | { readonly status: 'saved' }

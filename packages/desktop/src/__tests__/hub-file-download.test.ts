@@ -3,13 +3,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  ActiveHubFileDownloads,
+  HubFileStalledError,
   downloadHubFile,
   fileNameFromDisposition,
+  hubFileFetchInit,
   judgeHubFileRequest,
   writeDownload,
   type HubFileBody,
   type HubFileDownloadDeps,
   type HubFileResponse,
+  type WriteDownloadOptions,
 } from '../role/hub-file-download'
 
 const HUB = 'https://hub.example:4443'
@@ -98,17 +102,22 @@ function bodyOf(...chunks: string[]): HubFileBody & { cancelled: number } {
 
 interface Setup {
   readonly deps: HubFileDownloadDeps
+  readonly stop: AbortController
   readonly fetch: ReturnType<typeof vi.fn<HubFileDownloadDeps['fetch']>>
   readonly chooseSavePath: ReturnType<typeof vi.fn<HubFileDownloadDeps['chooseSavePath']>>
   readonly save: ReturnType<typeof vi.fn<HubFileDownloadDeps['save']>>
   readonly logged: () => string
 }
 
-function setup(response: HubFileResponse | Error, chosen: string | null = '/home/op/x.mp4'): Setup {
+type Answer = Pick<HubFileResponse, 'status' | 'contentDisposition' | 'body'> &
+  Partial<Pick<HubFileResponse, 'redirected' | 'url'>>
+
+function setup(response: Answer | Error, chosen: string | null = '/home/op/x.mp4'): Setup {
   const log = vi.fn()
+  const stop = new AbortController()
   const fetch = vi.fn<HubFileDownloadDeps['fetch']>(async () => {
     if (response instanceof Error) throw response
-    return response
+    return { redirected: false, url: null, ...response }
   })
   const chooseSavePath = vi.fn<HubFileDownloadDeps['chooseSavePath']>(async () => chosen)
   const save = vi.fn<HubFileDownloadDeps['save']>(async () => undefined)
@@ -119,10 +128,12 @@ function setup(response: HubFileResponse | Error, chosen: string | null = '/home
     chooseSavePath,
     save,
     downloadsDir: () => '/home/op/Downloads',
+    signal: stop.signal,
     log,
   }
   return {
     deps,
+    stop,
     fetch,
     chooseSavePath,
     save,
@@ -138,10 +149,10 @@ describe('downloadHubFile', () => {
     const body = bodyOf('abc')
     const s = setup({ status: 200, contentDisposition: null, body })
     await expect(downloadHubFile(REQUEST, s.deps)).resolves.toEqual({ status: 'saved' })
-    expect(s.fetch).toHaveBeenCalledWith(URL_WITH_QUERY, { Authorization: TOKEN })
+    expect(s.fetch).toHaveBeenCalledWith(URL_WITH_QUERY, { Authorization: TOKEN }, s.stop.signal)
     // The name comes from the address when nobody suggested one; the query never does.
     expect(s.chooseSavePath).toHaveBeenCalledWith('/home/op/Downloads/file.mp4')
-    expect(s.save).toHaveBeenCalledWith('/home/op/x.mp4', body)
+    expect(s.save).toHaveBeenCalledWith('/home/op/x.mp4', body, s.stop.signal)
     expect(s.logged()).toContain('hub file saved')
     expect(s.logged()).not.toMatch(SECRETS)
   })
@@ -149,7 +160,7 @@ describe('downloadHubFile', () => {
   it('sends no header at all when the page gave none', async () => {
     const s = setup({ status: 200, contentDisposition: null, body: bodyOf('abc') })
     await downloadHubFile({ url: URL_WITH_QUERY }, s.deps)
-    expect(s.fetch).toHaveBeenCalledWith(URL_WITH_QUERY, {})
+    expect(s.fetch).toHaveBeenCalledWith(URL_WITH_QUERY, {}, s.stop.signal)
   })
 
   it('proposes the page name first, then the hub name, each reduced to a file name', async () => {
@@ -186,6 +197,70 @@ describe('downloadHubFile', () => {
     })
     expect(s.fetch).toHaveBeenCalledTimes(1)
     expect(s.save).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['says it was redirected', { redirected: true, url: `${HUB}/elsewhere` }],
+    ['ended on another origin', { redirected: false, url: 'https://other.example/f.mp4' }],
+    ['ended on another port of the hub', { redirected: false, url: 'https://hub.example/f.mp4' }],
+    ['ended on no address at all', { redirected: false, url: 'not a url' }],
+  ])('refuses a 200 answer that %s, and saves nothing', async (_name, where) => {
+    const body = bodyOf('abc')
+    const s = setup({ status: 200, contentDisposition: null, body, ...where })
+    await expect(downloadHubFile(REQUEST, s.deps)).resolves.toEqual({
+      status: 'failed',
+      httpStatus: null,
+    })
+    expect(s.chooseSavePath).not.toHaveBeenCalled()
+    expect(s.save).not.toHaveBeenCalled()
+    expect(body.cancelled).toBe(1)
+    expect(s.logged()).toContain('hub file failed (redirected)')
+    expect(s.logged()).not.toMatch(/other\.example|elsewhere/)
+  })
+
+  it('accepts an answer whose final address is the hub, or is not reported', async () => {
+    const same = setup({
+      status: 200,
+      contentDisposition: null,
+      body: bodyOf('a'),
+      url: `${HUB}/x`,
+    })
+    await expect(downloadHubFile(REQUEST, same.deps)).resolves.toEqual({ status: 'saved' })
+    const unknown = setup({ status: 200, contentDisposition: null, body: bodyOf('a'), url: null })
+    await expect(downloadHubFile(REQUEST, unknown.deps)).resolves.toEqual({ status: 'saved' })
+  })
+
+  it('writes nothing when the download was stopped while the dialog was open', async () => {
+    const body = bodyOf('abc')
+    const s = setup({ status: 200, contentDisposition: null, body })
+    s.chooseSavePath.mockImplementationOnce(async () => {
+      s.stop.abort()
+      return '/home/op/x.mp4'
+    })
+    await expect(downloadHubFile(REQUEST, s.deps)).resolves.toEqual({
+      status: 'failed',
+      httpStatus: null,
+    })
+    expect(s.save).not.toHaveBeenCalled()
+    expect(body.cancelled).toBe(1)
+    expect(s.logged()).toContain('hub file failed (stopped)')
+  })
+
+  it('names a stopped and a stalled write apart from one that could not be written', async () => {
+    const stopped = setup({ status: 200, contentDisposition: null, body: bodyOf('abc') })
+    stopped.save.mockImplementationOnce(async () => {
+      stopped.stop.abort()
+      throw new Error('aborted')
+    })
+    await expect(downloadHubFile(REQUEST, stopped.deps)).resolves.toEqual({
+      status: 'failed',
+      httpStatus: null,
+    })
+    expect(stopped.logged()).toContain('hub file failed (stopped)')
+    const stalled = setup({ status: 200, contentDisposition: null, body: bodyOf('abc') })
+    stalled.save.mockRejectedValueOnce(new HubFileStalledError())
+    await downloadHubFile(REQUEST, stalled.deps)
+    expect(stalled.logged()).toContain('hub file failed (stalled)')
   })
 
   it('reports no answer as a failure with no status, and keeps the error text out of the log', async () => {
@@ -249,7 +324,36 @@ describe('downloadHubFile', () => {
   })
 })
 
+describe('hubFileFetchInit', () => {
+  it('never follows a redirect, and carries the header and the stop signal', () => {
+    const stop = new AbortController()
+    expect(hubFileFetchInit({ Authorization: TOKEN }, stop.signal)).toEqual({
+      headers: { Authorization: TOKEN },
+      redirect: 'error',
+      signal: stop.signal,
+    })
+  })
+})
+
+describe('ActiveHubFileDownloads', () => {
+  it('stops every download still running, and none that ended', () => {
+    const active = new ActiveHubFileDownloads()
+    const first = active.begin()
+    const second = active.begin()
+    active.end(first)
+    expect(active.stopAll()).toBe(1)
+    expect(first.signal.aborted).toBe(false)
+    expect(second.signal.aborted).toBe(true)
+    expect(active.stopAll()).toBe(0)
+  })
+})
+
 describe('writeDownload', () => {
+  const options = (over: Partial<WriteDownloadOptions> = {}): WriteDownloadOptions => ({
+    signal: new AbortController().signal,
+    idleTimeoutMs: 5000,
+    ...over,
+  })
   const dirs: string[] = []
   const dir = (): string => {
     const made = mkdtempSync(join(tmpdir(), 'hub-file-'))
@@ -263,9 +367,98 @@ describe('writeDownload', () => {
   it('writes every chunk to the chosen path and leaves nothing else behind', async () => {
     const folder = dir()
     const target = join(folder, 'clip.mp4')
-    await writeDownload(target, bodyOf('abc', 'def'))
+    await writeDownload(target, bodyOf('abc', 'def'), options())
     expect(readFileSync(target, 'utf8')).toBe('abcdef')
     expect(readdirSync(folder)).toEqual(['clip.mp4'])
+  })
+
+  /** A body whose first chunk arrives and whose second never does. */
+  function hanging(seen: { partial: string[]; cancelled: number }, folder: string): HubFileBody {
+    let reads = 0
+    return {
+      getReader: () => ({
+        read: () => {
+          reads += 1
+          if (reads === 1) {
+            return Promise.resolve({ done: false, value: new TextEncoder().encode('new') })
+          }
+          seen.partial = readdirSync(folder).filter((name) => name !== 'clip.mp4')
+          return new Promise(() => undefined)
+        },
+        cancel: async () => {
+          seen.cancelled += 1
+        },
+      }),
+    }
+  }
+
+  it('gives up on an answer that stops arriving: reader cancelled, partial removed, old file kept', async () => {
+    const folder = dir()
+    const target = join(folder, 'clip.mp4')
+    writeFileSync(target, 'old')
+    const seen = { partial: [''], cancelled: 0 }
+    await expect(
+      writeDownload(target, hanging(seen, folder), options({ idleTimeoutMs: 20 })),
+    ).rejects.toBeInstanceOf(HubFileStalledError)
+    // While it was being written the partial had a visible name beside the target.
+    expect(seen.partial).toHaveLength(1)
+    expect(seen.partial[0]).toMatch(/^clip\.mp4\.[0-9a-f]+\.part$/)
+    expect(seen.cancelled).toBe(1)
+    expect(readFileSync(target, 'utf8')).toBe('old')
+    expect(readdirSync(folder)).toEqual(['clip.mp4'])
+  })
+
+  it('does not count the whole download against the idle time, only each wait', async () => {
+    const folder = dir()
+    const target = join(folder, 'clip.mp4')
+    const chunks = ['a', 'b', 'c', 'd']
+    const slow: HubFileBody = {
+      getReader: () => ({
+        read: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 15))
+          const next = chunks.shift()
+          return next === undefined
+            ? { done: true }
+            : { done: false, value: new TextEncoder().encode(next) }
+        },
+        cancel: async () => undefined,
+      }),
+    }
+    // Four waits of 15 ms are longer than the 40 ms idle time; none of them is.
+    await writeDownload(target, slow, options({ idleTimeoutMs: 40 }))
+    expect(readFileSync(target, 'utf8')).toBe('abcd')
+  })
+
+  it('stops when told to: reader cancelled, partial removed', async () => {
+    const folder = dir()
+    const target = join(folder, 'clip.mp4')
+    const seen = { partial: [''], cancelled: 0 }
+    const stop = new AbortController()
+    const writing = writeDownload(target, hanging(seen, folder), options({ signal: stop.signal }))
+    setTimeout(() => stop.abort(), 20)
+    await expect(writing).rejects.toThrow('stopped')
+    expect(seen.cancelled).toBe(1)
+    expect(readdirSync(folder)).toEqual([])
+  })
+
+  it('writes nothing for a download already stopped', async () => {
+    const folder = dir()
+    const stop = new AbortController()
+    stop.abort()
+    const body = bodyOf('abc')
+    await expect(
+      writeDownload(join(folder, 'clip.mp4'), body, options({ signal: stop.signal })),
+    ).rejects.toThrow('stopped')
+    expect(body.cancelled).toBe(1)
+    expect(readdirSync(folder)).toEqual([])
+  })
+
+  it('lets the answer go when the partial file cannot be created', async () => {
+    const body = bodyOf('abc')
+    await expect(
+      writeDownload(join(dir(), 'no-such-folder', 'clip.mp4'), body, options()),
+    ).rejects.toThrow('ENOENT')
+    expect(body.cancelled).toBe(1)
   })
 
   it('keeps the file that was there when the answer breaks half way', async () => {
@@ -283,7 +476,7 @@ describe('writeDownload', () => {
         cancel: async () => undefined,
       }),
     }
-    await expect(writeDownload(target, broken)).rejects.toThrow('connection lost')
+    await expect(writeDownload(target, broken, options())).rejects.toThrow('connection lost')
     expect(readFileSync(target, 'utf8')).toBe('old')
     expect(readdirSync(folder)).toEqual(['clip.mp4'])
   })

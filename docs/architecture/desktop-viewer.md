@@ -110,11 +110,19 @@ API 4, `role/hub-file-download.ts`), and the shell fetches the file itself:
   run, and only an `Authorization` header. The shell does not know which of
   those hubs the page is connected to.
 - No redirect is followed, so the header goes to the address the page named and
-  nowhere else. A redirect answer is a failure.
+  nowhere else. A redirect answer is a failure, and so is an answer that says it
+  was redirected or came from another origin.
+- Closing the window or quitting the app stops the download. So does an answer
+  that sends nothing for 60 seconds; there is no limit on the whole download.
+  Each ends as a `failed` answer, with the partial file removed.
 - The save dialog opens only after the hub answered 2xx. Any other answer is
   returned to the caller with its status, and its body is never saved.
-- The bytes go to a temporary file beside the chosen one, which replaces it only
-  when it is complete.
+- The bytes go to a temporary file beside the chosen one,
+  `<name>.<hex>.part`, which replaces it only when it is complete. A crash or a
+  kill of the app is the one thing that can leave that file behind. When the
+  folder takes no new file the download fails, even if the chosen file itself
+  could be written: writing into it directly would destroy the old file
+  whenever the answer broke half way.
 - The call answers `saved`, `cancelled`, `refused` with a reason, or `failed`
   with the HTTP status (`null` when the hub did not answer or the file could not
   be written).

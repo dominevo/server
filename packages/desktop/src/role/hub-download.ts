@@ -46,13 +46,14 @@ const FALLBACK_NAME = 'download'
 /** Names a Windows path resolves to a device, with or without an extension. */
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i
 /**
- * Control characters, the characters a file name cannot hold, and the direction
- * overrides (U+202A to U+202E, U+2066 to U+2069) that make a name read backwards.
+ * Control characters, the characters a file name cannot hold, the direction
+ * overrides (U+202A to U+202E, U+2066 to U+2069) that make a name read backwards,
+ * and the zero-width characters (U+200B to U+200F, U+FEFF) that hide in one.
  * Built from escapes in a string so no invisible character sits in this file.
  */
 const UNSAFE_CHARACTERS = new RegExp(
   // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
-  '[\\u0000-\\u001f\\u007f<>:"|?*\\u202a-\\u202e\\u2066-\\u2069]',
+  '[\\u0000-\\u001f\\u007f<>:"|?*\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]',
   'g',
 )
 

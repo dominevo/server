@@ -39,6 +39,9 @@ describe('sanitizeDownloadName', () => {
     expect(sanitizeDownloadName('report\u202Egpj.exe')).toBe('reportgpj.exe')
     expect(sanitizeDownloadName('a\u2066b\u2069.txt')).toBe('ab.txt')
     expect(sanitizeDownloadName('name. . ')).toBe('name')
+    // Zero-width characters hide an extension or make two names look the same.
+    expect(sanitizeDownloadName('in\u200Bvoice\u200D.pdf\uFEFF')).toBe('invoice.pdf')
+    expect(sanitizeDownloadName('a\u200Eb\u200Fc\u200C.txt')).toBe('abc.txt')
   })
 
   it('renames a device name and falls back when nothing is left', () => {

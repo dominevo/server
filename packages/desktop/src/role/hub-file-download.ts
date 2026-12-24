@@ -8,8 +8,11 @@
  * header, and the shell fetches the file itself:
  *  - only an http(s) address on an origin `prepareHub` answered `ready` for, and
  *    only an `Authorization` header;
- *  - no redirect is followed (the injected `fetch` must not follow one), so the
- *    header is never sent anywhere but to the address the page named;
+ *  - no redirect is followed (`hubFileFetchInit`), so the header is never sent
+ *    anywhere but to the address the page named; an answer that says it was
+ *    redirected, or came from another origin, is refused as well;
+ *  - closing the window or quitting stops the download, and so does an answer
+ *    that stops arriving; each ends as a typed failure with nothing left behind;
  *  - the save dialog opens only after the hub answered 2xx with a body. Any other
  *    answer goes back to the caller with its status, and its body is never saved;
  *  - the operator picks the place; the bytes go to a sibling temporary file that
@@ -19,7 +22,7 @@
  * No Electron import: the fetch, the dialog and the window are ports.
  */
 import { randomBytes } from 'node:crypto'
-import { open, rename, rm } from 'node:fs/promises'
+import { type FileHandle, open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { DesktopHubFileRefusal, DesktopHubFileResult } from '@dominevo/viewer-bridge'
 import { sanitizeDownloadName } from './hub-download'
@@ -132,22 +135,106 @@ export interface HubFileResponse {
   readonly status: number
   readonly contentDisposition: string | null
   readonly body: HubFileBody | null
+  /** The fetch followed a redirect to get this answer. */
+  readonly redirected: boolean
+  /** The address the answer came from, or null when the fetch does not report one. */
+  readonly url: string | null
 }
 
 /** The request headers the shell sends: `Authorization`, or none. */
 export type HubFileHeaders = Readonly<Record<string, string>>
 
+/** The options of the one fetch the shell makes for a hub file. */
+export interface HubFileFetchInit {
+  readonly headers: Record<string, string>
+  readonly redirect: 'error'
+  readonly signal: AbortSignal
+}
+
+/**
+ * How the file is asked for. `redirect: 'error'` is what keeps the page's header
+ * from travelling: a redirect fails the fetch before another request is made.
+ */
+export function hubFileFetchInit(headers: HubFileHeaders, signal: AbortSignal): HubFileFetchInit {
+  return { headers: { ...headers }, redirect: 'error', signal }
+}
+
+/** A wait for the next bytes of the answer outlasted the idle time. */
+export class HubFileStalledError extends Error {
+  constructor() {
+    super('stalled')
+    this.name = 'HubFileStalledError'
+  }
+}
+
+/**
+ * The longest wait for the next bytes of an answer. It bounds each wait, not the
+ * whole download: a recording of several gigabytes takes as long as it takes.
+ */
+export const HUB_FILE_IDLE_TIMEOUT_MS = 60_000
+
+/** The downloads in flight, so that closing the window or quitting stops them. */
+export class ActiveHubFileDownloads {
+  private readonly running = new Set<AbortController>()
+
+  begin(): AbortController {
+    const controller = new AbortController()
+    this.running.add(controller)
+    return controller
+  }
+
+  end(controller: AbortController): void {
+    this.running.delete(controller)
+  }
+
+  /** Stop every download still running; answers how many there were. */
+  stopAll(): number {
+    const stopped = this.running.size
+    for (const controller of this.running) controller.abort()
+    this.running.clear()
+    return stopped
+  }
+}
+
 export interface HubFileDownloadDeps {
   readonly isPreparedOrigin: (origin: string) => boolean
   /** Whether there is a window to show the save dialog on. */
   readonly hasWindow: () => boolean
-  /** GET `url` with these headers. Must NOT follow a redirect: it answers with the 3xx, or rejects. */
-  readonly fetch: (url: string, headers: HubFileHeaders) => Promise<HubFileResponse>
+  /**
+   * GET `url` with these headers (`hubFileFetchInit`). Must NOT follow a redirect:
+   * it answers with the 3xx, or rejects. Rejects when `signal` aborts.
+   */
+  readonly fetch: (
+    url: string,
+    headers: HubFileHeaders,
+    signal: AbortSignal,
+  ) => Promise<HubFileResponse>
   /** The system save dialog, opened at `defaultPath`; null when the operator closed it. */
   readonly chooseSavePath: (defaultPath: string) => Promise<string | null>
-  readonly save: (path: string, body: HubFileBody) => Promise<void>
+  /** Write the body to `path`; rejects, leaving nothing behind, when `signal` aborts. */
+  readonly save: (path: string, body: HubFileBody, signal: AbortSignal) => Promise<void>
   readonly downloadsDir: () => string
+  /** Aborted when the window closes or the app quits: the download ends there. */
+  readonly signal: AbortSignal
   readonly log: (message: string) => void
+}
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether the answer came from somewhere else than the address asked for. The
+ * fetch already refuses to follow a redirect; this is the second look, on what
+ * the answer itself says.
+ */
+function wasRedirected(response: HubFileResponse, requestedUrl: string): boolean {
+  if (response.redirected) return true
+  return response.url !== null && originOf(response.url) !== originOf(requestedUrl)
 }
 
 function discard(body: HubFileBody | null): void {
@@ -179,10 +266,18 @@ export async function downloadHubFile(
 
   let response: HubFileResponse
   try {
-    response = await deps.fetch(url, authorization === null ? {} : { Authorization: authorization })
+    response = await deps.fetch(
+      url,
+      authorization === null ? {} : { Authorization: authorization },
+      deps.signal,
+    )
   } catch {
     // The error text can carry the address: it is not logged.
-    return fail(null, 'no answer')
+    return fail(null, deps.signal.aborted ? 'stopped' : 'no answer')
+  }
+  if (wasRedirected(response, url)) {
+    discard(response.body)
+    return fail(null, 'redirected')
   }
   if (response.status < 200 || response.status >= 300 || response.body === null) {
     discard(response.body)
@@ -203,26 +298,85 @@ export async function downloadHubFile(
     deps.log('[viewer] hub file cancelled')
     return { status: 'cancelled' }
   }
+  // The window closed while the dialog was open: nothing is written.
+  if (deps.signal.aborted) {
+    discard(response.body)
+    return fail(null, 'stopped')
+  }
   try {
-    await deps.save(chosen, response.body)
-  } catch {
-    return fail(null, 'not written')
+    await deps.save(chosen, response.body, deps.signal)
+  } catch (err) {
+    if (deps.signal.aborted) return fail(null, 'stopped')
+    return fail(null, err instanceof HubFileStalledError ? 'stalled' : 'not written')
   }
   deps.log('[viewer] hub file saved')
   return { status: 'saved' }
 }
 
+export interface WriteDownloadOptions {
+  /** Aborted to stop the write: the reader is cancelled and the partial file removed. */
+  readonly signal: AbortSignal
+  /** The longest wait for the next bytes (`HUB_FILE_IDLE_TIMEOUT_MS`). */
+  readonly idleTimeoutMs: number
+}
+
+/** The next chunk, unless the wait outlasts the idle time or the download is stopped. */
+function readNext(reader: HubFileReader, options: WriteDownloadOptions): Promise<HubFileChunk> {
+  return new Promise((resolve, reject) => {
+    const onStop = (): void => settle(() => reject(new Error('stopped')))
+    const timer = setTimeout(
+      () => settle(() => reject(new HubFileStalledError())),
+      options.idleTimeoutMs,
+    )
+    const settle = (outcome: () => void): void => {
+      clearTimeout(timer)
+      options.signal.removeEventListener('abort', onStop)
+      outcome()
+    }
+    if (options.signal.aborted) {
+      onStop()
+      return
+    }
+    options.signal.addEventListener('abort', onStop, { once: true })
+    reader.read().then(
+      (chunk) => settle(() => resolve(chunk)),
+      (err: unknown) => settle(() => reject(err instanceof Error ? err : new Error(String(err)))),
+    )
+  })
+}
+
 /**
- * Write a body to `path` through a sibling temporary file: the chosen file is
- * replaced only by a complete one, and a broken answer leaves no partial file.
+ * Write a body to `path` through a sibling temporary file, `<name>.<hex>.part`:
+ * the chosen file is replaced only by a complete one. A broken, stalled or
+ * stopped answer cancels the reader and removes the partial file. Only a crash
+ * or a kill of the app can leave one, and its name is visible on purpose.
+ *
+ * When the partial cannot be created (a folder that takes no new file), the
+ * write fails even if the chosen file itself is writable: writing into it
+ * directly would destroy the old file whenever the answer broke half way.
  */
-export async function writeDownload(path: string, body: HubFileBody): Promise<void> {
-  const partial = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.part`)
+export async function writeDownload(
+  path: string,
+  body: HubFileBody,
+  options: WriteDownloadOptions,
+): Promise<void> {
+  const partial = join(dirname(path), `${basename(path)}.${randomBytes(6).toString('hex')}.part`)
+  if (options.signal.aborted) {
+    discard(body)
+    throw new Error('stopped')
+  }
+  // The partial comes first: an answer nobody can store is let go, not left open.
+  let handle: FileHandle
+  try {
+    handle = await open(partial, 'wx')
+  } catch (err) {
+    discard(body)
+    throw err
+  }
   const reader = body.getReader()
-  const handle = await open(partial, 'wx')
   try {
     for (;;) {
-      const chunk = await reader.read()
+      const chunk = await readNext(reader, options)
       if (chunk.done) break
       if (chunk.value !== undefined) await handle.writeFile(chunk.value)
     }

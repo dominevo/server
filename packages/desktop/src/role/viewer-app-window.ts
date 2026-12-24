@@ -47,7 +47,13 @@ import { cancelAuthSession, openAuthSessionWindow } from './auth-session-window'
 import { CertRejectionMemory, installCertificateTrust } from './cert-trust'
 import { httpStatus } from './http-probe'
 import { SessionDownloads } from './hub-download'
-import { downloadHubFile, writeDownload } from './hub-file-download'
+import {
+  ActiveHubFileDownloads,
+  downloadHubFile,
+  HUB_FILE_IDLE_TIMEOUT_MS,
+  hubFileFetchInit,
+  writeDownload,
+} from './hub-file-download'
 import { KeyHold, wireKeyHold, type KeyHoldDeclare } from './key-hold'
 import { prepareHub, type TrustPrompt } from './hub-prepare'
 import {
@@ -160,6 +166,8 @@ export class ViewerAppWindow {
     onNotAFile: () => undefined,
     log: (message) => this.deps.log(message),
   })
+  /** Hub files being fetched for the page; stopped when the window closes or the app quits. */
+  private readonly hubFiles = new ActiveHubFileDownloads()
   private readonly keyHold = new KeyHold(process.platform)
   private declareHeldKeys: KeyHoldDeclare | null = null
 
@@ -178,6 +186,8 @@ export class ViewerAppWindow {
     })
     ses.protocol.handle(VIEWER_SCHEME, (request) => this.serve(request.url, request.destination))
     this.downloads.attach(ses)
+    // A quit does not wait for a download: it is stopped, and its partial file removed.
+    app.on('before-quit', () => this.stopHubFiles('quit'))
     this.deps.onSession(ses)
     this.registerIpc(ses)
     return ses
@@ -269,6 +279,7 @@ export class ViewerAppWindow {
     })
     closeViewsWhenViewerResets(win.webContents, () => this.appViews.closeAll())
     win.on('closed', () => {
+      this.stopHubFiles('window closed')
       this.appViews.closeAll()
       this.keyHold.end()
       this.declareHeldKeys = null
@@ -393,19 +404,38 @@ export class ViewerAppWindow {
    * header goes to the address it named and nowhere else; the save dialog is a
    * sheet of this window.
    */
-  private downloadHubFile(ses: Session, request: unknown): Promise<DesktopHubFileResult> {
+  private stopHubFiles(why: string): void {
+    const stopped = this.hubFiles.stopAll()
+    if (stopped > 0) this.deps.log(`[viewer] ${stopped} hub file download(s) stopped (${why})`)
+  }
+
+  private async downloadHubFile(ses: Session, request: unknown): Promise<DesktopHubFileResult> {
+    const download = this.hubFiles.begin()
+    try {
+      return await this.runHubFileDownload(ses, request, download.signal)
+    } finally {
+      this.hubFiles.end(download)
+    }
+  }
+
+  private runHubFileDownload(
+    ses: Session,
+    request: unknown,
+    stop: AbortSignal,
+  ): Promise<DesktopHubFileResult> {
     return downloadHubFile(request, {
       isPreparedOrigin: (origin) => this.preparedOrigins.has(origin),
       hasWindow: () => this.win !== null && !this.win.isDestroyed(),
-      fetch: async (url, headers) => {
-        const response = await ses.fetch(url, {
-          headers: { ...headers },
-          redirect: 'error',
-        })
+      signal: stop,
+      fetch: async (url, headers, signal) => {
+        const response = await ses.fetch(url, hubFileFetchInit(headers, signal))
         return {
           status: response.status,
           contentDisposition: response.headers.get('content-disposition'),
           body: response.body,
+          redirected: response.redirected,
+          // Not every fetch reports where its answer came from.
+          url: response.url === '' ? null : response.url,
         }
       },
       chooseSavePath: async (defaultPath) => {
@@ -414,7 +444,8 @@ export class ViewerAppWindow {
         const answer = await dialog.showSaveDialog(owner, { defaultPath })
         return answer.canceled || answer.filePath === '' ? null : answer.filePath
       },
-      save: writeDownload,
+      save: (path, body, signal) =>
+        writeDownload(path, body, { signal, idleTimeoutMs: HUB_FILE_IDLE_TIMEOUT_MS }),
       downloadsDir: () => app.getPath('downloads'),
       log: this.deps.log,
     })
