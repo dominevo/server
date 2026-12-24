@@ -23,7 +23,9 @@ export type DecodeErrorTotals = Readonly<Record<DecodeErrorKind, number>>
 const NONE: DecodeErrorTotals = { missingRef: 0, corrupt: 0, hardware: 0, other: 0 }
 
 const HARDWARE =
-  /vaapi|\bva[A-Z]\w+|hwaccel|hwdownload|hwupload|hwframe|hardware|surface|qsv|cuvid|cuda|nvdec|videotoolbox|d3d11|dxva|failed to (?:sync|begin|render|end|issue|upload|create (?:decode|parameter))/i
+  /vaapi|hwaccel|hwdownload|hwupload|hwframe|hardware|surface|qsv|cuvid|cuda|nvdec|videotoolbox|d3d11|dxva|failed to (?:sync|begin|render|end|issue|upload|create (?:decode|parameter|slice))/i
+/** A VA-API call by its name (`vaEndPicture`). Case matters: "valid" and "value" are not one. */
+const VA_CALL = /\bva[A-Z]\w+/
 const MISSING_REF =
   /could not find ref|missing reference|reference picture missing|frame RPS|co located POCs|reference (?:frames?|count)|unref short|short term buffer/i
 const CORRUPT =
@@ -31,9 +33,23 @@ const CORRUPT =
 
 /** Hardware first: a driver's line may also carry the word "reference" or "invalid". */
 export function classifyDecodeError(message: string): DecodeErrorKind {
-  if (HARDWARE.test(message)) return 'hardware'
+  if (HARDWARE.test(message) || VA_CALL.test(message)) return 'hardware'
   if (MISSING_REF.test(message)) return 'missingRef'
   return CORRUPT.test(message) ? 'corrupt' : 'other'
+}
+
+/**
+ * The decoder's generic line for a picture the accelerator did not take. It is
+ * the same for every backend and names no cause. VideoToolbox writes it for each
+ * picture from a lost slice to the next keyframe, on a healthy GPU, so it is no
+ * evidence of a GPU fault. A driver that fails writes a line of its own first
+ * (`Failed to end picture decode issue`), and that one is.
+ */
+const PICTURE_REFUSED = /hardware accelerator failed to decode picture/i
+
+/** True for a hardware line that says something about the GPU itself. */
+export function isGpuFaultEvidence(message: string): boolean {
+  return classifyDecodeError(message) === 'hardware' && !PICTURE_REFUSED.test(message)
 }
 
 export class DecodeErrorCounter {

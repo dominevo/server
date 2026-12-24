@@ -21,7 +21,7 @@ export type GpuFault =
   | 'filter'
   /** The filter was configured, and the first surface of a dial did not pass through it. */
   | 'filter-probe'
-  /** libav reported hardware errors and no picture came out. */
+  /** libav reported errors of the GPU or its driver, and no picture came out. */
   | 'decoder-errors'
   /** The decoder left the GPU after having worked on it. */
   | 'left-the-gpu'
@@ -47,8 +47,10 @@ export type FilterVerdict =
 export const FILTER_FAILURES_BEFORE_REBUILD = 3
 
 /**
- * libav hardware errors with no decoded picture between them. A lost device
- * writes two or three per picture, so this is under a second of video.
+ * libav lines about the GPU or its driver with no decoded picture between them.
+ * A lost device writes at least one per picture, so this is at most 24 pictures,
+ * about a second of video at 25 fps. The decoder's generic "failed to decode
+ * picture" is not one of them (`isGpuFaultEvidence`).
  */
 export const HARDWARE_ERRORS_BEFORE_REBUILD = 24
 

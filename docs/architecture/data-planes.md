@@ -1378,8 +1378,8 @@ emits `node-decode-failed` once per episode. The exclusion lives in
 is never excluded (cameras stay, the event says so). There is no software fallback.
 
 **A GPU error inside a session** ([D1245](../decisions/adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md)):
-one failed filter call costs one picture. A run of them, or of libav hardware
-errors, makes the worker drop its device context and make a new one (250 ms, 1 s,
+one failed filter call costs one picture. A run of them, or of libav lines
+about the GPU or its driver with no picture between, makes the worker drop its device context and make a new one (250 ms, 1 s,
 2.5 s). When that does not help it sends `hardwareFailed` and ends, and the session
 is journalled `no-first-frame`, also after a first frame. `first-frame` is
 journalled when the first pixels are delivered, not when a picture is decoded.
@@ -1393,6 +1393,10 @@ camera with its own context, so a rebuild stops no other camera. The
 life: libav's ERROR lines are counted and not printed; its FATAL lines are printed
 as `libav fatal: …`, one per 10 s with the number left out.
 `missingRefs` above zero means pictures were lost before the decoder.
+`hardwareErrors` also counts libav's generic `hardware accelerator failed to decode
+picture`, which starts no rebuild: VideoToolbox writes it for every picture from a
+lost slice to the next keyframe. `hardwareErrors` without `gpuRebuilds` on a Mac
+node is therefore loss on the camera's network, not the GPU.
 
 The open episode is persisted ([D1221](../decisions/adr-1221-a-nodes-placement-exclusion-is-a-persisted-episode-and-one-read-names-every-open-placement-issue.md)):
 an orchestrator restart keeps the step and sends no second notice; a runner-ready,

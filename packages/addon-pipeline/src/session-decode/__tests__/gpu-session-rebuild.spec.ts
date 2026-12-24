@@ -150,6 +150,9 @@ vi.mock('node-av', () => ({
   },
 }))
 
+/** The decoder's own line for a picture the accelerator did not take, whatever the reason. */
+const PICTURE_REFUSED = 'hardware accelerator failed to decode picture'
+
 /** The worker's own statistics interval. */
 const METRICS_INTERVAL_MS = 10_000
 
@@ -315,6 +318,38 @@ describe('decode worker: a GPU error', () => {
     expect(gpu.devices).toHaveLength(2)
   })
 
+  it('pictures refused until the next keyframe are counted, and are not a GPU fault', async () => {
+    const s = new Session()
+    await s.start()
+    await s.readOne()
+    const refused = HARDWARE_ERRORS_BEFORE_REBUILD * 3
+    for (let i = 0; i < refused; i += 1) gpu.onLog?.(16, PICTURE_REFUSED)
+    await vi.advanceTimersByTimeAsync(GPU_REBUILD_DELAYS_MS[0] ?? 0)
+    expect(await s.readOne()).toBe('buffer')
+    expect(gpu.devices).toHaveLength(1)
+    expect(s.lines.filter((line) => line.includes('GPU fault'))).toEqual([])
+    await vi.advanceTimersByTimeAsync(METRICS_INTERVAL_MS)
+    expect(s.lines.at(-1)).toContain(`hardwareErrors:${String(refused)},`)
+  })
+
+  it('a VAAPI device that fails every picture gets a new one, on the lines of the driver', async () => {
+    const s = new Session()
+    await s.start()
+    await s.readOne()
+    // What libav writes for one picture whose vaEndPicture fails.
+    const failOnePicture = (): void => {
+      gpu.onLog?.(16, 'Failed to end picture decode issue: 1 (operation failed).')
+      gpu.onLog?.(16, PICTURE_REFUSED)
+    }
+    for (let i = 1; i < HARDWARE_ERRORS_BEFORE_REBUILD; i += 1) failOnePicture()
+    expect(s.lines.filter((line) => line.includes('GPU fault'))).toEqual([])
+    failOnePicture()
+    await vi.advanceTimersByTimeAsync(GPU_REBUILD_DELAYS_MS[0] ?? 0)
+    await settle()
+    expect(gpu.devices.map(({ disposed }) => disposed)).toEqual([true, false])
+    expect(s.lines.filter((line) => line.includes('GPU fault (decoder-errors)'))).toHaveLength(1)
+  })
+
   it('damaged pictures are the stream, not the GPU', async () => {
     const s = new Session()
     await s.start()
@@ -418,6 +453,21 @@ describe('decode worker: a filter that cannot be configured is not a GPU error',
     for (let i = 0; i < FILTER_FAILURES_BEFORE_REBUILD; i += 1) {
       expect(await s.readOne()).toBe('error')
     }
+    await s.picture()
+    expectFullDownload(s)
+  })
+
+  it('a late read of an old surface does not dial a second time', async () => {
+    gpu.unconfigurable = (description) => !description.includes('w=iw:h=ih')
+    const s = new Session()
+    await s.start()
+    for (let i = 0; i < FILTER_FAILURES_BEFORE_REBUILD; i += 1) await s.readOne()
+    const old = s.last('frame')
+    expect(old).toBeDefined()
+    expect(gpu.decoders).toHaveLength(2)
+    s.worker.handleMessage({ kind: 'toBuffer', frameId: old?.frameId ?? -1 })
+    await settle()
+    expect(s.replies.at(-1)).toMatchObject({ kind: 'error', frameId: old?.frameId })
     await s.picture()
     expectFullDownload(s)
   })

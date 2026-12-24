@@ -50,13 +50,24 @@ A client still behind at such a point counts as one missed keyframe. Finishing a
 **A GPU error is answered with a new device context, a bounded number of times,
 and then with the end of the session.** One failed filter call is not a GPU
 error: it costs one picture and the filter is built again. A run of them, a run
-of libav hardware errors with no picture between, a first surface that fails
-inside a configured filter, or a decoder that leaves the GPU is one. The worker then frees
+of libav lines about the GPU or its driver with no picture between, a first
+surface that fails inside a configured filter, or a decoder that leaves the GPU is
+one. The worker then frees
 the device context and makes a new one after 250 ms, 1 s and 2.5 s; the attempts
 are earned back after 60 s. When they are spent it sends `hardwareFailed` and
 ends, and the runner journals a `no-first-frame` outcome, so the node reaches
 `node-decode-failed` by the road of D1207. The CPU is never the answer to a GPU
 error.
+
+**"hardware accelerator failed to decode picture" is not evidence of a GPU
+error.** libav's H.264 and H.265 decoders write that line for every backend and
+name no cause. After one lost slice VideoToolbox refuses each picture until the
+next keyframe, on a healthy GPU, and the line comes once for each. It is counted
+in `hardwareErrors` and starts nothing. On VAAPI a failed driver call writes its own
+line first (`Failed to begin picture decode issue`, `Failed to end picture decode
+issue`), at least one per picture, and that line does count: 24 pictures with none
+decoded between. A hang that libav only meets when it reads the surface fails the
+scale filter, and three of those in a row are the fault.
 
 **A filter that cannot be CONFIGURED is not a GPU error.** That is a property of
 the stream or of the driver, and it says nothing about the GPU's health. The
@@ -87,6 +98,11 @@ fails would clear the failures the last one recorded.
   CPU, as it always was; the worker now says so and holds no device context for it.
 - A call that never returns inside libav cannot be rebuilt from inside. The pull
   deadline ends that worker, and the next one has a new context.
+- A VideoToolbox session that is really dead writes no line that counts. The pull
+  deadline ends that worker.
+- Not known: which of these lines the N100 wrote while it hung (libav's errors were
+  not logged then), and whether another backend's driver reports a damaged picture
+  with a line of its own.
 - A camera whose GPU fails less than once a minute keeps rebuilding: read
   `gpuRebuilds` on the metrics line.
 - The first load of each model on an Intel GPU is slower, by an estimated factor

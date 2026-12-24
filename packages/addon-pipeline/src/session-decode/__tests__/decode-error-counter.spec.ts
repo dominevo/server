@@ -66,6 +66,12 @@ describe('classifyDecodeError', () => {
     ['missing picture in access unit with size 28', 'corrupt'],
     ['Failed to sync surface 0x4: 1 (operation failed).', 'hardware'],
     ['Failed to end picture decode issue: 1 (operation failed).', 'hardware'],
+    ['Failed to begin picture decode issue: 1 (operation failed).', 'hardware'],
+    ['Failed to create slice parameter buffer: 2 (resource allocation failed).', 'hardware'],
+    ['vaEndPicture returned 1', 'hardware'],
+    ['hardware accelerator failed to decode picture', 'hardware'],
+    ['The slice_qp 61 is outside the valid range [0, 51].', 'other'],
+    ['Invalid value for collocated_ref_idx', 'corrupt'],
     ['Failed setup for format vaapi: hwaccel initialisation returned error.', 'hardware'],
     ['Something new', 'other'],
   ])('%s', (message, kind) => {

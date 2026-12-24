@@ -81,7 +81,7 @@ import { PreRollBurst, planPreRollWithinHold } from './pre-roll-burst.js'
 import { PreRollSettleTracker, type PreRollSettleOutcome } from './pre-roll-hold-ledger.js'
 import { OutboundSendTracker } from './bounded-exit.js'
 import { NativeDisposer } from './native-disposer.js'
-import { DecodeErrorCounter } from './decode-error-counter.js'
+import { DecodeErrorCounter, isGpuFaultEvidence } from './decode-error-counter.js'
 import {
   GPU_REBUILD_DELAYS_MS,
   type FilterFailure,
@@ -2684,9 +2684,13 @@ export class DecodeWorkerChild {
     }
   }
 
-  /** One ERROR line of libav. A run of hardware ones with no picture is a GPU fault. */
+  /**
+   * One ERROR line of libav. Every one is counted; a run of those that speak of
+   * the GPU itself, with no picture between them, is a GPU fault.
+   */
   private noteLibavError(message: string): void {
-    if (this.decodeErrors.note(message) !== 'hardware') return
+    this.decodeErrors.note(message)
+    if (!isGpuFaultEvidence(message)) return
     if (this.hwContext === null || this.gpuStep !== null) return
     if (this.gpuRecovery.noteHardwareError()) this.failGpu('decoder-errors', message)
   }
@@ -2904,9 +2908,11 @@ export class DecodeWorkerChild {
    * The scale filter cannot be configured on this stream or with this driver,
    * and no picture failed on the GPU: decode on the same device, download every
    * picture whole and scale on the CPU, as for a backend with no scale filter.
-   * A new device context tries the filter again.
+   * A new device context tries the filter again. A late read of a surface from
+   * before the switch fails here too, and must not end the dial that replaced it.
    */
   private useFullDownload(reason: string): void {
+    if (this.frameMode === 'system') return
     if (this.gpuStep !== null || this.redialAs !== null || this.stopped) return
     this.emitStderr(
       `decode-worker-child: ${this.gpuScaleFilter ?? 'the scale filter'} cannot be configured — ` +
