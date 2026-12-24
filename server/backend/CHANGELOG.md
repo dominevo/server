@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.210] - 2026-12-24
+
 ### Fixed
 
 - Reviews load again, and notifications and personal devices again reach the non-admin users who may see a camera. Addons could not ask the hub who may see it.
