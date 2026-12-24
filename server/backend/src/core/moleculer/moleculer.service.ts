@@ -61,6 +61,8 @@ import {
 } from '@dominevo/server/system'
 import type {
   CapabilityDefinition,
+  ClusterNativeCapsChange,
+  ClusterNativeCapsListener,
   ListedAddonEventKind,
   StatusOverlayAnswer,
 } from '@dominevo/types'
@@ -165,6 +167,8 @@ export class MoleculerService {
    * See `docs/decisions/adr-0188-an-unregister-carries-proof-of-ownership.md`.
    */
   private readonly nodeOwners = new Map<string, ProviderOwnerToken>()
+  /** Who is told when an applied manifest changes a node's native caps (planning#1510). */
+  private readonly nativeCapsListeners = new Set<ClusterNativeCapsListener>()
 
   /**
    * Skips the manifest rebuild for a child re-register that carries nothing new
@@ -1305,10 +1309,19 @@ export class MoleculerService {
   private onRegisterNode(params: RegisterNodeParams, owner?: ProviderOwnerToken): void {
     const previousManifest = this.nodeRegistry.getNodeManifest(params.nodeId)
     const previousOwner = this.nodeOwners.get(params.nodeId)
-    this.nodeRegistry.registerNode(params)
+    const nativeDelta = this.nodeRegistry.registerNode(params)
     if (owner === undefined) this.nodeOwners.delete(params.nodeId)
     else this.nodeOwners.set(params.nodeId, owner)
     this.applyNodeManifest(params, previousManifest, owner, previousOwner)
+    this.announceNativeCapsChange({
+      nodeId: params.nodeId,
+      added: nativeDelta.added,
+      removed: nativeDelta.removed,
+      // Only one live process, heard twice, can retract what it registered. A
+      // manifest that replaces another incarnation's, or a node that carries
+      // no incarnation, is a restart as far as anyone can tell (D49).
+      removalConfirmed: owner !== undefined && owner === previousOwner,
+    })
     // The leaf this node presents NOW is recorded, and a renewal leaf it no longer presents (it
     // reverted to its previous one) is set aside at once.
     this.observePresentedMeshLeaf(params.nodeId)
@@ -1565,9 +1578,40 @@ export class MoleculerService {
   }
 
   /**
+   * Told what every APPLIED manifest changed in a node's device-scoped native
+   * caps (planning#1510), after the registry holds it. A direct call: whoever
+   * keeps per-device state from the native caps (device-manager's stored
+   * features) must not depend on a bus event that may be dropped. A node
+   * going away is deliberately not announced, see `removeNodeFromRegistry`.
+   */
+  onClusterNativeCapsChanged(listener: ClusterNativeCapsListener): () => void {
+    this.nativeCapsListeners.add(listener)
+    return () => {
+      this.nativeCapsListeners.delete(listener)
+    }
+  }
+
+  private announceNativeCapsChange(change: ClusterNativeCapsChange): void {
+    if (change.added.length === 0 && change.removed.length === 0) return
+    for (const listener of this.nativeCapsListeners) {
+      try {
+        listener(change)
+      } catch (err) {
+        this.logger.warn('a native-caps change listener failed', {
+          meta: { nodeId: change.nodeId, error: err instanceof Error ? err.message : String(err) },
+        })
+      }
+    }
+  }
+
+  /**
    * D3: remove a node's manifest from the CapabilityRegistry on disconnect.
    * Unregisters every cap the node's last manifest declared and emits
    * synthetic readiness-down events for each.
+   *
+   * The native caps the node held leave the registry here and nobody is told
+   * (planning#1510): a process that went away has not said its devices lost
+   * anything, and its successor's manifests say what they have.
    */
   private removeNodeFromRegistry(nodeId: string, owner?: ProviderOwnerToken): void {
     const currentOwner = this.nodeOwners.get(nodeId)

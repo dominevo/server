@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The hub serves the calendar reminder settings and the reminders of a calendar event to the apps
+### Changed
+
+- A device's features now follow its provider's registration itself: a capability a running provider adds or drops is reflected at once, even when the notification about it was lost, and a provider restart still removes nothing.
 
 ## [0.1.205] - 2026-12-24
 

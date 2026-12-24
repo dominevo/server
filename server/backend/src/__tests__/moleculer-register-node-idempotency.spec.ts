@@ -25,7 +25,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { z } from 'zod'
 import { CapabilityRegistry } from '@dominevo/server/system'
 import type { RegisterNodeParams } from '@dominevo/server/system'
-import type { CapabilityDefinition, IScopedLogger, SystemEvent } from '@dominevo/types'
+import type {
+  CapabilityDefinition,
+  ClusterNativeCapsChange,
+  ClusterNativeCapsListener,
+  IScopedLogger,
+  SystemEvent,
+} from '@dominevo/types'
 import { MoleculerService } from '../core/moleculer/moleculer.service.js'
 import type { EventBusService } from '../core/events/event-bus.service.js'
 import type { ConfigService } from '../core/config/config.service.js'
@@ -45,7 +51,10 @@ import type { StreamProbeService } from '../core/streaming/stream-probe.service.
  *    `nodeCallFns` after a reduced re-handshake.
  */
 interface RegisterNodeDriver {
-  onRegisterNode: (params: RegisterNodeParams) => void
+  onRegisterNode: (params: RegisterNodeParams, owner?: string) => void
+  /** The teardown `onChildGone` / `$node.disconnected` run. */
+  removeNodeFromRegistry: (nodeId: string, owner?: string) => void
+  onClusterNativeCapsChanged: (listener: ClusterNativeCapsListener) => () => void
   createCapabilityProxy: (
     capabilityName: string,
     nodeId: string,
@@ -383,5 +392,98 @@ describe('MoleculerService.applyNodeManifest — a capability this server does n
     })
 
     expect(unknownCapWarnings(warn)).toHaveLength(0)
+  })
+})
+
+describe('MoleculerService tells its listeners what an applied manifest changed in the native caps (planning#1510)', () => {
+  const NODE = 'hub/reolink'
+  const manifest = (natives: Array<[string, number[]]>): RegisterNodeParams => ({
+    nodeId: NODE,
+    addons: [{ addonId: 'reolink', capabilities: ['cap-alpha'] }],
+    nativeCaps: natives.map(([capName, deviceIds]) => ({ capName, addonId: 'reolink', deviceIds })),
+  })
+  const listen = (harness: Harness): ClusterNativeCapsChange[] => {
+    const seen: ClusterNativeCapsChange[] = []
+    harness.driver.onClusterNativeCapsChanged((change) => seen.push(change))
+    return seen
+  }
+
+  it('a re-register of the same incarnation that adds and drops caps is announced once, the removal confirmed', () => {
+    const harness = createHarness(['cap-alpha'])
+    harness.driver.onRegisterNode(manifest([['ptz', [7, 8]]]), 'hub/reolink#1')
+    const seen = listen(harness)
+
+    harness.driver.onRegisterNode(
+      manifest([
+        ['ptz', [7]],
+        ['doorbell', [7]],
+      ]),
+      'hub/reolink#1',
+    )
+    expect(seen).toEqual([
+      {
+        nodeId: NODE,
+        added: [{ deviceId: 7, capName: 'doorbell', addonId: 'reolink' }],
+        removed: [{ deviceId: 8, capName: 'ptz', addonId: 'reolink' }],
+        removalConfirmed: true,
+      },
+    ])
+  })
+
+  it('a manifest that changes no native cap is not announced', () => {
+    const harness = createHarness(['cap-alpha', 'cap-beta'])
+    harness.driver.onRegisterNode(manifest([['ptz', [7]]]), 'hub/reolink#1')
+    const seen = listen(harness)
+    harness.driver.onRegisterNode(
+      { ...manifest([['ptz', [7]]]), addons: [{ addonId: 'reolink', capabilities: ['cap-beta'] }] },
+      'hub/reolink#1',
+    )
+    expect(seen).toEqual([])
+  })
+
+  it('a successor that registers over its predecessor: what it does not list is not a confirmed removal', () => {
+    const harness = createHarness(['cap-alpha'])
+    harness.driver.onRegisterNode(manifest([['ptz', [7]]]), 'hub/reolink#1')
+    const seen = listen(harness)
+    harness.driver.onRegisterNode(manifest([]), 'hub/reolink#2')
+    expect(seen).toEqual([
+      {
+        nodeId: NODE,
+        added: [],
+        removed: [{ deviceId: 7, capName: 'ptz', addonId: 'reolink' }],
+        removalConfirmed: false,
+      },
+    ])
+  })
+
+  it('a node with no incarnation (an agent) never confirms a removal', () => {
+    const harness = createHarness(['cap-alpha'])
+    harness.driver.onRegisterNode(manifest([['ptz', [7]]]))
+    const seen = listen(harness)
+    harness.driver.onRegisterNode(manifest([]))
+    expect(seen.map((change) => change.removalConfirmed)).toEqual([false])
+  })
+
+  it('a node going away is not announced: a process that left has not said its devices lost anything', () => {
+    const harness = createHarness(['cap-alpha'])
+    harness.driver.onRegisterNode(manifest([['ptz', [7]]]), 'hub/reolink#1')
+    const seen = listen(harness)
+    harness.driver.removeNodeFromRegistry(NODE, 'hub/reolink#1')
+    expect(seen).toEqual([])
+  })
+
+  it('an unsubscribed listener hears nothing, and a throwing one does not stop the registration', () => {
+    const harness = createHarness(['cap-alpha'])
+    const seen: ClusterNativeCapsChange[] = []
+    harness.driver.onClusterNativeCapsChanged(() => {
+      throw new Error('listener failed')
+    })
+    const off = harness.driver.onClusterNativeCapsChanged((change) => seen.push(change))
+    harness.driver.onRegisterNode(manifest([['ptz', [7]]]), 'hub/reolink#1')
+    expect(seen).toHaveLength(1)
+    off()
+    harness.driver.onRegisterNode(manifest([]), 'hub/reolink#1')
+    expect(seen).toHaveLength(1)
+    expect(providerCount(harness.registry, 'cap-alpha')).toBe(1)
   })
 })
