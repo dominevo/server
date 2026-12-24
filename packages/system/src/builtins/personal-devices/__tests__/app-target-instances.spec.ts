@@ -126,9 +126,15 @@ describe('dominevo-app instances', () => {
     expect((await provider.listInstances({ caller: admin })).map((i) => i.id)).toEqual([
       appTargetId(32),
     ])
-    const hook = buildPersonalDeviceRemovalHook(spyLogger(), {
-      revokeForRemoval: async (deviceId) => ((await store.delete(deviceId)) ? 1 : 0),
-    }, { cancelForPhone: () => 0 }, { revoke: () => 0, forget: () => undefined })
+    const hook = buildPersonalDeviceRemovalHook(
+      spyLogger(),
+      {
+        revokeForRemoval: async (deviceId) => ((await store.delete(deviceId)) ? 1 : 0),
+      },
+      { cancelForPhone: () => 0 },
+      { revoke: () => 0, forget: () => undefined },
+      { removeDevice: async () => 0 },
+    )
     await hook.onDeviceRemoved({
       deviceId: 32,
       deletedAt: 1,

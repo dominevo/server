@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Personal device reports may say whether the phone can report its position in the background, and a report whose trail could not be recorded is answered trail-not-recorded
 
+### Changed
+
+- The stays of a personal device can be read for up to 31 days at once
+
 ## [0.1.140] - 2026-12-24
 
 ### Changed

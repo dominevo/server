@@ -17,12 +17,12 @@ import {
 } from '../../device-history/__tests__/support/harness.js'
 import { PersonalDevice } from '../devices/personal-device.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
-import {
-  STAY_LATITUDE_KEY,
-  STAY_LONGITUDE_KEY,
-  StayService,
-  type CoordinateRead,
-} from '../stays/stay-service.js'
+import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { personalDeviceStayRecordKinds } from '../stays/stay-record-kinds.js'
+import { StayRecorder } from '../stays/stay-recorder.js'
+import { StayStore } from '../stays/stay-store.js'
+import { StayService } from '../stays/stay-service.js'
+import { type CoordinateRead, STAY_LATITUDE_KEY, STAY_LONGITUDE_KEY } from '../stays/stay-trail.js'
 
 const DEVICE_ID = 42
 const MINUTE = 60_000
@@ -171,6 +171,7 @@ describe('a trail delivered hours late', () => {
       now: () => h.now(),
       ownerOf: async () => 'u1',
       readCoordinate: (_id, key, from, to) => readCoordinate(h, key, from, to),
+      saved: { first: async () => null, last: async () => null, overlapping: async () => [] },
       places: async () => [],
       reverse: async () => ({ state: 'none' }),
     })
@@ -190,6 +191,47 @@ describe('a trail delivered hours late', () => {
     expect(await latitudes()).toEqual(wanted)
     expect(await longitudes()).toEqual(longitudesBefore)
     expect((await stays.listStays({ ...window, caller: owner })).stays).toEqual(first)
+  })
+
+  it('saves the stays of a late batch from the history itself, once it has written the trail', async () => {
+    const h = await makeHarness({ devices: { [DEVICE_ID]: DeviceType.PersonalDevice } })
+    history = h
+    const device = await phoneOver(h)
+    const now = h.now()
+    const a = now - 6 * HOUR
+    const locations = [
+      { latitude: 10.0, longitude: 20.0, fixAt: a },
+      { latitude: 10.1, longitude: 20.1, fixAt: a + HOUR },
+      { latitude: 10.2, longitude: 20.2, fixAt: now - MINUTE },
+    ]
+    const records = await makeRecordsAccessForOwner('provider-personal-devices')
+    await records.declare(personalDeviceStayRecordKinds)
+    const store = new StayStore(records)
+    const recorder = new StayRecorder({
+      logger: silent as unknown as ConstructorParameters<typeof StayService>[0]['logger'],
+      now: () => h.now(),
+      store,
+      readCoordinate: (_id, key, from, to) => readCoordinate(h, key, from, to),
+      places: async () => [],
+      reverse: async () => ({ state: 'none' }),
+      language: async () => 'en',
+      devices: () => [DEVICE_ID],
+      schedule: () => () => {},
+    })
+    const report = { deviceId: DEVICE_ID, installationId: 'inst-1', at: now, locations }
+    expect((await device.applyReport(report, now)).trail).toBe('recorded')
+    await h.settle()
+    await recorder.run(DEVICE_ID)
+    const saved = await store.overlapping(DEVICE_ID, 0, now)
+    expect(saved.map((s) => [s.startMs, s.body.endMs, s.body.addressState])).toEqual([
+      [a, a + HOUR, 'none'],
+      [a + HOUR, now - MINUTE, 'none'],
+    ])
+    h.advance(11_000)
+    await device.applyReport({ ...report, at: h.now() }, h.now())
+    await h.settle()
+    await recorder.run(DEVICE_ID)
+    expect(await store.overlapping(DEVICE_ID, 0, now)).toEqual(saved)
   })
 
   it('records the trail of a phone the history has not listed yet: it asks the hub', async () => {

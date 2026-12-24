@@ -1159,7 +1159,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.getPushRelayInfo": "The relay address and the hub's anonymous id, which the phone needs to register at the relay.",
   "personalDeviceApp.listMine": "The caller's own registered devices.",
   "personalDeviceApp.listMyGroups": "The groups this phone is a member of, and the categories of system notifications, each with this phone's mute of it. The phone's owner or an admin.",
-  "personalDeviceApp.listStays": "The stays of the device in a window (at most 7 days), oldest first, with an address from the geocoder and the places they fall in. The device's owner or an admin.",
+  "personalDeviceApp.listStays": "The stays of the device in a window (at most 31 days), oldest first, with their address and the places they fall in. A closed stay is saved with its address; the open one is computed on request. The device's owner or an admin.",
   "personalDeviceApp.register": "Register the caller's device for this installation. Idempotent per (installation, user).",
   "personalDeviceApp.registerPush": "Store the phone's push relay registration and its public key. Owner, same installation.",
   "personalDeviceApp.report": "Send what the device knows now. The caller must own the device and run its installation.",

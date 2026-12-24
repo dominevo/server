@@ -28,6 +28,7 @@ import {
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
+  uiLocaleFor,
 } from '@dominevo/types'
 import {
   purgeRetiredBuckets,
@@ -41,7 +42,11 @@ import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
-import { STAY_HISTORY_MAX_POINTS, StayService, type CoordinateRead } from './stays/stay-service.js'
+import { personalDeviceStayRecordKinds } from './stays/stay-record-kinds.js'
+import { STAY_ADDRESS_PASS_MS, StayRecorder } from './stays/stay-recorder.js'
+import { STAY_HISTORY_MAX_POINTS, type StayPorts, StayService } from './stays/stay-service.js'
+import { StayStore } from './stays/stay-store.js'
+import type { CoordinateRead } from './stays/stay-trail.js'
 import { PhoneMuteService } from './notify/phone-mute-service.js'
 import { PhoneMuteStore } from './notify/phone-mutes.js'
 import { neutralBodyPort, readDoorbellCallTexts } from './call/doorbell-call-texts.js'
@@ -126,6 +131,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private callLists: DoorbellCallSettingsStore | null = null
   private phoneMutes: PhoneMuteStore | null = null
   private walkieDnd: WalkieDndStore | null = null
+  private stayRecorder: StayRecorder | null = null
 
   constructor() {
     super({})
@@ -143,6 +149,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await records.declare(personalDevicePushRecordKinds)
     await records.declare(personalDevicePushHubRecordKinds)
     await records.declare(retiredBucketRecordKinds)
+    await records.declare(personalDeviceStayRecordKinds)
     void purgeRetiredBuckets({
       kinds: retiredKindPorts(records),
       dataDir: this.ctx.dataDir,
@@ -236,8 +243,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const walkie = await this.buildWalkie(settings, pushStore, relay, push)
     this.walkieRemoval = walkie.removal
     this.walkieDnd = walkie.dnd
+    const stayStore = new StayStore(records)
+    this.stayRecorder = this.buildStayRecorder(stayStore)
     const removalHook = this.buildRemovalHook(push, walkie.removal)
-    const stays = this.buildStays()
+    const stays = this.buildStays(stayStore)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -767,14 +776,42 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
-  /** Stays: the trail from the device history, the address from `geocoder`, the places from `places`. */
-  private buildStays(): StayService {
-    const api = this.ctx.api
+  /** Saves every closed stay with its address (D1250); its timers go with the addon. */
+  private buildStayRecorder(store: StayStore): StayRecorder {
+    const recorder = new StayRecorder({
+      ...this.stayPorts(),
+      store,
+      language: async () =>
+        uiLocaleFor((await this.ctx.api.system.info.query()).defaultLanguage ?? 'en'),
+      devices: () => personalDeviceRegistry.all().map((handle) => handle.deviceId),
+      schedule: (ms, run) => {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
+    })
+    const pass = setInterval(() => void recorder.pass(), STAY_ADDRESS_PASS_MS)
+    this.ctx.addDisposer(() => {
+      clearInterval(pass)
+      recorder.dispose()
+    })
+    return recorder
+  }
+
+  private buildStays(saved: StayStore): StayService {
     return new StayService({
+      ...this.stayPorts(),
+      saved,
+      ownerOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+    })
+  }
+
+  /** The trail from the device history, the address from `geocoder`, the places from `places`. */
+  private stayPorts(): Pick<StayPorts, 'logger' | 'now' | 'readCoordinate' | 'places' | 'reverse'> {
+    const api = this.ctx.api
+    return {
       logger: this.ctx.logger,
       now: () => Date.now(),
-      ownerOf: async (deviceId) =>
-        (await api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
       readCoordinate: async (deviceId, key, fromMs, toMs): Promise<CoordinateRead> => {
         const result = await api.deviceHistory.query.query({
           deviceId,
@@ -803,7 +840,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           return { state: 'failed' }
         }
       },
-    })
+    }
   }
 
   /** The removal hook, plus the re-point that folds a duplicate phone record into the survivor (planning#1301). */
@@ -811,12 +848,13 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const mutes = this.phoneMutes
     const dnd = this.walkieDnd
     const callLists = this.callLists
-    if (mutes === null || dnd === null || callLists === null) {
+    const stays = this.stayRecorder
+    if (mutes === null || dnd === null || callLists === null || stays === null) {
       throw new Error('provider-personal-devices: the phone stores are not built')
     }
     const ports = this.buildPorts()
     return withPhoneRepoint(
-      buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkie),
+      buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkie, stays),
       {
         logger: this.ctx.logger,
         handles: ports.handles,
@@ -824,6 +862,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         mutes,
         dnd,
         callLists,
+        stays,
       },
     )
   }
@@ -861,6 +900,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
         return created
       },
+      trailRecorded: (deviceId) => this.stayRecorder?.trailRecorded(deviceId),
       ownerOf: async (deviceId) => {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null

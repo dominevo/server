@@ -2,7 +2,7 @@
  * What the personal devices answer to a device re-point (planning#1301): a phone that is one of
  * several records of the same phone hands everything that pointed at it to the survivor, BEFORE the
  * duplicate is removed. The references are the phone's mutes, its walkie do-not-disturb, the doorbell
- * call lists that name it and the watches paired with it. The push registration moves through its
+ * call lists that name it, the watches paired with it and its saved stays. The push registration moves through its
  * own service, and the pending watch pairing grants of the duplicate end with it (five minutes).
  *
  * Every move leaves nothing behind on the duplicate, so a second pass finds nothing to move, and a
@@ -17,6 +17,7 @@ import type {
 import type { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
 import type { PhoneMuteStore } from './notify/phone-mutes.js'
 import type { PersonalDeviceHandle } from './personal-device-ports.js'
+import type { StayRecorder } from './stays/stay-recorder.js'
 import type { WalkieDndStore } from './walkie/walkie-dnd-store.js'
 
 const OWNER = 'provider-personal-devices'
@@ -28,6 +29,7 @@ export interface PhoneRepointDeps {
   readonly mutes: Pick<PhoneMuteStore, 'merge'>
   readonly dnd: Pick<WalkieDndStore, 'moveTo'>
   readonly callLists: Pick<DoorbellCallSettingsStore, 'repointRecipient'>
+  readonly stays: Pick<StayRecorder, 'moveTo'>
 }
 
 const errorText = (error: unknown): string =>
@@ -105,6 +107,16 @@ export function withPhoneRepoint(
             `walkie-dnd:${toDeviceId}`,
             'walkie do-not-disturb',
             moved(dnd),
+            `${fromDeviceId} -> ${toDeviceId}`,
+          )
+        }
+        const stays = await deps.stays.moveTo(fromDeviceId, toDeviceId, dryRun)
+        if (stays !== 'none') {
+          ref(
+            'device-link',
+            `stays:${toDeviceId}`,
+            'saved stays',
+            moved(stays),
             `${fromDeviceId} -> ${toDeviceId}`,
           )
         }

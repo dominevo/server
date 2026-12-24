@@ -1,5 +1,6 @@
 import {
   type CapCaller,
+  type GeoAddress,
   type GeocoderReverseResult,
   type IScopedLogger,
   type PersonalDeviceGetMovementInput,
@@ -10,18 +11,10 @@ import {
   type Stay,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
-import {
-  type CoordinatePoint,
-  clusterStays,
-  distanceM,
-  fixesFromSeries,
-  type RawStay,
-  type TrailFix,
-} from './stay-clustering.js'
-
-/** The history key of each coordinate of the position series (`cap:<cap>.<field>`). */
-export const STAY_LATITUDE_KEY: string = 'cap:location.latitude'
-export const STAY_LONGITUDE_KEY: string = 'cap:location.longitude'
+import { placeIdsAt } from './stay-clustering.js'
+import { type ReadStay, readStays, type StayReading } from './stay-reader.js'
+import type { SavedStay, SavedStayReader } from './stay-store.js'
+import type { ReadCoordinate } from './stay-trail.js'
 
 /** The most points one coordinate read asks of the history (its own ceiling). */
 export const STAY_HISTORY_MAX_POINTS: number = 5000
@@ -32,27 +25,14 @@ export const STAY_ADDRESS_DEADLINE_MS: number = 15_000
 /** How far back the movement of a device is judged. */
 export const MOVEMENT_LOOKBACK_MS: number = 24 * 60 * 60 * 1000
 
-/** One coordinate series over a window, as the history answered it. */
-export interface CoordinateRead {
-  /** The value held into the window (the last point before it); null = none. */
-  readonly held: number | null
-  readonly points: readonly CoordinatePoint[]
-  /** The history cut the answer to its newest points. */
-  readonly truncated: boolean
-}
-
 export interface StayPorts {
   readonly logger: IScopedLogger
   now(): number
   /** The owner device-manager holds; null = no such device. */
   ownerOf(deviceId: number): Promise<string | null>
-  /** One coordinate of the position series over a window; throws when the history cannot answer. */
-  readCoordinate(
-    deviceId: number,
-    key: string,
-    fromMs: number,
-    toMs: number,
-  ): Promise<CoordinateRead>
+  readonly readCoordinate: ReadCoordinate
+  /** The saved stays (D1250); one that throws is logged and the trail alone answers. */
+  readonly saved: SavedStayReader
   /** Every place; throws when it cannot answer. */
   places(): Promise<readonly Place[]>
   /** The address of a position; never throws for a lookup that did not answer (`failed`). */
@@ -68,17 +48,33 @@ interface Called {
   readonly caller: CapCaller
 }
 
-/** Placement is the circle of the place: the stay's centre is inside it. */
-export function placeIdsAt(places: readonly Place[], lat: number, lon: number): string[] {
-  return places
-    .filter((place) => distanceM(place.latitude, place.longitude, lat, lon) <= place.radiusM)
-    .map((place) => place.id)
+const NO_ROWS: SavedStayReader = {
+  first: async () => null,
+  last: async () => null,
+  overlapping: async () => [],
+}
+
+/** `it-IT` and `it` are one language. */
+const languageOf = (locale: string): string => locale.toLowerCase().split(/[-_]/)[0] ?? ''
+
+/** The saved address of a stay, when it has one. */
+function savedAddress(saved: SavedStay | null): GeoAddress | null {
+  return saved?.body.addressState === 'found' ? (saved.body.address ?? null) : null
+}
+
+/** The answer the row alone gives, without asking the geocoder; null = ask. */
+function finalAnswer(saved: SavedStay | null, locale: string): GeocoderReverseResult | null {
+  if (saved?.body.addressState === 'none') return { state: 'none' }
+  const address = savedAddress(saved)
+  const same = languageOf(saved?.body.addressLanguage ?? '') === languageOf(locale)
+  return address !== null && same ? { state: 'found', address } : null
 }
 
 /**
- * `listStays` and `getMovement` of `personal-device-app`: the trail comes from the device
- * history, the stays from {@link clusterStays}, the addresses from the `geocoder` and the places
- * from `places`. Both methods read the same computation, so the "Moving, from X" phrase and the
+ * `listStays` and `getMovement` of `personal-device-app`: the saved stays with the
+ * address they had, and the trail of the device history for what is not saved: the stay that is
+ * open, and the time before the first saved one ({@link readStays}). An address that is not saved,
+ * or is asked in another language, comes from the `geocoder`; the places from `places`. Both methods read the same computation, so the "Moving, from X" phrase and the
  * stay list cannot disagree.
  */
 export class StayService {
@@ -100,20 +96,20 @@ export class StayService {
   ): Promise<PersonalDeviceMovement> {
     await this.gate(input.deviceId, input.caller)
     const now = this.ports.now()
-    const { stays, last } = await this.compute(input.deviceId, now - MOVEMENT_LOOKBACK_MS, now)
-    if (last === null) return { state: 'unknown' }
+    const { stays, lastFix } = await this.compute(input.deviceId, now - MOVEMENT_LOOKBACK_MS, now)
+    if (lastFix === null) return { state: 'unknown' }
     const latest = stays[stays.length - 1]
-    if (latest !== undefined && latest.endMs === null) {
+    if (latest !== undefined && latest.stay.endMs === null) {
       const [stay] = await this.decorate(input.deviceId, [latest], input.locale)
       return stay === undefined ? { state: 'unknown' } : { state: 'at-stay', stay }
     }
-    const left = [...stays].reverse().find((stay) => stay.endMs !== null)
+    const left = [...stays].reverse().find(({ stay }) => stay.endMs !== null)
     if (left === undefined) return { state: 'moving', fromStay: null, sinceMs: null }
     const [fromStay] = await this.decorate(input.deviceId, [left], input.locale)
     return {
       state: 'moving',
       fromStay: fromStay ?? null,
-      sinceMs: left.endMs,
+      sinceMs: left.stay.endMs,
     }
   }
 
@@ -123,45 +119,65 @@ export class StayService {
     if (!caller.isAdmin && owner !== caller.userId) throw personalDeviceError('not-owner', deviceId)
   }
 
-  private async compute(
-    deviceId: number,
-    sinceMs: number,
-    untilMs: number,
-  ): Promise<{
-    readonly stays: RawStay[]
-    readonly last: TrailFix | null
-    readonly truncated: boolean
-  }> {
-    const [lat, lon] = await Promise.all([
-      this.ports.readCoordinate(deviceId, STAY_LATITUDE_KEY, sinceMs, untilMs),
-      this.ports.readCoordinate(deviceId, STAY_LONGITUDE_KEY, sinceMs, untilMs),
-    ])
-    if (lat.truncated || lon.truncated) {
+  private async compute(deviceId: number, sinceMs: number, untilMs: number): Promise<StayReading> {
+    const window = { sinceMs, untilMs, nowMs: this.ports.now() }
+    const reading = await readStays(
+      this.ports.readCoordinate,
+      await this.rows(deviceId),
+      deviceId,
+      window,
+    )
+    if (reading.truncated) {
       this.ports.logger.warn(
         'personal device stays: the history cut the trail to its newest points',
-        {
-          tags: { deviceId },
-          meta: { sinceMs, untilMs },
-        },
+        { tags: { deviceId }, meta: { sinceMs, untilMs } },
       )
     }
-    const fixes = fixesFromSeries(lat.points, lon.points, lat.held, lon.held)
-    const held: TrailFix | null =
-      lat.held === null || lon.held === null
-        ? null
-        : { atMs: sinceMs, lat: lat.held, lon: lon.held, accuracyM: null }
-    const stays = clusterStays(fixes, held, { sinceMs, untilMs, nowMs: this.ports.now() })
-    const last = fixes[fixes.length - 1] ?? held
-    return { stays, last, truncated: lat.truncated || lon.truncated }
+    return reading
+  }
+
+  /** The saved rows, or none when they do not answer: the trail alone still tells the stays. */
+  private async rows(deviceId: number): Promise<SavedStayReader> {
+    try {
+      await this.ports.saved.last(deviceId)
+      return this.ports.saved
+    } catch (err: unknown) {
+      this.ports.logger.warn('personal device stays: the saved stays did not answer', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return NO_ROWS
+    }
+  }
+
+  /** The places as they are now; when they do not answer, a saved stay keeps the ones it had. */
+  private async placesOf(
+    deviceId: number,
+    stays: readonly ReadStay[],
+  ): Promise<(read: ReadStay) => string[]> {
+    try {
+      const places = await this.ports.places()
+      return ({ stay }) => placeIdsAt(places, stay.lat, stay.lon)
+    } catch (err: unknown) {
+      if (stays.some(({ saved }) => (saved?.body.placeIds ?? null) === null)) throw err
+      this.ports.logger.warn(
+        'personal device stays: the places did not answer, the saved ones stand',
+        {
+          tags: { deviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+      return ({ saved }) => saved?.body.placeIds ?? []
+    }
   }
 
   private async decorate(
     deviceId: number,
-    stays: readonly RawStay[],
+    stays: readonly ReadStay[],
     locale: string,
   ): Promise<Stay[]> {
     if (stays.length === 0) return []
-    const places = await this.ports.places()
+    const placeIds = await this.placesOf(deviceId, stays)
     const decorated: Stay[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     let over = false
@@ -173,21 +189,24 @@ export class StayService {
     })
     let pending = 0
     try {
-      for (const stay of stays) {
+      for (const read of stays) {
+        const { stay, saved } = read
+        const known = finalAnswer(saved, locale)
         // Past the deadline no lookup is issued: a flood would trip the geocoder's busy cap.
-        const reply = over
-          ? 'expired'
-          : await Promise.race([this.ports.reverse(deviceId, stay.lat, stay.lon, locale), expired])
-        if (reply === 'expired') {
-          pending += 1
-          decorated.push({
-            ...stay,
-            placeIds: placeIdsAt(places, stay.lat, stay.lon),
-            addressState: 'pending',
-          })
-          continue
-        }
-        if (reply.state === 'failed') {
+        const reply =
+          known ??
+          (over
+            ? 'expired'
+            : await Promise.race([
+                this.ports.reverse(deviceId, stay.lat, stay.lon, locale),
+                expired,
+              ]))
+        const state = reply === 'expired' ? 'pending' : reply.state
+        // The saved address in the hub's language is better than none in the reader's.
+        const address =
+          reply !== 'expired' && reply.state === 'found' ? reply.address : savedAddress(saved)
+        if (state === 'pending' && address === null) pending += 1
+        if (state === 'failed') {
           this.ports.logger.warn('personal device stay address lookup failed', {
             tags: { deviceId },
             meta: { startMs: stay.startMs },
@@ -195,9 +214,9 @@ export class StayService {
         }
         decorated.push({
           ...stay,
-          placeIds: placeIdsAt(places, stay.lat, stay.lon),
-          addressState: reply.state,
-          ...(reply.state === 'found' ? { address: reply.address } : {}),
+          placeIds: placeIds(read),
+          addressState: address === null ? state : 'found',
+          ...(address === null ? {} : { address }),
         })
       }
     } finally {

@@ -685,8 +685,8 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
-/** The longest window `listStays` reads: the raw tier of the position history keeps 7 days at least. */
-export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+/** The longest window `listStays` reads. The closed stays are saved (D1250), so it is a month. */
+export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 31 * 24 * 60 * 60 * 1000
 
 /**
  * How the address of a stay was answered: the geocoder's four states, kept apart (D393), plus
@@ -742,7 +742,7 @@ export const PersonalDeviceListStaysInputSchema = z
     path: ['untilMs'],
   })
   .refine((input) => input.untilMs - input.sinceMs <= PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS, {
-    message: 'the window is at most 7 days',
+    message: 'the window is at most 31 days',
     path: ['untilMs'],
   })
 export type PersonalDeviceListStaysInput = z.infer<typeof PersonalDeviceListStaysInputSchema>
@@ -956,8 +956,9 @@ export const personalDeviceAppCapability = {
       },
     ),
     /**
-     * The stays of the device in a window (at most 7 days), oldest first, with an address from the
-     * `geocoder` and the places they fall in. The device's owner or an admin.
+     * The stays of the device in a window (at most 31 days), oldest first, with their address and the
+     * places they fall in. A closed stay is saved with its address; the open one is computed on
+     * request. The device's owner or an admin.
      */
     listStays: method(PersonalDeviceListStaysInputSchema, PersonalDeviceListStaysResultSchema, {
       role: 'baseline',

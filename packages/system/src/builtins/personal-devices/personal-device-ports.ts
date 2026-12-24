@@ -105,6 +105,8 @@ export interface PersonalDevicePorts {
     userId: string,
     pairedWith?: number,
   ): Promise<PersonalDeviceHandle>
+  /** The history took the trail of a report: the stays are computed later, off the report. */
+  trailRecorded(deviceId: number): void
   /** The owner device-manager holds for a device; null = unowned or unknown. */
   ownerOf(deviceId: number): Promise<string | null>
   /** The owner as device-manager answers it, keeping a missing row apart from an unowned one. */

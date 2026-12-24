@@ -192,6 +192,7 @@ export class PersonalDeviceService {
     // The phone keeps the fixes and sends them again: the live position was not moved, so they are
     // still newer than the stored one. The spacing rule holds the retry for its few seconds only.
     if (outcome.trail === 'not-recorded') return { accepted: false, reason: 'trail-not-recorded' }
+    if (outcome.trail === 'recorded') this.ports.trailRecorded(handle.deviceId)
     return { accepted: true }
   }
 

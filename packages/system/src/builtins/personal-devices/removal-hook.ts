@@ -24,9 +24,16 @@ export interface WalkieRevoker {
   forget(deviceId: number): void
 }
 
+/** What the hook needs of the saved stays: a removed device's rows go. */
+export interface StayRemover {
+  /** Stops the runs of the device and deletes its rows; throws to be retried. */
+  removeDevice(deviceId: number): Promise<number>
+}
+
 /**
  * `device-removal-hook` of the personal devices (D865). A device keeps no data of its own beyond
- * its settings (cleared centrally) and its live handle, plus its push registration: the hook
+ * its settings (cleared centrally) and its live handle, plus its push registration and its saved
+ * stays (rows the hook deletes): the hook
  * drops the handle and revokes the relay device with the send credential, which is still in the
  * keychain because the registration is a row this addon deletes itself, after the relay
  * answered. A tombstone reconcile drives this too, so a device deleted while this addon was down
@@ -37,6 +44,7 @@ export function buildPersonalDeviceRemovalHook(
   push: PushRevoker,
   pairings: PairingCanceller,
   walkie: WalkieRevoker,
+  stays: StayRemover,
 ): IDeviceRemovalHookProvider {
   return {
     onDeviceRemoved: async (input): Promise<DeviceRemovedResult> => {
@@ -58,9 +66,19 @@ export function buildPersonalDeviceRemovalHook(
         })
         throw err
       }
-      return { counts: { 'live-handles': handles, 'push-registrations': registrations, 'watch-pairings': grants, 'walkie-sessions': sessions } }
+      // After the credential, which must never wait for a row to go.
+      const savedStays = await stays.removeDevice(input.deviceId)
+      return {
+        counts: {
+          'live-handles': handles,
+          'push-registrations': registrations,
+          'watch-pairings': grants,
+          'walkie-sessions': sessions,
+          'saved-stays': savedStays,
+        },
+      }
     },
-    // The only other data is the push registration; the hook revokes and deletes it, nothing for the admin cleanup.
+    // The push registration and the saved stays both go with the hook, which the tombstones replay: nothing for the admin cleanup.
     listDeviceData: async () => [],
   }
 }

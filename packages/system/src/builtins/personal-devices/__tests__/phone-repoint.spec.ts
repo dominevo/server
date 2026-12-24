@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DoorbellCallSettingsStore } from '../call/doorbell-call-settings.js'
 import { PhoneMuteStore } from '../notify/phone-mutes.js'
 import type { PersonalDeviceHandle, PersonalDeviceSnapshot } from '../personal-device-ports.js'
-import { withPhoneRepoint } from '../phone-repoint.js'
+import { type PhoneRepointDeps, withPhoneRepoint } from '../phone-repoint.js'
 import { WalkieDndStore } from '../walkie/walkie-dnd-store.js'
 
 const logger: IScopedLogger = {
@@ -75,7 +75,12 @@ function handle(
   return { live, repoint }
 }
 
-async function world(handles: readonly ReturnType<typeof handle>[]) {
+const noStays = { moveTo: async () => 'none' as const }
+
+async function world(
+  handles: readonly ReturnType<typeof handle>[],
+  stays: PhoneRepointDeps['stays'] = noStays,
+) {
   const settings = backend()
   const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
   const dnd = new WalkieDndStore({ settings, logger })
@@ -92,6 +97,7 @@ async function world(handles: readonly ReturnType<typeof handle>[]) {
       mutes,
       dnd,
       callLists,
+      stays,
     },
   )
   return { settings, mutes, dnd, callLists, hook }
@@ -118,6 +124,19 @@ describe('phone re-point', () => {
     expect(w.mutes.readAt(TO, 'g2')).toMatchObject({ muted: true, until: NOW + 900 })
     expect(w.mutes.readAt(FROM, 'g1').muted).toBe(false)
     expect(w.settings.blobs.get(FROM)?.['groupMutes']).toBeUndefined()
+  })
+
+  it('moves the saved stays to the survivor, and only says so on a dry run', async () => {
+    const moveTo = vi.fn(async () => 'merged' as const)
+    const w = await world(standard(), { moveTo })
+    const dry = await w.hook.repointDeviceReferences({ ...run, dryRun: true })
+    expect(moveTo).toHaveBeenLastCalledWith(FROM, TO, true)
+    expect(dry.references.map((r) => [r.label, r.outcome])).toEqual([
+      ['saved stays', 'would-repoint'],
+    ])
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(moveTo).toHaveBeenLastCalledWith(FROM, TO, false)
+    expect(out.references.map((r) => [r.label, r.outcome])).toEqual([['saved stays', 'merged']])
   })
 
   it('moves the do-not-disturb only when the survivor has none of its own', async () => {
@@ -228,6 +247,7 @@ describe('phone re-point', () => {
         mutes: new PhoneMuteStore({ settings, logger, now: () => NOW }),
         dnd: new WalkieDndStore({ settings, logger }),
         callLists,
+        stays: noStays,
       },
     )
     expect((await hook.repointDeviceReferences(run)).read).toBe('failed')
@@ -250,6 +270,7 @@ describe('phone re-point', () => {
         mutes: new PhoneMuteStore({ settings: down, logger, now: () => NOW }),
         dnd,
         callLists,
+        stays: noStays,
       },
     )
     const out = await hook.repointDeviceReferences(run)
@@ -274,6 +295,7 @@ describe('phone re-point', () => {
         mutes,
         dnd: new WalkieDndStore({ settings: down, logger }),
         callLists,
+        stays: noStays,
       },
     )
     const out = await hook.repointDeviceReferences(run)

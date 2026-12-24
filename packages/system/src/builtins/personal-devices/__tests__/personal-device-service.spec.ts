@@ -138,6 +138,7 @@ function harness(): Harness {
   const merge = fakeMerge()
   let nextId = 100
   const ports: PersonalDevicePorts = {
+    trailRecorded: vi.fn(),
     logger: log,
     handles: () => [...devices.values()],
     handle: (id) => devices.get(id) ?? null,
@@ -762,6 +763,21 @@ describe('report: a trail the history cannot take now (planning#1317)', () => {
     if (device === undefined) throw new Error('device not created')
     return { h, deviceId, device }
   }
+
+  it('asks for the stays only when the history took the trail', async () => {
+    const { h, deviceId, device } = await registered()
+    const input = { ...report(deviceId, 'inst-a'), caller: alice }
+    for (const trail of ['none', 'refused', 'not-recorded'] as const) {
+      device.trail = trail
+      h.clock.now += 60_000
+      await h.service.report(input)
+    }
+    expect(h.ports.trailRecorded).not.toHaveBeenCalled()
+    device.trail = 'recorded'
+    h.clock.now += 60_000
+    await h.service.report(input)
+    expect(h.ports.trailRecorded).toHaveBeenCalledExactlyOnceWith(deviceId)
+  })
 
   it('answers trail-not-recorded, and a retry after the spacing goes through', async () => {
     const { h, deviceId, device } = await registered()
