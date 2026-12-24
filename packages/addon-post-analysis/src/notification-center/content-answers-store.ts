@@ -21,7 +21,11 @@ import { z } from 'zod'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import {
+  type AnswerLedgerChoice,
+  type AnswerLedgerHeld,
+  type AnswerLedgerOwner,
   type AnswerLedgerRow,
+  type AnswerLedgerRowChange,
   type AnswerLedgerStep,
   answerLedgerId,
   isLaterRaise,
@@ -40,12 +44,21 @@ const StoredStepSchema = z.object({
   nextAttemptAt: z.number(),
 })
 
+const StoredChoiceSchema = z.object({
+  choice: z.string().min(1),
+  at: z.number(),
+  handed: z.enum(['pending', 'accepted', 'ignored', 'dead']),
+  attempts: z.number().int().min(0),
+  nextAttemptAt: z.number(),
+})
+
 const StoredRowSchema = z.object({
   addonId: z.string().min(1),
   occurrenceKey: z.string().min(1),
   userId: z.string().min(1),
   raisedAt: z.number().optional(),
   steps: z.array(StoredStepSchema),
+  choice: StoredChoiceSchema.optional(),
 })
 
 /** The most rows one hand-over pass reads. */
@@ -81,6 +94,7 @@ function rowOf(stored: StoredRow): AnswerLedgerRow {
     userId,
     ...(raisedAt !== undefined ? { raisedAt } : {}),
     steps: stored.steps.map(strip),
+    ...(stored.choice !== undefined ? { choice: stored.choice } : {}),
   }
 }
 
@@ -94,6 +108,16 @@ function strip(step: AnswerLedgerStep): AnswerLedgerStep {
     handed: step.handed,
     attempts: step.attempts,
     nextAttemptAt: step.nextAttemptAt,
+  }
+}
+
+function stripChoice(choice: AnswerLedgerChoice): AnswerLedgerChoice {
+  return {
+    choice: choice.choice,
+    at: choice.at,
+    handed: choice.handed,
+    attempts: choice.attempts,
+    nextAttemptAt: choice.nextAttemptAt,
   }
 }
 
@@ -111,7 +135,7 @@ export class NcContentAnswersStore {
   }
 
   /** The row of one person on one occurrence, or `null` when they answered nothing. Throws on a failed read. */
-  async read(owner: Omit<AnswerLedgerRow, 'steps'>): Promise<AnswerLedgerRow | null> {
+  async read(owner: AnswerLedgerOwner): Promise<AnswerLedgerRow | null> {
     const stored = await this.readById(
       answerLedgerId(owner.addonId, owner.occurrenceKey, owner.userId),
     )
@@ -131,14 +155,32 @@ export class NcContentAnswersStore {
   }
 
   /**
-   * Change one row: `decide` sees what is stored now and answers the steps to keep. Changes of
-   * one row run one after another, so two requests answering the same step at once meet in
-   * order and the second sees the first. Nothing is written when the steps did not change.
-   * Throws when the read or the write failed.
+   * Change the steps of one row: `decide` sees the steps stored now and answers the ones to
+   * keep. The tapped choice of the row is kept as it is. See `changeRow`.
    */
   async change<T>(
-    owner: Omit<AnswerLedgerRow, 'steps'>,
+    owner: AnswerLedgerOwner,
     decide: (held: readonly AnswerLedgerStep[]) => AnswerLedgerChange<T>,
+  ): Promise<T> {
+    return this.changeRow(owner, (held) => {
+      const change = decide(held.steps)
+      return {
+        steps: change.steps,
+        ...(held.choice !== undefined ? { choice: held.choice } : {}),
+        value: change.value,
+      }
+    })
+  }
+
+  /**
+   * Change one row: `decide` sees what is stored now and answers what to keep. Changes of one
+   * row run one after another, so two requests answering the same step, or tapping two choices,
+   * at once meet in order and the second sees the first. Nothing is written when neither the
+   * steps nor the choice changed. Throws when the read or the write failed.
+   */
+  async changeRow<T>(
+    owner: AnswerLedgerOwner,
+    decide: (held: AnswerLedgerHeld) => AnswerLedgerRowChange<T>,
   ): Promise<T> {
     const id = answerLedgerId(owner.addonId, owner.occurrenceKey, owner.userId)
     const earlier = this.tails.get(id) ?? Promise.resolve()
@@ -160,13 +202,18 @@ export class NcContentAnswersStore {
               occurrenceKey: owner.occurrenceKey,
               steps: stored.steps.length,
               neverHandedOver: dropped.map((step) => step.step),
+              choiceNeverHandedOver: stored.choice?.handed === 'pending',
             },
           })
         }
-        const held = kept?.steps ?? []
+        const held: AnswerLedgerHeld = {
+          steps: kept?.steps ?? [],
+          ...(kept?.choice !== undefined ? { choice: kept.choice } : {}),
+        }
         const change = decide(held)
-        if (change.steps !== held) {
+        if (change.steps !== held.steps || change.choice !== held.choice) {
           const steps = change.steps.map(strip)
+          const choice = change.choice === undefined ? undefined : stripChoice(change.choice)
           // The row's facts are the first writer's: a second device of the same raise keeps them.
           const { raisedAt } = kept ?? owner
           await this.rows.put({
@@ -177,7 +224,8 @@ export class NcContentAnswersStore {
               userId: owner.userId,
               ...(raisedAt !== undefined ? { raisedAt } : {}),
               steps,
-              dueAt: ledgerDueAt(steps),
+              ...(choice !== undefined ? { choice } : {}),
+              dueAt: ledgerDueAt(steps, choice),
             },
           })
         }

@@ -61,8 +61,21 @@ export interface AnswerLedgerStep {
   readonly nextAttemptAt: number
 }
 
-/** Everything one person answered on one occurrence of one addon. */
-export interface AnswerLedgerRow {
+/**
+ * The one choice a person tapped on a raised notification that offered choices, as the ledger
+ * keeps it. The first one stands: there is one per (addon, occurrence, person).
+ */
+export interface AnswerLedgerChoice {
+  readonly choice: string
+  /** When the hub took the tap and saved it: the hand-over's 24 h run from here. */
+  readonly at: number
+  readonly handed: AnswerHandover
+  readonly attempts: number
+  readonly nextAttemptAt: number
+}
+
+/** Whose row it is. */
+export interface AnswerLedgerOwner {
   readonly addonId: string
   readonly occurrenceKey: string
   readonly userId: string
@@ -71,8 +84,27 @@ export interface AnswerLedgerRow {
    * is gone ({@link ANSWERS_NEW_RAISE_AFTER_MS} later at the earliest) starts with no answers.
    */
   readonly raisedAt?: number
-  readonly steps: readonly AnswerLedgerStep[]
 }
+
+/** What a row holds: the answered steps, and the tapped choice when there is one. */
+export interface AnswerLedgerHeld {
+  readonly steps: readonly AnswerLedgerStep[]
+  readonly choice?: AnswerLedgerChoice
+}
+
+/** Everything one person answered on one occurrence of one addon. */
+export interface AnswerLedgerRow extends AnswerLedgerOwner, AnswerLedgerHeld {}
+
+/** What a change to a whole row decided: what to keep, and what the caller wanted to know. */
+export interface AnswerLedgerRowChange<T> extends AnswerLedgerHeld {
+  readonly value: T
+}
+
+/**
+ * What the answer id of a tapped choice is derived from, in the place of a step id. A step id
+ * never holds a `#` (`NotificationAskStepIdSchema`), so the two cannot meet.
+ */
+export const ANSWER_CHOICE_KEY = '#choice'
 
 const digest = (parts: readonly string[]): string =>
   createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 40)
@@ -116,9 +148,37 @@ export function answerIdOf(row: Omit<AnswerLedgerRow, 'steps'>, step: string): s
 }
 
 /** When the earliest pending hand-over of a row is due; `0` when it has none. */
-export function ledgerDueAt(steps: readonly AnswerLedgerStep[]): number {
-  const due = steps.filter((step) => step.handed === 'pending').map((step) => step.nextAttemptAt)
+export function ledgerDueAt(
+  steps: readonly AnswerLedgerStep[],
+  choice?: AnswerLedgerChoice,
+): number {
+  const due = [...steps, ...(choice === undefined ? [] : [choice])]
+    .filter((held) => held.handed === 'pending')
+    .map((held) => held.nextAttemptAt)
   return due.length === 0 ? 0 : Math.max(1, Math.min(...due))
+}
+
+/** What a tapped choice met in the ledger. */
+export type DecidedChoice =
+  | { readonly status: 'saved'; readonly choice: AnswerLedgerChoice }
+  | { readonly status: 'already' }
+  | { readonly status: 'taken'; readonly standing: string }
+
+/** The first choice of a person stands: the same one again is `already`, another one is `taken`. */
+export function decideChoice(
+  held: AnswerLedgerChoice | undefined,
+  choiceId: string,
+  now: number,
+): DecidedChoice {
+  if (held === undefined) {
+    return {
+      status: 'saved',
+      choice: { choice: choiceId, at: now, handed: 'pending', attempts: 0, nextAttemptAt: now },
+    }
+  }
+  return held.choice === choiceId
+    ? { status: 'already' }
+    : { status: 'taken', standing: held.choice }
 }
 
 export interface DecideAnswersInput {

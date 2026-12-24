@@ -1802,6 +1802,8 @@ export default class PipelineAnalyticsAddon
   private ncArtifactIndex: NcArtifactIndex | null = null
   /** What a phone's device credential may open of each app delivery: 24 h, persisted (planning#1384). */
   private readonly ncDeliveryIndex = new NcDeliveryIndex()
+  /** One limiter for the answers route and the choice buttons: a person's requests share a minute. */
+  private readonly ncAnswerRate = new NcAnswerRateLimiter()
   /** Tracking tapes (D681) — hub only; null on a node that does not own the
    *  `artifacts` location or does not post-process. */
   private tapeShelf: TapeShelf | null = null
@@ -2121,6 +2123,11 @@ export default class PipelineAnalyticsAddon
         registry: center.actionTokenRegistry,
         run: (grant) => center.runGrantedAction(grant),
         logger: this.ctx.logger.child('nc-rule-action'),
+        choices: {
+          choices: () => center.raiseChoicePorts(),
+          rate: this.ncAnswerRate,
+          indexRead: () => this.ncDeliveryIndexRead(),
+        },
       }),
     )
     const api = this.ctx.api
@@ -2157,7 +2164,7 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-content'),
         answers: {
           answers: () => center.contentAnswersPorts(),
-          rate: new NcAnswerRateLimiter(),
+          rate: this.ncAnswerRate,
           readRate: new NcAnswerRateLimiter(Date.now, ANSWERS_READ_RATE_MAX),
           indexRead: () => this.ncDeliveryIndexRead(),
         },

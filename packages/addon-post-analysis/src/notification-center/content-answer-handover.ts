@@ -19,6 +19,9 @@
  * in the order of their oldest waiting answer (by save time). A call that timed out is not
  * cancelled: the addon may still run it beside a later one, so order is not promised to it.
  *
+ * The one choice a person tapped on a notification that offered choices travels the same way,
+ * as `kind: 'choice'` with no step, under its own `answerId`.
+ *
  * The addon dedups by `answerId`, which is the same for every attempt. No line logged here
  * carries the choice.
  */
@@ -29,7 +32,9 @@ import type {
 } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import {
+  ANSWER_CHOICE_KEY,
   type AnswerHandover,
+  type AnswerLedgerChoice,
   type AnswerLedgerRow,
   type AnswerLedgerStep,
   answerIdOf,
@@ -52,7 +57,7 @@ export function answerHandoverBackoffMs(attempts: number): number {
 }
 
 export interface NcAnswerHandoverDeps {
-  readonly store: Pick<NcContentAnswersStore, 'due' | 'change'>
+  readonly store: Pick<NcContentAnswersStore, 'due' | 'change' | 'changeRow'>
   /** `notification-answers.deliver` of one addon. Throws when the addon did not answer. */
   readonly deliver: (
     addonId: string,
@@ -64,7 +69,12 @@ export interface NcAnswerHandoverDeps {
   readonly callTimeoutMs?: number
 }
 
-/** What one attempt decided for one step. */
+/** One answer to hand over: a step, or the tapped choice of the row. */
+type Handed =
+  | { readonly kind: 'step'; readonly held: AnswerLedgerStep }
+  | { readonly kind: 'choice'; readonly held: AnswerLedgerChoice }
+
+/** What one attempt decided for one answer. */
 type StepOutcome =
   | { readonly handed: Exclude<AnswerHandover, 'pending'> }
   | { readonly handed: 'pending'; readonly attempts: number; readonly nextAttemptAt: number }
@@ -156,7 +166,7 @@ export class NcAnswerHandover {
       for (const step of row.steps) {
         const now = this.now()
         if (step.handed !== 'pending' || step.nextAttemptAt > now) continue
-        const outcome = await this.attempt(row, step, now)
+        const outcome = await this.attempt(row, { kind: 'step', held: step }, now)
         try {
           await this.deps.store.change(row, (held) => ({
             steps: held.map((kept) =>
@@ -167,10 +177,37 @@ export class NcAnswerHandover {
         } catch (err) {
           // The outcome is not stored, so the step is tried again: the addon dedups by answerId.
           this.deps.logger.warn('the outcome of an answer hand-over could not be stored', {
-            meta: { ...this.naming(row, step), error: errMsg(err) },
+            meta: { ...this.naming(row, { kind: 'step', held: step }), error: errMsg(err) },
           })
         }
       }
+      await this.drainChoice(row)
+    }
+  }
+
+  /** The tapped choice of a row, when its hand-over is due. Never throws. */
+  private async drainChoice(row: AnswerLedgerRow): Promise<void> {
+    const choice = row.choice
+    const now = this.now()
+    if (choice === undefined || choice.handed !== 'pending' || choice.nextAttemptAt > now) return
+    const handed: Handed = { kind: 'choice', held: choice }
+    const outcome = await this.attempt(row, handed, now)
+    try {
+      await this.deps.store.changeRow(row, (held) => ({
+        steps: held.steps,
+        ...(held.choice === undefined
+          ? {}
+          : {
+              choice:
+                held.choice.handed === 'pending' ? { ...held.choice, ...outcome } : held.choice,
+            }),
+        value: undefined,
+      }))
+    } catch (err) {
+      // The outcome is not stored, so the choice is tried again: the addon dedups by answerId.
+      this.deps.logger.warn('the outcome of an answer hand-over could not be stored', {
+        meta: { ...this.naming(row, handed), error: errMsg(err) },
+      })
     }
   }
 
@@ -198,16 +235,20 @@ export class NcAnswerHandover {
     }
   }
 
-  private naming(row: AnswerLedgerRow, step: AnswerLedgerStep): Record<string, unknown> {
-    return { addonId: row.addonId, occurrenceKey: row.occurrenceKey, stepId: step.step }
+  /** What a line names an answer by: its step, or that it is the choice. Never the choice itself. */
+  private naming(row: AnswerLedgerRow, handed: Handed): Record<string, unknown> {
+    return {
+      addonId: row.addonId,
+      occurrenceKey: row.occurrenceKey,
+      ...(handed.kind === 'step' ? { stepId: handed.held.step } : { kind: 'choice' }),
+    }
   }
 
-  private async attempt(
-    row: AnswerLedgerRow,
-    step: AnswerLedgerStep,
-    now: number,
-  ): Promise<StepOutcome> {
-    const naming = this.naming(row, step)
+  private async attempt(row: AnswerLedgerRow, handed: Handed, now: number): Promise<StepOutcome> {
+    const naming = this.naming(row, handed)
+    const step = handed.held
+    // A choice is saved the moment the hub takes it.
+    const savedAt = handed.kind === 'step' ? handed.held.savedAt : handed.held.at
     const giveUp = (reason: string): StepOutcome => {
       this.deps.logger.error('an answer was never taken by its addon: it is given up', {
         meta: { ...naming, reason, attempts: step.attempts },
@@ -215,20 +256,24 @@ export class NcAnswerHandover {
       return { handed: 'dead' }
     }
     // From the save, and never before one attempt: the phone was told `saved`.
-    if (step.attempts > 0 && now - step.savedAt >= ANSWER_HANDOVER_WINDOW_MS)
+    if (step.attempts > 0 && now - savedAt >= ANSWER_HANDOVER_WINDOW_MS)
       return giveUp('not-taken-in-time')
     const attempt = step.attempts + 1
     try {
       const answer = await this.deliverInTime(row.addonId, {
-        answerId: answerIdOf(row, step.step),
-        kind: 'step',
         occurrenceKey: row.occurrenceKey,
         userId: row.userId,
-        stepId: step.step,
         choiceId: step.choice,
-        ...(step.correct !== undefined ? { correct: step.correct } : {}),
         answeredAt: step.at,
         attempt,
+        ...(handed.kind === 'step'
+          ? {
+              answerId: answerIdOf(row, handed.held.step),
+              kind: 'step',
+              stepId: handed.held.step,
+              ...(handed.held.correct !== undefined ? { correct: handed.held.correct } : {}),
+            }
+          : { answerId: answerIdOf(row, ANSWER_CHOICE_KEY), kind: 'choice' }),
       })
       this.deps.logger.info('answer handed to its addon', {
         meta: { ...naming, status: answer.status, attempt, reason: answer.reason ?? null },

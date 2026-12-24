@@ -170,3 +170,58 @@ describe('the centre keeps and hands over the answers of a raised notification',
     expect(wired.calls.map((call) => call.attempt)).toEqual([1, 2])
   })
 })
+
+describe('the centre keeps and hands over the tapped choice of a raised notification', () => {
+  it('no door, no choices; a node with no content store still keeps them', () => {
+    expect(wire({ door: false }).center.raiseChoicePorts()).toBeNull()
+    expect(wire({ content: false }).center.raiseChoicePorts()).not.toBeNull()
+  })
+
+  it('names the choices a raised row offered, and a tapped one is handed over as soon as it is saved', async () => {
+    const wired = wire({ content: false })
+    await wired.center.buildSendProvider()?.raise(
+      Object.assign(
+        {
+          occurrenceKey: 'practice:1',
+          recipients: [{ kind: 'target' as const, targetId: 'phone-ann' }],
+          title: 'Practice',
+          body: 'Three words',
+          choices: [
+            { id: 'h1', label: 'In 1 hour' },
+            { id: 'tomorrow', label: 'Tomorrow' },
+          ],
+        },
+        { callerAddonId: 'words' },
+      ),
+    )
+    const [id] = [...ncTable(wired.world, 'outbox').keys()]
+    const ports = wired.center.raiseChoicePorts()
+    expect(await ports?.raiseOf(id ?? '')).toEqual({
+      addonId: 'words',
+      occurrenceKey: 'practice:1',
+      sourceListed: true,
+      choiceIds: ['h1', 'tomorrow'],
+    })
+    expect(await ports?.raiseOf('nope')).toBeNull()
+    await ports?.changeRow(owner, (held) => ({
+      steps: held.steps,
+      choice: {
+        choice: 'h1',
+        at: wired.now,
+        handed: 'pending',
+        attempts: 0,
+        nextAttemptAt: wired.now,
+      },
+      value: null,
+    }))
+    ports?.saved?.()
+    await vi.waitFor(() => expect(wired.calls).toHaveLength(1))
+    expect(wired.calls[0]).toMatchObject({
+      kind: 'choice',
+      choiceId: 'h1',
+      userId: 'ann',
+      attempt: 1,
+    })
+    expect(wired.calls[0]?.stepId).toBeUndefined()
+  })
+})

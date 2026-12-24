@@ -239,6 +239,9 @@ describe('the hand-over of an answer to its addon (planning#1504)', () => {
         change: async () => {
           throw new Error('store down')
         },
+        changeRow: async () => {
+          throw new Error('store down')
+        },
       },
       deliver: async () => ({ status: 'accepted' }),
       logger: makeRecordingLogger(rig.world.logs),

@@ -450,6 +450,7 @@ import type { NcContentPlanePorts } from './content-plane.js'
 import { NcRaiseAddonState } from './raise/addon-state.js'
 import { NcRaiseProvider } from './raise/provider.js'
 import { raiseOf } from './raise/raise-row.js'
+import { choiceRaiseOf, type NcRaiseChoicePorts } from './raise-choice-plane.js'
 
 /** How often expired review sets are swept. */
 const REVIEW_SWEEP_INTERVAL_MS = 3600_000
@@ -952,6 +953,27 @@ export class NotificationCenter implements NcEventConsumer {
       },
       read: (owner) => ledger.read(owner),
       change: (owner, decide) => ledger.change(owner, decide),
+      saved: () => void this.answerHandover?.run(),
+    }
+  }
+
+  /**
+   * What a tapped choice of a raised notification reads and writes (planning#1504), or `null`
+   * on a node that serves no raise door: the route then answers 503. It needs no content store.
+   */
+  raiseChoicePorts(): NcRaiseChoicePorts | null {
+    const ledger = this.contentAnswers
+    if (ledger === null) return null
+    return {
+      raiseOf: async (deliveryId) => {
+        const entry = await this.outbox.readEntry(deliveryId)
+        if (entry === null) return { row: 'gone' }
+        const raise = raiseOf(entry)
+        return raise === undefined
+          ? { row: 'not-raised' }
+          : { row: 'raised', raise: choiceRaiseOf(raise, entry.createdAt) }
+      },
+      changeRow: (owner, decide) => ledger.changeRow(owner, decide),
       saved: () => void this.answerHandover?.run(),
     }
   }
