@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/addon-export-hap/src/announce-network.ts
   - packages/addon-export-hap/src/hap-export.addon.ts
+  - packages/addon-export-hap/src/accessory-publisher.ts
 ---
 
 ## Context
@@ -52,13 +53,39 @@ ranked in the addon.
   because a role flag moves with no event and events may be lost. A failed read
   changes nothing, nor does an address that is gone while the interface in use
   still exists. Another answer, a new doubt included, is followed only when a
-  second read 15 s later agrees (D49); the bridges are then stopped and started
-  with the identities and pairings they had.
+  second read 15 s later agrees (D49); the bridges are then stopped and started.
+  Usernames, setup codes and ports come from the records and the pairing files
+  stay, so nothing is paired again. The accessory ids stay too (next point).
+- **A stored HAP id is never dropped on its own.** The HAP library keeps the
+  accessory id of everything behind a bridge, and the instance ids of every
+  service and characteristic, in one file per username. By default it drops from
+  that file whatever is not attached when it looks, and it looks at every
+  publish. A bridge is published with its first accessory only, so every start,
+  a restart of the hub included, renumbered all the others, and a controller
+  takes a new id for a new accessory. The purge is off for every accessory that
+  is published, bridge or standalone. The library can only purge "everything not
+  attached now", which cannot tell a removed device from one that is late or
+  missing from a read (D49), so a removed device keeps its lines: its id goes to
+  no other device and it gets the same one back when it is exposed again. The
+  file goes when the pairing does: a bridge regenerated or deleted, a standalone
+  accessory whose pairing is forgotten.
 - **A network counts as reached only when everything is published on it.** Until
   then the failure is in the status and what is missing is tried again after
   15 s, then less often, at most every 5 minutes. A retry touches only what is
   not live: a bridge that did not start, a device or an action whose publish
   failed.
+- **A publish that fails after the start joins the same retry**: a rename, a
+  settings change, a rebuild after the device changed, a bridge restarted by an
+  edit. The device stays exposed as it was last asked for, and the retry ends
+  when it is unexposed, its bridge is disabled or deleted, or the export stops.
+  There is one timer and one queue, so attempts never overlap. The first expose
+  of a device is not retried: the operator gets the error and nothing is saved.
+- **The status of a bridge shows its own failures.** One that cannot publish does
+  not mark the others; the status of the whole export names it.
+- **A "failed publish" is only what `Accessory.publish` rejects**, or a bridge
+  that could not be started. A server that stops listening later, an
+  announcement lost on the network and a device that could not be built are not
+  seen by this retry.
 - **An interface the operator typed always wins** and the internal address is
   not read. One this host does not have is an ERROR and the status error,
   nothing is published on another network in its place, and it is used when it
@@ -82,7 +109,11 @@ later when `local-network` does not answer.
 
 A write from the cap (expose, unexpose, rename, a device setting) runs in the
 same queue as the start and stop of the bridges, so it waits for a start in
-progress and never publishes on a bridge that a move took down.
+progress and never publishes on a bridge that a move took down. One that has
+waited 5 s logs one WARN.
+
+The id file grows by a few lines for each device ever exposed. The update keeps
+the ids it finds stored; what an earlier version dropped before is not recovered.
 
 Restricting the announcement does not restrict who can connect: the HAP ports
 still listen on every address.
@@ -95,4 +126,9 @@ the retry of a failed publish, the operator's entry) and
 `packages/addon-export-hap/src/__tests__/announce-wiring.spec.ts` (the `bind`
 that reaches `Accessory.publish` for a bridge, a camera and an action, what a held
 start publishes and still lists, the status, the retry of only what failed, the
-identities across a move, a write that meets a move).
+pairing identities across a move, a write that meets a move). In the same folder:
+`stable-ids.spec.ts` (accessory and instance ids with the real HAP library, across
+starts, a failed publish, any order, a move and a file stored by an earlier
+version), `late-publish-failure.spec.ts` (failures after the start, their retry
+and its end, the status per bridge) and `queued-writes.spec.ts` (every write
+waits for the queue, the WARN).

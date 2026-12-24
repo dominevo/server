@@ -86,8 +86,12 @@ type InternalReading =
 interface PublishFailure {
   readonly attempts: number
   readonly retryAt: number
-  readonly text: string
+  /** `null` when only some bridges are concerned: each of those says so itself. */
+  readonly text: string | null
 }
+
+/** `publishOn` did its work and something is still not published; the owner knows what, per bridge. */
+export class PartlyUnpublishedError extends Error {}
 
 export interface AnnounceNetworkDeps {
   /** The `interfaceName` setting; blank = automatic. */
@@ -117,10 +121,13 @@ export class AnnounceNetworkWatch {
   private timer: NodeJS.Timeout | null = null
   private chain: Promise<void> = Promise.resolve()
   private stopped = false
+  private publishing = false
+  /** What the owner last said is not published (`noteUnpublished`). */
+  private unpublished: readonly string[] = []
 
   constructor(private readonly deps: AnnounceNetworkDeps) {}
 
-  /** What the operator has to know, or `null`. */
+  /** What the operator has to know about every bridge at once, or `null`. */
   get problem(): string | null {
     return this.notice ?? this.failure?.text ?? null
   }
@@ -128,6 +135,32 @@ export class AnnounceNetworkWatch {
   /** Why HomeKit is on every network although nobody asked for it, or `null`. */
   get everyNetworkReason(): string | null {
     return this.target?.kind === 'every' ? this.target.reason : null
+  }
+
+  /**
+   * What is not published as of now, by any stable key. Something that failed after the start is
+   * tried again like something that failed in it: through the one timer and the one chain of this
+   * watch, so two attempts never overlap. An empty list ends the retries.
+   */
+  noteUnpublished(keys: readonly string[]): void {
+    const isNew = keys.some((key) => !this.unpublished.includes(key))
+    this.unpublished = keys
+    // A publish in progress decides at its end; before the first one there is nothing to retry on.
+    if (this.stopped || this.publishing || this.target === null) return
+    if (keys.length === 0) {
+      if (this.failure === null || this.failure.text !== null) return
+      // A network that was never reached in full still owes its publish, and the log line of it.
+      if (this.settled === null || this.settled.bind !== this.target.bind) return
+      this.failure = null
+    } else if (this.failure === null) {
+      this.failure = firstFailure()
+    } else if (isNew) {
+      const retryAt = Math.min(this.failure.retryAt, Date.now() + NETWORK_UNSETTLED_RECHECK_MS)
+      this.failure = { ...this.failure, retryAt }
+    } else {
+      return
+    }
+    this.schedule()
   }
 
   /** Read now. Serialised; never rejects. */
@@ -272,6 +305,7 @@ export class AnnounceNetworkWatch {
     this.candidate = null
     this.heldSince = null
     this.notice = null
+    this.publishing = true
     try {
       await this.deps.publishOn(network)
     } catch (err) {
@@ -283,14 +317,20 @@ export class AnnounceNetworkWatch {
       this.failure = {
         attempts,
         retryAt: Date.now() + retryMs,
-        text: `HomeKit could not be announced on ${where}: ${errMsg(err)}. It is tried again.`,
+        text:
+          err instanceof PartlyUnpublishedError
+            ? null
+            : `HomeKit could not be announced on ${where}: ${errMsg(err)}. It is tried again.`,
       }
       this.deps.logger.error('export-hap: publishing on the HomeKit network failed', {
         meta: { network: where, attempts, retryMs, error: errMsg(err) },
       })
       return
+    } finally {
+      this.publishing = false
     }
-    this.failure = null
+    // Something else may have failed while this publish was busy with the rest.
+    this.failure = this.unpublished.length > 0 ? firstFailure() : null
     this.logAnnounced(network, this.settled)
     this.settled = network
   }
@@ -338,6 +378,10 @@ export class AnnounceNetworkWatch {
     }
     return readingOf(networks)
   }
+}
+
+function firstFailure(): PublishFailure {
+  return { attempts: 1, retryAt: Date.now() + NETWORK_UNSETTLED_RECHECK_MS, text: null }
 }
 
 /** The network an answered reading, or a wait that ended, asks for. */

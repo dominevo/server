@@ -66,8 +66,17 @@ export interface PublishOptions {
   readonly logger: IScopedLogger
 }
 
-/** Publish a single accessory STANDALONE (unbridged). */
+/**
+ * Publish an accessory with a server of its own: a camera, or a bridge.
+ *
+ * HAP keeps the ids a controller knows an accessory by (the accessory id behind a bridge, the
+ * instance ids of services and characteristics) in a file per username, and by default drops from
+ * it whatever is not attached at the moment it looks, the publish included. A bridge is published
+ * with its first accessory only, so every start renumbered all the others (D1243). Nothing is
+ * dropped here: an id is never given to another accessory, and the file goes with the pairing.
+ */
 export async function publishStandalone(accessory: Accessory, opts: PublishOptions): Promise<void> {
+  accessory.disableUnusedIDPurge()
   const publishInfo: PublishInfo = {
     username: deriveUsername(accessory.UUID),
     pincode: opts.pincode,

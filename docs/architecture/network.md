@@ -216,16 +216,19 @@ The start log says which one and why: `HomeKit is announced on one network
 (no certain one)`; the last one is also a hint in the export status. Attaching a
 second recognised network changes nothing until the `internal` address itself
 moves; two reads must agree, then the bridges are restarted on the new interface
-with their pairings. The setting restricts the
-announcement only, not the addresses the HAP ports listen on.
+with their pairings and with the accessory ids Apple Home knows. HAP stores those
+ids in one file per bridge or standalone accessory; the export never drops one,
+whatever is attached at that moment, and the file goes only with the pairing. The
+setting restricts the announcement only, not the addresses the HAP ports listen on.
 
 ## 7. Failure modes
 
 - HomeKit accessories do not respond and the export status shows an error about the
   network: the chosen interface is not on the hub, the `internal` address could not be
-  read yet (waited for up to 60 s), or a publish failed. A failed publish is tried
-  again by itself, after 15 s and then at most every 5 minutes, and the status names
-  the bridge.
+  read yet (waited for up to 60 s), or a publish failed. A failed publish, at the
+  start or later (a rename, a setting), is tried again by itself, after 15 s and then
+  at most every 5 minutes. Only the bridge concerned is in error, and the status
+  names it. A failure after the publish, such as a lost announcement, is not seen.
 - HomeKit accessories stop responding after an update, with no error, on a hub with
   two networks: the home hub is on the network HomeKit is no longer announced on.
   Enter that interface in **Network interface**, or `::`.

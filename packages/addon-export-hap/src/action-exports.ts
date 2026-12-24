@@ -50,6 +50,8 @@ function errMsg(err: unknown): string {
 export class ActionExports {
   private entries: readonly ActionExportEntry[]
   private readonly mappers = new Map<string, Mapper>()
+  /** Actions whose last publish failed, by id. */
+  private readonly failed = new Set<string>()
 
   constructor(
     private readonly ports: ActionExportPorts,
@@ -71,9 +73,9 @@ export class ActionExports {
     return [...this.mappers.values()].flatMap((m) => m.accessories.map((a) => a.UUID))
   }
 
-  /** The selected actions that have no live switch: their publish failed. */
+  /** The selected actions that have no live switch because their publish failed. */
   unpublished(): readonly string[] {
-    return this.entries.filter((e) => !this.mappers.has(e.actionId)).map((e) => e.actionId)
+    return this.entries.filter((e) => this.failed.has(e.actionId)).map((e) => e.actionId)
   }
 
   /** Publish what of the persisted selection is not live yet. One failure does not stop the rest. */
@@ -103,9 +105,16 @@ export class ActionExports {
       displayName: action.name,
       addedAt: previous?.addedAt ?? Date.now(),
     }
+    const next = [...this.entries.filter((e) => e.actionId !== actionId), entry]
     await this.detach(actionId)
-    await this.attach(entry)
-    await this.save([...this.entries.filter((e) => e.actionId !== actionId), entry])
+    try {
+      await this.attach(entry)
+    } catch (err) {
+      // Exposed before: it stays selected, under the name it has now, and is tried again.
+      if (previous !== undefined) await this.save(next)
+      throw err
+    }
+    await this.save(next)
     this.ports.logger.info('export-hap: exposed action', {
       tags: { actionId },
       meta: { displayName: action.name },
@@ -177,12 +186,15 @@ export class ActionExports {
     } catch (err) {
       for (const accessory of mapper.accessories) await this.ports.unpublish(accessory)
       await mapper.dispose()
+      this.failed.add(entry.actionId)
       throw err
     }
+    this.failed.delete(entry.actionId)
     this.mappers.set(entry.actionId, mapper)
   }
 
   private async detach(actionId: string): Promise<void> {
+    this.failed.delete(actionId)
     const mapper = this.mappers.get(actionId)
     if (mapper === undefined) return
     this.mappers.delete(actionId)

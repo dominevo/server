@@ -83,7 +83,11 @@ import {
   unpublishAccessory,
 } from './accessory-publisher.js'
 import { type ActionExportEntry, ActionExports } from './action-exports.js'
-import { type AnnounceNetwork, AnnounceNetworkWatch } from './announce-network.js'
+import {
+  type AnnounceNetwork,
+  AnnounceNetworkWatch,
+  PartlyUnpublishedError,
+} from './announce-network.js'
 import { BridgeHost } from './bridge-host.js'
 import { BridgeInstance } from './bridge-instance.js'
 import { isBridgeable, shouldBridge } from './bridge-policy.js'
@@ -441,6 +445,9 @@ function generatePincode(): string {
 /** What a change to a record did, as `onChanged` reports it. */
 type InstanceChange = 'created' | 'updated' | 'enabled' | 'deleted'
 
+/** A queued write of the operator that waits longer than this is said once in the log. */
+const QUEUED_WRITE_SLOW_MS = 5_000
+
 const DEFAULT_BRIDGE_NAME = 'Dominevo Bridge'
 
 function buildBridgeUuid(bridgeName: string): string {
@@ -467,6 +474,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   protected readonly bridges = new Map<string, BridgeInstance>()
   /** Start / stop / regenerate of bridges run one at a time: they share one HAP storage. */
   private lifecycle: Promise<void> = Promise.resolve()
+  /** Why an enabled bridge is not (completely) up, by instance id. */
+  private readonly startFailures = new Map<string, string>()
   private lastError: string | undefined
   /** The HomeKit instances (D985): one record per bridge identity. */
   private instances: RecordIntegrationInstances<HapBridgeBody> | null = null
@@ -832,12 +841,31 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
   /** Run one start / stop / regenerate at a time: bridges share one HAP storage and one clip store. */
   protected enqueue<T>(job: () => Promise<T>): Promise<T> {
-    const run = this.lifecycle.then(job)
+    const run = this.lifecycle.then(job).finally(() => this.reportUnpublished())
     this.lifecycle = run.then(
       () => undefined,
       () => undefined,
     )
     return run
+  }
+
+  /** {@link enqueue} for a write of the operator, which says so once when it is kept waiting. */
+  private enqueueWrite<T>(
+    write: string,
+    deviceId: string | number | null,
+    job: () => Promise<T>,
+  ): Promise<T> {
+    const timer = setTimeout(() => {
+      this.ctx.logger.warn('export-hap: a HomeKit change is waiting for the bridges to be ready', {
+        ...(deviceId === null ? {} : { tags: { deviceId: Number(deviceId) } }),
+        meta: { write, waitedMs: QUEUED_WRITE_SLOW_MS },
+      })
+    }, QUEUED_WRITE_SLOW_MS)
+    timer.unref()
+    return this.enqueue(() => {
+      clearTimeout(timer)
+      return job()
+    })
   }
 
   /** The bridge that owns a device: the one that exposes it (the default first), else the default, else any. */
@@ -905,6 +933,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * derive from the records and the pairing files stay, so nothing has to be paired again. One
    * already on it only gets what could not be published before, so a retry disturbs nothing that
    * works. Rejects, naming them, while anything is left unpublished.
+   *
+   * What a controller knows an accessory by is kept too: HAP stores the ids of everything it ever
+   * published here and gives them back (`publishStandalone`).
    */
   protected async publishEveryBridge(network: AnnounceNetwork): Promise<void> {
     const resolved = await this.requireInstances().listResolved()
@@ -912,7 +943,6 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const ordered = resolved.toSorted(
       (x, y) => Number(y.id === HAP_DEFAULT_INSTANCE_ID) - Number(x.id === HAP_DEFAULT_INSTANCE_ID),
     )
-    const failed: string[] = []
     for (const row of ordered) {
       try {
         const running = this.bridges.get(row.id)
@@ -922,34 +952,57 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         } else {
           await this.startInstance(row.id)
         }
-        const missing = this.unpublishedOf(row.id, row.enabled)
-        if (missing !== null) failed.push(`${row.body.name} (${missing})`)
       } catch (err) {
-        failed.push(`${row.body.name} (${errMsg(err)})`)
         this.ctx.logger.error('export-hap: bridge failed to start', {
           meta: { instanceId: row.id, error: errMsg(err) },
         })
       }
     }
-    if (failed.length > 0) throw new Error(`not published: ${failed.join(', ')}`)
+    const problem = this.unpublishedProblem(undefined)
+    if (problem !== null) throw new PartlyUnpublishedError(problem)
   }
 
-  /** What an enabled bridge should have on the network and has not, or `null`. */
-  private unpublishedOf(id: string, enabled: boolean): string | null {
-    const inst = this.bridges.get(id)
-    if (inst === undefined) return enabled ? 'its setup code is not available' : null
-    const devices = inst.publishFailed.size
-    const actions = inst.actionExports?.unpublished().length ?? 0
-    if (devices + actions === 0) return null
-    return `${devices} devices and ${actions} actions`
+  /** The exposed devices of a bridge whose publish failed and that are not live since. */
+  private unpublishedDevices(inst: BridgeInstance): readonly string[] {
+    return [...inst.publishFailed].filter(
+      (id) => !inst.exposed.has(id) && inst.findEntry(Number.parseInt(id, 10)) !== null,
+    )
+  }
+
+  /** What one bridge, or (no id) any of them, should have on the network and has not, or `null`. */
+  private unpublishedProblem(instanceId: string | undefined): string | null {
+    const wanted = (id: string) => instanceId === undefined || id === instanceId
+    const parts = [...this.startFailures].flatMap(([id, why]) => (wanted(id) ? [why] : []))
+    for (const inst of this.bridges.values()) {
+      if (!wanted(inst.id) || this.startFailures.has(inst.id)) continue
+      const devices = this.unpublishedDevices(inst).length
+      const actions = inst.actionExports?.unpublished().length ?? 0
+      if (devices + actions === 0) continue
+      parts.push(`${inst.name} (${devices} devices and ${actions} actions)`)
+    }
+    return parts.length === 0
+      ? null
+      : `Not published to HomeKit: ${parts.join(', ')}. It is tried again.`
+  }
+
+  /** Tell the network watch what is not published: it holds the one retry of all of it (D1243). */
+  private reportUnpublished(): void {
+    this.announce?.noteUnpublished([
+      ...[...this.startFailures.keys()].map((id) => `bridge:${id}`),
+      ...[...this.bridges.values()].flatMap((inst) => [
+        ...this.unpublishedDevices(inst).map((id) => `device:${inst.id}:${id}`),
+        ...(inst.actionExports?.unpublished() ?? []).map((id) => `action:${inst.id}:${id}`),
+      ]),
+    ])
   }
 
   /** Only the accessories whose publish failed: the ones that are live stay as they are. */
   private async publishWhatFailed(inst: BridgeInstance): Promise<void> {
-    for (const deviceId of Array.from(inst.publishFailed)) {
+    for (const deviceId of this.unpublishedDevices(inst)) {
       const entry = inst.findEntry(Number.parseInt(deviceId, 10))
-      if (entry === null || inst.exposed.has(deviceId)) inst.publishFailed.delete(deviceId)
-      else await this.reattachOnBoot(inst, entry)
+      // A reconcile that is at this device publishes it itself, or leaves it for the next attempt.
+      if (entry === null || inst.reconcileFlights.has(deviceId)) continue
+      await this.runFlight(inst, deviceId, () => this.reattachOnBoot(inst, entry))
     }
     await inst.actionExports?.attachAll()
   }
@@ -1024,6 +1077,26 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
   /** Bring a record's runtime up from the record: (re)publish its bridge and every exposed device. */
   protected async startInstance(id: string): Promise<void> {
+    try {
+      await this.bringUp(id)
+    } catch (err) {
+      const name = this.bridges.get(id)?.name ?? (await this.bridgeNameOf(id))
+      this.startFailures.set(id, `${name} (${errMsg(err)})`)
+      throw err
+    }
+  }
+
+  /** A bridge's name for a message, its id when the record cannot be read. */
+  private async bridgeNameOf(id: string): Promise<string> {
+    try {
+      const rows = await this.requireInstances().listResolved()
+      return rows.find((row) => row.id === id)?.body.name ?? id
+    } catch {
+      return id
+    }
+  }
+
+  private async bringUp(id: string): Promise<void> {
     await this.stopInstance(id)
     if (this.heldReason !== null) {
       this.ctx.logger.info('export-hap: bridge not started — it waits for its network', {
@@ -1038,6 +1111,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         'export-hap: bridge not started — the keychain cannot serve its setup code',
         { meta: { instanceId: id } },
       )
+      this.startFailures.set(id, `${resolved.body.name} (its setup code is not available)`)
       return
     }
     const identity = identityOfBody(resolved.body)
@@ -1121,6 +1195,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
   /** Take a bridge's runtime down. Its pairing files stay: a stop is not a withdrawal. */
   protected async stopInstance(id: string): Promise<void> {
+    this.startFailures.delete(id)
     const inst = this.bridges.get(id)
     if (inst === undefined) return
     this.bridges.delete(id)
@@ -1139,7 +1214,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /** A record changed: re-apply it. An edit that moved nothing the bridge publishes republishes nothing. */
-  private async applyChange(id: string, change: InstanceChange): Promise<void> {
+  protected async applyChange(id: string, change: InstanceChange): Promise<void> {
     if (change === 'deleted') {
       await this.removeInstance(id)
       return
@@ -1308,12 +1383,16 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     })
   }
 
-  /** Whole-addon status of the bridges: linked when any is paired. */
-  private statusOf(bridges: readonly BridgeInstance[], held: readonly HeldBridge[]) {
+  /** Status of the bridges given: linked when any is paired, an error only for their own `problem`. */
+  private statusOf(
+    bridges: readonly BridgeInstance[],
+    held: readonly HeldBridge[],
+    problem: string | null,
+  ) {
     const anyPaired = bridges.some((b) =>
       Array.from(b.exposed.values()).some((m) => accessoryPaired(m.accessory)),
     )
-    const error = this.lastError ?? this.announce?.problem ?? undefined
+    const error = this.lastError ?? this.announce?.problem ?? problem ?? undefined
     const linkState: 'linked' | 'unlinked' | 'error' = error
       ? 'error'
       : anyPaired
@@ -1374,9 +1453,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       getStatus: async (input) => {
         const instanceId = deviceExportStatusInstanceOf(input)
         // A status read answers while the bridges wait for their network, and says why.
-        return this.heldReason === null
-          ? this.statusOf(this.bridgesOf(instanceId), [])
-          : this.statusOf([], await this.heldBridges(instanceId))
+        if (this.heldReason !== null) {
+          return this.statusOf([], await this.heldBridges(instanceId), null)
+        }
+        // A bridge that could not start has no runtime, and is not an unknown one.
+        const down =
+          instanceId !== undefined &&
+          this.startFailures.has(instanceId) &&
+          !this.bridges.has(instanceId)
+        return this.statusOf(
+          down ? [] : this.bridgesOf(instanceId),
+          [],
+          this.unpublishedProblem(instanceId),
+        )
       },
       // A UI FILTER over `DeviceType`, and nothing else — the cap contract
       // says so and nothing enforces it on `exposeDevice`. Whether a device
@@ -1418,17 +1507,17 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       // ── Writes run in the lifecycle queue, and find their bridge there: a bridge that is
       // restarted on another network meanwhile would be written, and published, after its end.
       exposeDevice: ({ instanceId, deviceId, capabilities, exposedName }) =>
-        this.enqueue(async () => {
+        this.enqueueWrite('exposeDevice', deviceId, async () => {
           const inst = this.requireBridge(instanceId)
           if (exposedName !== undefined) await this.saveExposedName(inst, deviceId, exposedName)
           return this.exposeDevice(inst, deviceId, capabilities)
         }),
       setExposedName: ({ instanceId, deviceId, name, dryRun }) =>
-        this.enqueue(async () =>
+        this.enqueueWrite('setExposedName', deviceId, async () =>
           this.setExposedName(this.requireBridge(instanceId), deviceId, name, dryRun === true),
         ),
       unexposeDevice: ({ instanceId, deviceId, forgetPairing }) =>
-        this.enqueue(async () =>
+        this.enqueueWrite('unexposeDevice', deviceId, async () =>
           this.unexposeDevice(this.requireBridge(instanceId), deviceId, {
             caller: 'cap unexposeDevice',
             clearPairing: forgetPairing === true,
@@ -1452,7 +1541,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         return out
       },
       exposeEntity: ({ instanceId, entity }) =>
-        this.enqueue(async () => {
+        this.enqueueWrite('exposeEntity', deviceIdOf(entity), async () => {
           const inst = this.requireBridge(instanceId)
           if (entity.kind === 'device')
             return this.exposeDevice(
@@ -1467,7 +1556,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
           throw new Error('export-hap: a notification target cannot be exported to HomeKit')
         }),
       unexposeEntity: ({ instanceId, entity, forgetPairing }) =>
-        this.enqueue(async () => {
+        this.enqueueWrite('unexposeEntity', deviceIdOf(entity), async () => {
           const inst = this.requireBridge(instanceId)
           if (entity.kind === 'device')
             return this.unexposeDevice(inst, entity.deviceId, {
@@ -1485,7 +1574,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         this.buildDeviceSettingsContribution(input.deviceId),
       getDeviceLiveContribution: async () => null,
       applyDeviceSettingsPatch: (input) =>
-        this.enqueue(() => this.applyDeviceSettingsPatch(input.deviceId, input.patch)),
+        this.enqueueWrite('applyDeviceSettingsPatch', input.deviceId, () =>
+          this.applyDeviceSettingsPatch(input.deviceId, input.patch),
+        ),
     }
   }
 
@@ -1672,20 +1763,18 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       'settings',
       'capabilities',
     ])
-    const attached = await this.attachMapper(inst, baseEntry)
-    // What a Television's build saved WHILE it was building: the entry did not exist yet (a first
-    // expose, held in `pendingTelevision`), or it did and the save already landed on it. Either way
-    // that is newer than the copy `baseEntry` carried in, which would overwrite it.
-    const pendingKey = `${inst.id}:${deviceId}`
-    const television =
-      this.pendingTelevision.get(pendingKey) ??
-      inst.exposure.devices.find((e) => e.deviceId === deviceId)?.settings?.television
-    this.pendingTelevision.delete(pendingKey)
+    let attached: { childAccessoryUuids: readonly string[] }
+    try {
+      attached = await this.attachMapper(inst, baseEntry)
+    } catch (err) {
+      // Exposed before: it stays exposed as it was asked for now, and that is what is tried again.
+      if (previous !== undefined) {
+        await this.keepExposed(inst, this.withSavedTelevision(inst, baseEntry))
+      }
+      throw err
+    }
     const finalEntry: ExposedConfigEntry = {
-      ...baseEntry,
-      ...(television === undefined
-        ? {}
-        : { settings: { ...(baseEntry.settings ?? DEFAULT_DEVICE_SETTINGS), television } }),
+      ...this.withSavedTelevision(inst, baseEntry),
       childAccessoryUuids: attached.childAccessoryUuids,
     }
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
@@ -1715,6 +1804,31 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         childCount: attached.childAccessoryUuids.length,
       },
     })
+  }
+
+  /**
+   * `entry` with what a Television's build saved WHILE it was building: the entry did not exist yet
+   * (a first expose, held in `pendingTelevision`), or it did and the save already landed on it.
+   * Either way that is newer than the copy `entry` carried in, which would overwrite it.
+   */
+  private withSavedTelevision(inst: BridgeInstance, entry: ExposedConfigEntry): ExposedConfigEntry {
+    const pendingKey = `${inst.id}:${entry.deviceId}`
+    const television =
+      this.pendingTelevision.get(pendingKey) ??
+      inst.exposure.devices.find((e) => e.deviceId === entry.deviceId)?.settings?.television
+    this.pendingTelevision.delete(pendingKey)
+    return television === undefined
+      ? entry
+      : { ...entry, settings: { ...(entry.settings ?? DEFAULT_DEVICE_SETTINGS), television } }
+  }
+
+  /** Keep a device exposed that has no live accessory: its record is what the next attempt builds. */
+  private keepExposed(inst: BridgeInstance, entry: ExposedConfigEntry): Promise<void> {
+    return this.setExposedDevices(
+      inst,
+      [...inst.exposure.devices.filter((e) => e.deviceId !== entry.deviceId), entry],
+      withKeptPairing(inst.exposure.keptPairings, entry.deviceId, null),
+    )
   }
 
   private nameStore(): ExposedNameStore {
@@ -2448,18 +2562,28 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       running.rerun = true
       return
     }
+    void this.runFlight(inst, deviceId, () => this.reconcileDevice(inst, deviceId)).finally(() =>
+      this.reportUnpublished(),
+    )
+  }
+
+  /** The one build of a device at a time; a change that lands meanwhile is reconciled after it. */
+  private async runFlight(
+    inst: BridgeInstance,
+    deviceId: string,
+    first: () => Promise<void>,
+  ): Promise<void> {
     const flight = { rerun: false }
     inst.reconcileFlights.set(deviceId, flight)
-    void (async () => {
-      try {
-        do {
-          flight.rerun = false
-          await this.reconcileDevice(inst, deviceId)
-        } while (flight.rerun)
-      } finally {
-        inst.reconcileFlights.delete(deviceId)
+    try {
+      await first()
+      while (flight.rerun) {
+        flight.rerun = false
+        await this.reconcileDevice(inst, deviceId)
       }
-    })()
+    } finally {
+      inst.reconcileFlights.delete(deviceId)
+    }
   }
 
   /**
@@ -2821,15 +2945,24 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   ): Promise<void> {
     const next: ExposedConfigEntry =
       entry.displayName === name ? entry : { ...entry, displayName: name }
-    await this.attachMapper(inst, next)
+    const saveName = async () => {
+      if (next === entry) return
+      await this.setExposedDevices(
+        inst,
+        inst.exposure.devices.map((e) =>
+          e.deviceId === entry.deviceId ? { ...e, displayName: name } : e,
+        ),
+      )
+    }
+    try {
+      await this.attachMapper(inst, next)
+    } catch (err) {
+      // The next attempt builds from the record, and must not bring the old name back.
+      await saveName()
+      throw err
+    }
     if (await this.dropIfUnexposed(inst, entry.deviceId)) return
-    if (next === entry) return
-    await this.setExposedDevices(
-      inst,
-      inst.exposure.devices.map((e) =>
-        e.deviceId === entry.deviceId ? { ...e, displayName: name } : e,
-      ),
-    )
+    await saveName()
   }
 
   /** After a reconcile's build: a device unexposed meanwhile is taken down again. */
@@ -3347,7 +3480,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // through attach (e.g. a stale legacy entry that errored at boot)
     // must be treated as NOT exposed so the next toggle-ON kicks off
     // a fresh `exposeDevice` (idempotent — overwrites the stale entry).
-    const wasEnabled = inst.exposed.has(deviceIdStr)
+    // One whose publish failed is exposed and waits for its next attempt.
+    const live = inst.exposed.has(deviceIdStr)
+    const wasEnabled = live || this.unpublishedDevices(inst).includes(deviceIdStr)
 
     // ── Standard keys (enabled / streamPreference) ─────────────────
     // Both keys are namespaced per-exporter — see buildDeviceSettingsContribution.
@@ -3410,11 +3545,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }
 
     if (!enabledValue) {
-      if (wasEnabled) {
+      // Switched off by hand: also a device that is exposed and has no accessory, or it comes back.
+      if (wasEnabled || (enabledKey in patch && current !== null)) {
         await this.unexposeDevice(inst, deviceIdStr, {
           caller: 'device switch turned off',
         })
       }
+      return { success: true as const }
+    }
+
+    if (!live && current !== null && enabledKey in patch) {
+      // Exposed, with no accessory: the settings go first, so this build and any retry use them.
+      await this.updateEntrySettings(inst, deviceIdStr, nextSettings)
+      await this.exposeDevice(inst, deviceIdStr, undefined, undefined, 'device switch turned on')
       return { success: true as const }
     }
 
@@ -3495,6 +3638,13 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         log.warn('export-hap: failed to refresh accessory after a settings change', {
           meta: { error: errMsg(err) },
         })
+        // The refresh took the entry away to put it back: a failure must not unexpose the device.
+        if (current !== null && inst.findEntry(deviceId) === null) {
+          await this.keepExposed(
+            inst,
+            this.withSavedTelevision(inst, { ...current, settings: nextSettings }),
+          )
+        }
       }
     }
     return { success: true as const }
@@ -3684,6 +3834,11 @@ function bridgeIdsInPatch(
 }
 
 const HAP_DEVICE_KEY = /^hap:([^:]+):(\d+):\w+$/
+
+/** The device an entity names, for the tag of a log line. */
+function deviceIdOf(entity: ExposedEntity['entity']): string | null {
+  return entity.kind === 'device' ? entity.deviceId : null
+}
 
 /** Whether this entry's accessory rides the bridge and has no advertisement of its own. */
 function ridesBridge(entry: ExposedConfigEntry): boolean {

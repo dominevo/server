@@ -44,6 +44,7 @@ interface Harness {
   readonly run: ReturnType<typeof vi.fn>
   readonly lines: Line[]
   live: { id: string; name: string }[] | 'unanswered'
+  publishFails: boolean
 }
 
 function harness(initial: readonly ActionExportEntry[] = []): Harness {
@@ -57,7 +58,10 @@ function harness(initial: readonly ActionExportEntry[] = []): Harness {
       outcome: 'started',
     }),
   )
-  const state: Pick<Harness, 'live'> = { live: [{ id: 'internal:a', name: 'Open gate' }] }
+  const state: Pick<Harness, 'live' | 'publishFails'> = {
+    live: [{ id: 'internal:a', name: 'Open gate' }],
+    publishFails: false,
+  }
   const api: ExportEntityApi = {
     actions: {
       list: {
@@ -76,7 +80,10 @@ function harness(initial: readonly ActionExportEntry[] = []): Harness {
   const ports: ActionExportPorts = {
     api,
     logger: makeLogger(lines),
-    publish: async (a) => void published.push(a),
+    publish: async (a) => {
+      if (state.publishFails) throw new Error('port in use')
+      published.push(a)
+    },
     unpublish: async (a) => void unpublished.push(a),
     persist: async (entries) => void persisted.push([...entries]),
   }
@@ -92,6 +99,12 @@ function harness(initial: readonly ActionExportEntry[] = []): Harness {
     },
     set live(v: Harness['live']) {
       state.live = v
+    },
+    get publishFails() {
+      return state.publishFails
+    },
+    set publishFails(v: boolean) {
+      state.publishFails = v
     },
   }
   return h
@@ -116,6 +129,21 @@ describe('ActionExports', () => {
     expect(h.exports.list()).toEqual([
       { entity: { kind: 'action', actionId: 'internal:a' }, exposedAs: 'Open gate' },
     ])
+  })
+
+  it('exposing again keeps the action, under its new name, when the publish fails', async () => {
+    const h = harness()
+    await h.exports.expose('internal:a')
+    h.live = [{ id: 'internal:a', name: 'Open garage' }]
+    h.publishFails = true
+    await expect(h.exports.expose('internal:a')).rejects.toThrow('port in use')
+    expect(h.exports.unpublished()).toEqual(['internal:a'])
+    expect(h.persisted.at(-1)).toEqual([expect.objectContaining({ displayName: 'Open garage' })])
+
+    h.publishFails = false
+    await h.exports.attachAll()
+    expect(h.exports.unpublished()).toEqual([])
+    expect(h.published.at(-1)?.displayName).toBe('Open garage')
   })
 
   it('refuses to expose an action that does not exist', async () => {

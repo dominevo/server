@@ -75,6 +75,8 @@ class Harness {
   reads = 0
   /** How many of the next publishes reject. */
   failing = 0
+  /** Runs while a publish is in progress. */
+  during: () => void = () => {}
   readonly published: AnnounceNetwork[] = []
   readonly logger = new RecordingLogger()
   readonly watch: AnnounceNetworkWatch
@@ -91,6 +93,7 @@ class Harness {
       logger: this.logger,
       publishOn: async (network) => {
         this.published.push(network)
+        this.during()
         if (this.failing === 0) return
         this.failing -= 1
         throw new Error('not published: Main bridge')
@@ -429,5 +432,44 @@ describe('an interface the operator chose', () => {
     await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
     expect(h.watch.problem).toBeNull()
     expect(h.binds()).toEqual(['eth0'])
+  })
+})
+
+describe('something reported as not published after the start', () => {
+  it('is tried again after 15 s, and not any more once nothing is missing', async () => {
+    const h = await started(new Harness())
+    h.watch.noteUnpublished(['device:a'])
+    h.watch.noteUnpublished([])
+    await vi.advanceTimersByTimeAsync(2 * NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.published).toHaveLength(1)
+
+    h.watch.noteUnpublished(['device:a'])
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.binds()).toEqual(['eth0', 'eth0'])
+  })
+
+  it('is not lost when it is reported while a publish that works is in progress', async () => {
+    const h = new Harness()
+    h.during = () => h.watch.noteUnpublished(['device:a'])
+    await started(h)
+    h.during = () => h.watch.noteUnpublished([])
+    expect(h.published).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.published).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(NETWORK_SETTLED_RECHECK_MS)
+    expect(h.published).toHaveLength(2)
+  })
+
+  it('does nothing before the first publish nor after the stop', async () => {
+    const h = new Harness()
+    h.internal = new Error('not yet')
+    await started(h)
+    h.watch.noteUnpublished(['device:a'])
+    await vi.advanceTimersByTimeAsync(NETWORK_UNSETTLED_RECHECK_MS)
+    expect(h.published).toEqual([])
+    h.watch.stop()
+    h.watch.noteUnpublished(['device:b'])
+    await vi.advanceTimersByTimeAsync(NETWORK_SETTLED_RECHECK_MS)
+    expect(h.published).toEqual([])
   })
 })

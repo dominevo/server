@@ -3,10 +3,7 @@
  * sites, what a held start publishes (nothing) and still answers, what a failed publish leaves to
  * be tried again, what the status says, and that a move keeps every identity.
  */
-import type { NetworkInterfaceInfo } from 'node:os'
-import { Accessory, type PublishInfo, uuid } from '@homebridge/hap-nodejs'
-import { EventCategory, type DurableState, type LocalInterface } from '@dominevo/types'
-import type { z } from 'zod'
+import { Accessory, type PublishInfo } from '@homebridge/hap-nodejs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   NETWORK_HELD_RECHECK_MS,
@@ -14,200 +11,17 @@ import {
   NETWORK_UNSETTLED_RECHECK_MS,
 } from '../announce-network.js'
 import { BridgeHost } from '../bridge-host.js'
-import type { BridgeInstance } from '../bridge-instance.js'
-import type { ExposedConfigEntry, HapBridgeExportsBody } from '../hap-export-records.js'
-import { ExportHapAddon, type LastPublishedShapesSchema } from '../hap-export.addon.js'
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
-import { accessoryUuidFor } from '../mappers/kind.js'
-import type { DeviceMapper } from '../mappers/types.js'
-import { boundaryFake } from './boundary-fake.js'
-import { RecordingLogger } from './hap-pairing-fixture.js'
-
-const MAIN = '192.0.2.10'
-const SECOND = '198.51.100.10'
-
-const ipv4 = (address: string): NetworkInterfaceInfo => ({
-  address,
-  netmask: '255.255.255.0',
-  family: 'IPv4',
-  mac: '00:00:00:00:00:00',
-  internal: false,
-  cidr: `${address}/24`,
-})
-
-const row = (id: string) => ({
-  id,
-  enabled: true,
-  secrets: 'resolved',
-  body: {
-    name: `Bridge ${id}`,
-    username: 'AA:BB:CC:DD:EE:FF',
-    uuid: uuid.generate(`bridge-${id}`),
-    pincode: '031-45-154',
-  },
-})
-
-type LastPublishedShapes = z.infer<typeof LastPublishedShapesSchema>
-
-const LAMP: ExposedConfigEntry = {
-  deviceId: '7',
-  displayName: 'Lamp',
-  mapperKind: 'generic',
-  addedAt: 0,
-}
-const CAMERA: ExposedConfigEntry = {
-  deviceId: '8',
-  displayName: 'Camera',
-  mapperKind: 'camera',
-  addedAt: 0,
-}
-const GATE = { actionId: 'internal:gate', displayName: 'Open gate', addedAt: 0 }
-
-const exposureOf = (
-  devices: readonly ExposedConfigEntry[],
-  actions: HapBridgeExportsBody['actions'] = [],
-): HapBridgeExportsBody => ({ name: 'HomeKit exposure', devices, actions })
-
-class TestAddon extends ExportHapAddon {
-  interfaceName = ''
-  internal: string | null | Error = `https://${MAIN}:4443`
-  host: Record<string, NetworkInterfaceInfo[]> = { eth0: [ipv4(MAIN)], eth1: [ipv4(SECOND)] }
-  bridgeIds: readonly string[] = ['hap-b2', HAP_DEFAULT_INSTANCE_ID]
-  /** What every bridge exposes, until it writes its own record. */
-  exposure = exposureOf([LAMP])
-  readonly stored = new Map<string, HapBridgeExportsBody>()
-  /** Bridge ids whose record cannot be read. */
-  readonly unreadable = new Set<string>()
-  readonly built: DeviceMapper[] = []
-  /** While set, a build waits for it. */
-  buildGate: Promise<void> | null = null
-  readonly logger = new RecordingLogger()
-  readonly disposers: (() => Promise<void> | void)[] = []
-  networkChanged: (() => void) | null = null
-
-  override get config() {
-    return { ...super.config, interfaceName: this.interfaceName }
-  }
-
-  override get ctx() {
-    return boundaryFake<ExportHapAddon['ctx']>({
-      logger: this.logger,
-      api: {
-        actions: { list: { query: async () => [{ id: GATE.actionId, name: GATE.displayName }] } },
-        deviceManager: { getDevice: { query: async () => null } },
-        localNetwork: {
-          getAddresses: {
-            query: async () => {
-              if (this.internal instanceof Error) throw this.internal
-              return { roles: { internal: { resolved: this.internal } } }
-            },
-          },
-          list: { query: async () => ({ interfaces: this.listed() }) },
-        },
-      },
-      settings: { readDeviceStore: async () => ({}), writeDeviceStore: async () => {} },
-      eventBus: {
-        subscribe: (filter: { category: EventCategory }, handler: () => void) => {
-          if (filter.category === EventCategory.LocalNetworkChanged) this.networkChanged = handler
-          return () => {
-            this.networkChanged = null
-          }
-        },
-      },
-      addDisposer: (dispose: () => Promise<void> | void) => this.disposers.push(dispose),
-    })
-  }
-
-  private listed(): readonly Pick<LocalInterface, 'name' | 'address' | 'internal' | 'kind'>[] {
-    return Object.entries(this.host).flatMap(([name, infos]) =>
-      infos.map(({ address, internal }) => ({
-        name,
-        address,
-        internal,
-        kind: name.startsWith('eth') ? ('lan' as const) : ('other' as const),
-      })),
-    )
-  }
-
-  protected override hostInterfaces() {
-    return this.host
-  }
-
-  protected override requireInstances() {
-    const rows = this.bridgeIds.map(row)
-    return boundaryFake<ReturnType<ExportHapAddon['requireInstances']>>({
-      listResolved: async () => rows,
-      readResolved: async (id: string) => {
-        if (this.unreadable.has(id)) throw new Error('record store is busy')
-        return rows.find((r) => r.id === id) ?? null
-      },
-    })
-  }
-
-  protected override exposureHandle() {
-    return boundaryFake<ReturnType<ExportHapAddon['exposureHandle']>>({
-      get: async (id: string) => ({ data: this.stored.get(id) ?? this.exposure }),
-      put: async ({ id, data }: { id: string; data: HapBridgeExportsBody }) => {
-        this.stored.set(id, data)
-      },
-    })
-  }
-
-  protected override async fetchDeviceSummary() {
-    return { name: 'Camera', type: 'camera' }
-  }
-
-  protected override readonly lastPublishedShapes: DurableState<LastPublishedShapes> = {
-    get: async () => ({}),
-    set: async () => {},
-    update: async () => {},
-  }
-
-  protected override async buildMapper(
-    inst: BridgeInstance,
-    entry: ExposedConfigEntry,
-  ): Promise<DeviceMapper> {
-    if (this.buildGate !== null) await this.buildGate
-    const accessory = new Accessory(
-      entry.displayName,
-      accessoryUuidFor(entry.mapperKind, Number(entry.deviceId), inst.id),
-    )
-    const mapper: DeviceMapper = {
-      accessory,
-      accessories: [accessory],
-      builtFrom: { caps: [], role: null },
-      dispose: vi.fn(async () => {}),
-    }
-    this.built.push(mapper)
-    return mapper
-  }
-
-  start(): Promise<void> {
-    return this.startAnnouncing()
-  }
-
-  restartBridge(id: string): Promise<void> {
-    return this.startInstance(id)
-  }
-
-  stopBridge(id: string): Promise<void> {
-    return this.stopInstance(id)
-  }
-
-  attach(id: string, entry: ExposedConfigEntry): Promise<unknown> {
-    const inst = this.bridges.get(id)
-    if (inst === undefined) throw new Error(`no bridge ${id}`)
-    return this.attachMapper(inst, entry)
-  }
-
-  provider() {
-    return this.buildExportProvider()
-  }
-
-  status() {
-    return this.provider().getStatus({})
-  }
-}
+import {
+  CAMERA,
+  exposureOf,
+  GATE,
+  ipv4,
+  LAMP,
+  MAIN,
+  SECOND,
+  TestAddon,
+} from './announce-addon-fixture.js'
 
 interface Published {
   readonly name: string
