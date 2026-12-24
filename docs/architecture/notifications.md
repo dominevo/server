@@ -5974,6 +5974,31 @@ may see the same `answerId` twice and answers in any order. It gives ONE error l
 taken by its addon: it is given up`, with `addonId`, `occurrenceKey`, `stepId`. No line of the
 route or of the hand-over carries a choice or a word.
 
+### A choice button of a raised notification ([D1239](../decisions/adr-1239-a-button-on-a-raised-notification-is-a-choice-id-judged-against-the-row-never-a-grant.md))
+
+A raise may also offer `choices` (see the `notification-send` section). A tapped one is kept in
+the same ledger row, beside the steps, as `choice`, and handed over by the same pass.
+
+| Step | Where | What |
+| --- | --- | --- |
+| Button | `raise/raise-choices.ts`, `NcDispatcher.raisedChoiceButtons` | one action per choice, code `c.<choice id>`, no grant; only on a delivery of one person's own app. Another notifier, a group and a centre with no delivery index get none: `raised choices left out`, with `reason` |
+| Push | `push-payload.ts` (`actionsOf`) | an action that carries a `code` is sent as `{ t: 'RULE', c: <code> }` as given; one without is still read from its link |
+| Tap | `rule-action-plane.ts` → `raise-choice-plane.ts` | `POST action/<dlv>/c.<id>`: 200 `{ ok, status: 'saved' \| 'already' }`; 409 `already-used` with `choice`, the one that stands |
+| Ledger | `NcContentAnswersStore.changeRow` | the first choice per (addon, occurrence key, person) stands; a change of the steps keeps the choice and the reverse |
+| Hand-over | `content-answer-handover.ts` (`drainChoice`) | `deliver` with `kind: 'choice'`, `choiceId`, no `stepId`, no `correct`; `answerId` from the row and `#choice`, the same on every attempt |
+
+Refusals of a tap, in order: 405; 401 `no-caller`; 503 `unavailable` when the index has not
+been read since the restart, or when a cap dropped the delivery before its day was over
+(`lost`); 404 `unknown` (a stranger included) or `expired`; 429 with `retry-after` (the limiter
+of the answers posts, so a person's taps and answers share 60 a minute); 503 for a node with no
+ledger, a row or ledger that cannot be read or written, and a row that is gone while its
+delivery is still known (`NcChoiceRowRead`, `gone`); 404 `unknown-action` for a row no addon
+raised or a choice it did not offer. The row is tied to the raise (`raisedAt`), as for a step:
+a key raised again starts with no choice. The line `raised
+choice answered` names the choice by id, never by label; a give-up line names `kind: 'choice'`
+in the place of a step. A rule button keeps its own path: a `c.` code never reaches the grant
+registry.
+
 The cap is a collection routed by `addonId`, caller-stamped. The routing path does not check
 who calls: every provider starts `deliver` with `isNotificationAnswersCaller(input)`
 (`@dominevo/types`) and refuses a call that is not the centre's. The examples both sides test against are
@@ -5995,6 +6020,7 @@ such a notification: the outbox row is of kind `addon-raise`, `deviceId` 0, `rul
 | Same key again | `duplicate`, the first words stand; a cancelled key that never left may be raised again. The store is asked on every raise (`NcOutbox.raiseRow`), so a key sent before the 7 days the outbox reloads at boot is still a duplicate for as long as its row is kept |
 | Cancel | the caller's own keys: `cancelled`, `already-sent`, `sending` (in flight, not retried), `not-found`, `failed`. A raise and a cancel of one key run one at a time (`NcRaiseProvider.withKey`): the key is taken before the raise reads anything, so a cancel waits for a raise that is still planning and for every row it writes, to several devices included, a raise that waited is planned as of its own turn, and a raise that arrives while a cancel is writing waits for it and is then new (`NcOutbox.raiseRow`); a second cancel of a key runs after the first (`NcOutbox.cancelRaised`). Known limit: a store write that never answers holds its key for good, and a cancel of several keys stops at that key. A row that left while the cancel was writing another is counted as sent and left as it is (`NcOutbox.cancelRaised`) |
 | Tap | `open: { app, target }` or `{ url }`, through `decideOpenTarget`; an invalid one is `bad-open` |
+| Buttons | `choices`: 1 to 3 `{ id, label (1 to 24 characters), icon? }`, frozen on `payload.raise`; two with one id refuse the whole raise, `bad-choices`. A `duplicate` keeps the first ones. What a tap does: "A choice button of a raised notification" above |
 | Media | hub artifact ids, checked at raise (`media-unavailable`, `media-not-yours`, `media-not-readable`); a file gone at send time is left out, logged |
 | Too many | `raise/limits.ts`: 30 rows / 10 min per addon, 10 / 10 min per addon and target, 60 due in the 24 h ending when the row is due per addon and target, 200 waiting; `rate-limited` + `retryAfterMs`, one warning and one administrator alert per window. A row held by a `notBefore` ahead of the raise is outside the two 10-minute windows (they bound what leaves in a burst) and inside the waiting cap. The day is counted by when a row is due (now, or its `notBefore`), never by when it was queued, and it is one-sided: a row due at D is judged on the rows due after D - 24 h and up to D, never on rows due after it, so reminders held for later do not block what leaves now. Rows raised later but due earlier can therefore take one span of 24 h to at most 120; that is accepted. `retryAfterMs` is the first moment a row due then would pass. The row freezes `payload.raise.notBefore`, and a restart seeds the counters from the stored rows of the last two days by that moment, once per addon (`NcRaiseProvider.seedLimits`). A place is taken before the store write and given back for a duplicate, a failed write or a write that throws |
 | Addon removed | `raise/addon-state.ts`: only "listed when it raised, absent from a fresh roster read, and still absent from one taken at least 60 s later" ends the row `source-unavailable`. One roster read serves every row asked about within 5 s. While a raised row waits, the drain tick watches the roster for its addon, at most once per 65 s |
