@@ -102,6 +102,10 @@ export const ADMIN_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> = {
   'actions.list@data/use-actions-list.ts': 'useActionsList asks only for useIsAdmin()',
   'localNetwork.getAddresses@data/use-hub-public-endpoint.ts':
     'useHubPublicEndpoint asks only for useIsAdmin(); a viewer gets the public link disabled',
+  'addonSettings.getScopedSettings@plugins/kit-settings-form.tsx':
+    'AppSections mounts SettingsSchemaForm only for an admin; an app bundle asks useKitIsAdmin()',
+  'addonSettings.updateScopedSettings@plugins/kit-settings-form.tsx':
+    'AppSections mounts SettingsSchemaForm only for an admin; an app bundle asks useKitIsAdmin()',
 }
 
 /**
@@ -120,6 +124,14 @@ export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> =
   'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
   // The device remote is on for every viewer by default; the viewer asks only while it holds the feature.
   'mediaPlayerCommands.describe@data/use-remote.ts': 'device.remote',
+  // The calendar routes sit in FeatureRouteGate('calendars.view'); the writes ask useCanEditCalendars().
+  'calendarsRead.listCalendars@calendar/use-calendar-data.ts': 'calendars.view',
+  'calendarsRead.listEvents@calendar/use-calendar-data.ts': 'calendars.view',
+  'calendarsEdit.createEvent@calendar/use-calendar-data.ts': 'calendars.edit',
+  'calendarsEdit.updateEvent@calendar/use-calendar-data.ts': 'calendars.edit',
+  'calendarsEdit.deleteEvent@calendar/use-calendar-data.ts': 'calendars.edit',
+  // DiscardReasonBlock draws the two buttons only for useIsAdmin().
+  'pipelineAnalytics.labelDiscardedTrack@data/use-label-discarded.ts': 'analytics.retrain',
   'remote.getLayout@data/use-remote.ts': 'device.remote',
 }
 
