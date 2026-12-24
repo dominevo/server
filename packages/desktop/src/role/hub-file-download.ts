@@ -384,8 +384,8 @@ export async function writeDownload(
     await rename(partial, path)
   } catch (err) {
     await handle.close().catch(() => undefined)
-    await rm(partial, { force: true })
     reader.cancel().catch(() => undefined)
+    await rm(partial, { force: true })
     throw err
   }
 }

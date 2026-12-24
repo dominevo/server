@@ -118,8 +118,8 @@ API 4, `role/hub-file-download.ts`), and the shell fetches the file itself:
 - The save dialog opens only after the hub answered 2xx. Any other answer is
   returned to the caller with its status, and its body is never saved.
 - The bytes go to a temporary file beside the chosen one,
-  `<name>.<hex>.part`, which replaces it only when it is complete. A crash or a
-  kill of the app is the one thing that can leave that file behind. When the
+  `<name>.<hex>.part`, which replaces it only when it is complete. A crash, a
+  kill or a very fast quit of the app can leave that file behind. When the
   folder takes no new file the download fails, even if the chosen file itself
   could be written: writing into it directly would destroy the old file
   whenever the answer broke half way.

@@ -186,7 +186,8 @@ export class ViewerAppWindow {
     })
     ses.protocol.handle(VIEWER_SCHEME, (request) => this.serve(request.url, request.destination))
     this.downloads.attach(ses)
-    // A quit does not wait for a download: it is stopped, and its partial file removed.
+    // A quit does not wait for a download: it is stopped, and its partial file
+    // normally removed (a very fast exit can leave it, like a crash).
     app.on('before-quit', () => this.stopHubFiles('quit'))
     this.deps.onSession(ses)
     this.registerIpc(ses)
