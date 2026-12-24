@@ -380,6 +380,16 @@ targets and icons are those of the builtin `native` declarations.
   calendars and colour choices in `useKitHubStorage('calendar')` under `prefs`. The sheet hand-over
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
+- **Calendar's Notifications pages** (`NotificationsScreen.tsx`, `NotifyCalendarScreen.tsx`,
+  `calendar-notify-context.tsx`, `calendar-notify-model.ts`). Each person's own settings, read once
+  per app through `calendar-notifications.getMine` and shared by the two pages, the entry row above
+  the calendars and the event form. Only what the hub confirmed is drawn: a change is sent as a patch
+  of the fields it touches, in order, and the answer replaces what is on screen; a failed change says
+  so and the hub is read again. A calendar followed for the first time takes the answer's
+  `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
+  answer that has not come is a placeholder, never "off". A hub without the capability draws no entry
+  row. The event form sends an event's own `reminders` / `allDayReminder` only when they changed
+  (`toUpdateDraft`), and `null` gives the event back to each person's own reminder.
 - **Calendar changes the calendar of an event from the edit form** (D1228, `use-calendar-move.ts`,
   `calendar-move-model.ts`). The Change row shows only when the session holds `calendars.edit`, the
   event's calendar lists `delete` and a destination exists; a repeating event is offered only calendars
