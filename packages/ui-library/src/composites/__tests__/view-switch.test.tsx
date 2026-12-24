@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Table } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ViewSwitch } from '../view-switch'
 
@@ -27,6 +28,25 @@ describe('ViewSwitch', () => {
     fireEvent.click(grid)
     expect(onChange).toHaveBeenCalledWith('grid')
     expect(screen.getByTestId('layout-grid')).toBe(grid)
+  })
+
+  it('draws only the icons when asked, and keeps the name of an option without one', () => {
+    render(
+      <ViewSwitch
+        ariaLabel="Layout"
+        value="table"
+        onChange={() => undefined}
+        iconsOnly
+        options={[
+          { id: 'table', label: 'Table', icon: Table },
+          { id: 'grid', label: 'Grid' },
+        ]}
+      />,
+    )
+    const table = screen.getByRole('radio', { name: 'Table' })
+    expect(table.textContent).toBe('')
+    expect(table.title).toBe('Table')
+    expect(screen.getByRole('radio', { name: 'Grid' }).textContent).toBe('Grid')
   })
 
   it('renders nothing when there is only one option', () => {

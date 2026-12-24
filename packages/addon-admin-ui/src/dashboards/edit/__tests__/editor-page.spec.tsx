@@ -495,10 +495,20 @@ describe('the size the editor opens on', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Tablet' }))
     pressAndMeasure('Menu arrow')
     // A page of 596 px has the header of a phone; the layout being edited is still the tablet one.
-    expect(screen.queryByRole('radio')).toBeNull()
     expect(screen.getByRole('button', { name: 'Drag a tile here' })).toBeTruthy()
     pressAndMeasure('Menu arrow')
     expect(shown()).toBe('Tablet')
+  })
+
+  it('is said on a narrow page when it is not the phone, and can be changed to it', async () => {
+    await openWithPencil(820)
+    fireEvent.click(screen.getByRole('radio', { name: 'Tablet' }))
+    pressAndMeasure('Menu arrow')
+    expect(screen.getByRole('radio', { checked: true }).getAttribute('aria-label')).toBe('Tablet')
+    fireEvent.click(screen.getByRole('radio', { name: 'Phone' }))
+    expect(screen.queryByRole('button', { name: 'Drag a tile here' })).toBeNull()
+    // On a phone the phone is the only size: there is nothing to say.
+    expect(screen.queryByRole('radio')).toBeNull()
   })
 })
 

@@ -26284,6 +26284,12 @@
           "doc": "`segments`: stretch the strip to its container and share the width between the options."
         },
         {
+          "name": "iconsOnly",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`segments`: draw the icon alone; the label names it. An option without an icon keeps its label."
+        },
+        {
           "name": "testId",
           "type": "string",
           "optional": true,

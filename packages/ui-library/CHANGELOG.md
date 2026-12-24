@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The actions menu can show its dots in a row as well as in a column
+
 ### Changed
 
 - `@dominevo/sdk` 0.1.4 or later is required as the peer version
+- The segmented switch can draw its icons alone
 
 ### Fixed
 

@@ -18,7 +18,9 @@ export interface EditorHeaderProps {
   readonly onSave: () => void
 }
 
-function SizeSwitch(props: Pick<EditorHeaderProps, 'breakpoint' | 'onBreakpoint'>): ReactNode {
+function SizeSwitch(
+  props: Pick<EditorHeaderProps, 'breakpoint' | 'onBreakpoint' | 'narrow'>,
+): ReactNode {
   const { t } = useTranslation()
   const options: readonly ViewSwitchOption<DashboardBreakpoint>[] = [
     { id: 'phone', label: t('dashboards.edit.size.phone'), icon: Smartphone },
@@ -31,12 +33,15 @@ function SizeSwitch(props: Pick<EditorHeaderProps, 'breakpoint' | 'onBreakpoint'
       value={props.breakpoint}
       onChange={props.onBreakpoint}
       ariaLabel={t('dashboards.edit.size.label')}
+      iconsOnly={props.narrow}
+      size={props.narrow ? 'touch' : 'compact'}
     />
   )
 }
 
 export function EditorHeader(props: EditorHeaderProps): ReactNode {
-  const { title, narrow, saving, dirty, onRename, onAddSection, onCancel, onSave } = props
+  const { title, narrow, breakpoint, saving, dirty, onRename, onAddSection, onCancel, onSave } =
+    props
   const { t } = useTranslation()
   const cancel = (
     <Button type="button" variant="secondary" size="md" onClick={onCancel}>
@@ -70,7 +75,8 @@ export function EditorHeader(props: EditorHeaderProps): ReactNode {
       )}
     >
       <div className="flex min-w-0 justify-start">{narrow ? cancel : name}</div>
-      {narrow ? name : <SizeSwitch {...props} />}
+      {/* A phone edits its own size; another one, squeezed in here, must say what it is. */}
+      {narrow && breakpoint === 'phone' ? name : <SizeSwitch {...props} />}
       <div className="flex justify-end gap-2">
         {!narrow && (
           <>
