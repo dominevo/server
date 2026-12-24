@@ -278,9 +278,10 @@ The app never holds the library: it sends the section, the filters, the sort and
   (ids, kind, folded titles per language, year, genres, people, added time). It is built on the
   first question, by bounded keyset pages, and one build is shared by everyone who asks during
   it. Every write to the items passes through `LibraryDb`, which counts writes per collection;
-  an index built at another count is thrown away and rebuilt on the next question. A build that
-  fails is an error for the caller and is not kept: a library that could not be read never
-  looks empty.
+  an index built at another count is thrown away and rebuilt on the next question. A build
+  that was overtaken by a write serves the caller who started it and is not kept over a newer
+  one. A build that fails is an error for the caller and is not kept: a library that could not
+  be read never looks empty.
 - **What a person may see** is one function, `LibraryBrowser.viewFor(userId, language)`. Both
   methods, the facet counts and the person pages go through it, so a later rule (an age limit)
   has one place to land. The user is the caller's; the provider picks named fields from the
@@ -289,22 +290,36 @@ The app never holds the library: it sends the section, the filters, the sort and
   rows only and cached per person (`WatchStates`); a progress write or a new index drops it.
 - **Filters**: state, genre (series and movies) and decade of release. The counts beside each
   value are the hub's and are disjunctive: a group's counts ignore that group's own choice, so
-  the other values stay reachable. `total` is what matches, `sectionTotal` what the section
+  the other values stay reachable. A group lists every value the section holds, at zero when
+  the other filters exclude it: a group never disappears because of another one. `total` is
+  what matches, `sectionTotal` what the section
   holds; the app tells "nothing here yet" from "nothing with these filters" by the two.
   **The age rating filter is not built**: the library has no per-person age limit yet.
 - **Sort**: title, date added, release year, last watched. Titles are ordered with an
   `Intl.Collator` of the asked language, cached per language (`LanguageTexts`).
 - **The cursor** is the sort key plus the id of the last item sent, never an offset, so a page
-  stays correct while items are added or removed. A page is at most 100 items. With the title
-  sort the answer also names the letters present and a cursor for each: the letter rail on a
-  phone restarts the list at that letter.
+  stays correct while items are added or removed. A page is at most 100 items. The title key
+  is cut to `ORDER_KEY_UNITS` where it is built, and titles equal up to there are ordered by
+  id, in the list and in the cursor alike: every cursor the hub sends is one it accepts,
+  however long the title. With the title sort the answer also names the letters present and a
+  cursor for each: the letter rail on a phone restarts the list at that letter. Titles that
+  sort before the alphabet (digits, signs) are the entry `#`, first; those after it (other
+  scripts) are the entry `…`, last. A list started at a letter shows a chip that takes it back
+  to the start, and any new order, filter or letter puts the list at its top; a next page, a
+  refresh and a return from a title leave it where it was.
 - **Search** folds case and accents on both sides and matches plain text only (no pattern
   operator reaches a store), word starts first. The answer has three groups, titles, people
-  and episodes, each bounded and with its total. A person opens the list of their titles
-  (`section: 'titles'` with `personId`).
+  and episodes, each bounded (60 at most) and with its total. The app asks for 12 of each once
+  the text has been still for a moment, and offers "Show all" per group, which asks for 60;
+  when a group holds more than that it says so and asks to refine the text. A person opens the
+  list of their titles (`section: 'titles'` with `personId`); what is chosen there lasts as
+  long as the screen and is not stored.
 - **Old and new together.** A hub without these methods answers "no such method"; the app then
-  falls back to the earlier lists and the earlier search, without filters. The earlier methods
-  remain for an older app.
+  falls back to the earlier lists and the earlier search, without filters. Only that answer
+  does it (`isMissingMethod`): a deadline, a refusal or any other failure is an error on
+  screen with a retry, never the older list. The earlier methods remain for an older app.
+- **A watched mark** changes its tile in the pages already read and marks the list as old; it
+  does not read every loaded page again. The counts beside the filters follow at the next read.
 - **The choice per section** (filters and sort) is kept on the device, in the app's per-hub,
   per-person storage; the list waits for it, so it does not load once unfiltered and again.
 
