@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - device-adoption candidates can say they are a group (member count, all members already here) and that their identity follows their name
 - media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
 - media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
+- media-library: a progress write can say whether playback goes on, so a paused or closed player is not reported as playing
 
 ### Fixed
 

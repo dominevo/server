@@ -761,6 +761,12 @@ export const mediaLibraryCapability = {
         updatedAt: z.number().int().nonnegative(),
         /** The device writing; kept with the position, so a write that loses the race changes neither. */
         device: MediaProgressDeviceSchema.optional(),
+        /**
+         * Whether playback goes on after this write: `false` for the one made on pause, exit or
+         * end, so the device stops reading as playing at once. Absent from an app that does not
+         * say: the arrival time alone decides.
+         */
+        playing: z.boolean().optional(),
       }),
       MediaProgressSchema,
       { kind: 'mutation', caller: 'required' },
