@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1628 shared schemas.**
+**1643 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5609,6 +5609,47 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaBrowseFacetsSchema`
+
+- `states`: `({ value: MediaWatchStateSchema; count: number })[]`
+- `genres`: `({ value: string; count: number })[]`
+- `decades`: `({ value: number; count: number })[]`
+
+### `MediaBrowseFiltersSchema`
+
+- `states?`: `MediaWatchStateSchema[]`
+- `genres?`: `string[]`
+- `decades?`: `number[]`
+- `personId?`: `number`
+
+### `MediaBrowseLetterSchema`
+
+- `letter`: `string`
+- `cursor`: `string`
+
+### `MediaBrowsePageSchema`
+
+- `items`: `MediaItemSummarySchema[]`
+- `nextCursor`: `string \| null`
+- `total`: `number`
+- `sectionTotal`: `number`
+- `facets`: `MediaBrowseFacetsSchema`
+- `letters`: `MediaBrowseLetterSchema[]`
+- `person`: `MediaPersonSchema \| null`
+
+### `MediaBrowseSectionSchema`
+
+Enum: `"series" \| "movies" \| "videos" \| "titles"`
+
+### `MediaBrowseSortBySchema`
+
+Enum: `"title" \| "added" \| "year" \| "watched"`
+
+### `MediaBrowseSortSchema`
+
+- `by`: `MediaBrowseSortBySchema`
+- `direction`: `"asc" \| "desc"`
+
 ### `MediaCastMemberSchema`
 
 - `id`: `number`
@@ -5633,6 +5674,25 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `item`: `MediaItemSummarySchema`
 - `progress`: `MediaProgressSchema`
 - `upNext`: `boolean`
+
+### `MediaEpisodeHitSchema`
+
+- `id`: `string`
+- `kind`: `MediaItemKindSchema`
+- `title`: `string`
+- `year`: `number \| null`
+- `seriesId`: `string \| null`
+- `albumId?`: `string \| null`
+- `publishedAt?`: `number \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumber`: `number \| null`
+- `posterPath`: `string \| null`
+- `addedAt`: `number`
+- `durationMs`: `number \| null`
+- `playable`: `boolean`
+- `progress`: `MediaProgressSchema \| null`
+- `watchlisted?`: `boolean`
+- `seriesTitle`: `string \| null`
 
 ### `MediaEpisodeSummarySchema`
 
@@ -5748,6 +5808,13 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 
 - `intro`: `{ startSec: number; endSec: number } \| null`
 - `credits`: `{ startSec: number } \| null`
+
+### `MediaPersonHitSchema`
+
+- `id`: `number`
+- `name`: `string`
+- `photoPath`: `string \| null`
+- `titleCount`: `number`
 
 ### `MediaPersonSchema`
 
@@ -5889,6 +5956,12 @@ Enum: `"new" \| "newEpisodes"`
 - `reused`: `number`
 - `skipped`: `number`
 
+### `MediaSearchResultsSchema`
+
+- `titles`: `{ items: MediaItemSummarySchema[]; total: number }`
+- `people`: `{ items: MediaPersonHitSchema[]; total: number }`
+- `episodes`: `{ items: MediaEpisodeHitSchema[]; total: number }`
+
 ### `MediaSeasonSchema`
 
 - `seasonNumber`: `number`
@@ -5911,6 +5984,10 @@ Enum: `"new" \| "newEpisodes"`
 
 - `status`: `"ready" \| "pending" \| "failed" \| "skipped" \| "disabled"`
 - `path`: `string \| null`
+
+### `MediaWatchStateSchema`
+
+Enum: `"unwatched" \| "inProgress" \| "watched"`
 
 ### `MeshLeafInfoSchema`
 
@@ -7713,6 +7790,24 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
+- `code?`: `string`
+
+### `NotificationAnswerDeliverInputSchema`
+
+- `answerId`: `string`
+- `kind`: `"step" \| "choice"`
+- `occurrenceKey`: `string`
+- `userId`: `string`
+- `stepId?`: `string`
+- `choiceId`: `string`
+- `correct?`: `boolean`
+- `answeredAt`: `number`
+- `attempt`: `number`
+
+### `NotificationAnswerDeliverOutputSchema`
+
+- `status`: `"accepted" \| "ignored"`
+- `reason?`: `string`
 
 ### `NotificationCancelInputSchema`
 
@@ -7795,6 +7890,17 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `createdAt`: `number`
 - `id`: `string`
 
+### `NotificationRaiseChoiceSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `icon?`: `NotificationActionIconSchema`
+
+### `NotificationRaiseContentRefusalSchema`
+
+- `reason`: `"bad-shape" \| "interactive-node" \| "needs-source" \| "unsupported-node" \| "tree-too-large" \| "root-box" \| "unknown-field-type" \| "bad-field" \| "reserved-head" \| "bad-ask" \| "too-large"`
+- `detail?`: `string`
+
 ### `NotificationRaiseInputSchema`
 
 - `occurrenceKey`: `string`
@@ -7808,6 +7914,8 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `priority?`: `number`
 - `notBefore?`: `number`
 - `notAfter?`: `number`
+- `content?`: `<custom>`
+- `choices?`: `NotificationRaiseChoiceSchema[]`
 
 ### `NotificationRaiseOutputSchema`
 
@@ -7815,13 +7923,13 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 
 ### `NotificationRaiseRefusedReasonSchema`
 
-Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target" \| "too-late" \| "too-early" \| "bad-open" \| "media-unavailable" \| "media-not-yours" \| "media-not-readable" \| "rate-limited"`
+Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target" \| "too-late" \| "too-early" \| "bad-open" \| "media-unavailable" \| "media-not-yours" \| "media-not-readable" \| "rate-limited" \| "content-refused" \| "bad-choices"`
 
 ### `NotificationRaiseResultSchema`
 
 - `{ recipient: number; targetId?: string; status: "queued"; deliveryId: string }`
 - `{ recipient: number; targetId?: string; status: "duplicate"; deliveryId: string }`
-- `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number }`
+- `{ recipient: number; targetId?: string; status: "refused"; reason: NotificationRaiseRefusedReasonSchema; retryAfterMs?: number; contentRefusal?: NotificationRaiseContentRefusalSchema }`
 - `{ recipient: number; targetId?: string; status: "failed"; error: string }`
 
 ### `NotificationSchema`

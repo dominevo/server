@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1927 of 1943 methods.
+ * Coverage: 1930 of 1946 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -848,6 +848,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaCast.listTargets": "Media-player devices that declare the formats they accept, with whether a session holds them.",
   "mediaCast.start": "Play one item on a receiver, from positionMs. The receiver plays the file's default audio stream (else the first): track selection does not exist yet, so an audioTrackIndex (the ordinal among the audio streams) that names any other stream is refused audio-track. subtitleId is a sidecar id of the item. Refused, with nothing sent to the receiver: container / video-codec / audio-codec / resolution / unknown-probe / audio-track (the receiver cannot play the file as it is), receiver-unavailable (the receiver is not connected), no-lan-origin (the hub has no http address on the LAN), busy (a session or foreign playback holds the receiver and takeOver is not true), not-found (unknown item, not visible to the caller, no file, or not a cast target).",
   "mediaCast.stop": "Stop the receiver and end the session; the answer is the last position, written as progress.",
+  "mediaLibrary.browse": "One page of a section, filtered and ordered on the hub, with what every filter value would leave. A list of any length is read by handing nextCursor back: the cursor names the last title read, so a library that changes between two pages repeats none and skips none. An unreadable cursor is refused (bad-cursor).",
   "mediaLibrary.calendar": "Episodes of followed series airing, and followed movies releasing, after today and within days days, soonest first.",
   "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.dismissContinue": "Take one title out of the caller's continue watching: a movie or a video by its id, a series by the id of any of its episodes or its own. Nothing of the watched history is deleted, and the title is listed again as soon as a position of the caller reaches the hub after the removal (the hub's own clock decides, never a device's). dismissed is false when the caller has nothing started there.",
@@ -879,6 +880,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
   "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured.",
+  "mediaLibrary.searchLibrary": "Titles, people (cast, directors, creators) and episodes whose name contains the query, case and accents ignored; a match at the start of a word comes before one inside. limit bounds each group.",
   "mediaLibrary.searchSeries": "Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is followed with follow({ kind: 'series', tmdbId }), on disk or not. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
   "mediaLibrary.searchSubtitles": "Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code). Refused with a code-prefixed message: not-configured, rate-limited, not-found, rejected, upstream.",
   "mediaLibrary.setPlaybackPrefs": "Write the named fields of the caller's playback preferences and answer all of them. With onlyUnset, a field the hub already holds is kept: that is how a device hands over what was kept on it, once, without replacing a choice made elsewhere.",
@@ -1068,6 +1070,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.shutdownNode": "Shut a node down.",
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
+  "notificationAnswers.deliver": "Hand one answer to the addon that raised the notification. A throw is retried.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",

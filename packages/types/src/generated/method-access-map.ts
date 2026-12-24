@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1943 method paths across 259 capabilities.
+ * Coverage: 1946 method paths across 260 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -877,6 +877,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaCast.listTargets': { capName: "media-cast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaCast.start': { capName: "media-cast", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaCast.stop': { capName: "media-cast", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.browse': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.calendar': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.destination': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.dismissContinue': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
@@ -908,6 +909,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.rescanPath': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'mediaLibrary.search': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.searchElsewhere': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
+  'mediaLibrary.searchLibrary': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.searchSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'mediaLibrary.searchSubtitles': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaLibrary.setPlaybackPrefs': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
@@ -1098,6 +1100,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.topology': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'nodes.undeployAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'nodeStreams.open': { capName: "node-streams", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'notificationAnswers.deliver': { capName: "notification-answers", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationGroups.clearImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'notificationGroups.history': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationGroups.importImageUrl': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
@@ -2134,6 +2137,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "node-removal-hook",
   "node-streams",
   "nodes",
+  "notification-answers",
   "notification-groups",
   "notification-output",
   "notification-own-history",
@@ -2447,6 +2451,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "node-removal-hook",
   "node-streams",
   "nodes",
+  "notification-answers",
   "notification-groups",
   "notification-output",
   "notification-own-history",
