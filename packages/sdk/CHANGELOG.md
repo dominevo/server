@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A command sent while the hub is unreachable (unlock, open, arm) is given up after 5 seconds with a clear error and never runs later; a command cut off before its answer is reported as unknown and never repeated
+- A command (unlock, open, arm) that cannot be sent within 5 seconds because the hub is not connected is given up with a clear error instead of running when the hub returns
+- A command cut off before its answer is reported as unknown and never sent again. When the network drops without notice the connection looks open for up to about 16 seconds: a command given then may still run once the network is back
+- A hub that was away for up to about 4 seconds is found again within 5 seconds: the first reconnect attempts are closer together
+
+### Changed
+
+- `@trpc/client` 11.9 or later is declared as a peer dependency
 
 ## [0.1.3] - 2026-12-08
 

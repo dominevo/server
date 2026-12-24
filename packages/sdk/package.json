@@ -41,7 +41,8 @@
     "superjson": "^2.2.6"
   },
   "peerDependencies": {
-    "@dominevo/types": ">=0.1.0"
+    "@dominevo/types": ">=0.1.0",
+    "@trpc/client": ">=11.9.0"
   },
   "devDependencies": {
     "@dominevo/types": "*",

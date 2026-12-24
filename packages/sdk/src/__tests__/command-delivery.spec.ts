@@ -176,6 +176,20 @@ describe('a command the hub never received', () => {
 })
 
 describe('a short drop', () => {
+  it('delivers a command when the hub is back after 3 s, at the default reconnect pace', async () => {
+    const hub = await newHub({ started: true })
+    const system = newClient(hub.url, { retryDelayMs: undefined, maxRetryDelayMs: undefined })
+    await system.getMe()
+    await dropHub(hub, system)
+
+    const outcome = unlock(system)
+    await new Promise((resolve) => setTimeout(resolve, 3_000))
+    await hub.start()
+
+    expect(await outcome).toBe('delivered')
+    expect(hub.unlocked).toEqual([FRONT_DOOR])
+  }, 15_000)
+
   it('delivers each command queued in it exactly once', async () => {
     const hub = await newHub({ started: true })
     const system = newClient(hub.url, { commandSendLimitMs: UNREACHED_LIMIT_MS })

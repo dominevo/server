@@ -36,6 +36,7 @@ import type { BackendAppRouter } from './backend-router.js'
 import { CommandDelivery, DEFAULT_COMMAND_SEND_LIMIT_MS } from './command-delivery.js'
 import type { BackendConnectionState } from './types.js'
 import { jwtExpiresAt } from './session-keeper.js'
+import { wsReconnectDelayMs } from './ws-reconnect-delay.js'
 
 /**
  * Second-factor kinds reported by `auth.login`. Kept in the SDK (not
@@ -71,7 +72,10 @@ export interface SystemConfig {
   readonly useWebSocket?: boolean
   /** Optional per-event connection-state callback. */
   readonly onConnectionChange?: (state: BackendConnectionState) => void
-  /** Initial WS reconnect delay in ms (default 2000, capped via maxRetryDelayMs). */
+  /**
+   * Base of the WS reconnect delays in ms (default 2000, capped via
+   * maxRetryDelayMs). The first five attempts wait 45% of it, then it doubles.
+   */
   readonly retryDelayMs?: number
   /** Max WS reconnect delay in ms (default 30_000). */
   readonly maxRetryDelayMs?: number
@@ -1214,7 +1218,7 @@ export class System {
           }
         },
         retryDelayMs: (attemptIndex: number) =>
-          Math.min(baseRetryMs * Math.pow(2, attemptIndex), maxRetryMs),
+          wsReconnectDelayMs(attemptIndex, baseRetryMs, maxRetryMs),
         keepAlive: {
           enabled: true,
           intervalMs: WS_KEEP_ALIVE_INTERVAL_MS,
