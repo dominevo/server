@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Thermostats, radiator valves and heating groups publish the lowest and highest temperature their setpoint accepts, read from the device, so apps offer the setpoint stepper; a device already added gets them at the next start
+
 ## [0.1.25] - 2026-12-23
 
 ### Changed

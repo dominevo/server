@@ -282,6 +282,72 @@ describe('HmActuatorDevice climate OFF', () => {
   })
 })
 
+describe('HmActuatorDevice climate limits (planning#1527)', () => {
+  const noWrite = async (): Promise<void> => {}
+
+  /** A thermostat as the CCU describes it: the setpoint datapoint carries MIN and MAX, or not. */
+  function described(type: string, limits: { readonly min?: number; readonly max?: number }) {
+    const seeded: HmDevice = {
+      address: ADDRESS,
+      type,
+      name: null,
+      channels: [
+        {
+          address: CHANNEL,
+          index: 1,
+          name: null,
+          dataPoints: [
+            {
+              id: `${INTEGRATION_ID}:${CHANNEL}:VALUES:SET_POINT_TEMPERATURE`,
+              parameter: 'SET_POINT_TEMPERATURE',
+              type: 'FLOAT',
+              value: 21,
+              readable: true,
+              writable: true,
+              hasEvents: true,
+              ...limits,
+            },
+          ],
+        },
+      ],
+    }
+    homematicFacades.clear()
+    installFacade({
+      climateSetMode: noWrite,
+      climateSetTemperature: noWrite,
+      on: () => () => undefined,
+      devices: () => [seeded],
+      customEntities: (): HmCustomEntity[] => [
+        hmClimateEntity({ device: ADDRESS, channel: CHANNEL }),
+      ],
+    })
+    // Built from the stored config alone, as a device adopted earlier is at every start.
+    const device = new HmActuatorDevice(climateContext([], silentLogger))
+    return device.runtimeState.getCapState<ClimateControlStatus>('climate-control')
+  }
+
+  it.each([
+    { kind: 'a wall thermostat', type: 'HMIP-BWTH', min: 5, max: 30, lowest: 5.5 },
+    { kind: 'a radiator valve', type: 'HMIP-ETRV-2', min: 4.5, max: 30.5, lowest: 5 },
+    { kind: 'a heating group', type: 'HMIP-HEATING', min: 4.5, max: 28, lowest: 5 },
+  ])('$kind publishes the limits its setpoint description carries', ({
+    type,
+    min,
+    max,
+    lowest,
+  }) => {
+    const slice = described(type, { min, max })
+    expect(slice).toMatchObject({ target: 21, minTemp: lowest, maxTemp: max, tempStep: 0.5 })
+  })
+
+  it('publishes no limit when the device reports none, never a default', () => {
+    const slice = described('HMIP-BWTH', {})
+    expect(slice?.target).toBe(21)
+    expect(slice?.minTemp ?? null).toBeNull()
+    expect(slice?.maxTemp ?? null).toBeNull()
+  })
+})
+
 function runtimeSeed(device: HmActuatorDevice, slice: Partial<ClimateControlStatus>): void {
   device.runtimeState.setCapState('climate-control', {
     mode: 'auto',

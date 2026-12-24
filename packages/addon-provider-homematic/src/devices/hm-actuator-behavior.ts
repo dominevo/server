@@ -15,7 +15,7 @@ import {
   type LockOperation,
   type SwitchStatus,
 } from '@dominevo/types'
-import type { HmChannel, HmValue, ValueChangedEvent } from 'nodehomematic'
+import type { HmChannel, HmCustomEntity, HmValue, ValueChangedEvent } from 'nodehomematic'
 import { z } from 'zod'
 import {
   HM_DEFAULT_RESTORE_TARGET_C,
@@ -29,6 +29,7 @@ import {
 } from '../homematic-decode.js'
 import { COLD_CLIMATE, COLD_COVER, COLD_LOCK, COLD_SWITCH } from './hm-cold-start.js'
 import { changeStamp, stampForOrigin, type HmValueOrigin } from './hm-change-stamp.js'
+import { hmClimateLimits, withHmClimateLimits, type HmClimateLimits } from './hm-climate-limits.js'
 import {
   HM_BATTERY_CAP,
   decodeBatteryPush,
@@ -36,6 +37,9 @@ import {
   registerChildBatteryCap,
 } from './hm-battery.js'
 import type { HmValueFeed } from './hm-value-feed.js'
+
+/** The library's climate entity: the member of its custom-entity union this actuator reads. */
+type HmClimateEntity = Extract<HmCustomEntity, { kind: 'climate' }>
 
 /** The custom-entity kinds a Homematic actuator child (or a folded container) is built from. */
 export const HM_ACTUATOR_KINDS = ['switch', 'cover', 'light', 'lock', 'climate'] as const
@@ -285,10 +289,26 @@ export class HmActuatorBehavior {
    * CCU default {@link HM_OFF_SETPOINT_C}.
    */
   private climateOffSetpointC(): number {
+    const entity = this.climateEntity()
+    return entity === null ? HM_OFF_SETPOINT_C : entity.minTemp
+  }
+
+  /** The library's climate entity of the owned channel, or `null` while it is not resolved. */
+  private climateEntity(): HmClimateEntity | null {
     const entity = this.feed.facade
       ?.customEntities()
       .find((e) => e.device === this.facts.address && e.channel === this.facts.channel)
-    return entity?.kind === 'climate' ? entity.minTemp : HM_OFF_SETPOINT_C
+    return entity?.kind === 'climate' ? entity : null
+  }
+
+  /**
+   * The setpoint limits the device reports now, or `null` while its description cannot be read.
+   * Asked of the live library, never stored at adoption, so a thermostat adopted before the
+   * limits were published gets them from the values replayed at the next start (planning#1527).
+   */
+  private climateLimits(): HmClimateLimits | null {
+    const step = this.climateEntity()?.targetTemperatureStep ?? null
+    return hmClimateLimits(this.feed.resolveHmDevice(), this.facts.channel, step)
   }
 
   private hasFloorDirectChannel(): boolean {
@@ -319,16 +339,24 @@ export class HmActuatorBehavior {
     if (cap === 'cover') return this.applyCover(parameter, value, now, origin)
     if (cap === 'lock-control') return this.applyLock(parameter, value, now, origin)
     if (cap === 'climate-control') {
-      const prev = state.getCapState<ClimateControlStatus>('climate-control') ?? COLD_CLIMATE
+      const stored = state.getCapState<ClimateControlStatus>('climate-control')
+      const prev = stored ?? COLD_CLIMATE
       const offC = this.climateOffSetpointC()
-      const next = this.decodeClimateEvent(prev, event, now, offC)
-      if (next === null && parameter === 'SET_POINT_MODE') {
+      const decoded = this.decodeClimateEvent(prev, event, now, offC)
+      // The limits ride on a slice that exists: a value nothing decoded publishes no cold slice.
+      const base = decoded ?? stored ?? null
+      // The description does not change between two values: read it on a replay, and until
+      // the slice has an answer (`null` is one: the device reports no limit).
+      const readLimits = origin === 'seed' || base?.minTemp === undefined
+      const next =
+        base === null || !readLimits ? base : withHmClimateLimits(base, this.climateLimits())
+      if (decoded === null && parameter === 'SET_POINT_MODE') {
         this.host.ctx.logger.debug('Homematic climate: SET_POINT_MODE unknown — mode unchanged', {
           tags: { deviceId: this.host.id },
           meta: { value, valueType: typeof value },
         })
       }
-      if (next) {
+      if (next !== null && next !== stored) {
         if (next.target !== null && next.target > offC) {
           this.climateRestoreTargetC = next.target
         }
