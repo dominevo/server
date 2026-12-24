@@ -8,10 +8,19 @@ import type { OnAudioTracksData, OnTextTracksData } from 'react-native-video'
 import { useMediaPrefsStore } from './media-prefs-store.js'
 import { reloadPositionFor } from './media-player-reload.js'
 import { embeddedTracks, toPlayerTrack } from './media-player-tracks.js'
-import { applyPreferences, type PlayerTrack } from './media-tracks.js'
+import {
+  applyPreferences,
+  audioPickToRemember,
+  subtitlePickToRemember,
+  type PlayerTrack,
+} from './media-tracks.js'
+import { usePlaybackPrefs } from './use-playback-prefs.js'
+import { useSeriesLanguage } from './use-series-language.js'
 
 export interface PlayerTracksInput {
   readonly itemId: string
+  /** The series of the title: `undefined` while the title is not loaded, `null` for one outside any series. */
+  readonly seriesId: string | null | undefined
   /** Where the picture is now, read when a change reloads the source. */
   readonly positionMs: () => number
 }
@@ -38,10 +47,19 @@ export interface PlayerTracks {
   readonly changeDelay: (ms: number) => void
 }
 
-export function usePlayerTracks({ itemId, positionMs }: PlayerTracksInput): PlayerTracks {
+export function usePlayerTracks({
+  itemId,
+  seriesId,
+  positionMs,
+}: PlayerTracksInput): PlayerTracks {
   const hydrated = useMediaPrefsStore((s) => s.hydrated)
-  const preferredAudio = useMediaPrefsStore((s) => s.audioLanguage)
-  const preferredSubtitle = useMediaPrefsStore((s) => s.subtitleLanguage)
+  const prefs = usePlaybackPrefs().values
+  const preferredAudio = prefs.audioLanguage
+  const preferredSubtitle = prefs.subtitleLanguage
+  const series = useSeriesLanguage(seriesId)
+  const seriesLanguage = series.language
+  // The choice waits for the device's values and for what the hub remembers of this series; playback does not.
+  const ready = hydrated && series.settled
   const [audioTracks, setAudioTracks] = useState<readonly PlayerTrack[]>([])
   const [textTracks, setTextTracks] = useState<readonly PlayerTrack[]>([])
   const [audio, setAudio] = useState<number | null>(null)
@@ -69,11 +87,12 @@ export function usePlayerTracks({ itemId, positionMs }: PlayerTracksInput): Play
     [],
   )
 
-  // The preferred languages choose the tracks once the preferences are read and the file's tracks are known; a pick in the sheet wins.
+  // The series' own languages, else the preferred ones, choose the tracks once they are read and the file's tracks are known; a pick in the sheet wins.
   useEffect(() => {
     const choice = applyPreferences({
       picked: picked.current,
-      hydrated,
+      hydrated: ready,
+      ...(seriesLanguage !== undefined ? { series: seriesLanguage } : {}),
       current: { audio, text },
       audioTracks,
       textTracks,
@@ -83,14 +102,19 @@ export function usePlayerTracks({ itemId, positionMs }: PlayerTracksInput): Play
     setAudio(choice.audio)
     setText(choice.text)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on the inputs; the current choice is what it replaces
-  }, [hydrated, audioTracks, textTracks, preferredAudio, preferredSubtitle])
+  }, [ready, seriesLanguage, audioTracks, textTracks, preferredAudio, preferredSubtitle])
 
+  // A pick inside a series is remembered for the whole series (the hub keeps it per person).
   const pickAudio = (index: number): void => {
     picked.current = true
     setAudio(index)
+    const pick = audioPickToRemember(audioTracks, index)
+    if (pick !== null) series.remember(pick)
   }
   const pickText = (index: number | null): void => {
     picked.current = true
+    const pick = subtitlePickToRemember(textTracks, index)
+    if (pick !== null) series.remember(pick)
     reloadAt.current = reloadPositionFor(
       { externalId, delayMs },
       { externalId: null, delayMs },

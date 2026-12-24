@@ -23,7 +23,7 @@ import {
   seekTarget,
 } from './media-progress.js'
 import { failedLoadPosition, resolveLoadSeek } from './media-player-reload.js'
-import { useIntroSkip } from './use-intro-skip.js'
+import { usePlaybackPrefs } from './use-playback-prefs.js'
 import { bindBackgroundFlush } from './media-background-flush.js'
 import { createProgressReporter } from './media-progress-reporter.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
@@ -116,14 +116,16 @@ export function MediaPlayerScreen({
   const saved = useProgress(itemId)
   const parent = useItem(item.data?.seriesId ?? null)
   const next = useNextEpisode(item.data ?? null)
-  const autoplayNext = useMediaPrefsStore((s) => s.autoplayNext)
+  // The person's preferences (the hub's, or this device's until it answers); the subtitle size is the device's.
+  const playbackPrefs = usePlaybackPrefs().values
+  const autoplayNext = playbackPrefs.autoplayNext
   const hydratePrefs = useMediaPrefsStore((s) => s.hydrate)
-  const preferredSubtitle = useMediaPrefsStore((s) => s.subtitleLanguage)
-  const stillWatching = useMediaPrefsStore((s) => s.stillWatching)
-  const stillWatchingAfter = useMediaPrefsStore((s) => s.stillWatchingAfter)
+  const preferredSubtitle = playbackPrefs.subtitleLanguage
+  const stillWatching = playbackPrefs.stillWatching
+  const stillWatchingAfter = playbackPrefs.stillWatchingAfter
   const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
   const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
-  const introSkip = useIntroSkip().mode
+  const introSkip = playbackPrefs.introSkip
   const confirm = useConfirm()
   const writer = useMediaProgressWriter()
   const refresh = useRefreshMedia()
@@ -154,7 +156,11 @@ export function MediaPlayerScreen({
   const endHandled = useRef(false)
   const loadedFor = useRef<string | null>(null)
   const latest = useRef({ positionMs: 0, durationMs: 0 })
-  const tracks = usePlayerTracks({ itemId, positionMs: () => latest.current.positionMs })
+  const tracks = usePlayerTracks({
+    itemId,
+    seriesId: item.data === undefined ? undefined : (item.data?.seriesId ?? null),
+    positionMs: () => latest.current.positionMs,
+  })
   const { audioTracks, textTracks, audio, text, externalId, delayMs, reloadAt } = tracks
 
   useEffect(() => {

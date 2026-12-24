@@ -71,6 +71,10 @@ export interface FakeHost {
   /** The gesture recognisers the screens created, in order (the stand-in runs none). */
   panResponders: PanConfig[]
   videoSources: string[]
+  /** The kit's per-hub, per-person store on this device (`useKitStorage`), every namespace in one map. */
+  kitStorage: Map<string, string>
+  /** The name the hub knows this phone by (`useKitPushStatus`); `null` when the shell has none. */
+  deviceName: string | null
 }
 
 export function freshHost(): FakeHost {
@@ -93,6 +97,8 @@ export function freshHost(): FakeHost {
     seeks: [],
     panResponders: [],
     videoSources: [],
+    kitStorage: new Map(),
+    deviceName: null,
   }
 }
 

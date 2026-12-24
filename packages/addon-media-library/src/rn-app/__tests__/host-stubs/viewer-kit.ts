@@ -20,6 +20,32 @@ export const useKitMediaOrigin = (): {
   readonly ready: boolean
   readonly reportFailure: () => void
 } => fakeHost.mediaOrigin
+/** Host API 9: the per-hub, per-person store, here one map on the fake host. */
+export const useKitStorage = (
+  namespace: string,
+): {
+  readonly ready: boolean
+  readonly getItem: (key: string) => Promise<string | null>
+  readonly setItem: (key: string, value: string) => Promise<void>
+  readonly removeItem: (key: string) => Promise<void>
+} =>
+  useMemo(
+    () => ({
+      ready: true,
+      getItem: async (key) => fakeHost.kitStorage.get(`${namespace}/${key}`) ?? null,
+      setItem: async (key, value) => {
+        fakeHost.kitStorage.set(`${namespace}/${key}`, value)
+      },
+      removeItem: async (key) => {
+        fakeHost.kitStorage.delete(`${namespace}/${key}`)
+      },
+    }),
+    [namespace],
+  )
+/** Host API 10: only the registered name is read by this app. */
+export const useKitPushStatus = (): { readonly deviceName: string | null } => ({
+  deviceName: fakeHost.deviceName,
+})
 export const useAuthHeaders = (): ((url: string) => undefined) => () => undefined
 
 const unanswered = Symbol('unanswered')

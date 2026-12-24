@@ -4,6 +4,7 @@
  */
 import React, { useCallback, useMemo, useState } from 'react'
 import { MediaWatchSheet, type MediaWatchTarget } from './components/MediaWatchSheet.js'
+import type { ContinueRef } from './media-continuity.js'
 import { markFailureNotice, type MarkOutcome, type WatchAction } from './media-watched.js'
 import { watchlistMenuEntry, type WatchlistRef } from './media-watchlist.js'
 import {
@@ -13,6 +14,7 @@ import {
   useToggleWatchlisted,
 } from './use-media.js'
 import { haptics } from '@dominevo/viewer-kit'
+import { useDismissContinue } from './use-continue-dismiss.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -26,6 +28,8 @@ export interface WatchMenuRequest {
   readonly run: (watched: boolean) => Promise<MarkOutcome>
   /** The item whose My list state the menu may flip; an episode (or none) offers no entry. */
   readonly watchlist?: WatchlistRef | null
+  /** The tile of the Continue watching row the menu was opened on: it may be taken out of that row. */
+  readonly continueOf?: ContinueRef
 }
 
 export interface WatchMenu {
@@ -48,6 +52,7 @@ export function useWatchMenu(): WatchMenu {
   const markItem = writer.markWatched
   const seriesActions = useSeriesWatchActions()
   const toggleWatchlisted = useToggleWatchlisted()
+  const dismissContinue = useDismissContinue()
   const apply = useCallback(
     (run: WatchMenuRequest['run'], watched: boolean): void => {
       void run(watched)
@@ -65,8 +70,9 @@ export function useWatchMenu(): WatchMenu {
       haptics.tap()
       const ref = request.watchlist ?? null
       const entry = ref === null ? null : watchlistMenuEntry(ref)
+      const continueOf = request.continueOf
       const show = (actions: readonly WatchAction[]): void => {
-        if (actions.length === 0 && entry === null) return
+        if (actions.length === 0 && entry === null && continueOf === undefined) return
         setTarget({
           title: request.title,
           actions,
@@ -83,12 +89,15 @@ export function useWatchMenu(): WatchMenu {
                 },
               }
             : {}),
+          ...(continueOf !== undefined
+            ? { removeContinue: { onPick: () => dismissContinue(continueOf) } }
+            : {}),
         })
       }
       if (typeof request.actions !== 'function') show(request.actions)
       else void request.actions().then(show, () => show(BOTH))
     },
-    [apply, toggleWatchlisted, notice, t],
+    [apply, toggleWatchlisted, dismissContinue, notice, t],
   )
   const sheet = useMemo(
     () => <MediaWatchSheet target={target} onClose={() => setTarget(null)} />,

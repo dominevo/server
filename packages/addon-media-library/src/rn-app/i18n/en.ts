@@ -22,7 +22,7 @@ export const EN: MediaCatalog = {
     'media.search.elsewhere.none': 'Not on your streaming services',
     'media.search.elsewhere.where': 'Where to watch',
     'media.settings.title': 'Media settings',
-    'media.settings.playback': 'Playback',
+    'media.settings.playback': 'Playback · on all your devices',
     'media.blocks.title': 'Blocked items',
     'media.blocks.add': 'Add a series or movie',
     'media.blocks.addTitle': 'Block a series or movie',
@@ -309,5 +309,23 @@ export const EN: MediaCatalog = {
     'media.common.retry': 'Retry',
     'media.common.close': 'Close',
     'media.common.ok': 'OK',
+    'media.home.removeContinue': 'Remove from Continue watching',
+    'media.home.removeContinueFailed':
+      'Could not remove it from Continue watching. If it keeps failing, the hub may need an update.',
+    'media.settings.thisPhone': 'Only on this phone',
+    'media.settings.thisComputer': 'Only on this computer',
+    'media.settings.subtitleSize': 'Subtitle size',
+    'media.settings.seriesLanguageNote':
+      'The language chosen inside a series is remembered for the whole series.',
+    'media.settings.onDeviceOnly':
+      'This hub does not keep playback settings per person yet. Until it is updated they stay on this device only.',
+    'media.settings.loadFailed':
+      'Could not read your playback settings. They appear here once the hub answers.',
+    'media.settings.saveFailed': 'Could not save the setting',
+    'media.paused.on': 'Paused on {{name}} at {{position}}',
+    'media.paused.onAnother': 'Paused on another device at {{position}}',
+    'media.paused.today': 'today at {{time}}',
+    'media.paused.yesterday': 'yesterday at {{time}}',
+    'media.paused.onDate': '{{date}}',
   },
 }

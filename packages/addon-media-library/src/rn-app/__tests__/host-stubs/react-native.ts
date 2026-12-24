@@ -71,6 +71,8 @@ function bottomOf(style: unknown): number | undefined {
 
 interface PressableProps extends BoxProps {
   readonly onPress?: () => void
+  /** Driven in a spec by the context-menu event (a long press has no DOM event). */
+  readonly onLongPress?: () => void
   readonly disabled?: boolean
   readonly style?: unknown
 }
@@ -84,6 +86,7 @@ export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
       'data-bottom': bottomOf(p.style),
       disabled: p.disabled === true,
       onClick: () => p.onPress?.(),
+      onContextMenu: () => p.onLongPress?.(),
     },
     p.children,
   )

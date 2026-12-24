@@ -39,6 +39,7 @@ import {
   type StreamingTitle,
 } from './media-model.js'
 import { selectNextEpisode, stampedWrite } from './media-progress.js'
+import { usePlaybackDevice } from './use-playback-device.js'
 import { seasonsWatchActions, type WatchAction } from './media-watched.js'
 import { buildMediaUrls, type MediaUrls } from './media-urls.js'
 import { withMediaLanguage } from './media-language.js'
@@ -77,6 +78,11 @@ export const MEDIA_METHODS = [
   'getProgress',
   'setProgress',
   'markWatched',
+  'dismissContinue',
+  'getPlaybackPrefs',
+  'setPlaybackPrefs',
+  'getSeriesLanguage',
+  'setSeriesLanguage',
   'listWatchlist',
   'setWatchlisted',
   'getItemDetails',
@@ -403,16 +409,20 @@ export interface MediaProgressWriter {
  * The two writes of the player. They are RPCs stamped with the client clock
  * (`updatedAt`): the hub keeps the later write, so a retry that arrives late
  * cannot rewind a position. A failed write resolves `null` and is retried by
- * the next tick; the shelves are re-asked once playback ends.
+ * the next tick; the shelves are re-asked once playback ends. A position is signed with this
+ * device, so another device can say where it was left.
  */
 export function useMediaProgressWriter(): MediaProgressWriter {
   const { client } = useClientRef()
   const queryClient = useQueryClient()
+  const device = usePlaybackDevice()
   const setProgress = useMutation({
     mutationFn: async (input: ProgressWrite): Promise<MediaProgress | null> => {
       return parseProgress(
         await client().mutate(MEDIA_CAP, 'setProgress', {
           ...stampedWrite(input, Date.now()),
+          // which device the position is left on; a write before the id is read goes without
+          ...(device !== null ? { device } : {}),
         }),
       )
     },

@@ -1,6 +1,7 @@
 /**
  * MediaWatchSheet — the watched menu of a series, season, movie or episode: the
- * one or two marks the level offers (`watchActions`), in the kit's sheet.
+ * one or two marks the level offers (`watchActions`), the My list entry and, from the Continue
+ * watching row, taking the title out of that row, in the kit's sheet.
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -20,6 +21,8 @@ export interface MediaWatchTarget {
   readonly onPick: (action: WatchAction) => void
   /** The My list entry (series and movies only), after the watched marks. */
   readonly watchlist?: { readonly entry: WatchlistMenuEntry; readonly onPick: () => void }
+  /** "Remove from Continue watching", on a tile of that row only. */
+  readonly removeContinue?: { readonly onPick: () => void }
 }
 
 export interface MediaWatchSheetProps {
@@ -81,6 +84,17 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
             )}
             onPress={() => {
               target.watchlist?.onPick()
+              onClose()
+            }}
+          />
+        ) : null}
+        {target?.removeContinue !== undefined ? (
+          <MenuRow
+            testID="media-continue-remove"
+            leading={<Icon name="x" size={MENU_ICON} color={colors.foregroundMuted} />}
+            label={t('media.home.removeContinue')}
+            onPress={() => {
+              target.removeContinue?.onPick()
               onClose()
             }}
           />

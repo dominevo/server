@@ -9,6 +9,7 @@
  * The types are the capability's own (`@dominevo/types`, type-only import), so a
  * schema change on the hub is a compile error here.
  */
+import { parseProgressDevice } from './media-continuity.js'
 import type {
   MediaContinueEntry,
   MediaCastMember,
@@ -72,7 +73,14 @@ export function parseProgress(raw: unknown): MediaProgress | null {
   const updatedAt = int(raw.updatedAt)
   if (itemId === null || positionMs === null || durationMs === null || updatedAt === null)
     return null
-  return { itemId, positionMs, durationMs, updatedAt, watched: raw.watched === true }
+  return {
+    itemId,
+    positionMs,
+    durationMs,
+    updatedAt,
+    watched: raw.watched === true,
+    device: parseProgressDevice(raw.device),
+  }
 }
 
 /** A list row that may carry the episode's overview once the hub's list returns it. */

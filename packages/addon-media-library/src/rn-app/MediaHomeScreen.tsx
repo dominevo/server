@@ -80,7 +80,7 @@ export function MediaHomeScreen(): React.JSX.Element {
     nav.open(playPath(item.id))
   }
   const watchMenu = useWatchMenu()
-  const openWatchMenu = (item: MediaItemSummary, watched: boolean): void => {
+  const openWatchMenu = (item: MediaItemSummary, watched: boolean, fromContinue = false): void => {
     const inSeries = item.kind === 'episode' && item.seriesId !== null
     const target = inSeries ? item.seriesId! : item.id
     watchMenu.open({
@@ -95,6 +95,7 @@ export function MediaHomeScreen(): React.JSX.Element {
         item,
         item.seriesId !== null ? series.get(item.seriesId) : undefined,
       ),
+      ...(fromContinue ? { continueOf: { id: item.id, seriesId: item.seriesId } } : {}),
     })
   }
   const seriesTitle = (item: MediaItemSummary): string =>
@@ -161,7 +162,7 @@ export function MediaHomeScreen(): React.JSX.Element {
                       })
                 }`}
                 onPress={() => open(item)}
-                onLongPress={() => openWatchMenu(item, progress.watched)}
+                onLongPress={() => openWatchMenu(item, progress.watched, true)}
               >
                 <MediaPoster
                   uri={posterOf(item)}

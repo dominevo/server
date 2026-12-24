@@ -4,6 +4,7 @@
  * pick at load, and the playback speeds on offer.
  */
 import { SelectedTrackType } from 'react-native-video'
+import type { MediaSeriesLanguage } from '@dominevo/types'
 
 /** One embedded track as the player reports it on load. */
 export interface PlayerTrack {
@@ -131,12 +132,63 @@ export function chooseTracks({
   return { audio: null, text: text?.index ?? null }
 }
 
+export interface SeriesTrackChoiceInput extends TrackChoiceInput {
+  /** What the person chose inside this series, or nothing. */
+  readonly series: MediaSeriesLanguage
+}
+
+function indexOfLanguage(tracks: readonly PlayerTrack[], language: string | null): number | null {
+  if (language === null || language.length === 0) return null
+  return findByLanguage(tracks, language)?.index ?? null
+}
+
+/**
+ * The tracks an episode opens with: what the person chose inside the series wins over the
+ * preferred languages, each half on its own (an audio choice does not switch subtitles off, and
+ * "subtitles off" is remembered as such). A language this file lacks falls back to the preferred one.
+ */
+export function chooseSeriesTracks({ series, ...input }: SeriesTrackChoiceInput): TrackChoice {
+  const base = chooseTracks(input)
+  const seriesAudio = indexOfLanguage(input.audioTracks, series.audioLanguage)
+  const audio = seriesAudio ?? base.audio
+  if (series.subtitleMode === 'off') return { audio, text: null }
+  if (series.subtitleMode === 'language') {
+    const seriesText = indexOfLanguage(input.textTracks, series.subtitleLanguage)
+    return { audio, text: seriesText ?? base.text }
+  }
+  return { audio, text: base.text }
+}
+
+/** What a pick in the player's sheet asks the hub to remember; `null` when the track says no language. */
+export function audioPickToRemember(
+  tracks: readonly PlayerTrack[],
+  index: number,
+): { readonly audioLanguage: string } | null {
+  const language = tracks.find((track) => track.index === index)?.language?.trim() ?? ''
+  return language.length > 0 ? { audioLanguage: language } : null
+}
+
+export type SubtitlePickToRemember =
+  | { readonly subtitleMode: 'off' }
+  | { readonly subtitleMode: 'language'; readonly subtitleLanguage: string }
+
+export function subtitlePickToRemember(
+  tracks: readonly PlayerTrack[],
+  index: number | null,
+): SubtitlePickToRemember | null {
+  if (index === null) return { subtitleMode: 'off' }
+  const language = tracks.find((track) => track.index === index)?.language?.trim() ?? ''
+  return language.length > 0 ? { subtitleMode: 'language', subtitleLanguage: language } : null
+}
+
 /** "0.5×", "1×", "1.25×". */
 export function speedLabel(speed: number): string {
   return `${speed}×`
 }
 
 export interface PreferenceInput extends TrackChoiceInput {
+  /** What the person chose inside this series; left out for a title that is not an episode. */
+  readonly series?: MediaSeriesLanguage
   /** The person picked a track in the sheet: nothing below overrides it. */
   readonly picked: boolean
   /** What plays now. */
@@ -150,10 +202,11 @@ export function applyPreferences({
   picked,
   current,
   hydrated,
+  series,
   ...input
 }: PreferenceInput): TrackChoice {
   if (picked || !hydrated) return current
-  const choice = chooseTracks(input)
+  const choice = series === undefined ? chooseTracks(input) : chooseSeriesTracks({ ...input, series })
   const fallbackAudio = input.audioTracks.find((track) => track.selected === true)?.index ?? null
   return { audio: choice.audio ?? fallbackAudio, text: choice.text }
 }

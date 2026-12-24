@@ -30,6 +30,7 @@ import {
   formatDuration,
   progressFraction,
   remainingMs,
+  resumePositionMs,
   selectPlayEntry,
 } from './media-progress.js'
 import { playPath } from './media-routes.js'
@@ -75,6 +76,9 @@ import { useLatest } from './use-latest.js'
 import { useMediaT } from './use-media-t.js'
 import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
+import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
+import { pausedElsewhere } from './media-continuity.js'
+import { usePlaybackDeviceId } from './use-playback-device.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { CAST_BAR_SPACE } from './media-bottom-inset.js'
 import { useCastSheet } from './use-cast-sheet.js'
@@ -238,6 +242,17 @@ export function MediaSeriesScreen({
       (episodes.data ?? []).some((episode) => episode.id === playing.itemId))
       ? playing
       : null
+  // The episode to resume was left on another device of this person: the page says where.
+  const thisDeviceId = usePlaybackDeviceId()
+  const elsewhere =
+    entry !== null && entry.resume
+      ? pausedElsewhere({
+          progress: entry.item.progress,
+          resumeMs: resumePositionMs(entry.item.progress, entry.item.durationMs),
+          thisDeviceId,
+          onTv: onTv !== null,
+        })
+      : null
   // the bar is drawn over the foot of the page: the list's end and the jump button both clear it
   const barSpace = playing !== null && onTv === null ? CAST_BAR_SPACE : 0
   // On a computer the list ends above the bar: a row of text is never read through it.
@@ -337,6 +352,9 @@ export function MediaSeriesScreen({
 
       <View style={styles.body}>
         {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
+        {elsewhere !== null && entry !== null ? (
+          <MediaPausedOnCard paused={elsewhere} onContinue={() => play(entry.item)} />
+        ) : null}
         <MediaSeriesActions
           computer={computer}
           playLabel={

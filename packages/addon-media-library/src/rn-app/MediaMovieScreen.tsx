@@ -17,6 +17,9 @@ import { playPath } from './media-routes.js'
 import { singleOutcome, watchActions } from './media-watched.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastBanner } from './components/MediaCastBanner.js'
+import { MediaPausedOnCard } from './components/MediaPausedOnCard.js'
+import { pausedElsewhere } from './media-continuity.js'
+import { usePlaybackDeviceId } from './use-playback-device.js'
 import { MediaCastRow } from './components/MediaCastRow.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { useCastSheet } from './use-cast-sheet.js'
@@ -63,11 +66,19 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
   // Under the player or the remote this page does not keep asking the hub what plays.
   const playing = useActiveCast(useIsFocused())
   const onTv = playing !== null && playing.itemId === movieId ? playing : null
+  const thisDeviceId = usePlaybackDeviceId()
 
   const detail = item.data
   const progress = saved.data ?? null
   const durationMs = detail?.durationMs ?? null
   const entry = movieEntry(progress, durationMs)
+  // Left on another device of this person: the page says where; while it runs on a TV that banner speaks.
+  const elsewhere = pausedElsewhere({
+    progress,
+    resumeMs: entry.resume ? entry.positionMs : 0,
+    thisDeviceId,
+    onTv: onTv !== null,
+  })
   const watched = progress?.watched === true
   const fraction = progressFraction(progress, durationMs)
   const play = (): void => {
@@ -190,6 +201,9 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
 
         <View style={styles.body}>
           {onTv !== null ? <MediaCastBanner session={onTv} /> : null}
+          {elsewhere !== null ? (
+            <MediaPausedOnCard paused={elsewhere} onContinue={() => nav.open(playPath(movieId))} />
+          ) : null}
           <View style={computer ? styles.ctaRowWide : styles.ctaRow}>
             {detail !== undefined && detail !== null ? (
               detail.playable && saved.isPending ? null : detail.playable ? (

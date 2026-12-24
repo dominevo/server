@@ -1,13 +1,19 @@
 /**
- * MediaSettingsScreen — the media surface's own settings. Only what works: the
- * next-episode autoplay of the player, "Still watching?" and the languages. A preference lives on this device and
- * applies at once (a display preference, not a hub setting, so there is no
- * Save / Discard).
+ * MediaSettingsScreen — the media surface's own settings, in two groups that say where each one
+ * applies. The playback preferences are the signed-in PERSON's and the hub keeps them: they follow
+ * the person to every device. The subtitle size stays on this device, because a large screen and
+ * a small one want different sizes. Each applies at once (no Save / Discard).
+ *
+ * A hub that has no per-person preferences yet says so, and the values stay on this device.
  */
 import React, { useEffect, useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { SCREEN_GUTTER, SPACING } from './media-tokens.js'
-import { useMediaPrefsStore } from './media-prefs-store.js'
+import { StyleSheet, Text, View } from 'react-native'
+import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
+import {
+  SUBTITLE_SIZES,
+  useMediaPrefsStore,
+  type SubtitleSize,
+} from './media-prefs-store.js'
 import {
   INTRO_SKIP_MODES,
   STILL_WATCHING_OPTIONS,
@@ -17,6 +23,7 @@ import { languageName, PREFERRED_LANGUAGES } from './media-tracks.js'
 import {
   Section,
   SelectRow,
+  SkeletonBox,
   ToggleRow,
   useKitLanguage,
   useKitTheme,
@@ -24,36 +31,40 @@ import {
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { MediaAdminSection } from './MediaAdminSection.js'
-import { useIntroSkip } from './use-intro-skip.js'
+import { useMediaDevice } from './use-media-device.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
+import { usePlaybackPrefs } from './use-playback-prefs.js'
 
 const INTRO_SKIP_LABEL: Record<IntroSkipMode, string> = {
   off: 'media.settings.introSkipOff',
   button: 'media.settings.introSkipButton',
   auto: 'media.settings.introSkipAuto',
 }
+const SUBTITLE_SIZE_LABEL: Record<SubtitleSize, string> = {
+  small: 'media.player.subtitleSizeSmall',
+  medium: 'media.player.subtitleSizeMedium',
+  large: 'media.player.subtitleSizeLarge',
+}
 
 export function MediaSettingsScreen(): React.JSX.Element {
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const autoplayNext = useMediaPrefsStore((s) => s.autoplayNext)
-  const intro = useIntroSkip()
+  const { computer } = useMediaDevice()
+  const prefs = usePlaybackPrefs()
+  const { values, set } = prefs
+  const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
+  const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
+  const hydrate = useMediaPrefsStore((s) => s.hydrate)
   const introOptions = useMemo(
     () => INTRO_SKIP_MODES.map((mode) => ({ value: mode, label: t(INTRO_SKIP_LABEL[mode]) })),
     [t],
   )
-  const setAutoplayNext = useMediaPrefsStore((s) => s.setAutoplayNext)
-  const audioLanguage = useMediaPrefsStore((s) => s.audioLanguage)
-  const subtitleLanguage = useMediaPrefsStore((s) => s.subtitleLanguage)
-  const setAudioLanguage = useMediaPrefsStore((s) => s.setAudioLanguage)
-  const setSubtitleLanguage = useMediaPrefsStore((s) => s.setSubtitleLanguage)
-  const stillWatching = useMediaPrefsStore((s) => s.stillWatching)
-  const stillWatchingAfter = useMediaPrefsStore((s) => s.stillWatchingAfter)
-  const setStillWatching = useMediaPrefsStore((s) => s.setStillWatching)
-  const setStillWatchingAfter = useMediaPrefsStore((s) => s.setStillWatchingAfter)
-  const hydrate = useMediaPrefsStore((s) => s.hydrate)
+  const sizeOptions = useMemo(
+    () => SUBTITLE_SIZES.map((size) => ({ value: size, label: t(SUBTITLE_SIZE_LABEL[size]) })),
+    [t],
+  )
   const afterOptions = useMemo<readonly SelectOption<number>[]>(
     () =>
       STILL_WATCHING_OPTIONS.map((count) => ({
@@ -76,54 +87,87 @@ export function MediaSettingsScreen(): React.JSX.Element {
   useEffect(() => {
     void hydrate()
   }, [hydrate])
+  const note = { color: colors.foregroundMuted }
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <KitScreenScroll contentContainerStyle={styles.content}>
-        {/* save-discard: a device display preference, applies at once and is not a hub setting */}
-        <Section title={t('media.settings.playback')}>
-          <ToggleRow
-            label={t('media.settings.autoplayNext')}
-            description={t('media.settings.autoplayNextHint')}
-            value={autoplayNext}
-            onValueChange={setAutoplayNext}
-          />
-          <ToggleRow
-            label={t('media.settings.stillWatching')}
-            description={t('media.settings.stillWatchingHint')}
-            value={stillWatching}
-            onValueChange={setStillWatching}
-          />
-          {/* the choice is the signed-in person's: no row until the hub said who that is */}
-          {intro.known ? (
-            <SelectRow
-              label={t('media.settings.introSkip')}
-              options={introOptions}
-              value={intro.mode}
-              onChange={intro.set}
-            />
+        {/* save-discard: a personal preference, applies at once (the hub keeps it per person) */}
+        <Section title={t('media.settings.playback')} testID="media-settings-everywhere">
+          {prefs.source === 'pending' ? (
+            <View style={styles.wait} testID="media-settings-pending">
+              <SkeletonBox style={styles.waitLine} />
+              <SkeletonBox style={styles.waitLine} />
+            </View>
           ) : null}
-          {stillWatching ? (
-            <SelectRow
-              label={t('media.settings.stillWatchingAfter')}
-              options={afterOptions}
-              value={stillWatchingAfter}
-              onChange={setStillWatchingAfter}
-            />
+          {prefs.source === 'failed' ? (
+            <Text style={[styles.note, styles.inCard, note]} testID="media-settings-failed">
+              {t('media.settings.loadFailed')}
+            </Text>
           ) : null}
+          {prefs.writable ? (
+            <>
+              <ToggleRow
+                label={t('media.settings.autoplayNext')}
+                description={t('media.settings.autoplayNextHint')}
+                value={values.autoplayNext}
+                onValueChange={(autoplayNext) => set({ autoplayNext })}
+              />
+              <ToggleRow
+                label={t('media.settings.stillWatching')}
+                description={t('media.settings.stillWatchingHint')}
+                value={values.stillWatching}
+                onValueChange={(stillWatching) => set({ stillWatching })}
+              />
+              {values.stillWatching ? (
+                <SelectRow
+                  label={t('media.settings.stillWatchingAfter')}
+                  options={afterOptions}
+                  value={values.stillWatchingAfter}
+                  onChange={(stillWatchingAfter) => set({ stillWatchingAfter })}
+                />
+              ) : null}
+              <SelectRow
+                label={t('media.settings.introSkip')}
+                options={introOptions}
+                value={values.introSkip}
+                onChange={(introSkip) => set({ introSkip })}
+              />
+              <SelectRow
+                label={t('media.settings.audioLanguage')}
+                options={languageOptions}
+                value={values.audioLanguage}
+                onChange={(audioLanguage) => set({ audioLanguage })}
+              />
+              <SelectRow
+                label={t('media.settings.subtitleLanguage')}
+                options={languageOptions}
+                value={values.subtitleLanguage}
+                onChange={(subtitleLanguage) => set({ subtitleLanguage })}
+                last
+              />
+            </>
+          ) : null}
+        </Section>
+        {prefs.source === 'device' ? (
+          <Text style={[styles.note, note]} testID="media-settings-device-only">
+            {t('media.settings.onDeviceOnly')}
+          </Text>
+        ) : null}
+        <Section
+          title={t(computer ? 'media.settings.thisComputer' : 'media.settings.thisPhone')}
+          testID="media-settings-this-device"
+        >
           <SelectRow
-            label={t('media.settings.audioLanguage')}
-            options={languageOptions}
-            value={audioLanguage}
-            onChange={setAudioLanguage}
-          />
-          <SelectRow
-            label={t('media.settings.subtitleLanguage')}
-            options={languageOptions}
-            value={subtitleLanguage}
-            onChange={setSubtitleLanguage}
+            label={t('media.settings.subtitleSize')}
+            options={sizeOptions}
+            value={subtitleSize}
+            onChange={setSubtitleSize}
             last
           />
         </Section>
+        {prefs.source === 'hub' ? (
+          <Text style={[styles.note, note]}>{t('media.settings.seriesLanguageNote')}</Text>
+        ) : null}
         <MediaAdminSection />
       </KitScreenScroll>
     </View>
@@ -133,4 +177,8 @@ export function MediaSettingsScreen(): React.JSX.Element {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
+  note: { fontSize: TYPOGRAPHY.size.sm, paddingHorizontal: SPACING.md },
+  inCard: { padding: SPACING.lg },
+  wait: { padding: SPACING.lg, gap: SPACING.md },
+  waitLine: { height: 20, borderRadius: RADIUS.md },
 })
