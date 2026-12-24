@@ -14,8 +14,8 @@ import { ActionSheet, ErrorState, Row, Selector, useDateLocale } from './kit-par
 import { AllDayTimeSheet } from './AllDayTimeSheet.js'
 import type { CalendarNavigation } from './CalendarScreen.js'
 import { NotifyCalendarsCard } from './NotifyCalendarsCard.js'
-import { useCalendarNotify, type CalendarNotify } from './calendar-notify-context.js'
-import { allDayTimeText, destinationsShown, muteChoices, mutePatch, muteText, type MuteChoice } from './calendar-notify-model.js'
+import { useCalendarNotifyPage, type CalendarNotify } from './calendar-notify-context.js'
+import { allDayTimePatch, allDayTimeText, destinationsPatch, destinationsShown, muteChoices, mutePatch, muteText, sameIds, type MuteChoice } from './calendar-notify-model.js'
 import type { CalendarNotificationsAnswer } from './calendar-types.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
@@ -34,7 +34,7 @@ export function NotificationsScreen(): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const navigation = useNavigation<CalendarNavigation>()
-  const notify = useCalendarNotify()
+  const notify = useCalendarNotifyPage()
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <ScreenToolbar title={t('v2.calendarApp.notify.title')} onBack={() => navigation.goBack()} />
@@ -88,22 +88,28 @@ interface NotifyCardProps {
 
 type Picking = 'allDay' | 'destinations' | 'mute' | null
 
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id))
-}
-
 function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Element {
   const t = useCalendarText()
   const locale = useDateLocale()
   const [picking, setPicking] = useState<Picking>(null)
+  const [openedDestinations, setOpenedDestinations] = useState<readonly string[]>([])
   const [stagedDestinations, setStagedDestinations] = useState<readonly string[]>([])
   const { settings, destinationOptions } = answer
   const nowMs = Date.now()
   const destinations = destinationsShown(settings.destinationIds, destinationOptions)
   const hasDestinations = destinationOptions.length > 0
+  // A saved device the hub no longer offers can still be removed, so the row opens for it too.
+  const canPickDestinations = hasDestinations || !destinations.all
+  const everyDestination = stagedDestinations.length === 0
+  const destinationRows = [
+    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, detail: everyDestination ? t('v2.calendarApp.notify.destinations.included') : undefined })),
+    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
+  ]
   const closeDestinations = (): void => {
     setPicking(null)
-    if (!sameIds(stagedDestinations, destinations.chosen)) void notify.save({ destinationIds: [...stagedDestinations] })
+    // Closed as it opened: nothing to send, so no control waits either.
+    if (sameIds(openedDestinations, stagedDestinations)) return
+    void notify.save((newest) => destinationsPatch(newest.settings, openedDestinations, stagedDestinations))
   }
   return (
     <>
@@ -112,7 +118,7 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         <ToggleRow
           label={t('v2.calendarApp.notify.reminders.label')}
           value={settings.remindersEnabled}
-          onValueChange={(remindersEnabled) => void notify.save({ remindersEnabled })}
+          onValueChange={(remindersEnabled) => void notify.save((newest) => (newest.settings.remindersEnabled === remindersEnabled ? null : { remindersEnabled }))}
           haptic="action"
           switchTestID="calendar-notify-reminders"
         />
@@ -126,10 +132,11 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
           description={t(hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none')}
-          value={hasDestinations ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
+          value={canPickDestinations ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
           onPress={
-            hasDestinations
+            canPickDestinations
               ? () => {
+                  setOpenedDestinations(destinations.chosen)
                   setStagedDestinations(destinations.chosen)
                   setPicking('destinations')
                 }
@@ -151,7 +158,7 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         value={settings.allDayTime}
         onConfirm={(allDayTime) => {
           setPicking(null)
-          if (allDayTime.daysBefore !== settings.allDayTime.daysBefore || allDayTime.minuteOfDay !== settings.allDayTime.minuteOfDay) void notify.save({ allDayTime })
+          void notify.save((newest) => allDayTimePatch(newest.settings, allDayTime))
         }}
         onClose={() => setPicking(null)}
       />
@@ -159,7 +166,7 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
       <Selector
         kind="multi"
         label={t('v2.calendarApp.notify.destinations.label')}
-        options={destinationOptions.map((option) => ({ value: option.id, label: option.label }))}
+        options={destinationRows}
         value={stagedDestinations}
         onChange={setStagedDestinations}
         emptyMeans="all"
@@ -177,7 +184,8 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
           label: t(MUTE_CHOICE_KEYS[choice]),
           onPress: () => {
             setPicking(null)
-            void notify.save(mutePatch(choice, Date.now()))
+            const patch = mutePatch(choice, Date.now())
+            void notify.save(() => patch)
           },
         }))}
         onClose={() => setPicking(null)}

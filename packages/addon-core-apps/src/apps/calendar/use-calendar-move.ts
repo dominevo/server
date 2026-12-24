@@ -8,7 +8,7 @@
  */
 import { logger, useConfirm, useNotice } from '@dominevo/viewer-kit'
 import { useRef } from 'react'
-import { isSeries, moveInput, negotiateMove, seriesMoveWithEdits, type MoveEnd } from './calendar-move-model.js'
+import { isSeries, moveConflictKey, moveInput, negotiateMove, type MoveEnd } from './calendar-move-model.js'
 import type { EventFormState } from './calendar-form-model.js'
 import { lossKey, moveRefusalKey } from './calendar-messages.js'
 import { SHEET_CLOSED } from './calendar-sheet-state.js'
@@ -65,8 +65,9 @@ export function useCalendarMove(sheets: SheetRequests, writers: EventWriters, t:
 
   return async (editing, initial, state) => {
     if (busy.current) return
-    if (seriesMoveWithEdits(isSeries(editing), initial, state)) {
-      setSheetError(t('v2.calendarApp.move.seriesEdits'))
+    const conflict = moveConflictKey(isSeries(editing), initial, state)
+    if (conflict !== null) {
+      setSheetError(t(conflict))
       return
     }
     busy.current = true

@@ -5,7 +5,7 @@
  * The list of calendars is its own read: until it answers the card draws a placeholder, and a failed read is said in
  * the card, so a calendar the person follows is never shown as "not followed" because its name has not come.
  */
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { EmptyState, Section, SkeletonBox, ToggleRow, useKitTheme, type KitIconComponent } from '@dominevo/viewer-kit'
 import { ErrorState } from './kit-parts.js'
@@ -65,10 +65,7 @@ export function NotifyCalendarsCard({ notify, answer, onOpen }: NotifyCalendarsC
             following={answer.settings.followed[calendar.id]?.enabled === true}
             last={index === calendars.length - 1}
             onOpen={() => onOpen(calendar.id)}
-            onFollow={(enabled) => {
-              const patch = followPatch(answer.settings, calendar.id, enabled, answer.suggestedReminders)
-              if (patch !== null) void notify.save(patch)
-            }}
+            onFollow={(enabled) => void notify.save((newest) => followPatch(newest.settings, calendar.id, enabled, newest.suggestedReminders))}
           />
         ))}
       </Section>
@@ -96,11 +93,15 @@ function dotOf(color: string): KitIconComponent {
 
 function NotifyCalendarRow({ calendar, color, summary, following, last, onOpen, onFollow }: NotifyCalendarRowProps): React.JSX.Element {
   const t = useCalendarText()
+  const { colors } = useKitTheme()
   const Dot = useMemo(() => dotOf(color), [color])
+  const [pressed, setPressed] = useState(false)
+  // Where the switch's own zone starts in this row; `null` until the row is laid out.
+  const [switchZoneX, setSwitchZoneX] = useState<number | null>(null)
   return (
     // The way into the calendar's page lies over the row beside the switch, never around it: a press on the switch
-    // must not also open the page (on the web a press inside a pressable reaches both).
-    <View>
+    // must not also open the page (on the web a press inside a pressable reaches both). The press is painted behind the row.
+    <View style={pressed ? { backgroundColor: colors.surfaceHover } : null}>
       <ToggleRow
         label={calendar.name}
         description={summary}
@@ -109,27 +110,31 @@ function NotifyCalendarRow({ calendar, color, summary, following, last, onOpen, 
         onValueChange={onFollow}
         haptic="action"
         last={last}
+        accessory={<View onLayout={(event) => setSwitchZoneX(event.nativeEvent.layout.x)} />}
         descriptionTestID={`calendar-notify-summary-${calendar.id}`}
         switchTestID={`calendar-notify-follow-${calendar.id}`}
         switchAccessibilityLabel={t('v2.calendarApp.notify.calendars.follow', { name: calendar.name })}
       />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('v2.calendarApp.notify.calendars.open', { name: calendar.name })}
+        accessibilityLabel={`${t('v2.calendarApp.notify.calendars.open', { name: calendar.name })}, ${summary}`}
         onPress={onOpen}
-        style={styles.open}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        style={[styles.open, switchZoneX === null ? styles.openUnmeasured : { width: switchZoneX }]}
         testID={`calendar-notify-row-${calendar.id}`}
       />
     </View>
   )
 }
 
-/** The right end of a row, kept for its switch: the switch itself and the row's padding on both sides of it. */
-const SWITCH_ZONE = CONTROL.lg + SPACING.xl * 2
+/** The right end of a row kept for its switch until the row has been measured: wider than any platform's switch. */
+const UNMEASURED_SWITCH_ZONE = CONTROL.lg + SPACING.xl * 2
 
 const styles = StyleSheet.create({
   caption: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.regular, paddingHorizontal: SPACING.sm },
   dot: { width: SPACING.lg, height: SPACING.lg, borderRadius: RADIUS.pill },
-  open: { position: 'absolute', top: 0, bottom: 0, left: 0, right: SWITCH_ZONE },
+  open: { position: 'absolute', top: 0, bottom: 0, left: 0 },
+  openUnmeasured: { right: UNMEASURED_SWITCH_ZONE },
   skeleton: { height: CONTROL.lg * 3 },
 })

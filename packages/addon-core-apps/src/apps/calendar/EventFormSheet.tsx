@@ -1,6 +1,6 @@
 /**
  * EventFormSheet — create or change an event: title, all-day, start and end, calendar, place and notes. Save is disabled
- * until `problemsOf` is empty (and, on a repeating event, until a move is not combined with other edits); a refusal from the hub is printed under the form and the sheet stays open.
+ * until `problemsOf` is empty (and, on a repeating event, until a move is not combined with other edits; on any event, until a move is not combined with giving up its own reminders); a refusal from the hub is printed under the form and the sheet stays open.
  * The reminders are shown once the person's own notifications are known: a timed event shows its own list, or the
  * person's own for its calendar until they change it here (then it is the event's, for everybody who follows the
  * calendar); an all-day event shows the one switch it has. Like every field of the form they are saved by Save.
@@ -13,11 +13,12 @@ import { SheetHeader, SheetModal, ToggleRow, useKitTheme } from '@dominevo/viewe
 import { ActionSheet, Button, Row, TextField } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
-import { seriesMoveWithEdits } from './calendar-move-model.js'
+import { moveConflictKey } from './calendar-move-model.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
 import { isFormDirty, personalReminders, problemsOf, withAllDay, withEnd, withStart, writableCalendars, type EventFormState, type FormProblem } from './calendar-form-model.js'
 import { SOURCE_KEYS } from './calendar-messages.js'
-import type { CalendarEntry, MyCalendarNotifications } from './calendar-types.js'
+import { addReminder, removeReminder, type ReminderPause } from './calendar-notify-model.js'
+import type { CalendarEntry, CalendarReminder, MyCalendarNotifications } from './calendar-types.js'
 import { DateTimeSheet } from './DateTimeSheet.js'
 import { ReminderList } from './ReminderList.js'
 
@@ -39,6 +40,8 @@ export interface EventFormSheetProps {
    * hub without calendar notifications) hides the reminders: what is not known is not drawn as "none".
    */
   readonly followed?: FollowedCalendars
+  /** Why no event reminder reaches the person now, whatever this event says. */
+  readonly reminderPause?: ReminderPause
   readonly locale: string
   readonly saving: boolean
   /** A delete is in flight: Save is off meanwhile, as Delete is while a save is. */
@@ -62,7 +65,7 @@ export function EventFormSheet(props: EventFormSheetProps): React.JSX.Element {
   return props.visible ? <OpenEventForm {...props} /> : <></>
 }
 
-function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, colorOf, series = false, followed, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
+function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS, colorOf, series = false, followed, reminderPause = null, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -79,7 +82,9 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
   const when = (ms: number): string => (state.allDay ? shortDayTitle(ms, locale) : `${shortDayTitle(ms, locale)}  ${clockLabel(ms, locale)}`)
   const hint = problemHint(problems, t)
   const canChange = editing && moveTargets.length > 0
-  const seriesConflict = seriesMoveWithEdits(series, initial, state)
+  const moveConflict = moveConflictKey(series, initial, state)
+  const shownReminders: readonly CalendarReminder[] = (state.reminders ?? personalReminders(followed?.[state.calendarId ?? ''])).map((minutesBefore) => ({ minutesBefore }))
+  const keepReminders = (reminders: readonly CalendarReminder[]): void => setState({ ...state, reminders: reminders.map((reminder) => reminder.minutesBefore) })
   const choices = editing ? [...calendars.filter((calendar) => calendar.id === initial.calendarId), ...moveTargets] : writable
   return (
     <SheetModal
@@ -108,9 +113,9 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
             last
           />
         </View>
-        {canChange && series ? (
-          <Text style={[styles.note, { color: seriesConflict ? colors.danger : colors.foregroundMuted }]} testID="calendar-form-series-note">
-            {t(seriesConflict ? 'v2.calendarApp.move.seriesEdits' : 'v2.calendarApp.move.seriesNote')}
+        {canChange && (series || moveConflict !== null) ? (
+          <Text style={[styles.note, { color: moveConflict !== null ? colors.danger : colors.foregroundMuted }]} testID={series ? 'calendar-form-series-note' : 'calendar-form-move-note'}>
+            {t(moveConflict ?? 'v2.calendarApp.move.seriesNote')}
           </Text>
         ) : null}
         {!editing && writable.length === 0 ? <Text style={[styles.note, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.form.noWritable')}</Text> : null}
@@ -130,8 +135,9 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
             ) : (
               <View>
                 <ReminderList
-                  reminders={(state.reminders ?? personalReminders(followed[state.calendarId ?? ''])).map((minutesBefore) => ({ minutesBefore }))}
-                  onChange={(reminders) => setState({ ...state, reminders: reminders.map((reminder) => reminder.minutesBefore) })}
+                  reminders={shownReminders}
+                  onAdd={(minutes) => keepReminders(addReminder(shownReminders, minutes))}
+                  onRemove={(minutes) => keepReminders(removeReminder(shownReminders, minutes))}
                   moreRows={state.reminders !== null}
                   testID="calendar-form-reminder"
                 />
@@ -141,7 +147,9 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
               </View>
             )}
             <Text style={[styles.note, { color: colors.foregroundMuted }]} testID="calendar-form-reminder-note">
-              {t(reminderNoteKey(state, followed), { name: chosen?.name ?? t('v2.calendarApp.unknownCalendar') })}
+              {reminderNoteKeys(state, followed, reminderPause)
+                .map((key) => t(key, { name: chosen?.name ?? t('v2.calendarApp.unknownCalendar') }))
+                .join(' ')}
             </Text>
           </>
         )}
@@ -157,7 +165,7 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
       </ScrollView>
       <View style={styles.actions}>
         <Button label={t('v2.common.cancel')} kind="secondary" grow onPress={onClose} />
-        <Button label={t('common.save')} grow disabled={problems.length > 0 || deleting || seriesConflict} busy={saving} onPress={() => onSave(state)} testID="calendar-form-save" />
+        <Button label={t('common.save')} grow disabled={problems.length > 0 || deleting || moveConflict !== null} busy={saving} onPress={() => onSave(state)} testID="calendar-form-save" />
       </View>
       <DateTimeSheet
         visible={picking === 'start'}
@@ -201,11 +209,22 @@ function OpenEventForm({ initial, editing, calendars, moveTargets = NO_CALENDARS
   )
 }
 
-/** The line under the reminders: whose they are, and whom a change reaches. */
-function reminderNoteKey(state: EventFormState, followed: FollowedCalendars): string {
-  if (state.allDay) return 'v2.calendarApp.form.reminders.noteAllDay'
-  if (state.reminders !== null) return 'v2.calendarApp.form.reminders.noteOwn'
-  return followed[state.calendarId ?? '']?.enabled === true ? 'v2.calendarApp.form.reminders.noteMine' : 'v2.calendarApp.form.reminders.noteNotFollowed'
+const PAUSE_KEYS: Readonly<Record<Exclude<ReminderPause, null>, string>> = {
+  off: 'v2.calendarApp.form.reminders.pausedOff',
+  muted: 'v2.calendarApp.form.reminders.pausedMuted',
+}
+
+/**
+ * The sentences under the reminders: whose they are, and whom a change reaches. To a person who gets none now, because they
+ * switched them off or muted them, that comes first, and no reminder is called theirs.
+ */
+function reminderNoteKeys(state: EventFormState, followed: FollowedCalendars, pause: ReminderPause): readonly string[] {
+  const follows = followed[state.calendarId ?? '']?.enabled === true
+  const paused = follows && pause !== null ? [PAUSE_KEYS[pause]] : []
+  if (state.allDay) return [...paused, 'v2.calendarApp.form.reminders.noteAllDay']
+  if (state.reminders !== null) return [...paused, 'v2.calendarApp.form.reminders.noteOwn']
+  if (!follows) return ['v2.calendarApp.form.reminders.noteNotFollowed']
+  return paused.length > 0 ? [...paused, 'v2.calendarApp.form.reminders.noteChange'] : ['v2.calendarApp.form.reminders.noteMine']
 }
 
 function problemHint(problems: readonly FormProblem[], t: (key: string) => string): string | null {

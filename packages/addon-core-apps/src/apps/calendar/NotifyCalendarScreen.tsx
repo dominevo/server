@@ -14,8 +14,8 @@ import { ErrorState } from './kit-parts.js'
 import type { CalendarNavigation } from './CalendarScreen.js'
 import { NOTIFY_COLUMN_WIDTH, NotifySaveFailedLine } from './NotificationsScreen.js'
 import { ReminderList } from './ReminderList.js'
-import { useCalendarNotify } from './calendar-notify-context.js'
-import { followPatch, remindersPatch } from './calendar-notify-model.js'
+import { useCalendarNotifyPage } from './calendar-notify-context.js'
+import { addReminderPatch, followPatch, removeReminderPatch } from './calendar-notify-model.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useCalendars } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
@@ -24,7 +24,7 @@ export function NotifyCalendarScreen(): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const navigation = useNavigation<CalendarNavigation>()
-  const notify = useCalendarNotify()
+  const notify = useCalendarNotifyPage()
   const calendarsRead = useCalendars()
   const calendarId = notify.openCalendarId
   const calendar = calendarsRead.data?.find((entry) => entry.id === calendarId)
@@ -59,10 +59,7 @@ export function NotifyCalendarScreen(): React.JSX.Element {
               <ToggleRow
                 label={t('v2.calendarApp.notify.calendar.follow')}
                 value={followed?.enabled === true}
-                onValueChange={(enabled) => {
-                  const patch = followPatch(answer.settings, calendarId, enabled, answer.suggestedReminders)
-                  if (patch !== null) void notify.save(patch)
-                }}
+                onValueChange={(enabled) => void notify.save((newest) => followPatch(newest.settings, calendarId, enabled, newest.suggestedReminders))}
                 haptic="action"
                 switchTestID="calendar-notify-calendar-follow"
                 last
@@ -74,10 +71,8 @@ export function NotifyCalendarScreen(): React.JSX.Element {
                   <ReminderList
                     reminders={followed.reminders}
                     disabled={notify.saving}
-                    onChange={(reminders) => {
-                      const patch = remindersPatch(answer.settings, calendarId, reminders)
-                      if (patch !== null) void notify.save(patch)
-                    }}
+                    onAdd={(minutes) => void notify.save((newest) => addReminderPatch(newest.settings, calendarId, minutes))}
+                    onRemove={(minutes) => void notify.save((newest) => removeReminderPatch(newest.settings, calendarId, minutes))}
                     testID="calendar-notify-reminder"
                   />
                 </Section>

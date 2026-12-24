@@ -60,15 +60,14 @@ declare module 'react-native' {
     readonly fontVariant?: readonly 'tabular-nums'[]
   }
 
+  export interface LayoutRectangle {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+  }
   export interface LayoutChangeEvent {
-    readonly nativeEvent: {
-      readonly layout: {
-        readonly x: number
-        readonly y: number
-        readonly width: number
-        readonly height: number
-      }
-    }
+    readonly nativeEvent: { readonly layout: LayoutRectangle }
   }
 
   export interface AccessibilityProps {
@@ -91,6 +90,8 @@ declare module 'react-native' {
     readonly style?: StyleProp<ViewStyle> | ((state: { readonly pressed: boolean }) => StyleProp<ViewStyle>)
     readonly children?: ReactNode
     readonly onPress?: () => void
+    readonly onPressIn?: () => void
+    readonly onPressOut?: () => void
   }
   export interface ScrollViewProps {
     readonly style?: StyleProp<ViewStyle>
@@ -98,13 +99,18 @@ declare module 'react-native' {
     readonly horizontal?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
     readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
+    readonly onLayout?: (e: LayoutChangeEvent) => void
     readonly children?: ReactNode
+  }
+  /** What a ref to a scroller can do. */
+  export interface ScrollViewHandle {
+    readonly scrollTo: (to: { readonly x?: number; readonly y?: number; readonly animated?: boolean }) => void
   }
 
   export const View: ComponentType<ViewProps>
   export const Text: ComponentType<TextProps>
   export const Pressable: ComponentType<PressableProps>
-  export const ScrollView: ForwardRefExoticComponent<ScrollViewProps & RefAttributes<unknown>>
+  export const ScrollView: ForwardRefExoticComponent<ScrollViewProps & RefAttributes<ScrollViewHandle>>
   export const StyleSheet: {
     readonly hairlineWidth: number
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T

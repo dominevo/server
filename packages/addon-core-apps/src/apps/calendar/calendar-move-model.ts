@@ -5,7 +5,7 @@
  * negotiation about what the target cannot keep: the hub answers `would-lose` with the losses and writes NOTHING; the
  * person accepts, the call is repeated with `accept`, and a loss that comes back new is asked again.
  */
-import { isFormDirty, toDraft, type EventFormState } from './calendar-form-model.js'
+import { isFormDirty, toDraft, toUpdateDraft, type EventFormState } from './calendar-form-model.js'
 import type { CalendarEntry, CalendarEvent, MoveAnswer, MoveInput } from './calendar-types.js'
 
 /** A series is moved as a whole, and only through the source's own move. */
@@ -52,6 +52,22 @@ export function seriesMoveWithEdits(
   state: EventFormState,
 ): boolean {
   return series && isMoving(initial, state) && fieldsChanged(initial, state)
+}
+
+/**
+ * A move that also takes the event's own reminders (or its all-day switch) away: a move's event has no way to say "none of
+ * its own any more", so the hub would keep them. The form says so before Save instead of losing the choice.
+ */
+export function moveDropsOwnReminders(initial: EventFormState, state: EventFormState): boolean {
+  if (!isMoving(initial, state)) return false
+  const change = toUpdateDraft(initial, state)
+  return change.reminders === null || change.allDayReminder === null
+}
+
+/** Why this Save cannot be one move, as a key of the texts; `null` when it can. */
+export function moveConflictKey(series: boolean, initial: EventFormState, state: EventFormState): string | null {
+  if (seriesMoveWithEdits(series, initial, state)) return 'v2.calendarApp.move.seriesEdits'
+  return moveDropsOwnReminders(initial, state) ? 'v2.calendarApp.move.reminderReset' : null
 }
 
 /** The hub's input for the move to `state.calendarId`; `null` when no calendar is chosen. */

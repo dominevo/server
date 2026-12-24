@@ -91,15 +91,33 @@ export function followPatch(
   return { followed: { [calendarId]: { enabled, reminders } } }
 }
 
-/** The change a calendar's reminder list sends; `null` for a calendar never followed, which has no list. */
-export function remindersPatch(
+/** The change of a calendar's reminder list; `null` when it changes nothing, or for a calendar never followed, which has no list. */
+function remindersPatch(
   settings: MyCalendarNotifications,
   calendarId: string,
-  reminders: readonly CalendarReminder[],
+  change: (reminders: readonly CalendarReminder[]) => CalendarReminder[],
 ): CalendarNotificationsPatch | null {
   const current = settings.followed[calendarId]
   if (current === undefined) return null
-  return { followed: { [calendarId]: { enabled: current.enabled, reminders: [...reminders] } } }
+  const reminders = change(current.reminders)
+  if (reminders.length === current.reminders.length) return null
+  return { followed: { [calendarId]: { enabled: current.enabled, reminders } } }
+}
+
+/** One more notice in a calendar's list. */
+export function addReminderPatch(settings: MyCalendarNotifications, calendarId: string, minutesBefore: number): CalendarNotificationsPatch | null {
+  return remindersPatch(settings, calendarId, (reminders) => addReminder(reminders, minutesBefore))
+}
+
+/** One notice less in a calendar's list. */
+export function removeReminderPatch(settings: MyCalendarNotifications, calendarId: string, minutesBefore: number): CalendarNotificationsPatch | null {
+  return remindersPatch(settings, calendarId, (reminders) => removeReminder(reminders, minutesBefore))
+}
+
+/** The change of the all-day time; `null` when it is that already. */
+export function allDayTimePatch(settings: MyCalendarNotifications, time: CalendarAllDayTime): CalendarNotificationsPatch | null {
+  const { daysBefore, minuteOfDay } = settings.allDayTime
+  return daysBefore === time.daysBefore && minuteOfDay === time.minuteOfDay ? null : { allDayTime: time }
 }
 
 /** The list with one more notice, longest first; unchanged when it is already there or the list is full. */
@@ -137,6 +155,14 @@ export function isMuted(mute: CalendarMute, nowMs: number): boolean {
   return mute !== null && (mute.untilMs === null || mute.untilMs > nowMs)
 }
 
+/** Why the person gets no event reminder at all: the master switch is off, or a mute holds. `null` = they do. */
+export type ReminderPause = 'off' | 'muted' | null
+
+export function reminderPauseOf(settings: MyCalendarNotifications, nowMs: number): ReminderPause {
+  if (!settings.remindersEnabled) return 'off'
+  return isMuted(settings.mute, nowMs) ? 'muted' : null
+}
+
 /** The mute as its row reads it. */
 export function muteText(mute: CalendarMute, nowMs: number, locale: string, t: CalendarText): string {
   if (mute === null || !isMuted(mute, nowMs)) return t('v2.calendarApp.notify.mute.no')
@@ -172,14 +198,41 @@ export function mutePatch(choice: MuteChoice, nowMs: number): CalendarNotificati
 
 /** Where reminders go, as the page shows it. */
 export interface DestinationsShown {
-  /** Every device of the person: nothing chosen, or nothing of the choice is left. */
+  /** Every device of the person: only when the saved choice says so, by being empty. */
   readonly all: boolean
-  /** The chosen destinations the hub still offers. */
+  /** The saved choice, whether the hub still offers each device or not. */
   readonly chosen: readonly string[]
+  /** The saved devices the hub does not offer now: shown as unavailable, kept until the person removes them. */
+  readonly unavailable: readonly string[]
 }
 
-/** A chosen destination the hub no longer offers is not counted, and a choice with nothing left reads as "all", which is what the hub does with it. */
 export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[]): DestinationsShown {
-  const chosen = destinationIds.filter((id) => options.some((option) => option.id === id))
-  return { all: chosen.length === 0, chosen }
+  return {
+    all: destinationIds.length === 0,
+    chosen: destinationIds,
+    unavailable: destinationIds.filter((id) => !options.some((option) => option.id === id)),
+  }
+}
+
+/** The same choice, whatever the order it was ticked in. */
+export function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id))
+}
+
+/**
+ * The change the destinations sheet sends: what the person ticked and unticked since it `opened`, applied to the choice
+ * the hub holds now. Empty means "all" to the hub, so it is sent only when the person chose that; where the two cannot be
+ * put together (one of them is "all", or nothing would be left) the person's own choice goes as they see it.
+ */
+export function destinationsPatch(
+  settings: MyCalendarNotifications,
+  opened: readonly string[],
+  chosen: readonly string[],
+): CalendarNotificationsPatch | null {
+  if (sameIds(opened, chosen)) return null
+  const held = settings.destinationIds
+  const merged = [...held.filter((id) => chosen.includes(id) || !opened.includes(id)), ...chosen.filter((id) => !opened.includes(id) && !held.includes(id))]
+  const apart = held.length === 0 || opened.length === 0 || chosen.length === 0 || merged.length === 0
+  const destinationIds = apart ? [...chosen] : merged
+  return sameIds(held, destinationIds) ? null : { destinationIds }
 }

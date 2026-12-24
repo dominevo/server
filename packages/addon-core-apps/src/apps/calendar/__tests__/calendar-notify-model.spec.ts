@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   REMINDERS_MAX,
   addReminder,
+  addReminderPatch,
   allDayTimeText,
   calendarSummary,
+  destinationsPatch,
   destinationsShown,
   followPatch,
   muteChoices,
@@ -12,9 +14,10 @@ import {
   muteText,
   reminderChoices,
   reminderLabel,
-  remindersPatch,
+  reminderPauseOf,
   remindersSummary,
   removeReminder,
+  removeReminderPatch,
 } from '../calendar-notify-model.js'
 import type { MyCalendarNotifications } from '../calendar-types.js'
 import { englishText } from './host-stubs/english-text.js'
@@ -104,11 +107,12 @@ describe('the reminders of one calendar', () => {
     expect(reminderChoices(minutes(10080, 1440, 120, 60, 30))).toEqual([])
   })
   it('a change keeps whether the calendar is switched on', () => {
-    expect(remindersPatch(SETTINGS, 'work', minutes(15, 5))).toEqual({ followed: { work: { enabled: false, reminders: minutes(15, 5) } } })
-    expect(remindersPatch(SETTINGS, 'family', [])).toEqual({ followed: { family: { enabled: true, reminders: [] } } })
+    expect(addReminderPatch(SETTINGS, 'work', 5)).toEqual({ followed: { work: { enabled: false, reminders: minutes(15, 5) } } })
+    expect(removeReminderPatch(SETTINGS, 'family', 60)).toEqual({ followed: { family: { enabled: true, reminders: minutes(1440) } } })
+    expect(addReminderPatch(SETTINGS, 'work', 15)).toBeNull()
   })
   it('a calendar never followed has no reminders to change', () => {
-    expect(remindersPatch(SETTINGS, 'waste', minutes(5))).toBeNull()
+    expect(addReminderPatch(SETTINGS, 'waste', 5)).toBeNull()
   })
 })
 
@@ -151,13 +155,32 @@ describe('where reminders go', () => {
     { id: 'tablet', label: 'Tablet', kind: 'push' },
   ]
   it('no choice means every own device', () => {
-    expect(destinationsShown([], options)).toEqual({ all: true, chosen: [] })
+    expect(destinationsShown([], options)).toEqual({ all: true, chosen: [], unavailable: [] })
   })
-  it('counts the chosen ones the hub still offers', () => {
-    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ all: false, chosen: ['phone', 'tablet'] })
-    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ all: false, chosen: ['phone'] })
+  it('counts the whole choice and names the devices the hub no longer offers', () => {
+    expect(destinationsShown(['phone', 'tablet'], options)).toEqual({ all: false, chosen: ['phone', 'tablet'], unavailable: [] })
+    expect(destinationsShown(['phone', 'gone'], options)).toEqual({ all: false, chosen: ['phone', 'gone'], unavailable: ['gone'] })
+    expect(destinationsShown(['gone'], options)).toEqual({ all: false, chosen: ['gone'], unavailable: ['gone'] })
   })
-  it('a choice of which nothing is left falls back to every own device, as the hub does', () => {
-    expect(destinationsShown(['gone'], options)).toEqual({ all: true, chosen: [] })
+  it('sends what was ticked and unticked, applied to the choice the hub holds now', () => {
+    const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
+    expect(destinationsPatch(held('phone', 'gone'), ['phone', 'gone'], ['phone', 'gone', 'tablet'])).toEqual({ destinationIds: ['phone', 'gone', 'tablet'] })
+    expect(destinationsPatch(held('phone', 'other'), ['phone'], ['phone', 'tablet'])).toEqual({ destinationIds: ['phone', 'other', 'tablet'] })
+    expect(destinationsPatch(held('phone'), ['phone'], ['phone'])).toBeNull()
+  })
+  it('sends "all" only when the person chose it', () => {
+    const held = (...destinationIds: string[]): MyCalendarNotifications => ({ ...SETTINGS, destinationIds })
+    expect(destinationsPatch(held('phone'), ['phone'], [])).toEqual({ destinationIds: [] })
+    expect(destinationsPatch(held('phone'), ['phone', 'tablet'], ['tablet'])).toEqual({ destinationIds: ['tablet'] })
+    expect(destinationsPatch(held(), ['phone'], ['phone', 'tablet'])).toEqual({ destinationIds: ['phone', 'tablet'] })
+  })
+})
+
+describe('why no reminder arrives', () => {
+  it('the switch, then a mute that still holds', () => {
+    expect(reminderPauseOf(SETTINGS, 1_000)).toBeNull()
+    expect(reminderPauseOf({ ...SETTINGS, remindersEnabled: false, mute: { untilMs: null } }, 1_000)).toBe('off')
+    expect(reminderPauseOf({ ...SETTINGS, mute: { untilMs: null } }, 1_000)).toBe('muted')
+    expect(reminderPauseOf({ ...SETTINGS, mute: { untilMs: 500 } }, 1_000)).toBeNull()
   })
 })

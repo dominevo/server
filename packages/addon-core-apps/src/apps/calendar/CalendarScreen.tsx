@@ -24,6 +24,7 @@ import { startOfDay } from './calendar-dates.js'
 import { canWrite, newEventState, writableCalendars } from './calendar-form-model.js'
 import { fetchWindow, stepAnchor, visibleRange } from './calendar-nav.js'
 import { useCalendarNotify } from './calendar-notify-context.js'
+import { reminderPauseOf } from './calendar-notify-model.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
 import { sheetForDay, sheetForEvent, sheetForNew } from './calendar-sheet-state.js'
 import type { CalendarEntry, CalendarView } from './calendar-types.js'
@@ -206,6 +207,7 @@ export function CalendarScreen(): React.JSX.Element {
         colorOf={colorOf}
         series={sheet.kind === 'form' && sheet.editing !== null && isSeries(sheet.editing)}
         followed={notify.answer?.settings.followed}
+        reminderPause={notify.answer === null ? null : reminderPauseOf(notify.answer.settings, nowMs)}
         locale={locale}
         saving={writers.saving}
         deleting={writers.deleting}

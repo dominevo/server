@@ -383,18 +383,23 @@ targets and icons are those of the builtin `native` declarations.
 - **Calendar's Notifications pages** (`NotificationsScreen.tsx`, `NotifyCalendarScreen.tsx`,
   `calendar-notify-context.tsx`, `calendar-notify-model.ts`). Each person's own settings, read once
   per app through `calendar-notifications.getMine` and shared by the two pages, the entry row above
-  the calendars and the event form. Only what the hub confirmed is drawn: a change is sent as a patch
-  of the fields it touches, in order, and the answer replaces what is on screen; a failed change says
-  so and the hub is read again. A calendar followed for the first time takes the answer's
+  the calendars and the event form. Only what the hub confirmed is drawn, held in one place that reads
+  and changes both write. A change is a function of the newest answer, run when its turn in the queue
+  comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
+  is read again before the next one goes. Opening either page reads the hub again behind the values
+  shown. A saved device the hub no longer offers is shown as unavailable and kept until the person
+  removes it: only an empty choice reads "All". A calendar followed for the first time takes the answer's
   `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
-  answer that has not come is a placeholder, never "off". A hub without the capability draws no entry
-  row. The event form sends an event's own `reminders` / `allDayReminder` only when they changed
+  answer that has not come is a placeholder, never "off". A hub that refuses the read as an
+  unknown procedure (`NOT_FOUND`, `calendar-hub-errors.ts`) has no such feature and draws no entry row;
+  any other failure is said, with Retry. The event form sends an event's own `reminders` / `allDayReminder` only when they changed
   (`toUpdateDraft`), and `null` gives the event back to each person's own reminder.
 - **Calendar changes the calendar of an event from the edit form** (D1228, `use-calendar-move.ts`,
   `calendar-move-model.ts`). The Change row shows only when the session holds `calendars.edit`, the
   event's calendar lists `delete` and a destination exists; a repeating event is offered only calendars
   of its own account (`instanceId`), moves alone (`scope: 'series'`, no field changes: the form says so
-  and disables Save) and one occurrence never moves by itself. The hub's `would-lose` is asked once per
+  and disables Save) and one occurrence never moves by itself. A move cannot give up the event's own
+  reminders either (its draft takes no `null`), so that pair is refused the same way before a call. The hub's `would-lose` is asked once per
   new loss and resent with everything accepted so far; an unknown loss is asked with a generic phrase,
   never accepted silently. Each question and resend first checks the form it began from is still open.
   A typed `outcomeUnknown`, or a call that failed with no typed answer (the host puts a plain `Error` on

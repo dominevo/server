@@ -3,10 +3,11 @@
  * The choice is staged: Done hands it to the page, which saves it; Close drops it.
  */
 import React, { useMemo, useState } from 'react'
-import { ScrollView, StyleSheet, Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import { Button, FilterChip, SegmentedControl } from './kit-parts.js'
+import { ChipStrip } from './ChipStrip.js'
+import { Button, SegmentedControl } from './kit-parts.js'
 import { minuteChoices } from './calendar-pick-model.js'
 import type { CalendarAllDayTime } from './calendar-types.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
@@ -55,17 +56,9 @@ function OpenAllDayTimeSheet({ value, onConfirm, onClose }: AllDayTimeSheetProps
       <SheetHeader title={title} onClose={onClose} />
       <SegmentedControl options={days} value={String(staged.daysBefore)} onChange={(daysBefore) => setStaged({ ...staged, daysBefore: Number(daysBefore) })} />
       <Text style={[styles.label, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.hour')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {HOURS.map((choice) => (
-          <FilterChip key={choice} label={String(choice).padStart(2, '0')} active={choice === hour} onPress={() => setStaged({ ...staged, minuteOfDay: choice * HOUR_MINUTES + minute })} raised />
-        ))}
-      </ScrollView>
+      <ChipStrip choices={HOURS} chosen={hour} onPick={(choice) => setStaged({ ...staged, minuteOfDay: choice * HOUR_MINUTES + minute })} />
       <Text style={[styles.label, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.minute')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {minutes.map((choice) => (
-          <FilterChip key={choice} label={String(choice).padStart(2, '0')} active={choice === minute} onPress={() => setStaged({ ...staged, minuteOfDay: hour * HOUR_MINUTES + choice })} raised />
-        ))}
-      </ScrollView>
+      <ChipStrip choices={minutes} chosen={minute} onPick={(choice) => setStaged({ ...staged, minuteOfDay: hour * HOUR_MINUTES + choice })} />
       <Button label={t('v2.common.done')} onPress={() => onConfirm(staged)} testID="calendar-notify-allday-done" />
     </SheetModal>
   )
@@ -74,5 +67,4 @@ function OpenAllDayTimeSheet({ value, onConfirm, onClose }: AllDayTimeSheetProps
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, gap: SPACING.md },
   label: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold, textTransform: 'uppercase' },
-  chips: { gap: SPACING.md },
 })

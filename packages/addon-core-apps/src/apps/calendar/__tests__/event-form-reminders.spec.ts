@@ -11,7 +11,7 @@ import { CalendarNotifyProvider } from '../calendar-notify-context.js'
 import type { CalendarEntry, CalendarEvent, MyCalendarNotifications } from '../calendar-types.js'
 import { EventFormSheet } from '../EventFormSheet.js'
 import { NotifyEntryRow } from '../NotifyEntryRow.js'
-import { host, resetHost } from './host-stubs/fake-host.js'
+import { HubError, host, resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
@@ -90,10 +90,11 @@ describe('the reminder fields of a draft', () => {
 interface FormOptions {
   readonly event?: CalendarEvent
   readonly followed?: MyCalendarNotifications['followed']
+  readonly pause?: 'off' | 'muted'
   readonly onSave?: (state: EventFormState) => void
 }
-function form({ event = TIMED, followed, onSave = noop }: FormOptions): ReturnType<typeof render> {
-  return render(createElement(EventFormSheet, { visible: true, initial: stateFromEvent(event), editing: true, calendars: CALENDARS, followed, locale: 'en', saving: false, deleting: false, error: null, onSave, onClose: noop }))
+function form({ event = TIMED, followed, pause, onSave = noop }: FormOptions): ReturnType<typeof render> {
+  return render(createElement(EventFormSheet, { visible: true, initial: stateFromEvent(event), editing: true, calendars: CALENDARS, followed, reminderPause: pause ?? null, locale: 'en', saving: false, deleting: false, error: null, onSave, onClose: noop }))
 }
 
 describe('the reminders in the event form', () => {
@@ -108,6 +109,19 @@ describe('the reminders in the event form', () => {
     expect(view.queryByTestId('calendar-form-reminder-60')).not.toBeNull()
     expect(view.getByTestId('calendar-form-reminder-note').textContent).toContain('Your reminder for Family.')
     expect(view.queryByTestId('calendar-form-reminder-reset')).toBeNull()
+  })
+
+  it('with my reminders off or muted, say so and promise none', () => {
+    const note = (view: ReturnType<typeof form>): string | null => view.getByTestId('calendar-form-reminder-note').textContent
+    const off = form({ followed: FOLLOWED, pause: 'off' })
+    expect(note(off)).toContain('Your event reminders are off.')
+    expect(note(off)).not.toContain('Your reminder for')
+    cleanup()
+    const muted = form({ followed: FOLLOWED, pause: 'muted' })
+    expect(note(muted)).toContain('Your reminders are muted.')
+    expect(note(muted)).not.toContain('Your reminder for')
+    cleanup()
+    expect(note(form({ event: ALL_DAY, followed: FOLLOWED, pause: 'off' }))).toContain('Your event reminders are off.')
   })
 
   it('say so when I do not follow the calendar, instead of an unexplained empty list', () => {
@@ -161,6 +175,17 @@ describe('the Notifications row above the calendars', () => {
   it('is not drawn on a hub without them', async () => {
     const view = entry()
     await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(view.queryByTestId('calendar-notify-entry')).toBeNull()
+  })
+
+  it('is not drawn on an older hub, which refuses the read as an unknown procedure', async () => {
+    const read = vi.fn(() => {
+      throw new HubError('NOT_FOUND', 'any words')
+    })
+    host.hub['calendarNotifications.getMine'] = read
+    const view = entry()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(read).toHaveBeenCalled()
     expect(view.queryByTestId('calendar-notify-entry')).toBeNull()
   })
 

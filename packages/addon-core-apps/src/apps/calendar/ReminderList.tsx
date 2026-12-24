@@ -1,27 +1,31 @@
 /**
  * ReminderList — the reminders of a calendar or of an event as rows of one card: each with a button that removes it,
- * and an "add" row that offers the notices not in the list yet. It holds nothing: every change is handed to the
- * owner, which saves it (a calendar's page) or keeps it in its draft (the event form).
+ * and an "add" row that offers the notices not in the list yet. It holds nothing: it tells the owner which notice was
+ * added or removed, never the list it would make, so the owner applies it to the newest list it has (a calendar's page)
+ * or to its draft (the event form).
  */
 import React, { useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { ActionSheet, ICON, Row, SheetIconButton } from './kit-parts.js'
-import { addReminder, reminderChoices, reminderLabel, removeReminder, sortedReminders } from './calendar-notify-model.js'
+import { reminderChoices, reminderLabel, sortedReminders } from './calendar-notify-model.js'
 import type { CalendarReminder } from './calendar-types.js'
+import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
 
 export interface ReminderListProps {
   readonly reminders: readonly CalendarReminder[]
   /** A change is being saved: the rows wait. */
   readonly disabled?: boolean
-  readonly onChange: (reminders: CalendarReminder[]) => void
+  readonly onAdd: (minutesBefore: number) => void
+  readonly onRemove: (minutesBefore: number) => void
   /** The owner draws more rows under the list in the same card: the last row here keeps its hairline. */
   readonly moreRows?: boolean
   /** Prefix of the rows' test ids. */
   readonly testID: string
 }
 
-export function ReminderList({ reminders, disabled = false, onChange, moreRows = false, testID }: ReminderListProps): React.JSX.Element {
+export function ReminderList({ reminders, disabled = false, onAdd, onRemove, moreRows = false, testID }: ReminderListProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const [adding, setAdding] = useState(false)
@@ -42,7 +46,7 @@ export function ReminderList({ reminders, disabled = false, onChange, moreRows =
                 icon="x"
                 label={t('v2.calendarApp.notify.reminder.remove', { reminder: label })}
                 disabled={disabled}
-                onPress={() => onChange(removeReminder(reminders, reminder.minutesBefore))}
+                onPress={() => onRemove(reminder.minutesBefore)}
                 testID={`${testID}-remove-${reminder.minutesBefore}`}
               />
             }
@@ -51,8 +55,14 @@ export function ReminderList({ reminders, disabled = false, onChange, moreRows =
       })}
       {choices.length > 0 ? (
         <Row
-          label={t('v2.calendarApp.notify.reminder.add')}
-          leading={<Icon name="plus" size={ICON.lg} color={colors.primary} />}
+          // The kit's row has no accent label: icon and text are both its leading part, in the primary colour.
+          label=""
+          leading={
+            <View style={styles.add}>
+              <Icon name="plus" size={ICON.lg} color={disabled ? colors.foregroundSubtle : colors.primary} />
+              <Text style={[styles.addLabel, { color: disabled ? colors.foregroundSubtle : colors.primary }]}>{t('v2.calendarApp.notify.reminder.add')}</Text>
+            </View>
+          }
           action
           disabled={disabled}
           onPress={() => setAdding(true)}
@@ -68,7 +78,7 @@ export function ReminderList({ reminders, disabled = false, onChange, moreRows =
           label: reminderLabel(minutes, t),
           onPress: () => {
             setAdding(false)
-            onChange(addReminder(reminders, minutes))
+            onAdd(minutes)
           },
         }))}
         onClose={() => setAdding(false)}
@@ -76,3 +86,8 @@ export function ReminderList({ reminders, disabled = false, onChange, moreRows =
     </>
   )
 }
+
+const styles = StyleSheet.create({
+  add: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  addLabel: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.regular },
+})

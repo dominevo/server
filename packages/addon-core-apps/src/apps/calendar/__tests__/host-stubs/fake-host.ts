@@ -5,8 +5,8 @@
  * method, a session feature that can still be pending, launch params that hand a NEW object at every open (host
  * API 25), a confirm that answers what the spec says, and a modal that exists only while visible.
  */
-import { createElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import { createElement, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react'
+import type { ReactNode, Ref } from 'react'
 import en from '../../../../../i18n/en.json'
 
 type Handler = unknown | ((input: unknown) => unknown)
@@ -31,16 +31,24 @@ export interface FakeHost {
   navigated: string[]
   stored: Map<string, string>
   warnings: string[]
+  /** Set, every view with `onLayout` is told a size: its place among its siblings times `CELL`, a scroller `STRIP`. */
+  measured: boolean
+  /** Every `scrollTo` a scroller was given, in order. */
+  scrolled: number[]
 }
+
+/** The made-up sizes of a measured host: one child of a row, and the width a scroller shows. */
+export const CELL = 50
+export const STRIP = 200
 
 const listeners = new Set<() => void>()
 let version = 0
 
-export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [] }
+export const host: FakeHost = { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] }
 export const platform = { OS: 'ios' }
 
 export function resetHost(): void {
-  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [] })
+  Object.assign(host, { hub: {}, feature: 'granted', launch: {}, wide: false, confirmAnswer: true, asked: [], askedMessages: [], notices: [], navigated: [], stored: new Map(), warnings: [], measured: false, scrolled: [] })
   platform.OS = 'ios'
   bump()
 }
@@ -74,9 +82,11 @@ interface PressProps extends Children {
   readonly testID?: string
   readonly accessibilityLabel?: string
   readonly style?: Style
+  readonly onPressIn?: () => void
+  readonly onPressOut?: () => void
 }
 
-function Pressable({ children, onPress, disabled, testID, accessibilityLabel }: PressProps): ReactNode {
+function Pressable({ children, onPress, onPressIn, onPressOut, disabled, testID, accessibilityLabel, style }: PressProps): ReactNode {
   return createElement(
     'div',
     {
@@ -85,6 +95,9 @@ function Pressable({ children, onPress, disabled, testID, accessibilityLabel }: 
       'data-testid': testID,
       'aria-label': accessibilityLabel,
       'aria-disabled': disabled === true ? 'true' : undefined,
+      'data-width': widthOf(style),
+      onMouseDown: onPressIn,
+      onMouseUp: onPressOut,
       onClick: disabled === true ? undefined : onPress,
     },
     children,
@@ -98,15 +111,58 @@ function backgroundOf(style: Style): string | undefined {
   return typeof style.backgroundColor === 'string' ? style.backgroundColor : undefined
 }
 
+/** The width a style fixes, so a spec can read how far a press zone reaches. */
+function widthOf(style: Style): number | undefined {
+  if (Array.isArray(style)) return style.map(widthOf).findLast((width) => width !== undefined)
+  if (typeof style !== 'object' || style === null || !('width' in style)) return undefined
+  return typeof style.width === 'number' ? style.width : undefined
+}
+
+interface LayoutEvent {
+  readonly nativeEvent: { readonly layout: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } }
+}
+interface ViewLike extends Children {
+  readonly testID?: string
+  readonly accessibilityLabel?: string
+  readonly style?: Style
+  readonly onLayout?: (event: LayoutEvent) => void
+}
+
+/** Tells `onLayout` once, after mount, as the host does; only on a `measured` host. */
+function useLayoutOnce(onLayout: ViewLike['onLayout'], layoutOf: (element: HTMLElement) => { readonly x: number; readonly width: number }): Ref<HTMLElement> {
+  const element = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!host.measured || onLayout === undefined || element.current === null) return
+    onLayout({ nativeEvent: { layout: { ...layoutOf(element.current), y: 0, height: CELL } } })
+    // The host tells a layout when it changes; here nothing moves after mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return element
+}
+
+function View({ children, testID, accessibilityLabel, style, onLayout }: ViewLike): ReactNode {
+  const ref = useLayoutOnce(onLayout, (element) => ({ x: [...(element.parentElement?.children ?? [])].indexOf(element) * CELL, width: CELL }))
+  return createElement('div', { ref, 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
+}
+
+interface ScrollHandle {
+  readonly scrollTo: (to: { readonly x?: number }) => void
+}
+function ScrollView({ children, testID, onLayout, ref }: ViewLike & { readonly ref?: Ref<ScrollHandle> }): ReactNode {
+  const element = useLayoutOnce(onLayout, () => ({ x: 0, width: STRIP }))
+  useImperativeHandle(ref, () => ({ scrollTo: ({ x }) => void host.scrolled.push(x ?? 0) }), [])
+  return createElement('div', { ref: element, 'data-testid': testID }, children)
+}
+
 const plain =
   (tag: string) =>
   ({ children, testID, accessibilityLabel, style }: Children & { readonly testID?: string; readonly accessibilityLabel?: string; readonly style?: Style }): ReactNode =>
     createElement(tag, { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-bg': backgroundOf(style) }, children)
 
 export const reactNative = {
-  View: plain('div'),
+  View,
   Text: plain('span'),
-  ScrollView: plain('div'),
+  ScrollView,
   Pressable,
   StyleSheet: { create: <T>(styles: T): T => styles, flatten: (style: Style): Style => style },
   PixelRatio: { getFontScale: (): number => 1, get: (): number => 1 },
@@ -145,9 +201,19 @@ function useKitCatalog(catalogs: CatalogsArg): (key: string, vars?: Record<strin
 
 interface QueryState {
   readonly data: unknown
+  readonly error: Error | null
   readonly isError: boolean
   readonly isPending: boolean
   readonly isFetching: boolean
+}
+
+/** What the hub's API client throws: the code is data on the error, as the real one carries it. */
+export class HubError extends Error {
+  readonly data: { readonly code: string }
+  constructor(code: string, message: string) {
+    super(message)
+    this.data = { code }
+  }
 }
 
 /** The hub mounts a capability under its camelCase name (`calendarsRead`): `calendars-read` answers "no procedure". */
@@ -160,21 +226,32 @@ function answer(cap: string, method: string, input: unknown): Promise<unknown> {
   return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))
 }
 
-function useCapQuery(cap: string, method: string, input?: unknown): QueryState & { readonly refetch: () => Promise<void> } {
+/**
+ * The host's query keeps the previous object when the hub's answer says the same (structural sharing), keeps the last data
+ * when a later read fails, and resolves `refetch` with the result: a screen that relies on a new object per read, or on the
+ * data going away, must fail here as it would there.
+ */
+function useCapQuery(cap: string, method: string, input?: unknown): QueryState & { readonly refetch: () => Promise<QueryState> } {
   const key = JSON.stringify([cap, method, input ?? null])
-  const [state, setState] = useState<QueryState>({ data: undefined, isError: false, isPending: true, isFetching: true })
-  const run = useCallback(async (): Promise<void> => {
+  const [state, setState] = useState<QueryState>({ data: undefined, error: null, isError: false, isPending: true, isFetching: true })
+  const latest = useRef<unknown>(undefined)
+  const run = useCallback(async (): Promise<QueryState> => {
     setState((previous) => ({ ...previous, isFetching: true }))
+    let result: QueryState
     try {
-      const data = await answer(cap, method, input)
-      setState({ data, isError: false, isPending: false, isFetching: false })
-    } catch {
-      setState({ data: undefined, isError: true, isPending: false, isFetching: false })
+      const fresh = await answer(cap, method, input)
+      if (latest.current === undefined || JSON.stringify(fresh) !== JSON.stringify(latest.current)) latest.current = fresh
+      result = { data: latest.current, error: null, isError: false, isPending: false, isFetching: false }
+    } catch (error) {
+      result = { data: latest.current, error: error instanceof Error ? error : new Error(String(error)), isError: true, isPending: false, isFetching: false }
     }
+    setState(result)
+    return result
     // `key` stands for the input: a new object each render must not re-read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => {
+    latest.current = undefined
     void run()
   }, [run])
   return { ...state, refetch: run }
@@ -256,7 +333,7 @@ interface ToggleRowLike {
 /** The multi-choice selector as the app uses it: controlled open, ticks handed back one by one, a Done that closes. */
 interface SelectorLike {
   readonly label: string
-  readonly options?: readonly { readonly value: string; readonly label: string }[]
+  readonly options?: readonly { readonly value: string; readonly label: string; readonly detail?: string }[]
   readonly value: readonly string[]
   readonly onChange: (value: readonly string[]) => void
   readonly open?: boolean
@@ -331,8 +408,8 @@ export const kit = {
     visible ? createElement('div', { role: 'dialog', 'aria-label': dialogLabel }, children) : null,
   SheetHeader: ({ title, onClose, testID }: { readonly title: string; readonly onClose: () => void; readonly testID?: string }): ReactNode =>
     createElement('div', { 'data-testid': testID }, createElement('span', null, title), createElement(Pressable, { onPress: onClose, accessibilityLabel: 'Close' })),
-  SheetIconButton: ({ label, onPress, testID }: { readonly label: string; readonly onPress: () => void; readonly testID?: string }): ReactNode =>
-    createElement(Pressable, { onPress, testID, accessibilityLabel: label }),
+  SheetIconButton: ({ label, onPress, disabled, testID }: { readonly label: string; readonly onPress: () => void; readonly disabled?: boolean; readonly testID?: string }): ReactNode =>
+    createElement(Pressable, { onPress, disabled, testID, accessibilityLabel: label }),
   Button: button,
   Row: ({ label, description, value, onPress, testID, leading, right, disabled }: RowLike): ReactNode =>
     createElement(
@@ -374,6 +451,7 @@ export const kit = {
               Pressable,
               { key: option.value, onPress: () => onChange(value.includes(option.value) ? value.filter((id) => id !== option.value) : [...value, option.value]), testID: `${testID ?? 'selector'}-${option.value}` },
               createElement('span', null, option.label),
+              createElement('span', null, option.detail),
             ),
           ),
           createElement(Pressable, { onPress: () => onOpenChange?.(false), testID: `${testID ?? 'selector'}-done` }, createElement('span', null, 'Done')),
