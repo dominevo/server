@@ -13757,7 +13757,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/kebab-menu.tsx",
-      "summary": "KebabMenu — vertical-dots dropdown for secondary device actions.",
+      "summary": "KebabMenu — three-dots dropdown for secondary device actions.",
       "props": [
         {
           "name": "items",
@@ -13788,6 +13788,12 @@
           "type": "string",
           "optional": true,
           "doc": "A visible label on the trigger, beside the dots (\"More\"). For a menu that stands in for several labelled buttons — a page header on a phone "
+        },
+        {
+          "name": "dots",
+          "type": "'vertical' | 'horizontal'",
+          "optional": true,
+          "doc": "How the dots of the trigger lie (default `vertical`)."
         }
       ]
     },

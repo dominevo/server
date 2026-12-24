@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The actions menu can show its dots in a row as well as in a column
+
 ## [0.1.101] - 2026-12-24
 
 ### Changed

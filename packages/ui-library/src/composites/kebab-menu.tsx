@@ -1,5 +1,5 @@
 /**
- * KebabMenu — vertical-dots dropdown for secondary device actions.
+ * KebabMenu — three-dots dropdown for secondary device actions.
  *
  * Wraps `Popover` with a curated MenuItem API so call sites read like:
  *
@@ -16,12 +16,13 @@
  * Mobile fallback inherits from Popover: a bottom-sheet drops in for
  * touch devices, no extra wiring needed.
  */
-import { type ComponentType, type ReactNode, useState, type JSX } from 'react'
-import { MoreVertical } from 'lucide-react'
-import { Popover, PopoverTrigger, PopoverContent } from '../primitives/popover'
+
+import { MoreHorizontal, MoreVertical } from 'lucide-react'
+import { type ComponentType, type JSX, type ReactNode, useState } from 'react'
+import { useSelectorPresentation } from '../hooks/use-selector-presentation'
 import { cn } from '../lib/cn'
 import { SHEET_ROW_CLASS } from '../primitives/anchored-sheet'
-import { useSelectorPresentation } from '../hooks/use-selector-presentation'
+import { Popover, PopoverContent, PopoverTrigger } from '../primitives/popover'
 
 export interface KebabMenuItem {
   /** Stable id for React keys + analytics. */
@@ -64,6 +65,8 @@ export interface KebabMenuProps {
    * a bare icon would not say what it holds.
    */
   readonly label?: string
+  /** How the dots of the trigger lie (default `vertical`). */
+  readonly dots?: 'vertical' | 'horizontal'
 }
 
 export function KebabMenu({
@@ -72,12 +75,14 @@ export function KebabMenu({
   triggerClassName,
   title = 'More actions',
   label,
+  dots = 'vertical',
 }: KebabMenuProps): JSX.Element | null {
   const [open, setOpen] = useState(false)
   // A compact window opens the items in a bottom sheet (the popover's rule): touch-sized rows.
   const sheet = useSelectorPresentation() === 'sheet'
   const visible = items.filter((i) => !i.hidden)
   if (visible.length === 0) return null
+  const Dots = dots === 'horizontal' ? MoreHorizontal : MoreVertical
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -90,7 +95,7 @@ export function KebabMenu({
           triggerClassName,
         )}
       >
-        <MoreVertical className="h-4 w-4" />
+        <Dots className="h-4 w-4" />
         {label !== undefined && <span className="pr-1 text-xs font-medium">{label}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" sheetTitle={label ?? title} className="min-w-[200px] p-1">
