@@ -107,6 +107,15 @@ describe('the node npm cache', () => {
       expect(resolveNodeNpmCacheDir({ DOMINEVO_DATA: dataRoot })).toBe(cacheDir)
     })
 
+    it('treats an empty data-root variable as unset, not as the working directory', () => {
+      expect(resolveNodeNpmCacheDir({ DOMINEVO_DATA: '', DOMINEVO_DATA_DIR: dataRoot })).toBe(
+        cacheDir,
+      )
+      expect(resolveNodeNpmCacheDir({ DOMINEVO_DATA: '' })).toBe(
+        path.resolve('dominevo-data', NPM_CACHE_DIR_NAME),
+      )
+    })
+
     it('points every npm child at the node directory, over what the environment inherited', () => {
       const env = withNodeNpmCache({
         HOME: path.join(root, 'home'),
@@ -288,6 +297,82 @@ describe('the node npm cache', () => {
       expect(logger.info).toHaveBeenCalledWith(
         expect.stringContaining('npm cache not emptied'),
         expect.objectContaining({ meta: expect.objectContaining({ outcome: 'busy' }) }),
+      )
+    })
+
+    it('stops believing a mark after six hours, even when its process id is alive', async () => {
+      // Process ids are reused: a mark left by a crash can name a live stranger.
+      seedCache(cacheDir, 5000)
+      const marker = path.join(cacheDir, '.in-flight', `${process.ppid}-1`)
+      fs.mkdirSync(path.dirname(marker), { recursive: true })
+      fs.writeFileSync(marker, '')
+      const sevenHoursAgo = new Date(Date.now() - 7 * 60 * 60 * 1000)
+      fs.utimesSync(marker, sevenHoursAgo, sevenHoursAgo)
+
+      await trackNpmChild(ctx(['install']), async () => undefined)
+      await __npmCacheCleanupSettled(cacheDir)
+
+      expect(fs.existsSync(storeBlob(cacheDir))).toBe(false)
+      expect(fs.existsSync(marker)).toBe(false)
+    })
+
+    it('looks again right before the rename: a child that started while it measured stops it', async () => {
+      seedCache(cacheDir, 5000)
+      let started = false
+
+      const result = await cleanNpmDownloadStore({
+        cacheDir,
+        dataRoot,
+        limitBytes: LIMIT,
+        logger,
+        reason: 'spec',
+        isBusy: () => started,
+        measure: async (dir) => {
+          const bytes = await measureDirBytes(dir)
+          started = true
+          return bytes
+        },
+      })
+
+      expect(result).toEqual({ outcome: 'busy', beforeBytes: 5000, afterBytes: 5000 })
+      expect(fs.existsSync(storeBlob(cacheDir))).toBe(true)
+    })
+
+    it('reads the marks on disk first and its own count last', async () => {
+      // The count is read after the await: a child of this process that started
+      // while the directory was being read is still seen.
+      seedCache(cacheDir, 5000)
+      const dead = path.join(cacheDir, '.in-flight', '999999999-1')
+      fs.mkdirSync(path.dirname(dead), { recursive: true })
+      fs.writeFileSync(dead, '')
+      const marksLeftWhenCounted: boolean[] = []
+
+      await cleanNpmDownloadStore({
+        cacheDir,
+        dataRoot,
+        limitBytes: LIMIT,
+        logger,
+        reason: 'spec',
+        isBusy: () => {
+          marksLeftWhenCounted.push(fs.existsSync(dead))
+          return false
+        },
+      })
+
+      expect(marksLeftWhenCounted).toEqual([false, false])
+    })
+
+    it('warns when its child cannot be marked on disk, and still runs it', async () => {
+      // `.in-flight` is a file: the marker cannot be written.
+      fs.mkdirSync(cacheDir, { recursive: true })
+      fs.writeFileSync(path.join(cacheDir, '.in-flight'), '')
+
+      const result = await trackNpmChild(ctx(['view']), async () => 'ran')
+
+      expect(result).toBe('ran')
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('npm child not marked in flight'),
+        expect.objectContaining({ meta: expect.objectContaining({ cacheDir }) }),
       )
     })
 

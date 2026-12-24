@@ -115,6 +115,12 @@ export async function resolveNpmInvocation(
   return cachedInvocation
 }
 
+/** What a finished npm child printed. */
+export interface NpmOutput {
+  readonly stdout: string
+  readonly stderr: string
+}
+
 export interface RunNpmOptions {
   readonly cacheDir: string
   /** The environment to derive the child's from. Defaults to `process.env`. */
@@ -167,10 +173,7 @@ export function buildNpmChildEnv(env: NodeJS.ProcessEnv, execPath: string): Node
   return { ...own, PATH: `${nodeDir}${path.delimiter}${current}` }
 }
 
-export async function runNpm(
-  args: readonly string[],
-  options: RunNpmOptions,
-): Promise<{ stdout: string; stderr: string }> {
+export async function runNpm(args: readonly string[], options: RunNpmOptions): Promise<NpmOutput> {
   const invocation = await resolveNpmInvocation({
     cacheDir: options.cacheDir,
     registry: options.registry,
@@ -202,7 +205,7 @@ export function execSystemNpm(
   command: 'npm' | 'npx',
   args: readonly string[],
   options: ExecSystemNpmOptions,
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<NpmOutput> {
   // An `npx` child installs nothing into a staging directory of ours: it is
   // counted, and never the reason for a cleanup.
   const tracked = command === 'npm' ? args : ['exec', ...args]

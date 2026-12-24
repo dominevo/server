@@ -679,6 +679,7 @@ export {
 // host that ships a bare node binary (packaged Electron agent) with no npm.
 export {
   type NpmInvocation,
+  type NpmOutput,
   type RunNpmOptions,
   buildNpmChildEnv,
   execSystemNpm,

@@ -17,10 +17,11 @@
  *    deleting the renamed copy, so an install that starts meanwhile finds an
  *    empty cache and not a half-deleted one.
  *
- * The cleanup never runs while an npm child of this node is in flight. Two
- * kinds of process start npm on one node (the node's main process and a forked
- * addon runner installing its native dependencies), so the count is kept twice:
- * in memory for this process, and as one marker file per child under
+ * The cleanup never runs while an npm child of this node is in flight. Three
+ * kinds of process start npm on one node: the launcher (first-boot installs and
+ * the closure update, before the server is up), the node's main process, and a
+ * forked addon runner installing its native dependencies. So the count is kept
+ * twice: in memory for this process, and as one marker file per child under
  * `.in-flight/` for the others.
  */
 import * as fs from 'node:fs'
@@ -57,7 +58,12 @@ const NPM_CACHE_ENV_NAME = 'npm_config_cache'
 
 /** The node-wide data root every process of a node agrees on. */
 export function resolveNodeDataRoot(env: NodeJS.ProcessEnv = process.env): string {
-  return path.resolve(env['DOMINEVO_DATA'] ?? env['DOMINEVO_DATA_DIR'] ?? DEFAULT_DATA_PATH)
+  // An empty value is not a place: `path.resolve('')` is the working directory,
+  // and the cache would land beside whatever the process was started from.
+  const named = [env['DOMINEVO_DATA'], env['DOMINEVO_DATA_DIR']].find(
+    (value) => value !== undefined && value.length > 0,
+  )
+  return path.resolve(named ?? DEFAULT_DATA_PATH)
 }
 
 /** `<data root>/.npm-cache`: the cache of every npm child this node starts. */
@@ -247,8 +253,10 @@ export async function cleanNpmDownloadStore(
       })
       return skip('refused', null)
     }
+    // Files first, memory last: the count of this process is read after the
+    // await, so a child that started during the directory read is seen.
     const busy = async (): Promise<boolean> =>
-      input.isBusy() || (await otherProcessBusy(path.dirname(store), own))
+      (await otherProcessBusy(path.dirname(store), own)) || input.isBusy()
     if (await busy()) {
       logger.info('npm cache not emptied: another npm command of this node is running', {
         meta: { outcome: 'busy', cacheDir, reason },
@@ -330,7 +338,11 @@ export interface NpmChildContext {
   readonly renameStore?: NpmStoreRename
 }
 
-async function writeMarker(cacheDir: string, state: NpmCacheState): Promise<string | null> {
+async function writeMarker(
+  cacheDir: string,
+  state: NpmCacheState,
+  logger: IScopedLogger,
+): Promise<string | null> {
   markerSeq += 1
   const name = `${process.pid}-${markerSeq}`
   state.markers.add(name)
@@ -339,10 +351,14 @@ async function writeMarker(cacheDir: string, state: NpmCacheState): Promise<stri
     await fs.promises.mkdir(dir, { recursive: true })
     await fs.promises.writeFile(path.join(dir, name), '')
     return name
-  } catch {
+  } catch (err) {
     // The install matters more than the marker: without it only the other
-    // processes of the node cannot see this child.
+    // processes of the node cannot see this child. Said aloud, because a
+    // cleanup of theirs could then run under it.
     state.markers.delete(name)
+    logger.warn('npm child not marked in flight: other processes of this node cannot see it', {
+      meta: { cacheDir, error: errMsg(err) },
+    })
     return null
   }
 }
@@ -395,7 +411,7 @@ export async function trackNpmChild<T>(ctx: NpmChildContext, run: () => Promise<
   const cacheDir = ctx.cacheDir ?? resolveNodeNpmCacheDir()
   const state = stateOf(cacheDir)
   state.inFlight += 1
-  const marker = await writeMarker(cacheDir, state)
+  const marker = await writeMarker(cacheDir, state, ctx.logger)
   let succeeded = false
   try {
     const result = await run()
