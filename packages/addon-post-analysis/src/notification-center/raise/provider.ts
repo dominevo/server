@@ -14,14 +14,16 @@ import type {
   ArtifactRow,
   INotificationSendProvider,
   IScopedLogger,
+  JudgedNotificationContent,
   NotificationCancelInput,
   NotificationCancelOutput,
+  NotificationRaiseContentRefusal,
   NotificationRaiseInput,
   NotificationRaiseOutput,
   NotificationRaiseRefusedReason,
   NotificationRaiseResult,
 } from '@dominevo/types'
-import { decideOpenTarget, errMsg } from '@dominevo/types'
+import { decideOpenTarget, errMsg, judgeNotificationContent } from '@dominevo/types'
 import type { NcTargetRef } from '../dispatcher.js'
 import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
 import type { NcRaiseAddonState } from './addon-state.js'
@@ -48,7 +50,7 @@ export const RAISE_LIMIT_ALERT_CATEGORY = 'notification-send-limit'
 
 export type NcRaiseOutboxPort = Pick<
   NcOutbox,
-  'raiseRow' | 'cancelRaised' | 'raisedSince' | 'raisedPendingCount'
+  'raiseRow' | 'cancelRaised' | 'raisedSince' | 'raisedPendingCount' | 'raisedPendingContentBytes'
 >
 
 export interface NcRaiseProviderDeps {
@@ -75,8 +77,19 @@ interface RaisedMedia {
 
 /** A verdict that answers every recipient of the call alike. */
 type RaiseWholeVerdict =
-  | { readonly status: 'refused'; readonly reason: NotificationRaiseRefusedReason }
+  | {
+      readonly status: 'refused'
+      readonly reason: NotificationRaiseRefusedReason
+      readonly contentRefusal?: NotificationRaiseContentRefusal
+    }
   | { readonly status: 'failed'; readonly error: string }
+
+/** The content of a raise as the judge answered it, and what one row of it weighs. */
+interface RaisedContent {
+  readonly content: JudgedNotificationContent
+  /** Bytes of the content as it is frozen. */
+  readonly bytes: number
+}
 
 /** Everything of a raise that is the same for each of its recipients. */
 interface RaisePlan {
@@ -85,6 +98,7 @@ interface RaisePlan {
   readonly priority: number
   readonly notBefore?: number
   readonly media: readonly RaisedMedia[]
+  readonly content?: RaisedContent
   readonly catalogue: NcRaiseCatalogue
 }
 
@@ -262,6 +276,26 @@ export class NcRaiseProvider {
     if (input.open !== undefined && decideOpenTarget(raisedOpenInput(input.open)) === undefined) {
       return refusedWhole('bad-open')
     }
+    // Judged once, before anything is read or written: every row of the raise then holds the
+    // same judged value, and a draft the judge refuses queues nothing.
+    let content: RaisedContent | undefined
+    if (input.content !== undefined) {
+      const judged = judgeNotificationContent(input.content)
+      if (!judged.ok) {
+        return {
+          ok: false,
+          verdict: {
+            status: 'refused',
+            reason: 'content-refused',
+            contentRefusal: {
+              reason: judged.reason,
+              ...(judged.detail !== undefined ? { detail: judged.detail } : {}),
+            },
+          },
+        }
+      }
+      content = { content: judged.content, bytes: Buffer.byteLength(judged.json, 'utf8') }
+    }
     const described = await this.describeMedia(caller, input)
     if (!described.ok) return described
     const { media } = described
@@ -291,6 +325,7 @@ export class NcRaiseProvider {
         priority: input.priority ?? RAISE_DEFAULT_PRIORITY,
         ...(due > now ? { notBefore: due } : {}),
         media,
+        ...(content !== undefined ? { content } : {}),
         catalogue,
       },
     }
@@ -407,6 +442,12 @@ export class NcRaiseProvider {
       now,
       this.deps.outbox.raisedPendingCount(ruleId),
       notBefore,
+      plan.content === undefined
+        ? undefined
+        : {
+            pendingBytes: this.deps.outbox.raisedPendingContentBytes(ruleId),
+            bytes: plan.content.bytes,
+          },
     )
     if (!verdict.ok) {
       await this.reportOverLimit(plan, target, verdict, now)
@@ -419,7 +460,8 @@ export class NcRaiseProvider {
     }
     // The place is taken before the write is awaited, so a raise running beside this one sees
     // it; it is given back below unless the row is new.
-    this.limits.count(raise.addonId, target.id, now, notBefore)
+    const contentBytes = plan.content?.bytes ?? 0
+    this.limits.count(raise.addonId, target.id, now, notBefore, contentBytes)
     let queued = false
     let answer: NcRaiseRowResult
     try {
@@ -432,13 +474,14 @@ export class NcRaiseProvider {
           now,
           ...(notBefore !== undefined ? { notBefore } : {}),
           artifacts: plan.media.map((media) => media.artifact),
+          ...(plan.content !== undefined ? { content: plan.content.content } : {}),
         }),
       )
       queued = answer.status === 'queued'
     } finally {
       // Only a row that is new costs allowance: raising a key again is free, and so is a row
       // that was not stored, whether the write answered so or threw.
-      this.limits.settle(raise.addonId, target.id, notBefore ?? now, queued)
+      this.limits.settle(raise.addonId, target.id, notBefore ?? now, queued, contentBytes)
     }
     if (answer.status === 'failed') {
       this.deps.logger.warn('raise not stored', { meta: { ...meta, error: answer.error } })

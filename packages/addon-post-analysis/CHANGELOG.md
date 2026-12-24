@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An addon's notification can carry a content with questions to answer; a draft the hub refuses is answered with the reason and queues nothing.
+
 ## [0.1.90] - 2026-12-24
 
 ### Changed

@@ -1,0 +1,213 @@
+/**
+ * planning#1504: `raise` judges a content draft once, keeps the judged value on every row, and
+ * the dispatcher freezes it like any other content.
+ *
+ * Disarm, one per gate:
+ *  - drop `content` from the row input -> "is served by GET content/<dlv>" fails (the push names none);
+ *  - skip the judge in `plan` -> "a draft the judge refuses" fails (the rows are queued);
+ *  - drop the content bound of the limits -> "more than 4 MB waiting" fails.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { createContentHandler } from '../content-plane.js'
+import { RAISE_PENDING_CONTENT_MAX_BYTES, RAISE_PENDING_RETRY_MS } from '../raise/limits.js'
+import { raiseRuleId } from '../raise/raise-row.js'
+import {
+  ASK_ADDON,
+  ASK_T0,
+  type AskWorld,
+  appTarget,
+  askVectors,
+  callPlane,
+  closeAskServers,
+  makeAskWorld,
+  raiseInput,
+  stamped,
+} from './support/ask-world.js'
+
+afterEach(closeAskServers)
+
+function contentPlane(world: AskWorld) {
+  return createContentHandler({
+    index: world.index,
+    content: () => ({
+      get: (id) => world.store.getContent(id),
+      read: (row) => world.store.readContent(row),
+    }),
+    mayAccess: async () => true,
+    logger: makeSilentLogger(),
+  })
+}
+
+/** A draft of about `bytes` bytes the judge accepts: one long text value. */
+function heavyDraft(bytes: number): unknown {
+  return {
+    tree: { kind: 'text', bind: 'event.title' },
+    data: { records: { event: { title: { t: 'text', v: 'x'.repeat(bytes) } } }, collections: {} },
+  }
+}
+
+describe('a content draft on raise (planning#1504)', () => {
+  it('a raise with an answer block, once sent, is served by GET content/<dlv> exactly as the contract example', async () => {
+    const world = makeAskWorld()
+    const [deliveryId] = await world.raiseAndSend({
+      recipients: [{ kind: 'target', targetId: 'phone-ann' }],
+    })
+    expect(deliveryId).toBeDefined()
+    expect(world.sends).toHaveLength(1)
+    const path = world.sends[0]?.notification.content
+    expect(path).toBe(`content/${world.index.refOf(deliveryId ?? '')}`)
+    const reply = await callPlane(
+      contentPlane(world),
+      `/${(path ?? '').slice('content/'.length)}`,
+      'ann',
+    )
+    expect(reply.status).toBe(200)
+    expect(JSON.parse(reply.text)).toEqual(askVectors()['content'])
+    expect(JSON.parse(reply.text).minRenderer).toBe(2)
+  })
+
+  it('a draft the judge refuses is content-refused with the reason and the path, and no row is written', async () => {
+    const world = makeAskWorld()
+    const draft = askVectors()['draft']
+    const broken = { ...Object(draft), ask: { kind: 'pick-one', steps: [] } }
+    const answer = await world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'practice:1',
+          recipients: [
+            { kind: 'user', userId: 'ann' },
+            { kind: 'user', userId: 'bob' },
+          ],
+          title: 'Time to practise',
+          body: 'das Haus',
+          content: broken,
+        }),
+        ASK_ADDON,
+      ),
+    )
+    expect(answer.results).toHaveLength(2)
+    for (const result of answer.results) {
+      expect(result).toMatchObject({
+        status: 'refused',
+        reason: 'content-refused',
+        contentRefusal: { reason: 'bad-ask', detail: expect.stringContaining('ask.steps') },
+      })
+    }
+    expect(world.outbox.raisedPendingCount(raiseRuleId(ASK_ADDON))).toBe(0)
+    await world.outbox.drainOnce()
+    await world.outbox.idle()
+    expect(world.sends).toEqual([])
+  })
+
+  it('a prompt that is blank once trimmed is refused at the raise, by its path, and no row is written', async () => {
+    const world = makeAskWorld()
+    const draft = Object(askVectors()['draft'])
+    const [first, ...rest] = draft.ask.steps
+    const blank = { ...draft, ask: { ...draft.ask, steps: [{ ...first, prompt: '   ' }, ...rest] } }
+    const answer = await world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'practice:1',
+          recipients: [{ kind: 'user', userId: 'ann' }],
+          title: 'Time to practise',
+          body: 'das Haus',
+          content: blank,
+        }),
+        ASK_ADDON,
+      ),
+    )
+    expect(answer.results[0]).toMatchObject({
+      status: 'refused',
+      reason: 'content-refused',
+      contentRefusal: { reason: 'bad-ask', detail: 'ask.steps.0.prompt' },
+    })
+    expect(world.outbox.raisedPendingCount(raiseRuleId(ASK_ADDON))).toBe(0)
+  })
+
+  it('raising the key again with another content is a duplicate: the first content is the one served', async () => {
+    const world = makeAskWorld()
+    const recipients = [{ kind: 'target', targetId: 'phone-ann' }]
+    const first = await world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'k',
+          recipients,
+          title: 't',
+          body: 'b',
+          content: askVectors()['draft'],
+        }),
+        ASK_ADDON,
+      ),
+    )
+    const second = await world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'k',
+          recipients,
+          title: 't',
+          body: 'b',
+          content: heavyDraft(10),
+        }),
+        ASK_ADDON,
+      ),
+    )
+    expect(first.results[0]?.status).toBe('queued')
+    expect(second.results[0]?.status).toBe('duplicate')
+    await world.outbox.drainOnce()
+    await world.outbox.idle()
+    expect(world.sends).toHaveLength(1)
+    const path = world.sends[0]?.notification.content ?? ''
+    const reply = await callPlane(contentPlane(world), `/${path.slice('content/'.length)}`, 'ann')
+    expect(JSON.parse(reply.text)).toEqual(askVectors()['content'])
+  })
+
+  it('more than 4 MB of content waiting for one addon is rate-limited, and a raise without content still passes', async () => {
+    const world = makeAskWorld()
+    const each = 60_000
+    const fit = Math.floor(RAISE_PENDING_CONTENT_MAX_BYTES / each)
+    world.targets = Array.from({ length: fit + 3 }, (_, i) => appTarget(`t-${i}`, `user-${i}`))
+    const statuses: string[] = []
+    const retries: Array<number | undefined> = []
+    // Held rows: the two ten-minute windows do not judge them, so only the content bound can refuse.
+    for (const target of world.targets) {
+      const answer = await world.provider.raise(
+        stamped(
+          raiseInput({
+            occurrenceKey: `held:${target.id}`,
+            recipients: [{ kind: 'target', targetId: target.id }],
+            title: 't',
+            body: 'b',
+            notBefore: ASK_T0 + 3_600_000,
+            content: heavyDraft(each),
+          }),
+          ASK_ADDON,
+        ),
+      )
+      const result = answer.results[0]
+      statuses.push(result?.status === 'refused' ? result.reason : (result?.status ?? 'none'))
+      retries.push(result?.status === 'refused' ? result.retryAfterMs : undefined)
+    }
+    const queued = statuses.filter((status) => status === 'queued').length
+    expect(queued).toBeGreaterThan(fit - 3)
+    expect(queued).toBeLessThanOrEqual(fit)
+    expect(statuses.slice(queued)).toEqual(world.targets.slice(queued).map(() => 'rate-limited'))
+    expect(retries[retries.length - 1]).toBe(RAISE_PENDING_RETRY_MS)
+    expect(world.outbox.raisedPendingContentBytes(raiseRuleId(ASK_ADDON))).toBeLessThanOrEqual(
+      RAISE_PENDING_CONTENT_MAX_BYTES,
+    )
+    const plain = await world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'plain',
+          recipients: [{ kind: 'target', targetId: 't-0' }],
+          title: 't',
+          body: 'b',
+          notBefore: ASK_T0 + 3_600_000,
+        }),
+        ASK_ADDON,
+      ),
+    )
+    expect(plain.results[0]?.status).toBe('queued')
+  })
+})

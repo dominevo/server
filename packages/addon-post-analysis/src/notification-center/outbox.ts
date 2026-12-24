@@ -1161,6 +1161,8 @@ export class NcOutbox {
   private readonly deliveryDeadlineMs: number
   /** Attempts started and not yet finished, awaited by {@link idle}. */
   private readonly running = new Set<Promise<void>>()
+  /** The frozen size of a waiting row's content, measured once per row. */
+  private readonly contentBytes = new WeakMap<object, number>()
   private inFlightCapWarnedAt: number | null = null
   /** When `prepareDrain` failures were last warned, and how many have failed since. */
   private prepareWarnedAt: number | null = null
@@ -2072,6 +2074,25 @@ export class NcOutbox {
       if (entry.ruleId === ruleId && raiseOf(entry) !== undefined) count += 1
     }
     return count
+  }
+
+  /**
+   * Bytes of notification content in the rows one addon raised that still wait, as each is
+   * frozen. A row that left no longer counts: its content is a file of its own by then.
+   */
+  raisedPendingContentBytes(ruleId: string): number {
+    let bytes = 0
+    for (const entry of this.pending.values()) {
+      const { content } = entry.payload
+      if (entry.ruleId !== ruleId || content === undefined || raiseOf(entry) === undefined) continue
+      let size = this.contentBytes.get(content)
+      if (size === undefined) {
+        size = Buffer.byteLength(JSON.stringify(content), 'utf8')
+        this.contentBytes.set(content, size)
+      }
+      bytes += size
+    }
+    return bytes
   }
 
   /** Resolves when every attempt started so far has finished (tests, shutdown). */

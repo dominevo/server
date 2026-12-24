@@ -35,12 +35,30 @@ export const RAISE_TARGET_WINDOW_MAX = 10
 export const RAISE_TARGET_DAY_MAX = 60
 /** Rows of one addon that may be waiting at once, held ones included. */
 export const RAISE_PENDING_MAX = 200
+/**
+ * Bytes of notification content one addon may have in its waiting rows at once. A content is at
+ * most 64 KB and is copied on every row, so the row cap alone would let one addon hold 12 MB.
+ */
+export const RAISE_PENDING_CONTENT_MAX_BYTES = 4 * 1024 * 1024
 export const RAISE_WINDOW_MS = 10 * MINUTE_MS
 export const RAISE_DAY_MS = 24 * 60 * MINUTE_MS
 /** What a caller over the waiting cap is told to wait: nothing says when a row will leave. */
 export const RAISE_PENDING_RETRY_MS = MINUTE_MS
 
-export type NcRaiseLimitName = 'addon-window' | 'target-window' | 'target-day' | 'pending'
+export type NcRaiseLimitName =
+  | 'addon-window'
+  | 'target-window'
+  | 'target-day'
+  | 'pending'
+  | 'pending-content'
+
+/** The content a row would add to what an addon already has waiting. */
+export interface NcRaiseContentLoad {
+  /** Bytes of content in the addon's rows still waiting in the outbox. */
+  readonly pendingBytes: number
+  /** Bytes of the content of this row. */
+  readonly bytes: number
+}
 
 export type NcRaiseLimitVerdict =
   | { readonly ok: true }
@@ -48,7 +66,7 @@ export type NcRaiseLimitVerdict =
       readonly ok: false
       readonly limit: NcRaiseLimitName
       readonly retryAfterMs: number
-      /** How many rows the addon queued in the window, for the log line. */
+      /** How many rows the addon queued in the window (bytes for `pending-content`), for the log line. */
       readonly count: number
     }
 
@@ -73,6 +91,8 @@ interface AddonCounters {
   readonly byTarget: Map<string, CountedRow[]>
   /** Rows counted whose store write has not ended: waiting rows the outbox does not hold yet. */
   storing: number
+  /** Bytes of content of the rows counted in {@link storing}. */
+  storingBytes: number
   /** When this addon was last reported over a limit: one report per window. */
   reportedAt: number | null
 }
@@ -103,13 +123,14 @@ export class NcRaiseLimits {
       byTarget.set(mark.targetId, rows)
     }
     for (const rows of byTarget.values()) rows.sort((a, b) => a.at - b.at)
-    this.addons.set(addonId, { byTarget, storing: 0, reportedAt: null })
+    this.addons.set(addonId, { byTarget, storing: 0, storingBytes: 0, reportedAt: null })
   }
 
   /**
    * May this addon queue one more row for this target now? `pending` = its rows still waiting in
    * the outbox; `notBefore` = this row is held until then, so the two windows do not judge it
-   * and its day is the one around that moment.
+   * and its day is the one around that moment; `content` = the row carries a content, judged
+   * against {@link RAISE_PENDING_CONTENT_MAX_BYTES}. A row without one is never refused by it.
    */
   check(
     addonId: string,
@@ -117,10 +138,22 @@ export class NcRaiseLimits {
     now: number,
     pending: number,
     notBefore?: number,
+    content?: NcRaiseContentLoad,
   ): NcRaiseLimitVerdict {
     const held = notBefore !== undefined
     const due = notBefore ?? now
     const counters = this.addons.get(addonId)
+    if (content !== undefined) {
+      const waitingBytes = content.pendingBytes + (counters?.storingBytes ?? 0)
+      if (waitingBytes + content.bytes > RAISE_PENDING_CONTENT_MAX_BYTES) {
+        return {
+          ok: false,
+          limit: 'pending-content',
+          retryAfterMs: RAISE_PENDING_RETRY_MS,
+          count: waitingBytes,
+        }
+      }
+    }
     if (counters === undefined) return ALLOWED
     this.prune(counters, now)
     const windowStart = now - RAISE_WINDOW_MS
@@ -172,18 +205,26 @@ export class NcRaiseLimits {
 
   /**
    * Take the place of one row about to be written, before its write is awaited. Every call is
-   * answered by one {@link settle} with the same addon, target and due moment.
+   * answered by one {@link settle} with the same addon, target, due moment and content bytes.
    */
-  count(addonId: string, targetId: string, now: number, notBefore?: number): void {
+  count(
+    addonId: string,
+    targetId: string,
+    now: number,
+    notBefore?: number,
+    contentBytes = 0,
+  ): void {
     const counters = this.addons.get(addonId) ?? {
       byTarget: new Map<string, CountedRow[]>(),
       storing: 0,
+      storingBytes: 0,
       reportedAt: null,
     }
     const rows = counters.byTarget.get(targetId) ?? []
     rows.push({ at: notBefore ?? now, held: notBefore !== undefined })
     counters.byTarget.set(targetId, rows)
     counters.storing += 1
+    counters.storingBytes += contentBytes
     this.addons.set(addonId, counters)
   }
 
@@ -192,10 +233,11 @@ export class NcRaiseLimits {
    * duplicate or a failed write gives the place back. `due` = the row's `notBefore`, else the
    * `now` it was counted with.
    */
-  settle(addonId: string, targetId: string, due: number, queued: boolean): void {
+  settle(addonId: string, targetId: string, due: number, queued: boolean, contentBytes = 0): void {
     const counters = this.addons.get(addonId)
     if (counters === undefined) return
     counters.storing = Math.max(0, counters.storing - 1)
+    counters.storingBytes = Math.max(0, counters.storingBytes - contentBytes)
     if (queued) return
     const rows = counters.byTarget.get(targetId)
     if (rows === undefined) return

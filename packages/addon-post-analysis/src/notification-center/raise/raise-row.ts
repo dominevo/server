@@ -110,6 +110,8 @@ export interface NcRaiseRowInput {
   /** Hold the row until this instant (`notBefore`). */
   readonly notBefore?: number
   readonly artifacts?: NcOutboxPayload['artifacts']
+  /** The content the addon sent, as the judge answered it: frozen when the notification is made. */
+  readonly content?: NcOutboxPayload['content']
 }
 
 /** The enqueue input of one raised row: one per (addon, occurrence key, target). */
@@ -133,6 +135,7 @@ export function raiseRowInput(input: NcRaiseRowInput): NcOutboxEnqueueInput {
       ...(input.artifacts !== undefined && input.artifacts.length > 0
         ? { artifacts: input.artifacts }
         : {}),
+      ...(input.content !== undefined ? { content: input.content } : {}),
       subject: {
         deviceId: NC_SYSTEM_DEVICE_ID,
         className: RAISE_CLASS_NAME,
