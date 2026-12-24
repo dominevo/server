@@ -12,7 +12,11 @@ import { makeRecordsWorld } from '../../../sqlite-storage/__tests__/support/reco
 import { sharingRecordKinds } from '../../sharing-record-kinds.js'
 import { SharingStore } from '../../sharing-store.js'
 import { DashboardRows, type DashboardShares } from '../dashboard-rows.js'
-import { type DashboardsDeps, DashboardsService } from '../dashboards-service.js'
+import {
+  type DashboardChange,
+  type DashboardsDeps,
+  DashboardsService,
+} from '../dashboards-service.js'
 import type { PersonDeviceReach, PersonDeviceReachOf } from '../device-reach.js'
 import { dashboardRecordKinds } from '../record-kinds.js'
 
@@ -24,6 +28,8 @@ export const ROOT: CapCaller = { userId: 'root', isAdmin: true }
 /** Which devices a person holds each right on. */
 export interface Rights {
   readonly sees?: readonly number[]
+  /** Devices the hub does not know yet. */
+  readonly unknown?: readonly number[]
   readonly command?: readonly number[]
   readonly watch?: readonly number[]
   readonly chart?: readonly number[]
@@ -96,7 +102,9 @@ export interface World {
   readonly service: DashboardsService
   readonly sharing: SharingStore
   readonly records: RecordsAccess
-  readonly changed: ReturnType<typeof vi.fn<(id: string, revision: number) => void>>
+  /** What every service of this world reads and writes, to spy on. */
+  readonly rows: DashboardRows
+  readonly changed: ReturnType<typeof vi.fn<(change: DashboardChange) => void>>
   /** Share through the service, the way the addon does. */
   readonly share: (id: string, userId: string, level: 'view' | 'edit') => Promise<void>
   /** Another service over the same rows: a restart. */
@@ -127,7 +135,8 @@ export async function world(options: WorldOptions = {}): Promise<World> {
     const has = (list: readonly number[] | undefined) => (id: number) =>
       isAdmin || (list ?? []).includes(id)
     return {
-      sees: has(mine.sees),
+      sight: (id) =>
+        mine.unknown?.includes(id) === true ? 'unknown' : has(mine.sees)(id) ? 'seen' : 'hidden',
       mayCommand: has(mine.command),
       mayWatch: has(mine.watch),
       mayChart: has(mine.chart),
@@ -137,12 +146,13 @@ export async function world(options: WorldOptions = {}): Promise<World> {
     records.kind(sharingRecordKinds['sharing-grants']),
     { owners: { dashboard: (id) => service.ownerOf(id) } },
   )
-  const changed = vi.fn<(id: string, revision: number) => void>()
+  const changed = vi.fn<(change: DashboardChange) => void>()
   const shares = options.shares?.(sharing) ?? sharing
+  const rows = new DashboardRows(records.kind(dashboardRecordKinds.dashboards), shares)
   let clock = 1_000
   const build = (overrides: Partial<DashboardsDeps> = {}): DashboardsService =>
     new DashboardsService({
-      rows: new DashboardRows(records.kind(dashboardRecordKinds.dashboards), shares),
+      rows,
       shares,
       person: async (userId) =>
         options.gone?.includes(userId) === true
@@ -160,6 +170,7 @@ export async function world(options: WorldOptions = {}): Promise<World> {
     service,
     sharing,
     records,
+    rows,
     changed,
     share: async (id, userId, level) => {
       await service.grantWrite(id, () =>

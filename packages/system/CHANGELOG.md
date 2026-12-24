@@ -281,6 +281,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
 - Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
+- Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
 
 ### Removed
 

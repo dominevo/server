@@ -31,11 +31,11 @@ export function dashboardRemovalHook(source: DashboardRemovalSource): IDeviceRem
     describeDeviceUse: async ({ deviceId }) => {
       try {
         const references = (await source.naming(deviceId)).map(
-          ({ data }): DeviceReference => ({
+          ({ id, title }): DeviceReference => ({
             kind: 'dashboard',
             owner: OWNER,
-            refId: data.id,
-            label: data.content.title,
+            refId: id,
+            label: title,
             effect: 'rewritten',
           }),
         )

@@ -7,7 +7,7 @@ import type { DashboardBody } from './record-kinds.js'
 /** The grants a dashboard is shared through; the sharing store is their only writer. */
 export type DashboardShares = Pick<
   SharingStore,
-  'grantsFor' | 'grantOf' | 'grantsOfKind' | 'listSharedWithMe' | 'wipeResource'
+  'grantsFor' | 'grantOf' | 'grantsOfKind' | 'wipeResource'
 >
 
 export interface StoredDashboard {
@@ -33,13 +33,8 @@ export class DashboardRows {
     return this.kind.get(id)
   }
 
-  async many(ids: readonly string[]): Promise<readonly DashboardBody[]> {
-    const out: DashboardBody[] = []
-    for (let at = 0; at < ids.length; at += PAGE) {
-      const rows = await this.kind.getMany(ids.slice(at, at + PAGE))
-      out.push(...rows.map((row) => row.data))
-    }
-    return out
+  countOwnedBy(ownerUserId: string): Promise<number> {
+    return this.kind.count({ where: { ownerUserId } })
   }
 
   async all(where?: { readonly ownerUserId: string }): Promise<readonly StoredDashboard[]> {

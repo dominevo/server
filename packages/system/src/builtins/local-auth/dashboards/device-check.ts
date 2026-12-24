@@ -44,13 +44,26 @@ function holdsEveryRight(rise: DeviceRise, reach: PersonDeviceReach): boolean {
   )
 }
 
+/** What a person sees of each device, or `null` while the hub does not know one of them. */
+export function sightOf(
+  deviceIds: readonly number[],
+  reach: PersonDeviceReach,
+): { readonly hidden: ReadonlySet<number> } | null {
+  const sights = deviceIds.map((deviceId) => ({ deviceId, sight: reach.sight(deviceId) }))
+  if (sights.some(({ sight }) => sight === 'unknown')) return null
+  return {
+    hidden: new Set(sights.filter(({ sight }) => sight !== 'seen').map(({ deviceId }) => deviceId)),
+  }
+}
+
 /** The refusal of a set of rises, or `null`. An unseen device is named before a missing right. */
 export function refusalOf(
   rises: readonly DeviceRise[],
+  hidden: ReadonlySet<number>,
   reach: PersonDeviceReach,
   isOwner: boolean,
 ): DashboardRefused | null {
-  const unseen = rises.filter((rise) => !reach.sees(rise.deviceId))
+  const unseen = rises.filter((rise) => hidden.has(rise.deviceId))
   if (unseen.length > 0) {
     return {
       status: 'refused',

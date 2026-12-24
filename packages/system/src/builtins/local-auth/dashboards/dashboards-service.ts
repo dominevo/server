@@ -15,8 +15,8 @@ import {
   type DashboardContent,
   DashboardContentSchema,
   type DashboardRefused,
+  DASHBOARDS_PER_OWNER,
   type DashboardSummary,
-  type DashboardUserCount,
   devicesOfDashboard,
   errMsg,
   type IDashboardsProvider,
@@ -24,12 +24,22 @@ import {
   userError,
 } from '@dominevo/types'
 import { randomBytes } from 'node:crypto'
-import { type DeviceUses, refusalOf, risesBetween } from './device-check.js'
+import { type DeviceUses, refusalOf, risesBetween, sightOf } from './device-check.js'
 import type { DashboardPerson, PersonDeviceReach, PersonDeviceReachOf } from './device-reach.js'
-import { DashboardIndex } from './dashboard-index.js'
+import { type DashboardHeading, DashboardIndex } from './dashboard-index.js'
 import type { DashboardRows, DashboardShares, StoredDashboard } from './dashboard-rows.js'
 import { dropDevices } from './drop-devices.js'
 import type { DashboardBody } from './record-kinds.js'
+
+/** One `dashboards.changed` hint, and the people it is for besides the administrators. */
+export interface DashboardChange {
+  readonly id: string
+  readonly revision: number
+  readonly people: ReadonlySet<string>
+}
+
+/** The users that exist, read from the store at each call. */
+export type LiveUserIds = () => Promise<ReadonlySet<string>>
 
 export interface DashboardsDeps {
   readonly rows: DashboardRows
@@ -38,8 +48,7 @@ export interface DashboardsDeps {
   readonly person: (userId: string) => Promise<DashboardPerson | null>
   /** Resolved per call; `null` = the hub has not published it yet. */
   readonly reachOf: () => PersonDeviceReachOf | null
-  /** The `dashboards.changed` hint. */
-  readonly changed: (id: string, revision: number) => void
+  readonly changed: (change: DashboardChange) => void
   readonly logger: IScopedLogger
   readonly now?: () => number
   readonly newId?: () => string
@@ -53,6 +62,11 @@ type Parsed =
 const NO_DEVICES: DeviceUses = new Map()
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
+const TOO_MANY = {
+  status: 'refused',
+  code: 'invalid',
+  message: `one person can own ${DASHBOARDS_PER_OWNER} dashboards; delete one first`,
+} as const
 /** Enough to fix the document; a broken one can raise thousands. */
 const MAX_ISSUES = 5
 
@@ -74,23 +88,8 @@ function toDashboard(row: DashboardBody, access: DashboardAccess): Dashboard {
   return { id, ownerUserId, access, revision, updatedAt, updatedBy, content }
 }
 
-function toSummary(row: DashboardBody, access: DashboardAccess): DashboardSummary {
-  const { title, icon, pages } = row.content
-  return {
-    id: row.id,
-    title,
-    ...(icon !== undefined ? { icon } : {}),
-    ownerUserId: row.ownerUserId,
-    access,
-    revision: row.revision,
-    updatedAt: row.updatedAt,
-    pages: pages.map((page) => ({
-      id: page.id,
-      title: page.title,
-      ...(page.icon !== undefined ? { icon: page.icon } : {}),
-    })),
-  }
-}
+const notReady = (what: string): Error =>
+  userError('system.dashboards-not-ready', undefined, `${what} Try again in a moment.`)
 
 export class DashboardsService implements IDashboardsProvider {
   /** What `authorize` will derive access from. */
@@ -108,26 +107,14 @@ export class DashboardsService implements IDashboardsProvider {
   // ── the cap ───────────────────────────────────────────────────────
 
   list: IDashboardsProvider['list'] = async ({ caller }) => {
-    const { userId, isAdmin } = caller
-    if (isAdmin) {
-      return this.sorted((await this.deps.rows.all()).map(({ data }) => toSummary(data, 'owner')))
-    }
-    const own = await this.deps.rows.all({ ownerUserId: userId })
-    const levels = new Map(
-      (await this.deps.shares.listSharedWithMe(caller)).flatMap((grant) =>
-        grant.resource.kind === 'dashboard' && grant.level !== undefined
-          ? [[grant.resource.id, grant.level] as const]
-          : [],
-      ),
-    )
-    const shared = await this.deps.rows.many([...levels.keys()])
-    return this.sorted([
-      ...own.map(({ data }) => toSummary(data, 'owner')),
-      ...shared.flatMap((row) => {
-        const level = levels.get(row.id)
-        return level === undefined || row.ownerUserId === userId ? [] : [toSummary(row, level)]
-      }),
-    ])
+    const index = await this.whole()
+    return index
+      .headings()
+      .flatMap((heading): DashboardSummary[] => {
+        const access = caller.isAdmin ? 'owner' : index.accessOf(caller.userId, heading.id)
+        return access === null ? [] : [{ ...heading, access }]
+      })
+      .toSorted((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
   }
 
   get: IDashboardsProvider['get'] = async ({ caller, id }) => {
@@ -143,6 +130,7 @@ export class DashboardsService implements IDashboardsProvider {
       if (!parsed.ok) return this.refuse(caller, null, parsed.refused)
       const person = await this.personOf(caller)
       if (person === null) return this.refuse(caller, null, NOT_ALLOWED)
+      if (await this.ownsTooMany(person)) return this.refuse(caller, null, TOO_MANY)
       const refused = this.judgeDevices(person, NO_DEVICES, parsed.content, true)
       if (refused !== null) return this.refuse(caller, null, refused)
       return { status: 'saved', dashboard: await this.insert(person.userId, parsed.content) }
@@ -178,10 +166,9 @@ export class DashboardsService implements IDashboardsProvider {
       if (open === null || person === null) return NOT_FOUND
       const titled = parseContent({ ...open.row.data.content, title })
       if (!titled.ok) return this.refuse(caller, id, titled.refused)
+      if (await this.ownsTooMany(person)) return this.refuse(caller, id, TOO_MANY)
       const { content } = titled
-      const devices = [...devicesOfDashboard(content).keys()]
-      const reach = devices.length === 0 ? null : this.reachOf(person)
-      const hidden = new Set(devices.filter((device) => reach?.sees(device) !== true))
+      const { hidden } = this.judge(person, [...devicesOfDashboard(content).keys()])
       const copy = dropDevices(content, hidden)
       return { status: 'saved', dashboard: await this.insert(person.userId, copy) }
     })
@@ -198,8 +185,10 @@ export class DashboardsService implements IDashboardsProvider {
       return { status: 'deleted' }
     })
 
-  countForUser: IDashboardsProvider['countForUser'] = async ({ userId }) =>
-    this.count(await this.deps.rows.all({ ownerUserId: userId }))
+  countForUser: IDashboardsProvider['countForUser'] = async ({ userId }) => {
+    const own = (await this.whole()).ownedBy(userId)
+    return { total: own.length, shared: own.filter(({ sharedWith }) => sharedWith > 0).length }
+  }
 
   // ── around it ─────────────────────────────────────────────────────
 
@@ -211,6 +200,7 @@ export class DashboardsService implements IDashboardsProvider {
   /** Run a write of this dashboard's grants in line with the other writes, then re-read it. */
   grantWrite<T>(id: string, write: () => Promise<T>): Promise<T> {
     return this.serialised(async () => {
+      const before = await this.granteesOf(id)
       let written: T
       try {
         written = await write()
@@ -218,7 +208,7 @@ export class DashboardsService implements IDashboardsProvider {
         await this.reindex(id)
       }
       const row = await this.deps.rows.get(id)
-      if (row !== null) this.deps.changed(id, row.data.revision)
+      if (row !== null) this.announce(row.data, [...before, ...(await this.granteesOf(id))])
       return written
     })
   }
@@ -240,13 +230,22 @@ export class DashboardsService implements IDashboardsProvider {
   /**
    * Boot: dashboards whose owner is gone, and grants of a dashboard that is gone, are what a delete
    * that failed half way left behind. Returns how many of each went.
+   *
+   * One read never destroys anything (D49): an owner must be missing from two reads of the users,
+   * and a dashboard from two reads of the dashboards. A hub always has a user, so a read that
+   * answers none says nothing, and nothing goes.
    */
   sweepOrphans(
-    liveUserIds: ReadonlySet<string>,
+    liveUserIds: LiveUserIds,
   ): Promise<{ readonly dashboards: number; readonly grants: number }> {
     return this.serialised(async () => {
+      const live = await liveUserIds()
+      if (live.size === 0) return { dashboards: 0, grants: 0 }
       const rows = await this.deps.rows.all()
-      const orphans = rows.filter(({ data }) => !liveUserIds.has(data.ownerUserId))
+      const suspects = rows.filter(({ data }) => !live.has(data.ownerUserId))
+      const again = suspects.length === 0 ? live : await liveUserIds()
+      const orphans =
+        again.size === 0 ? [] : suspects.filter(({ data }) => !again.has(data.ownerUserId))
       for (const { data } of orphans) await this.remove(data)
       const known = new Set(rows.map(({ data }) => data.id))
       const dangling = new Set(
@@ -256,6 +255,7 @@ export class DashboardsService implements IDashboardsProvider {
       )
       let grants = 0
       for (const id of dangling) {
+        if ((await this.deps.rows.get(id)) !== null) continue
         grants += await this.deps.shares.wipeResource({ kind: 'dashboard', id })
       }
       return { dashboards: orphans.length, grants }
@@ -265,8 +265,11 @@ export class DashboardsService implements IDashboardsProvider {
   /** Take a removed device out of every dashboard. Idempotent. */
   removeDevice(deviceId: number): Promise<number> {
     return this.serialised(async () => {
-      const naming = await this.naming(deviceId)
-      for (const { rev, data } of naming) {
+      const naming = (await this.wholeInLine()).naming(deviceId)
+      for (const { id } of naming) {
+        const row = await this.deps.rows.get(id)
+        if (row === null) continue
+        const { rev, data } = row
         const content = dropDevices(data.content, new Set([deviceId]))
         await this.write(this.nextRevision(data, content, data.updatedBy), rev)
       }
@@ -281,20 +284,13 @@ export class DashboardsService implements IDashboardsProvider {
   }
 
   /** The dashboards that name a device. */
-  async naming(deviceId: number): Promise<readonly StoredDashboard[]> {
-    const rows = await this.deps.rows.all()
-    return rows.filter(({ data }) => devicesOfDashboard(data.content).has(deviceId))
+  async naming(deviceId: number): Promise<readonly DashboardHeading[]> {
+    return (await this.whole()).naming(deviceId)
   }
 
   /** How many dashboards name each device. */
   async deviceCounts(): Promise<ReadonlyMap<number, number>> {
-    const counts = new Map<number, number>()
-    for (const { data } of await this.deps.rows.all()) {
-      for (const id of devicesOfDashboard(data.content).keys()) {
-        counts.set(id, (counts.get(id) ?? 0) + 1)
-      }
-    }
-    return counts
+    return (await this.whole()).deviceCounts()
   }
 
   // ── the rules ─────────────────────────────────────────────────────
@@ -318,14 +314,23 @@ export class DashboardsService implements IDashboardsProvider {
 
   private reachOf(person: DashboardPerson): PersonDeviceReach {
     const reachOf = this.deps.reachOf()
-    if (reachOf === null) {
-      throw userError(
-        'system.dashboards-not-ready',
-        undefined,
-        'Device access cannot be checked yet. Try again in a moment.',
-      )
-    }
+    if (reachOf === null) throw notReady('Device access cannot be checked yet.')
     return reachOf(person)
+  }
+
+  /** What this person sees of the devices. Throws while the hub does not know one of them. */
+  private judge(
+    person: DashboardPerson,
+    deviceIds: readonly number[],
+  ): { readonly hidden: ReadonlySet<number> } {
+    if (deviceIds.length === 0) return { hidden: new Set() }
+    const sight = sightOf(deviceIds, this.reachOf(person))
+    if (sight === null) throw notReady('The hub does not know one of these devices yet.')
+    return sight
+  }
+
+  private async ownsTooMany({ userId }: DashboardPerson): Promise<boolean> {
+    return (await this.deps.rows.countOwnedBy(userId)) >= DASHBOARDS_PER_OWNER
   }
 
   private judgeDevices(
@@ -337,7 +342,11 @@ export class DashboardsService implements IDashboardsProvider {
     const rises = risesBetween(stored, devicesOfDashboard(next))
     if (rises.length === 0) return null
     if (person === null) return NOT_ALLOWED
-    return refusalOf(rises, this.reachOf(person), isOwner)
+    const { hidden } = this.judge(
+      person,
+      rises.map((rise) => rise.deviceId),
+    )
+    return refusalOf(rises, hidden, this.reachOf(person), isOwner)
   }
 
   private refuse<R extends DashboardRefused>(caller: Caller, id: string | null, refused: R): R {
@@ -383,25 +392,52 @@ export class DashboardsService implements IDashboardsProvider {
     } finally {
       await this.reindex(row.id)
     }
-    this.deps.changed(row.id, row.revision)
+    this.announce(row, await this.granteesOf(row.id))
   }
 
   /** The dashboard first: a grant left behind opens nothing and the boot sweep takes it. */
   private async remove(row: DashboardBody): Promise<void> {
+    const before = await this.granteesOf(row.id)
     try {
       await this.deps.rows.delete(row.id)
       await this.deps.shares.wipeResource({ kind: 'dashboard', id: row.id })
     } finally {
       await this.reindex(row.id)
     }
-    this.deps.changed(row.id, row.revision)
+    this.announce(row, before)
   }
 
-  private async count(own: readonly StoredDashboard[]): Promise<DashboardUserCount> {
-    const grants = await Promise.all(
-      own.map(({ data }) => this.deps.shares.grantsFor('dashboard', data.id)),
-    )
-    return { total: own.length, shared: grants.filter((list) => list.length > 0).length }
+  private announce({ id, revision, ownerUserId }: DashboardBody, others: readonly string[]): void {
+    this.deps.changed({ id, revision, people: new Set([ownerUserId, ...others]) })
+  }
+
+  /** Only a hint is addressed with it, so a read that fails costs that hint, never the write. */
+  private async granteesOf(id: string): Promise<readonly string[]> {
+    try {
+      return (await this.deps.shares.grantsFor('dashboard', id)).map((grant) => grant.userId)
+    } catch (error: unknown) {
+      this.deps.logger.warn('the people of a dashboard could not be read: they miss a hint', {
+        meta: { dashboardId: id, error: errMsg(error) },
+      })
+      return []
+    }
+  }
+
+  // ── the index ─────────────────────────────────────────────────────
+
+  /** The index with every dashboard in it. Throws rather than let "not read" pass for "none". */
+  private whole(): Promise<DashboardIndex> {
+    return this.index.whole
+      ? Promise.resolve(this.index)
+      : this.serialised(() => this.wholeInLine())
+  }
+
+  /** The same, for work that already holds the queue. */
+  private async wholeInLine(): Promise<DashboardIndex> {
+    if (!this.index.loaded) await this.loadIndex()
+    for (const id of this.index.unread) await this.reindex(id)
+    if (!this.index.whole) throw notReady('The dashboards cannot be read yet.')
+    return this.index
   }
 
   private async loadIndex(): Promise<void> {
@@ -424,15 +460,11 @@ export class DashboardsService implements IDashboardsProvider {
     try {
       this.index.set(id, await this.deps.rows.entry(id))
     } catch (error: unknown) {
-      this.index.set(id, null)
+      this.index.lose(id)
       this.deps.logger.error('a dashboard could not be read again: it opens no device', {
         meta: { dashboardId: id, error: errMsg(error) },
       })
     }
-  }
-
-  private sorted(rows: readonly DashboardSummary[]): DashboardSummary[] {
-    return rows.toSorted((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
   }
 
   private serialised<T>(work: () => Promise<T>): Promise<T> {

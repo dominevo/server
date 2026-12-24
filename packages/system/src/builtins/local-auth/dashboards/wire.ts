@@ -11,8 +11,9 @@ import {
 import { randomUUID } from 'node:crypto'
 import type { UserManager } from '../../../auth/user-manager.js'
 import type { SharingStore } from '../sharing-store.js'
+import { noteDashboardEvent } from './dashboard-event-audience.js'
 import { DashboardRows } from './dashboard-rows.js'
-import { DashboardsService } from './dashboards-service.js'
+import { DashboardsService, type LiveUserIds } from './dashboards-service.js'
 import { getPersonDeviceReach } from './device-reach.js'
 import { dashboardRecordKinds } from './record-kinds.js'
 
@@ -39,14 +40,18 @@ export async function createDashboards(wiring: DashboardsWiring): Promise<Dashbo
       return { userId: user.id, isAdmin: user.isAdmin, scopes: user.scopes }
     },
     reachOf: getPersonDeviceReach,
-    changed: (id, revision) =>
+    changed: ({ id, revision, people }) => {
+      const eventId = randomUUID()
+      // Noted BEFORE it is sent: the hub asks who it is for as it hands it on.
+      noteDashboardEvent(eventId, people)
       eventBus.emit({
-        id: randomUUID(),
+        id: eventId,
         timestamp: new Date(),
         source: { type: 'addon', id: 'local-auth' },
         category: EventCategory.DashboardsChanged,
         data: { id, revision },
-      }),
+      })
+    },
     logger,
   })
 }
@@ -54,7 +59,7 @@ export async function createDashboards(wiring: DashboardsWiring): Promise<Dashbo
 /** Boot housekeeping: what a half-failed delete left, then the index. Never fails auth boot. */
 export async function startDashboards(
   dashboards: DashboardsService,
-  liveUserIds: ReadonlySet<string>,
+  liveUserIds: LiveUserIds,
   logger: IScopedLogger,
 ): Promise<void> {
   try {

@@ -98,7 +98,7 @@ describe('dashboards: a save', () => {
     const read = await w.restart().get({ caller: ALICE, id })
     expect(read).toMatchObject({ status: 'ok', dashboard: { content } })
     expect(JSON.stringify(read)).toContain('futureKey')
-    expect(w.changed.mock.calls).toEqual([
+    expect(w.changed.mock.calls.map(([{ id: of, revision }]) => [of, revision])).toEqual([
       [id, 1],
       [id, 2],
     ])
@@ -386,7 +386,7 @@ describe('dashboards: duplicate and delete', () => {
     const lost = await make(w, ALICE, doc('Lost', []))
     await w.share(lost, 'bob', 'view')
     await w.records.kind(dashboardRecordKinds.dashboards).delete(lost)
-    expect(await w.service.sweepOrphans(new Set(['alice', 'bob']))).toEqual({
+    expect(await w.service.sweepOrphans(async () => new Set(['alice', 'bob']))).toEqual({
       dashboards: 1,
       grants: 1,
     })
@@ -441,7 +441,6 @@ describe('dashboards: the index', () => {
           broken ? Promise.reject(new Error('store down')) : real.grantsFor(kind, id),
         grantOf: (resource, userId) => real.grantOf(resource, userId),
         grantsOfKind: (kind) => real.grantsOfKind(kind),
-        listSharedWithMe: (caller) => real.listSharedWithMe(caller),
         wipeResource: (resource) => real.wipeResource(resource),
       }),
     })

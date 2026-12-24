@@ -281,7 +281,12 @@ export class LocalAuthAddon extends BaseAddon {
             meta: { error: err instanceof Error ? err.message : String(err) },
           })
         }
-        await startDashboards(this.dashboards, liveIds, this.ctx.logger)
+        const users = this.userManager
+        await startDashboards(
+          this.dashboards,
+          async () => new Set((await users.listAll()).map((user) => user.id)),
+          this.ctx.logger,
+        )
         // Retention for the two auth tables that had none: expired tokens and
         // long-revoked account links accumulated for the life of the install.
         // At boot AND on a daily tick — a hub that runs for weeks would

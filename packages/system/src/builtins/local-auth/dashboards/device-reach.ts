@@ -14,9 +14,15 @@ export interface DashboardPerson {
   readonly scopes: readonly UserScope[]
 }
 
+/**
+ * `unknown` = the hub does not know the device: its mirror is cold, or the device was just added.
+ * It must never pass for `hidden` (D315): what is hidden is refused, or dropped from a copy.
+ */
+export type DeviceSight = 'seen' | 'hidden' | 'unknown'
+
 /** One person's own reach, per right a widget can open. Never the reach a dashboard derives. */
 export interface PersonDeviceReach {
-  readonly sees: (deviceId: number) => boolean
+  readonly sight: (deviceId: number) => DeviceSight
   readonly mayCommand: (deviceId: number) => boolean
   /** Snapshots and live view. */
   readonly mayWatch: (deviceId: number) => boolean
