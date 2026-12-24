@@ -34,6 +34,64 @@ function dayOf({ from, to }: ReadManyInput) {
   return { resolution: 'raw', series: [{ scope: '', points, before: null }] }
 }
 
+interface SearchInput {
+  readonly ids?: readonly number[]
+  readonly types?: readonly string[]
+  readonly text?: string
+}
+
+const device = (id: number, name: string, type: string, location: string) => ({
+  id,
+  name,
+  type,
+  location,
+  integrationId: 'mqtt',
+  integrationLabel: 'MQTT',
+  online: true,
+  disabled: false,
+  compatible: true,
+  values: [],
+})
+
+const DEVICES = [
+  device(101, 'Entrance', 'camera', 'Hall'),
+  device(111, 'Sofa lamp', 'light', 'Living room'),
+  device(112, 'Living room curtain', 'cover', 'Living room'),
+  device(113, 'Heating', 'climate', 'Living room'),
+  device(114, 'Television', 'media-player', 'Living room'),
+  device(115, 'Temperature', 'sensor', 'Living room'),
+  device(116, 'Front door', 'lock', 'Hall'),
+  device(117, 'Kitchen light', 'light', 'Kitchen'),
+]
+
+function search({ ids, types }: SearchInput) {
+  const items = DEVICES.filter(
+    ({ id, type }) => (ids?.includes(id) ?? true) && (types?.includes(type) ?? true),
+  )
+  return {
+    items,
+    nextCursor: null,
+    total: items.length,
+    compatibleTotal: items.length,
+    fleetTotal: DEVICES.length,
+    hiddenIncompatible: 0,
+    facets: { locations: [], integrations: [], types: [] },
+    suggested: [],
+    missingIds: (ids ?? []).filter((id) => !DEVICES.some((one) => one.id === id)),
+  }
+}
+
+const ROOMS = {
+  cameras: [101],
+  devices: [111, 112, 113, 114, 115, 116, 117],
+  locations: [
+    { id: 'living', name: 'Living room', icon: 'sofa', deviceIds: [111, 112, 113, 114, 115] },
+    { id: 'hall', name: 'Hall', icon: 'door-open', deviceIds: [101, 116] },
+    { id: 'kitchen', name: 'Kitchen', icon: 'utensils', deviceIds: [117] },
+  ],
+  containers: [],
+}
+
 export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
@@ -43,6 +101,8 @@ export default defineFixtures({
       revision: 'r1',
       tiles: deviceIds.map((id) => DEMO_TILES.get(id) ?? null),
     }),
+    'deviceTiles.listSections': ROOMS,
+    'deviceManager.search': search,
     'mut:deviceTiles.run': { status: 'ok', pending: false },
     'deviceHistory.listSeries': [series],
     'deviceHistory.queryMany': (input: ReadManyInput) => ({

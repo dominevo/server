@@ -1,10 +1,15 @@
 /**
  * The dashboards port of the screenshots: the fake port, holding the demo home. The address says
- * which answer to show: `?dashboards=empty`, `?dashboards=failed`, `?dashboards=not-ready`.
+ * which answer to show: `?dashboards=empty`, `?dashboards=failed`, `?dashboards=not-ready`; and for
+ * the first save of the editor `conflict`, `refused`, `invalid`, `save-not-ready`.
  */
 import { DEMO_HOME, DEMO_TABLET, DEMO_USAGE } from '@admin/dashboards/__fixtures__/demo-home'
 import { createFakePort } from '@admin/dashboards/data/fake-port'
-import type { DashboardsPort } from '@admin/dashboards/data/port'
+import type {
+  DashboardsPort,
+  DashboardUpdate,
+  DashboardUpdateAnswer,
+} from '@admin/dashboards/data/port'
 
 const CALLER = 'u-admin'
 const wanted = new URLSearchParams(window.location.search).get('dashboards')
@@ -40,16 +45,35 @@ async function seed(): Promise<void> {
 }
 const seeded = seed()
 
-function failure(): Error {
-  const error = new Error('no answer')
-  return wanted === 'not-ready'
-    ? Object.assign(error, { data: { i18n: { code: 'system.dashboards-not-ready' } } })
-    : error
-}
+const notReady = (): Error =>
+  Object.assign(new Error('no answer'), { data: { i18n: { code: 'system.dashboards-not-ready' } } })
+const failure = (): Error => (wanted === 'not-ready' ? notReady() : new Error('no answer'))
 
 async function ready(): Promise<void> {
   if (wanted === 'failed' || wanted === 'not-ready') throw failure()
   await seeded
+}
+
+async function save(update: DashboardUpdate): Promise<DashboardUpdateAnswer> {
+  switch (wanted) {
+    case 'save-not-ready':
+      throw notReady()
+    case 'invalid':
+      return {
+        status: 'refused',
+        code: 'invalid',
+        message: 'the dashboard has more keys than one can hold',
+      }
+    case 'refused':
+      return { status: 'refused', code: 'device-not-visible', deviceIds: [111, 116] }
+    case 'conflict': {
+      const read = await port.get(update.id)
+      if (read.status === 'ok') return { status: 'conflict', current: read.dashboard }
+      return read
+    }
+    default:
+      return port.update(update)
+  }
 }
 
 export const appPort: DashboardsPort = {
@@ -62,4 +86,5 @@ export const appPort: DashboardsPort = {
     await ready()
     return port.get(id)
   },
+  update: save,
 }
