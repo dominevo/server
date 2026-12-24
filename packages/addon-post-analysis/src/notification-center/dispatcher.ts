@@ -139,6 +139,7 @@ import {
   type NcRaiseSuppressed,
   type NcRaiseSuppressedMark,
 } from './raise/raise-row.js'
+import { raisedChoiceActions } from './raise/raise-choices.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -3147,7 +3148,7 @@ export class NcDispatcher {
   ): Promise<NcBuiltNotification> {
     // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
     const raise = raiseOf(authored)
-    if (raise !== undefined) return this.buildRaised(authored, raise)
+    if (raise !== undefined) return this.buildRaised(authored, raise, target)
     const texts = await this.rowTexts(authored, cycleFacts)
     const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
     this.warnDeprecatedVars(entry)
@@ -3320,12 +3321,15 @@ export class NcDispatcher {
   /**
    * The notification of a row an addon raised (planning#1504): its frozen words, its own
    * destination and the media it named. Nothing is looked up about a device or a rule, no button
-   * is minted, and a media file that is gone by now is left out and logged.
+   * is minted, and a media file that is gone by now is left out and logged. Its choices become
+   * buttons for a person's own app alone.
    */
   private async buildRaised(
     entry: NcOutboxEntry,
     raise: NcOutboxRaise,
+    target: NcTargetRef,
   ): Promise<NcBuiltNotification> {
+    const actions = this.raisedChoiceButtons(entry, raise, target)
     const attachments: NcNotificationAttachment[] = []
     for (const attachment of this.frozenArtifactAttachments(entry)) {
       const id = attachment.artifactId
@@ -3354,6 +3358,7 @@ export class NcDispatcher {
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       metadata: contentMetadataOf(entry),
       ...(attachments.length > 0 ? { attachments } : {}),
+      ...(actions.length > 0 ? { actions } : {}),
     }
     return {
       notification,
@@ -3363,6 +3368,44 @@ export class NcDispatcher {
       grouped: null,
       withAiText: () => notification,
     }
+  }
+
+  /**
+   * The buttons of a raised row's choices, for the one kind of delivery that can answer them: a
+   * tap is the answer of the person the delivery is registered for, so only a delivery
+   * registered for one owner carries them (the condition of {@link byDeliveryId}). Every other
+   * target, and every group, gets the words alone, and a line says so.
+   */
+  private raisedChoiceButtons(
+    entry: NcOutboxEntry,
+    raise: NcOutboxRaise,
+    target: NcTargetRef,
+  ): readonly NotificationAction[] {
+    const choices = raise.choices ?? []
+    if (choices.length === 0) return []
+    const ownApp =
+      target.liveGrant === true &&
+      target.ownerUserId !== undefined &&
+      target.memberIds === undefined &&
+      this.deps.deliveryIndex !== undefined
+    if (ownApp) return raisedChoiceActions(choices)
+    this.deps.logger.info('raised choices left out', {
+      tags: { deviceId: entry.deviceId },
+      meta: {
+        id: entry.id,
+        ruleId: entry.ruleId,
+        targetId: target.id,
+        kind: target.kind,
+        choices: choices.length,
+        reason:
+          target.memberIds !== undefined
+            ? 'group'
+            : this.deps.deliveryIndex === undefined
+              ? 'no-delivery-index'
+              : 'not-a-personal-app',
+      },
+    })
+    return []
   }
 
   /**

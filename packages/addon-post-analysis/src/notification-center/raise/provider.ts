@@ -28,6 +28,7 @@ import type { NcTargetRef } from '../dispatcher.js'
 import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
 import type { NcRaiseAddonState } from './addon-state.js'
 import { NcRaiseLimits, RAISE_DAY_MS, type NcRaiseLimitVerdict } from './limits.js'
+import { repeatedChoiceId } from './raise-choices.js'
 import {
   RAISE_DEFAULT_LIFETIME_MS,
   raiseRowInput,
@@ -276,6 +277,10 @@ export class NcRaiseProvider {
     if (input.open !== undefined && decideOpenTarget(raisedOpenInput(input.open)) === undefined) {
       return refusedWhole('bad-open')
     }
+    // Before anything is read or written, like the content: a tap names a choice by its id.
+    if (input.choices !== undefined && repeatedChoiceId(input.choices) !== undefined) {
+      return refusedWhole('bad-choices')
+    }
     // Judged once, before anything is read or written: every row of the raise then holds the
     // same judged value, and a draft the judge refuses queues nothing.
     let content: RaisedContent | undefined
@@ -316,6 +321,7 @@ export class NcRaiseProvider {
       notAfter,
       ...(due > now ? { notBefore: due } : {}),
       ...(source.listed !== null ? { sourceListed: source.listed } : {}),
+      ...(input.choices !== undefined ? { choices: input.choices } : {}),
     }
     return {
       ok: true,

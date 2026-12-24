@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An answer given from a notification is handed to the addon that asked, and tried again (5 s, 30 s, 2 min, then every 10 min, for 24 h) when the addon is not answering; an answer saved before a hub restart is handed over after it.
 - An answer from a notification is no longer lost when it is posted late, when many other notifications follow it, or when one addon hangs: the retry day runs from when the hub saved it, a notification that asks keeps its place for 24 h, and the hub answers 503 (the phone keeps the answer) for anything it dropped or cannot read.
 - An answer for an addon that is missing waits its 24 h instead of being dropped at once; an addon with many answers waiting no longer keeps the others out; a notification that asks is sent after at most 5 s when the hub cannot store its delivery.
+- A notification an addon raises can offer up to three choice buttons: they are kept on its row and sent to the person's own app only; every other target and every group gets the words alone
 
 ## [0.1.90] - 2026-12-24
 

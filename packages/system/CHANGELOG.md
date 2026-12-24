@@ -281,6 +281,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
+- A tracked-event choice stored on a container follows the link to the container's main child instead of being dropped; the editor says that only that child is linked
+- Calendar reminders survive a calendar source that is not connected, are called back when their event goes while they are being handed over, respect a mute for the moment they are due, skip a destination that was removed, disabled or is not that person's, and read each calendar on its own so a slow one does not hold up the rest.
+- Calendar reminders: the reminder choice of an event is forgotten only after its calendar was read without it and its last known date is over a week old, a reminder cancelled while it was being handed over is called back, and write logs no longer name a calendar
+- The app push carries a button that has a code and no link (a choice of a raised notification) as that code
 
 ### Removed
 

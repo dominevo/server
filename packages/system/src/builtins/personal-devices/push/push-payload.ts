@@ -176,7 +176,8 @@ export function actionCodeOf(url: string): string | undefined {
 
 /**
  * Rule buttons travel as a code, never a link; a typed action keeps `{t, v}`. A confirm button
- * with an `unlock` variant sends the unlock grant and asks the phone to unlock first.
+ * with an `unlock` variant sends the unlock grant and asks the phone to unlock first. A button
+ * that carries its own code and no link (a choice of a raised notification) travels as that code.
  */
 function actionsOf(
   notification: CanonicalNotification,
@@ -190,7 +191,7 @@ function actionsOf(
     }
     const unlocked = action.unlock !== undefined
     const url = unlocked ? action.unlock?.url : action.url
-    const code = url === undefined ? undefined : actionCodeOf(url)
+    const code = action.code ?? (url === undefined ? undefined : actionCodeOf(url))
     if (code === undefined) continue
     actions.push({
       t: 'RULE',

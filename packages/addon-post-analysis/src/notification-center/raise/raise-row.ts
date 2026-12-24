@@ -5,7 +5,7 @@
  * row and sent verbatim: a `{{placeholder}}` in them is text, never a template. Its identity is
  * the pair (addon, occurrence key), so raising the same key again is a dedup hit.
  */
-import type { NotificationRaiseInput, OpenInput } from '@dominevo/types'
+import type { NotificationRaiseChoice, NotificationRaiseInput, OpenInput } from '@dominevo/types'
 import type { NcOutboxEnqueueInput, NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 import { NC_SYSTEM_DEVICE_ID } from '../rule-engine.js'
 
@@ -60,6 +60,11 @@ export interface NcOutboxRaise {
    * later be ended because its addon was removed; absent = the roster did not answer.
    */
   readonly sourceListed?: boolean
+  /**
+   * The buttons the addon offered, as it gave them. Only a person's own app is sent them; a tap
+   * is judged against this list.
+   */
+  readonly choices?: readonly NotificationRaiseChoice[]
 }
 
 /** What the open-target decision is asked for a raise: its web address, or its app screen. */
