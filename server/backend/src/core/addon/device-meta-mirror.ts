@@ -61,6 +61,7 @@
 
 import type { Area, DeviceMetaLike, IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
+import { ConfirmedAbsence } from './confirmed-absence.js'
 import type { RefreshScope, SingleFlightRefresh } from './single-flight-refresh.js'
 import { createSingleFlightRefresh } from './single-flight-refresh.js'
 
@@ -118,6 +119,13 @@ export function classifyDeviceEvent(data: unknown): MirrorRefreshScope {
   const deviceId: unknown = Reflect.get(data, 'deviceId')
   if (typeof deviceId !== 'number' || !Number.isFinite(deviceId)) return { kind: 'fleet' }
   return { kind: 'device', deviceId }
+}
+
+/** The device an event names, whatever field changed; `null` = the payload names none. */
+function deviceNamedBy(data: unknown): number | null {
+  if (data === null || typeof data !== 'object') return null
+  const deviceId: unknown = Reflect.get(data, 'deviceId')
+  return typeof deviceId === 'number' && Number.isFinite(deviceId) ? deviceId : null
 }
 
 /** One device's mirrored fields. */
@@ -191,6 +199,7 @@ export class DeviceMetaMirror {
   private readonly meta = new Map<number, MirroredMeta>()
   private readonly grantees = new Map<number, readonly string[]>()
   private readonly gate: SingleFlightRefresh
+  private readonly absence = new ConfirmedAbsence()
   /** Unknown ids already asked for → when; keeps a burst (and a missing device) to one read per window. */
   private readonly probed = new Map<number, number>()
   /** Failed refreshes awaiting a retry → attempts made so far. */
@@ -225,6 +234,8 @@ export class DeviceMetaMirror {
   /** Ask for a refresh covering exactly what the event changed. */
   onDeviceEvent(data: unknown): void {
     const scope = classifyDeviceEvent(data)
+    const named = deviceNamedBy(data)
+    if (named !== null || scope.kind === 'fleet') this.absence.onNamed(named)
     if (scope.kind === 'none') return
     if (scope.kind === 'areas') {
       void this.refreshAreas()
@@ -346,6 +357,14 @@ export class DeviceMetaMirror {
   }
 
   /**
+   * Whether the hub is sure this device does not exist, `false` for one it merely does not know
+   * (see `confirmed-absence.ts`). It reads nothing: `ownerOf` is what has an unknown device fetched.
+   */
+  isConfirmedAbsent(deviceId: number): boolean {
+    return this.absence.has(deviceId)
+  }
+
+  /**
    * An unknown device is asked for with ONE scoped refresh, off the request path
    * (the request that found it unknown is still refused; a later one sees the
    * answer). The ledger holds the id for a window, so a burst of requests — and a
@@ -418,6 +437,7 @@ export class DeviceMetaMirror {
   private async refresh(scope: RefreshScope): Promise<void> {
     try {
       const ids = scope === null ? null : [...scope]
+      this.absence.readStarts()
       const rows: unknown = await this.read(ids)
       if (!Array.isArray(rows)) throw new Error('the fleet read answered a non-list')
       const nextParents = new Map<number, number>()
@@ -447,6 +467,7 @@ export class DeviceMetaMirror {
         for (const [k, v] of nextParents) this.parents.set(k, v)
         this.meta.clear()
         for (const [k, v] of nextMeta) this.meta.set(k, v)
+        this.absence.onFleet(nextMeta.keys())
         this.retries.delete(RETRY_KEY_FLEET)
         return
       }
@@ -462,6 +483,7 @@ export class DeviceMetaMirror {
           continue
         }
         this.meta.set(id, m)
+        this.absence.onPresent(id)
         const shared = nextGrantees.get(id)
         if (shared !== undefined) this.grantees.set(id, shared)
         else if (m.ownerUserId === null) this.grantees.delete(id)
@@ -470,8 +492,41 @@ export class DeviceMetaMirror {
         else this.parents.set(id, parent)
       }
       this.retries.delete(retryKey(scope))
+      await this.confirmAbsent(
+        ids.filter((id) => !nextMeta.has(id)),
+        nextMeta.size > 0,
+      )
     } catch (err) {
       this.retryAfterFailure(scope, err)
+    }
+  }
+
+  /**
+   * Record the devices a scoped read did not return. When it returned nothing at all, the store may
+   * not be able to answer yet: they are asked for once more together with a device known to exist,
+   * and only a read that returns that one counts.
+   */
+  private async confirmAbsent(missing: readonly number[], answeredOne: boolean): Promise<void> {
+    if (missing.length === 0 || !this.absence.ready) return
+    if (answeredOne) {
+      this.absence.confirm(missing)
+      return
+    }
+    const [witness] = this.meta.keys()
+    if (witness === undefined) return
+    try {
+      const rows: unknown = await this.read([...missing, witness])
+      if (!Array.isArray(rows)) throw new Error('the scoped read answered a non-list')
+      const present = new Set<unknown>(
+        rows.map((row: unknown) =>
+          typeof row === 'object' && row !== null ? Reflect.get(row, 'id') : undefined,
+        ),
+      )
+      if (present.has(witness)) this.absence.confirm(missing.filter((id) => !present.has(id)))
+    } catch (err) {
+      this.logger.warn('missing devices could not be confirmed as gone — they stay unknown', {
+        meta: { error: errMsg(err), devices: missing.length },
+      })
     }
   }
 

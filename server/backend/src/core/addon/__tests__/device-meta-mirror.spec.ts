@@ -23,6 +23,7 @@
 
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
+import { MAX_CONFIRMED_ABSENT } from '../confirmed-absence.js'
 import { classifyDeviceEvent, DeviceMetaMirror } from '../device-meta-mirror.js'
 
 interface FleetRow {
@@ -424,5 +425,148 @@ describe('DeviceMetaMirror — unknown ownership recovers (planning#946)', () =>
     h.mirror.ownerOf(404)
     await settle()
     expect(read).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('DeviceMetaMirror — a device is absent only when a read confirmed it (planning#765, D49)', () => {
+  const GONE = 404
+  const row = (id: number): FleetRow => ({
+    id,
+    type: 'camera',
+    location: null,
+    parentDeviceId: null,
+  })
+  type Reader = (ids: readonly number[] | null) => Promise<readonly FleetRow[]>
+
+  function store(ids: readonly number[]) {
+    let held = ids
+    const answer: Reader = async (asked) =>
+      held.filter((id) => asked === null || asked.includes(id)).map(row)
+    const read = vi.fn<Reader>(answer)
+    let clock = 0
+    const mirror = new DeviceMetaMirror(read, NO_LIVE_DEVICES, makeLogger(), async () => [], {
+      retryDelaysMs: [],
+      now: () => clock,
+      probeIntervalMs: 1_000,
+    })
+    return {
+      mirror,
+      read,
+      holds: (next: readonly number[]) => {
+        held = next
+      },
+      /** One request that names the device: what has it fetched. */
+      ask: async (id: number) => {
+        clock += 1_000
+        mirror.ownerOf(id)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      },
+    }
+  }
+
+  it('after the fleet was read, a device a scoped read does not hold', async () => {
+    const h = store([1, 2])
+    await h.mirror.refreshAll()
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true)
+    expect(h.mirror.isConfirmedAbsent(1)).toBe(false)
+  })
+
+  it('never before a fleet read succeeded', async () => {
+    const h = store([1, 2])
+    await h.ask(1)
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+    h.read.mockRejectedValueOnce(new Error('down'))
+    await h.mirror.refreshAll()
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it('never from a read that failed', async () => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    h.read.mockRejectedValue(new Error('down'))
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it('never from a store that answers nothing at all, known devices included', async () => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    h.holds([])
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+    // An empty fleet says nothing about any device, and takes back what was confirmed.
+    h.holds([1])
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true)
+    h.holds([])
+    await h.mirror.refreshAll()
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it('until its row comes back, in a scoped read or a fleet read', async () => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    await h.ask(GONE)
+    h.holds([1, GONE])
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+    h.holds([1])
+    h.mirror.onDeviceEvent({ deviceId: GONE })
+    await vi.waitFor(() => expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true))
+    h.holds([1, GONE])
+    await h.mirror.refreshAll()
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it.each<[string, unknown]>([
+    ['names it', { deviceId: GONE }],
+    ['names it with a field the mirror does not hold', { deviceId: GONE, field: 'name' }],
+    ['cannot be read', null],
+  ])('until an event %s, at once', async (_what, data) => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    await h.ask(GONE)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(true)
+    h.read.mockRejectedValue(new Error('down'))
+    h.mirror.onDeviceEvent(data)
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it.each([
+    ['named it', { deviceId: GONE }],
+    ['could not be read', null],
+  ])('never from a read that was already running when an event %s', async (_, event) => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    let release = (): void => {}
+    const slow: Reader = async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return [row(1)]
+    }
+    h.read.mockImplementationOnce(slow)
+    h.mirror.onDeviceEvent({ deviceId: GONE })
+    h.read.mockRejectedValue(new Error('down')) // the read the second event asks for
+    h.mirror.onDeviceEvent(event)
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(h.mirror.isConfirmedAbsent(GONE)).toBe(false)
+  })
+
+  it('a bounded number of them: the oldest is forgotten first', async () => {
+    const h = store([1])
+    await h.mirror.refreshAll()
+    const first = 10_000
+    for (let i = 0; i <= MAX_CONFIRMED_ABSENT; i += 1)
+      h.mirror.onDeviceEvent({ deviceId: first + i })
+    const last = first + MAX_CONFIRMED_ABSENT
+    await vi.waitFor(() => expect(h.mirror.isConfirmedAbsent(last)).toBe(true))
+    expect(h.mirror.isConfirmedAbsent(first)).toBe(false)
+    expect(h.mirror.isConfirmedAbsent(first + 1)).toBe(true)
   })
 })

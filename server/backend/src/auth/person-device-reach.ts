@@ -25,13 +25,15 @@ const CHART_PROBE = 'deviceHistory.query'
 
 /**
  * Whether the hub's mirror knows the device and what it hangs from. Ownership is the read that
- * tells: `undefined` is a mirror still cold, or a device just added, and asking has it fetched.
+ * tells: `undefined` is a mirror still cold, or a device just added, and asking has it fetched, so
+ * each one is asked. `gone` = a read confirmed that the device, or one it hangs from, is no more.
  */
-function isKnown(deviceId: number, lookup: DeviceScopeLookup): boolean {
-  if (lookup.getType(deviceId) === null) return false
+function standingOf(deviceId: number, lookup: DeviceScopeLookup): 'known' | 'unknown' | 'gone' {
   const chain = [deviceId, ...lookup.getAncestors(deviceId)]
   const { getOwner } = lookup
-  return getOwner === undefined || chain.every((id) => getOwner(id) !== undefined)
+  const unread = getOwner === undefined ? [] : chain.filter((id) => getOwner(id) === undefined)
+  if (chain.some((id) => lookup.isConfirmedAbsent?.(id) === true)) return 'gone'
+  return unread.length > 0 || lookup.getType(deviceId) === null ? 'unknown' : 'known'
 }
 
 export function personDeviceReachOf(lookup: DeviceScopeLookup): PersonDeviceReachOf {
@@ -47,7 +49,9 @@ export function personDeviceReachOf(lookup: DeviceScopeLookup): PersonDeviceReac
     return {
       sight: (deviceId) => {
         // An administrator sees every device, known here or not.
-        if (!person.isAdmin && !isKnown(deviceId, lookup)) return 'unknown'
+        const standing = person.isAdmin ? 'known' : standingOf(deviceId, lookup)
+        if (standing === 'unknown') return 'unknown'
+        if (standing === 'gone') return 'hidden'
         return may(DEVICE_VIEW_PROBE, deviceId) ? 'seen' : 'hidden'
       },
       mayCommand: (deviceId) => may(DEVICE_COMMAND_PROBE, deviceId),

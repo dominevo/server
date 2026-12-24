@@ -1878,6 +1878,10 @@ export class AddonRegistryService {
   getPersistedGrantees = (deviceId: number): readonly string[] =>
     this.deviceMirror.granteesOf(deviceId)
 
+  /** Whether the hub is sure the device does not exist; `false` for one it merely does not know. */
+  isPersistedDeviceAbsent = (deviceId: number): boolean =>
+    this.deviceMirror.isConfirmedAbsent(deviceId)
+
   /** Persisted operator `location` label of a device, or null when unset/unknown. */
   getPersistedLocation = (deviceId: number): string | null => this.deviceMirror.locationOf(deviceId)
 

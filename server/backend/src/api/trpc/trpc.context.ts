@@ -307,6 +307,7 @@ export type ContextAddonRegistry = Pick<
   | 'getPersistedDeviceList'
   | 'getPersistedOwner'
   | 'getPersistedGrantees'
+  | 'isPersistedDeviceAbsent'
 > &
   HubCredentialVerifierDeps['addonRegistry']
 
@@ -351,6 +352,7 @@ export function makeDeviceScopeLookup(
     getAreas: () => addonRegistry.getPersistedAreas(),
     getOwner: (deviceId: number) => addonRegistry.getPersistedOwner(deviceId),
     getGrantees: (deviceId: number) => addonRegistry.getPersistedGrantees(deviceId),
+    isConfirmedAbsent: (deviceId: number) => addonRegistry.isPersistedDeviceAbsent(deviceId),
   }
 }
 

@@ -72,7 +72,34 @@ describe('personDeviceReachOf', () => {
       expect(rights([], false, CAMERA, over).sight).toBe('unknown')
       expect(rights(null, true, CAMERA, over).sight).toBe('seen')
     }
+    // Asking is what has the device fetched, so it is asked even when its type is not known.
+    const asked: number[] = []
+    const getOwner = (id: number): undefined => void asked.push(id)
+    const unread = { ...lookup, getType: () => null, getAncestors: () => [PARENT], getOwner }
+    const scopes: UserScope[] = [{ type: 'grants', items: all }]
+    personDeviceReachOf(unread)({ userId: 'ann', isAdmin: false, scopes }).sight(CAMERA)
+    expect(asked).toEqual([CAMERA, PARENT])
     const owned: Partial<DeviceScopeLookup> = { getOwner: () => 'bob' }
     expect(rights(all, false, CAMERA, owned).sight).toBe('hidden')
+  })
+
+  it('a device confirmed absent, or under one that is, is hidden; an administrator still sees it', () => {
+    const all: GrantItem[] = [{ kind: 'all-devices' }]
+    const PARENT = 70
+    const gone: Partial<DeviceScopeLookup>[] = [
+      { getType: () => null, getOwner: () => undefined, isConfirmedAbsent: () => true },
+      {
+        getAncestors: () => [PARENT],
+        getOwner: (id) => (id === PARENT ? undefined : null),
+        isConfirmedAbsent: (id) => id === PARENT,
+      },
+    ]
+    for (const over of gone) {
+      expect(rights(all, false, CAMERA, over).sight).toBe('hidden')
+      expect(rights(null, true, CAMERA, over).sight).toBe('seen')
+      expect(rights(all, false, CAMERA, { ...over, isConfirmedAbsent: () => false }).sight).toBe(
+        'unknown',
+      )
+    }
   })
 })
