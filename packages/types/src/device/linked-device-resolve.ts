@@ -33,7 +33,7 @@ export interface LinkCandidate {
   readonly primaryChildEntityId?: string | null
   /** The container's provider-declared preference (accessory `childKey`s). A JSON column. */
   readonly primaryChildPreference?: readonly string[] | null
-  /** `DeviceInfo.hasFunctionCap`: absent = unknown, the type rule decides (`isPickable`). */
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown and pickable; never read for a container (`isPickable`). */
   readonly hasFunctionCap?: boolean
   /** `DeviceInfo.probed`: a `false` cap flag counts only once the probe finished. */
   readonly probed?: boolean

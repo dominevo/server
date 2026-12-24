@@ -626,6 +626,32 @@ describe('pure helpers', () => {
     expect([...ids]).toEqual([20])
   })
 
+  it('resolveTrackedEventDeviceIds: an opt-in stored on a container follows the link to its child', () => {
+    const child = { location: null, type: DeviceType.Switch, hasFunctionCap: true, probed: true }
+    const candidates: LinkCandidate[] = [
+      { id: 1, stableId: 'cam', parentDeviceId: null, location: null, type: DeviceType.Camera },
+      {
+        id: 30,
+        stableId: 'box',
+        parentDeviceId: null,
+        location: null,
+        type: DeviceType.Container,
+        hasFunctionCap: true,
+        probed: true,
+        primaryChildEntityId: 'box-b',
+      },
+      { ...child, id: 31, stableId: 'box-a', parentDeviceId: 30 },
+      { ...child, id: 32, stableId: 'box-b', parentDeviceId: 30 },
+    ]
+    const linked = resolveLinkedDeviceIds({
+      selfId: 1,
+      config: { mode: 'manual', manualIds: [30, 31] },
+      candidates,
+    })
+    const cfg = { [LINKED_TRACKED_IDS_CONFIG_KEY]: [30] }
+    expect(resolveTrackedEventDeviceIds(cfg, linked, candidates)).toEqual([32])
+  })
+
   it('resolveLinkedDeviceIds: a stored link to a container resolves to the child the operator chose for it', () => {
     // The hub reports `hasFunctionCap: true` for a container (status, probe, ops caps).
     const child = { location: null, type: DeviceType.Switch, hasFunctionCap: true, probed: true }

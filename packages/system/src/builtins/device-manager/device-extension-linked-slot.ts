@@ -111,8 +111,10 @@ function sourceOf(deviceId: number, byId: ReadonlyMap<number, PickedDevice>): Ex
       name: device.name,
       health: 'unavailable',
       detail: isStructuralContainer(device)
-        ? 'A container is never a pick: its children are linked in its place. ' +
-          'Pick the children instead.'
+        ? // D356: a container is never a pick. A stored one resolves to ONE child, the
+          // container's main one (`expandContainer`), never to all of them.
+          'A container is never a pick: only its main child is linked in its place. ' +
+          'Pick the children you want instead.'
         : 'This device only reports on itself (battery, link) — nothing to link.',
     }
   }

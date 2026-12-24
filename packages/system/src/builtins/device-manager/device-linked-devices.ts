@@ -15,7 +15,8 @@
  * no event — the capability always lives on the container's CHILD instead
  * (`getBindings(containerId)` is empty by construction; the child has the
  * cap). Any candidate that resolves to a container is transparently expanded
- * to that container's own children instead of being dropped — this is what
+ * to that container's PRIMARY child (one child, the operator's own choice
+ * first — never every child) instead of being dropped — this is what
  * lets an operator link "the door lock" when the lock is modelled as a
  * container-with-children device: the always-included children rule and a
  * persisted manual id both funnel through the same expansion
@@ -24,7 +25,9 @@
  * instead. A manually-picked id that names a container is NOT stripped from
  * the persisted `_linkedDeviceIds` config — that would be a write on what is
  * otherwise a read path — it simply now resolves through the same expansion
- * as everything else (to its children, or to nothing if childless). The
+ * as everything else (to its primary child, or to nothing if childless), and a
+ * tracked-event opt-in stored on that container id follows it to the same
+ * child (`resolveTrackedEventDeviceIds`). The
  * `linked-devices` extension slot (`device-extension-linked-slot.ts`) never
  * OFFERS a container as a candidate and refuses one as a new pick — it is
  * never a legitimate pick, not just a filtered-out resolution.
@@ -130,9 +133,27 @@ export function parseLinkedDevicesConfig(blob: Record<string, unknown>): LinkedD
   return { mode, manualIds }
 }
 
+/** The fleet indexed the two ways the container expansion walks it. */
+interface LinkIndex {
+  readonly byId: ReadonlyMap<number, LinkCandidate>
+  readonly byParent: ReadonlyMap<number, readonly LinkCandidate[]>
+}
+
+function linkIndexOf(candidates: readonly LinkCandidate[]): LinkIndex {
+  const byId = new Map<number, LinkCandidate>(candidates.map((c) => [c.id, c]))
+  const byParent = new Map<number, LinkCandidate[]>()
+  for (const c of candidates) {
+    if (c.parentDeviceId === null) continue
+    const siblings = byParent.get(c.parentDeviceId)
+    if (siblings) siblings.push(c)
+    else byParent.set(c.parentDeviceId, [c])
+  }
+  return { byId, byParent }
+}
+
 /**
  * Pure resolution core: children ∪ (auto → same-location | manual → list),
- * minus self, deduped, CONTAINERS expanded to their children (see file
+ * minus self, deduped, a CONTAINER expanded to its primary child (see file
  * header). Order: children first (by id), then the operator's picks in the order stored.
  */
 export function resolveLinkedDeviceIds(params: {
@@ -144,14 +165,7 @@ export function resolveLinkedDeviceIds(params: {
   // The fleet is listed live registry first, ledger after: a restart reorders it. The children
   // are placed by id, so the Viewer's order (children, then the operator's picks) is one order.
   const candidates = [...params.candidates].sort((a, b) => a.id - b.id)
-  const byId = new Map<number, LinkCandidate>(candidates.map((c) => [c.id, c]))
-  const byParent = new Map<number, LinkCandidate[]>()
-  for (const c of candidates) {
-    if (c.parentDeviceId === null) continue
-    const siblings = byParent.get(c.parentDeviceId)
-    if (siblings) siblings.push(c)
-    else byParent.set(c.parentDeviceId, [c])
-  }
+  const { byId, byParent } = linkIndexOf(candidates)
   const ids = new Set<number>()
   const expand = (id: number): void => expandContainer(id, byId, byParent, new Set(), ids)
 
@@ -174,12 +188,21 @@ export function resolveLinkedDeviceIds(params: {
  * picked id no longer linked is dropped). Ids may arrive as numbers or numeric
  * strings (the multiselect stores string option values); non-numeric entries
  * are ignored.
+ *
+ * An opt-in stored on a CONTAINER id follows the link: the container resolves
+ * to its primary child (`expandContainer`), and so does the opt-in, through the
+ * same expansion over `candidates`. Without it the stored choice named an id
+ * that is never in the linked set and was dropped without a word.
  */
 export function resolveTrackedEventDeviceIds(
   config: Record<string, unknown>,
   linkedIds: readonly number[],
+  candidates: readonly LinkCandidate[] = [],
 ): readonly number[] {
-  const picked = new Set(parseTrackedOptIn(config))
+  const stored = parseTrackedOptIn(config)
+  const picked = new Set(stored)
+  const { byId, byParent } = linkIndexOf(candidates)
+  for (const id of stored) expandContainer(id, byId, byParent, new Set(), picked)
   return linkedIds.filter((id) => picked.has(id))
 }
 
@@ -249,7 +272,7 @@ function resolveFor(
     config,
     candidates: all,
   })
-  const trackedIds = new Set(resolveTrackedEventDeviceIds(blob, ids))
+  const trackedIds = new Set(resolveTrackedEventDeviceIds(blob, ids, all))
   const notifShown = new Set(parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY))
   const notifHidden = new Set(parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY))
   const devices: LinkedDevice[] = []
@@ -483,7 +506,7 @@ export function nextLinkedDevicesStamp(stored: number): number {
 /** The one field a pick is judged by. */
 export interface LinkedPickDevice {
   readonly type: string
-  /** `DeviceInfo.hasFunctionCap`: absent = unknown (`isPickable`). */
+  /** `DeviceInfo.hasFunctionCap`: absent = unknown; never read for a container (`isPickable`). */
   readonly hasFunctionCap?: boolean
   /** The owner's feature probe finished. A worker still registering may have registered only part of its caps. */
   readonly probed?: boolean
