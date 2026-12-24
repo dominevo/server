@@ -788,6 +788,27 @@ export const useCoverSetTiltPosition: typeof trpc.cover.setTiltPosition.useMutat
 /** Generated alias around `trpc.cover.getStatus.useQuery`. */
 export const useCoverGetStatus: typeof trpc.cover.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.cover.getStatus.useQuery)
 
+/** Generated alias around `trpc.dashboards.list.useQuery`. */
+export const useDashboardsList: typeof trpc.dashboards.list.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.list.useQuery)
+
+/** Generated alias around `trpc.dashboards.get.useQuery`. */
+export const useDashboardsGet: typeof trpc.dashboards.get.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.get.useQuery)
+
+/** Generated alias around `trpc.dashboards.create.useMutation`. */
+export const useDashboardsCreate: typeof trpc.dashboards.create.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.create.useMutation)
+
+/** Generated alias around `trpc.dashboards.update.useMutation`. */
+export const useDashboardsUpdate: typeof trpc.dashboards.update.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.update.useMutation)
+
+/** Generated alias around `trpc.dashboards.duplicate.useMutation`. */
+export const useDashboardsDuplicate: typeof trpc.dashboards.duplicate.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.duplicate.useMutation)
+
+/** Generated alias around `trpc.dashboards.delete.useMutation`. */
+export const useDashboardsDelete: typeof trpc.dashboards.delete.useMutation = /*#__PURE__*/ alias(() => trpc.dashboards.delete.useMutation)
+
+/** Generated alias around `trpc.dashboards.countForUser.useQuery`. */
+export const useDashboardsCountForUser: typeof trpc.dashboards.countForUser.useQuery = /*#__PURE__*/ alias(() => trpc.dashboards.countForUser.useQuery)
+
 /** Generated alias around `trpc.daylightPhase.getPhase.useQuery`. */
 export const useDaylightPhaseGetPhase: typeof trpc.daylightPhase.getPhase.useQuery = /*#__PURE__*/ alias(() => trpc.daylightPhase.getPhase.useQuery)
 

@@ -182,6 +182,7 @@ Singleton or collection providers, addressed without a device.
 | `composer` | 2 | — | — | — | ✓ | `composer` |
 | `core-blocks` | 28 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |
+| `dashboards` | 7 | — | — | — | — | `local-auth` |
 | `data-store-provider` | 18 | — | — | — | ✓ | `sqlite-settings` |
 | `database-snapshot` | 2 | — | — | — | ✓ | `sqlite-settings` |
 | `daylight-phase` | 3 | — | — | — | — | `core-blocks` |
@@ -192,7 +193,7 @@ Singleton or collection providers, addressed without a device.
 | `device-history` | 15 | — | — | — | — | `device-history` |
 | `device-manager` | 139 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
-| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `core-blocks` |
+| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-notifier` `local-auth` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `device-tiles` | 19 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |

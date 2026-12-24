@@ -30,6 +30,7 @@ import type { cameraControlsCapability } from '../capabilities/camera-controls.c
 import type { climateWindowCapability } from '../capabilities/climate-window.cap.js'
 import type { clusterUpdateCapability } from '../capabilities/cluster-update.cap.js'
 import type { coreBlocksCapability } from '../capabilities/core-blocks.cap.js'
+import type { dashboardsCapability } from '../capabilities/dashboards.cap.js'
 import type { daylightPhaseCapability } from '../capabilities/daylight-phase.cap.js'
 import type { decoderCapability } from '../capabilities/decoder.cap.js'
 import type { deviceAdoptionCapability } from '../capabilities/device-adoption.cap.js'
@@ -139,6 +140,7 @@ export interface SystemProxy {
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob' | 'getClusterStatus' | 'checkClusterUpdates'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
+  readonly dashboards: Pick<InferProvider<typeof dashboardsCapability>, 'list' | 'get' | 'create' | 'update' | 'duplicate' | 'delete' | 'countForUser'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
   readonly decoder: Pick<InferProvider<typeof decoderCapability>, 'getInfo' | 'reprobeHwaccel'>
   readonly deviceAdoption: Pick<InferProvider<typeof deviceAdoptionCapability>, 'listCandidateFilters' | 'listCandidates' | 'getCandidate' | 'refresh' | 'adopt' | 'release' | 'resync'>
@@ -482,6 +484,16 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     runNow: (input?: unknown) => dispatch('coreBlocks', 'runNow', 'mutation', input),
     claimManualRuns: (input?: unknown) => dispatch('coreBlocks', 'claimManualRuns', 'mutation', input),
     getTraces: (input?: unknown) => dispatch('coreBlocks', 'getTraces', 'query', input),
+  }
+
+  const dashboardsInterface = {
+    list: (input?: unknown) => dispatch('dashboards', 'list', 'query', input),
+    get: (input?: unknown) => dispatch('dashboards', 'get', 'query', input),
+    create: (input?: unknown) => dispatch('dashboards', 'create', 'mutation', input),
+    update: (input?: unknown) => dispatch('dashboards', 'update', 'mutation', input),
+    duplicate: (input?: unknown) => dispatch('dashboards', 'duplicate', 'mutation', input),
+    delete: (input?: unknown) => dispatch('dashboards', 'delete', 'mutation', input),
+    countForUser: (input?: unknown) => dispatch('dashboards', 'countForUser', 'query', input),
   }
 
   const daylightPhaseInterface = {
@@ -1595,6 +1607,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     climateWindow: climateWindowInterface,
     clusterUpdate: clusterUpdateInterface,
     coreBlocks: coreBlocksInterface,
+    dashboards: dashboardsInterface,
     daylightPhase: daylightPhaseInterface,
     decoder: decoderInterface,
     deviceAdoption: deviceAdoptionInterface,

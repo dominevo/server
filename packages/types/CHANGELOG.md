@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The dashboard document: pages, sections and widgets with a grid layout per screen size, its limits, and which devices a dashboard opens to the people it is shared with
+- The dashboards capability, and a view or edit level when a dashboard is shared
 
 ## [0.1.138] - 2026-12-24
 

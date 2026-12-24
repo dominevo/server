@@ -144,6 +144,7 @@
   "eventCategory.capability.binding-changed": "0a1f0ee2",
   "eventCategory.climate.window-open-while-running": "72873618",
   "eventCategory.cluster.topology-snapshot": "21defe6e",
+  "eventCategory.dashboards.changed": "8ed0d8bf",
   "eventCategory.daylight.phase-changed": "88364681",
   "eventCategory.detection.camera-native": "1e6c7a8e",
   "eventCategory.detection.event": "61ecb2cc",

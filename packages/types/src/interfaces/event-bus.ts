@@ -980,6 +980,7 @@ export interface EventCatalog {
   }
   'system.ready-state': SystemReadyStatePayload
   /** A job in the `jobs` ledger changed state. A hint: the ledger is the authority. */
+  'dashboards.changed': { id: string; revision: number }
   'jobs.changed': { jobId: string; state: JobState }
   /**
    * A liveness invariant of this node is false. `findingId` is stable across

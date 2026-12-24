@@ -93,6 +93,7 @@ export const DEVICE_REFERENCE_KINDS = [
   'notification-mute',
   'device-link',
   'export',
+  'dashboard',
 ] as const
 
 /**

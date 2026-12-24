@@ -872,6 +872,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'system',
     'Migration applied',
   ),
+  [EventCategory.DashboardsChanged]: e(
+    EventCategory.DashboardsChanged,
+    'system',
+    'Dashboard changed',
+  ),
   [EventCategory.JobChanged]: e(EventCategory.JobChanged, 'system', 'Job changed'),
   [EventCategory.DeviceUpdated]: e(EventCategory.DeviceUpdated, 'devices', 'Device updated'),
   [EventCategory.DeviceOnline]: e(EventCategory.DeviceOnline, 'devices', 'Device online'),

@@ -1012,6 +1012,11 @@ export enum EventCategory {
    * Telemetry (D8): a lost hint changes nothing, the page polls.
    */
   NetTransferChanged = 'net-tools.transfer.changed',
+  /**
+   * A dashboard was written, deleted or shared (planning#765). A HINT carrying `{id, revision}`
+   * only: the page re-reads through `dashboards.get`, and nothing depends on it arriving.
+   */
+  DashboardsChanged = 'dashboards.changed',
 }
 
 /**

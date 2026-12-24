@@ -179,6 +179,7 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'permissions',
   // planning#946: the generic sharing of a resource with users.
   'sharing',
+  'dashboards',
   // planning#946: named places with a radius, served by the orchestrator.
   'places',
   // planning#966 (D1156): Net tools — the host registry, its files and the node-side connector.

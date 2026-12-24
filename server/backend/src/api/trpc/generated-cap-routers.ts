@@ -75,6 +75,7 @@ import { controlCapability } from '@dominevo/types'
 import { coreBlocksCapability } from '@dominevo/types'
 import { coverCapability } from '@dominevo/types'
 import { customModelRegistryCapability } from '@dominevo/types'
+import { dashboardsCapability } from '@dominevo/types'
 import { dataStoreProviderCapability } from '@dominevo/types'
 import { databaseSnapshotCapability } from '@dominevo/types'
 import { dayNightCapability } from '@dominevo/types'
@@ -3697,6 +3698,81 @@ export function createCapRouter_customModelRegistry(
         const p = resolveProvider('custom-model-registry', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.importModelBundle(methodInput as any)
+      }),
+  })
+}
+
+// ── dashboards (singleton) ──────────────────────────────────────────
+
+type DashboardsProvider = InferProvider<typeof dashboardsCapability>
+
+export function createCapRouter_dashboards(
+  getProvider: (ctx: TrpcContext) => DashboardsProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => DashboardsProvider | null,
+) {
+  return trpcRouter({
+    list: protectedProcedure
+      .input(dashboardsCapability.methods.list.input.loose())
+      .output(dashboardsCapability.methods.list.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.list(methodInput as any)
+      }),
+    get: protectedProcedure
+      .input(dashboardsCapability.methods.get.input.loose())
+      .output(dashboardsCapability.methods.get.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.get(methodInput as any)
+      }),
+    create: protectedProcedure
+      .input(dashboardsCapability.methods.create.input.loose())
+      .output(dashboardsCapability.methods.create.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.create(methodInput as any)
+      }),
+    update: protectedProcedure
+      .input(dashboardsCapability.methods.update.input.loose())
+      .output(dashboardsCapability.methods.update.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.update(methodInput as any)
+      }),
+    duplicate: protectedProcedure
+      .input(dashboardsCapability.methods.duplicate.input.loose())
+      .output(dashboardsCapability.methods.duplicate.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.duplicate(methodInput as any)
+      }),
+    delete: protectedProcedure
+      .input(dashboardsCapability.methods.delete.input.loose())
+      .output(dashboardsCapability.methods.delete.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.delete(methodInput as any)
+      }),
+    countForUser: adminProcedure
+      .input(dashboardsCapability.methods.countForUser.input.loose())
+      .output(dashboardsCapability.methods.countForUser.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('dashboards', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.countForUser(methodInput as any)
       }),
   })
 }
@@ -21528,6 +21604,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly coreBlocks: ReturnType<typeof createCapRouter_coreBlocks>
   readonly cover: ReturnType<typeof createCapRouter_cover>
   readonly customModelRegistry: ReturnType<typeof createCapRouter_customModelRegistry>
+  readonly dashboards: ReturnType<typeof createCapRouter_dashboards>
   readonly dataStoreProvider: ReturnType<typeof createCapRouter_dataStoreProvider>
   readonly databaseSnapshot: ReturnType<typeof createCapRouter_databaseSnapshot>
   readonly dayNight: ReturnType<typeof createCapRouter_dayNight>

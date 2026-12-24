@@ -65,6 +65,7 @@ export { controlCapability } from '../capabilities/control.cap.js'
 export { coreBlocksCapability } from '../capabilities/core-blocks.cap.js'
 export { coverCapability } from '../capabilities/cover.cap.js'
 export { customModelRegistryCapability } from '../capabilities/custom-model-registry.cap.js'
+export { dashboardsCapability } from '../capabilities/dashboards.cap.js'
 export { dataStoreProviderCapability } from '../capabilities/data-store-provider.cap.js'
 export { databaseSnapshotCapability } from '../capabilities/database-snapshot.cap.js'
 export { dayNightCapability } from '../capabilities/day-night.cap.js'
@@ -329,6 +330,7 @@ export const CAPABILITY_NAMES = {
   coreBlocks: 'core-blocks' as const,
   cover: 'cover' as const,
   customModelRegistry: 'custom-model-registry' as const,
+  dashboards: 'dashboards' as const,
   dataStoreProvider: 'data-store-provider' as const,
   databaseSnapshot: 'database-snapshot' as const,
   dayNight: 'day-night' as const,
@@ -596,6 +598,7 @@ export const CAPABILITY_ROUTER_KEYS: ReadonlyArray<{ readonly key: string; reado
   { key: 'coreBlocks', name: 'core-blocks' },
   { key: 'cover', name: 'cover' },
   { key: 'customModelRegistry', name: 'custom-model-registry' },
+  { key: 'dashboards', name: 'dashboards' },
   { key: 'dataStoreProvider', name: 'data-store-provider' },
   { key: 'databaseSnapshot', name: 'database-snapshot' },
   { key: 'dayNight', name: 'day-night' },
@@ -868,6 +871,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
   readonly coreBlocks: TRouter
   readonly cover: TRouter
   readonly customModelRegistry: TRouter
+  readonly dashboards: TRouter
   readonly dataStoreProvider: TRouter
   readonly databaseSnapshot: TRouter
   readonly dayNight: TRouter
@@ -1073,7 +1077,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
 
 // ── Singleton / Collection split (derived from cap.mode) ─────────────
 
-/** Capability names whose mode is `singleton` (212 caps). */
+/** Capability names whose mode is `singleton` (213 caps). */
 export const SINGLETON_CAPABILITY_NAMES = [
   'accessories',
   'actions',
@@ -1121,6 +1125,7 @@ export const SINGLETON_CAPABILITY_NAMES = [
   'control',
   'core-blocks',
   'cover',
+  'dashboards',
   'database-snapshot',
   'day-night',
   'daylight-phase',
@@ -1408,6 +1413,7 @@ export const CAPABILITY_MODE: Readonly<Record<string, 'singleton' | 'collection'
   'core-blocks': 'singleton',
   'cover': 'singleton',
   'custom-model-registry': 'collection',
+  'dashboards': 'singleton',
   'data-store-provider': 'collection',
   'database-snapshot': 'singleton',
   'day-night': 'singleton',
@@ -1673,6 +1679,7 @@ import { controlCapability as _controlCapability } from '../capabilities/control
 import { coreBlocksCapability as _coreBlocksCapability } from '../capabilities/core-blocks.cap.js'
 import { coverCapability as _coverCapability } from '../capabilities/cover.cap.js'
 import { customModelRegistryCapability as _customModelRegistryCapability } from '../capabilities/custom-model-registry.cap.js'
+import { dashboardsCapability as _dashboardsCapability } from '../capabilities/dashboards.cap.js'
 import { dataStoreProviderCapability as _dataStoreProviderCapability } from '../capabilities/data-store-provider.cap.js'
 import { databaseSnapshotCapability as _databaseSnapshotCapability } from '../capabilities/database-snapshot.cap.js'
 import { dayNightCapability as _dayNightCapability } from '../capabilities/day-night.cap.js'
@@ -1944,6 +1951,7 @@ export const ALL_CAPABILITY_DEFINITIONS: readonly CapabilityDefinition[] = [
   _coreBlocksCapability as CapabilityDefinition,
   _coverCapability as CapabilityDefinition,
   _customModelRegistryCapability as CapabilityDefinition,
+  _dashboardsCapability as CapabilityDefinition,
   _dataStoreProviderCapability as CapabilityDefinition,
   _databaseSnapshotCapability as CapabilityDefinition,
   _dayNightCapability as CapabilityDefinition,

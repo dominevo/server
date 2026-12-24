@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
+### Changed
+
+- The API explorer lists the dashboards methods
 
 ## [0.1.166] - 2026-12-24
 

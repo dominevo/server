@@ -7864,6 +7864,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'model and training machinery — no device action',
   },
+  'dashboards': {
+    scope: 'system',
+    notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
+  },
   'data-store-provider': {
     scope: 'system',
     notOperatorFacing: 'internal plumbing between addons — never operator-facing',

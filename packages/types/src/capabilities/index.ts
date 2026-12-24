@@ -4957,12 +4957,42 @@ export * from '../notification/face.js'
 export * from '../notification/group-posts.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
+// ── Dashboards ──────────────────────────────────────────────────────
+export {
+  DASHBOARDS_FEATURE,
+  type Dashboard,
+  type DashboardAccess,
+  DashboardAccessSchema,
+  type DashboardCreateResult,
+  DashboardCreateResultSchema,
+  type DashboardDeleteResult,
+  DashboardDeleteResultSchema,
+  type DashboardDuplicateResult,
+  DashboardDuplicateResultSchema,
+  type DashboardGetResult,
+  DashboardGetResultSchema,
+  type DashboardPageSummary,
+  DashboardPageSummarySchema,
+  type DashboardRefused,
+  DashboardRefusedSchema,
+  DashboardSchema,
+  type DashboardSummary,
+  DashboardSummarySchema,
+  type DashboardUpdateResult,
+  DashboardUpdateResultSchema,
+  type DashboardUserCount,
+  DashboardUserCountSchema,
+  dashboardsCapability,
+  type IDashboardsProvider,
+} from './dashboards.cap.js'
 // ── Sharing ─────────────────────────────────────────────────────────
 export {
   type ISharingProvider,
   SHARE_RESOURCE_KINDS,
   type ShareGrant,
   ShareGrantSchema,
+  type ShareLevel,
+  ShareLevelSchema,
   type ShareResource,
   type ShareResourceKind,
   ShareResourceKindSchema,
@@ -5415,6 +5445,7 @@ import type { updateCapability } from './update.cap.js'
 import type { placesCapability } from './places.cap.js'
 import type { geocoderCapability } from './geocoder.cap.js'
 import type { mapProviderCapability } from './map-provider.cap.js'
+import type { dashboardsCapability } from './dashboards.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { personalDeviceSelfCapability } from './personal-device-self.cap.js'
@@ -5641,6 +5672,7 @@ type AnyCapability =
   | typeof placesCapability
   | typeof geocoderCapability
   | typeof mapProviderCapability
+  | typeof dashboardsCapability
   | typeof sharingCapability
   | typeof auditCapability
   | typeof auditSourceCapability

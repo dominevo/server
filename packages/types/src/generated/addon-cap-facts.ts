@@ -82,6 +82,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "core-blocks",
   "cover",
   "custom-model-registry",
+  "dashboards",
   "data-store-provider",
   "database-snapshot",
   "day-night",

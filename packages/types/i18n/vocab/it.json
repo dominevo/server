@@ -144,6 +144,7 @@
   "eventCategory.capability.binding-changed": "Collegamento di capability cambiato",
   "eventCategory.climate.window-open-while-running": "Finestra aperta con il clima acceso",
   "eventCategory.cluster.topology-snapshot": "Topologia del cluster",
+  "eventCategory.dashboards.changed": "Dashboard modificata",
   "eventCategory.daylight.phase-changed": "Inizio del giorno o della notte",
   "eventCategory.detection.camera-native": "Rilevamento nativo della camera",
   "eventCategory.detection.event": "Rilevamento",

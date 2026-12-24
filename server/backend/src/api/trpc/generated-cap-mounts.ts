@@ -84,6 +84,7 @@ import {
   coreBlocksCapability,
   coverCapability,
   customModelRegistryCapability,
+  dashboardsCapability,
   dataStoreProviderCapability,
   databaseSnapshotCapability,
   dayNightCapability,
@@ -346,6 +347,7 @@ import {
   createCapRouter_coreBlocks,
   createCapRouter_cover,
   createCapRouter_customModelRegistry,
+  createCapRouter_dashboards,
   createCapRouter_dataStoreProvider,
   createCapRouter_databaseSnapshot,
   createCapRouter_dayNight,
@@ -1042,6 +1044,10 @@ export function mountAllCaps(services: MountAllCapsServices) {
         >['listModels'],
       }
     }, remoteCapProxy),
+    dashboards: createCapRouter_dashboards(
+      (_ctx) => reg?.getSingleton<InferProvider<typeof dashboardsCapability>>('dashboards') ?? null,
+      remoteCapProxy,
+    ),
     dataStoreProvider: createCapRouter_dataStoreProvider((_ctx, addonId) => {
       if (!reg) return null
       if (addonId !== undefined) {

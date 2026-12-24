@@ -145,6 +145,7 @@
   "eventCategory.capability.binding-changed": "Capability binding changed",
   "eventCategory.climate.window-open-while-running": "Window open while the climate runs",
   "eventCategory.cluster.topology-snapshot": "Cluster topology snapshot",
+  "eventCategory.dashboards.changed": "Dashboard changed",
   "eventCategory.daylight.phase-changed": "Day or night began",
   "eventCategory.detection.camera-native": "Camera native detection",
   "eventCategory.detection.event": "Detection",
