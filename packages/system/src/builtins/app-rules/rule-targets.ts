@@ -6,11 +6,12 @@
  * fields AND looks for the id of any known target anywhere in the config. What a reader of a house
  * rule must not be told is found the same way.
  */
-import type {
-  AppRuleTargetOption,
-  NotificationTargetRef,
-  NotificationTargetsRead,
-  RuleKind,
+import {
+  RuleKindSchema,
+  type AppRuleTargetOption,
+  type NotificationTargetRef,
+  type NotificationTargetsRead,
+  type RuleKind,
 } from '@dominevo/types'
 
 /** Who the rule is for, and who is choosing. */
@@ -74,6 +75,10 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isTargetType(node: Readonly<Record<string, unknown>>): boolean {
+  return typeof node['type'] === 'string' && node['type'].startsWith('notification-target')
+}
+
 /** The keys of every notification target field of a form, nested ones included. */
 function targetFieldKeys(node: unknown, into: Set<string>): Set<string> {
   if (Array.isArray(node)) {
@@ -81,13 +86,7 @@ function targetFieldKeys(node: unknown, into: Set<string>): Set<string> {
     return into
   }
   if (!isRecord(node)) return into
-  if (
-    typeof node['type'] === 'string' &&
-    node['type'].startsWith('notification-target') &&
-    typeof node['key'] === 'string'
-  ) {
-    into.add(node['key'])
-  }
+  if (isTargetType(node) && typeof node['key'] === 'string') into.add(node['key'])
   for (const value of Object.values(node)) targetFieldKeys(value, into)
   return into
 }
@@ -95,6 +94,34 @@ function targetFieldKeys(node: unknown, into: Set<string>): Set<string> {
 /** The config keys that hold targets: the declared ones and every target field of the form. */
 function targetKeysOf(kind: Pick<RuleKind, 'form' | 'targetFields'>): ReadonlySet<string> {
   return targetFieldKeys(kind.form.sections, new Set(kind.targetFields ?? []))
+}
+
+/** What a reader is not told: the config keys that hold targets, and the ids of targets. */
+interface Hidden {
+  readonly keys: ReadonlySet<string>
+  readonly ids: ReadonlySet<string>
+}
+
+function namesHidden(value: unknown, ids: ReadonlySet<string>): boolean {
+  if (typeof value === 'string') return ids.has(value)
+  return Array.isArray(value) && value.some((item) => namesHidden(item, ids))
+}
+
+function stripRecord(
+  record: Readonly<Record<string, unknown>>,
+  hidden: Hidden,
+): Record<string, unknown> {
+  const { keys, ids } = hidden
+  return Object.fromEntries(
+    Object.entries(record)
+      .filter(([key, value]) => !keys.has(key) && !ids.has(key) && !namesHidden(value, ids))
+      .map(([key, value]) => [key, stripValue(value, hidden)]),
+  )
+}
+
+function stripValue(value: unknown, hidden: Hidden): unknown {
+  if (Array.isArray(value)) return value.map((item) => stripValue(item, hidden))
+  return isRecord(value) ? stripRecord(value, hidden) : value
 }
 
 /**
@@ -106,21 +133,106 @@ export function withoutTargets(
   config: Readonly<Record<string, unknown>>,
   targetIds: readonly string[],
 ): Record<string, unknown> {
-  const keys = targetKeysOf(kind)
-  const ids = new Set(targetIds)
-  const names = (value: unknown): boolean =>
-    typeof value === 'string' ? ids.has(value) : Array.isArray(value) && value.some(names)
-  const strip = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(strip)
-    return isRecord(value) ? stripRecord(value) : value
+  return stripRecord(config, { keys: targetKeysOf(kind), ids: new Set(targetIds) })
+}
+
+/** What names a part of a form, never a value: kept whatever a target is called. */
+const FORM_NAMES: ReadonlySet<string> = new Set(['type', 'key', 'id', 'label', 'title'])
+/** The parts of a form that hold settings: read as `config` is. */
+const FORM_VALUES: ReadonlySet<string> = new Set([
+  'default',
+  'defaultByCountry',
+  'defaultByModel',
+  'defaultItem',
+  'itemDefault',
+  'paramsStatic',
+  'value',
+  'widgetConfig',
+])
+
+/** A field, or a column of a table, that holds targets. */
+function isTargetField(
+  node: Readonly<Record<string, unknown>>,
+  keys: ReadonlySet<string>,
+): boolean {
+  return isTargetType(node) || (typeof node['key'] === 'string' && keys.has(node['key']))
+}
+
+/** The ids a kind itself names: in the target fields of its defaults, and as their choices. */
+function targetIdsOfKind(kind: RuleKind, keys: ReadonlySet<string>): ReadonlySet<string> {
+  const ids = new Set<string>()
+  collectDeclared(kind.defaults, keys, ids)
+  const visit = (node: unknown, inTarget: boolean): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, inTarget)
+    } else if (isRecord(node)) {
+      const target = inTarget || isTargetField(node, keys)
+      for (const [name, value] of Object.entries(node)) {
+        if (!FORM_VALUES.has(name)) visit(value, target)
+        else if (target) collectStringValues(value, ids)
+        else collectDeclared(value, keys, ids)
+      }
+    }
   }
-  const stripRecord = (record: Readonly<Record<string, unknown>>): Record<string, unknown> =>
-    Object.fromEntries(
-      Object.entries(record)
-        .filter(([key, value]) => !keys.has(key) && !ids.has(key) && !names(value))
-        .map(([key, value]) => [key, strip(value)]),
-    )
-  return stripRecord(config)
+  visit(kind.form.sections, false)
+  return ids
+}
+
+/** A list of fields that had some and has none left. */
+function isEmptied(before: unknown, after: unknown): boolean {
+  if (!isRecord(before) || !isRecord(after)) return false
+  const [had, has] = [before['fields'], after['fields']]
+  return Array.isArray(had) && had.length > 0 && Array.isArray(has) && has.length === 0
+}
+
+function stripFormList(items: readonly unknown[], hidden: Hidden): unknown[] {
+  return items.flatMap((item) => {
+    if (typeof item === 'string') return hidden.ids.has(item) ? [] : [item]
+    if (isRecord(item)) {
+      // A target field goes whole, and so does a choice: its label is the name of the target.
+      if (isTargetField(item, hidden.keys) || namesHidden(item['value'], hidden.ids)) return []
+    }
+    const kept = stripFormNode(item, hidden)
+    return isEmptied(item, kept) ? [] : [kept]
+  })
+}
+
+function stripFormNode(node: unknown, hidden: Hidden): unknown {
+  if (Array.isArray(node)) return stripFormList(node, hidden)
+  if (!isRecord(node)) return node
+  const { ids } = hidden
+  return Object.fromEntries(
+    Object.entries(node).flatMap(([name, value]): [string, unknown][] => {
+      if (FORM_NAMES.has(name)) return [[name, value]]
+      if (typeof value === 'string' && ids.has(value)) return []
+      if (name === 'showWhen' && isRecord(value) && conditionTells(value, hidden)) return []
+      if (!FORM_VALUES.has(name)) return [[name, stripFormNode(value, hidden)]]
+      return namesHidden(value, ids) ? [] : [[name, stripValue(value, hidden)]]
+    }),
+  )
+}
+
+/** A condition on a target field, or one that compares with a target. */
+function conditionTells(condition: Readonly<Record<string, unknown>>, hidden: Hidden): boolean {
+  const { field } = condition
+  if (typeof field === 'string' && field.split('.').some((part) => hidden.keys.has(part))) {
+    return true
+  }
+  return Object.values(condition).some((value) => namesHidden(value, hidden.ids))
+}
+
+/**
+ * The form and the defaults of a kind for a person who is not told where its rules send: without
+ * the target fields, their choices and their values, and without whatever else names one of the
+ * targets found there. The rest of the form is as it was.
+ */
+export function kindWithoutTargets(kind: RuleKind): Pick<RuleKind, 'form' | 'defaults'> {
+  const keys = targetKeysOf(kind)
+  const hidden: Hidden = { keys, ids: targetIdsOfKind(kind, keys) }
+  return {
+    form: RuleKindSchema.shape.form.parse(stripFormNode(kind.form, hidden)),
+    defaults: stripRecord(kind.defaults, hidden),
+  }
 }
 
 /** Whether a target field holds `not-shown`: what the door told a reader is no choice of targets. */
@@ -153,6 +265,17 @@ function collectStrings(value: unknown, into: Set<string>): void {
   for (const [key, item] of Object.entries(value)) {
     into.add(key)
     collectStrings(item, into)
+  }
+}
+
+/** Every string in a value, its keys not counted. */
+function collectStringValues(value: unknown, into: Set<string>): void {
+  if (typeof value === 'string') {
+    if (value !== '') into.add(value)
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectStringValues(item, into)
+  } else if (isRecord(value)) {
+    for (const item of Object.values(value)) collectStringValues(item, into)
   }
 }
 

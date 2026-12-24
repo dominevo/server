@@ -7,6 +7,7 @@ import {
   AppRuleSourcesSchema,
   type AppRuleTargets,
   type INotificationSourceProvider,
+  type RuleKind,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { ADMIN, ANNA, draft, kind, rule, world } from './door-world.js'
@@ -77,6 +78,171 @@ describe('a house rule a person may only read', () => {
       { id: 'mine', config: own.config, targets: own.targets },
       { id: 'h', config: { minutes: 5 }, targets: NOT_SHOWN },
     ])
+  })
+})
+
+describe('the form of a kind whose house rules a person only reads', () => {
+  const TABLET = 'hall-tablet'
+  const NAME = 'Bob’s phone'
+  const target = { type: 'notification-target-multiselect' as const, label: 'To' }
+  const secretive = kind({
+    level: 'admin',
+    houseRules: 'readable',
+    targetFields: ['phones', 'extra', 'onlyInForm'],
+    deviceFields: ['windows'],
+    defaults: { minutes: 10, windows: [], extra: [TABLET], copy: PHONE, calm: 'x' },
+    form: {
+      sections: [
+        {
+          id: 'what',
+          title: 'What',
+          fields: [
+            { type: 'number', key: 'minutes', label: 'Minutes', default: 10 },
+            // One record per place a value can hide in; the fields themselves stay.
+            { type: 'text', key: 'note', label: 'Note', default: PHONE, placeholder: 'Any' },
+            {
+              type: 'select',
+              key: 'room',
+              label: 'Room',
+              options: [
+                { value: 'hall', label: 'Hall' },
+                { value: PHONE, label: NAME },
+              ],
+              defaultByCountry: { IT: PHONE },
+            },
+            {
+              type: 'boolean',
+              key: 'loud',
+              label: 'Loud',
+              showWhen: { field: 'phones', includes: 'someone-else' },
+            },
+            {
+              type: 'editable-array',
+              key: 'steps',
+              label: 'Steps',
+              itemFields: [
+                { ...target, key: 'stepTo', default: [TABLET] },
+                { type: 'number', key: 'wait', label: 'Wait' },
+              ],
+              defaultItem: { stepTo: [TABLET], wait: 1 },
+            },
+            {
+              type: 'sub-tabs',
+              key: 'tabs',
+              label: 'Tabs',
+              tabs: [
+                {
+                  id: 'one',
+                  label: 'One',
+                  fields: [
+                    { ...target, key: 'inTab' },
+                    { type: 'number', key: 'rest', label: 'Rest' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'where',
+          title: 'Where',
+          fields: [
+            { ...target, key: 'targets', default: [PHONE] },
+            {
+              type: 'multiselect',
+              key: 'phones',
+              label: 'Phones',
+              default: [PHONE],
+              options: [
+                { value: PHONE, label: NAME },
+                { value: TABLET, label: 'Hall tablet of Bob' },
+              ],
+            },
+            { type: 'text', key: 'onlyInForm', label: 'Address' },
+          ],
+        },
+      ],
+    },
+  })
+  const expected = {
+    sections: [
+      {
+        id: 'what',
+        title: 'What',
+        fields: [
+          { type: 'number', key: 'minutes', label: 'Minutes', default: 10 },
+          { type: 'text', key: 'note', label: 'Note', placeholder: 'Any' },
+          {
+            type: 'select',
+            key: 'room',
+            label: 'Room',
+            options: [{ value: 'hall', label: 'Hall' }],
+            defaultByCountry: {},
+          },
+          { type: 'boolean', key: 'loud', label: 'Loud' },
+          {
+            type: 'editable-array',
+            key: 'steps',
+            label: 'Steps',
+            itemFields: [{ type: 'number', key: 'wait', label: 'Wait' }],
+            defaultItem: { wait: 1 },
+          },
+          {
+            type: 'sub-tabs',
+            key: 'tabs',
+            label: 'Tabs',
+            tabs: [
+              {
+                id: 'one',
+                label: 'One',
+                fields: [{ type: 'number', key: 'rest', label: 'Rest' }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+
+  it('has no target field, no value of one, and nothing else that names one', async () => {
+    const { door } = world({ kinds: [secretive] })
+    const read = await door.listSources({ caller: ANNA })
+    const shown = read.sources[0]?.kinds[0]
+    expect(shown?.form).toEqual(expected)
+    expect(shown?.defaults).toEqual({ minutes: 10, windows: [], calm: 'x' })
+    for (const secret of [PHONE, TABLET, 'Bob', 'someone-else']) {
+      expect(JSON.stringify(read.sources)).not.toContain(secret)
+    }
+  })
+
+  it('is still a kind an app can read, with its device fields', async () => {
+    const { door } = world({ kinds: [secretive] })
+    const read = await door.listSources({ caller: ANNA })
+    expect(read.sources[0]?.status).toBe('ok')
+    expect(AppRuleSourcesSchema.parse(read)).toEqual(read)
+    expect(read.sources[0]?.kinds[0]).toMatchObject({ targetFields: [], deviceFields: ['windows'] })
+  })
+
+  it('is whole for whoever may use the kind', async () => {
+    const personal: RuleKind = { ...secretive, level: 'personal' }
+    const { door } = world({ kinds: [personal] })
+    for (const caller of [ANNA, ADMIN]) {
+      const read = await door.listSources({ caller })
+      expect(read.sources[0]?.kinds[0]).toEqual(personal)
+    }
+  })
+
+  it('a field named like a part of a form takes no part of the form with it', async () => {
+    const odd = kind({
+      level: 'admin',
+      houseRules: 'readable',
+      targetFields: ['label'],
+      defaults: { minutes: 10, label: ['minutes'] },
+    })
+    const { door } = world({ kinds: [odd] })
+    const read = await door.listSources({ caller: ANNA })
+    const fields = read.sources[0]?.kinds[0]?.form.sections[0]?.fields
+    expect(fields).toEqual([{ type: 'number', key: 'minutes', label: 'Minutes' }])
   })
 })
 

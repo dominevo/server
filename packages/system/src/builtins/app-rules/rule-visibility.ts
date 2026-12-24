@@ -11,7 +11,7 @@ import {
 } from '@dominevo/types'
 import type { DeviceSight } from './rule-devices.js'
 import type { ItemsRead, SkippedItem } from './rule-sources.js'
-import { withoutTargets } from './rule-targets.js'
+import { kindWithoutTargets, withoutTargets } from './rule-targets.js'
 
 /** A rule as it is handed on. */
 export type ShownRule = Omit<AppRule, 'addonId' | 'ownerName'>
@@ -30,17 +30,19 @@ export function mayReadHouseRules(kind: RuleKind, caller: CapCaller): boolean {
   return kind.houseRules === 'readable' && holdsFeature(kind.feature, caller)
 }
 
-/** A kind whose house rules a person only reads: its defaults may name targets of other people. */
+/** A kind whose house rules a person only reads: it may name targets of other people. */
 function kindForReader(kind: RuleKind): RuleKind {
-  const defaults = withoutTargets(kind, kind.defaults, [])
-  // A declared field that was only in the defaults would now make the kind unreadable to an app.
-  const gone = unknownConfigFields({ form: kind.form, defaults }, kind.targetFields)
+  const shown = kindWithoutTargets(kind)
+  // A declared field that is gone now would make the kind unreadable to an app.
+  const left = (fields: readonly string[]): string[] => {
+    const gone = unknownConfigFields(shown, fields)
+    return fields.filter((field) => !gone.includes(field))
+  }
   return {
     ...kind,
-    defaults,
-    ...(kind.targetFields !== undefined
-      ? { targetFields: kind.targetFields.filter((field) => !gone.includes(field)) }
-      : {}),
+    ...shown,
+    ...(kind.deviceFields !== undefined ? { deviceFields: left(kind.deviceFields) } : {}),
+    ...(kind.targetFields !== undefined ? { targetFields: left(kind.targetFields) } : {}),
     canCreate: false,
     canTest: false,
   }
