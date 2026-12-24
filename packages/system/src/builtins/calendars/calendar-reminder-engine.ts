@@ -3,6 +3,9 @@
  * the calendars and every person's rule ask for, a FIRE pass raises what is due through
  * `notification-send`.
  *
+ * A reminder goes to the destinations the person chose, and to nobody else: none chosen, or none of
+ * them usable, sends nothing (planning#1574).
+ *
  * What a failed read may do (D49): nothing. A plan row is cancelled only when the rule that asked
  * for it is gone, when the event is still there and no longer asks for it, or when two complete
  * reads in a row did not contain the event. A calendar that does not answer leaves its rows
@@ -96,30 +99,25 @@ type RaiseOutcome =
   | { readonly kind: 'raised' }
   | { readonly kind: 'retry'; readonly why: string }
   | { readonly kind: 'settled'; readonly state: CalendarReminderState; readonly reason: string }
-  | { readonly kind: 'targets-gone' }
 
 const TARGET_GONE: readonly string[] = ['unknown-target', 'target-disabled']
+
+/** The person chose where to be told, and none of those can be used: nobody else is told instead. */
+const DESTINATIONS_GONE: RaiseOutcome = {
+  kind: 'settled',
+  state: 'skipped',
+  reason: 'destinations-gone',
+}
 
 function isLive(state: CalendarReminderState): boolean {
   return state === 'planned' || state === 'raised'
 }
 
-function outcomeOf(
-  results: readonly NotificationRaiseResult[],
-  chosenTargets: boolean,
-): RaiseOutcome {
+function outcomeOf(results: readonly NotificationRaiseResult[]): RaiseOutcome {
   if (results.some((r) => r.status === 'queued' || r.status === 'duplicate')) {
     return { kind: 'raised' }
   }
   const refused = results.flatMap((r) => (r.status === 'refused' ? [r.reason] : []))
-  if (
-    chosenTargets &&
-    refused.length > 0 &&
-    refused.length === results.length &&
-    refused.every((reason) => TARGET_GONE.includes(reason))
-  ) {
-    return { kind: 'targets-gone' }
-  }
   if (results.length === 0 || results.some((r) => r.status === 'failed')) {
     return { kind: 'retry', why: 'not stored' }
   }
@@ -128,9 +126,7 @@ function outcomeOf(
   if (refused.includes('too-late')) {
     return { kind: 'settled', state: 'dropped-late', reason: 'too-late' }
   }
-  if (refused.every((reason) => reason === 'no-target' || TARGET_GONE.includes(reason))) {
-    return { kind: 'settled', state: 'skipped', reason: 'no-target' }
-  }
+  if (refused.every((reason) => TARGET_GONE.includes(reason))) return DESTINATIONS_GONE
   return { kind: 'settled', state: 'blocked', reason: refused.join(',') }
 }
 
@@ -563,7 +559,6 @@ export class CalendarReminderEngine {
    */
   private async destinationsNow(row: LedgerRow, chosen: readonly string[]): Promise<string[]> {
     const { deps } = this
-    if (chosen.length === 0) return []
     const userId = row.body.userId
     let read: NotificationTargetsRead
     try {
@@ -627,53 +622,35 @@ export class CalendarReminderEngine {
       })
       return
     }
-    // The rule as it is NOW. If it cannot be read the reminder still goes, to the person's own
-    // devices: a failed read never silences a reminder.
-    let settings: MyCalendarNotifications | null = null
+    // The rule as it is NOW. One that cannot be read is not an empty choice: nothing is sent and
+    // the row stays planned, so the next pass asks again until the reminder is too late.
+    let settings: MyCalendarNotifications
     try {
       settings = await deps.rules.load(row.body.userId)
     } catch (err: unknown) {
-      deps.logger.warn('calendar reminder rule not readable at send time; sending to own devices', {
+      deps.logger.warn('calendar reminder rule not readable at send time; it stays planned', {
         meta: { ...meta, error: messageOf(err) },
       })
+      return
     }
-    if (settings !== null) {
-      const skip = !settings.remindersEnabled
-        ? 'reminders-off'
-        : settings.followed[row.body.calendarId]?.enabled !== true
-          ? 'not-followed'
-          : // The quiet hours are judged for the moment the reminder is FOR: it is handed over a
-            // little earlier, and a reminder due at the first quiet minute must not slip out.
-            isMuted(settings, row.body.dueMs)
-            ? 'muted'
+    const skip = !settings.remindersEnabled
+      ? 'reminders-off'
+      : settings.followed[row.body.calendarId]?.enabled !== true
+        ? 'not-followed'
+        : // The quiet hours are judged for the moment the reminder is FOR: it is handed over a
+          // little earlier, and a reminder due at the first quiet minute must not slip out.
+          isMuted(settings, row.body.dueMs)
+          ? 'muted'
+          : settings.destinationIds.length === 0
+            ? 'no-destination'
             : null
-      if (skip !== null) {
-        await this.settle(row, 'skipped', skip, now)
-        deps.logger.info('calendar reminder not sent', { meta: { ...meta, reason: skip } })
-        return
-      }
+    if (skip !== null) {
+      await this.settle(row, 'skipped', skip, now)
+      deps.logger.info('calendar reminder not sent', { meta: { ...meta, reason: skip } })
+      return
     }
-    const own: readonly NotificationSendRecipient[] = [{ kind: 'user', userId: row.body.userId }]
-    const asked = settings?.destinationIds ?? []
-    const usable = await this.destinationsNow(row, asked)
-    if (asked.length > 0 && usable.length === 0) {
-      deps.logger.warn(
-        'calendar reminder: none of the chosen destinations may be used; sending to own devices',
-        { meta: { ...meta, destinations: asked.length } },
-      )
-    }
-    const chosen: readonly NotificationSendRecipient[] = usable.map((targetId) => ({
-      kind: 'target',
-      targetId,
-    }))
-    let outcome = await this.raise(row, chosen.length > 0 ? chosen : own, chosen.length > 0, now)
-    if (outcome.kind === 'targets-gone') {
-      deps.logger.warn(
-        'calendar reminder: none of the chosen destinations can be used; sending to own devices',
-        { meta: { ...meta, destinations: chosen.length } },
-      )
-      outcome = await this.raise(row, own, false, now)
-    }
+    const usable = await this.destinationsNow(row, settings.destinationIds)
+    const outcome = usable.length === 0 ? DESTINATIONS_GONE : await this.raise(row, usable, now)
     if (outcome.kind === 'raised') {
       // The row as it is AFTER the hand-over: a plan pass may have cancelled it while the send
       // door was answering. Writing `raised` over that would leave a notification for an event
@@ -692,9 +669,9 @@ export class CalendarReminderEngine {
       )
       return
     }
-    if (outcome.kind === 'retry' || outcome.kind === 'targets-gone') {
+    if (outcome.kind === 'retry') {
       deps.logger.warn('calendar reminder not handed over yet; it stays planned', {
-        meta: { ...meta, why: outcome.kind === 'retry' ? outcome.why : 'no usable destination' },
+        meta: { ...meta, why: outcome.why },
       })
       return
     }
@@ -706,11 +683,11 @@ export class CalendarReminderEngine {
 
   private async raise(
     row: LedgerRow,
-    recipients: readonly NotificationSendRecipient[],
-    chosenTargets: boolean,
+    targetIds: readonly string[],
     now: number,
   ): Promise<RaiseOutcome> {
     const { deps } = this
+    const recipients = targetIds.map((targetId) => ({ kind: 'target' as const, targetId }))
     try {
       const out = await deps.send.raise(
         reminderNotification(row.key, row.body, recipients, now, deps.timeZone()),
@@ -718,12 +695,12 @@ export class CalendarReminderEngine {
       const gone = out.results.filter(
         (r) => r.status === 'refused' && TARGET_GONE.includes(r.reason),
       ).length
-      if (chosenTargets && gone > 0 && gone < out.results.length) {
+      if (gone > 0 && gone < out.results.length) {
         deps.logger.warn('calendar reminder: a chosen destination can no longer be used', {
           meta: { key: row.key, userId: row.body.userId, dropped: gone },
         })
       }
-      return outcomeOf(out.results, chosenTargets)
+      return outcomeOf(out.results)
     } catch (err: unknown) {
       return { kind: 'retry', why: messageOf(err) }
     }

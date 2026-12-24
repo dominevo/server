@@ -86,12 +86,14 @@ notification says. Planning (`sync`) and handing over (`fire`) are separate pass
   handed over.
 - The chosen destinations are checked again at hand-over against the targets as they are:
   one that was deleted or disabled, or that belongs to another person while this person is
-  not an administrator, is left out and logged. With none chosen, or none left, the reminder
-  goes to the person's own phones and tablets: the raise door resolves the person to their
-  personal devices (D1230, amended by planning#1574), never to a group, a speaker, an e-mail or
-  a messaging target they own. A person with no such device gets nothing, and the row ends
-  `skipped` with `no-target`, logged. A target read that failed or was not complete drops nothing. The
-  same question is asked when a destination is saved (`setFor` included), so nothing can
+  not an administrator, is left out and logged. With none chosen nothing is
+  sent, not even to the person's own phones, and the row ends `skipped` with `no-destination`;
+  with none left, or every one refused as gone by the send door, it ends `skipped` with
+  `destinations-gone`. Both are logged, and the calendar app warns while reminders are on and
+  nobody would be told. Amended 2026-12-25 (planning#1574): both used to fall back to the
+  person's own devices. A rule that cannot be read at hand-over is not an empty choice: nothing
+  is sent and the row stays planned for the next pass, until it is 15 minutes late. A target
+  read that failed or was not complete drops nothing. The same question is asked when a destination is saved (`setFor` included), so nothing can
   be chosen that would not be used.
 - A row that was handed over is never planned again: its key is spent, also when the
   person later moves their all-day time (the all-day key carries no time).

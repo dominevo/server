@@ -58,7 +58,7 @@ function rule(patch: Partial<MyCalendarNotifications> = {}): MyCalendarNotificat
     followed: { [CAL]: { enabled: true, reminders: [{ minutesBefore: 30 }] } },
     allDayTime: { daysBefore: 1, minuteOfDay: 19 * 60 },
     mute: null,
-    destinationIds: [],
+    destinationIds: ['tv'],
     ...patch,
   }
 }
@@ -274,15 +274,19 @@ describe('what is planned', () => {
 
   it('two people who follow the same calendar each get their own reminder', async () => {
     const w = await world()
-    await w.rules.save('ann', rule(), T0)
-    await w.rules.save('bob', rule(), T0)
+    w.targets = [
+      { id: 'anns', name: 'Ann', kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'ann' },
+      { id: 'bobs', name: 'Bob', kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'bob' },
+    ]
+    await w.rules.save('ann', rule({ destinationIds: ['anns'] }), T0)
+    await w.rules.save('bob', rule({ destinationIds: ['bobs'] }), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
     await w.engine.sync('far')
     await w.engine.fire()
     expect(w.raised.map((r) => r.recipients)).toEqual(
       expect.arrayContaining([
-        [{ kind: 'user', userId: 'ann' }],
-        [{ kind: 'user', userId: 'bob' }],
+        [{ kind: 'target', targetId: 'anns' }],
+        [{ kind: 'target', targetId: 'bobs' }],
       ]),
     )
     expect(new Set(w.raised.map((r) => r.occurrenceKey)).size).toBe(2)
@@ -359,7 +363,7 @@ describe('a read that failed changes nothing', () => {
     expect(w.raised).toHaveLength(1)
     expect(w.raised[0]).toMatchObject({
       title: 'Dentist',
-      recipients: [{ kind: 'user', userId: 'ann' }],
+      recipients: [{ kind: 'target', targetId: 'tv' }],
       open: { app: 'calendar', target: 'event:src:e1' },
       notAfter: T0 + 105 * MIN,
     })
@@ -428,14 +432,38 @@ describe('a read that failed changes nothing', () => {
     expect(w.logger.lines.some((l) => l.includes('the stored plan stands'))).toBe(true)
   })
 
-  it("a rule that cannot be read at send time still sends, to the person's own devices", async () => {
+  it('a rule that cannot be read at send time sends nothing and settles nothing; the next pass sends it', async () => {
     const w = await world()
-    await w.rules.save('ann', rule({ destinationIds: ['tv'] }), T0)
+    await w.rules.save('ann', rule(), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
     await w.engine.sync('far')
     w.failRules = true
     await w.engine.fire()
-    expect(w.raised.map((r) => r.recipients)).toEqual([[{ kind: 'user', userId: 'ann' }]])
+    expect(w.raised).toEqual([])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'planned' })
+    expect(
+      w.logger.lines.some((l) => l.startsWith('warn') && l.includes('rule not readable')),
+    ).toBe(true)
+    w.failRules = false
+    await w.engine.fire()
+    expect(w.raised.map((r) => r.recipients)).toEqual([[{ kind: 'target', targetId: 'tv' }]])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'raised' })
+  })
+
+  it('a rule that stays unreadable does not keep its reminder for ever: it is dropped once late', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 31 * MIN)]
+    await w.engine.sync('far')
+    w.failRules = true
+    await w.engine.fire()
+    w.now = T0 + 17 * MIN
+    await w.engine.fire()
+    expect(w.raised).toEqual([])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'dropped-late',
+      reason: 'due-passed',
+    })
   })
 })
 
@@ -588,7 +616,10 @@ describe('handing over', () => {
     expect(new Set(w.raised.map((r) => r.occurrenceKey)).size).toBe(1)
   })
 
-  it("goes to the chosen destinations; when none can be used, to the person's own devices, and says so", async () => {
+  it.each([
+    'unknown-target',
+    'target-disabled',
+  ] as const)('every chosen destination refused at the send door as %s: nobody else is tried, and the row says why', async (refusal) => {
     const w = await world()
     await w.rules.save('ann', rule({ destinationIds: ['tv', 'old'] }), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
@@ -596,50 +627,35 @@ describe('handing over', () => {
     w.answer = (input) =>
       input.recipients.map((r, recipient) =>
         r.kind === 'target'
-          ? { recipient, status: 'refused' as const, reason: 'unknown-target' as const }
+          ? { recipient, status: 'refused' as const, reason: refusal }
           : { recipient, status: 'queued' as const, deliveryId: 'd1' },
       )
+    await w.engine.fire()
     await w.engine.fire()
     expect(w.raised.map((r) => r.recipients)).toEqual([
       [
         { kind: 'target', targetId: 'tv' },
         { kind: 'target', targetId: 'old' },
       ],
-      [{ kind: 'user', userId: 'ann' }],
-    ])
-    expect(w.logger.lines.some((l) => l.includes('none of the chosen destinations'))).toBe(true)
-    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({ state: 'raised' })
-  })
-
-  it('with no usable destination and no phone or tablet, nothing is sent: the row ends skipped and it is logged', async () => {
-    const w = await world()
-    await w.rules.save('ann', rule({ destinationIds: ['old'] }), T0)
-    w.source = [timed('e1', T0 + 31 * MIN)]
-    await w.engine.sync('far')
-    w.answer = (input) =>
-      input.recipients.map((r, recipient) => ({
-        recipient,
-        status: 'refused' as const,
-        reason: r.kind === 'target' ? ('unknown-target' as const) : ('no-target' as const),
-      }))
-    await w.engine.fire()
-    await w.engine.fire()
-    expect(w.raised.map((r) => r.recipients)).toEqual([
-      [{ kind: 'target', targetId: 'old' }],
-      [{ kind: 'user', userId: 'ann' }],
     ])
     expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
       state: 'skipped',
-      reason: 'no-target',
+      reason: 'destinations-gone',
     })
-    expect(w.logger.lines.some((l) => l.includes('calendar reminder not sent'))).toBe(true)
+    expect(
+      w.logger.lines.some((l) => l.startsWith('warn') && l.includes('"destinations-gone"')),
+    ).toBe(true)
   })
 
-  it.each([
+  const CHANGED: readonly (readonly [string, Partial<MyCalendarNotifications>])[] = [
     ['muted', { mute: { untilMs: null } }],
     ['reminders-off', { remindersEnabled: false }],
     ['not-followed', { followed: {} }],
-  ] as const)('a rule changed after planning: %s is not sent, and the reason is kept', async (reason, patch) => {
+    ['no-destination', { destinationIds: [] }],
+  ]
+  it.each(
+    CHANGED,
+  )('a rule changed after planning: %s is not sent, and the reason is kept', async (reason, patch) => {
     const w = await world()
     await w.rules.save('ann', rule(), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
@@ -858,7 +874,7 @@ describe('a plan pass that lands inside a hand-over', () => {
   it('a reminder cancelled while an earlier one was being handed over is not sent', async () => {
     const w = await world()
     await w.rules.save('ann', rule(), T0)
-    await w.rules.save('bob', rule(), T0)
+    await w.rules.save('bob', rule({ destinationIds: ['old'] }), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
     await w.engine.sync('far')
     const gate = door()
@@ -866,7 +882,7 @@ describe('a plan pass that lands inside a hand-over', () => {
     // Both rows were listed as due; the first is at the send door.
     const handOver = w.engine.fire()
     await until(() => w.raised.length === 1)
-    const second = w.raised[0]?.recipients.some((r) => r.kind === 'user' && r.userId === 'ann')
+    const second = w.raised[0]?.recipients.some((r) => r.kind === 'target' && r.targetId === 'tv')
       ? 'bob'
       : 'ann'
     await w.rules.save(second, rule({ remindersEnabled: false }), T0)
@@ -1013,15 +1029,21 @@ describe('the chosen destinations are checked again when the reminder leaves', (
     expect(targetIds(w)).toEqual([CHOSEN])
   })
 
-  it("with none left the reminder goes to the person's own devices, and says so", async () => {
+  it('with none left nothing is sent, and the row says why', async () => {
     const w = await world()
     w.targets = TARGETS
     await w.rules.save('ann', rule({ destinationIds: ['bobs', 'deleted'] }), T0)
     w.source = [timed('e1', T0 + 31 * MIN)]
     await w.engine.sync('far')
     await w.engine.fire()
-    expect(w.raised.map((r) => r.recipients)).toEqual([[{ kind: 'user', userId: 'ann' }]])
-    expect(w.logger.lines.some((l) => l.includes('none of the chosen destinations'))).toBe(true)
+    expect(w.raised).toEqual([])
+    expect(await w.rowOf('ann', 'e1', T0 + 31 * MIN, 30)).toMatchObject({
+      state: 'skipped',
+      reason: 'destinations-gone',
+    })
+    expect(
+      w.logger.lines.some((l) => l.startsWith('warn') && l.includes('"destinations-gone"')),
+    ).toBe(true)
   })
 })
 

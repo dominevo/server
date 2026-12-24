@@ -326,7 +326,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
-- A calendar reminder with no chosen destination, or none left that can be used, goes to the person's own phones and tablets only, no longer to every speaker, e-mail, messaging target and group an administrator owns
+- A calendar reminder with no chosen destination, or none left that can be used, is not sent to anybody: choose where to receive reminders in the Calendar app
 
 ## [1.2.537] - 2026-11-01
 
