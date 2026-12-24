@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The web viewer ships 0.1.216.
+
 ## [0.1.234] - 2026-12-24
 
 ### Changed
