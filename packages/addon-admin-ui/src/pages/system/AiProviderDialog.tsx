@@ -4,10 +4,17 @@
  * connection fields, and everything beyond the endpoint and key sits in a collapsed "Advanced".
  *
  * The key is a secret field: the wire never returns it (`hasKey` only), so an empty field keeps
- * the stored key and a typed one replaces it. Nothing is written until Save; "Test connection"
+ * the stored key and a typed one replaces it. The value of an extra header is a secret too: a stored
+ * one is drawn as set, goes back untouched to be kept, and is replaced when typed. Nothing is written until Save; "Test connection"
  * asks the stored provider, so it is offered on an existing one.
  */
-import type { ConfigUISchema, LlmProvider, LlmProviderCatalogEntry } from '@dominevo/types'
+import {
+  asJsonObject,
+  type ConfigUISchema,
+  type LlmProvider,
+  type LlmProviderCatalogEntry,
+  type SecretFieldView,
+} from '@dominevo/types'
 import {
   Button,
   ConfigFormBuilder,
@@ -29,7 +36,7 @@ import {
   type TestVerdict,
 } from '../../components/integrations/connection-test-verdict'
 import { AiProviderIcon } from './AiProviderIcon'
-import { AI_ADDON_ID } from './ai-page.helpers'
+import { AI_ADDON_ID, REDACTED_MARKER } from './ai-page.helpers'
 import { PROVIDERS_KEY } from './ai-provider-queries'
 import { providerWidget } from './ai-provider-widgets'
 import { verdictOfListing } from './ai-provider-verdict'
@@ -59,12 +66,30 @@ function withAdvanced(entry: LlmProviderCatalogEntry, advancedTitle: string): Co
   }
 }
 
+/** "A value is stored": the secret field draws it as set and hands it back when left alone. */
+const STORED_VALUE: SecretFieldView = { $secret: null, v: 1, set: true }
+
+/** Header rows for the form: the wire's marker for a stored value becomes the secret field's view. */
+function headerRowsForForm(rows: unknown): unknown {
+  if (!Array.isArray(rows)) return rows
+  return rows.map((row: unknown) => {
+    const header = asJsonObject(row)
+    return header?.['value'] === REDACTED_MARKER ? { ...header, value: STORED_VALUE } : row
+  })
+}
+
 function initialValues(entry: LlmProviderCatalogEntry, provider: LlmProvider | null): Values {
   const base: Values = entry.defaultBaseUrl !== undefined ? { baseUrl: entry.defaultBaseUrl } : {}
   // The wire carries a redaction marker where a key is stored: the field starts EMPTY (an empty key
   // keeps the stored one), never showing the marker as if it were the key.
   const { apiKey: _stored, ...config } = provider?.providerConfig ?? {}
-  return { ...base, ...config }
+  return {
+    ...base,
+    ...config,
+    ...('extraHeaders' in config
+      ? { extraHeaders: headerRowsForForm(config['extraHeaders']) }
+      : {}),
+  }
 }
 
 export function AiProviderDialog({

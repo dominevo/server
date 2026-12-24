@@ -612,3 +612,76 @@ describe('a save that answered saved is never lost to a withdrawal', () => {
     expect((await w.provider.getPolicy({})).policy.runsPerMinute).toBe(17)
   })
 })
+
+describe('moving the header values to the keychain is not another destination (planning#1530)', () => {
+  const HEADERS = [
+    { name: 'X-Upstream', value: 'HEADERSECRET-A' },
+    { name: 'X-Flag', value: '' },
+    { name: 'X-Team', value: 'home' },
+  ]
+  const providerRow = (w: AssistWorld): unknown =>
+    w.world.tables.get('llm-providers')?.get('prov-p')?.data
+
+  /** An allowed profile whose provider row is as an older version wrote it: plain values. */
+  async function allowedOnPlainRow(): Promise<AssistWorld> {
+    const w = await makeAssistWorld({ profile: CLOUD_PROFILE })
+    w.world.seed('llm-providers', {
+      id: 'prov-p',
+      data: {
+        providerType: 'openai-compatible',
+        name: 'Gateway',
+        providerConfig: { baseUrl: CLOUD_PROFILE.baseUrl, extraHeaders: HEADERS },
+      },
+    })
+    expect(await allow(w)).toEqual(SAVED)
+    return w
+  }
+  const shownFingerprint = async (w: AssistWorld): Promise<string | undefined> =>
+    (await w.provider.getPolicy({})).verdict.destination?.fingerprint
+
+  it('the fingerprint is the one of the plain values, and the permission is still in force', async () => {
+    const w = await allowedOnPlainRow()
+    const consent = await storedRow(w)
+    const { fingerprintSalt } = StoredAssistPolicySchema.parse(consent)
+    // The bytes #1520 signs, spelled out: names and VALUES, sorted, never a marker.
+    const expected = createHmac('sha256', fingerprintSalt ?? '')
+      .update(
+        JSON.stringify([
+          'p',
+          'openai-compatible',
+          CLOUD_PROFILE.baseUrl,
+          [
+            ['X-Flag', ''],
+            ['X-Team', 'home'],
+            ['X-Upstream', 'HEADERSECRET-A'],
+          ],
+        ]),
+      )
+      .digest('hex')
+    expect(await shownFingerprint(w)).toBe(expected)
+
+    await w.store.providers.sealPlainHeaders()
+    const after = w.restart()
+    expect(JSON.stringify(providerRow(after))).not.toMatch(/HEADERSECRET|home/)
+    expect(await shownFingerprint(after)).toBe(expected)
+    expect((await after.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
+    expect(await after.provider.generate(gen())).toMatchObject({ status: 'done' })
+    expect(await storedRow(after)).toEqual(consent)
+  })
+
+  it('values that cannot be read are unknown: nothing runs and the permission survives', async () => {
+    const w = await allowedOnPlainRow()
+    await w.store.providers.sealPlainHeaders()
+    const consent = await storedRow(w)
+    w.world.keychain.setLocked(true)
+    await expect(w.provider.getPolicy({})).rejects.toThrow(/X-Upstream.*cannot be read/)
+    expect(await w.provider.getAvailability({ caller: ALICE })).toEqual({ state: 'unknown' })
+    expect(await w.provider.generate(gen())).toEqual({ status: 'error' })
+    expect(w.calls).toHaveLength(0)
+    expect(JSON.stringify(w.logs)).toContain('HeaderValueUnavailableError')
+    expect(JSON.stringify(w.logs)).not.toContain('HEADERSECRET')
+    expect(await storedRow(w)).toEqual(consent)
+    w.world.keychain.setLocked(false)
+    expect((await w.provider.getPolicy({})).verdict.servedToPeople).toBe(true)
+  })
+})

@@ -109,6 +109,12 @@ Consequences to keep in mind:
   (`src/kinds/http-connection.ts`), never off the bag. `managed-local` keeps a
   whole `ManagedRuntimeConfig` (`managedRuntimeOf`); `apple-foundation` a
   `nodeId` (`appleNodeIdOf`).
+- The value of every extra header is a secret of the provider's row (`header-secrets.ts`, D1235): the
+  row keeps the names, a header without a `value` in memory is one the keychain did not serve, and
+  `extraHeadersOf` throws on it rather than send the request without it. Reads carry the redaction
+  marker; on save an untouched value is kept, a header left out of the list is removed with its
+  secret, and a renamed one needs its value typed again. `sealPlainHeaders` moves older plain values
+  at start. The consent fingerprint (D1233) is computed from the resolved values.
 - The one secret field of a kind lives in the row's `apiKey` keychain slot,
   moved in and out by `profile-store.ts`. Flat pre-D893 rows are rewritten at
   boot by `migrateLegacyRows` (keychain untouched) and read correctly before.

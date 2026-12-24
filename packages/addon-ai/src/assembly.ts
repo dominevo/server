@@ -99,6 +99,8 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const usage = UsageStore.of(records, deps.logger.child('llm-usage'))
   const chats = ChatStore.of(records, Date.now)
   await store.ensureSeeded()
+  // Before anything serves a provider: a header value an older version stored in plain text.
+  await store.providers.sealPlainHeaders()
 
   const runtimeClient =
     deps.runtimeApi !== undefined ? createRuntimeClient(deps.runtimeApi) : undefined

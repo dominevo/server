@@ -66,6 +66,8 @@ import {
   explicitBaseUrl,
   extraHeadersOf,
   httpConnectionOf,
+  scrub,
+  secretValuesOf,
 } from '../kinds/http-connection.js'
 import type { OpenStreamOutcome, StreamChunk } from '../test-chat/run-stream.js'
 import {
@@ -455,6 +457,7 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
 
     async generate(request, timeoutMs) {
       const startedAt = Date.now()
+      const secrets = secretValuesOf(httpConnectionOf(request.profile))
       if (!SUPPORTED_KINDS.has(request.profile.kind)) {
         return {
           ok: false,
@@ -530,12 +533,13 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           }
         }
         const mapped = mapLibraryError(error)
-        return { ok: false, code: mapped.code, message: mapped.message }
+        return { ok: false, code: mapped.code, message: scrub(mapped.message, secrets) }
       }
     },
 
     async openStream(request, opts) {
       if (!SUPPORTED_KINDS.has(request.profile.kind)) return { kind: 'unsupported' }
+      const secrets = secretValuesOf(httpConnectionOf(request.profile))
       const model = modelFor(request.profile)
       if (model === null) return { kind: 'unsupported' }
 
@@ -624,7 +628,11 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           // own code, because "your key is wrong" and "your box is off" are
           // not the same sentence and this surface exists to tell them apart.
           const mapped = mapLibraryError(streamFailure)
-          return { kind: 'provider-error', code: mapped.code, message: mapped.message }
+          return {
+            kind: 'provider-error',
+            code: mapped.code,
+            message: scrub(mapped.message, secrets),
+          }
         }
         if (firstChunkBound.signal.aborted) {
           return request.signal.aborted
@@ -639,7 +647,11 @@ export function createLlmClient(deps: LlmClientDeps = {}): LlmClient {
           return { kind: 'first-token-timeout', timeoutMs: opts.firstTokenTimeoutMs }
         }
         const mapped = mapLibraryError(error)
-        return { kind: 'provider-error', code: mapped.code, message: mapped.message }
+        return {
+          kind: 'provider-error',
+          code: mapped.code,
+          message: scrub(mapped.message, secrets),
+        }
       } finally {
         clearTimeout(firstChunkTimer)
         request.signal.removeEventListener('abort', onOuterAbort)

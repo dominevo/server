@@ -26,16 +26,25 @@ export const USAGE_RETENTION_MS = 90 * DAY_MS
 /**
  * An LLM provider row: one account with a vendor or one machine the operator runs
  * (planning#880). The id is the record id; `providerType` is a catalog type
- * (`catalog/provider-types.ts`). The `apiKey` is the row's ONE keychain-backed secret
- * slot: the records facade stores the value in the keychain and the row only ever holds
- * a marker (D878, D879). `providerConfig` never carries it (provider-store.ts moves it
- * in and out); it holds the endpoint, headers, node and runtime tuning.
+ * (`catalog/provider-types.ts`). The `apiKey` and each extra header's value are
+ * keychain-backed: the records facade stores the value in the keychain and the row only
+ * ever holds a marker (D878, D879). `providerConfig` carries neither (provider-store.ts
+ * moves them in and out); it holds the endpoint, node and runtime tuning.
  */
 export const LlmProviderBodySchema = z.object({
   providerType: LlmProfileKindSchema,
   name: z.string(),
   providerConfig: LlmProviderConfigSchema.default({}),
   apiKey: z.string().optional().meta({ secret: true }),
+  /** No `value` = a header saved empty; the keychain holds no empty value. */
+  extraHeaders: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        value: z.string().optional().meta({ secret: true }),
+      }),
+    )
+    .optional(),
 })
 export type LlmProviderBody = z.infer<typeof LlmProviderBodySchema>
 
@@ -130,13 +139,14 @@ export const aiRecordKinds = defineRecordKinds({
   },
   'llm-providers': {
     schema: LlmProviderBodySchema,
+    secretArrayKeys: { extraHeaders: 'name' },
     class: 'config',
     writeTrigger:
       'an operator adds or edits an LLM provider (an account or a machine: endpoint, credentials, node); plus the one-shot LAN Ollama seed on first boot',
     device: 'none',
     at: 'none',
     retention: {
-      none: 'a row goes only on an explicit operator delete (refused while a profile uses it); the apiKey is a keychain marker and goes with it',
+      none: 'a row goes only on an explicit operator delete (refused while a profile uses it); the apiKey and the extra header values are keychain markers and go with it',
     },
   },
   'llm-profiles': {

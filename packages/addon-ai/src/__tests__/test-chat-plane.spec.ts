@@ -85,6 +85,7 @@ async function settled(recorded: Recorded): Promise<string> {
 function streamDeps(): TestChatStreamDeps {
   const log = createTestLogger()
   return {
+    lockedReason: () => null,
     getProfile: async () =>
       makeProfile({
         id: 'p1',

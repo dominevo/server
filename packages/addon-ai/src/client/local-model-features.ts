@@ -119,7 +119,7 @@ export async function withOllamaFeatures(
   base: string,
   models: readonly LlmModelInfo[],
   headers: Record<string, string>,
-  secret: string | undefined,
+  secrets: readonly string[],
   opts: ListModelsOptions,
 ): Promise<LlmModelInfo[]> {
   const root = serverRootOf(base)
@@ -128,7 +128,7 @@ export async function withOllamaFeatures(
     `${root}/api/tags`,
     { method: 'GET', headers },
     OllamaTagsSchema,
-    secret,
+    secrets,
     opts,
   )
   if (!tags.ok) return [...models]
@@ -142,7 +142,7 @@ export async function withOllamaFeatures(
         body: JSON.stringify({ model: m.id }),
       },
       OllamaShowSchema,
-      secret,
+      secrets,
       opts,
     ),
   )

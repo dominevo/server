@@ -1,10 +1,11 @@
 /**
  * The one HTTP exchange every model-list wire makes: a request answered as a
  * parsed body or a typed failure, never a throw, never a message carrying the
- * key. Shared by `list-models.ts` and the per-vendor readers beside it.
+ * key or an extra header's value. Shared by `list-models.ts` and the per-vendor readers beside it.
  */
 import type { LlmListModelsResult } from '@dominevo/types'
 import { z } from 'zod'
+import { scrub } from '../kinds/http-connection.js'
 
 export interface ListModelsOptions {
   readonly timeoutMs: number
@@ -22,10 +23,6 @@ export interface JsonRequest {
 
 /** A vendor's reason is shown inline; a page of HTML is not a reason. */
 const MAX_REASON_CHARS = 300
-
-export function scrub(message: string, secret: string | undefined): string {
-  return secret === undefined ? message : message.split(secret).join('***')
-}
 
 function errorText(err: unknown): string {
   if (err instanceof Error) {
@@ -73,14 +70,14 @@ function statusMessage(
   status: number,
   lead: string,
   body: string,
-  secret: string | undefined,
+  secrets: readonly string[],
 ): string {
   const reason = vendorReason(body)
   const base = `${lead} (HTTP ${String(status)})`
   if (reason === null) return base
   const clipped =
     reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS)}…` : reason
-  return `${base}: ${scrub(clipped, secret)}`
+  return `${base}: ${scrub(clipped, secrets)}`
 }
 
 async function bodyText(res: Response): Promise<string> {
@@ -96,7 +93,7 @@ export async function requestJson<T>(
   url: string,
   req: JsonRequest,
   schema: z.ZodType<T>,
-  secret: string | undefined,
+  secrets: readonly string[],
   opts: ListModelsOptions,
 ): Promise<Page<T>> {
   const fetchImpl = opts.fetchImpl ?? fetch
@@ -112,7 +109,7 @@ export async function requestJson<T>(
     return {
       ok: false,
       code: 'network',
-      message: scrub(errorText(err), secret),
+      message: scrub(errorText(err), secrets),
     }
   }
   if (!res.ok) {
@@ -121,7 +118,7 @@ export async function requestJson<T>(
       return {
         ok: false,
         code: 'auth',
-        message: statusMessage(res.status, 'the endpoint refused the credentials', body, secret),
+        message: statusMessage(res.status, 'the endpoint refused the credentials', body, secrets),
       }
     }
     if (res.status === 404 || res.status === 405) {
@@ -137,13 +134,13 @@ export async function requestJson<T>(
       return {
         ok: false,
         code: 'invalid',
-        message: statusMessage(res.status, 'the endpoint rejected the request', body, secret),
+        message: statusMessage(res.status, 'the endpoint rejected the request', body, secrets),
       }
     }
     return {
       ok: false,
       code: 'network',
-      message: statusMessage(res.status, 'the endpoint answered an error', body, secret),
+      message: statusMessage(res.status, 'the endpoint answered an error', body, secrets),
     }
   }
   let json: unknown

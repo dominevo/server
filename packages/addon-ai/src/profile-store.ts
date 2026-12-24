@@ -7,7 +7,7 @@
  * dispatch reads (`compose-profile.ts`). A profile whose provider is gone, and an invalid row,
  * are dropped on read: nothing dispatches to a half profile.
  *
- * A key the keychain cannot serve right now is the PROVIDER's lock; `lockedReason(profileId)`
+ * A secret (key or header value) the keychain cannot serve right now is the PROVIDER's lock; `lockedReason(profileId)`
  * answers it for the provider that profile was last composed from, so a call fails explicitly
  * instead of going out unauthenticated.
  */
@@ -51,7 +51,7 @@ export class ProfileStore {
     return new ProfileStore(
       records.kind(aiRecordKinds['llm-profiles']),
       records.kind(aiRecordKinds['llm-meta']),
-      ProviderStore.of(records),
+      ProviderStore.of(records, logger),
       logger,
     )
   }
@@ -70,7 +70,7 @@ export class ProfileStore {
     })
   }
 
-  /** Why this profile's provider key cannot be used right now; `null` = usable (or none). */
+  /** Why a secret of this profile's provider cannot be used right now; `null` = usable (or none). */
   lockedReason(profileId: string): string | null {
     const providerId = this.providerOf.get(profileId)
     return providerId === undefined ? null : this.providers.lockedReason(providerId)

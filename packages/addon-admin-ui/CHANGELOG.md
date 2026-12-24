@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI, model for apps: an online model whose address cannot be read says so and its switch cannot be turned on
 - AI for apps: when where the model sends text cannot be determined, the card says so instead of blaming the address
 - The add-device dialog says how many matches a search has in the other list and opens it with the same text; group rows show their members and a hint when a local group would do
+- The AI provider form shows an extra header's value as a secret field: leave it to keep it, type to replace it
 
 ## [0.1.163] - 2026-12-23
 

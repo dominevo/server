@@ -4,7 +4,7 @@
 
 # Decisions
 
-1195 architecture decision records. One file per decision, never
+1196 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1210,6 +1210,7 @@ that rots.
 | D1231 | [A notification carries its own CONTENT (a tree and its values), validated and frozen when it is made, and served to the person it was addressed to from the store the review sets live in](adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md) | ✅ accepted | 2026-12-23 |
 | D1232 | [A device is built from a metadata and config read that ANSWERED, and a reload reads before it tears down](adr-1232-a-device-is-built-from-a-metadata-and-config-read-that-answered-and-a-reload-reads-before-it-tears-down.md) | ✅ accepted | 2026-12-23 |
 | D1233 | [A person asks the hub's model through ai-assist - one chosen profile, a stated reach, and no text kept](adr-1233-a-person-asks-the-hubs-model-through-ai-assist-one-chosen-profile-a-stated-reach-and-no-text-kept.md) | ✅ accepted | 2026-12-23 |
+| D1235 | [Extra header values of an AI provider live in the keychain, and plain ones move there at start](adr-1235-extra-header-values-of-an-ai-provider-live-in-the-keychain-and-move-there-at-start.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

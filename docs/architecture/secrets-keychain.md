@@ -250,12 +250,13 @@ removed by the same call; they never need their own hook.
 
 ## Secrets in business rows (D878)
 
-Two credentials live in a row of their owner's own table, not in a settings blob, and
+These credentials live in a row of their owner's own table, not in a settings blob, and
 follow the same rule: the value is in the keychain, the row holds the marker.
 
 | Row | Owner | Ref | Marker stored as |
 | --- | --- | --- | --- |
 | `ai:llm-providers` `apiKey` | `ai` | `secret://ai/row/ai:llm-providers/<providerId>/apiKey` | JSON object in the row blob |
+| `ai:llm-providers` `extraHeaders[].value` (every value, whatever the header) | `ai` | `secret://ai/row/ai:llm-providers/<providerId>/extraHeaders[<name>].value` | JSON object in the row blob; the names stay in the row |
 | `egress-routes` `privateKey`, `password` | `local-network` | `secret://local-network/row/records:egress-routes/<routeId>/<field>` | `.meta({ secret: true })` marker in the record body |
 | `push-registrations` `sendCredential`, `apnsToken` | `provider-personal-devices` | `secret://provider-personal-devices/row/records:push-registrations/<deviceId>/<field>` | `.meta({ secret: true })` marker in the record body; revoked at the relay and forgotten by the device-removal hook |
 | `user_totp` `secret` | `system` | `secret://system/row/user_totp/<userId>/secret` | JSON text in the column |
@@ -270,7 +271,8 @@ did so was removed (planning#916); the move is the owners' own methods,
 `userManagement.migrateRawSecrets`, `coreBlocks.migrateRawSecrets` and the waste-collections
 `migrateSources` action (D880, below), called through `scripts/hub/hub.mjs` with `apply: false`
 first. Each owner puts the value, reads it back, and only then rewrites the row; counts only,
-idempotent. There is no boot-time move. `scripts/hub/scan-raw-secrets.ts` finds what is still raw.
+idempotent. There is no boot-time move, with one exception: the `ai` addon moves the plain extra
+header values of a provider at start (D1235); a failure changes nothing and is retried at the next start. `scripts/hub/scan-raw-secrets.ts` finds what is still raw.
 `scripts/check-keychain-backed-rows.ts` keeps the writers to the owner files.
 
 ## Block passwords and waste credentials (D880)

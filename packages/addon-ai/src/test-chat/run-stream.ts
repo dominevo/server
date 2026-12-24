@@ -35,7 +35,7 @@ import type {
   LlmProfile,
   MediaFileKind,
 } from '@dominevo/types'
-import { httpConnectionOf } from '../kinds/http-connection.js'
+import { httpConnectionOf, missingHeaderOf } from '../kinds/http-connection.js'
 import type { UsageRowInput } from '../usage/usage-port.js'
 import {
   TEST_CHAT_CONNECT_TIMEOUT_MS,
@@ -111,6 +111,8 @@ export interface OpenStreamOpts {
 
 export interface TestChatStreamDeps extends MediaDeps {
   readonly getProfile: (profileId: string) => Promise<LlmProfile | null>
+  /** Why a stored secret of the profile just read cannot be used; `null` = usable. */
+  readonly lockedReason: (profileId: string) => string | null
   readonly openStream: (request: StreamRequest, opts: OpenStreamOpts) => Promise<OpenStreamOutcome>
   /** The non-streaming fallback — the `llm` provider's own dispatch. */
   readonly generateOnce: (request: StreamRequest) => Promise<LlmGenerateResult>
@@ -235,6 +237,22 @@ export async function runTestChatStream(
     return
   }
   profileForUsage = profile
+
+  // Never dial without a stored credential: the vendor would answer a refusal
+  // that hides the real cause, or answer as somebody else.
+  const lock =
+    deps.lockedReason(profile.id) ?? missingHeaderOf(httpConnectionOf(profile))?.message ?? null
+  if (lock !== null) {
+    await fail(
+      {
+        code: 'unavailable',
+        message: `a secret of profile "${profile.name}" is in the keychain and cannot be read (${lock}); unlock it on System -> Secrets`,
+      },
+      'ai test chat: profile secret unavailable — turn dropped',
+      { reason: lock },
+    )
+    return
+  }
 
   // ── 2. the picture, before anything expensive (D54) ───────────────
   let attachment: TestChatAttachment | null = null

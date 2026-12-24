@@ -94,6 +94,37 @@ const CATALOG: LlmProviderCatalogEntry[] = [
     providerWidgets: [{ id: 'ai/not-built', placement: 'connection' }],
   },
 ]
+/** The Advanced section every HTTP provider carries: header names with a secret value each. */
+const HEADERS: LlmProviderCatalogEntry['advancedSchema'] = {
+  sections: [
+    {
+      id: 'headers',
+      title: 'Extra headers',
+      fields: [
+        {
+          type: 'editable-array',
+          key: 'extraHeaders',
+          label: 'Extra request headers',
+          itemIdKey: 'name',
+          rowTitleTemplate: '{name}',
+          itemFields: [
+            { type: 'text', key: 'name', label: 'Header' },
+            { type: 'password', key: 'value', label: 'Value' },
+          ],
+        },
+      ],
+    },
+  ],
+}
+CATALOG.push({
+  ...BASE,
+  type: 'hdr',
+  label: 'Header co',
+  iconUrl: '/h.svg',
+  cloud: true,
+  advancedSchema: HEADERS,
+})
+const KEPT = { $secret: null, v: 1, set: true }
 const STORED: LlmProvider = {
   id: 'prov-1',
   addonId: 'ai',
@@ -180,5 +211,68 @@ describe('AiProviderDialog', () => {
       hasKey: false,
     })
     expect(screen.getByText(/does not have \(ai\/not-built\)/)).toBeTruthy()
+  })
+
+  describe('extra header values (planning#1530)', () => {
+    const WITH_HEADERS: LlmProvider = {
+      ...STORED,
+      id: 'prov-4',
+      providerType: 'hdr',
+      providerConfig: {
+        extraHeaders: [
+          { name: 'X-One', value: '__redacted__' },
+          { name: 'X-Two', value: '__redacted__' },
+        ],
+      },
+    }
+    const valueInputs = (): HTMLInputElement[] =>
+      screen.getAllByLabelText<HTMLInputElement>('Value')
+    const savedHeaders = async (): Promise<unknown> => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1))
+      const config: unknown = mockSave.mock.calls[0]?.[0]?.['providerConfig']
+      return typeof config === 'object' && config !== null && 'extraHeaders' in config
+        ? config.extraHeaders
+        : undefined
+    }
+    beforeEach(() => {
+      renderDialog(WITH_HEADERS)
+      fireEvent.click(screen.getByText('Advanced'))
+    })
+
+    it('shows the names and that a value is set, never the redaction marker', () => {
+      expect(screen.getByText('X-One')).toBeTruthy()
+      expect(valueInputs().map((i) => [i.type, i.value, i.placeholder])).toEqual([
+        ['password', '', '••••••••'],
+        ['password', '', '••••••••'],
+      ])
+    })
+
+    it('an untouched value is sent as "keep"', async () => {
+      expect(await savedHeaders()).toEqual([
+        { name: 'X-One', value: KEPT },
+        { name: 'X-Two', value: KEPT },
+      ])
+    })
+
+    it('a typed value replaces only its own header', async () => {
+      const second = valueInputs()[1]
+      if (second === undefined) throw new Error('no second header')
+      fireEvent.change(second, { target: { value: 'typed-value' } })
+      expect(await savedHeaders()).toEqual([
+        { name: 'X-One', value: KEPT },
+        { name: 'X-Two', value: 'typed-value' },
+      ])
+    })
+
+    it('a removed header leaves the list, and what was typed in it does not move to the next one', async () => {
+      const first = valueInputs()[0]
+      const remove = screen.getAllByRole('button', { name: /Remove/ })[0]
+      if (first === undefined || remove === undefined) throw new Error('no first header')
+      fireEvent.change(first, { target: { value: 'typed-value' } })
+      fireEvent.click(remove)
+      expect(valueInputs().map((i) => i.value)).toEqual([''])
+      expect(await savedHeaders()).toEqual([{ name: 'X-Two', value: KEPT }])
+    })
   })
 })

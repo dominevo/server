@@ -17,8 +17,8 @@
  * Never throws: an unreachable endpoint, a refused key or a server without a
  * list is a typed RESULT (`auth` | `network` | `unsupported` | `invalid`) the
  * editor renders inline — with the vendor's own reason when it gave one. No
- * message ever carries the key: it travels in a header only, and every message
- * is scrubbed of it besides.
+ * message ever carries the key or an extra header's value: they travel in headers
+ * only, and every message is scrubbed of them besides.
  */
 import type { LlmListModelsResult, LlmModelInfo } from '@dominevo/types'
 import { z } from 'zod'
@@ -28,6 +28,7 @@ import {
   extraHeadersOf,
   type HttpConnection,
   type HttpKind,
+  secretValuesOf,
 } from '../kinds/http-connection.js'
 import { AnthropicModelsPageSchema, anthropicModelInfo } from './anthropic-models.js'
 import { type ListModelsOptions, type Page, requestJson } from './list-models-http.js'
@@ -71,10 +72,10 @@ function getJson<T>(
   url: string,
   headers: Record<string, string>,
   schema: z.ZodType<T>,
-  secret: string | undefined,
+  secrets: readonly string[],
   opts: ListModelsOptions,
 ): Promise<Page<T>> {
-  return requestJson(url, { method: 'GET', headers }, schema, secret, opts)
+  return requestJson(url, { method: 'GET', headers }, schema, secrets, opts)
 }
 
 function withExtra(conn: HttpConnection, headers: Record<string, string>): Record<string, string> {
@@ -96,20 +97,20 @@ async function openAiModelList(
   kind: 'openai' | 'openai-compatible',
   base: string,
   headers: Record<string, string>,
-  key: string | undefined,
+  secrets: readonly string[],
   opts: ListModelsOptions,
 ): Promise<OpenAiList> {
-  const first = await getJson(`${base}/models`, headers, OpenAiModelsSchema, key, opts)
+  const first = await getJson(`${base}/models`, headers, OpenAiModelsSchema, secrets, opts)
   if (first.ok) return { ok: true, base, models: first.body.data.map(openAiModelInfo) }
   if (kind === 'openai' || first.code !== 'unsupported') return { ok: false, fail: first }
   if (!base.endsWith('/v1')) {
     const v1 = `${base}/v1`
-    const second = await getJson(`${v1}/models`, headers, OpenAiModelsSchema, key, opts)
+    const second = await getJson(`${v1}/models`, headers, OpenAiModelsSchema, secrets, opts)
     if (second.ok) return { ok: true, base: v1, models: second.body.data.map(openAiModelInfo) }
   }
   const root = serverRootOf(base)
   if (root !== null) {
-    const tags = await getJson(`${root}/api/tags`, headers, OllamaTagsListSchema, key, opts)
+    const tags = await getJson(`${root}/api/tags`, headers, OllamaTagsListSchema, secrets, opts)
     if (tags.ok) {
       return {
         ok: true,
@@ -130,7 +131,7 @@ async function listOpenAiWire(
   if (base === null) return { ok: false, code: 'invalid', message: 'set the base URL first' }
   const key = apiKeyOf(conn)
   const headers = withExtra(conn, key !== undefined ? { authorization: `Bearer ${key}` } : {})
-  const found = await openAiModelList(kind, base, headers, key, opts)
+  const found = await openAiModelList(kind, base, headers, secretValuesOf(conn), opts)
   if (!found.ok) return found.fail
   const { models } = found
   // Only a server the operator pointed at can be a local one; the cloud wire
@@ -146,7 +147,7 @@ async function listOpenAiWire(
   }
   return {
     ok: true,
-    models: await withOllamaFeatures(found.base, models, headers, key, opts),
+    models: await withOllamaFeatures(found.base, models, headers, secretValuesOf(conn), opts),
   }
 }
 
@@ -172,6 +173,7 @@ async function listAnthropic(
     'x-api-key': key,
     'anthropic-version': ANTHROPIC_VERSION,
   })
+  const secrets = secretValuesOf(conn)
   const models: LlmModelInfo[] = []
   let after: string | undefined
   // A gateway in front of the API may refuse the page size; the first 400 is
@@ -183,10 +185,10 @@ async function listAnthropic(
       ...(after !== undefined ? [`after_id=${encodeURIComponent(after)}`] : []),
     ]
     const url = `${base}/models${params.length > 0 ? `?${params.join('&')}` : ''}`
-    let page = await getJson(url, headers, AnthropicModelsPageSchema, key, opts)
+    let page = await getJson(url, headers, AnthropicModelsPageSchema, secrets, opts)
     if (!page.ok && page.code === 'invalid' && withLimit && i === 0) {
       withLimit = false
-      page = await getJson(`${base}/models`, headers, AnthropicModelsPageSchema, key, opts)
+      page = await getJson(`${base}/models`, headers, AnthropicModelsPageSchema, secrets, opts)
     }
     if (!page.ok) return page
     for (const m of page.body.data) models.push(anthropicModelInfo(m))
@@ -205,11 +207,18 @@ async function listGoogle(
   const key = apiKeyOf(conn)
   if (key === undefined) return { ok: false, code: 'auth', message: 'a Gemini API key is required' }
   const headers = withExtra(conn, { 'x-goog-api-key': key })
+  const secrets = secretValuesOf(conn)
   const models: LlmModelInfo[] = []
   let token: string | undefined
   for (let i = 0; i < MAX_PAGES; i += 1) {
     const query = `pageSize=1000${token !== undefined ? `&pageToken=${encodeURIComponent(token)}` : ''}`
-    const page = await getJson(`${base}/models?${query}`, headers, GoogleModelsSchema, key, opts)
+    const page = await getJson(
+      `${base}/models?${query}`,
+      headers,
+      GoogleModelsSchema,
+      secrets,
+      opts,
+    )
     if (!page.ok) return page
     for (const m of page.body.models ?? []) {
       // Embedding / AQA models are listed too; they cannot answer a prompt.

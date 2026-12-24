@@ -117,7 +117,7 @@ export const HTTP_ADVANCED_SCHEMA: ConfigUISchema = {
               required: true,
             },
             {
-              type: 'text',
+              type: 'password',
               key: 'value',
               label: 'Value',
               labelKey: 'ai:http_advanced.s_headers.extraHeaders.value.label',

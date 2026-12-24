@@ -42,7 +42,13 @@ import type { LlmClient } from './client/llm-client.js'
 import { resolveRetryPolicy } from './client/retry-policy.js'
 import { DefaultsStore } from './defaults-store.js'
 import { descriptorOf } from './kinds/descriptors.js'
-import { httpConnectionFrom, isHttpKind } from './kinds/http-connection.js'
+import { mergeHeaders, redactHeaders } from './header-secrets.js'
+import {
+  httpConnectionFrom,
+  httpConnectionOf,
+  isHttpKind,
+  missingHeaderOf,
+} from './kinds/http-connection.js'
 import {
   appleNodeIdOf,
   managedRuntimeOf,
@@ -61,7 +67,8 @@ import {
   mergeProfileSecrets,
   profileSecretOf,
   REDACTED_MARKER,
-  redactProfileForRead,
+  redactKey,
+  type SecretHolder,
 } from './secrets.js'
 import { allowAllBudgetGate, type BudgetGate, type UsageRecorder } from './usage/usage-port.js'
 
@@ -142,43 +149,57 @@ function requireRuntime(runtime: RuntimeClient | undefined): RuntimeClient {
 }
 
 /**
- * The connection `listModels` dials: the draft (or the stored bag), with an
+ * The connection `listModels` dials: the draft (or the stored bag), with every
  * untouched secret (absent or the redaction marker) resolved from the STORED
- * provider of the same type. The value goes to the vendor, never back to the
- * caller. `null` = the stored key exists but the keychain cannot serve it.
+ * provider of the same type. The values go to the vendor, never back to the
+ * caller. A stored secret the keychain cannot serve is `auth`, a header that
+ * has no value anywhere `invalid`: nothing is dialed without it.
  */
 function connectionForListing(
   kind: string,
   draft: LlmProviderConfig,
   stored: ProviderRecord | null,
-): LlmProviderConfig | null {
+): ListingConnection {
+  const merged = mergeHeaders(stored?.providerConfig ?? null, draft)
+  if (!merged.ok) return { ok: false, code: 'invalid', message: merged.message }
+  const locked: ListingConnection = { ok: false, code: 'auth', message: SECRET_LOCKED_MESSAGE }
+  if (missingHeaderOf(httpConnectionFrom(merged.config)) !== null) return locked
   const field = secretFieldOf(kind)
-  if (field === null) return draft
-  const incoming = draft[field]
-  if (incoming !== undefined && incoming !== REDACTED_MARKER) return draft
-  const { [field]: _untouched, ...rest } = draft
-  if (stored === null) return rest
-  if (stored.lock !== undefined) return null
+  if (field === null) return merged
+  const incoming = merged.config[field]
+  if (incoming !== undefined && incoming !== REDACTED_MARKER) return merged
+  const { [field]: _untouched, ...rest } = merged.config
+  if (stored === null || !stored.hasKey) return { ok: true, config: rest }
+  if (stored.lock !== undefined) return locked
   const secret = profileSecretOf(stored)
-  return secret !== undefined ? { ...rest, [field]: secret } : rest
+  return { ok: true, config: secret !== undefined ? { ...rest, [field]: secret } : rest }
 }
 
-/** A provider as the cap serves it: the key never travels, `hasKey` and the marker say it is set. */
+type ListingConnection =
+  | { readonly ok: true; readonly config: LlmProviderConfig }
+  | { readonly ok: false; readonly code: 'auth' | 'invalid'; readonly message: string }
+
+/** What leaves this process of a provider or a composed profile: which secrets are set, no value. */
+function redactForWire<T extends SecretHolder>(holder: T, hasKey: boolean): T {
+  const safe = hasKey ? markSecretSet(holder) : redactKey(holder)
+  return { ...safe, providerConfig: redactHeaders(safe.providerConfig) }
+}
+
+/** A provider as the cap serves it: no secret travels, `hasKey` and the markers say what is set. */
 function providerForWire(record: ProviderRecord, addonId: string): LlmProvider {
-  const safe = record.hasKey ? markSecretSet(record) : record
   return {
     id: record.id,
     addonId,
     providerType: record.providerType,
     name: record.name,
-    providerConfig: redactProfileForRead(safe).providerConfig,
+    providerConfig: redactForWire(record, record.hasKey).providerConfig,
     hasKey: record.hasKey,
     ...(record.lock !== undefined ? { keyLocked: record.lock } : {}),
   }
 }
 
-const KEY_LOCKED_MESSAGE =
-  'the stored key is in the keychain and cannot be read right now; unlock it on System -> Secrets'
+const SECRET_LOCKED_MESSAGE =
+  'a stored secret of this provider is in the keychain and cannot be read right now; unlock it on System -> Secrets'
 
 /** What `fetchModels` asks: a saved provider, or a draft of a type. */
 interface FetchModelsInput {
@@ -344,17 +365,20 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       )
     }
 
-    const lock = deps.store.lockedReason(profile.id)
+    const lock =
+      deps.store.lockedReason(profile.id) ??
+      missingHeaderOf(httpConnectionOf(profile))?.message ??
+      null
     if (lock !== null) {
-      // The key is stored in the keychain and the keychain cannot serve it:
-      // say so, never send the call out unauthenticated.
-      deps.logger?.warn('llm profile API key unavailable; call not dispatched', {
+      // A key or a header value is stored in the keychain and the keychain
+      // cannot serve it: say so, never send the call out without it.
+      deps.logger?.warn('llm profile secret unavailable; call not dispatched', {
         meta: { profileId: profile.id, consumer: input.consumer, reason: lock },
       })
       return {
         ok: false,
         code: 'unavailable',
-        message: `the API key of profile "${profile.id}" is in the keychain and cannot be read (${lock}); unlock it on System -> Secrets`,
+        message: `a secret of profile "${profile.id}" is in the keychain and cannot be read (${lock}); unlock it on System -> Secrets`,
       }
     }
 
@@ -533,7 +557,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         model: stamped.model,
         supportsVision: stamped.supportsVision,
       })
-      return provider.hasKey ? markSecretSet(stamped) : redactProfileForRead(stamped)
+      return redactForWire(stamped, provider.hasKey)
     },
 
     test: async (profileId) => {
@@ -605,14 +629,13 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     }
     // A stored provider of ANOTHER type lends nothing - least of all its key.
     const sameType = stored !== null && stored.providerType === spec.type ? stored : null
-    const config = connectionForListing(
+    const connection = connectionForListing(
       kind,
       input.connection ?? sameType?.providerConfig ?? {},
       sameType,
     )
-    if (config === null) {
-      return { spec, result: { ok: false, code: 'auth', message: KEY_LOCKED_MESSAGE } }
-    }
+    if (!connection.ok) return { spec, result: connection }
+    const { config } = connection
     const listed: LlmListModelsResult = isHttpKind(kind)
       ? await listHttpModels(kind, httpConnectionFrom(config), {
           timeoutMs: LIST_MODELS_TIMEOUT_MS,
@@ -670,7 +693,9 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       // A key that is stored but cannot be read must survive a save that does not carry a new one.
       const keepStoredKey =
         existing !== null && keepsStoredSecret(holder) && existing.lock !== undefined
-      const merged = mergeProfileSecrets(existing, holder)
+      const headers = mergeHeaders(existing?.providerConfig ?? null, holder.providerConfig)
+      if (!headers.ok) throw new Error(`provider "${input.name}": ${headers.message}`)
+      const merged = mergeProfileSecrets(existing, { ...holder, providerConfig: headers.config })
       const checked = validateProviderRecordConfig(input.providerType, merged.providerConfig)
       if (!checked.ok) throw new Error(`provider "${input.name}": ${checked.message}`)
       await deps.store.providers.upsert(

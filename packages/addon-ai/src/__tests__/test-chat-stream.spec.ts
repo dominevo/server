@@ -101,6 +101,7 @@ function harness(over: Partial<TestChatStreamDeps> = {}): Harness {
   const log = createTestLogger()
   const recordUsage = vi.fn(async () => {})
   const deps: TestChatStreamDeps = {
+    lockedReason: () => null,
     getProfile: async () => profile(),
     openStream: async () => ({
       kind: 'open',

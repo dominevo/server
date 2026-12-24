@@ -38,7 +38,13 @@ const PROVIDERS = [
     addonId: 'ai',
     providerType: 'openai',
     name: 'OpenAI',
-    providerConfig: {},
+    // Two stored header values: the wire carries only that they are set.
+    providerConfig: {
+      extraHeaders: [
+        { name: 'X-Gateway-Key', value: '__redacted__' },
+        { name: 'X-Team', value: '__redacted__' },
+      ],
+    },
     hasKey: true,
   },
   {

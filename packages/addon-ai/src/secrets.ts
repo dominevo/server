@@ -5,6 +5,8 @@
  * on read), and a write-side merge keeps the stored key when the marker is
  * untouched (or the field is absent), and clears the key on an empty string.
  *
+ * The extra headers are the other secrets of a provider, one per header: `header-secrets.ts`.
+ *
  * Operates on anything that carries a wire `kind` and a `providerConfig`: a composed profile and a
  * provider record both do (the key lives on the provider, planning#880).
  */
@@ -42,8 +44,8 @@ function withSecret<T extends SecretHolder>(holder: T, value: string | undefined
   }
 }
 
-/** Wire-read redaction: a stored key NEVER round-trips to a client. */
-export function redactProfileForRead<T extends SecretHolder>(holder: T): T {
+/** Wire-read redaction: a stored key NEVER round-trips to a client (headers: `redactHeaders`). */
+export function redactKey<T extends SecretHolder>(holder: T): T {
   const field = secretFieldOf(holder.kind)
   if (field === null || !isPresentSecret(holder.providerConfig[field])) return holder
   return withSecret(holder, REDACTED_MARKER)

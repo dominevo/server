@@ -299,15 +299,16 @@ export const LlmProviderCatalogEntrySchema = z.object({
 export type LlmProviderCatalogEntry = z.infer<typeof LlmProviderCatalogEntrySchema>
 
 /**
- * A provider as a client sees it: an account or a machine. The key never travels: `hasKey` says
- * whether one is stored, `keyLocked` carries why the keychain cannot serve it right now.
+ * A provider as a client sees it: an account or a machine. No secret travels: `hasKey` says whether
+ * a key is stored, an extra header carries its name and the redaction marker for its value, and
+ * `keyLocked` carries why the keychain cannot serve a stored secret (key or header) right now.
  */
 export const LlmProviderSchema = z.object({
   id: z.string(),
   addonId: z.string(),
   providerType: LlmProfileKindSchema,
   name: z.string(),
-  /** The provider's non-secret fields: `baseUrl`, `extraHeaders`, `nodeId`, runtime tuning. */
+  /** `baseUrl`, `nodeId`, runtime tuning, and `extraHeaders` with every value redacted. */
   providerConfig: LlmProviderConfigSchema,
   hasKey: z.boolean(),
   keyLocked: z.string().optional(),
@@ -317,8 +318,10 @@ export type LlmProvider = z.infer<typeof LlmProviderSchema>
 /**
  * Create or edit a provider. Without `id` one is minted. The secret field (`apiKey`) of
  * `providerConfig` follows the usual rule: absent, empty or the redaction marker keeps the stored
- * key, `{ $secretClear: true }` clears it, any other string replaces it. The provider type of a
- * saved provider never changes.
+ * key, `{ $secretClear: true }` clears it, any other string replaces it. The value of each
+ * `extraHeaders` row follows the same rule, matched by header name: a header left out of the list is
+ * removed with its value, and a new or renamed one needs a value. The provider type of a saved
+ * provider never changes.
  */
 export const LlmSaveProviderInputSchema = z.object({
   addonId: z.string(),

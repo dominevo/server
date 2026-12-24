@@ -39,9 +39,9 @@ function rawProvider(world: FakeRecords, id: string) {
 }
 
 describe('the kinds mark the apiKey as a secret field', () => {
-  it('declares exactly apiKey as a secret path of a provider, and no engine TTL on a kind with secrets', () => {
+  it('declares the apiKey and the header values as secret paths of a provider, and no engine TTL on a kind with secrets', () => {
     const decl = aiRecordKinds['llm-providers'].declaration
-    expect(decl.secretPaths).toEqual(['apiKey'])
+    expect(decl.secretPaths).toEqual(['apiKey', 'extraHeaders[].value'])
     expect(decl.retention).toEqual({
       none: expect.any(String),
     })

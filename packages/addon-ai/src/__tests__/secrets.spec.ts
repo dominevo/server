@@ -1,6 +1,6 @@
 import type { LlmProfile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { mergeProfileSecrets, REDACTED_MARKER, redactProfileForRead } from '../secrets.js'
+import { mergeProfileSecrets, REDACTED_MARKER, redactKey } from '../secrets.js'
 import { makeProfile } from './support/profile.js'
 
 const BASE: LlmProfile = makeProfile({
@@ -17,18 +17,18 @@ function keyed(apiKey: string): LlmProfile {
   return { ...BASE, providerConfig: { ...BASE.providerConfig, apiKey } }
 }
 
-describe('redactProfileForRead', () => {
+describe('redactKey', () => {
   it('replaces a present apiKey with the marker', () => {
-    const out = redactProfileForRead(keyed('sk-live'))
+    const out = redactKey(keyed('sk-live'))
     expect(out.providerConfig.apiKey).toBe(REDACTED_MARKER)
   })
   it('leaves an absent apiKey absent (unset ≠ hidden)', () => {
-    const out = redactProfileForRead(BASE)
+    const out = redactKey(BASE)
     expect(out.providerConfig.apiKey).toBeUndefined()
   })
   it('does not mutate the input', () => {
     const p = keyed('sk-live')
-    redactProfileForRead(p)
+    redactKey(p)
     expect(p.providerConfig.apiKey).toBe('sk-live')
   })
 })
@@ -63,7 +63,7 @@ describe('the secret field is the kind’s, not a fixed name', () => {
       baseUrl: undefined,
       providerConfig: { nodeId: 'mac', apiKey: 'not-a-secret-here' },
     })
-    expect(redactProfileForRead(apple).providerConfig).toEqual({
+    expect(redactKey(apple).providerConfig).toEqual({
       nodeId: 'mac',
       apiKey: 'not-a-secret-here',
     })

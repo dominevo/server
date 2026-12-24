@@ -274,6 +274,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
 
     const stream: TestChatStreamDeps = {
       getProfile: (profileId) => store.getById(profileId),
+      lockedReason: (profileId) => store.lockedReason(profileId),
       openStream: (request, opts) =>
         client.openStream(
           {

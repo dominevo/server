@@ -55,6 +55,26 @@ describe('assembleAi', () => {
     expect(rows.map((r) => r.id)).toContain(SEED_PROFILE_ID)
   })
 
+  it('the hub moves plain header values to the keychain before it serves a provider', async () => {
+    const world = await makeAiRecords()
+    world.seed('llm-providers', {
+      id: 'prov-old',
+      data: {
+        providerType: 'openai-compatible',
+        name: 'Gateway',
+        providerConfig: {
+          baseUrl: 'https://llm.example.com/v1',
+          extraHeaders: [{ name: 'X-Gateway', value: 'fake-gateway-token' }],
+        },
+      },
+    })
+    await assembleAi({ ...baseDeps(true), records: world.records })
+    const stored = JSON.stringify(world.tables.get('llm-providers')?.get('prov-old')?.data)
+    expect(stored).toContain('X-Gateway')
+    expect(stored).not.toContain('fake-gateway-token')
+    expect([...world.keychain.values.values()]).toEqual(['fake-gateway-token'])
+  })
+
   it('the hub refuses to assemble without ctx.records', async () => {
     await expect(assembleAi(baseDeps(true))).rejects.toThrow(/needs ctx.records/)
   })
