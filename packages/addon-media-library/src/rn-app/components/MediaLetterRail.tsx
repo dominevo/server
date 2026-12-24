@@ -6,6 +6,7 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
+import { useBottomInset } from '../media-bottom-inset.js'
 import type { MediaBrowseLetter } from '../media-browse.js'
 import { letterJumpLabel } from '../media-browse-labels.js'
 import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
@@ -30,9 +31,11 @@ export function MediaLetterRail({
 }: MediaLetterRailProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
+  // The section bar floats over the page: the last letter ends above it, as the list does.
+  const bottom = useBottomInset(SPACING.sm)
   return (
     <View
-      style={styles.rail}
+      style={[styles.rail, { bottom }]}
       testID="media-letter-rail"
       accessibilityLabel={t('media.browse.letters')}
     >
@@ -66,7 +69,6 @@ const styles = StyleSheet.create({
   rail: {
     position: 'absolute',
     top: SPACING.lg,
-    bottom: SPACING.lg,
     right: 0,
     width: LETTER_RAIL_WIDTH,
     alignItems: 'center',
