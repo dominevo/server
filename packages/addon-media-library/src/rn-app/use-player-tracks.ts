@@ -11,6 +11,7 @@ import { embeddedTracks, toPlayerTrack } from './media-player-tracks.js'
 import {
   applyPreferences,
   audioPickToRemember,
+  externalSubtitlePickToRemember,
   subtitlePickToRemember,
   type PlayerTrack,
 } from './media-tracks.js'
@@ -43,15 +44,12 @@ export interface PlayerTracks {
   readonly onTextTracks: (data: OnTextTracksData) => void
   readonly pickAudio: (index: number) => void
   readonly pickText: (index: number | null) => void
-  readonly pickExternal: (id: string) => void
+  /** `language`: what the subtitle file says it is in, or `null`. */
+  readonly pickExternal: (id: string, language: string | null) => void
   readonly changeDelay: (ms: number) => void
 }
 
-export function usePlayerTracks({
-  itemId,
-  seriesId,
-  positionMs,
-}: PlayerTracksInput): PlayerTracks {
+export function usePlayerTracks({ itemId, seriesId, positionMs }: PlayerTracksInput): PlayerTracks {
   const hydrated = useMediaPrefsStore((s) => s.hydrated)
   const prefs = usePlaybackPrefs().values
   const preferredAudio = prefs.audioLanguage
@@ -123,8 +121,11 @@ export function usePlayerTracks({
     setExternalId(null)
     setText(index)
   }
-  const pickExternal = (id: string): void => {
+  // Subtitles picked from a file are subtitles chosen: without this a remembered "off" would hide them at the next episode.
+  const pickExternal = (id: string, language: string | null): void => {
     picked.current = true
+    const pick = externalSubtitlePickToRemember(language)
+    if (pick !== null) series.remember(pick)
     reloadAt.current = reloadPositionFor(
       { externalId, delayMs },
       { externalId: id, delayMs },

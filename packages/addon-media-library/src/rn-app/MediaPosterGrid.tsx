@@ -5,6 +5,7 @@
  */
 import React from 'react'
 import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { cardMenuProps } from './media-card-menu.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { gridLayout, GRID_GAP } from './media-grid.js'
@@ -22,6 +23,7 @@ import { useMediaUrls } from './use-media.js'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useBottomInset } from './media-bottom-inset.js'
 import { useMediaNav } from './use-media-nav.js'
+import { useMediaT } from './use-media-t.js'
 
 export interface MediaPosterGridProps {
   readonly items: readonly MediaItemSummary[]
@@ -41,6 +43,7 @@ export function MediaPosterGrid({
   const nav = useMediaNav()
   const urls = useMediaUrls()
   const watchMenu = useWatchMenu()
+  const t = useMediaT()
   const gridActions = (item: MediaItemSummary): WatchMenuRequest['actions'] => {
     const shape = watchMenuShape(item.kind)
     if (shape === 'series') return watchMenu.seriesActions(item.id)
@@ -69,13 +72,15 @@ export function MediaPosterGrid({
               haptics.tap()
               nav.open(itemPath(item))
             }}
-            onLongPress={() =>
-              watchMenu.open({
-                title: item.title,
-                actions: gridActions(item),
-                run: async (watched) => singleOutcome(await watchMenu.markItem(item.id, watched)),
-              })
-            }
+            {...cardMenuProps(
+              () =>
+                watchMenu.open({
+                  title: item.title,
+                  actions: gridActions(item),
+                  run: async (watched) => singleOutcome(await watchMenu.markItem(item.id, watched)),
+                }),
+              t('media.common.options'),
+            )}
           >
             <MediaPoster
               uri={urls.resolve(item.posterPath)}

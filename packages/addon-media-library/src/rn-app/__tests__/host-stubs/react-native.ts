@@ -69,24 +69,57 @@ function bottomOf(style: unknown): number | undefined {
   return typeof v === 'number' ? v : undefined
 }
 
+interface PressableAction {
+  readonly name: string
+  readonly label?: string
+}
 interface PressableProps extends BoxProps {
   readonly onPress?: () => void
-  /** Driven in a spec by the context-menu event (a long press has no DOM event). */
+  /** A long press has no DOM event: a spec drives it with `longPress(element)`. */
   readonly onLongPress?: () => void
+  /** The browser's own event: the secondary click and the keyboard's menu key. */
+  readonly onContextMenu?: (e: { readonly preventDefault: () => void }) => void
+  readonly accessibilityActions?: readonly PressableAction[]
+  /** What a screen reader runs: a spec drives it with `accessibilityAction(element, name)`. */
+  readonly onAccessibilityAction?: (e: {
+    readonly nativeEvent: { readonly actionName: string }
+  }) => void
   readonly disabled?: boolean
   readonly style?: unknown
 }
+
+/** What each rendered pressable was given, for the gestures the DOM has no event for. */
+const pressables = new WeakMap<Element, PressableProps>()
+
+/** A long press on a rendered pressable (touch). */
+export function longPress(element: Element): void {
+  pressables.get(element)?.onLongPress?.()
+}
+
+/** The accessibility actions a rendered pressable offers a screen reader. */
+export function accessibilityActionsOf(element: Element): readonly PressableAction[] {
+  return pressables.get(element)?.accessibilityActions ?? []
+}
+
+/** A screen reader running one of a pressable's accessibility actions. */
+export function accessibilityAction(element: Element, actionName: string): void {
+  pressables.get(element)?.onAccessibilityAction?.({ nativeEvent: { actionName } })
+}
+
 export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
   return createElement(
     'button',
     {
       type: 'button',
+      ref: (element: Element | null) => {
+        if (element !== null) pressables.set(element, p)
+      },
       'data-testid': p.testID,
       'aria-label': p.accessibilityLabel,
       'data-bottom': bottomOf(p.style),
       disabled: p.disabled === true,
       onClick: () => p.onPress?.(),
-      onContextMenu: () => p.onLongPress?.(),
+      onContextMenu: p.onContextMenu,
     },
     p.children,
   )

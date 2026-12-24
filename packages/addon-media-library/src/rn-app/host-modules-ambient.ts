@@ -105,6 +105,14 @@ declare module 'react-native' {
       readonly disabled?: boolean
       readonly expanded?: boolean
     }
+    /** Actions a screen reader offers under the element, by name. */
+    readonly accessibilityActions?: readonly {
+      readonly name: string
+      readonly label?: string
+    }[]
+    readonly onAccessibilityAction?: (e: {
+      readonly nativeEvent: { readonly actionName: string }
+    }) => void
     readonly testID?: string
   }
   export interface ViewProps extends AccessibilityProps, GestureResponderHandlers {
@@ -127,6 +135,8 @@ declare module 'react-native' {
     readonly hitSlop?: number
     readonly onPress?: (e: GestureResponderEvent) => void
     readonly onLongPress?: () => void
+    /** Web only: the secondary click and the keyboard's menu key. Ignored on a phone. */
+    readonly onContextMenu?: (e: { readonly preventDefault: () => void }) => void
     readonly onLayout?: (e: LayoutChangeEvent) => void
   }
   export interface ScrollViewProps {

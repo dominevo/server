@@ -1,6 +1,8 @@
 /**
  * media-prefs-store — the media surface's own preferences, kept on this device. All are the
- * device's, except what happens in an intro, which is kept per signed-in person.
+ * device's, except what happens in an intro, which is kept per signed-in person. The playback ones
+ * are the person's and the hub keeps them (`use-playback-prefs`): here they are this device's copy,
+ * what plays while the hub has not answered or cannot be reached.
  *
  * Only a preference the player really reads lives here: "play the next episode
  * automatically", "still watching?", the subtitle size, what happens in an intro and the
@@ -135,6 +137,51 @@ interface MediaPrefsState extends MediaPrefs {
   setStillWatchingAfter: (value: number) => void
   setSubtitleSize: (value: SubtitleSize) => void
   setIntroSkip: (userId: string, value: IntroSkipMode) => void
+  /**
+   * Several playback values at once, stored in one write: a change made while the hub keeps none,
+   * or the hub's own values copied here so the player has the latest when the hub is unreachable.
+   * What happens in an intro is per person: without a user id it is left as it is.
+   */
+  setPlayback: (values: PlaybackValuesPatch, userId: string | null) => void
+}
+
+/** The playback values of this store a caller may name; a field left out is not touched. */
+export interface PlaybackValuesPatch {
+  readonly autoplayNext?: boolean | undefined
+  readonly stillWatching?: boolean | undefined
+  readonly stillWatchingAfter?: number | undefined
+  readonly introSkip?: IntroSkipMode | undefined
+  readonly audioLanguage?: string | undefined
+  readonly subtitleLanguage?: string | undefined
+}
+
+/** `prefs` with `values` applied; the same object when nothing would change (no write then). */
+export function withPlaybackValues(
+  prefs: MediaPrefs,
+  values: PlaybackValuesPatch,
+  userId: string | null,
+): MediaPrefs {
+  const introSkip = userId === null ? undefined : values.introSkip
+  const next: MediaPrefs = {
+    ...prefs,
+    autoplayNext: values.autoplayNext ?? prefs.autoplayNext,
+    stillWatching: values.stillWatching ?? prefs.stillWatching,
+    stillWatchingAfter: values.stillWatchingAfter ?? prefs.stillWatchingAfter,
+    audioLanguage: values.audioLanguage ?? prefs.audioLanguage,
+    subtitleLanguage: values.subtitleLanguage ?? prefs.subtitleLanguage,
+    introSkipByUser:
+      userId === null || introSkip === undefined || prefs.introSkipByUser[userId] === introSkip
+        ? prefs.introSkipByUser
+        : { ...prefs.introSkipByUser, [userId]: introSkip },
+  }
+  const same =
+    next.autoplayNext === prefs.autoplayNext &&
+    next.stillWatching === prefs.stillWatching &&
+    next.stillWatchingAfter === prefs.stillWatchingAfter &&
+    next.audioLanguage === prefs.audioLanguage &&
+    next.subtitleLanguage === prefs.subtitleLanguage &&
+    next.introSkipByUser === prefs.introSkipByUser
+  return same ? prefs : next
 }
 
 function persist(prefs: MediaPrefs): void {
@@ -197,6 +244,20 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
   },
   setIntroSkip: (userId, value) => {
     set({ introSkipByUser: { ...get().introSkipByUser, [userId]: value } })
+    persist(get())
+  },
+  setPlayback: (values, userId) => {
+    const current = get()
+    const next = withPlaybackValues(current, values, userId)
+    if (next === current) return
+    set({
+      autoplayNext: next.autoplayNext,
+      stillWatching: next.stillWatching,
+      stillWatchingAfter: next.stillWatchingAfter,
+      audioLanguage: next.audioLanguage,
+      subtitleLanguage: next.subtitleLanguage,
+      introSkipByUser: next.introSkipByUser,
+    })
     persist(get())
   },
 }))

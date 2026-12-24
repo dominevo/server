@@ -181,6 +181,14 @@ export function subtitlePickToRemember(
   return language.length > 0 ? { subtitleMode: 'language', subtitleLanguage: language } : null
 }
 
+/** An external subtitle file picked in the sheet: remembered by its language, like a track of the file; `null` when it names none. */
+export function externalSubtitlePickToRemember(
+  language: string | null | undefined,
+): SubtitlePickToRemember | null {
+  const named = language?.trim() ?? ''
+  return named.length > 0 ? { subtitleMode: 'language', subtitleLanguage: named } : null
+}
+
 /** "0.5×", "1×", "1.25×". */
 export function speedLabel(speed: number): string {
   return `${speed}×`
@@ -206,7 +214,8 @@ export function applyPreferences({
   ...input
 }: PreferenceInput): TrackChoice {
   if (picked || !hydrated) return current
-  const choice = series === undefined ? chooseTracks(input) : chooseSeriesTracks({ ...input, series })
+  const choice =
+    series === undefined ? chooseTracks(input) : chooseSeriesTracks({ ...input, series })
   const fallbackAudio = input.audioTracks.find((track) => track.selected === true)?.index ?? null
   return { audio: choice.audio ?? fallbackAudio, text: choice.text }
 }

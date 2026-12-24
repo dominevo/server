@@ -58,6 +58,11 @@ export interface PausedElsewhere {
   readonly positionMs: number
   /** When it was left there. */
   readonly updatedAt: number
+  /**
+   * The other device is still reporting, by the hub's clock (`MediaProgress.recent`): "Playing on".
+   * Otherwise "Paused on". A hub that does not say never claims a playback.
+   */
+  readonly playing: boolean
 }
 
 export interface PausedElsewhereInput {
@@ -86,6 +91,7 @@ export function pausedElsewhere({
     deviceName: device.name,
     positionMs: resumeMs,
     updatedAt: progress.updatedAt,
+    playing: progress.recent === true,
   }
 }
 

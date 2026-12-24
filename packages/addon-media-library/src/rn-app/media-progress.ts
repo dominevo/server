@@ -10,10 +10,11 @@
  *
  * Pure — no React, no I/O.
  */
+import { PROGRESS_WRITE_INTERVAL_MS } from '../progress-cadence.js'
 import type { MediaContinueEntry, MediaItemSummary, MediaProgress } from './media-model.js'
 
-/** At most one progress write per this long while playing. */
-export const PROGRESS_WRITE_INTERVAL_MS = 15_000
+/** At most one progress write per this long while playing; the hub reads the same number. */
+export { PROGRESS_WRITE_INTERVAL_MS } from '../progress-cadence.js'
 /** A position that moved less than this since the last write is not worth one. */
 export const PROGRESS_MIN_MOVE_MS = 1_000
 /** From this fraction of the duration an item is watched (the hub applies the same 90 %). */

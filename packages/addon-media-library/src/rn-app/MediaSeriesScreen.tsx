@@ -7,6 +7,7 @@
  * unwatched episode of the season, centred.
  */
 import { MediaErrorState } from './MediaErrorState.js'
+import { cardMenuProps } from './media-card-menu.js'
 import { authedSource, type MediaUrls } from './media-urls.js'
 import { useIsFocused } from '@react-navigation/native'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -613,7 +614,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           disabled={!episode.playable}
           style={[styles.rowMain, { opacity: episode.playable ? 1 : 0.5 }]}
           onPress={() => onPlay(episode)}
-          onLongPress={() => onMenu(episode)}
+          {...cardMenuProps(() => onMenu(episode), t('media.common.options'))}
         >
           <MediaPoster
             uri={thumb}

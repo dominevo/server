@@ -1,19 +1,27 @@
 /**
- * use-playback-prefs — the playback preferences of the signed-in person, read from and written
- * to the hub. A hub without the methods answers nothing: the values of this device are used and
- * written, as before, and the settings screen says so. While the hub has not answered, the
- * device's values are what the player reads, so playback never waits.
+ * use-playback-prefs — the playback preferences of the signed-in person. The hub keeps them; this
+ * device keeps a copy, and that copy is what the player and the settings screen use whenever the
+ * hub's values are not known: before it answers, when the read failed, or against a hub without
+ * the methods (where the device is the only home, as before). The settings are therefore always
+ * usable, and playback never waits.
  *
- * The first read on a device also hands the person's old device values to the hub, once, and only
- * where the hub holds nothing (`onlyUnset`): a choice already on the hub is never replaced.
+ * - A value read from the hub refreshes the device's copy.
+ * - A change made while the hub's values are not known is kept on the device and sent as soon as
+ *   the hub answers a read.
+ * - The first time, the device hands the person's old device values to the hub, only where the hub
+ *   holds nothing (`onlyUnset`). It is its own step: a hub that refuses it changes nothing on
+ *   screen, and it is tried again at the next open.
  */
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCapClient, useKitStorage } from '@dominevo/viewer-kit'
 import type { MediaPlaybackPrefs, MediaPlaybackPrefsPatch } from '@dominevo/types'
 import {
+  afterAnsweredWrite,
+  afterRefusedWrite,
   devicePlaybackPrefs,
   handoverValues,
+  hubHeldValues,
   hubPlaybackPrefs,
   parsePlaybackPrefs,
   type PlaybackPrefsValues,
@@ -25,6 +33,7 @@ import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
 
 export const PLAYBACK_PREFS_KEY = [...MEDIA_KEY, 'playbackPrefs'] as const
+const HANDOVER_KEY = [...MEDIA_KEY, 'playbackPrefsHandover'] as const
 export const HANDOVER_NAMESPACE = 'media'
 export const HANDOVER_FLAG = 'playback-prefs-handed-over'
 
@@ -38,13 +47,31 @@ export type PlaybackPrefsSource = 'hub' | 'device' | 'pending' | 'failed'
 export interface PlaybackPrefsHandle {
   readonly values: PlaybackPrefsValues
   readonly source: PlaybackPrefsSource
-  /** Whether a change can be made now: on the hub, or on this device for a hub without the methods. */
-  readonly writable: boolean
+  /** Always takes the change: on the hub when its values are known, else on this device. */
   readonly set: (patch: MediaPlaybackPrefsPatch) => void
+  /** Ask the hub again (after a read that failed). */
+  readonly retry: () => void
 }
 
 /** `null`: the hub has no such methods. */
 type HubPrefs = MediaPlaybackPrefs | null
+
+interface UnsentChange {
+  /** Who made it; it is sent only for the same person. */
+  readonly userId: string | null
+  readonly patch: MediaPlaybackPrefsPatch
+}
+
+/** What the person changed while the hub's values were not known; sent after the next read that answers. */
+let unsent: UnsentChange | null = null
+/** Writes on their way to the hub: while more than one runs, an answer speaks only for its own fields. */
+let writing = 0
+
+/** Forget what waits to be sent (specs only: each starts with nothing waiting). */
+export function resetUnsentPlaybackPrefsForTests(): void {
+  unsent = null
+  writing = 0
+}
 
 export function usePlaybackPrefs(): PlaybackPrefsHandle {
   const client = useCapClient()
@@ -59,77 +86,129 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
     void hydrate()
   }, [hydrate])
   const deviceValues = useMemo(() => devicePlaybackPrefs(device, userId), [device, userId])
+  const me = useRef(userId)
+  me.current = userId
+  const refused = useRef((): void => undefined)
+  refused.current = () => notice({ title: t('media.settings.saveFailed') })
 
   const hub = useQuery({
-    queryKey: [...PLAYBACK_PREFS_KEY, userId],
-    // the hand-over needs to know whose values these are, what the device holds and whether it already ran
-    enabled: userId !== null && device.hydrated && storage.ready,
+    queryKey: PLAYBACK_PREFS_KEY,
     staleTime: 60_000,
     queryFn: async (): Promise<HubPrefs> => {
-      const read = parsePlaybackPrefs(await client.query(MEDIA_CAP, 'getPlaybackPrefs', {}))
-      if (read === null) return null
-      if ((await storage.getItem(HANDOVER_FLAG)) !== null) return read
-      const values = handoverValues(deviceValues)
-      // A refused hand-over fails the read: the device's values stay in use and it is tried again.
-      const after =
-        Object.keys(values).length === 0
-          ? read
-          : parsePlaybackPrefs(
-              await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values, onlyUnset: true }),
-            )
-      if (after === null) throw new Error('playback preferences hand-over not answered')
+      let known = parsePlaybackPrefs(await client.query(MEDIA_CAP, 'getPlaybackPrefs', {}))
+      // What the person changed meanwhile goes first, so the hub's answer already carries it.
+      while (known !== null && unsent !== null && unsent.userId === me.current) {
+        const { patch } = unsent
+        unsent = null
+        try {
+          known =
+            parsePlaybackPrefs(
+              await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }),
+            ) ?? known
+        } catch {
+          // the hub answers reads and refused this write: its values are shown, and the person is told
+          refused.current()
+        }
+      }
+      return known
+    },
+  })
+  const hubData = hub.data
+  // A read that failed stays "failed" while it is asked again: the line and its retry do not blink.
+  const failed = hub.isError || hub.errorUpdateCount > 0
+  const source: PlaybackPrefsSource =
+    hubData === undefined ? (failed ? 'failed' : 'pending') : hubData === null ? 'device' : 'hub'
+  const held = hubData ?? null
+
+  // The device's copy follows the hub, so the latest values play when the hub cannot be reached.
+  const deviceReady = device.hydrated
+  const setPlayback = device.setPlayback
+  useEffect(() => {
+    if (held === null || !deviceReady) return
+    setPlayback(hubHeldValues(held), userId)
+  }, [held, deviceReady, setPlayback, userId])
+
+  // The hand-over: once per person and device, apart from the read, so its failure hides nothing.
+  useQuery({
+    queryKey: [...HANDOVER_KEY, userId],
+    enabled: held !== null && userId !== null && deviceReady && storage.ready,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    queryFn: async (): Promise<true> => {
+      if ((await storage.getItem(HANDOVER_FLAG)) !== null) return true
+      const known = queryClient.getQueryData<HubPrefs>(PLAYBACK_PREFS_KEY) ?? null
+      if (known === null) throw new Error('playback preferences not known')
+      const values = handoverValues(
+        devicePlaybackPrefs(useMediaPrefsStore.getState(), userId),
+        known,
+      )
+      if (Object.keys(values).length > 0) {
+        const after = parsePlaybackPrefs(
+          await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values, onlyUnset: true }),
+        )
+        // not answered: the flag stays unset and the next open asks again
+        if (after === null) throw new Error('playback preferences hand-over not answered')
+        queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, after)
+      }
       await storage.setItem(HANDOVER_FLAG, String(Date.now()))
-      return after
+      return true
     },
   })
 
-  const source: PlaybackPrefsSource = hub.isSuccess
-    ? hub.data === null
-      ? 'device'
-      : 'hub'
-    : hub.isError
-      ? 'failed'
-      : 'pending'
-  const hubData = hub.data ?? null
   const values = useMemo(
-    () => (hubData === null ? deviceValues : hubPlaybackPrefs(hubData)),
-    [hubData, deviceValues],
+    () => (held === null ? deviceValues : hubPlaybackPrefs(held)),
+    [held, deviceValues],
   )
 
-  const key = hub.isSuccess ? [...PLAYBACK_PREFS_KEY, userId] : null
+  const refetch = hub.refetch
+  const retry = useCallback((): void => {
+    void refetch()
+  }, [refetch])
+
   const set = useCallback(
     (patch: MediaPlaybackPrefsPatch): void => {
-      if (source === 'device') {
-        writeDevice(patch, userId)
+      const before = queryClient.getQueryData<HubPrefs>(PLAYBACK_PREFS_KEY)
+      if (before === null) {
+        // a hub without the methods: this device is where these preferences live
+        useMediaPrefsStore.getState().setPlayback(patch, userId)
         return
       }
-      if (source !== 'hub' || key === null || hubData === null) return
-      // shown at once, put back when the hub refuses
-      queryClient.setQueryData<HubPrefs>(key, { ...hubData, ...patch })
+      if (before === undefined) {
+        // the hub's values are not known: kept here, used here, and sent once the hub answers
+        useMediaPrefsStore.getState().setPlayback(patch, userId)
+        unsent = {
+          userId,
+          patch: { ...(unsent !== null && unsent.userId === userId ? unsent.patch : {}), ...patch },
+        }
+        if (queryClient.getQueryState(PLAYBACK_PREFS_KEY)?.fetchStatus === 'idle') void refetch()
+        return
+      }
+      // shown at once; a refusal puts back only what this change touched
+      writing += 1
+      queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, { ...before, ...patch })
       client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }).then(
         (raw) => {
+          writing -= 1
           const answered = parsePlaybackPrefs(raw)
-          if (answered !== null) queryClient.setQueryData<HubPrefs>(key, answered)
+          if (answered === null) return
+          queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, (current) =>
+            current === null || current === undefined || writing === 0
+              ? answered
+              : afterAnsweredWrite(current, patch, answered),
+          )
         },
         () => {
-          queryClient.setQueryData<HubPrefs>(key, hubData)
-          notice({ title: t('media.settings.saveFailed') })
+          writing -= 1
+          queryClient.setQueryData<HubPrefs>(PLAYBACK_PREFS_KEY, (current) =>
+            current === null || current === undefined
+              ? current
+              : afterRefusedWrite(current, patch, before),
+          )
+          refused.current()
         },
       )
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is rebuilt each render from the same parts
-    [source, userId, hubData, queryClient, client, notice, t],
+    [userId, queryClient, client, refetch],
   )
-  return { values, source, writable: source === 'hub' || source === 'device', set }
-}
-
-/** A hub without the methods: the change is kept on this device, where these preferences used to live. */
-function writeDevice(patch: MediaPlaybackPrefsPatch, userId: string | null): void {
-  const store = useMediaPrefsStore.getState()
-  if (patch.autoplayNext !== undefined) store.setAutoplayNext(patch.autoplayNext)
-  if (patch.stillWatching !== undefined) store.setStillWatching(patch.stillWatching)
-  if (patch.stillWatchingAfter !== undefined) store.setStillWatchingAfter(patch.stillWatchingAfter)
-  if (patch.audioLanguage !== undefined) store.setAudioLanguage(patch.audioLanguage)
-  if (patch.subtitleLanguage !== undefined) store.setSubtitleLanguage(patch.subtitleLanguage)
-  if (patch.introSkip !== undefined && userId !== null) store.setIntroSkip(userId, patch.introSkip)
+  return { values, source, set, retry }
 }

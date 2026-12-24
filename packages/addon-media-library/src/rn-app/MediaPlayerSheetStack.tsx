@@ -43,7 +43,7 @@ export interface MediaPlayerSheetStackProps {
   readonly delayMs: number
   readonly onAudio: (index: number) => void
   readonly onText: (index: number | null) => void
-  readonly onExternal: (id: string) => void
+  readonly onExternal: (id: string, language: string | null) => void
   readonly onDelay: (ms: number) => void
   readonly speed: number
   readonly onSpeed: (speed: number) => void
@@ -118,7 +118,7 @@ export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.
           itemId={props.itemId}
           language={props.onlineLanguage}
           onPicked={(sub) => {
-            props.onExternal(sub.id)
+            props.onExternal(sub.id, sub.language ?? null)
             close()
           }}
           onOpenSettings={() => {

@@ -22,7 +22,8 @@ export const EN: MediaCatalog = {
     'media.search.elsewhere.none': 'Not on your streaming services',
     'media.search.elsewhere.where': 'Where to watch',
     'media.settings.title': 'Media settings',
-    'media.settings.playback': 'Playback · on all your devices',
+    'media.settings.playback': 'Playback',
+    'media.settings.playbackEverywhere': 'Playback · on all your devices',
     'media.blocks.title': 'Blocked items',
     'media.blocks.add': 'Add a series or movie',
     'media.blocks.addTitle': 'Block a series or movie',
@@ -309,6 +310,7 @@ export const EN: MediaCatalog = {
     'media.common.retry': 'Retry',
     'media.common.close': 'Close',
     'media.common.ok': 'OK',
+    'media.common.options': 'Options',
     'media.home.removeContinue': 'Remove from Continue watching',
     'media.home.removeContinueFailed':
       'Could not remove it from Continue watching. If it keeps failing, the hub may need an update.',
@@ -319,9 +321,13 @@ export const EN: MediaCatalog = {
       'The language chosen inside a series is remembered for the whole series.',
     'media.settings.onDeviceOnly':
       'This hub does not keep playback settings per person yet. Until it is updated they stay on this device only.',
+    'media.settings.pending':
+      'Reading your settings from the hub. Until then the ones of this device apply.',
     'media.settings.loadFailed':
-      'Could not read your playback settings. They appear here once the hub answers.',
+      'Could not read your settings from the hub. The ones of this device apply; changes are sent once the hub answers.',
     'media.settings.saveFailed': 'Could not save the setting',
+    'media.playing.on': 'Playing on {{name}} · {{position}}',
+    'media.playing.onAnother': 'Playing on another device · {{position}}',
     'media.paused.on': 'Paused on {{name}} at {{position}}',
     'media.paused.onAnother': 'Paused on another device at {{position}}',
     'media.paused.today': 'today at {{time}}',

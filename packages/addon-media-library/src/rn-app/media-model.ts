@@ -80,6 +80,8 @@ export function parseProgress(raw: unknown): MediaProgress | null {
     updatedAt,
     watched: raw.watched === true,
     device: parseProgressDevice(raw.device),
+    // the hub's own judgement that the device is still reporting; left out by a hub that makes none
+    ...(raw.recent === true ? { recent: true } : {}),
   }
 }
 

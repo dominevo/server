@@ -91,21 +91,105 @@ export function hubPlaybackPrefs(hub: MediaPlaybackPrefs): PlaybackPrefsValues {
 /**
  * What a device hands to the hub the first time: only what the person CHANGED here. A value still
  * at its default says nothing, and sending it would make this device's default beat a choice made
- * on another device later.
+ * on another device later. And only where the hub holds NOTHING: this device's copy of a value the
+ * hub already keeps is the hub's own, not something to hand over.
  */
-export function handoverValues(device: PlaybackPrefsValues): MediaPlaybackPrefsPatch {
+export function handoverValues(
+  device: PlaybackPrefsValues,
+  hub: MediaPlaybackPrefs,
+): MediaPlaybackPrefsPatch {
   const d = DEFAULT_PLAYBACK_PREFS
   return {
-    ...(device.autoplayNext !== d.autoplayNext ? { autoplayNext: device.autoplayNext } : {}),
-    ...(device.stillWatching !== d.stillWatching ? { stillWatching: device.stillWatching } : {}),
-    ...(device.stillWatchingAfter !== d.stillWatchingAfter
+    ...(hub.autoplayNext === null && device.autoplayNext !== d.autoplayNext
+      ? { autoplayNext: device.autoplayNext }
+      : {}),
+    ...(hub.stillWatching === null && device.stillWatching !== d.stillWatching
+      ? { stillWatching: device.stillWatching }
+      : {}),
+    ...(hub.stillWatchingAfter === null && device.stillWatchingAfter !== d.stillWatchingAfter
       ? { stillWatchingAfter: device.stillWatchingAfter }
       : {}),
-    ...(device.introSkip !== d.introSkip ? { introSkip: device.introSkip } : {}),
-    ...(device.audioLanguage !== d.audioLanguage ? { audioLanguage: device.audioLanguage } : {}),
-    ...(device.subtitleLanguage !== d.subtitleLanguage
+    ...(hub.introSkip === null && device.introSkip !== d.introSkip
+      ? { introSkip: device.introSkip }
+      : {}),
+    ...(hub.audioLanguage === null && device.audioLanguage !== d.audioLanguage
+      ? { audioLanguage: device.audioLanguage }
+      : {}),
+    ...(hub.subtitleLanguage === null && device.subtitleLanguage !== d.subtitleLanguage
       ? { subtitleLanguage: device.subtitleLanguage }
       : {}),
+  }
+}
+
+/** The fields the hub HOLDS a usable value for: what this device copies, leaving its own value where the hub holds none. */
+export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch {
+  const after = STILL_WATCHING_OPTIONS.find((n) => n === hub.stillWatchingAfter)
+  return {
+    ...(hub.autoplayNext !== null ? { autoplayNext: hub.autoplayNext } : {}),
+    ...(hub.stillWatching !== null ? { stillWatching: hub.stillWatching } : {}),
+    ...(after !== undefined ? { stillWatchingAfter: after } : {}),
+    ...(hub.introSkip !== null ? { introSkip: hub.introSkip } : {}),
+    ...(hub.audioLanguage !== null ? { audioLanguage: hub.audioLanguage } : {}),
+    ...(hub.subtitleLanguage !== null ? { subtitleLanguage: hub.subtitleLanguage } : {}),
+  }
+}
+
+/** One field after a write of `patch` failed: back to `before` only if it still shows what that write put. */
+function fieldAfterRefusal<K extends keyof MediaPlaybackPrefs>(
+  field: K,
+  current: MediaPlaybackPrefs,
+  patch: MediaPlaybackPrefsPatch,
+  before: MediaPlaybackPrefs,
+): MediaPlaybackPrefs[K] {
+  return patch[field] !== undefined && current[field] === patch[field]
+    ? before[field]
+    : current[field]
+}
+
+/**
+ * What is shown after the hub refused `patch`: only the fields that write named go back to what
+ * they were, and only where a later change has not replaced them. Everything else stays.
+ */
+export function afterRefusedWrite(
+  current: MediaPlaybackPrefs,
+  patch: MediaPlaybackPrefsPatch,
+  before: MediaPlaybackPrefs,
+): MediaPlaybackPrefs {
+  return {
+    autoplayNext: fieldAfterRefusal('autoplayNext', current, patch, before),
+    stillWatching: fieldAfterRefusal('stillWatching', current, patch, before),
+    stillWatchingAfter: fieldAfterRefusal('stillWatchingAfter', current, patch, before),
+    introSkip: fieldAfterRefusal('introSkip', current, patch, before),
+    audioLanguage: fieldAfterRefusal('audioLanguage', current, patch, before),
+    subtitleLanguage: fieldAfterRefusal('subtitleLanguage', current, patch, before),
+  }
+}
+
+function fieldAnswered<K extends keyof MediaPlaybackPrefs>(
+  field: K,
+  current: MediaPlaybackPrefs,
+  patch: MediaPlaybackPrefsPatch,
+  answered: MediaPlaybackPrefs,
+): MediaPlaybackPrefs[K] {
+  return patch[field] !== undefined ? answered[field] : current[field]
+}
+
+/**
+ * What is shown after the hub answered one write while another is still on its way: the answer for
+ * the fields that write named, and what is shown now for the rest (the other write's value).
+ */
+export function afterAnsweredWrite(
+  current: MediaPlaybackPrefs,
+  patch: MediaPlaybackPrefsPatch,
+  answered: MediaPlaybackPrefs,
+): MediaPlaybackPrefs {
+  return {
+    autoplayNext: fieldAnswered('autoplayNext', current, patch, answered),
+    stillWatching: fieldAnswered('stillWatching', current, patch, answered),
+    stillWatchingAfter: fieldAnswered('stillWatchingAfter', current, patch, answered),
+    introSkip: fieldAnswered('introSkip', current, patch, answered),
+    audioLanguage: fieldAnswered('audioLanguage', current, patch, answered),
+    subtitleLanguage: fieldAnswered('subtitleLanguage', current, patch, answered),
   }
 }
 
@@ -118,7 +202,8 @@ export const NO_SERIES_LANGUAGE: MediaSeriesLanguage = {
 /** What the hub remembers for a series; `null` when it is not an answer (a hub without the method). */
 export function parseSeriesLanguage(raw: unknown): MediaSeriesLanguage | null {
   if (!isWire(raw)) return null
-  const mode = raw.subtitleMode === 'off' || raw.subtitleMode === 'language' ? raw.subtitleMode : null
+  const mode =
+    raw.subtitleMode === 'off' || raw.subtitleMode === 'language' ? raw.subtitleMode : null
   return {
     audioLanguage: text(raw.audioLanguage),
     subtitleMode: mode,

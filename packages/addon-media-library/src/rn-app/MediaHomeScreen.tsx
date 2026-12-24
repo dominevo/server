@@ -3,6 +3,7 @@
  * the next one after a finished episode), My list and Recently added. A shelf with nothing to say is not drawn; a failed read says so and
  * offers a retry, and an unanswered one shows shadows — never an empty home.
  */
+import { cardMenuProps } from './media-card-menu.js'
 import { useBottomInset } from './media-bottom-inset.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import React from 'react'
@@ -80,6 +81,7 @@ export function MediaHomeScreen(): React.JSX.Element {
     nav.open(playPath(item.id))
   }
   const watchMenu = useWatchMenu()
+  const menuLabel = t('media.common.options')
   const openWatchMenu = (item: MediaItemSummary, watched: boolean, fromContinue = false): void => {
     const inSeries = item.kind === 'episode' && item.seriesId !== null
     const target = inSeries ? item.seriesId! : item.id
@@ -162,7 +164,7 @@ export function MediaHomeScreen(): React.JSX.Element {
                       })
                 }`}
                 onPress={() => open(item)}
-                onLongPress={() => openWatchMenu(item, progress.watched, true)}
+                {...cardMenuProps(() => openWatchMenu(item, progress.watched, true), menuLabel)}
               >
                 <MediaPoster
                   uri={posterOf(item)}
@@ -207,7 +209,10 @@ export function MediaHomeScreen(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityLabel={item.title}
               onPress={() => open(item)}
-              onLongPress={() => openWatchMenu(item, item.progress?.watched === true)}
+              {...cardMenuProps(
+                () => openWatchMenu(item, item.progress?.watched === true),
+                menuLabel,
+              )}
             >
               <MediaPoster
                 uri={urls.resolve(item.posterPath)}
@@ -232,7 +237,10 @@ export function MediaHomeScreen(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityLabel={item.title}
               onPress={() => openRecent(item)}
-              onLongPress={() => openWatchMenu(item, item.progress?.watched === true)}
+              {...cardMenuProps(
+                () => openWatchMenu(item, item.progress?.watched === true),
+                menuLabel,
+              )}
             >
               <MediaPoster
                 uri={urls.resolve(item.posterPath)}

@@ -1,8 +1,10 @@
 /**
  * MediaPausedOnCard — on a title's own page when it was last watched on ANOTHER device of the
- * same person: "Paused on <device> at 41:07 · yesterday at 22:14" and "Continue here", which
- * plays on this device from that second. The sibling of `MediaCastBanner` (a title running on a
- * TV now), which speaks instead while it applies. Nothing here steers the other device.
+ * same person. Left there: the note "Paused on <device> at 41:07 · yesterday at 22:14", and the
+ * page's own "Resume at" button is the way on. Still reporting there (the hub says so): "Playing
+ * on <device> · 41:07" with "Continue here", which plays on this device from that second. The
+ * sibling of `MediaCastBanner` (a title running on a TV now), which speaks instead while it
+ * applies. Nothing here steers the other device.
  */
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -17,7 +19,7 @@ import { MediaOutlineButton } from './MediaOutlineButton.js'
 
 export interface MediaPausedOnCardProps {
   readonly paused: PausedElsewhere
-  /** Play on this device from where the other one stopped. */
+  /** Play on this device from where the other one is; offered while it is playing there. */
   readonly onContinue: () => void
 }
 
@@ -30,10 +32,11 @@ export function MediaPausedOnCard({
   const { computer } = useMediaDevice()
   const locale = useMediaLanguage()
   const position = formatClock(paused.positionMs)
+  const { playing } = paused
   const where =
     paused.deviceName === null
-      ? t('media.paused.onAnother', { position })
-      : t('media.paused.on', { name: paused.deviceName, position })
+      ? t(playing ? 'media.playing.onAnother' : 'media.paused.onAnother', { position })
+      : t(playing ? 'media.playing.on' : 'media.paused.on', { name: paused.deviceName, position })
   const when = pausedWhen(paused.updatedAt, Date.now(), locale)
   return (
     <View
@@ -41,20 +44,24 @@ export function MediaPausedOnCard({
       style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
     >
       <View style={styles.where}>
-        <Icon name="pause" size={18} color={colors.foregroundMuted} />
+        <Icon name={playing ? 'play' : 'pause'} size={18} color={colors.foregroundMuted} />
         <View style={styles.texts}>
           <Text style={[styles.text, TABULAR, { color: colors.foreground }]}>{where}</Text>
-          <Text style={[styles.when, TABULAR, { color: colors.foregroundMuted }]}>
-            {t(when.key, when.values)}
-          </Text>
+          {playing ? null : (
+            <Text style={[styles.when, TABULAR, { color: colors.foregroundMuted }]}>
+              {t(when.key, when.values)}
+            </Text>
+          )}
         </View>
       </View>
-      <MediaOutlineButton
-        icon={computer ? 'monitor' : 'smartphone'}
-        label={t('media.cast.continueHere')}
-        testID="media-paused-continue"
-        onPress={onContinue}
-      />
+      {playing ? (
+        <MediaOutlineButton
+          icon={computer ? 'monitor' : 'smartphone'}
+          label={t('media.cast.continueHere')}
+          testID="media-paused-continue"
+          onPress={onContinue}
+        />
+      ) : null}
     </View>
   )
 }

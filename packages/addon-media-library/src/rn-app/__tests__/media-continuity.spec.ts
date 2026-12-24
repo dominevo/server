@@ -77,7 +77,19 @@ describe('"Paused on <device>"', () => {
   ) => pausedElsewhere({ progress: parseProgress(progress(over)), resumeMs, thisDeviceId, onTv })
 
   it('is offered for a position left on another device', () => {
-    expect(ask()).toEqual({ deviceName: THERE.name, positionMs: 2_462_000, updatedAt: 1_000 })
+    expect(ask()).toEqual({
+      deviceName: THERE.name,
+      positionMs: 2_462_000,
+      updatedAt: 1_000,
+      playing: false,
+    })
+  })
+  it('is "playing on" only when the hub says the device reported just now', () => {
+    expect(ask({ recent: true })?.playing).toBe(true)
+    expect(ask({ recent: false })?.playing).toBe(false)
+    // a hub that does not say (an older one) never claims a playback
+    expect(ask({ recent: 'yes' })?.playing).toBe(false)
+    expect(parseProgress(progress())?.recent).toBeUndefined()
   })
   it('names no device when the hub knows no name for it', () => {
     expect(ask({ device: { id: THERE.id, name: null } })?.deviceName).toBeNull()
@@ -128,7 +140,15 @@ describe("the person's playback preferences on the hub", () => {
   it('hands over only what the person changed on this device', () => {
     const untouched = devicePlaybackPrefs(DEFAULT_MEDIA_PREFS, 'u1')
     expect(untouched).toEqual(DEFAULT_PLAYBACK_PREFS)
-    expect(handoverValues(untouched)).toEqual({})
+    const HOLDS_NOTHING = {
+      autoplayNext: null,
+      stillWatching: null,
+      stillWatchingAfter: null,
+      introSkip: null,
+      audioLanguage: null,
+      subtitleLanguage: null,
+    }
+    expect(handoverValues(untouched, HOLDS_NOTHING)).toEqual({})
     const changed = devicePlaybackPrefs(
       {
         ...DEFAULT_MEDIA_PREFS,
@@ -138,9 +158,14 @@ describe("the person's playback preferences on the hub", () => {
       },
       'u1',
     )
-    expect(handoverValues(changed)).toEqual({
+    expect(handoverValues(changed, HOLDS_NOTHING)).toEqual({
       autoplayNext: false,
       subtitleLanguage: 'it',
+      introSkip: 'auto',
+    })
+    // what the hub already holds is not this device's to hand over (its copy here is the hub's own)
+    expect(handoverValues(changed, { ...HOLDS_NOTHING, subtitleLanguage: 'en' })).toEqual({
+      autoplayNext: false,
       introSkip: 'auto',
     })
   })

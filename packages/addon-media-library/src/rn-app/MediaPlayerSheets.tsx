@@ -139,7 +139,7 @@ export interface MediaSubtitleSheetProps {
   readonly sizeAvailable: boolean
   readonly size: SubtitleSize
   readonly onText: (index: number | null) => void
-  readonly onExternal: (id: string) => void
+  readonly onExternal: (id: string, language: string | null) => void
   readonly onDelay: (ms: number) => void
   readonly onSize: (size: SubtitleSize) => void
   /** Open the online search (its own sheet). */
@@ -217,7 +217,7 @@ export function MediaSubtitleSheet({
                 selected={externalId === sub.id}
                 trailing={mark(externalId === sub.id)}
                 onPress={() => {
-                  onExternal(sub.id)
+                  onExternal(sub.id, sub.language ?? null)
                   onClose()
                 }}
               />

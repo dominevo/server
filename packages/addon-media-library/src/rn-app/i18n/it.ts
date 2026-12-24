@@ -22,7 +22,8 @@ export const IT: MediaCatalog = {
     'media.search.elsewhere.none': 'Non nei tuoi servizi di streaming',
     'media.search.elsewhere.where': 'Dove guardare',
     'media.settings.title': 'Impostazioni Media',
-    'media.settings.playback': 'Riproduzione · vale su tutti i tuoi dispositivi',
+    'media.settings.playback': 'Riproduzione',
+    'media.settings.playbackEverywhere': 'Riproduzione · vale su tutti i tuoi dispositivi',
     'media.blocks.title': 'Elementi bloccati',
     'media.blocks.add': 'Aggiungi una serie o un film',
     'media.blocks.addTitle': 'Blocca una serie o un film',
@@ -312,6 +313,7 @@ export const IT: MediaCatalog = {
     'media.common.retry': 'Riprova',
     'media.common.close': 'Chiudi',
     'media.common.ok': 'OK',
+    'media.common.options': 'Opzioni',
     'media.home.removeContinue': 'Rimuovi da Continua a guardare',
     'media.home.removeContinueFailed':
       'Impossibile rimuoverlo da Continua a guardare. Se continua a non riuscire, l’hub potrebbe dover essere aggiornato.',
@@ -322,9 +324,13 @@ export const IT: MediaCatalog = {
       'La lingua scelta dentro una serie viene ricordata per tutta la serie.',
     'media.settings.onDeviceOnly':
       'Questo hub non tiene ancora le impostazioni di riproduzione per persona. Finché non viene aggiornato restano solo su questo dispositivo.',
+    'media.settings.pending':
+      'Lettura delle tue impostazioni dall’hub in corso. Intanto valgono quelle di questo dispositivo.',
     'media.settings.loadFailed':
-      'Impossibile leggere le tue impostazioni di riproduzione. Compaiono qui appena l’hub risponde.',
+      'Impossibile leggere le tue impostazioni dall’hub. Valgono quelle di questo dispositivo; le modifiche vengono inviate appena l’hub risponde.',
     'media.settings.saveFailed': 'Impossibile salvare l’impostazione',
+    'media.playing.on': 'In riproduzione su {{name}} · {{position}}',
+    'media.playing.onAnother': 'In riproduzione su un altro dispositivo · {{position}}',
     'media.paused.on': 'In pausa su {{name}} a {{position}}',
     'media.paused.onAnother': 'In pausa su un altro dispositivo a {{position}}',
     'media.paused.today': 'oggi alle {{time}}',
