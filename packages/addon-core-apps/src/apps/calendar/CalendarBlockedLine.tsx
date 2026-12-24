@@ -1,7 +1,8 @@
 /**
  * CalendarBlockedLine — the one line between the nav row and the body that says some shown calendars cannot be read, so
- * their events are missing and an empty view is not "nothing planned" (planning#1474). On the phone it is a button to the
- * Calendars page; on the wide layout the list is already beside it and the line is plain text. It cannot be dismissed.
+ * their events are missing and an empty view is not "nothing planned" (planning#1474). It is a button to where the list of
+ * calendars is: the Calendars section on the phone, the Calendar section from the wide Agenda. On the wide Calendar the
+ * list is already beside it and the line is plain text. It cannot be dismissed.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -17,7 +18,7 @@ const LINE_KEYS = {
 
 export interface CalendarBlockedLineProps {
   readonly notice: BlockedNotice
-  /** Opens the Calendars page; absent when the list is already on screen. */
+  /** Shows the section that lists the calendars; absent when the list is already on screen. */
   readonly onPress?: (() => void) | undefined
 }
 

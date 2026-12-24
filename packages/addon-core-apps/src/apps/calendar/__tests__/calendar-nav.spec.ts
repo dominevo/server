@@ -12,8 +12,8 @@ describe('visibleRange', () => {
   it('reads the agenda from the given day on, whatever its hour', () => {
     const range = agendaRange(new Date(2026, 11, 20, 15, 30).getTime())
     expect(range.firstDayMs).toBe(local(2026, 12, 20))
-    expect(range.endDayMs).toBe(local(2027, 2, 18))
-    expect(AGENDA_DAYS).toBe(60)
+    expect(range.endDayMs).toBe(local(2027, 2, 17))
+    expect(AGENDA_DAYS).toBe(59)
   })
 })
 

@@ -82,7 +82,9 @@ describe('useLandingTarget', () => {
     expect(onMissing).not.toHaveBeenCalled()
     const window = asked()[0] as EventWindow
     expect(window.startMs).toBeLessThanOrEqual(TODAY)
-    expect(window.endMs).toBeGreaterThanOrEqual(TODAY + 60 * 86_400_000)
+    // The Agenda's first window: 59 days, the most one read may ask across a clock change.
+    expect(window.endMs).toBeGreaterThanOrEqual(TODAY + 59 * 86_400_000)
+    expect(window.endMs - window.startMs).toBeLessThanOrEqual(62 * 86_400_000)
     lookup.answer = { data: [AHEAD], isError: false }
     rerender(SHOWN)
     expect(onEvent).toHaveBeenCalledWith(AHEAD)

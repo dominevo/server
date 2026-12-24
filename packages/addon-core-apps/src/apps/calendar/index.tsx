@@ -6,7 +6,9 @@
  * The app owns a small native stack: its root is the bottom bar with the app's sections (`CalendarSections`), and the
  * page of one calendar's reminders is pushed over it. The host owns the top bar and the system Back, which closes the
  * pushed page, then returns to the first section, then yields (`use-calendar-back`). A landing target (`day:` / `event:`)
- * arrives as the `target` launch param: the Calendar section is shown and reads it.
+ * arrives as the `target` launch param. The Calendar and the Agenda read it where they are: an event opens in either,
+ * a day moves the person to the Calendar; from the other two sections the Calendar is shown first. The bar reads it
+ * even while the pushed page covers it: a day link then moves the Calendar underneath, unseen until that page is closed.
  */
 import React, { useRef } from 'react'
 import { useKitTheme } from '@dominevo/viewer-kit'

@@ -5,6 +5,7 @@
  * method, a session feature that can still be pending, launch params that hand a NEW object at every open (host
  * API 25), a confirm that answers what the spec says, and a modal that exists only while visible.
  */
+import { CALENDARS_READ_MAX_RANGE_DAYS, CALENDARS_READ_RANGE_ERROR_CODE } from '@dominevo/types'
 import { createElement, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode, Ref } from 'react'
 import en from '../../../../../i18n/en.json'
@@ -245,8 +246,26 @@ export class HubError extends Error {
 /** The hub mounts a capability under its camelCase name (`calendarsRead`): `calendars-read` answers "no procedure". */
 const MOUNTED_NAME = /^[a-z][a-zA-Z0-9]*$/
 
+interface WindowLike {
+  readonly startMs: number
+  readonly endMs: number
+}
+function isWindow(input: unknown): input is WindowLike {
+  return typeof input === 'object' && input !== null && 'startMs' in input && 'endMs' in input && typeof input.startMs === 'number' && typeof input.endMs === 'number'
+}
+const DAY_MS = 86_400_000
+/** The hub refuses a `calendarsRead.listEvents` window wider than its limit, to the millisecond; so does this one. */
+function refusedWindow(cap: string, method: string, input: unknown): Error | null {
+  if (cap !== 'calendarsRead' || method !== 'listEvents' || !isWindow(input)) return null
+  const spanMs = input.endMs - input.startMs
+  if (input.startMs >= 0 && spanMs >= 0 && spanMs <= CALENDARS_READ_MAX_RANGE_DAYS * DAY_MS) return null
+  return new Error(`${CALENDARS_READ_RANGE_ERROR_CODE}: the window is ${Math.ceil(spanMs / DAY_MS)} days, the limit is ${CALENDARS_READ_MAX_RANGE_DAYS} days`)
+}
+
 function answer(cap: string, method: string, input: unknown): Promise<unknown> {
   if (!MOUNTED_NAME.test(cap)) return Promise.reject(new Error(`No procedure on path "${cap}.${method}"`))
+  const refused = refusedWindow(cap, method, input)
+  if (refused !== null) return Promise.reject(refused)
   const handler = host.hub[`${cap}.${method}`]
   if (handler === undefined) return Promise.resolve(null)
   return new Promise((resolve) => resolve(typeof handler === 'function' ? (handler as (i: unknown) => unknown)(input) : handler))

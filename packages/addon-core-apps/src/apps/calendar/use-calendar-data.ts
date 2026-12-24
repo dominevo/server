@@ -69,7 +69,7 @@ export function useCalendarEventLookup(window: EventWindow | null): HubRead<read
 }
 
 /**
- * The events of a longer window the Agenda asks for past its first one; nothing is read while `window` is `null`.
+ * The events of one of the Agenda's windows past its first; nothing is read while `window` is `null`.
  * It keeps no previous answer: `data` is always of the window asked, so a caller can tell what has arrived.
  */
 export function useCalendarEventsFurther(window: EventWindow | null): HubRead<readonly CalendarEvent[]> {
