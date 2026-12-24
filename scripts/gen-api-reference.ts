@@ -80,6 +80,8 @@ interface ZDef {
   readonly shape?: Record<string, ZSchema>
   readonly element?: ZSchema
   readonly innerType?: ZSchema
+  /** What a `pipe` hands on: the shape a reader wants, also for `z.preprocess`. */
+  readonly out?: ZSchema
   readonly options?: readonly ZSchema[]
   readonly items?: readonly ZSchema[]
   readonly rest?: ZSchema
@@ -248,6 +250,9 @@ function typeExpr(schema: ZSchema, depth: number): string {
     case 'default': {
       const inner = d.innerType ? refOrInline(d.innerType, depth) : 'unknown'
       return `${inner} = ${safeDefault(d.defaultValue)}`
+    }
+    case 'pipe': {
+      return d.out ? refOrInline(d.out, depth) : 'unknown'
     }
     case 'readonly': {
       return d.innerType ? refOrInline(d.innerType, depth) : 'unknown'

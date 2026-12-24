@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 - The API catalogue lists choices on notificationSend.raise and kind choice on notificationAnswers.deliver
+### Changed
+
+- The CLI knows the dashboards methods
 
 ## [0.1.78] - 2026-12-24
 
