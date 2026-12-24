@@ -1,4 +1,5 @@
 import {
+  DashboardBreakpointSchema,
   type DashboardPage,
   DashboardPageSchema,
   type DashboardSection,
@@ -53,7 +54,8 @@ function sectionOf(layout: PageLayout | undefined, id: string): SectionPos {
 function expectSound(page: DashboardPage): void {
   const parsed = DashboardPageSchema.safeParse(page)
   expect(parsed.error?.issues.map((issue) => issue.message) ?? []).toEqual([])
-  for (const layout of Object.values(page.layouts)) {
+  for (const breakpoint of DashboardBreakpointSchema.options) {
+    const layout = page.layouts[breakpoint]
     if (!layout) continue
     for (const items of [
       layout.sections.map(sectionItem),
