@@ -837,7 +837,8 @@ export interface RuleSummary {
   readonly delivery: string
   readonly conditions: { readonly [key: string]: unknown }
   readonly schedule: string
-  readonly targets: number
+  /** How many; `own-devices`: every device of the rule's owner. */
+  readonly targets: number | 'own-devices'
 }
 
 export type RuleListResult =
@@ -904,32 +905,37 @@ async function readProducerRules(
   }
 }
 
+const AppRuleViewSchema = z.looseObject({
+  id: z.string(),
+  addonId: z.string(),
+  kindId: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  targets: z.discriminatedUnion('kind', [
+    z.looseObject({ kind: z.literal('own-devices') }),
+    z.looseObject({ kind: z.literal('ids'), ids: z.array(z.string()) }),
+  ]),
+  summary: z.string().optional(),
+})
+
+/** The rules are read one by one: one from a newer hub does not take the others with it. */
 const AppRuleViewListSchema = z.looseObject({
-  rules: z.array(
-    z.looseObject({
-      id: z.string(),
-      addonId: z.string(),
-      kindId: z.string(),
-      name: z.string(),
-      enabled: z.boolean(),
-      targetIds: z.array(z.string()),
-      summary: z.string().optional(),
-    }),
-  ),
+  rules: z.array(z.unknown()),
   sources: z.array(z.looseObject({ addonId: z.string(), status: z.string() })),
 })
 
 interface AppRulesRead {
   readonly rules: readonly RuleSummary[]
-  /** An add-on (or the whole list) did not answer. */
+  /** Every add-on answered and every rule could be read. */
   readonly complete: boolean
 }
 
 async function readAppRules(client: HubClient): Promise<AppRulesRead> {
   const read = await readQuery(client, 'appRules.list', {}, AppRuleViewListSchema)
   if (!read.ok) return { rules: [], complete: false }
+  const rules = read.value.rules.flatMap((raw) => AppRuleViewSchema.safeParse(raw).data ?? [])
   return {
-    rules: read.value.rules.map((r) => ({
+    rules: rules.map((r) => ({
       id: r.id,
       name: r.name,
       kind: 'app',
@@ -937,9 +943,11 @@ async function readAppRules(client: HubClient): Promise<AppRulesRead> {
       delivery: `${r.addonId}/${r.kindId}`,
       conditions: {},
       schedule: r.summary ?? '',
-      targets: r.targetIds.length,
+      targets: r.targets.kind === 'ids' ? r.targets.ids.length : r.targets.kind,
     })),
-    complete: read.value.sources.every((source) => source.status === 'ok'),
+    complete:
+      rules.length === read.value.rules.length &&
+      read.value.sources.every((source) => source.status === 'ok'),
   }
 }
 

@@ -208,7 +208,7 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
         kindId: 'digest',
         name: 'Week ahead',
         enabled: true,
-        targetIds: ['t', 'u'],
+        targets: { kind: 'ids', ids: ['t', 'u'] },
         summary: '07:00 · 7 days',
       },
     ],
@@ -281,6 +281,26 @@ describe('the rules list covers every rule kind (planning#1020)', () => {
     })
     const out = await listRules(await clientOf(ctx))
     if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.unreadKinds).toEqual(['app'])
+  })
+
+  it('a rule it cannot read is said, and takes no other rule with it', async () => {
+    const [rule] = appRules.rules
+    const { ctx } = fakeHub({
+      ...answers,
+      'appRules.list': {
+        rules: [
+          { ...rule, id: 'a2', targets: { kind: 'a-later-kind' } },
+          { ...rule, targets: { kind: 'own-devices' } },
+        ],
+        sources: appRules.sources,
+      },
+    })
+    const out = await listRules(await clientOf(ctx))
+    if (out.status !== 'ok') throw new Error(JSON.stringify(out))
+    expect(out.rules.filter((r) => r.kind === 'app')).toMatchObject([
+      { id: 'a1', targets: 'own-devices' },
+    ])
     expect(out.unreadKinds).toEqual(['app'])
   })
 })
