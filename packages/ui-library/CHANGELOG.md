@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A heat pump that runs without saying whether it heats or cools shows Running in amber, and the device page picture takes the colour of what the heat pump or heater does
 - Pages can ask what a person may choose for their own device tile
 - Hooks for the dashboards methods
+### Changed
+
+- Device lists: the controls column has one maximum width for every device type, so names stay readable; longer controls fold behind More controls, or into the row's sheet on a phone
 
 ## [0.1.102] - 2026-12-24
 

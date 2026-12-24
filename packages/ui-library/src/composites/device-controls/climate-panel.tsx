@@ -162,7 +162,7 @@ export function ClimatePanel({
             <>
               {display.target}°
               {display.currentTemp !== null && (
-                <span className="text-foreground-subtle font-normal">
+                <span className="text-foreground-subtle font-normal" data-row-fold="">
                   {' '}
                   ({display.currentTemp}°)
                 </span>
@@ -216,29 +216,31 @@ export function ClimatePanel({
         )}
 
         {/* ── Mode selector: compact dropdown ── */}
-        <Select
-          aria-label={t('uiLibrary.climatePanel.mode', 'Mode')}
-          bare
-          value={display.mode}
-          disabled={busy}
-          onChange={(e) => {
-            e.stopPropagation()
-            const mode = e.target.value as HvacMode
-            if (!busy) {
-              runCommand(() => cap.setMode({ mode }))
-            }
-          }}
-          className={cn(
-            'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
-            busy && 'opacity-40 cursor-not-allowed',
-          )}
-        >
-          {display.availableModes.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </Select>
+        <span className="inline-flex" data-row-fold={display.target === null ? undefined : ''}>
+          <Select
+            aria-label={t('uiLibrary.climatePanel.mode', 'Mode')}
+            bare
+            value={display.mode}
+            disabled={busy}
+            onChange={(e) => {
+              e.stopPropagation()
+              const mode = e.target.value as HvacMode
+              if (!busy) {
+                runCommand(() => cap.setMode({ mode }))
+              }
+            }}
+            className={cn(
+              'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
+              busy && 'opacity-40 cursor-not-allowed',
+            )}
+          >
+            {display.availableModes.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </Select>
+        </span>
       </div>
     )
   }

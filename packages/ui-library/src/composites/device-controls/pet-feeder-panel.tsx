@@ -162,7 +162,7 @@ export function PetFeederPanel({ trpc, deviceId, layout }: ControlPanelProps): R
         title={unknownStateLabel(t)}
         className="inline-flex items-center gap-2"
       >
-        <span className="hidden text-xs text-foreground-muted sm:inline">
+        <span data-row-fold="phone" className="hidden text-xs text-foreground-muted sm:inline">
           {unknownStateLabel(t)}
         </span>
         <Button
@@ -251,13 +251,19 @@ export function PetFeederPanel({ trpc, deviceId, layout }: ControlPanelProps): R
           {bowl.label}
         </span>
         {onMains && (
-          <span className="inline-flex items-center gap-0.5 text-xs text-foreground-subtle">
+          <span
+            data-row-fold=""
+            className="inline-flex items-center gap-0.5 text-xs text-foreground-subtle"
+          >
             <Plug className="h-3.5 w-3.5" aria-hidden />
             {mainsLabel}
           </span>
         )}
         {display.batteryPower !== null && (
-          <span className="inline-flex items-center gap-0.5 text-xs tabular-nums text-foreground-subtle">
+          <span
+            data-row-fold=""
+            className="inline-flex items-center gap-0.5 text-xs tabular-nums text-foreground-subtle"
+          >
             <BatteryMedium className="h-3.5 w-3.5" aria-hidden />
             {onMains ? backupLabel : `${display.batteryPower}%`}
           </span>

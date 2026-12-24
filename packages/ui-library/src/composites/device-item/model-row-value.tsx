@@ -205,7 +205,7 @@ function RowControl({
       return (
         <Select
           aria-label={t('uiLibrary.controlPanel.value', 'Control value')}
-          wrapperClassName="w-full"
+          wrapperClassName="w-full min-w-0"
           value={typeof optimistic === 'string' ? optimistic : (control.current ?? '')}
           onChange={(e) => {
             e.stopPropagation()
@@ -408,6 +408,17 @@ export function ModelRowControl({ device, kinds }: ModelRowControlProps): ReactN
     />
   ))
   // A child row (`kinds`) sizes the control itself: a compact slot only when there is one.
-  if (kinds === undefined) return <>{rows}</>
+  if (kinds === undefined) {
+    // The extras are the pieces a folded row hides; the primary control stays.
+    return rows.map((row, i) =>
+      i === 0 ? (
+        row
+      ) : (
+        <span key={row.key} data-row-fold="" className="inline-flex min-w-0">
+          {row}
+        </span>
+      ),
+    )
+  }
   return <span className="w-28 min-w-0 flex-shrink-0">{rows}</span>
 }

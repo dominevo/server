@@ -112,7 +112,10 @@ export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
           <>
             {display.target}°
             {display.currentTemp !== null && (
-              <span className="text-foreground-subtle font-normal"> ({display.currentTemp}°)</span>
+              <span className="text-foreground-subtle font-normal" data-row-fold="">
+                {' '}
+                ({display.currentTemp}°)
+              </span>
             )}
           </>
         ) : display.currentTemp !== null ? (
@@ -161,29 +164,31 @@ export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
         </>
       )}
 
-      <Select
-        aria-label={t('uiLibrary.acPanel.mode', 'Mode')}
-        bare
-        value={display.mode}
-        disabled={busy}
-        onChange={(e) => {
-          e.stopPropagation()
-          const mode = display.availableModes.find((m) => m === e.target.value)
-          if (!busy && mode) {
-            runCommand(() => cap.setMode({ mode }))
-          }
-        }}
-        className={cn(
-          'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
-          busy && 'opacity-40 cursor-not-allowed',
-        )}
-      >
-        {display.availableModes.map((m) => (
-          <option key={m} value={m}>
-            {modeLabel(t, m)}
-          </option>
-        ))}
-      </Select>
+      <span className="inline-flex" data-row-fold={display.target === null ? undefined : ''}>
+        <Select
+          aria-label={t('uiLibrary.acPanel.mode', 'Mode')}
+          bare
+          value={display.mode}
+          disabled={busy}
+          onChange={(e) => {
+            e.stopPropagation()
+            const mode = display.availableModes.find((m) => m === e.target.value)
+            if (!busy && mode) {
+              runCommand(() => cap.setMode({ mode }))
+            }
+          }}
+          className={cn(
+            'bg-transparent px-0.5 text-xs text-foreground-subtle hover:text-foreground cursor-pointer',
+            busy && 'opacity-40 cursor-not-allowed',
+          )}
+        >
+          {display.availableModes.map((m) => (
+            <option key={m} value={m}>
+              {modeLabel(t, m)}
+            </option>
+          ))}
+        </Select>
+      </span>
     </div>
   )
 }

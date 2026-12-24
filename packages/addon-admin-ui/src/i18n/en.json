@@ -12807,6 +12807,9 @@
       "empty": "No stays in the last 24 hours.",
       "truncated": "The position history is long: older stays of this period may be missing.",
       "failed": "The stays could not be loaded."
+    },
+    "deviceFleetTable": {
+      "moreControls": "More controls"
     }
   },
   "helpers": {

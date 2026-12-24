@@ -221,13 +221,26 @@ beside it.
 **The name column is the flexible one.** An earlier pass let the name size
 its own column below `md` and carried the overflow in a sideways scroll. On a
 phone that clipped the name on the LEFT and left the header showing only
-"PREVIEW". Now, at every width (`NAME_COLUMN_WIDTH_CLASS`), the name cell takes
-the width the controls leave (`w-full max-w-0`), the name is one line that
-ellipsises on the right (`truncate`; the full text stays in `title`), and
-`min-w-[8rem]` keeps two rows tellable apart. The trailing controls cell wraps
-its cluster below `md` (`PREVIEW_CELL_CLASS`) instead of widening the table, so
-the page never scrolls sideways on a phone. From `md` up the fixed `w-64` width
-and the pin apply.
+"PREVIEW". Now, below `md` (`NAME_COLUMN_WIDTH_CLASS`), the name takes the width
+the controls leave and wraps rather than being cut. From `md` up the fixed
+`w-64` width, the one-line name and the pin apply.
+
+**The controls column has one maximum width, the same for every device type**
+(`CONTROLS_CELL_MAX_CLASS`). The table sizes the column to its widest cell, so
+without a bound one dimmer takes its width from every row's name. The cell is
+one line; a control past the bound folds inside it (`FleetControlsBound`):
+
+- a control marks its secondary pieces `data-row-fold` (the slider beside a
+  switch, the mode list beside a thermostat's steps); the unmarked rest is the
+  row's main control and always stays. `data-row-fold="phone"` marks a piece the
+  control already hides below `sm` by itself;
+- from `sm` up a folded row gets a "More controls" button that opens the whole
+  control in a popover;
+- on a phone every row is folded and the row's sheet leads with the whole control.
+
+A new inline control wider than about 9rem marks what may fold. Never widen the
+bound for one type, and never hide a piece without the mark: it would be
+unreachable from the row.
 
 **Row controls use the row's type size.** Inline state labels, readouts and
 buttons in a table row are `text-xs`; a row button is `Button size="xs"`

@@ -12829,6 +12829,9 @@
       "empty": "Nessuna sosta nelle ultime 24 ore.",
       "truncated": "Lo storico delle posizioni è lungo: potrebbero mancare le soste più vecchie di questo periodo.",
       "failed": "Non è stato possibile caricare le soste."
+    },
+    "deviceFleetTable": {
+      "moreControls": "Altri comandi"
     }
   },
   "helpers": {
