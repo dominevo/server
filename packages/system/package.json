@@ -545,12 +545,18 @@
         "description": "Hub-only singleton that aggregates `calendar-source` providers (Home Assistant and future addon sources) and exposes listCalendars / listEvents / importFromHomeAssistant.",
         "entry": "./dist/builtins/calendars/index.js",
         "protected": true,
+        "execution": {
+          "placement": "hub-only"
+        },
         "capabilities": [
           {
             "name": "calendars"
           },
           {
             "name": "calendars-read"
+          },
+          {
+            "name": "calendar-notifications"
           },
           {
             "name": "calendar-source"

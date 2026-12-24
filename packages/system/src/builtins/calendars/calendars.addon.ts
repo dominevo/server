@@ -7,11 +7,13 @@
 import {
   BaseAddon,
   appSourceCapability,
+  calendarNotificationsCapability,
   calendarSourceCapability,
   calendarsCapability,
   calendarsEditCapability,
   calendarsReadCapability,
   integrationInstancesCapability,
+  listNotificationTargets,
   type CalendarEntry,
   type CalendarEvent,
   type CalendarListEventsInput,
@@ -23,6 +25,8 @@ import {
 } from '@dominevo/types'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { createCalendarAppSource } from './app-source.js'
+import { createCalendarNotificationsProvider } from './calendar-notifications-provider.js'
+import { CalendarNotifyStore } from './calendar-notify-store.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
@@ -96,6 +100,21 @@ export class CalendarsAddon extends BaseAddon {
           sources: () => this.sources(),
           logger: this.ctx.logger,
           timeoutMs: PER_SOURCE_TIMEOUT_MS,
+        }),
+      },
+      {
+        capability: calendarNotificationsCapability,
+        provider: createCalendarNotificationsProvider({
+          store: CalendarNotifyStore.of(records),
+          logger: this.ctx.logger,
+          now: () => Date.now(),
+          targets: () => listNotificationTargets(this.ctx.api),
+          users: async () =>
+            (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
+              userId: user.id,
+              label: user.displayName ?? user.username,
+            })),
+          onChanged: () => {},
         }),
       },
       { capability: calendarSourceCapability, provider: imported.source() },

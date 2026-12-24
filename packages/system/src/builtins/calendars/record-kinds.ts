@@ -3,8 +3,10 @@
  */
 import {
   CalendarPreferencesSchema,
+  MyCalendarNotificationsSchema,
   defineRecordKinds,
   type DefinedRecordKind,
+  type MyCalendarNotifications,
 } from '@dominevo/types'
 import { z } from 'zod'
 import type { IsolatedRecordKinds } from '../records-isolated.js'
@@ -22,7 +24,30 @@ const _calendarUserPrefsBody: z.ZodType<CalendarUserPrefsBody> = z.object({
 })
 export const CalendarUserPrefsBodySchema: z.ZodType<CalendarUserPrefsBody> = _calendarUserPrefsBody
 
+/** One person's reminder rule (planning#1452): the settings, stamped with their owner. */
+export type CalendarNotifyUserBody = MyCalendarNotifications & {
+  readonly ownerUserId: string
+  readonly updatedAt: number
+}
+export const CalendarNotifyUserBodySchema: z.ZodType<CalendarNotifyUserBody> =
+  MyCalendarNotificationsSchema.extend({
+    ownerUserId: z.string().min(1),
+    updatedAt: z.number(),
+  })
+
 const _calendarsRecordKinds = defineRecordKinds({
+  'notify-user': {
+    schema: CalendarNotifyUserBodySchema,
+    class: 'config',
+    writeTrigger:
+      '`calendar-notifications.setMine` upserts the caller row; `setFor` the row an admin names',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'owner', fields: ['ownerUserId'] }],
+    retention: {
+      none: 'a missing row reads as a person who follows no calendar; losing a row stops that person reminders',
+    },
+  },
   'user-prefs': {
     schema: CalendarUserPrefsBodySchema,
     class: 'config',
@@ -37,6 +62,7 @@ const _calendarsRecordKinds = defineRecordKinds({
 }) satisfies IsolatedRecordKinds
 
 export type CalendarsRecordKindsMap = {
+  readonly 'notify-user': DefinedRecordKind<z.ZodType<CalendarNotifyUserBody>>
   readonly 'user-prefs': DefinedRecordKind<z.ZodType<CalendarUserPrefsBody>>
 }
 

@@ -1,0 +1,169 @@
+import {
+  createRecordsAccess,
+  defaultCalendarNotifications,
+  type CapCaller,
+  type IScopedLogger,
+  type NotificationTargetRef,
+} from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
+import {
+  SUGGESTED_CALENDAR_REMINDERS,
+  createCalendarNotificationsProvider,
+} from '../calendar-notifications-provider.js'
+import { CalendarNotifyStore, CalendarRuleUnreadableError } from '../calendar-notify-store.js'
+import { calendarsRecordKinds } from '../record-kinds.js'
+
+function quietLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+const TARGETS: readonly NotificationTargetRef[] = [
+  { id: 't-ann', name: "Ann's phone", kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'ann' },
+  { id: 't-bob', name: "Bob's phone", kind: 'app', addonId: 'x', enabled: true, ownerUserId: 'bob' },
+  { id: 't-hall', name: 'Hall tablet', kind: 'app', addonId: 'x', enabled: true },
+]
+
+const ann: CapCaller = { userId: 'ann', isAdmin: false }
+const root: CapCaller = { userId: 'root', isAdmin: true }
+
+async function world(unreadableTargets = false) {
+  const records = makeRecordsWorld()
+  await records.provider.init()
+  const access = createRecordsAccess({
+    owner: 'calendars',
+    transport: records.transportFor('calendars'),
+    secrets: null,
+  })
+  await access.declare(calendarsRecordKinds)
+  const store = CalendarNotifyStore.of(access)
+  const changed: string[] = []
+  const provider = createCalendarNotificationsProvider({
+    store,
+    logger: quietLogger(),
+    now: () => 1_000,
+    targets: async () => ({
+      targets: TARGETS,
+      unreadable: unreadableTargets ? [{ addonId: 'y', error: 'down' }] : [],
+    }),
+    users: async () => [
+      { userId: 'ann', label: 'Ann' },
+      { userId: 'bob', label: 'Bob' },
+    ],
+    onChanged: (userId) => changed.push(userId),
+  })
+  return { provider, store, access, changed }
+}
+
+describe('calendar-notifications: every person has their own rule', () => {
+  it('a new person follows no calendar and is offered only their own targets', async () => {
+    const { provider } = await world()
+    const mine = await provider.getMine({ caller: ann })
+    expect(mine.settings).toEqual(defaultCalendarNotifications())
+    expect(mine.settings.followed).toEqual({})
+    expect(mine.destinationOptions.map((o) => o.id)).toEqual(['t-ann'])
+    expect(mine.suggestedReminders).toEqual(SUGGESTED_CALENDAR_REMINDERS)
+  })
+
+  it('an administrator is offered the other targets too', async () => {
+    const { provider } = await world()
+    const mine = await provider.getMine({ caller: root })
+    expect(mine.destinationOptions.map((o) => o.id)).toEqual(['t-ann', 't-bob', 't-hall'])
+  })
+
+  it('followed merges by key, null removes a key, and nobody else is touched', async () => {
+    const { provider, changed } = await world()
+    await provider.setMine({
+      caller: { userId: 'bob', isAdmin: false },
+      followed: { 'g:work': { enabled: true, reminders: [{ minutesBefore: 5 }] } },
+    })
+    await provider.setMine({
+      caller: ann,
+      followed: {
+        'g:home': { enabled: true, reminders: [{ minutesBefore: 30 }] },
+        'g:work': { enabled: false, reminders: [] },
+      },
+    })
+    const next = await provider.setMine({
+      caller: ann,
+      followed: { 'g:work': null, 'g:school': { enabled: true, reminders: [] } },
+      remindersEnabled: false,
+    })
+    expect(next.settings.followed).toEqual({
+      'g:home': { enabled: true, reminders: [{ minutesBefore: 30 }] },
+      'g:school': { enabled: true, reminders: [] },
+    })
+    expect(next.settings.remindersEnabled).toBe(false)
+    const bob = await provider.getMine({ caller: { userId: 'bob', isAdmin: false } })
+    expect(bob.settings.followed).toEqual({
+      'g:work': { enabled: true, reminders: [{ minutesBefore: 5 }] },
+    })
+    expect(bob.settings.remindersEnabled).toBe(true)
+    expect(changed).toEqual(['bob', 'ann', 'ann'])
+  })
+
+  it('mute: null is not muted, { untilMs: null } is until switched back on', async () => {
+    const { provider } = await world()
+    const muted = await provider.setMine({ caller: ann, mute: { untilMs: null } })
+    expect(muted.settings.mute).toEqual({ untilMs: null })
+    const kept = await provider.setMine({ caller: ann, remindersEnabled: true })
+    expect(kept.settings.mute).toEqual({ untilMs: null })
+    const back = await provider.setMine({ caller: ann, mute: null })
+    expect(back.settings.mute).toBeNull()
+  })
+
+  it('a regular person may save only a target they own; the rule is left as it was', async () => {
+    const { provider } = await world()
+    await provider.setMine({ caller: ann, destinationIds: ['t-ann'] })
+    await expect(provider.setMine({ caller: ann, destinationIds: ['t-bob'] })).rejects.toThrow(
+      /forbidden/,
+    )
+    await expect(provider.setMine({ caller: ann, destinationIds: ['t-hall'] })).rejects.toThrow(
+      /forbidden/,
+    )
+    expect((await provider.getMine({ caller: ann })).settings.destinationIds).toEqual(['t-ann'])
+  })
+
+  it('a target that cannot be checked is not called forbidden', async () => {
+    const { provider } = await world(true)
+    await expect(provider.setMine({ caller: ann, destinationIds: ['t-gone'] })).rejects.toThrow(
+      /cannot all be read/,
+    )
+  })
+
+  it('an administrator sets another person rule, with any target, and the list names the person', async () => {
+    const { provider } = await world()
+    const set = await provider.setFor({
+      userId: 'ann',
+      destinationIds: ['t-hall'],
+      followed: { 'g:home': { enabled: true, reminders: [] } },
+    })
+    expect(set.settings.destinationIds).toEqual(['t-hall'])
+    // Ann keeps the destination an administrator chose for her when she saves something else.
+    const kept = await provider.setMine({ caller: ann, destinationIds: ['t-hall', 't-ann'] })
+    expect(kept.settings.destinationIds).toEqual(['t-hall', 't-ann'])
+    expect(await provider.listAll({})).toEqual([
+      { userId: 'ann', userName: 'Ann', settings: kept.settings },
+    ])
+  })
+
+  it('a stored row that is not a rule is never read as "follows nothing"', async () => {
+    const { provider, store, access } = await world()
+    await provider.setMine({ caller: ann, followed: { 'g:home': { enabled: true, reminders: [] } } })
+    const kind = access.kind(calendarsRecordKinds['notify-user'])
+    await kind.patch('ann', { allDayTime: { daysBefore: 99, minuteOfDay: 0 } })
+    await expect(store.load('ann')).rejects.toBeInstanceOf(CalendarRuleUnreadableError)
+    expect(await store.listAll()).toEqual({ rules: [], unreadable: ['ann'] })
+    await expect(provider.getMine({ caller: ann })).rejects.toBeInstanceOf(
+      CalendarRuleUnreadableError,
+    )
+  })
+})
