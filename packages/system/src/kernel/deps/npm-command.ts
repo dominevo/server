@@ -27,6 +27,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import type { IScopedLogger } from '@dominevo/types'
+import { trackNpmChild, withNodeNpmCache } from './npm-cache.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -148,17 +149,22 @@ export interface RunNpmOptions {
  *
  * Idempotent, because npm invocations nest: a directory already in front is
  * left alone rather than added again.
+ *
+ * And the cache: the node's own directory (`withNodeNpmCache`), never npm's
+ * default in the runtime user's home. That default is unbounded inside a
+ * container and is the person's own cache on a desktop.
  */
 export function buildNpmChildEnv(env: NodeJS.ProcessEnv, execPath: string): NodeJS.ProcessEnv {
   const nodeDir = path.dirname(execPath)
-  const current = env['PATH']
+  const own = withNodeNpmCache(env)
+  const current = own['PATH']
   if (current === undefined || current.length === 0) {
-    return { ...env, PATH: nodeDir }
+    return { ...own, PATH: nodeDir }
   }
   if (current === nodeDir || current.startsWith(`${nodeDir}${path.delimiter}`)) {
-    return { ...env }
+    return own
   }
-  return { ...env, PATH: `${nodeDir}${path.delimiter}${current}` }
+  return { ...own, PATH: `${nodeDir}${path.delimiter}${current}` }
 }
 
 export async function runNpm(
@@ -170,13 +176,45 @@ export async function runNpm(
     registry: options.registry,
     logger: options.logger,
   })
-  return execFileAsync(invocation.command, [...invocation.argsPrefix, ...args], {
-    ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
-    timeout: options.timeout ?? 300_000,
-    // Lifecycle scripts run through `sh -c` and spell their interpreter `node`.
-    // On a packaged host that name resolves to nothing unless we say so.
-    env: buildNpmChildEnv(options.env ?? process.env, process.execPath),
-  })
+  return trackNpmChild({ args, logger: options.logger }, () =>
+    execFileAsync(invocation.command, [...invocation.argsPrefix, ...args], {
+      ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
+      timeout: options.timeout ?? 300_000,
+      // Lifecycle scripts run through `sh -c` and spell their interpreter `node`.
+      // On a packaged host that name resolves to nothing unless we say so.
+      env: buildNpmChildEnv(options.env ?? process.env, process.execPath),
+    }),
+  )
+}
+
+export interface ExecSystemNpmOptions {
+  readonly logger: IScopedLogger
+  readonly timeout: number
+  readonly cwd?: string
+}
+
+/**
+ * Run the `npm` (or `npx`) found on PATH as a child of this node: counted
+ * while it runs and pointed at the node's own cache. For the call sites that
+ * need no bootstrap; everything that installs dependencies uses `runNpm`.
+ */
+export function execSystemNpm(
+  command: 'npm' | 'npx',
+  args: readonly string[],
+  options: ExecSystemNpmOptions,
+): Promise<{ stdout: string; stderr: string }> {
+  // An `npx` child installs nothing into a staging directory of ours: it is
+  // counted, and never the reason for a cleanup.
+  const tracked = command === 'npm' ? args : ['exec', ...args]
+  return trackNpmChild({ args: tracked, logger: options.logger }, () =>
+    execFileAsync(command, [...args], {
+      ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
+      timeout: options.timeout,
+      encoding: 'utf-8',
+      // PATH is left as it is: these sites run the npm the host resolves.
+      env: withNodeNpmCache(process.env),
+    }),
+  )
 }
 
 async function resolveUncached(options: ResolveNpmInvocationOptions): Promise<NpmInvocation> {

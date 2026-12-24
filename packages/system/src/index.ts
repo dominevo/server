@@ -681,9 +681,20 @@ export {
   type NpmInvocation,
   type RunNpmOptions,
   buildNpmChildEnv,
+  execSystemNpm,
   resolveNpmInvocation,
   runNpm,
 } from './kernel/deps/npm-command.js'
+// The node's own npm cache (`<data root>/.npm-cache`) and the tracking every
+// npm child goes through, so the cache can be emptied when none is in flight.
+export {
+  type NpmChildContext,
+  NPM_CACHE_DIR_NAME,
+  NPM_CACHE_LIMIT_BYTES,
+  resolveNodeNpmCacheDir,
+  trackNpmChild,
+  withNodeNpmCache,
+} from './kernel/deps/npm-cache.js'
 // Kernel surface — absorbed 2026-06-22 (was @dominevo/kernel). The kernel is the
 // addon dispatcher (loader, capability registry, config manager, restart
 // coordinator, transport). It now ships inside @dominevo/server/system; consumers import

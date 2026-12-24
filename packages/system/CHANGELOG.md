@@ -314,6 +314,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A boot restore reads each device's config on its own, re-reads only the ones that failed, and retries a device list that did not answer
 - An upload an addon page refuses before it has received it all (too large, not allowed) now gets that answer whatever its size or speed, instead of a broken connection, and no longer makes the next request fail; a refused upload that never ends is cut after 10 s of silence, 2 minutes or 256 MB
 - The available memory the model picker budgets from is capped at the container memory limit when one is set.
+- Each node now keeps its npm download cache in its own data directory and empties it after an install when it is over 1 GB; the first install after this update downloads everything once
 
 ## [1.2.537] - 2026-11-01
 

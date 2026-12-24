@@ -3,8 +3,10 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
+import type { IScopedLogger } from '@dominevo/types'
 import { asJsonObject, parseJsonUnknown } from '@dominevo/types'
 import { AddonSwapRestoreFailedError, swapAddonDir } from './addon-dir-swap.js'
+import { execSystemNpm } from './deps/npm-command.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -198,15 +200,19 @@ export function isSourceNewer(packageDir: string): boolean {
  * the slow shfs/FUSE `/data` would otherwise freeze the HTTP listener). See
  * `copyDirRecursive` for the wedge this prevents.
  */
-export async function installPackageFromNpm(packageName: string, targetDir: string): Promise<void> {
+export async function installPackageFromNpm(
+  packageName: string,
+  targetDir: string,
+  logger: IScopedLogger,
+): Promise<void> {
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dominevo-install-'))
 
   try {
     // npm pack downloads the tgz without installing
-    const { stdout } = await execFileAsync(
+    const { stdout } = await execSystemNpm(
       'npm',
       ['pack', packageName, '--pack-destination', tmpDir],
-      { timeout: 120_000, encoding: 'utf-8' },
+      { timeout: 120_000, logger },
     )
 
     const tgzFilename = stdout.trim().split('\n').pop()?.trim()

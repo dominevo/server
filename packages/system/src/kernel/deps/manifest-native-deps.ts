@@ -1,14 +1,10 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import * as crypto from 'node:crypto'
 import { asJsonObject, asString, errMsg } from '@dominevo/types/addon'
 import type { IScopedLogger } from '@dominevo/types'
-import { runNpm } from './npm-command.js'
-
-const execFileAsync = promisify(execFile)
+import { execSystemNpm, runNpm } from './npm-command.js'
 
 /**
  * Fallback bootstrap-cache location when the caller doesn't thread one
@@ -405,10 +401,10 @@ async function rebuildNativeDeps(
       logger.warn('@electron/rebuild not available — falling back to npx', {
         meta: { addonDir },
       })
-      await execFileAsync(
+      await execSystemNpm(
         'npx',
         ['--yes', 'electron-rebuild', '-m', addonDir, '-v', electronVersion!],
-        { cwd: addonDir, timeout: 600_000 },
+        { cwd: addonDir, timeout: 600_000, logger },
       )
     } catch (err) {
       logger.warn('Electron rebuild failed (continuing — prebuilt binary may be present)', {
