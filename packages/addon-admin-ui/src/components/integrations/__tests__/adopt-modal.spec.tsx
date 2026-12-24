@@ -555,7 +555,8 @@ describe('AdoptDevicesModal', () => {
     filtersResult = TWO_FILTERS
     renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
     typeSearch('kitchen light')
-    expect(screen.queryByTestId('adopt-other-filter-entities')).toBeNull()
+    // The live region stays mounted, empty: only its text is announced.
+    expect(screen.getByTestId('adopt-other-filter-entities').textContent).toBe('')
   })
 
   it('says nothing while the other list has not answered', () => {
@@ -563,7 +564,8 @@ describe('AdoptDevicesModal', () => {
     entitiesAnswered = false
     renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
     typeSearch('temperature')
-    expect(screen.queryByTestId('adopt-other-filter-entities')).toBeNull()
+    // The live region stays mounted, empty: only its text is announced.
+    expect(screen.getByTestId('adopt-other-filter-entities').textContent).toBe('')
   })
 
   it('does not ask the other list before a search is typed', () => {
