@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Changed
 
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 

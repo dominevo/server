@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
+
 ## [0.1.166] - 2026-12-24
 
 ### Changed
@@ -19,9 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The AI provider form shows an extra header's value as a secret field: leave it to keep it, type to replace it
 - AI provider dialog: a renamed or re-added header asks for its value before Save, and the apps model card says when a provider secret cannot be read
-### Added
-
-- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 
 ## [0.1.164] - 2026-12-24
 

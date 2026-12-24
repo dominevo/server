@@ -30,13 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
 - deviceManager.discoverDevices passes the multi-lens hint through
 - New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
-- Every person has their own calendar reminder settings; nobody follows a calendar until they choose one.
-- A calendar event can carry its own reminders, and an all-day event can be set to have none; the hub keeps them for calendars that cannot store them.
-- Calendar reminders are planned on the hub and sent to each person who follows the calendar: at the times the event or the person chose, once, and cancelled when the event goes. A calendar that cannot be read keeps its planned reminders.
-- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 
 ### Changed
 
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
+- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
+- The app push carries a button that has a code and no link (a choice of a raised notification) as that code
 - An empty data directory variable no longer puts the node's npm cache in the working directory, and an npm command that cannot be marked as running is logged as a warning
 - The available memory the model picker budgets from is capped at the container memory limit when one is set.
 - Each node now keeps its npm download cache in its own data directory and empties it after an install when it is over 1 GB; the first install after this update downloads everything once
@@ -280,11 +279,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push relay hub ID is created on its first use, which can now also be an administrator opening the notification targets
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
-- A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
-- A tracked-event choice stored on a container follows the link to the container's main child instead of being dropped; the editor says that only that child is linked
-- Calendar reminders survive a calendar source that is not connected, are called back when their event goes while they are being handed over, respect a mute for the moment they are due, skip a destination that was removed, disabled or is not that person's, and read each calendar on its own so a slow one does not hold up the rest.
-- Calendar reminders: the reminder choice of an event is forgotten only after its calendar was read without it and its last known date is over a week old, a reminder cancelled while it was being handed over is called back, and write logs no longer name a calendar
-- The app push carries a button that has a code and no link (a choice of a raised notification) as that code
 
 ### Removed
 

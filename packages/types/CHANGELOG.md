@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A running humidifier or pet fountain is amber, like every other device that is on.
 - Media: mediaLibrary.browse (filters, counts, sort, cursor pages) and mediaLibrary.searchLibrary (titles, people and episodes in groups)
 - Media search answers up to 60 results per group
+- The hub kernel tells its builtins when a node's applied registration changes a device's native capabilities (onClusterNativeCapsChanged).
+- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities and which connection sent it (onChildNativeCapsChanged), which connection such a provider is on now (childConnectionOf), and what it lists for a device on that connection (childDeviceCaps). settleStoredFeatures removes a stored device feature only when its capability was retracted. capAdmission names why a capability is not offered on a device (its kind, or a missing companion capability).
+- A notification's content can carry up to ten pick-one questions (the ask block), drawn by content renderer 2
+- An addon can send a notification with questions to answer, and receives each answer through the new notification-answers capability
+- A question, choice or label that is blank in a notification's answer block is refused when it is sent.
+- isNotificationAnswersCaller: the check an addon's notification-answers provider runs first, so it takes an answer only from the notification centre.
+- A raised notification can carry up to three choice buttons (choices on notification-send.raise); a tapped choice reaches the addon through notification-answers.deliver with kind choice, and a notification button can carry a code in place of a link
 
 ## [0.1.138] - 2026-12-24
 
@@ -30,21 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist: a policy verdict can be blocked by secret-unavailable
 - A container is never offered as a pick (a camera's linked devices, a card source, a capability link): its children are, and a link already stored to a container keeps resolving to its main child
 - The list of everybody's calendar reminder settings, and changing another person's, are for administrators only.
-- The hub kernel tells its builtins when a node's applied registration changes a device's native capabilities (onClusterNativeCapsChanged).
-- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted.
-- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted. capAdmission names why a capability is not offered on a device (its kind, or a missing companion capability).
-- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities and which connection sent it (onChildNativeCapsChanged), and which connection such a provider is on now (childConnectionOf). settleStoredFeatures removes a stored device feature only when its capability was retracted.
-- The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities and which connection sent it (onChildNativeCapsChanged), which connection such a provider is on now (childConnectionOf), and what it lists for a device on that connection (childDeviceCaps). settleStoredFeatures removes a stored device feature only when its capability was retracted.
-### Added
-
-- A notification's content can carry up to ten pick-one questions (the ask block), drawn by content renderer 2
-- An addon can send a notification with questions to answer, and receives each answer through the new notification-answers capability
-
-### Changed
-
-- A question, choice or label that is blank in a notification's answer block is refused when it is sent.
-- isNotificationAnswersCaller: the check an addon's notification-answers provider runs first, so it takes an answer only from the notification centre.
-- A raised notification can carry up to three choice buttons (choices on notification-send.raise); a tapped choice reaches the addon through notification-answers.deliver with kind choice, and a notification button can carry a code in place of a link
 
 ## [0.1.136] - 2026-12-24
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
+- The API catalogue lists choices on notificationSend.raise and kind choice on notificationAnswers.deliver
+
 ## [0.1.78] - 2026-12-24
 
 ### Changed
@@ -18,13 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the calendar reminder settings and the reminders of a calendar event
-### Added
-
-- The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
-
-### Changed
-
-- The API catalogue lists choices on notificationSend.raise and kind choice on notificationAnswers.deliver
 
 ## [0.1.76] - 2026-12-24
 
