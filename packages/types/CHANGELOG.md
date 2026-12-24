@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A question, choice or label that is blank in a notification's answer block is refused when it is sent.
 - isNotificationAnswersCaller: the check an addon's notification-answers provider runs first, so it takes an answer only from the notification centre.
 - A raised notification can carry up to three choice buttons (choices on notification-send.raise); a tapped choice reaches the addon through notification-answers.deliver with kind choice, and a notification button can carry a code in place of a link
+- Italian: a jammed lock reads Inceppata instead of Bloccata, which also meant locked
+- A thermostat or air conditioner in auto or heat/cool mode is shown in amber, as a device that is on, even while it rests
+- A media player in a small widget, on the Watch and in a device row keeps its volume and mute the longest, then play and pause, then previous and next
+- A jammed lock in a device row offers Lock and Unlock side by side instead of only Retry; Unlock still asks for a confirmation
 
 ## [0.1.138] - 2026-12-24
 
@@ -28,10 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - media-library: a saved position records the device it was left on; new per-person playback preferences, series language and Continue watching dismissal methods
 - media-library: a position read says whether its device is still reporting (recent), decided on the hub's clock
 - media-library: a progress write can say whether playback goes on, so a paused or closed player is not reported as playing
-- A running humidifier or pet fountain is amber, like every other device that is on.
-- A thermostat or air conditioner in auto or heat/cool mode is shown in amber, as a device that is on, even while it rests
-- A media player in a small widget, on the Watch and in a device row keeps its volume and mute the longest, then play and pause, then previous and next
-- A jammed lock in a device row offers Lock and Unlock side by side instead of only Retry; Unlock still asks for a confirmation
 
 ## [0.1.137] - 2026-12-24
 

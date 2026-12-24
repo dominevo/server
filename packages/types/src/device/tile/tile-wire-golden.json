@@ -338,7 +338,7 @@
       "stateText": {
         "key": "vocab:hero.access.lockWords.jammed.title",
         "params": {},
-        "text": "Bloccata"
+        "text": "Inceppata"
       },
       "value": null,
       "stateAssumed": false,
