@@ -13,9 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A HomeKit accessory that could not be published is tried again by itself, and the export status says so
 - The log line about a television control written by HomeKit no longer appears when the television reports its own state
 - A HomeKit camera of a bridge that is switched off or restarted while the camera is being rebuilt is no longer announced a second time
-
-### Fixed
-
 - Devices behind a HomeKit bridge keep the identity Apple Home knows when the hub or a bridge restarts; before, every restart gave all but the first a new one
 - A HomeKit device or action that cannot be published after a rename or a settings change is shown in the status of its bridge and tried again by itself; other bridges are no longer marked as failed
 
