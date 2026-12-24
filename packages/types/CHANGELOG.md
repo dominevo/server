@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities (onChildNativeCapsChanged), and settleStoredFeatures removes a stored device feature only when its capability was retracted. capAdmission names why a capability is not offered on a device (its kind, or a missing companion capability).
 - The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities and which connection sent it (onChildNativeCapsChanged), and which connection such a provider is on now (childConnectionOf). settleStoredFeatures removes a stored device feature only when its capability was retracted.
 - The hub kernel tells its builtins what each registration frame of a hub-hosted provider changed in its devices' native capabilities and which connection sent it (onChildNativeCapsChanged), which connection such a provider is on now (childConnectionOf), and what it lists for a device on that connection (childDeviceCaps). settleStoredFeatures removes a stored device feature only when its capability was retracted.
+### Added
+
+- A notification's content can carry up to ten pick-one questions (the ask block), drawn by content renderer 2
 
 ## [0.1.136] - 2026-12-24
 

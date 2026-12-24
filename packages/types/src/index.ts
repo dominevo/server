@@ -814,6 +814,7 @@ export {
   type WidgetTap,
 } from './schemas/widget-design.js'
 export * from './schemas/notification-content.js'
+export * from './schemas/notification-ask.js'
 export {
   WIDGET_PRESETS,
   widgetPresetIsAdminOnly,

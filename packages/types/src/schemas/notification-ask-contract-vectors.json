@@ -1,0 +1,140 @@
+{
+  "draft": {
+    "tree": {
+      "kind": "column",
+      "children": [
+        { "kind": "text", "bind": "practice.due" },
+        { "kind": "text", "bind": "practice.course" }
+      ]
+    },
+    "data": {
+      "records": {
+        "practice": {
+          "due": { "t": "text", "v": "12 words to review" },
+          "course": { "t": "text", "v": "German · B1" }
+        }
+      },
+      "collections": {}
+    },
+    "ask": {
+      "kind": "pick-one",
+      "steps": [
+        {
+          "id": "w:haus",
+          "prompt": "What does it mean?",
+          "subject": "das Haus",
+          "progress": "1 of 2",
+          "choices": [
+            { "id": "a", "text": "la strada" },
+            { "id": "b", "text": "la casa" },
+            { "id": "c", "text": "il cane" }
+          ],
+          "correct": "b"
+        },
+        {
+          "id": "p:warten-auf",
+          "prompt": "Which preposition?",
+          "subject": "Ich warte ___ den Bus.",
+          "progress": "2 of 2",
+          "choices": [
+            { "id": "a", "text": "auf" },
+            { "id": "b", "text": "für" },
+            { "id": "c", "text": "an" }
+          ],
+          "correct": "a",
+          "reveal": "Ich warte auf den Bus."
+        }
+      ],
+      "labels": { "next": "Next", "finish": "See the result" },
+      "end": {
+        "titles": ["0 of 2 right", "1 of 2 right", "2 of 2 right"],
+        "open": "Continue the review"
+      }
+    }
+  },
+  "content": {
+    "v": 1,
+    "minRenderer": 2,
+    "tree": {
+      "kind": "column",
+      "children": [
+        { "kind": "text", "bind": "practice.due" },
+        { "kind": "text", "bind": "practice.course" }
+      ]
+    },
+    "data": {
+      "records": {
+        "practice": {
+          "due": { "t": "text", "v": "12 words to review" },
+          "course": { "t": "text", "v": "German · B1" }
+        }
+      },
+      "collections": {}
+    },
+    "ask": {
+      "kind": "pick-one",
+      "steps": [
+        {
+          "id": "w:haus",
+          "prompt": "What does it mean?",
+          "subject": "das Haus",
+          "progress": "1 of 2",
+          "choices": [
+            { "id": "a", "text": "la strada" },
+            { "id": "b", "text": "la casa" },
+            { "id": "c", "text": "il cane" }
+          ],
+          "correct": "b"
+        },
+        {
+          "id": "p:warten-auf",
+          "prompt": "Which preposition?",
+          "subject": "Ich warte ___ den Bus.",
+          "progress": "2 of 2",
+          "choices": [
+            { "id": "a", "text": "auf" },
+            { "id": "b", "text": "für" },
+            { "id": "c", "text": "an" }
+          ],
+          "correct": "a",
+          "reveal": "Ich warte auf den Bus."
+        }
+      ],
+      "labels": { "next": "Next", "finish": "See the result" },
+      "end": {
+        "titles": ["0 of 2 right", "1 of 2 right", "2 of 2 right"],
+        "open": "Continue the review"
+      }
+    }
+  },
+  "answersRequest": {
+    "answers": [
+      { "step": "w:haus", "choice": "a", "at": 1798100000000 },
+      { "step": "p:warten-auf", "choice": "c", "at": 1798100004000 },
+      { "step": "x", "choice": "a", "at": 1798100005000 }
+    ]
+  },
+  "answersResponse": {
+    "results": [
+      { "step": "w:haus", "status": "saved", "choice": "a" },
+      { "step": "p:warten-auf", "status": "already", "choice": "a" },
+      { "step": "x", "status": "refused", "reason": "unknown-step" }
+    ]
+  },
+  "answersState": {
+    "v": 1,
+    "answers": [
+      { "step": "w:haus", "choice": "a", "at": 1798100000000 },
+      { "step": "p:warten-auf", "choice": "a", "at": 1798100001000 }
+    ]
+  },
+  "requestRefusals": [
+    { "status": 401, "body": { "reason": "no-caller" } },
+    { "status": 404, "body": { "reason": "unknown" }, "phone": "drop" },
+    { "status": 404, "body": { "reason": "expired" }, "phone": "drop" },
+    { "status": 503, "body": { "reason": "unavailable" }, "phone": "keep" },
+    { "status": 413, "body": { "reason": "too-large" } },
+    { "status": 400, "body": { "reason": "malformed" } },
+    { "status": 429, "body": { "reason": "rate-limited" }, "phone": "keep" }
+  ]
+}
