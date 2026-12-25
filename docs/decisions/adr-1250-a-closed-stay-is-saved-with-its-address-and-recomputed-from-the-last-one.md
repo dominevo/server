@@ -80,6 +80,15 @@ had in the hub's language. The open stay is never saved: it is computed on reque
   new owner is there; an hourly check of the rows against the locations makes good a lost state
   change. The reconcile of the device history dates a place of a personal device by the time its slice was written, never
   by the time of the reconcile, and leaves out one that is older than the newest point.
+- **A presence that flips is accepted.** Emptying the live position makes the presence of a phone that lies
+  at a place go place, `unknown`, place, with nobody moving, once per change of owner. The second change
+  is not marked, so an automation, a notification rule or an external system that waits for "becomes
+  Home" can take it for an arrival. Three ways out were rejected. A baseline stamp on presence has to be
+  read by every trigger, and the comparison is written into each saved automation, so those saved
+  earlier would need regenerating and the ones edited by hand would stay exposed. Restarting every
+  automation that names the phone aborts the running ones. Neither reaches a rule in an external system.
+  Refusing the change of owner would close it, but the operator wants the change to stay possible. It
+  is documented instead (`docs/architecture/device-model.md`, "After a change of owner").
 - **What has no date.** A change of owner made before this version has no date: nothing is cut or
   emptied for it. A device owned through a parent is cut by the date of the nearest ancestor that
   carries an owner (the newest date on the way up counts), but moving a device under another parent
