@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1983 method paths across 264 capabilities.
+ * Coverage: 1986 method paths across 264 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -319,7 +319,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'dashboards.delete': { capName: "dashboards", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.duplicate': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.get': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.judgeConditions': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.list': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
+  'dashboards.listPeople': { capName: "dashboards", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'dashboards.update': { capName: "dashboards", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "dashboards", adminGate: false } as const,
   'databaseSnapshot.listDatabases': { capName: "database-snapshot", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'databaseSnapshot.writeSnapshot': { capName: "database-snapshot", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -602,6 +604,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceTiles.listSharedDesigns': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.publishDesign': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.readValues': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
+  'deviceTiles.resolveWidgets': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.run': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.runControl': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'deviceTiles.saveGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
