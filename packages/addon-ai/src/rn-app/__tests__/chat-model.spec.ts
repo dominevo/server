@@ -15,7 +15,7 @@ const play = (events: readonly ChatEvent[], from: ChatState = EMPTY_CHAT): ChatS
   events.reduce(reduceChat, from)
 const say = (text: string, now = 0): readonly ChatEvent[] => [
   { type: 'typed', text },
-  { type: 'sent', now },
+  { type: 'sent', now, reach: 'hub-local' },
 ]
 const runOf = (state: ChatState): number => {
   if (state.run === null) throw new Error('no run')
@@ -164,7 +164,7 @@ describe('a message nobody took goes back to the field', () => {
 describe('redo', () => {
   it('replaces the last answer and asks the same question', () => {
     const two = answered('due', 'B', answered('uno', 'A'))
-    const redone = reduceChat(two, { type: 'redone', now: 5 })
+    const redone = reduceChat(two, { type: 'redone', now: 5, reach: 'hub-local' })
     expect(redone.exchanges).toHaveLength(2)
     expect(redone.exchanges[0]).toBe(two.exchanges[0])
     expect(redone.exchanges[1]).toMatchObject({
@@ -180,14 +180,14 @@ describe('redo', () => {
 
   it('does not run in an empty chat, nor while an answer is being written', () => {
     expect(canRedo(EMPTY_CHAT)).toBe(false)
-    expect(reduceChat(EMPTY_CHAT, { type: 'redone', now: 0 })).toBe(EMPTY_CHAT)
+    expect(reduceChat(EMPTY_CHAT, { type: 'redone', now: 0, reach: 'hub-local' })).toBe(EMPTY_CHAT)
     const writing = play(say('uno'))
     expect(canRedo(writing)).toBe(false)
-    expect(reduceChat(writing, { type: 'redone', now: 0 })).toBe(writing)
+    expect(reduceChat(writing, { type: 'redone', now: 0, reach: 'hub-local' })).toBe(writing)
   })
 
   it('a redo that turns out too long stays in the conversation, the field is not touched', () => {
-    const redone = reduceChat(answered('uno', 'A'), { type: 'redone', now: 0 })
+    const redone = reduceChat(answered('uno', 'A'), { type: 'redone', now: 0, reach: 'hub-local' })
     const state = settle(redone, { status: 'too-long', limits: LIMITS })
     expect(state.draft).toBe('')
     expect(state.exchanges).toHaveLength(1)
@@ -224,6 +224,8 @@ describe('a new chat', () => {
     const late: ChatEvent = { type: 'settled', runId: runOf(writing), outcome: done('A'), now: 1 }
     expect(reduceChat(fresh, late)).toBe(fresh)
     // The next run of the new chat is not mistaken for the old one.
-    expect(runOf(play([{ type: 'sent', now: 0 }], fresh))).not.toBe(runOf(writing))
+    expect(runOf(play([{ type: 'sent', now: 0, reach: 'hub-local' }], fresh))).not.toBe(
+      runOf(writing),
+    )
   })
 })

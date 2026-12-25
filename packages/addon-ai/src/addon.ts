@@ -14,14 +14,13 @@ import {
   appSourceCapability,
   BaseAddon,
   type ConfigUISchema,
-  type IAppSourceProvider,
   type ManagedModelRef,
   type MediaFileKind,
   type ModelCatalogEntry,
   type ProviderRegistration,
 } from '@dominevo/types'
 import { resolveModelsDir } from '@dominevo/types/node'
-import { buildChatApps, CHAT_APP_READY } from './app-source.js'
+import { CHAT_APP_READY, createChatAppSource } from './app-source.js'
 import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
@@ -65,9 +64,10 @@ function appleHelperBinaryPath(): string {
 }
 
 /** The Chat app of the viewer; declares nothing until `CHAT_APP_READY`. */
-const chatAppSource: IAppSourceProvider = {
-  listApps: async () => buildChatApps(CHAT_APP_READY, readPluginVersion(packageRoot())),
-}
+const chatAppSource = createChatAppSource({
+  ready: CHAT_APP_READY,
+  readVersion: () => readPluginVersion(packageRoot()),
+})
 
 interface DistributorApi {
   readonly modelDistributor: {

@@ -245,7 +245,16 @@ The text-only Chat of the viewer: a React Native plugin (`docs/architecture/nati
   React, so a second tap on Send finds the first one's run already there. The screens only draw.
 - **Leaving ends it.** The app does not use `useKitKeepFrame`: closing it unmounts the screen, which stops the run and
   forgets the conversation. So does signing out or another person, also in a frame that stays mounted
-  (`use-person-gone.ts`).
+  (`use-person-gone.ts`). The limit: the kit names no person, so the app watches the kit's per-person store, which is
+  also another one while the hub's saved address is replaced. That is rare, and the chat of the same person is then
+  forgotten too.
+- **A long chat.** Finished exchanges are memoised: typing and a growing answer draw only what changes, so the actions
+  given to them must not change (`use-stable.ts`). The last 40 are drawn, the earlier ones behind "Show earlier
+  messages". What is sent is bounded by the kit, which leaves out the oldest messages and says how many.
+- **Who answers.** While an answer is written the line names the engine of that run; a choice changed meanwhile is for
+  the next message. Try again looks again at who can answer, and says why above the field when nobody can.
+- **`hostApi` 29 is the lowest that fits**: every kit export the app uses is there, and `chat` of `useKitAi` is missing
+  at 28. Using a newer export raises the number here, in `CHAT_HOST_API` and in the text of `kit-parts.ts`.
 - **The specs steer a fake assistant** (`__tests__/host-stubs/fake-engine.ts`); the pictures of the app use the same one.
 
 ## Testing

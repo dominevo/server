@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, type RenderResult, render } from '@testing-lib
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChatApp from '../index.js'
-import { bump, host, resetHost } from './host-stubs/fake-host.js'
+import { bump, host, reactNative, resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock('@dominevo/viewer-kit', async () => (await import('./host-stubs/fake-host.js')).kit)
@@ -97,6 +97,24 @@ describe('who answers', () => {
   })
 })
 
+describe('who is writing', () => {
+  it('the line names the engine of the answer being written, then the choice of now', async () => {
+    host.engine.answer = host.engine.ready({}, 'device')
+    mount()
+    ask()
+    host.engine.answer = host.engine.ready({}, 'hub-local')
+    act(bump)
+    expect(it_('chat-who')).toBe('Risponde questo dispositivo')
+    host.engine.answer = { state: 'unavailable', reason: 'hub-unreachable' }
+    act(bump)
+    expect(it_('chat-who')).toBe('Risponde questo dispositivo')
+    expect(view.queryByTestId('chat-unavailable')).toBeNull()
+    host.engine.answer = host.engine.ready({}, 'hub-local')
+    await happens(() => host.engine.finish('Ciao', { reach: 'device' }))
+    expect(it_('chat-who')).toBe('Risponde il tuo hub')
+  })
+})
+
 describe('an answer', () => {
   it('waits, says why only after a while, grows, and ends with who wrote it', async () => {
     vi.useFakeTimers()
@@ -177,6 +195,117 @@ describe('an answer', () => {
   })
 })
 
+describe('a long chat', () => {
+  const answered = async (question: string, answer: string): Promise<void> => {
+    ask(question)
+    await happens(() => host.engine.finish(answer))
+  }
+
+  it('typing and a growing answer draw only what changes', async () => {
+    mount()
+    await answered('uno', 'Prima')
+    await answered('due', 'Seconda')
+    ask('tre')
+    const before = host.drawn['chat-answer'] ?? 0
+    type('una bozza')
+    type('una bozza più lunga')
+    expect(host.drawn['chat-answer']).toBe(before)
+    await happens(() => host.engine.write('Ter'))
+    await happens(() => host.engine.write('Terza'))
+    expect(host.drawn['chat-answer']).toBe(before + 2)
+  })
+
+  it('draws the latest messages; the earlier ones are one tap away, and stay', async () => {
+    mount()
+    for (let i = 1; i <= 42; i += 1) await answered(`domanda ${i}.`, `risposta ${i}.`)
+    expect(view.getAllByTestId('chat-answer')).toHaveLength(40)
+    expect(it_('chat-scroll')).not.toContain('risposta 2.')
+    expect(it_('chat-earlier')).toBe('Mostra i messaggi precedenti')
+    press('chat-earlier')
+    expect(it_('chat-scroll')).toContain('risposta 1.')
+    expect(view.queryByTestId('chat-earlier')).toBeNull()
+    await answered('ancora', 'fine')
+    expect(view.getAllByTestId('chat-answer')).toHaveLength(43)
+  })
+})
+
+describe('following the answer', () => {
+  const at = (offset: number): void =>
+    act(() =>
+      host.scroll.onScroll?.({
+        nativeEvent: {
+          contentOffset: { y: offset },
+          contentSize: { height: 2000 },
+          layoutMeasurement: { height: 600 },
+        },
+      }),
+    )
+  const grown = (): number => {
+    const before = host.toEnd
+    act(() => host.scroll.onContentSizeChange?.())
+    return host.toEnd - before
+  }
+
+  it('goes to the end as it grows, and when the room for it changes', () => {
+    mount()
+    ask()
+    expect(grown()).toBe(1)
+    const before = host.toEnd
+    act(() => host.scroll.onLayout?.())
+    expect(host.toEnd).toBe(before + 1)
+  })
+
+  it('stays where the person scrolled to, until they send or ask again', async () => {
+    mount()
+    ask()
+    at(1400)
+    at(900)
+    expect(grown()).toBe(0)
+    await happens(() => host.engine.finish('Ciao'))
+    ask('ancora')
+    expect(grown()).toBe(1)
+    at(1400)
+    at(900)
+    press('chat-stop')
+    press('chat-redo')
+    expect(grown()).toBe(1)
+  })
+})
+
+describe('the keyboard of a phone', () => {
+  it('the field stays above it, and comes down with it', () => {
+    reactNative.Platform.OS = 'ios'
+    mount()
+    const bottom = (): number =>
+      Number(view.getByTestId('chat').getAttribute('data-padding-bottom'))
+    const rest = bottom()
+    act(() => host.keyboard.get('keyboardWillShow')?.({ endCoordinates: { screenY: 500 } }))
+    expect(bottom()).toBe(rest + 344)
+    act(() => host.keyboard.get('keyboardWillHide')?.({ endCoordinates: { screenY: 844 } }))
+    expect(bottom()).toBe(rest)
+  })
+})
+
+describe('trying again', () => {
+  it('says why when nobody can answer, until somebody can', async () => {
+    mount()
+    ask()
+    await happens(() => host.engine.fail({ status: 'unavailable', reason: 'hub-unreachable' }))
+    host.engine.answer = { state: 'unavailable', reason: 'hub-unreachable' }
+    act(bump)
+    expect(view.queryByTestId('chat-notice')).toBeNull()
+    press('chat-failed-action')
+    expect(host.engine.runs).toHaveLength(1)
+    expect(it_('chat-notice')).toBe('Il tuo hub non è raggiungibile in questo momento.')
+    expect(it_('chat-spoken')).toBe('Il tuo hub non è raggiungibile in questo momento.')
+    host.engine.answer = host.engine.ready()
+    act(bump)
+    expect(view.queryByTestId('chat-notice')).toBeNull()
+    press('chat-failed-action')
+    expect(host.engine.runs).toHaveLength(2)
+  })
+})
+
 describe('consent', () => {
   it('declined: the text is still in the field', async () => {
     host.engine.answer = { state: 'consent-needed', reach: 'hub-cloud' }
@@ -240,6 +369,33 @@ describe('another person, with the app still open', () => {
     await chatOfAnna()
     await personIs('bruno')
     expectNothingLeft()
+  })
+
+  it('an open menu goes with its answer: nothing of the earlier person can be copied', async () => {
+    await chatOfAnna()
+    const [first] = view.getAllByTestId('chat-answer-text')
+    if (first === undefined) throw new Error('an answer expected')
+    fireEvent.contextMenu(first)
+    expect(view.getByTestId('action-copy')).toBeTruthy()
+    await personIs('bruno')
+    expect(view.queryByTestId('action-copy')).toBeNull()
+    expect(host.copied).toEqual([])
+  })
+
+  it('Copy tapped just before the change copies nothing after it', async () => {
+    await chatOfAnna()
+    const [first] = view.getAllByTestId('chat-answer-text')
+    if (first === undefined) throw new Error('an answer expected')
+    reactNative.Platform.OS = 'ios'
+    let closed = (): void => undefined
+    host.settled = new Promise((resolve) => {
+      closed = () => resolve()
+    })
+    fireEvent.contextMenu(first)
+    await happens(() => press('action-copy'))
+    await personIs('bruno')
+    await happens(closed)
+    expect(host.copied).toEqual([])
   })
 
   it('the same person, or the first one becoming known, loses nothing', async () => {

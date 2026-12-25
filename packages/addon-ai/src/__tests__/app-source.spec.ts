@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { AppDeclarationSchema } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
-import { buildChatApps, CHAT_APP_READY, CHAT_HOST_API } from '../app-source.js'
+import { describe, expect, it, vi } from 'vitest'
+import { buildChatApps, CHAT_APP_READY, CHAT_HOST_API, createChatAppSource } from '../app-source.js'
 
 const read = (path: string): string =>
   readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
@@ -26,6 +26,29 @@ describe('the Chat app declaration', () => {
       requiresFeature: 'ai.assist',
       entry: { kind: 'rn-plugin', hostApi: CHAT_HOST_API, version: '1.0.0+abc' },
     })
+  })
+
+  it('off: the bundles are never read', async () => {
+    const readVersion = vi.fn(() => '1.0.0+abc')
+    const source = createChatAppSource({ ready: false, readVersion })
+    expect(await source.listApps()).toEqual([])
+    expect(readVersion).not.toHaveBeenCalled()
+  })
+
+  it('on: the bundles are read once, not at every question', async () => {
+    const readVersion = vi.fn(() => '1.0.0+abc')
+    const source = createChatAppSource({ ready: true, readVersion })
+    expect(await source.listApps()).toHaveLength(1)
+    expect(await source.listApps()).toHaveLength(1)
+    expect(readVersion).toHaveBeenCalledTimes(1)
+  })
+
+  it('on and not built yet: looked for again', async () => {
+    const readVersion = vi.fn<() => string | null>(() => null)
+    const source = createChatAppSource({ ready: true, readVersion })
+    expect(await source.listApps()).toEqual([])
+    readVersion.mockReturnValue('1.0.0+abc')
+    expect(await source.listApps()).toHaveLength(1)
   })
 
   it('declares the host API its entry file exports, and ships its icon', () => {

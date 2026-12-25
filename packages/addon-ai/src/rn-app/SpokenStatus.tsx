@@ -5,13 +5,13 @@
 import React, { useEffect } from 'react'
 import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native'
 import type { ChatState } from './chat-model.js'
-import { failureNote, type Note, noticeNote } from './chat-notes.js'
+import { failureNote, type Note } from './chat-notes.js'
 import { useDateLocale } from './kit-parts.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
 
-function statusOf(state: ChatState, locale: string): Note | null {
-  if (state.notice !== null) return noticeNote(state.notice)
+function statusOf(state: ChatState, notice: Note | null, locale: string): Note | null {
+  if (notice !== null) return notice
   const answer = state.exchanges.at(-1)?.answer
   if (answer === undefined) return null
   if (answer.phase === 'waiting') return { key: 'chat.spoken.preparing', action: null }
@@ -22,10 +22,16 @@ function statusOf(state: ChatState, locale: string): Note | null {
   return failureNote(failed, Date.now(), locale, Platform.OS === 'web')
 }
 
-export function SpokenStatus({ state }: { readonly state: ChatState }): React.JSX.Element {
+export interface SpokenStatusProps {
+  readonly state: ChatState
+  /** Why the message was not sent. */
+  readonly notice: Note | null
+}
+
+export function SpokenStatus({ state, notice }: SpokenStatusProps): React.JSX.Element {
   const text = useChatText()
   const device = useDeviceNoun()
-  const note = statusOf(state, useDateLocale())
+  const note = statusOf(state, notice, useDateLocale())
   const words = note === null ? '' : sentence(text(note.key, { device, ...note.vars }))
   useEffect(() => {
     if (Platform.OS === 'ios' && words !== '') AccessibilityInfo.announceForAccessibility(words)

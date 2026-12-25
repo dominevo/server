@@ -14,15 +14,16 @@ import {
   type TextInputHandle,
   View,
 } from 'react-native'
-import type { ChatNotice } from './chat-model.js'
-import { noticeNote } from './chat-notes.js'
+import type { Note } from './chat-notes.js'
 import { CONTROL, ICON, MESSAGE_TEXT, SPACING, TYPOGRAPHY } from './tokens.js'
-import { useChatText } from './use-chat-text.js'
+import { sentence, useChatText } from './use-chat-text.js'
+import { useDeviceNoun } from './use-device-noun.js'
 
 export interface ComposerProps {
   readonly ref?: Ref<TextInputHandle>
   readonly draft: string
-  readonly notice: ChatNotice | null
+  /** Why the message was not sent. */
+  readonly note: Note | null
   readonly writing: boolean
   /** Somebody can answer, and the field has a text. */
   readonly canSend: boolean
@@ -42,12 +43,12 @@ function isSend({ nativeEvent }: KeyPressEvent): boolean {
 }
 
 export function Composer(props: ComposerProps): React.JSX.Element {
-  const { ref, draft, notice, writing, canSend, onType, onSend, onStop } = props
+  const { ref, draft, note, writing, canSend, onType, onSend, onStop } = props
   const { colors, mode } = useKitTheme()
   const text = useChatText()
+  const device = useDeviceNoun()
   const [focused, setFocused] = useState(false)
   const web = Platform.OS === 'web'
-  const note = notice === null ? null : noticeNote(notice)
   const rest = mode === 'dark' ? colors.neutralFill : colors.border
   const off = !writing && !canSend
   const onKeyPress = (event: KeyPressEvent): void => {
@@ -59,7 +60,7 @@ export function Composer(props: ComposerProps): React.JSX.Element {
     <View style={styles.root}>
       {note === null ? null : (
         <Text testID="chat-notice" style={[styles.notice, { color: colors.foreground }]}>
-          {text(note.key, note.vars)}
+          {sentence(text(note.key, { device, ...note.vars }))}
         </Text>
       )}
       <View

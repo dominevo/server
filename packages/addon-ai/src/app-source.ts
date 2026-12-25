@@ -5,7 +5,7 @@
  * {@link CHAT_APP_READY} is THE switch. While it is `false` the hub declares nothing, so nobody sees an app that
  * cannot answer yet. It turns `true` in the change that ships the hub's half of the chat.
  */
-import { AI_ASSIST_FEATURE, type AppDeclaration } from '@dominevo/types'
+import { AI_ASSIST_FEATURE, type AppDeclaration, type IAppSourceProvider } from '@dominevo/types'
 import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './plugin-version.js'
 
 export const CHAT_APP_READY: boolean = false
@@ -37,4 +37,24 @@ export function buildChatApps(ready: boolean, version: string | null): readonly 
       settings: null,
     },
   ]
+}
+
+export interface ChatAppSourceDeps {
+  readonly ready: boolean
+  /** Reads and hashes both bundles; `null` when they are not built. */
+  readonly readVersion: () => string | null
+}
+
+/**
+ * The `app-source` provider. While the app is off its bundles are not read; once on, they are read once: they change
+ * only with a deploy, which starts the addon again. Bundles not built yet are looked for again.
+ */
+export function createChatAppSource({ ready, readVersion }: ChatAppSourceDeps): IAppSourceProvider {
+  let version: string | null = null
+  return {
+    listApps: async () => {
+      if (ready) version ??= readVersion()
+      return buildChatApps(ready, version)
+    },
+  }
 }

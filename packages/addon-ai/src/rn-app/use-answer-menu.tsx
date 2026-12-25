@@ -1,50 +1,72 @@
-/** use-answer-menu — what a long press on an answer offers: copy it, or, on the last one, write it again. */
+/**
+ * use-answer-menu — what a long press on an answer offers: copy it, or, on the last one, write it again.
+ *
+ * It holds the id of the answer, never its words: they are read from the conversation when they are needed, so an
+ * answer that is gone (a new chat, another person) closes the menu and leaves nothing to copy.
+ */
 import { useNotice } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
 import { Platform } from 'react-native'
 import { answerText, type ChatState, canRedo, type Exchange } from './chat-model.js'
+import type { ChatSession } from './chat-session.js'
 import { ActionSheet, MODAL_DISMISS_SETTLE_MS, useKitClipboard, waitMs } from './kit-parts.js'
 import { useChatText } from './use-chat-text.js'
 
 export interface AnswerMenu {
-  readonly open: (exchange: Exchange) => void
-  readonly copy: (text: string) => void
+  readonly open: (exchangeId: number) => void
+  readonly copy: (exchangeId: number) => void
   readonly sheet: React.JSX.Element
 }
 
-export function useAnswerMenu(state: ChatState, onRedo: () => void): AnswerMenu {
+function exchangeOf(state: ChatState, id: number | undefined): Exchange | undefined {
+  return state.exchanges.find((exchange) => exchange.id === id)
+}
+
+/** Whether this answer is the one that may be written again. */
+function isRedoable(state: ChatState, id: number | undefined): boolean {
+  return canRedo(state) && state.exchanges.at(-1)?.id === id
+}
+
+export function useAnswerMenu(
+  state: ChatState,
+  session: ChatSession,
+  onRedo: () => void,
+): AnswerMenu {
   const text = useChatText()
   const clipboard = useKitClipboard()
   const notice = useNotice()
-  // The answer stays in the sheet while it closes, so its rows do not change under the animation.
-  const [menu, setMenu] = useState<{ readonly exchange: Exchange; readonly open: boolean } | null>(
-    null,
-  )
+  // The id stays while the sheet closes, so its rows do not change under the animation.
+  const [menu, setMenu] = useState<{ readonly id: number; readonly open: boolean } | null>(null)
+  const id = menu?.id
   const close = (): void => setMenu((now) => (now === null ? null : { ...now, open: false }))
-  const copy = async (words: string): Promise<void> => {
-    if (!(await clipboard.copy(words))) notice({ title: text('chat.copyFailed') })
+  const copy = async (exchangeId: number): Promise<void> => {
+    const exchange = exchangeOf(session.state(), exchangeId)
+    if (exchange === undefined) return
+    if (!(await clipboard.copy(answerText(exchange.answer))))
+      notice({ title: text('chat.copyFailed') })
   }
   /** The next thing may open a sheet of its own; a phone shows one at a time. */
-  const after = async (next: () => void | Promise<void>): Promise<void> => {
+  const after = async (next: (exchangeId: number) => void | Promise<void>): Promise<void> => {
     close()
     if (Platform.OS !== 'web') await waitMs(MODAL_DISMISS_SETTLE_MS)
-    await next()
+    if (id !== undefined) await next(id)
   }
-  const last = menu !== null && canRedo(state) && state.exchanges.at(-1)?.id === menu.exchange.id
-  const words = menu === null ? '' : answerText(menu.exchange.answer)
+  const redo = (exchangeId: number): void => {
+    if (isRedoable(session.state(), exchangeId)) onRedo()
+  }
   return {
-    open: (exchange) => setMenu({ exchange, open: true }),
-    copy: (value) => void copy(value),
+    open: (exchangeId) => setMenu({ id: exchangeId, open: true }),
+    copy: (exchangeId) => void copy(exchangeId),
     sheet: (
       <ActionSheet
         testID="chat-answer-menu"
-        visible={menu?.open === true}
+        visible={menu?.open === true && exchangeOf(state, id) !== undefined}
         title={text('chat.answer')}
         onClose={close}
         actions={[
-          { id: 'copy', label: text('chat.copy'), onPress: () => void after(() => copy(words)) },
-          ...(last
-            ? [{ id: 'redo', label: text('chat.redo'), onPress: () => void after(onRedo) }]
+          { id: 'copy', label: text('chat.copy'), onPress: () => void after(copy) },
+          ...(isRedoable(state, id)
+            ? [{ id: 'redo', label: text('chat.redo'), onPress: () => void after(redo) }]
             : []),
         ]}
       />

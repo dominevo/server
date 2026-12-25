@@ -55,9 +55,16 @@ describe('every state has its words, in both languages', () => {
     for (const failure of FAILURES)
       for (const partial of [true, false])
         hasWords(failureNote({ failure, retryAt: null, partial }, NOW, 'it', false))
-    hasWords(noticeNote({ kind: 'consent' }))
-    hasWords(noticeNote({ kind: 'too-long', maxChars: null }))
-    hasWords(noticeNote({ kind: 'too-long', maxChars: 10 }))
+    for (const notice of [
+      { kind: 'consent' },
+      { kind: 'too-long', maxChars: null },
+      { kind: 'too-long', maxChars: 10 },
+      { kind: 'nobody' },
+    ] as const) {
+      const note = noticeNote(notice, { kind: 'checking' }, false)
+      expect(note).not.toBeNull()
+      if (note !== null) hasWords(note)
+    }
   })
 
   it('a refusal and a message too long are not asked again as they are', () => {

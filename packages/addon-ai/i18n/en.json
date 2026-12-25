@@ -97,6 +97,7 @@
   "chat.truncated": "The answer was cut because it is too long.",
   "chat.dropped_one": "This chat is long: the oldest message was left out.",
   "chat.dropped_other": "This chat is long: the {{count}} oldest messages were left out.",
+  "chat.earlier": "Show earlier messages",
   "chat.spoken.preparing": "Preparing the answer",
   "chat.spoken.writing": "Writing the answer",
   "chat.spoken.done": "The answer is ready",

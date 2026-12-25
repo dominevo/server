@@ -24,6 +24,23 @@ export interface FakeHost {
   toEnd: number
   /** Who is signed in; `null` = nobody, or not known yet. */
   person: string | null
+  /** When a closing sheet is gone. */
+  settled: Promise<void>
+  /** How often each piece with a testID was drawn. */
+  drawn: Record<string, number>
+  /** The conversation's scroller, as the system calls it. */
+  scroll: ScrollCalls
+  /** The keyboard's events, by name. */
+  keyboard: Map<string, (event: KeyboardFrame) => void>
+}
+
+interface KeyboardFrame {
+  readonly endCoordinates: { readonly screenY: number }
+}
+interface ScrollCalls {
+  readonly onScroll?: (event: unknown) => void
+  readonly onContentSizeChange?: () => void
+  readonly onLayout?: () => void
 }
 
 const blank = (): FakeHost => ({
@@ -34,6 +51,10 @@ const blank = (): FakeHost => ({
   confirms: 0,
   toEnd: 0,
   person: 'anna',
+  settled: Promise.resolve(),
+  drawn: {},
+  scroll: {},
+  keyboard: new Map(),
 })
 export const host: FakeHost = blank()
 
@@ -48,6 +69,7 @@ export function bump(): void {
 
 export function resetHost(): void {
   Object.assign(host, blank())
+  reactNative.Platform.OS = 'web'
   bump()
 }
 
@@ -61,16 +83,37 @@ interface BoxProps extends Common {
   readonly 'aria-live'?: 'polite' | 'assertive' | 'off'
   readonly 'aria-busy'?: boolean
   readonly 'aria-hidden'?: boolean
+  readonly style?: unknown
+  readonly ref?: Ref<{ measureInWindow: (tell: Measured) => void }>
+}
+
+type Measured = (x: number, y: number, width: number, height: number) => void
+/** Every view fills the window. */
+const WINDOW = { width: 390, height: 844 }
+
+/** The last `paddingBottom` of a style, as react-native reads a list of them. */
+function bottomOf(style: unknown): number | undefined {
+  if (Array.isArray(style)) return style.map(bottomOf).findLast((value) => value !== undefined)
+  if (typeof style !== 'object' || style === null || !('paddingBottom' in style)) return undefined
+  return typeof style.paddingBottom === 'number' ? style.paddingBottom : undefined
 }
 
 const box =
   (tag: string) =>
   (props: BoxProps): ReactNode => {
     const live = props.disabled !== true
+    const { testID, ref } = props
+    if (testID !== undefined) host.drawn[testID] = (host.drawn[testID] ?? 0) + 1
+    useImperativeHandle(
+      ref,
+      () => ({ measureInWindow: (tell) => tell(0, 0, WINDOW.width, WINDOW.height) }),
+      [],
+    )
     return createElement(
       tag,
       {
-        'data-testid': props.testID,
+        'data-testid': testID,
+        'data-padding-bottom': bottomOf(props.style),
         'aria-label': props.accessibilityLabel,
         'aria-live': props['aria-live'],
         'aria-busy': props['aria-busy'],
@@ -110,11 +153,12 @@ function TextInput({
   })
 }
 
-interface ScrollProps extends Common {
+interface ScrollProps extends Common, ScrollCalls {
   readonly ref?: Ref<{ scrollToEnd: () => void }>
 }
 
-function Scroll({ children, testID, ref }: ScrollProps): ReactNode {
+function Scroll({ children, testID, ref, ...calls }: ScrollProps): ReactNode {
+  host.scroll = calls
   useImperativeHandle(ref, () => ({ scrollToEnd: () => void (host.toEnd += 1) }), [])
   return createElement('div', { 'data-testid': testID }, children)
 }
@@ -127,8 +171,13 @@ export const reactNative = {
   StyleSheet: { create: <T>(styles: T): T => styles },
   Platform: { OS: 'web' },
   AccessibilityInfo: { announceForAccessibility: (): void => undefined },
-  Keyboard: { addListener: () => ({ remove: (): void => undefined }) },
-  useWindowDimensions: () => ({ width: 390, height: 844 }),
+  Keyboard: {
+    addListener: (name: string, listener: (event: KeyboardFrame) => void) => {
+      host.keyboard.set(name, listener)
+      return { remove: () => void host.keyboard.delete(name) }
+    },
+  },
+  useWindowDimensions: () => WINDOW,
 }
 
 // the kit ------------------------------------------------------------------------------------------------------------
@@ -196,7 +245,7 @@ export const kit = {
     const { person } = host
     return useMemo(() => ({ ready: person !== null }), [person])
   },
-  waitMs: () => Promise.resolve(),
+  waitMs: () => host.settled,
   MODAL_DISMISS_SETTLE_MS: 450,
   SCREEN_GUTTER: 16,
   CONTROL: { sm: 28, md: 34, lg: 44 },

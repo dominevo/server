@@ -97,6 +97,7 @@
   "chat.truncated": "La risposta è stata tagliata perché è troppo lunga.",
   "chat.dropped_one": "La chat è lunga: il messaggio più vecchio non è stato considerato.",
   "chat.dropped_other": "La chat è lunga: i {{count}} messaggi più vecchi non sono stati considerati.",
+  "chat.earlier": "Mostra i messaggi precedenti",
   "chat.spoken.preparing": "Sto preparando la risposta",
   "chat.spoken.writing": "Sto scrivendo la risposta",
   "chat.spoken.done": "La risposta è pronta",

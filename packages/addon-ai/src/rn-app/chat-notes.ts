@@ -3,6 +3,7 @@
  * keys and slots, no text and no colour. Nothing is asked again by itself: `retry` is a button.
  */
 import type { AiFailure, AiUnavailableReason, KitTextVars } from '@dominevo/viewer-kit'
+import type { Answerer } from './chat-answerer.js'
 import type { ChatNotice } from './chat-model.js'
 
 export type NoteAction = 'retry' | 'settings'
@@ -93,8 +94,30 @@ export function failureNote(
   }
 }
 
-/** Why the message is still in the field. */
-export function noticeNote(notice: ChatNotice): Note {
+export const UNKNOWN_NOTE: Note = {
+  key: 'chat.unknown',
+  nextKey: 'chat.unknownNext',
+  action: 'retry',
+}
+export const PREPARING_NOTE: Note = { key: 'chat.preparing', action: null }
+
+/** Why nothing can be sent now, or `null` when somebody can answer. */
+export function nobodyNote(answerer: Answerer, onWeb: boolean): Note | null {
+  switch (answerer.kind) {
+    case 'ready':
+      return null
+    case 'checking':
+      return UNKNOWN_NOTE
+    case 'preparing':
+      return PREPARING_NOTE
+    case 'none':
+      return unavailableNote(answerer.reason, onWeb)
+  }
+}
+
+/** Why a message was not sent; `null` once the reason has passed. */
+export function noticeNote(notice: ChatNotice, answerer: Answerer, onWeb: boolean): Note | null {
+  if (notice.kind === 'nobody') return nobodyNote(answerer, onWeb)
   if (notice.kind === 'consent') return { key: 'chat.notice.consent', action: null }
   if (notice.maxChars === null) return { key: 'chat.notice.tooLongFor', action: null }
   return { key: 'chat.notice.tooLong', vars: { max: notice.maxChars }, action: null }

@@ -5,16 +5,19 @@
 import { SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import type { Who } from './chat-answerer.js'
-import { type Note, type NoteAction, unavailableNote } from './chat-notes.js'
+import { type Answerer, type Who, whoOf } from './chat-answerer.js'
+import {
+  type Note,
+  type NoteAction,
+  PREPARING_NOTE,
+  UNKNOWN_NOTE,
+  unavailableNote,
+} from './chat-notes.js'
 import { NoteCard } from './NoteCard.js'
 import { COLUMN_WIDTH, CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import type { ChatView } from './use-chat-session.js'
 import { sentence, useChatText } from './use-chat-text.js'
 import { useDeviceNoun } from './use-device-noun.js'
-
-const UNKNOWN: Note = { key: 'chat.unknown', nextKey: 'chat.unknownNext', action: 'retry' }
-const PREPARING: Note = { key: 'chat.preparing', action: null }
 
 function WhoPill({
   who,
@@ -52,7 +55,10 @@ function WhoPill({
 }
 
 export function WhoAnswers({ view }: { readonly view: ChatView }): React.JSX.Element {
-  const { answerer, late, askAgain, openSettings } = view
+  const { late, askAgain, openSettings } = view
+  const { run } = view.state
+  // While an answer is written, who writes it; a choice changed meanwhile is for the next one.
+  const answerer: Answerer = run === null ? view.answerer : { kind: 'ready', who: whoOf(run.reach) }
   const act = (action: NoteAction): void => (action === 'retry' ? askAgain() : openSettings())
   const card = (note: Note, testID: string): React.JSX.Element => (
     <View style={styles.wide}>
@@ -66,14 +72,14 @@ export function WhoAnswers({ view }: { readonly view: ChatView }): React.JSX.Ele
           <SkeletonBox style={styles.skeleton} />
         </View>
       ) : null}
-      {answerer.kind === 'checking' && late ? card(UNKNOWN, 'chat-unknown') : null}
+      {answerer.kind === 'checking' && late ? card(UNKNOWN_NOTE, 'chat-unknown') : null}
       {answerer.kind === 'none'
         ? card(unavailableNote(answerer.reason, Platform.OS === 'web'), 'chat-unavailable')
         : null}
       {answerer.kind === 'ready' || answerer.kind === 'preparing' ? (
         <WhoPill who={answerer.who} onPress={openSettings} />
       ) : null}
-      {answerer.kind === 'preparing' ? card(PREPARING, 'chat-preparing') : null}
+      {answerer.kind === 'preparing' ? card(PREPARING_NOTE, 'chat-preparing') : null}
     </View>
   )
 }

@@ -150,6 +150,53 @@ describe('consent', () => {
   })
 })
 
+describe('asking again', () => {
+  const failed = async (): Promise<void> => {
+    say('ciao')
+    engine.fail({ status: 'unavailable', reason: 'hub-unreachable' })
+    await heard()
+  }
+
+  it('looks again who can answer, and sends when somebody can', async () => {
+    await failed()
+    session.redo()
+    expect(engine.runs).toHaveLength(2)
+    expect(session.state().notice).toBeNull()
+  })
+
+  it('says so when still nobody can, and keeps the question', async () => {
+    await failed()
+    engine.answer = { state: 'unavailable', reason: 'hub-unreachable' }
+    session.redo()
+    expect(engine.runs).toHaveLength(1)
+    expect(session.state()).toMatchObject({
+      notice: { kind: 'nobody' },
+      exchanges: [{ question: 'ciao' }],
+    })
+    engine.answer = engine.ready()
+    session.redo()
+    expect(engine.runs).toHaveLength(2)
+    expect(session.state().notice).toBeNull()
+  })
+})
+
+describe('who writes', () => {
+  it('the run keeps the engine it was given', () => {
+    engine.answer = engine.ready({}, 'device')
+    say('ciao')
+    engine.answer = engine.ready({}, 'hub-local')
+    expect(session.state().run?.reach).toBe('device')
+  })
+
+  it('also when the person had to agree first', async () => {
+    engine.answer = { state: 'consent-needed', reach: 'hub-cloud' }
+    say('ciao')
+    engine.consent('granted')
+    await heard()
+    expect(session.state().run?.reach).toBe('hub-cloud')
+  })
+})
+
 describe('what is not sent', () => {
   it('nobody can answer: the text stays', () => {
     for (const answer of [
@@ -159,7 +206,11 @@ describe('what is not sent', () => {
     ] as const) {
       engine.answer = answer
       say('ciao')
-      expect(session.state()).toMatchObject({ draft: 'ciao', exchanges: [] })
+      expect(session.state()).toMatchObject({
+        draft: 'ciao',
+        exchanges: [],
+        notice: { kind: 'nobody' },
+      })
     }
     expect(engine.runs).toHaveLength(0)
   })

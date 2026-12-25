@@ -4,9 +4,11 @@
  */
 import { KitScreenScroll, ScreenToolbar, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import React, { useRef } from 'react'
-import { StyleSheet, type TextInputHandle, View, type ViewHandle } from 'react-native'
+import { Platform, StyleSheet, type TextInputHandle, View, type ViewHandle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Composer } from './Composer.js'
+import { canRedo } from './chat-model.js'
+import { noticeNote } from './chat-notes.js'
 import { NewChat } from './NewChat.js'
 import { SpokenStatus } from './SpokenStatus.js'
 import { Transcript } from './Transcript.js'
@@ -16,6 +18,7 @@ import { useChatSession } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
 import { useFollow } from './use-follow.js'
 import { useKeyboardOverlap } from './use-keyboard-overlap.js'
+import { useStable } from './use-stable.js'
 import { WhoAnswers } from './WhoAnswers.js'
 
 export function ChatScreen(): React.JSX.Element {
@@ -30,11 +33,14 @@ export function ChatScreen(): React.JSX.Element {
   const keyboard = useKeyboardOverlap(root)
   const follow = useFollow()
 
-  const redo = (): void => {
+  const redo = useStable(() => {
     follow.resume()
     session.redo()
-  }
-  const menu = useAnswerMenu(state, redo)
+  })
+  const menu = useAnswerMenu(state, session, redo)
+  const openMenu = useStable(menu.open)
+  const copy = useStable(menu.copy)
+  const openSettings = useStable(view.openSettings)
   const renew = async (): Promise<void> => {
     if (session.state().run !== null) {
       const sure = await confirm({
@@ -55,6 +61,8 @@ export function ChatScreen(): React.JSX.Element {
     input.current?.focus()
   }
 
+  const notice =
+    state.notice === null ? null : noticeNote(state.notice, answerer, Platform.OS === 'web')
   const fresh = state.exchanges.length === 0
   const loading = answerer.kind === 'checking'
   const nobody = answerer.kind === 'none' || view.late
@@ -89,11 +97,13 @@ export function ChatScreen(): React.JSX.Element {
       >
         {fresh ? null : (
           <Transcript
-            state={state}
+            key={state.chatId}
+            exchanges={state.exchanges}
+            redoable={canRedo(state)}
             onRedo={redo}
-            onSettings={view.openSettings}
-            onMenu={menu.open}
-            onCopy={menu.copy}
+            onSettings={openSettings}
+            onMenu={openMenu}
+            onCopy={copy}
           />
         )}
         {fresh && !nobody ? <NewChat loading={loading} onPick={pick} /> : null}
@@ -102,7 +112,7 @@ export function ChatScreen(): React.JSX.Element {
         <Composer
           ref={input}
           draft={state.draft}
-          notice={state.notice}
+          note={notice}
           writing={state.run !== null}
           canSend={canSend}
           onType={session.type}
@@ -110,7 +120,7 @@ export function ChatScreen(): React.JSX.Element {
           onStop={session.stop}
         />
       </View>
-      <SpokenStatus state={state} />
+      <SpokenStatus state={state} notice={notice} />
       {menu.sheet}
     </View>
   )
