@@ -512,6 +512,20 @@ describe('configure_camera_add', () => {
     })
   })
 
+  it('a hub older than the owner question: nothing is added, and the reason is to update the hub', async () => {
+    const hub = gatedHub(
+      answers({
+        'deviceManager.previewDeviceOwner': new Error(
+          'No procedure found on path "deviceManager.previewDeviceOwner"',
+        ),
+      }),
+    )
+    const out = JSON.stringify(await addCamera(hub.ctx, args, undefined))
+    expect(out).toContain('update the hub first')
+    expect(out).not.toContain('No procedure found')
+    expect(writes(hub.calls)).toHaveLength(0)
+  })
+
   it("the hub's refusal to give the camera an integration fails the add with its reason", async () => {
     const hub = gatedHub(
       answers({

@@ -79,18 +79,25 @@ export async function resolveInstanceKind(
   return { ok: true, value: first.id }
 }
 
+/** What a hub released before `previewDeviceOwner` answers. */
+const MISSING_METHOD = /no procedure found|has no method "/i
+
+const HUB_TOO_OLD =
+  'this hub is older than this tool and cannot say which integration a new device goes to (deviceManager.previewDeviceOwner). Nothing was added: update the hub first (`serverManagement.applyServerUpdate`), then run this again'
+
 /** Ask the hub where a new device of the provider goes; its refusal is the reason. Creates nothing. */
-export function readLanding(
+export async function readLanding(
   client: HubClient,
   addonId: string,
   requested: string | undefined,
 ): Promise<Read<Landing>> {
-  return readQuery(
+  const read = await readQuery(
     client,
     'deviceManager.previewDeviceOwner',
     { addonId, ...(requested !== undefined ? { integrationId: requested } : {}) },
     DeviceOwnerPreviewSchema,
   )
+  return !read.ok && MISSING_METHOD.test(read.reason) ? { ok: false, reason: HUB_TOO_OLD } : read
 }
 
 export type InstanceCreated =

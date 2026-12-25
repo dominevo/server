@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pairing, Coral and calibration answers of the MCP tools no longer carry internal decision numbers
 - The API catalogue knows the new fields of a personal device report
 - The camera tools let the hub choose the integration instead of refusing when a provider has several
+- Adding a camera on a hub older than the tool says to update the hub instead of a technical error
 
 ## [0.1.83] - 2026-12-25
 
