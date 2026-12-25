@@ -57,6 +57,11 @@ export interface ReadySenderDeps {
   readonly itemOf: (id: string) => Promise<ItemRow | undefined>
   /** What the library holds NOW of what arrived; `null` when none of it is there any more. */
   readonly readTitle: (occurrence: Occurrence) => Promise<ReadyTitle | null>
+  /** Those of `userIds` who may see EVERY one of `ids`. A throw: could not be read. */
+  readonly whoMaySee: (
+    ids: readonly string[],
+    userIds: readonly string[],
+  ) => Promise<readonly string[]>
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
@@ -67,6 +72,12 @@ export interface ReadySenderDeps {
   readonly windowMin: () => number
   readonly logger: IScopedLogger
   readonly now: () => number
+}
+
+interface Audience {
+  readonly seen: ReadonlySet<string>
+  /** Every person of the hub: what a target that belongs to nobody needs. */
+  readonly everyone: boolean
 }
 
 type Outcome =
@@ -286,18 +297,24 @@ export class ReadySender {
     const title = await deps.readTitle(occurrence)
     if (title === null) return this.finish(occurrence, GONE)
     const message = readyMessage(title, deps.language())
-    let current = await this.withoutAbsent(occurrence, partsOf(title))
+    const audience = await this.audienceOf(message.subject.ids, people)
+    let current = await this.withoutStalePosters(
+      await this.withoutAbsent(occurrence, partsOf(title)),
+      audience,
+    )
     const why: string[] = unchecked.map((miss) => miss.reason)
     let retryMs = RETRY_MS
     let detail: string | undefined
     const noPoster = new Set<string>()
     for (const destination of owedTo) {
       const { targetId, ownerUserId, ruleIds } = destination
-      const audience = ownerUserId === undefined ? 'shared' : 'owned'
-      const poster = noPoster.has(audience)
-        ? { posterId: null, occurrence: current }
-        : await this.posterFor(current, title.row.id, destination, owedTo)
-      if (poster.posterId === null) noPoster.add(audience)
+      const body = ownerUserId === undefined ? 'shared' : 'owned'
+      const reads = ownerUserId === undefined ? audience?.everyone : audience?.seen.has(ownerUserId)
+      const poster =
+        reads !== true || noPoster.has(body)
+          ? { posterId: null, occurrence: current }
+          : await this.posterFor(current, title.row.id, destination, owedTo, audience)
+      if (reads === true && poster.posterId === null) noPoster.add(body)
       current = poster.occurrence
       const outcome = await this.raiseTo(current, targetId, message, poster.posterId)
       if (outcome.kind === 'owed') {
@@ -328,6 +345,42 @@ export class ReadySender {
     const items = occurrence.items.filter(({ part }) => present.has(part))
     if (items.length === occurrence.items.length) return occurrence
     const kept = { ...occurrence, items }
+    await this.deps.occurrences.write(kept)
+    return kept
+  }
+
+  /**
+   * Who may be a reader of the picture: the send door judges the words, not what they are attached
+   * to. `null`: could not be read, so nobody is added.
+   */
+  private async audienceOf(
+    ids: readonly string[],
+    people: readonly MediaPerson[],
+  ): Promise<Audience | null> {
+    const userIds = people.map(({ id }) => id)
+    try {
+      const seen = new Set(await this.deps.whoMaySee(ids, userIds))
+      return { seen, everyone: userIds.length > 0 && userIds.every((id) => seen.has(id)) }
+    } catch (error: unknown) {
+      this.deps.logger.warn('ready notification goes without its poster', {
+        meta: { reason: 'audience-not-read', error: String(error) },
+      })
+      return null
+    }
+  }
+
+  /** A picture filed at an earlier try is taken back when one of its readers may not see it now. */
+  private async withoutStalePosters(
+    occurrence: Occurrence,
+    audience: Audience | null,
+  ): Promise<Occurrence> {
+    if (audience === null) return occurrence
+    const posters = occurrence.posters.filter(({ readers }) =>
+      readers === null ? audience.everyone : readers.every((id) => audience.seen.has(id)),
+    )
+    if (posters.length === occurrence.posters.length) return occurrence
+    await this.deps.posters.release(occurrence.id, posters)
+    const kept = { ...occurrence, posters }
     await this.deps.occurrences.write(kept)
     return kept
   }
@@ -400,14 +453,15 @@ export class ReadySender {
   }
 
   /**
-   * The poster this target may read: one body for the people who own a target, and one any signed-in
-   * person may read only when some target belongs to nobody.
+   * The poster this target may read: one body for the people who own a target and may see the title,
+   * and one any signed-in person may read, only when some target belongs to nobody.
    */
   private async posterFor(
     occurrence: Occurrence,
     itemId: string,
     destination: Destination,
     all: readonly Destination[],
+    audience: Audience | null,
   ): Promise<{ readonly posterId: string | null; readonly occurrence: Occurrence }> {
     const { ownerUserId } = destination
     const fits = occurrence.posters.find(({ readers }) =>
@@ -417,7 +471,13 @@ export class ReadySender {
     const readers =
       ownerUserId === undefined
         ? null
-        : [...new Set(all.flatMap((d) => (d.ownerUserId === undefined ? [] : [d.ownerUserId])))]
+        : [
+            ...new Set(
+              all.flatMap(({ ownerUserId: id }) =>
+                id !== undefined && audience?.seen.has(id) === true ? [id] : [],
+              ),
+            ),
+          ]
     let current = occurrence
     const posterId = await this.deps.posters.file(
       occurrence.id,

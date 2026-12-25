@@ -6307,8 +6307,9 @@ chosen ones; no recipient means nothing is sent.
   may see it nothing leaves: it stays owed like any other failure, for a day, and is told when the
   centre is updated.
 - **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
-  the owners of the targets, and a second one for any signed-in person only when a target belongs to
-  nobody. It is released 7 days after the send. Without a poster the notification goes all the same.
+  the owners of the targets who may see the title (`whoMaySeeAll`, the rule the centre asks too), and a
+  second one for any signed-in person only when a target belongs to nobody and everybody may see it.
+  When who may see it cannot be read, there is no picture. It is released 7 days after the send. Without a poster the notification goes all the same.
 - **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
   That list also counts for the rules for everyone, and while the person's own rule is off. The hub
   sends the button only to a person's own app, never to a shared target.

@@ -29,6 +29,7 @@ const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: TITLE, year: 2026, tm
 let now: number
 let support: () => Promise<NotificationSendSupport | undefined>
 let asked: number
+let judged: readonly (readonly string[])[]
 let raised: NotificationRaiseInput[]
 /** Every line with everything it carries. */
 let logged: string[]
@@ -58,6 +59,7 @@ const passes = async (count: number, every: number): Promise<void> => {
 beforeEach(async () => {
   now = 1_000_000
   asked = 0
+  judged = []
   raised = []
   logged = []
   support = async () => ({ subject: true })
@@ -68,6 +70,10 @@ beforeEach(async () => {
       queryItems: async () => [film],
       queryFiles: async () => [],
       titleRuleFor: async () => () => true,
+      whoMaySeeAll: async (ids, userIds) => {
+        judged = [ids, userIds]
+        return userIds
+      },
     },
     follows: { followedSubject: async () => MOVIE_SUBJECT, listFollowed: async () => [] },
     loadPoster: async () => null,
@@ -112,6 +118,14 @@ beforeEach(async () => {
     config: { targetIds: ['anna-phone'] },
   })
   await made.note([appeared(film)])
+})
+
+describe('a notification centre that checks the subject', () => {
+  it('gets it at once; the library is asked who may read the picture', async () => {
+    await passes(1, 1)
+    expect(raised).toHaveLength(1)
+    expect(judged).toEqual([[MOVIE_ID], ['anna']])
+  })
 })
 
 describe('a notification centre that does not check the subject', () => {

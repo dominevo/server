@@ -71,6 +71,7 @@ describe('the titles a form offers and a save takes', () => {
         queryItems: async () => [],
         queryFiles: async () => [],
         titleRuleFor: async (userId) => () => userId === 'boss',
+        whoMaySeeAll: async (_ids, userIds) => userIds,
       },
       follows: {
         followedSubject: async () => ({ followed: false, reason: 'movie-not-followed' }),

@@ -13,7 +13,7 @@ import { readReadyTitle } from '../library-title.js'
 import { ReadyOccurrences } from '../occurrences.js'
 import type { MediaPerson } from '../people.js'
 import { POSTER_KEEP_MS, READY_GIVE_UP_MS, ReadySender } from '../ready-sender.js'
-import { ReadyConfigSchema, readyRecordKinds } from '../record-kinds.js'
+import { ReadyConfigSchema, readyRecordKinds, type StoredPoster } from '../record-kinds.js'
 import { personalRuleId, ReadyRuleStore } from '../rule-store.js'
 import {
   appeared,
@@ -42,8 +42,13 @@ let answer: (input: NotificationRaiseInput) => NotificationRaiseResult | Error
 let rows: ItemRow[]
 let released: string[]
 let filed: (readonly string[] | null)[]
+/** The earlier pictures each filing keeps. */
+let kept: (readonly StoredPoster[])[]
 let poster: boolean
 let library: 'up' | 'down'
+/** Who may not see the title. */
+let barred: readonly string[] | Error
+let askedAbout: (readonly string[])[]
 /** The follow names the library series itself, not only its TMDB id. */
 let followedById: boolean
 let world: Awaited<ReturnType<typeof recordsWorld>>
@@ -72,8 +77,9 @@ function start(
     occurrences,
     rules,
     posters: {
-      file: async (_occurrence, _item, readers, _kept, note) => {
+      file: async (_occurrence, _item, readers, still, note) => {
         filed.push(readers)
+        kept.push(still)
         if (!poster) return null
         const artifactId = `art_${String(filed.length).padStart(22, '0')}`
         await note({ artifactId, readers: readers === null ? null : [...readers] })
@@ -102,6 +108,12 @@ function start(
         },
         occurrence,
       ),
+    whoMaySee: async (ids, userIds) => {
+      if (barred instanceof Error) throw barred
+      const hidden = barred
+      askedAbout.push(ids)
+      return userIds.filter((id) => !hidden.includes(id))
+    },
     people: async () => {
       if (people instanceof Error) throw people
       return people
@@ -146,8 +158,11 @@ beforeEach(async () => {
   rows = [film, series, episodeRow(2, 4, 'A'), episodeRow(2, 5, 'B')]
   released = []
   filed = []
+  kept = []
   poster = true
   library = 'up'
+  barred = []
+  askedAbout = []
   followedById = true
   world = await recordsWorld()
   rules = new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => now)
@@ -376,6 +391,69 @@ describe('stop telling me about this series', () => {
     expect(await deliver({ choiceId: 'other' })).toMatchObject({ reason: 'unknown-choice' })
     await expect(deliver({}, 'someone')).rejects.toThrow()
     expect(await rules.get(personalRuleId('anna'))).toMatchObject({ rev: 0 })
+  })
+})
+
+describe('who may read the poster', () => {
+  const pictures = (): Record<string, boolean> =>
+    Object.fromEntries(sentTo().map((id, i) => [id, raised[i]?.media !== undefined]))
+
+  it('only the people who may see what the notification is about', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    barred = ['anna']
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    now += 10 * MIN
+    await sender.tick()
+    expect(filed).toEqual([['boss']])
+    expect(pictures()).toEqual({ 'anna-phone': false, 'boss-phone': true })
+    expect(askedAbout).toEqual([[SERIES_ID, 'folder:e:2x4']])
+  })
+
+  it('a target that belongs to nobody gets it only when everybody may see it', async () => {
+    await saveRule('house:1', { targetIds: ['boss-phone', 'group'] })
+    barred = ['anna']
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(filed).toEqual([['boss']])
+    expect(pictures()).toEqual({ 'boss-phone': true, group: false })
+  })
+
+  it('nobody, when that cannot be read; the message goes without it', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'group'] })
+    barred = new Error('store busy')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(filed).toEqual([])
+    expect(pictures()).toEqual({ 'anna-phone': false, group: false })
+  })
+
+  it('a person barred before a later try is taken off it', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    answer = () => new Error('hub busy')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(filed).toEqual([['anna', 'boss']])
+    answer = () => queued
+    barred = ['anna']
+    now += 2 * MIN
+    await sender.tick()
+    expect(released).toHaveLength(1)
+    expect(filed).toEqual([['anna', 'boss'], ['boss']])
+    expect(kept).toEqual([[], []])
+    expect(pictures()).toEqual({ 'anna-phone': false, 'boss-phone': true })
+  })
+
+  it('and is taken off it also when nobody is left to file another for', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    answer = () => new Error('hub busy')
+    await sender.note([appeared(film)])
+    await sender.tick()
+    answer = () => queued
+    barred = ['anna']
+    now += 2 * MIN
+    await sender.tick()
+    expect(released).toHaveLength(1)
+    expect(filed).toHaveLength(1)
   })
 })
 

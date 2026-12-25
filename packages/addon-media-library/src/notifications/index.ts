@@ -32,7 +32,7 @@ export { readyRecordKinds } from './record-kinds.js'
 
 export interface NotificationsDeps {
   readonly records: Pick<RecordsAccess, 'kind'>
-  readonly store: Pick<LibraryStore, 'queryItems' | 'queryFiles' | 'titleRuleFor'>
+  readonly store: Pick<LibraryStore, 'queryItems' | 'queryFiles' | 'titleRuleFor' | 'whoMaySeeAll'>
   readonly follows: Pick<FollowService, 'followedSubject' | 'listFollowed'>
   readonly loadPoster: PosterDeps['load']
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'> | undefined
@@ -87,6 +87,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     subjectOf: (file) => deps.follows.followedSubject(file),
     itemOf: async (id) => (await deps.store.queryItems({ whereIn: { id: [id] }, limit: 1 }))[0],
     readTitle: (occurrence) => readReadyTitle(deps.store, occurrence),
+    whoMaySee: (ids, userIds) => deps.store.whoMaySeeAll(ids, userIds),
     people: () =>
       readMediaPeople(deps.people, (error) =>
         logger.warn('who may use Media cannot be read; what is due for them stays owed', {

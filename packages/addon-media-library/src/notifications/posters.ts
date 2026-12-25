@@ -107,9 +107,12 @@ export class ReadyPosters {
     }
   }
 
-  /** Frees every poster of an occurrence. */
-  async release(occurrenceId: string): Promise<void> {
-    await this.deps.api.setOwned.mutate({ owner: this.ownerOf(occurrenceId), ids: [] })
+  /** Frees the posters of an occurrence, but for `kept`. */
+  async release(occurrenceId: string, kept: readonly StoredPoster[] = []): Promise<void> {
+    await this.deps.api.setOwned.mutate({
+      owner: this.ownerOf(occurrenceId),
+      ids: kept.map((poster) => poster.artifactId),
+    })
   }
 
   private ownerOf(recordId: string): ArtifactOwner {
