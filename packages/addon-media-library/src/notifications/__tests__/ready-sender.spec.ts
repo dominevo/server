@@ -44,6 +44,8 @@ let released: string[]
 let filed: (readonly string[] | null)[]
 let poster: boolean
 let library: 'up' | 'down'
+/** The follow names the library series itself, not only its TMDB id. */
+let followedById: boolean
 let world: Awaited<ReturnType<typeof recordsWorld>>
 let rules: ReadyRuleStore
 let sender: ReadySender
@@ -81,8 +83,17 @@ function start(
     },
     subjectOf: async (file) => {
       if (library === 'down') throw new Error('library busy')
-      return file.kind === 'movie' ? { ...MOVIE_SUBJECT, itemId: file.id } : SERIES_SUBJECT
+      if (file.kind === 'movie') {
+        return file.tmdbId === MOVIE_SUBJECT.tmdbId
+          ? { ...MOVIE_SUBJECT, itemId: file.id }
+          : { followed: false, reason: 'movie-not-followed' }
+      }
+      const matched = rows.some((row) => row.id === SERIES_ID && row.tmdbId !== null)
+      return followedById || matched
+        ? SERIES_SUBJECT
+        : { followed: false, reason: 'series-not-followed' }
     },
+    itemOf: async (id) => rows.find((row) => row.id === id),
     readTitle: (occurrence) =>
       readReadyTitle(
         {
@@ -137,6 +148,7 @@ beforeEach(async () => {
   filed = []
   poster = true
   library = 'up'
+  followedById = true
   world = await recordsWorld()
   rules = new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => now)
   sender = start()
@@ -462,6 +474,49 @@ describe('a new file is written down before anything is asked about it', () => {
     await sender.tick()
     expect(raised.map((r) => r.subject?.ids)).toEqual([[SERIES_ID, 'folder:e:2x4']])
     expect(logger.lines.some((l) => l.message.includes('no season or episode number'))).toBe(true)
+  })
+})
+
+describe('a title TMDB has not matched yet', () => {
+  it.each([
+    ['a film', film, film],
+    ['an episode', episodeRow(2, 4, 'A'), series],
+  ])('%s is asked about until the match is there', async (_name, file, title) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    followedById = false
+    const unmatched = { ...file, tmdbId: null }
+    rows = [series, unmatched]
+    await sender.note([appeared(unmatched)])
+    await sender.tick()
+    now += 60 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    const tmdbId = title.kind === 'movie' ? 20 : 10
+    rows = [series, file].map((row) => (row.id === title.id ? { ...row, tmdbId } : row))
+    now += 60 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it('is let go after a day, and at once when its item is gone or matched to another film', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    const waiting = async (): Promise<number> =>
+      world.records.kind(readyRecordKinds['ready-arrivals']).count({})
+    const unmatched = { ...film, tmdbId: null }
+    rows = [unmatched]
+    await sender.note([appeared(unmatched)])
+    await sender.tick()
+    expect(await waiting()).toBe(1)
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    expect(await waiting()).toBe(0)
+    for (const library of [[], [{ ...film, tmdbId: 99 }]]) {
+      await sender.note([appeared(unmatched)])
+      rows = library
+      await sender.tick()
+      expect(await waiting()).toBe(0)
+    }
+    expect(raised).toHaveLength(0)
   })
 })
 

@@ -31,7 +31,11 @@ const tmdbKey = (part: string, tmdbId: number): string => `${part}\n${String(tmd
 const nameKey = (part: string, { title, year }: Named): string =>
   `${part}\n${foldTitle(title)}\n${String(year)}`
 
-export function heldPartsOf(library: Iterable<ItemRow>): HeldParts {
+/** `counts`: whether a row's file is still in a connected source. */
+export function heldPartsOf(
+  library: Iterable<ItemRow>,
+  counts: (row: ItemRow) => boolean,
+): HeldParts {
   const rows = [...library]
   const byId = new Map(rows.map((row) => [row.id, row]))
   const byParent = new Set<string>()
@@ -39,7 +43,7 @@ export function heldPartsOf(library: Iterable<ItemRow>): HeldParts {
   const byName = new Map<string, (number | null)[]>()
   for (const row of rows) {
     const part = partOf(row)
-    if (part === null || row.filePath === null) continue
+    if (part === null || row.filePath === null || !counts(row)) continue
     if (row.kind === 'episode' && row.parentId !== null) byParent.add(parentKey(part, row.parentId))
     const title = row.kind === 'movie' ? row : byId.get(row.parentId ?? '')
     if (title === undefined) continue

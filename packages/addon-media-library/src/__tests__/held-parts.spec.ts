@@ -11,7 +11,11 @@ const episode = (id: string, parentId: string, over: Partial<ItemRow> = {}): Ite
   itemRow({ id, kind: 'episode', title: 'x', parentId, seasonNumber: 1, episodeNumber: 2, ...over })
 
 const held = (library: readonly ItemRow[], arrived: ItemRow, parent?: ItemRow): boolean =>
-  heldBefore(heldPartsOf(library), arrived, parent)
+  heldBefore(
+    heldPartsOf(library, () => true),
+    arrived,
+    parent,
+  )
 
 describe('what the library held before a scan', () => {
   it.each([

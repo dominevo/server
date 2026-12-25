@@ -85,6 +85,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
       logger,
     }),
     subjectOf: (file) => deps.follows.followedSubject(file),
+    itemOf: async (id) => (await deps.store.queryItems({ whereIn: { id: [id] }, limit: 1 }))[0],
     readTitle: (occurrence) => readReadyTitle(deps.store, occurrence),
     people: () =>
       readMediaPeople(deps.people, (error) =>
