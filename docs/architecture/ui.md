@@ -155,9 +155,11 @@ with the rights of the person who asks (D1260).
   fails, or the live connection is gone, the answer stays and `stale` is set: the card says so and a
   list that hides when empty is shown again. While a page is edited an answer is kept only under the
   rule it was given to (`autoWidgetKey`).
-- **On the hub** `shared-read.ts` lets one whole-house read run at a time and refuses after ten
-  seconds, `fleet-snapshot.ts` holds what the house is made of, and `device-facts.ts` what its devices
-  offer. All three come before anybody's rights.
+- **On the hub** `shared-read.ts` lets one whole-house read run at a time; one that has not ended after
+  60 s is given up, and only then may another start beside it. A call is refused after 10 s, whatever it
+  waits for. `fleet-snapshot.ts` holds what the house is made of for 10 s from the end of its read (40 s
+  when the read took 10 s or more), and `device-facts.ts` what its devices offer: units and role
+  defaults can be that old, states never are. All three come before anybody's rights.
 - **In the editor** the settings show the hub's answer to the draft (`edit/use-auto-preview.ts`), with
   the same call as the page. A widget that needs an answer before it makes sense starts from
   `startConfigOf` and is added once its settings are done.

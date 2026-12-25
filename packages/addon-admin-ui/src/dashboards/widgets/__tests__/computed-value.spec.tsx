@@ -144,3 +144,11 @@ it('says that a number could not be read again, next to what of it is missing', 
   cleanup()
   expect(draw(answer({ used: 2 }), undefined, true)).toContain('Sum, 2 of 3 · May be out of date')
 })
+
+it('says it also when there is no number', () => {
+  const unread = answer({ value: null, used: 2, reason: 'unread' })
+  expect(draw(unread, undefined, true)).toContain('1 of 3 cannot be read · May be out of date')
+  cleanup()
+  const mixed = answer({ value: null, reason: 'mixed' })
+  expect(draw(mixed, undefined, true)).toContain('Not available · May be out of date')
+})

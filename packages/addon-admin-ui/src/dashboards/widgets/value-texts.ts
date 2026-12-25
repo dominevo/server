@@ -38,6 +38,15 @@ export function noValueText({ reason, used, total }: ValueAnswer, t: TFunction):
   return t('dashboards.value.none.unread', { count: total - used, total })
 }
 
+/** The same when it could not be read again, short enough for the two lines a card has under its icon. */
+export function oldNoValueText({ reason, used, total }: ValueAnswer, t: TFunction): string {
+  const why =
+    reason === undefined || reason === 'unread'
+      ? t('dashboards.auto.unread', { count: total - used, total })
+      : t('dashboards.tile.unavailable')
+  return `${why} · ${t('dashboards.auto.old')}`
+}
+
 /** What of the answer is missing, or nothing. */
 export function partialText(op: string, answer: ValueAnswer, t: TFunction): string | null {
   const { used, total } = answer
