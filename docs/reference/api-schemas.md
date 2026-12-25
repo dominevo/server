@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1670 shared schemas.**
+**1673 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5736,6 +5736,19 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaAbsentEpisodeSchema`
+
+- `seasonNumber`: `number`
+- `episodeNumber`: `number`
+- `title`: `string \| null`
+- `airDate`: `string`
+- `state`: `"missing" \| "upcoming"`
+
+### `MediaAbsentEpisodesSchema`
+
+- `episodes`: `MediaAbsentEpisodeSchema[]`
+- `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
+
 ### `MediaBrowseFacetsSchema`
 
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
@@ -5767,6 +5780,10 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 ### `MediaBrowseSectionSchema`
 
 Enum: `"series" \| "movies" \| "videos" \| "titles"`
+
+### `MediaBrowseShelfSchema`
+
+Enum: `"continue" \| "recent"`
 
 ### `MediaBrowseSortBySchema`
 
@@ -5906,6 +5923,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `writers`: `MediaPersonSchema[]`
 - `cast`: `MediaCastMemberSchema[]`
 - `guestStars`: `MediaCastMemberSchema[]`
+- `trailerUrl?`: `string \| null`
 
 ### `MediaItemKindSchema`
 
