@@ -224,6 +224,8 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
     auth,
     registry,
     sessions,
+    /** The rows behind `sessions`: a spec makes a write fail here. */
+    store,
     backing,
     userManagement,
     devices,

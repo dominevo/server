@@ -910,7 +910,7 @@ export class LocalAuthAddon extends BaseAddon {
       }),
       sessions: {
         create: (input) => sessions().create(input),
-        refresh: (token, lifetimeMs) => sessions().refresh(token, lifetimeMs),
+        refresh: (token, lifetimeMs, retryKey) => sessions().refresh(token, lifetimeMs, retryKey),
         extend: (id, lifetimeMs) => sessions().extend(id, lifetimeMs),
         check: (id) => sessions().check(id),
         legacyCutoff: (userId) => sessions().legacyCutoff(userId),

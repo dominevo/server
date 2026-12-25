@@ -101,6 +101,20 @@ describe('local-auth — credential lifecycle', () => {
     return { alice, a: a.session.id, b: b.session.id }
   }
 
+  it('the retry key of a renewal reaches the session table through the addon (D812)', async () => {
+    const opened = await internal.sessions.create({
+      userId: 'u-1',
+      lifetimeMs: MONTH,
+      refreshable: true,
+      method: 'password',
+    })
+    const retryKey = Buffer.alloc(32, 7).toString('base64url')
+    const first = await internal.sessions.refresh(opened.refreshToken ?? '', MONTH, retryKey)
+    const repeat = await internal.sessions.refresh(opened.refreshToken ?? '', MONTH, retryKey)
+    if (!first.ok || !repeat.ok) throw new Error('refused')
+    expect(repeat.refreshToken).toBe(first.refreshToken)
+  })
+
   it('SECURITY: deleting a user revokes its sessions and its 2FA immediately', async () => {
     const { alice, a, b } = await aliceWithSessions()
     await um.setupTotp({ userId: alice.id })

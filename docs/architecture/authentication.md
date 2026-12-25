@@ -155,11 +155,21 @@ verify of a session-grade token; an open WebSocket re-checks it on every call
 | | Refreshing client (`refreshable: true`) | Legacy client (one release) |
 |---|---|---|
 | Access token | `auth.accessTokenExpiry`, default 2 h | the whole session |
-| Renewal | `auth.refreshSession({ refreshToken })` — rotates the `csr_` token, slides the session | `createHandoffCode` + `redeemHandoffCode` (`purpose: 'renew'`) — same session, slides |
+| Renewal | `auth.refreshSession({ refreshToken, retryKey? })` — rotates the `csr_` token, slides the session | `createHandoffCode` + `redeemHandoffCode` (`purpose: 'renew'`) — same session, slides |
 | Session lifetime | `auth.tokenExpiry` ("Session lifetime", default 30 d), sliding | same |
 
 - A rotated-out refresh token presented after a 30 s grace (two tabs) revokes
   the session (theft).
+- **A renewal whose answer was lost** is repeated with a retry key:
+  `auth.refreshSession({ refreshToken, retryKey? })`, 32 random bytes in
+  base64url (exactly 43 characters), stored by the client before it asks. The
+  same token with the same key gets the SAME new refresh token each time, with
+  no time limit and also across a hub restart, until that new token has renewed
+  once; after that the old one is `unknown` and ends nothing. With another key,
+  or none, the 30 s rule above holds. The new token is derived from the key and
+  never stored: the row has a salt and a hash of the key (`retrySalt`,
+  `retryKeyHash`). With a key, a row that cannot be written is a server error
+  (try again), not a 401. Clients that send no key see no change.
 - `auth.logout` revokes this session; `{ everywhere: true }` all of the user's.
   `listOwnSessions` / `revokeOwnSession`; admins `listSessions` /
   `revokeSessions`.

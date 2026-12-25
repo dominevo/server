@@ -131,13 +131,26 @@ export function createSessionProcedures(deps: SessionProcedureDeps) {
      * refresh token; the session's expiry slides. A rotated-out token
      * presented again (outside a short grace) is treated as stolen and ends
      * the session. Any refusal is a 401: the client signs in again.
+     *
+     * `retryKey` (32 random bytes, base64url, stored by the client before it
+     * asks) makes a lost answer safe: the same token with the same key gets the
+     * same refresh token again, until that one is used. A renewal the hub could
+     * not save is a server error, not a refusal: ask again.
      */
     refreshSession: deps.credentialProcedure
-      .input(z.object({ refreshToken: z.string().min(1).max(512) }))
+      .input(
+        z.object({
+          refreshToken: z.string().min(1).max(512),
+          retryKey: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]{43}$/)
+            .optional(),
+        }),
+      )
       .output(RefreshResultSchema)
       .mutation(async ({ input }) => {
         try {
-          const minted = await deps.minter.refresh(input.refreshToken)
+          const minted = await deps.minter.refresh(input.refreshToken, input.retryKey)
           if (
             minted.refreshToken === undefined ||
             minted.sessionId === undefined ||

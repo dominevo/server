@@ -55,6 +55,48 @@ open WebSocket re-checks it on every call.
   continues the same session. `purpose: 'new-session'` (native sign-in, browser
   handoff) opens a separate one.
 
+## Amendment 2026-12-25: a retry key for a renewal whose answer was lost (planning#1317)
+
+A phone can end the app between the hub's answer to a renewal and the moment
+the app stores it. The hub had rotated, so the next start presented the
+replaced token, after the 30 s, and the person was signed out. A second loss
+inside the 30 s ended the same way, as `unknown`.
+
+`auth.refreshSession` takes an optional `retryKey`: 32 random bytes, base64url,
+43 characters. The app stores it BEFORE it asks, and sends the same one again
+when it has no answer.
+
+- The first request with a token and a key rotates. Every repeat of the same
+  pair gets the SAME new token and changes nothing (no rotation, no new expiry,
+  no new 30 s), with no limit in time, until the new token has renewed once.
+  Two requests at once, or an aborted one that arrives after its retry, get that
+  one token too.
+- The new token is not stored. It is `csr_` + HMAC-SHA256, keyed with the retry
+  key, over a random salt of that rotation, the session id and the replaced
+  token. The row keeps the salt and the SHA-256 of the key beside
+  `previousRefreshHash`: whoever reads the row has neither the key nor the
+  replaced token, and cannot compute the new one.
+- A replaced token with another key, or with none, is judged as before: rotated
+  within 30 s of the rotation, the session revoked after. Such a rotation
+  remembers no key. A renewal made without a key is not rescued by a key sent
+  later.
+- Once the new token has renewed, the first one is two rotations old and names
+  no session: `unknown`, which ends nothing.
+- A repeat passes the same checks as a first request: revoked, expired, the
+  device credential, a disabled user, the rate limit.
+- With a key, a token is handed out only once its row is written. A write that
+  fails is an error to try again, not a refusal; the repeat writes the row
+  again first. Without a key a failed write is still only logged.
+
+Rejected: accepting the replaced token until the new one is used. A stolen
+replaced token would stay good for as long. Rejected too: a fresh token at every
+repeat. An aborted request that arrives after its retry would replace the token
+the retry had just been given.
+
+What this leaves: someone who holds BOTH the replaced token and its key, in the
+time before the new token is used, gets the new token as the app would, and no
+theft is noticed until one of the two renews.
+
 ## Consequences
 
 - A signing-key rotation no longer ends refreshing sessions: their refresh
@@ -67,6 +109,7 @@ open WebSocket re-checks it on every call.
 ## Enforcement
 
 `login-session-manager.spec.ts` (rotation, theft, grace, restart),
+`login-session-retry-key.spec.ts` (the retry key, over the real records engine),
 `credential-lifecycle.spec.ts` (delete, reset, change, orphan `cst_`),
 `hub-sessions.spec.ts`, `auth-router-sessions.spec.ts` (refresh, logout,
 everywhere, password change, legacy renewal, open WebSocket),

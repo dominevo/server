@@ -45,8 +45,8 @@ export function createSessionBacking(
     revoke: (sessionId, reason) => sessions.revoke(sessionId, reason),
     peek: (refreshToken) => sessions.peekByRefreshToken(refreshToken),
     extend: async (sessionId) => sessions.extend(sessionId, lifetimes().sessionMs),
-    rotate: async (refreshToken) => {
-      const result = await sessions.refresh(refreshToken, lifetimes().sessionMs)
+    rotate: async (refreshToken, retryKey) => {
+      const result = await sessions.refresh(refreshToken, lifetimes().sessionMs, retryKey)
       return result.ok
         ? { ok: true, session: result.session, refreshToken: result.refreshToken }
         : { ok: false, reason: result.reason }
