@@ -173,6 +173,9 @@ has no hub-proxied plane today, so there is no cross-node path to one.
 The media-library planes are the example: `forPerson` turns the caller into a user id, and the store's
 one visibility rule answers "no such title" (404) for a hidden one. The block rows are held in memory and
 read again after a write, or after 30 seconds, so a Range or image request adds no read of the store.
+The rule includes the person's age limit, held the same way
+([D1255](../decisions/adr-1255-a-person-s-age-limit-is-part-of-the-one-visibility-rule-and-an-unknown-age-does-not-pass-it.md));
+only for a person who has one, an episode costs one read more, of the series whose rating it follows.
 A film already being sent asks again every ten seconds and ends when its title was hidden meanwhile. An image a browser
 already holds stays in that browser's cache for up to a day.
 

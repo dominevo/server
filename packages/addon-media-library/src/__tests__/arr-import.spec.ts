@@ -544,7 +544,7 @@ describe('Sonarr/Radarr import', () => {
     })
 
     it('an empty episode with no history leaves the index', async () => {
-      const cache = new LibraryIndexCache(real.db, logger, () => clock)
+      const cache = new LibraryIndexCache(real.db, logger, store.ageOf, () => clock)
       const held = async (): Promise<boolean> =>
         (await cache.current()).children.some((child) => child.id === 'arr-series:e:3')
       expect(await held()).toBe(true)

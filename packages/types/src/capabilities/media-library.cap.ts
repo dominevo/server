@@ -672,6 +672,14 @@ export const MEDIA_BROWSE_SHELVES = ['continue', 'recent'] as const
 export const MediaBrowseShelfSchema = z.enum(MEDIA_BROWSE_SHELVES)
 export type MediaBrowseShelf = z.infer<typeof MediaBrowseShelfSchema>
 
+/**
+ * The ages a limit is set at and titles are grouped by. A rating that says another age belongs to
+ * the next one up (10 is 12, 17 is 18), so nothing passes a limit that its own rating is above.
+ */
+export const MEDIA_AGE_STEPS = [0, 6, 12, 14, 16, 18] as const
+export const MediaAgeStepSchema = z.literal(MEDIA_AGE_STEPS)
+export type MediaAgeStep = z.infer<typeof MediaAgeStepSchema>
+
 /** How a browsed list is ordered. `watched` is the caller's own: what they watched last comes first. */
 export const MEDIA_BROWSE_SORTS = ['title', 'added', 'year', 'watched'] as const
 export const MediaBrowseSortBySchema = z.enum(MEDIA_BROWSE_SORTS)
@@ -768,6 +776,34 @@ export const MediaSearchResultsSchema = z.object({
   episodes: groupOf(MediaEpisodeHitSchema),
 })
 export type MediaSearchResults = z.infer<typeof MediaSearchResultsSchema>
+
+/** How many titles with something to play. */
+export const MediaTitleCountsSchema = z.object({
+  movies: z.number().int().nonnegative(),
+  series: z.number().int().nonnegative(),
+})
+export type MediaTitleCounts = z.infer<typeof MediaTitleCountsSchema>
+
+/** One person as the administrator sees them: their age limit, and what they can see with it. */
+export const MediaPersonAgeLimitSchema = z.object({
+  userId: z.string(),
+  username: z.string(),
+  /** `null` when they have no limit, and when it is `unreadable`. */
+  maxAge: MediaAgeStepSchema.nullable(),
+  /** The stored limit cannot be read: this person is served nothing until it is set again. */
+  unreadable: z.boolean(),
+  /** What they can see now, titles hidden from them by hand left out; `null` when `unreadable`. */
+  sees: MediaTitleCountsSchema.nullable(),
+})
+export type MediaPersonAgeLimit = z.infer<typeof MediaPersonAgeLimitSchema>
+
+export const MediaAgeLimitsSchema = z.object({
+  /** Every account of the hub, by name. */
+  people: z.array(MediaPersonAgeLimitSchema).readonly(),
+  /** Titles of the library whose age is not known: a person with any limit does not see them. */
+  unrated: MediaTitleCountsSchema,
+})
+export type MediaAgeLimits = z.infer<typeof MediaAgeLimitsSchema>
 
 /**
  * The language the caller wants item text in (`title`, `overview`): a locale tag such as `it`; a
@@ -917,7 +953,8 @@ export const mediaLibraryCapability = {
     ),
     /**
      * Titles that are NOT in the library, found online, with the subscribed streaming services that
-     * offer them. Empty when no TMDB token or no service is configured.
+     * offer them. Empty when no TMDB token or no service is configured, and for a caller with an age
+     * limit: the hub does not know the rating of a title it does not hold.
      */
     searchElsewhere: method(
       z.object({
@@ -1071,6 +1108,23 @@ export const mediaLibraryCapability = {
       caller: 'required',
       systemCaller: true,
     }),
+    /** The highest age the caller may see, `null` without a limit. Only an administrator changes it. */
+    getAgeLimit: method(z.object({}), z.object({ maxAge: MediaAgeStepSchema.nullable() }), {
+      caller: 'required',
+    }),
+    /** The age limit of every person, with how many titles each can see. */
+    listAgeLimits: method(z.object({}), MediaAgeLimitsSchema, { auth: 'admin', role: 'admin' }),
+    /**
+     * Set the highest age a person may see, or lift it with `null`, and answer how they stand after
+     * it. It holds everywhere the library is read: lists, search, counts, shelves, one title, and the
+     * media files, links already made included. Refused with `unknown-user`.
+     */
+    setAgeLimit: method(
+      z.object({ userId: z.string().min(1), maxAge: MediaAgeStepSchema.nullable() }),
+      MediaPersonAgeLimitSchema,
+      // The caller is who the audit log names.
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */
     rescan: method(z.object({}), z.object({ started: z.boolean() }), {
       kind: 'mutation',

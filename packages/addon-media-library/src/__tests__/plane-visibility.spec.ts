@@ -131,7 +131,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       () => clock.now,
     )
     const roots = async (): Promise<readonly string[]> => [root]
-    const access = { hiddenFrom: (userId: string) => store.blockedItemIds(userId), logger }
+    const access = { ruleFor: (userId: string) => store.ruleFor(userId), logger }
     const file = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
       becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
@@ -320,6 +320,16 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     expect((await rig.get(await path(EPISODE), person('bob'))).status).toBe(200)
   })
 
+  it.each(PLANES)('%s: an age limit closes it for that person alone', async (_n, path) => {
+    // The scanned titles carry no rating: under a limit none of them is served.
+    await rig.store.ageLimits.set('ann', 18)
+    for (const itemId of [MOVIE, EPISODE])
+      expect((await rig.get(await path(itemId), person('ann'))).status, itemId).toBe(404)
+    expect((await rig.get(await path(MOVIE), person('bob'))).status).toBe(200)
+    await rig.store.ageLimits.set('ann', null)
+    expect((await rig.get(await path(MOVIE), person('ann'))).status).toBe(200)
+  })
+
   it.each(PLANES)('%s: forged headers do not change who is asking', async (_n, path) => {
     await rig.store.setItemBlocks(MOVIE, ['ann'])
     const forged = person('bob', '1')
@@ -353,7 +363,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     }
     expect(
       rig.logger.lines.filter((line) => line.level === 'warn').map((l) => l.message),
-    ).toContain('media request refused: what is hidden from this person cannot be read')
+    ).toContain('media request refused: what this person may see cannot be read')
     rig.breakBlockReads(0)
     expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(200)
   })
@@ -485,6 +495,11 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       )
     })
 
+    it('is cut when that person gets an age limit it does not pass', async () => {
+      const seen = await watch('ann', () => rig.store.ageLimits.set('ann', 6))
+      expect(seen.cut).toBe(true)
+    })
+
     it('goes on for everybody else', async () => {
       const seen = await watch('bob', async () => {
         await rig.store.setItemBlocks(MOVIE, ['ann'])
@@ -542,6 +557,14 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
 
     it('cannot be made for a hidden title', async () => {
       await rig.store.setItemBlocks(MOVIE, ['ann'])
+      expect(await linksOf('ann', MOVIE)).toBeNull()
+    })
+
+    it('stops once its person gets an age limit the title does not pass', async () => {
+      const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
+      expect((await rig.get(video, {})).status).toBe(200)
+      await rig.store.ageLimits.set('ann', 6)
+      expect((await rig.get(video, {})).status).not.toBe(200)
       expect(await linksOf('ann', MOVIE)).toBeNull()
     })
 

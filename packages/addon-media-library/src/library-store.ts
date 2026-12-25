@@ -2,6 +2,7 @@ import type {
   IScopedLogger,
   LibraryFileInfo,
   MediaContinueEntry,
+  MediaAgeStep,
   MediaItemDetail,
   MediaCastMember,
   MediaItemDetails,
@@ -18,6 +19,7 @@ import type {
   MediaRecentEntry,
   MediaSeason,
 } from '@dominevo/types'
+import { AgeLimits } from './age-limits.js'
 import { BlockSet } from './block-set.js'
 import {
   type DbData,
@@ -28,6 +30,7 @@ import {
   queryAll,
 } from './db.js'
 import {
+  AGE_LIMITS,
   BLOCKS,
   BlockRowSchema,
   type BlockRow,
@@ -73,6 +76,8 @@ import { NO_MARKERS } from './markers.js'
 import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.js'
 import type { TrickplayService, TrickplaySource } from './trickplay.js'
 import { genresIn, resolveItemText, sortByShownTitle } from './item-text.js'
+import { type AgeOf, createAgeOf } from './title-age.js'
+import { maySee, type PersonRule } from './visibility.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -88,8 +93,12 @@ const SEARCH_DEFAULT_LIMIT = 50
 const RECENT_DEFAULT_LIMIT = 20
 /** Rows read or written per statement while `recentAt` is backfilled. */
 const RECENT_BACKFILL_BATCH = 500
+/** Rows read at a time for a person with an age limit: how many of them are not theirs is not known before. */
+const RECENT_LIMITED_PAGE = 200
 /** Episodes added within this long of a series' newest episode are one batch: "the new episodes". */
 export const RECENT_EPISODE_BATCH_MS = 24 * 60 * 60 * 1000
+/** Series read per statement for the rating their episodes follow. */
+const PARENT_BATCH = 500
 const CONTINUE_DEFAULT_LIMIT = 20
 /** A rewound row is not "continue", so the read asks for a few more than it will show. */
 const CONTINUE_OVERFETCH = 3
@@ -178,8 +187,14 @@ export class LibraryStore {
   /** What each person chose about playback; a row per user id. */
   private readonly prefs: PlaybackPrefs
 
-  /** What is hidden from whom, in memory; the ONE rule every list, item and media plane asks. */
+  /** What is hidden from whom, in memory; with `ageLimits` it is what {@link ruleFor} answers. */
   private readonly blocks: BlockSet
+
+  /** The highest age each person may see, in memory. */
+  readonly ageLimits: AgeLimits
+
+  /** The age an item's own rating says; the index reads ratings through it too. */
+  readonly ageOf: AgeOf
 
   private online: OnlineSubtitleSource | null = null
 
@@ -198,6 +213,8 @@ export class LibraryStore {
   ) {
     this.prefs = new PlaybackPrefs(db, logger, now)
     this.blocks = new BlockSet(db, this.invalid(BLOCKS), now)
+    this.ageLimits = new AgeLimits(db, this.invalid(AGE_LIMITS), now)
+    this.ageOf = createAgeOf(logger)
   }
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
@@ -290,24 +307,47 @@ export class LibraryStore {
     )
   }
 
-  // ── blocks ────────────────────────────────────────────────────────────
+  // ── who sees what ─────────────────────────────────────────────────────
 
-  /** The ids of the top-level items an admin hid from `userId`; an item under one of them is hidden too. */
-  blockedItemIds(userId: string): Promise<ReadonlySet<string>> {
-    return this.blocks.of(userId)
-  }
-
-  /** Whether `row` is hidden by `blocked`: its own id or its series' id is in the set. */
-  private static isHidden(row: ItemRow, blocked: ReadonlySet<string>): boolean {
-    return blocked.has(row.id) || (row.parentId !== null && blocked.has(row.parentId))
+  /** What an administrator decided about `userId`. Throws when any of it cannot be read. */
+  async ruleFor(userId: string): Promise<PersonRule> {
+    const [hidden, maxAge] = await Promise.all([this.blocks.of(userId), this.ageLimits.of(userId)])
+    return { hidden, maxAge }
   }
 
   /** `rows` without what the caller may not see. */
   private async visible(userId: string, rows: readonly ItemRow[]): Promise<ItemRow[]> {
-    const blocked = await this.blockedItemIds(userId)
-    return blocked.size === 0
-      ? [...rows]
-      : rows.filter((row) => !LibraryStore.isHidden(row, blocked))
+    const rule = await this.ruleFor(userId)
+    // Ages are read only for a person who has a limit: nobody else pays for them.
+    const ages = rule.maxAge === null ? null : await this.agesOf(rows)
+    return rows.filter((row) =>
+      maySee(rule, { id: row.id, parentId: row.parentId, age: ages?.get(row.id) ?? null }),
+    )
+  }
+
+  /** The age of each of `rows`: of its own rating, else of its series'. */
+  private async agesOf(
+    rows: readonly ItemRow[],
+  ): Promise<ReadonlyMap<string, MediaAgeStep | null>> {
+    const own = new Map(rows.map((row) => [row.id, this.ageOf(row.details)]))
+    const parentIds = new Set(
+      rows.flatMap((row) =>
+        row.parentId === null || own.get(row.id) !== null || own.has(row.parentId)
+          ? []
+          : [row.parentId],
+      ),
+    )
+    const parents = new Map(own)
+    for (const ids of chunksOf([...parentIds], PARENT_BATCH)) {
+      for (const parent of await this.queryItems({ whereIn: { id: ids }, limit: ids.length }))
+        parents.set(parent.id, this.ageOf(parent.details))
+    }
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        own.get(row.id) ?? (row.parentId === null ? null : (parents.get(row.parentId) ?? null)),
+      ]),
+    )
   }
 
   /** The item of `itemId` as the caller may see it: `undefined` when unknown or blocked for them. */
@@ -462,11 +502,14 @@ export class LibraryStore {
     )
   }
 
-  /** Those of `ids` that are a title of the library (a series, movie, album or loose video). */
-  async titleIdsAmong(ids: readonly string[]): Promise<ReadonlySet<string>> {
+  /**
+   * Those of `ids` that are a title of the library (a series, movie, album or loose video) and that
+   * `userId` may see.
+   */
+  async titlesSeenAmong(userId: string, ids: readonly string[]): Promise<ReadonlySet<string>> {
     if (ids.length === 0) return new Set()
     const rows = await this.queryAllItems({ where: { topLevel: true }, whereIn: { id: [...ids] } })
-    return new Set(rows.map((row) => row.id))
+    return new Set((await this.visible(userId, rows)).map((row) => row.id))
   }
 
   private pageOf = async (
@@ -532,10 +575,11 @@ export class LibraryStore {
     language?: string,
   ): Promise<MediaRecentEntry[]> {
     const wanted = limit ?? RECENT_DEFAULT_LIMIT
-    const blocked = await this.blockedItemIds(userId)
+    const rule = await this.ruleFor(userId)
     // Newest first, read in pages: a row with nothing to play (an arr movie without a file, a series
     // whose episodes have none) is skipped, and the next page fills the row so it is never short.
-    const page = wanted + blocked.size
+    const page =
+      rule.maxAge === null ? wanted + rule.hidden.size : Math.max(wanted, RECENT_LIMITED_PAGE)
     const shown: ItemRow[] = []
     for (let offset = 0; shown.length < wanted; offset += page) {
       const rows = await this.queryItems({
@@ -544,9 +588,9 @@ export class LibraryStore {
         limit: page,
         offset,
       })
-      for (const row of rows) {
+      for (const row of await this.visible(userId, rows)) {
         if (shown.length >= wanted) break
-        if (LibraryStore.isHidden(row, blocked) || !(await this.hasPlayable(row))) continue
+        if (!(await this.hasPlayable(userId, row))) continue
         shown.push(row)
       }
       if (rows.length < page) break
@@ -554,21 +598,22 @@ export class LibraryStore {
     const summaries = await this.summaries(shown, userId, language)
     return Promise.all(
       shown.map(async (row, index) =>
-        recentEntry(row, summaries[index], await this.latestBatch(row)),
+        recentEntry(row, summaries[index], await this.latestBatch(userId, row)),
       ),
     )
   }
 
-  /** A movie or video has a file; a series or album has at least one child with one. */
-  private async hasPlayable(row: ItemRow): Promise<boolean> {
+  /** A movie or video has a file; a series or album has at least one child with one that `userId` may see. */
+  private async hasPlayable(userId: string, row: ItemRow): Promise<boolean> {
     if (!isParentKind(row)) return row.filePath !== null
-    return (await this.episodesOf(row.id)).some((child) => child.filePath !== null)
+    const children = await this.visible(userId, await this.episodesOf(row.id))
+    return children.some((child) => child.filePath !== null)
   }
 
   /** The episodes a series gained in its latest batch; empty when the series is itself the newest thing. */
-  private async latestBatch(row: ItemRow): Promise<ItemRow[]> {
+  private async latestBatch(userId: string, row: ItemRow): Promise<ItemRow[]> {
     if (!isParentKind(row) || row.recentAt == null || row.recentAt <= row.addedAt) return []
-    const episodes = await this.episodesOf(row.id)
+    const episodes = await this.visible(userId, await this.episodesOf(row.id))
     const newest = Math.max(0, ...episodes.map((episode) => episode.addedAt))
     return episodes.filter((episode) => episode.addedAt >= newest - RECENT_EPISODE_BATCH_MS)
   }

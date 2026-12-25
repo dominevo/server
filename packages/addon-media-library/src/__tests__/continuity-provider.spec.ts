@@ -57,6 +57,7 @@ describe('mediaLibrary continuity through the provider: a person, admins include
         rescan: () => false,
       }),
       { secret: async () => 's', now: () => 1 },
+      refused,
     )
   })
   afterEach(() => real.close())

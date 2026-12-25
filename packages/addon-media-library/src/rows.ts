@@ -4,7 +4,12 @@ import { MATCHES_DECLARATION } from './match-cache.js'
 import { PERSON_NAMES_DECLARATION } from './person-names.js'
 import { ItemDetailsSchema } from './item-details.js'
 import { TranslationMapSchema } from './metadata.js'
-import { LibraryStreamSchema, MediaChapterSchema, MediaItemKindSchema } from '@dominevo/types'
+import {
+  LibraryStreamSchema,
+  MediaAgeStepSchema,
+  MediaChapterSchema,
+  MediaItemKindSchema,
+} from '@dominevo/types'
 
 /** The collections live in the shared settings database; the closed `database` enum has no media file. */
 export const ITEMS = 'media-library:items'
@@ -17,6 +22,7 @@ export const CONTINUE_HIDDEN = 'media-library:continue-hidden'
 export const PLAYBACK_PREFS = 'media-library:playback-prefs'
 export const SERIES_LANGUAGE = 'media-library:series-language'
 export const BLOCKS = 'media-library:blocks'
+export const AGE_LIMITS = 'media-library:age-limits'
 export const MARKERS = 'media-library:markers'
 export const FOLLOWED = 'media-library:followed'
 export const FOLLOWED_EPISODES = 'media-library:followed-episodes'
@@ -71,6 +77,13 @@ export const BlockRowSchema = z.object({
   blockedAt: z.number().int(),
 })
 export type BlockRow = z.infer<typeof BlockRowSchema>
+
+/** The highest age one person may see, as an administrator set it; a person without a row has no limit. */
+export const AgeLimitRowSchema = z.object({
+  userId: z.string(),
+  maxAge: MediaAgeStepSchema,
+  setAt: z.number().int(),
+})
 
 /** One probed (or not yet probed) file, keyed by path. */
 export const FileRowSchema = z.object({
@@ -470,5 +483,12 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       // The admin view and a replace: itemId = ?.
       { name: 'idx_media_blocks_item', columns: ['itemId'] },
     ],
+  },
+  {
+    // Read whole and held in memory: a row per person with a limit, no index beside the key.
+    collection: AGE_LIMITS,
+    primaryKey: ['userId'],
+    withoutRowid: true,
+    columns: [text('userId', true), int('maxAge', true), int('setAt', true)],
   },
 ]

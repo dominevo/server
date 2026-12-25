@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dataPlaneCallerOf, type IScopedLogger } from '@dominevo/types'
+import type { PersonRule } from './visibility.js'
 
 /** A plane handler as the hub calls it. */
 export type PlaneHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>
@@ -15,16 +16,16 @@ export type PersonPlaneHandler = (
 ) => Promise<void>
 
 export interface PlaneAccessDeps {
-  /** What is hidden from a person; it throws when that cannot be read. */
-  readonly hiddenFrom: (userId: string) => Promise<ReadonlySet<string>>
+  /** What a person may see: hidden titles and age limit. It throws when that cannot be read. */
+  readonly ruleFor: (userId: string) => Promise<PersonRule>
   readonly logger: IScopedLogger
 }
 
 const RETRY_AFTER_SECONDS = '5'
 
 /**
- * Hand the request to `handler` for `userId`, once what is hidden from them is known. When it cannot
- * be read nothing is served: 503 and a retry, the same for every id because it is asked before the
+ * Hand the request to `handler` for `userId`, once what they may see is known. When it cannot be
+ * read nothing is served: 503 and a retry, the same for every id because it is asked before the
  * item is, so it says nothing about any title, and it is not the "no such title" a client would keep.
  */
 export async function serveAs(
@@ -35,11 +36,11 @@ export async function serveAs(
   userId: string,
 ): Promise<void> {
   try {
-    await deps.hiddenFrom(userId)
+    await deps.ruleFor(userId)
   } catch (error) {
-    deps.logger.warn('media request refused: what is hidden from this person cannot be read', {
+    deps.logger.warn('media request refused: what this person may see cannot be read', {
       meta: {
-        reason: 'blocks-unreadable',
+        reason: 'access-unreadable',
         userId,
         error: error instanceof Error ? error.message : String(error),
       },

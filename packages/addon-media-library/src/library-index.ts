@@ -1,9 +1,10 @@
-import type { IScopedLogger, MediaItemKind } from '@dominevo/types'
+import type { IScopedLogger, MediaAgeStep, MediaItemKind } from '@dominevo/types'
 import { type LibraryDb, parseRows, walkByKey } from './db.js'
 import { isPersonPhotoUrl, type StoredPerson } from './item-details.js'
 import type { TranslationMap } from './metadata.js'
 import { foldTitle } from './naming.js'
 import { ITEMS, ItemRowSchema } from './rows.js'
+import type { AgeOf } from './title-age.js'
 
 /**
  * The library as browse and search read it: one slim entry per item, held in the addon's memory.
@@ -61,6 +62,9 @@ const ChildRowSchema = ItemRowSchema.pick({
   filePath: true,
 })
 
+/** An episode's own rating, read apart from the index: its row carries the whole credits with it. */
+const ChildAgeRowSchema = ItemRowSchema.pick({ id: true, details: true })
+
 /** A title in other languages, by language key. */
 export type TranslatedTitles = Readonly<Record<string, string>>
 
@@ -72,6 +76,8 @@ export interface IndexedTitle {
   readonly fold: string
   readonly titles: TranslatedTitles
   readonly year: number | null
+  /** The age its rating says; `null` when it has none that is known. */
+  readonly age: MediaAgeStep | null
   /** The later of when it was added and when its newest episode was. */
   readonly addedAt: number
   /** Genre names by language key, as stored. */
@@ -142,6 +148,7 @@ function listUnder(lists: Map<string, string[]>, parentId: string, id: string): 
 export async function buildLibraryIndex(
   db: LibraryDb,
   version: number,
+  ageOf: AgeOf,
   onInvalid: (message: string) => void,
 ): Promise<LibraryIndex> {
   const titleRows = parseRows(
@@ -204,6 +211,7 @@ export async function buildLibraryIndex(
       fold: row.titleFold,
       titles: titlesOf(row.translations),
       year: row.year,
+      age: ageOf(details),
       addedAt: row.recentAt ?? row.addedAt,
       genres: details?.genres ?? {},
       personIds: [...credited.keys()],
@@ -224,6 +232,13 @@ export async function buildLibraryIndex(
   }
 }
 
+type AgeById = ReadonlyMap<string, MediaAgeStep>
+
+interface ChildAges {
+  readonly index: LibraryIndex
+  readonly ages: Promise<AgeById>
+}
+
 interface IndexBuild {
   readonly version: number
   readonly promise: Promise<LibraryIndex>
@@ -238,10 +253,12 @@ interface IndexBuild {
 export class LibraryIndexCache {
   private held: LibraryIndex | null = null
   private building: IndexBuild | null = null
+  private childAges: ChildAges | null = null
 
   constructor(
     private readonly db: LibraryDb,
     private readonly logger: IScopedLogger,
+    private readonly ageOf: AgeOf,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -266,11 +283,41 @@ export class LibraryIndexCache {
     }
   }
 
+  /**
+   * The ages of the episodes that have a rating of their own, read once per index and only when
+   * asked. A read that fails throws and is not kept.
+   */
+  async ownChildAges(index: LibraryIndex): Promise<AgeById> {
+    if (this.childAges?.index === index) return this.childAges.ages
+    const reading: ChildAges = { index, ages: this.readChildAges() }
+    this.childAges = reading
+    try {
+      return await reading.ages
+    } catch (error) {
+      if (this.childAges === reading) this.childAges = null
+      throw error
+    }
+  }
+
+  private async readChildAges(): Promise<AgeById> {
+    const rows = parseRows(
+      ChildAgeRowSchema,
+      await walkByKey(this.db, ITEMS, 'id', { topLevel: false }, ['details']),
+      (message) => this.logger.warn(`dropped an unreadable episode rating: ${message}`),
+    )
+    const ages = new Map<string, MediaAgeStep>()
+    for (const row of rows) {
+      const age = this.ageOf(row.details)
+      if (age !== null) ages.set(row.id, age)
+    }
+    return ages
+  }
+
   private async build(version: number): Promise<LibraryIndex> {
     const startedAt = this.now()
     let dropped = 0
     try {
-      const built = await buildLibraryIndex(this.db, version, () => {
+      const built = await buildLibraryIndex(this.db, version, this.ageOf, () => {
         dropped += 1
       })
       this.logger.info('media library index built', {

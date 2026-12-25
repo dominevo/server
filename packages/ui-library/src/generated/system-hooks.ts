@@ -2438,6 +2438,15 @@ export const useMediaLibraryFetchSubtitle: typeof trpc.mediaLibrary.fetchSubtitl
 /** Generated alias around `trpc.mediaLibrary.subtitleQuota.useQuery`. */
 export const useMediaLibrarySubtitleQuota: typeof trpc.mediaLibrary.subtitleQuota.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.subtitleQuota.useQuery)
 
+/** Generated alias around `trpc.mediaLibrary.getAgeLimit.useQuery`. */
+export const useMediaLibraryGetAgeLimit: typeof trpc.mediaLibrary.getAgeLimit.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getAgeLimit.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.listAgeLimits.useQuery`. */
+export const useMediaLibraryListAgeLimits: typeof trpc.mediaLibrary.listAgeLimits.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listAgeLimits.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setAgeLimit.useMutation`. */
+export const useMediaLibrarySetAgeLimit: typeof trpc.mediaLibrary.setAgeLimit.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setAgeLimit.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.rescan.useMutation`. */
 export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescan.useMutation)
 

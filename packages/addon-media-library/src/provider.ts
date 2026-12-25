@@ -1,4 +1,5 @@
-import type { IMediaLibraryProvider } from '@dominevo/types'
+import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
+import { createAgeLimitAdmin } from './age-limit-admin.js'
 import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
 import { LibraryBrowser } from './library-browser.js'
 import type { LibraryStore } from './library-store.js'
@@ -6,7 +7,12 @@ import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
 import type { FollowService } from './follow-service.js'
+import type { DominevoUserRef } from './plex-users.js'
 import { mintPlaybackLinksFor, type PlaybackLinkSigner } from './playback-link.js'
+
+type ElsewhereInput = Omit<Parameters<IMediaLibraryProvider['searchElsewhere']>[0], 'caller'> & {
+  readonly caller?: CapCaller
+}
 
 interface AuditedAction {
   readonly action: string
@@ -69,9 +75,11 @@ export function createMediaLibraryProvider(
   subtitles: SubtitleService,
   follows: FollowService,
   signer: PlaybackLinkSigner,
+  listUsers: () => Promise<readonly DominevoUserRef[]>,
   audit: AuditWriter = NO_AUDIT,
   browser: LibraryBrowser = new LibraryBrowser(store),
 ): IMediaLibraryProvider {
+  const ageLimits = createAgeLimitAdmin(store, browser, listUsers)
   return {
     listSeries: ({ limit, offset, language, caller }) =>
       store.listSeries(caller.userId, limit, offset, language),
@@ -117,7 +125,17 @@ export function createMediaLibraryProvider(
       }),
     searchLibrary: ({ query, limit, language, caller }) =>
       browser.search(caller.userId, query, limit, language),
-    searchElsewhere: ({ query, limit, language }) => streaming.search(query, limit, language),
+    // Nothing the library does not hold has a rating here, so a person with a limit is offered none of
+    // it. The system's own call names no person.
+    searchElsewhere: async ({ query, limit, language, caller }: ElsewhereInput) => {
+      if (caller !== undefined && (await store.ruleFor(caller.userId)).maxAge !== null) {
+        store.logger.debug('titles outside the library not searched: the person has an age limit', {
+          meta: { reason: 'age-limit', userId: caller.userId },
+        })
+        return []
+      }
+      return streaming.search(query, limit, language)
+    },
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),
     listWatchlist: ({ limit, offset, language, caller }) =>
@@ -176,6 +194,19 @@ export function createMediaLibraryProvider(
         () => subtitles.fetch(itemId, fileId, language),
       ),
     subtitleQuota: () => subtitles.quota(),
+    getAgeLimit: async ({ caller }) => ({ maxAge: await store.ageLimits.of(caller.userId) }),
+    listAgeLimits: () => ageLimits.list(),
+    setAgeLimit: ({ userId, maxAge, caller }) =>
+      audited(
+        audit,
+        {
+          action: 'age-limit',
+          actor: caller.userId,
+          subject: { kind: 'user', id: userId },
+          detail: { maxAge: maxAge ?? 'none' },
+        },
+        () => ageLimits.set(userId, maxAge),
+      ),
     rescan: () =>
       audited(
         audit,

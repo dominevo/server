@@ -69,7 +69,7 @@ async function startRig(): Promise<Rig> {
       roots: async () => [root],
       logger,
     }),
-    hiddenFrom: async () => new Set(),
+    ruleFor: async () => ({ hidden: new Set<string>(), maxAge: null }),
     logger,
   })
   const server = createServer((req, res) => {

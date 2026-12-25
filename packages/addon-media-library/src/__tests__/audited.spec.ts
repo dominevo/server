@@ -92,6 +92,7 @@ describe('the audit rows of the wrapped actions, over the real store', () => {
         rescan: () => false,
       }),
       { secret: async () => 's', now: () => 1 },
+      async () => [{ id: 'kid', username: 'Kid' }],
       audit,
     )
   }

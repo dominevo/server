@@ -487,8 +487,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
     const linkSecretState = this.state<string>(LINK_SECRET_KEY, z.string(), '')
     const linkSecret = createLinkSecret(linkSecretState, (message) => logger.warn(message))
-    // Every media plane serves one person, and asks the store what is hidden from them.
-    const access = { hiddenFrom: (userId: string) => store.blockedItemIds(userId), logger }
+    // Every media plane serves one person, and asks the store what they may see.
+    const access = { ruleFor: (userId: string) => store.ruleFor(userId), logger }
     const fileHandler = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
       becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
@@ -607,6 +607,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 secret: linkSecret,
                 now: () => Date.now(),
               },
+              async () => ctx.api.userManagement.listUsers.query(),
               audit,
             ),
             () => gate.notePlayback(),

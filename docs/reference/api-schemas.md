@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1673 shared schemas.**
+**1676 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5749,6 +5749,11 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `episodes`: `MediaAbsentEpisodeSchema[]`
 - `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
 
+### `MediaAgeLimitsSchema`
+
+- `people`: `MediaPersonAgeLimitSchema[]`
+- `unrated`: `MediaTitleCountsSchema`
+
 ### `MediaBrowseFacetsSchema`
 
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
@@ -5958,6 +5963,14 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `intro`: `{ startSec: number; endSec: number } \| null`
 - `credits`: `{ startSec: number } \| null`
 
+### `MediaPersonAgeLimitSchema`
+
+- `userId`: `string`
+- `username`: `string`
+- `maxAge`: `0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null`
+- `unreadable`: `boolean`
+- `sees`: `MediaTitleCountsSchema \| null`
+
 ### `MediaPersonHitSchema`
 
 - `id`: `number`
@@ -6129,6 +6142,11 @@ Enum: `"new" \| "newEpisodes"`
 
 - `name`: `string`
 - `kind`: `"channel" \| "app" \| "input"`
+
+### `MediaTitleCountsSchema`
+
+- `movies`: `number`
+- `series`: `number`
 
 ### `MediaTrickplaySchema`
 

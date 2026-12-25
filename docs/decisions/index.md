@@ -4,7 +4,7 @@
 
 # Decisions
 
-1213 architecture decision records. One file per decision, never
+1214 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1228,6 +1228,7 @@ that rots.
 | D1249 | [A rule's picture is the clean frame, a crop or nothing, and only the debug tools draw on one](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) | ✅ accepted | 2026-12-24 |
 | D1251 | [A linked trigger is edited from both ends, by one hook, and one side writes each automation](adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md) | ✅ accepted | 2026-12-24 |
 | D1254 | [A playback link is served as the person it was minted for, and judged again on every request](adr-1254-a-playback-link-is-served-as-the-person-it-was-minted-for-and-judged-again-on-every-request.md) | ✅ accepted | 2026-12-25 |
+| D1255 | [A person's age limit is part of the one visibility rule, and an unknown age does not pass it](adr-1255-a-person-s-age-limit-is-part-of-the-one-visibility-rule-and-an-unknown-age-does-not-pass-it.md) | ✅ accepted | 2026-12-25 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

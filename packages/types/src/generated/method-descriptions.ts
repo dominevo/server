@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1950 of 1966 methods.
+ * Coverage: 1953 of 1969 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -867,6 +867,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
   "mediaLibrary.follow": "Follow a series or a movie, household-wide. kind defaults to series. A movie is followed by tmdbId alone (nothing else is accepted with kind: 'movie'), and is wanted once its release date has come and the library holds no file for it. Series: give the library seriesId, or a tmdbId for one not on disk, or a tvdbId (resolved to TMDB; tvdb-not-found when TMDB has none). fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found, tvdb-not-found.",
   "mediaLibrary.followEpisodes": "The whole catalog of one follow (aired or not, specials excluded). Refused with unknown-follow.",
+  "mediaLibrary.getAgeLimit": "The highest age the caller may see, null without a limit. Only an administrator changes it.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
   "mediaLibrary.getPlaybackLinks": "Signed, expiring links to the bytes of one item, for a <video> that cannot send a credential (a web page on another origin than the hub, D707). video and every subtitles value are hub-relative URLs that carry their own proof and name exactly this item: they need no Authorization, and expiresAt (epoch ms) is when they stop working. null when the id is unknown, blocked for the caller, or has no file.",
@@ -875,6 +876,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.getScanStatus": "Where the scan is and what the last one did.",
   "mediaLibrary.getSeriesLanguage": "The languages the caller chose inside one series. Never null: nothing chosen is every field null.",
   "mediaLibrary.listAbsentEpisodes": "The episodes of one season the metadata source lists and the library holds no file for, and how many each season lacks. Known only for a followed series: null when nobody follows it, its catalog is not read yet, the library numbers it another way, or the caller cannot see it. A caller never reads null as \"nothing is missing\".",
+  "mediaLibrary.listAgeLimits": "The age limit of every person, with how many titles each can see.",
   "mediaLibrary.listAlbumVideos": "The videos of one album, newest published first, each with the caller's progress.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
@@ -892,10 +894,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
   "mediaLibrary.rescanPath": "Pick up new files under a path: it must lie inside a configured library folder (path-outside-library otherwise). The scanner has no per-folder pass, so this starts the whole-library scan (like rescan).",
   "mediaLibrary.search": "Series and movies whose title contains the query, case and accents ignored.",
-  "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured.",
+  "mediaLibrary.searchElsewhere": "Titles that are NOT in the library, found online, with the subscribed streaming services that offer them. Empty when no TMDB token or no service is configured, and for a caller with an age limit: the hub does not know the rating of a title it does not hold.",
   "mediaLibrary.searchLibrary": "Titles, people (cast, directors, creators) and episodes whose name contains the query, case and accents ignored; a match at the start of a word comes before one inside. limit bounds each group.",
   "mediaLibrary.searchSeries": "Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is followed with follow({ kind: 'series', tmdbId }), on disk or not. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
   "mediaLibrary.searchSubtitles": "Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code). Refused with a code-prefixed message: not-configured, rate-limited, not-found, rejected, upstream.",
+  "mediaLibrary.setAgeLimit": "Set the highest age a person may see, or lift it with null, and answer how they stand after it. It holds everywhere the library is read: lists, search, counts, shelves, one title, and the media files, links already made included. Refused with unknown-user.",
   "mediaLibrary.setPlaybackPrefs": "Write the named fields of the caller's playback preferences and answer all of them. With onlyUnset, a field the hub already holds is kept: that is how a device hands over what was kept on it, once, without replacing a choice made elsewhere.",
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaLibrary.setSeriesLanguage": "Remember the languages the caller chose inside one series; a field left out is not touched.",

@@ -16,6 +16,8 @@ export interface SearchView {
   readonly titles: readonly IndexedTitle[]
   /** Whether the caller may see the title of this id. */
   readonly sees: (titleId: string) => boolean
+  /** Whether they may see this episode: its own rating may be above its series'. */
+  readonly seesEpisode: (episode: IndexedChild) => boolean
   readonly text: LanguageText
 }
 
@@ -72,8 +74,7 @@ function firstOf<T>(
   limit: number,
   order: (a: T, b: T) => number,
 ): SearchGroup<T> {
-  const compare = (a: Ranked<T>, b: Ranked<T>): number =>
-    a.place - b.place || order(a.item, b.item)
+  const compare = (a: Ranked<T>, b: Ranked<T>): number => a.place - b.place || order(a.item, b.item)
   const top: Ranked<T>[] = []
   for (const entry of found) {
     const worst = top.at(-1)
@@ -138,13 +139,13 @@ export function searchLibraryIndex(
   const episodes: Ranked<IndexedChild>[] = []
   const folds = text.childFolds()
   index.children.forEach((child, at) => {
-    if (child.kind !== 'episode' || !view.sees(child.parentId)) return
+    if (child.kind !== 'episode') return
     const shown = folds[at] ?? child.fold
     const place = better(
       matchPlace(child.fold, needle),
       shown === child.fold ? null : matchPlace(shown, needle),
     )
-    if (place !== null) episodes.push({ item: child, place })
+    if (place !== null && view.seesEpisode(child)) episodes.push({ item: child, place })
   })
 
   const rankOfParent = (child: IndexedChild): number => {
