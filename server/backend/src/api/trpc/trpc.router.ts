@@ -435,8 +435,8 @@ function buildServerProviders(
       ),
     ),
     toast: wrap((ctx) => buildToastProvider(services.toastService, ctx)),
-    integrations: wrap(() =>
-      buildIntegrationsProvider(services.addonRegistry, services.loggingService),
+    integrations: wrap((ctx) =>
+      buildIntegrationsProvider(services.addonRegistry, services.loggingService, ctx.user),
     ),
     nodes: wrap(() =>
       buildNodesProvider(

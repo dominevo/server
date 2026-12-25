@@ -18,6 +18,7 @@
  */
 import { IntegrationRegistry } from '@dominevo/server/system'
 import type {
+  CapCaller,
   DeviceOwnershipRepairResult,
   IIntegrationInstancesProvider,
   IIntegrationRegistry,
@@ -46,6 +47,7 @@ import {
   type InstanceLifecycleWrap,
   InstanceLinksIndex,
 } from './instance-links.service'
+import { noSuchInstanceError, requireOwnInstance, restrictedCallerOf } from './instance-ownership'
 import type { RetireDeviceRow } from './retire-undeclared-fixed-integrations'
 
 /** A device that could not be removed with its integration. */
@@ -433,12 +435,14 @@ async function cascadeDevices(
 /**
  * Delete the integration `integration`: the devices it owns, its record, its registry row, and
  * announce it. A fixed builtin and an instance a link still names are refused BEFORE the first
- * mutation: the device cascade cannot be undone.
+ * mutation: the device cascade cannot be undone. `caller` is the non-admin the delete is for: the
+ * CALLER of this function has checked the row is theirs, and the addon checks it once more.
  */
 export async function deleteRegisteredInstance(
   deps: InstanceLifecycleDeps,
   instances: IIntegrationInstancesProvider | null,
   integration: Integration,
+  caller?: CapCaller,
 ): Promise<void> {
   const { logger } = deps
   const reg = deps.integrations()
@@ -461,7 +465,7 @@ export async function deleteRegisteredInstance(
 
   // The record and its keychain refs go first; a refusal stops here, with the registry row still
   // naming what was not removed.
-  await instances?.deleteInstance({ id })
+  await instances?.deleteInstance({ id, ...(caller === undefined ? {} : { caller }) })
   await reg.deleteIntegration(id)
 
   deps.eventBus.emit({
@@ -521,19 +525,25 @@ export function rawInstancesProvider(
  * and every row, fixed builtins included. The row is written first, so the switch holds whether or
  * not the addon is up; the addon is then told (`setInstanceEnabled` of its RAW provider, which only
  * re-applies its runtime and fires `onSwitched`). An addon that is down or refuses learns the state
- * from the registry at its next boot, so a failed notice is logged and never undoes the switch.
+ * from the registry at its next boot, so a failed notice is logged and never undoes the switch. For a
+ * non-admin `caller` the ownership is checked before this is called: the row is written first here.
  */
 export async function switchRegisteredInstance(
   deps: Pick<InstanceLifecycleDeps, 'integrations' | 'eventBus' | 'logger'>,
   integration: Integration,
   enabled: boolean,
   addon: IIntegrationInstancesProvider | null,
+  caller?: CapCaller,
 ): Promise<void> {
   await deps.integrations().updateIntegration(integration.id, { enabled })
   await emitSwitchEvent(deps, integration, enabled)
   if (addon === null) return
   try {
-    await addon.setInstanceEnabled({ id: integration.id, enabled })
+    await addon.setInstanceEnabled({
+      id: integration.id,
+      enabled,
+      ...(caller === undefined ? {} : { caller }),
+    })
   } catch (err) {
     deps.logger.warn(
       'switched in the registry; the addon was not told (it reads it at its next boot)',
@@ -671,9 +681,14 @@ export function withInstanceLifecycle(
     return { id: created.id }
   }
   const deleteInstanceInner: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
+    await requireOwnInstance(provider, input, {
+      action: 'delete',
+      addonId: bare,
+      logger: deps.logger,
+    })
     const integration = await deps.integrations().getIntegration(input.id)
     if (integration === null || integration.addonId !== bare) return provider.deleteInstance(input)
-    await deleteRegisteredInstance(deps, provider, integration)
+    await deleteRegisteredInstance(deps, provider, integration, restrictedCallerOf(input))
     return { ok: true as const }
   }
   // Every way an instance list changes through the hub is announced once it SUCCEEDED, so a view
@@ -707,14 +722,16 @@ export function withInstanceLifecycle(
     return instance === null ? null : withRegistryFlag(instance)
   }
   const setInstanceEnabled: IIntegrationInstancesProvider['setInstanceEnabled'] = async (input) => {
+    await requireOwnInstance(provider, input, {
+      action: 'switch',
+      addonId: bare,
+      logger: deps.logger,
+    })
     const row = await deps.integrations().getIntegration(input.id)
     if (row === null || row.addonId !== bare) {
-      throw new TRPCError({
-        code: 'NOT_FOUND',
-        message: `Addon "${bare}" has no integration "${input.id}" to switch`,
-      })
+      throw noSuchInstanceError(input.id, 'switch', bare)
     }
-    await switchRegisteredInstance(deps, row, input.enabled, provider)
+    await switchRegisteredInstance(deps, row, input.enabled, provider, restrictedCallerOf(input))
     return { ok: true as const }
   }
   const describe: IIntegrationInstancesProvider['describe'] = async () => {

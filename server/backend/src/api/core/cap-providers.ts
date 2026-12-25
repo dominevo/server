@@ -1139,11 +1139,30 @@ function exportInstanceDeps(ar: AddonRegistryService, logger: IScopedLogger): Ex
   }
 }
 
+/**
+ * Whether `row` stands for an instance of a holder of PERSONAL rows (`describe().userScoped`): its
+ * name is a person's own, and the row does not say whose. Answered from the kept description, never
+ * by calling the addon (D1066); a holder that has not described itself yet counts as one.
+ */
+function mayBePersonalRow(ar: AddonRegistryService, row: Integration): boolean {
+  if (row.info[SERVICE_INSTANCE_INFO_KEY] !== true) return false
+  const described = describedInstancesOf(ar, row.addonId)
+  return described === null || described.userScoped === true
+}
+
+/**
+ * `caller` is who asks. A non-admin credential that reaches these reads (a token with a `system` or an
+ * `integrations` grant) gets no personal row, its own included: `integration-instances` answers a
+ * person's own rows. Absent (an in-process call) reads everything (planning#1615).
+ */
 export function buildIntegrationsProvider(
   ar: AddonRegistryService,
   loggingService: LoggingService,
+  caller?: { readonly isAdmin: boolean } | null,
 ): IIntegrationsProvider {
   const logger = loggingService.createLogger('integrations')
+  const restricted = caller !== undefined && caller !== null && !caller.isAdmin
+  const mayRead = (row: Integration): boolean => !restricted || !mayBePersonalRow(ar, row)
   const withProcessState = (i: Integration): IntegrationWithProcessState => ({
     ...i,
     processState:
@@ -1163,7 +1182,8 @@ export function buildIntegrationsProvider(
     },
     get: async (input) => {
       const integration = await requireIntegrationRegistry(ar).getIntegration(input.id)
-      if (!integration) throw new Error(`Integration "${input.id}" not found`)
+      if (!integration || !mayRead(integration))
+        throw new Error(`Integration "${input.id}" not found`)
       return withProcessState(integration)
     },
     getByAddonId: async (input) => {
@@ -1178,7 +1198,7 @@ export function buildIntegrationsProvider(
     listByAddon: async (input) => {
       const rows = await requireIntegrationRegistry(ar).listIntegrations()
       const bare = bareAddonId(input.addonId)
-      return rows.filter((i) => i.addonId === bare)
+      return rows.filter((i) => i.addonId === bare && mayRead(i))
     },
     listRegistered: async () => [...(await requireIntegrationRegistry(ar).listIntegrations())],
     adoptInstanceRows: async (input) => {

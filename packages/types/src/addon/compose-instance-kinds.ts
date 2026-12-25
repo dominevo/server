@@ -9,6 +9,7 @@
  * Routing: a call that names an id goes to the part that holds the id, a create or a form without
  * an id goes to the part of the named `kind` (refused without one when there are several).
  */
+import type { CapCaller } from '../capabilities/capability-definition.js'
 import type {
   IIntegrationInstancesProvider,
   IntegrationInstance,
@@ -84,9 +85,15 @@ export function composeInstanceKinds(
     return { error: `This provider has several kinds: name one of ${names}` }
   }
 
-  const holderOf = async (id: string): Promise<InstanceKindPart> => {
+  /** The part that answers the row TO THIS CALLER: a part that hides it holds nothing for them. */
+  const holderOf = async (call: {
+    readonly id: string
+    readonly caller?: CapCaller | undefined
+  }): Promise<InstanceKindPart> => {
+    const { id, caller } = call
     for (const part of parts) {
-      if ((await part.provider.getInstance({ id })) !== null) return part
+      const found = await part.provider.getInstance(caller === undefined ? { id } : { id, caller })
+      if (found !== null) return part
     }
     throw new UnknownInstanceError(id)
   }
@@ -111,7 +118,7 @@ export function composeInstanceKinds(
       }
     },
     instanceFormSchema: async ({ id, kind }) => {
-      const part = id === null ? byKind(kind) : await holderOf(id)
+      const part = id === null ? byKind(kind) : await holderOf({ id })
       return part.provider.instanceFormSchema({ id })
     },
     listInstances: async (input) => {
@@ -122,20 +129,22 @@ export function composeInstanceKinds(
       )
       return lists.flat()
     },
-    getInstance: async ({ id }) => {
+    getInstance: async (input) => {
       for (const part of parts) {
-        const found = await part.provider.getInstance({ id })
+        const found = await part.provider.getInstance(input)
         if (found !== null) return tagged(part, found)
       }
       return null
     },
     createInstance: async (input) => byKind(input.kind).provider.createInstance(input),
-    updateInstance: async (input) => (await holderOf(input.id)).provider.updateInstance(input),
-    setInstanceEnabled: async (input) =>
-      (await holderOf(input.id)).provider.setInstanceEnabled(input),
-    deleteInstance: async (input) => (await holderOf(input.id)).provider.deleteInstance(input),
+    updateInstance: async (input) => (await holderOf(input)).provider.updateInstance(input),
+    setInstanceEnabled: async (input) => (await holderOf(input)).provider.setInstanceEnabled(input),
+    deleteInstance: async (input) => (await holderOf(input)).provider.deleteInstance(input),
     testInstance: async (input) => {
-      const resolved = input.id === null ? await draftPart(input.kind) : await holderOf(input.id)
+      const resolved =
+        input.id === null
+          ? await draftPart(input.kind)
+          : await holderOf({ id: input.id, caller: input.caller })
       if ('error' in resolved) {
         return { success: false, status: 'inconclusive', error: resolved.error }
       }

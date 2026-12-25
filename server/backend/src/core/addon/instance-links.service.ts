@@ -12,6 +12,7 @@ import {
   type InstanceUserFinder,
   type IntegrationInstanceLink,
 } from '@dominevo/types'
+import { requireOwnInstance } from './instance-ownership.js'
 import { isIntegrationInstancesProvider } from './integration-instances-provider.js'
 
 export const INTEGRATION_INSTANCES_CAP = 'integration-instances'
@@ -108,6 +109,8 @@ export function guardInstanceDeletes(
   index: InstanceLinksIndex,
 ): IIntegrationInstancesProvider {
   const guarded: IIntegrationInstancesProvider['deleteInstance'] = async (input) => {
+    // The refusal below names the rows that use this one: a person learns that of their own row only.
+    await requireOwnInstance(provider, input, { action: 'delete' })
     await assertInstanceDeletable(provider, index, input.id)
     return provider.deleteInstance(input)
   }

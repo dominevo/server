@@ -4,6 +4,7 @@ import { defineEntryKind } from '../../records/entry-kind.js'
 import { makeInMemoryRecords } from '../../records/in-memory-records.js'
 import {
   composeInstanceKinds,
+  type InstanceKindPart,
   UnknownInstanceError,
   UnknownInstanceKindError,
 } from '../compose-instance-kinds.js'
@@ -294,5 +295,63 @@ describe('composeInstanceKinds links', () => {
       values: { calendarId: 'work@example.com' },
     })
     expect((await linked.getInstance({ id: 'cal_1' }))?.configured).toBe(true)
+  })
+})
+
+describe('composed parts that keep personal rows', () => {
+  const ANNA = { userId: 'anna', isAdmin: false }
+
+  /** A part that answers its one row to its owner only, and to a call with no caller. */
+  function personalPart(id: string, owner: string, touched: string[]): InstanceKindPart {
+    const ok = async (input: { readonly id: string }): Promise<{ ok: true }> => {
+      touched.push(input.id)
+      return { ok: true }
+    }
+    return {
+      kind: { id: `kind-${id}`, label: id, functionCap: 'notification-output' },
+      provider: {
+        describe: async () => ({
+          role: 'services',
+          instanceMode: 'multiple',
+          kind: 'x',
+          canTest: false,
+          kinds: [],
+        }),
+        instanceFormSchema: async () => ({ sections: [] }),
+        listInstances: async () => [],
+        getInstance: async (input) =>
+          input.id === id && (input.caller === undefined || input.caller.userId === owner)
+            ? { id, name: id, kind: 'x', configured: true, formValues: {} }
+            : null,
+        createInstance: async () => ({ id: 'x' }),
+        updateInstance: ok,
+        setInstanceEnabled: ok,
+        deleteInstance: ok,
+      },
+    }
+  }
+
+  it('the caller reaches the part, on a read and on the routing of a change', async () => {
+    const touched: string[] = []
+    const composed = composeInstanceKinds(
+      [personalPart('a', 'anna', touched), personalPart('b', 'ben', touched)],
+      { role: 'services', instanceMode: 'multiple', kind: 'x', canTest: false },
+    )
+    expect(await composed.getInstance({ id: 'b', caller: ANNA })).toBeNull()
+    expect((await composed.getInstance({ id: 'a', caller: ANNA }))?.kind).toBe('kind-a')
+    expect((await composed.getInstance({ id: 'b' }))?.kind).toBe('kind-b')
+
+    const foreign = { id: 'b', caller: ANNA }
+    await expect(composed.deleteInstance(foreign)).rejects.toBeInstanceOf(UnknownInstanceError)
+    await expect(composed.updateInstance({ ...foreign, values: {} })).rejects.toBeInstanceOf(
+      UnknownInstanceError,
+    )
+    await expect(
+      composed.setInstanceEnabled({ ...foreign, enabled: false }),
+    ).rejects.toBeInstanceOf(UnknownInstanceError)
+    expect(touched).toEqual([])
+    await composed.deleteInstance({ id: 'a', caller: ANNA })
+    await composed.deleteInstance({ id: 'b' })
+    expect(touched).toEqual(['a', 'b'])
   })
 })
