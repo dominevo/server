@@ -25,6 +25,7 @@ import { useNcRead, type NcData } from './nc-api.js'
 import { NOTIFIER_GROUP_ADDON_ID, NOTIFIER_GROUP_KIND } from './nc-model.js'
 import { readFaces, readMuteScopes } from './group-looks.js'
 
+const CreatedSchema = z.object({ id: z.string().min(1) })
 const OWN_HISTORY = 'notificationOwnHistory'
 
 export interface GroupsData {
@@ -112,7 +113,8 @@ export function useGroups(userId: string): NcData<GroupsData> {
 
 export interface GroupWrites {
   readonly mute: (deviceId: number, groupId: string, input: MuteInputWire) => Promise<void>
-  readonly create: (name: string, values: Readonly<Record<string, unknown>>) => Promise<void>
+  /** The new group's id. */
+  readonly create: (name: string, values: Readonly<Record<string, unknown>>) => Promise<string>
   readonly update: (
     id: string,
     name: string,
@@ -141,7 +143,8 @@ export function useGroupWrites(): GroupWrites {
         )
       },
       create: async (name, values) => {
-        await mutate('createInstance', { name, kind: NOTIFIER_GROUP_KIND, values })
+        const made = await mutate('createInstance', { name, kind: NOTIFIER_GROUP_KIND, values })
+        return CreatedSchema.parse(made).id
       },
       update: async (id, name, values) => {
         await mutate('updateInstance', { id, name, values })

@@ -22,7 +22,10 @@ export interface ActionButtonProps {
   readonly onPress: () => void
   readonly icon?: string
   readonly disabled?: boolean
-  readonly tone?: 'primary' | 'neutral' | 'danger'
+  /** Several share one row: less air, a smaller word. */
+  readonly dense?: boolean
+  /** `danger-text`: a removal that is not the page's main button. */
+  readonly tone?: 'primary' | 'neutral' | 'danger' | 'danger-text'
 }
 
 export function ActionButton({
@@ -31,6 +34,7 @@ export function ActionButton({
   icon,
   disabled = false,
   tone = 'neutral',
+  dense = false,
 }: ActionButtonProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const fill =
@@ -40,7 +44,9 @@ export function ActionButton({
       ? colors.primaryForeground
       : tone === 'danger'
         ? colors.dangerOn
-        : colors.foreground
+        : tone === 'danger-text'
+          ? colors.danger
+          : colors.foreground
   return (
     <Pressable
       onPress={onPress}
@@ -50,11 +56,15 @@ export function ActionButton({
       accessibilityState={{ disabled }}
       style={[
         styles.button,
+        dense ? styles.dense : null,
         { backgroundColor: fill, borderColor: colors.border, opacity: disabled ? 0.4 : 1 },
       ]}
     >
       {icon === undefined ? null : <Icon name={icon} size={16} color={ink} />}
-      <Text style={[styles.buttonLabel, { color: ink }]} numberOfLines={1}>
+      <Text
+        style={[styles.buttonLabel, dense ? styles.denseLabel : null, { color: ink }]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </Pressable>
@@ -213,6 +223,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.md,
   },
+  dense: { paddingHorizontal: SPACING.md, gap: SPACING.sm },
+  denseLabel: { flexShrink: 1, fontSize: TYPOGRAPHY.size.sm },
   buttonLabel: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   pill: {
     paddingHorizontal: SPACING.md,

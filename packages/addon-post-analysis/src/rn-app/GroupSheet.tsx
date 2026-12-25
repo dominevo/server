@@ -9,13 +9,17 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useKitTheme, useNotice } from '@dominevo/viewer-kit'
 import { SegmentedControl } from './kit24.js'
 import { GroupAvatar } from './GroupAvatar.js'
-import { GroupForm } from './GroupForm.js'
+import { GroupImagePage } from './GroupImagePage.js'
+import { GroupSaveBar, ManagedGroup, useGroupEditor } from './ManagedGroup.js'
+import { NewGroupPage } from './NewGroupPage.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useGroupWrites, type GroupsData } from './groups-api.js'
 import {
   MUTE_CHOICES,
   currentMuteChoice,
   muteInputFor,
+  originalOf,
+  type GroupInstance,
   type GroupRow,
   type MuteChoice,
   type PhoneState,
@@ -52,21 +56,15 @@ export function GroupSheet({
   readonly onOpenHistory: (groupId: string) => void
 }): React.JSX.Element {
   const t = useNcT()
-  if (target === null) {
+  if (target === null)
     return (
-      <SheetFrame title={t('app.groups.new')} onClose={onClose} testID="nc-group-new">
-        <GroupForm
-          instance={null}
-          devices={data.devices}
-          onSaved={() => {
-            onChanged()
-            onClose()
-          }}
-          onDeleted={onClose}
-        />
-      </SheetFrame>
+      <NewGroupPage
+        devices={data.devices}
+        phone={data.phone}
+        onClose={onClose}
+        onChanged={onChanged}
+      />
     )
-  }
   const row = [...data.lists.mine, ...data.lists.house].find((r) => r.id === target)
   if (row === undefined) {
     return (
@@ -76,13 +74,8 @@ export function GroupSheet({
     )
   }
   const instance = data.instances.find((i) => i.id === target) ?? null
-  return (
-    <SheetFrame
-      title={row.name}
-      subtitle={row.manage ? t('app.groups.youManage') : t('app.groups.memberOnly')}
-      onClose={onClose}
-      testID="nc-group-page"
-    >
+  const shared = (
+    <>
       <GroupHead row={row} />
       {row.member ? <MuteBlock row={row} phone={data.phone} onChanged={onChanged} /> : null}
       <ActionButton
@@ -90,17 +83,87 @@ export function GroupSheet({
         icon="history"
         onPress={() => onOpenHistory(row.id)}
       />
-      {row.manage && instance !== null ? (
-        <GroupForm
-          instance={instance}
-          devices={data.devices}
-          onSaved={onChanged}
-          onDeleted={() => {
-            onChanged()
-            onClose()
-          }}
-        />
-      ) : null}
+    </>
+  )
+  if (row.manage && instance !== null) {
+    return (
+      <ManagedPage
+        key={instance.id}
+        row={row}
+        instance={instance}
+        data={data}
+        onClose={onClose}
+        onChanged={onChanged}
+      >
+        {shared}
+      </ManagedPage>
+    )
+  }
+  return (
+    <SheetFrame
+      title={row.name}
+      subtitle={t('app.groups.memberOnly')}
+      onClose={onClose}
+      testID="nc-group-page"
+    >
+      {shared}
+    </SheetFrame>
+  )
+}
+
+function ManagedPage({
+  row,
+  instance,
+  data,
+  onClose,
+  onChanged,
+  children,
+}: {
+  readonly row: GroupRow
+  readonly instance: GroupInstance
+  readonly data: GroupsData
+  readonly onClose: () => void
+  readonly onChanged: () => void
+  readonly children: React.ReactNode
+}): React.JSX.Element {
+  const t = useNcT()
+  const editor = useGroupEditor(instance, data.devices, onChanged)
+  const [framing, setFraming] = useState(false)
+  if (framing) {
+    return (
+      <GroupImagePage
+        groupId={instance.id}
+        name={row.name}
+        look={row.look}
+        original={originalOf(instance.formValues)}
+        pending={null}
+        onDone={() => {
+          onChanged()
+          setFraming(false)
+        }}
+        onBack={() => setFraming(false)}
+      />
+    )
+  }
+  return (
+    <SheetFrame
+      title={row.name}
+      subtitle={t('app.groups.youManage')}
+      onClose={onClose}
+      testID="nc-group-page"
+      {...(editor.dirty ? { footer: <GroupSaveBar editor={editor} /> } : {})}
+    >
+      {children}
+      <ManagedGroup
+        instance={instance}
+        devices={data.devices}
+        editor={editor}
+        onImage={() => setFraming(true)}
+        onDeleted={() => {
+          onChanged()
+          onClose()
+        }}
+      />
     </SheetFrame>
   )
 }
