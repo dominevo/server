@@ -1812,12 +1812,15 @@ send to it answers `success: false` with `push-lost: <reason>`.
   There is no subtitle. Retention: 35 days and the newest 5000 per person, a removed person's rows go, a removed camera's rows
   follow the device-removal hook. Reads go through eight declared indexes (`userId` ... `createdAt`), proved by `EXPLAIN` in
   `person-inbox.sqlite.spec.ts`. `live/`, `controls/` and `action/` take `ref`.
-  **In the Notifications app** (planning#1600) an entry that was shown is marked read (`inbox-read-on-view.ts`): what comes into
-  view while the person scrolls is collected and sent in one `markOwnRead` a second after the last movement; opening the
-  list marks nothing. A list shorter than the screen cannot be scrolled, so there an entry counts after two uninterrupted
+  **In the Notifications app** (planning#1600) an entry that was shown is marked read (`inbox-read-on-view.ts`): what stays in
+  view for 800 ms without a break while the person scrolls is collected and sent in one `markOwnRead` a second after the last
+  movement; opening the list marks nothing. The model measures that time itself, per row and the same way on the web and on a
+  phone: the list's own `minimumViewTime` reports rows that a fast scroll only carried across the screen. A list shorter than the screen cannot be scrolled, so there an entry counts after two uninterrupted
   seconds in view. Nothing is sent while the person selects, an entry they set to unread stays unread for that visit, and
   what is collected goes at once when the list closes, its filters change or the app leaves the screen. A refused batch is
-  rolled back without a message and goes with the next movement. A group's face is its look image, read from the artifact
+  rolled back without a message and goes with the next movement. A list or a count asked while a mark is on its way may be
+  answered with what the hub knew before it, in either order (`inbox-marks.ts`): the page is corrected with the marks that
+  crossed it, and a crossed count is not used but asked again once nothing is on its way. A group's face is its look image, read from the artifact
   route; the look of a house group, whose instance row a member is not served, comes from the `face` in
   `personalDeviceApp.listMyGroups` of one of their own phones, and a group on none of them has no known look.
   The list has named views (`inbox-layout.ts`, remembered per person on the device): timeline, the time and a dot on
@@ -1831,10 +1834,13 @@ send to it answers `success: false` with `push-lost: <reason>`.
   **A group in that app** (planning#1600). A new group starts from the hub's look catalogue (`notificationGroups.presets`,
   `GroupPresets.tsx`). Its picture hangs on a group id, so a picture chosen in the form waits: `NewGroupPage.tsx` creates the
   group once, then `GroupImagePage.tsx` brings the picture over (the viewer's `useKitFileUpload` with a `requestImageUpload`
-  ticket, or `importImageUrl`), and a failure there leaves the group and offers a retry. `group-image-crop.ts` holds the crop
+  ticket, or `importImageUrl`), and a failure there leaves the group and offers a retry.
+  Leaving that page stops the transfer; an import the hub has begun ends as a staged artifact that no `setImage` follows. A
+  picked file is released when it is forgotten, replaced or its page closes, and one over the hub's 5 MB is refused at the pick. `group-image-crop.ts` holds the crop
   in the hub's terms; a template's own picture is cut in the middle without asking. "Send from outside"
-  (`GroupOutside.tsx`, for who manages the group) keeps only WHETHER there is a code, reads it when the person shows or
-  copies it, and draws every example with a mask: the real code is in the copied text alone.
+  (`GroupOutside.tsx`, for who manages the group) learns WHETHER there is a code from `hasMagicCode`
+  on the group's instance row (derived on read by `withGroupLook`, never stored, served to the owner and administrators
+  alone; absent on an older hub, where the tap tells), calls `revealMagicCode` only when the person shows or copies it, and draws every example with a mask: the real code is in the copied text alone.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a

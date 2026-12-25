@@ -3,14 +3,21 @@
  * upload, or an address the hub reads itself), then name the square of it that is the group's face. Every answer is a
  * value: `ok`, or the reason. The bytes go through the viewer's own upload, never through a cap.
  */
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { z } from 'zod'
 import * as kit from '@dominevo/viewer-kit'
 import { useAuthHeaders, useCapClient, useHubUrl, type KitFileUpload } from '@dominevo/viewer-kit'
+import type { ARTIFACT_MAX_BYTES } from '@dominevo/types'
 import type { GroupImageCrop, ImageDimensions } from './group-image-crop.js'
 import { artifactReadPath, isArtifactId } from './nc-artifact-thumb.js'
 
 const CAP = 'notificationGroups'
+
+/** The largest picture the hub takes: its own bound, pinned by a spec. A bigger file is refused before it is sent. */
+export const IMAGE_MAX_BYTES: typeof ARTIFACT_MAX_BYTES = 5 * 1024 * 1024
+/** The size is what the device said when the file was picked; one it could not say is judged by the hub. */
+export const fileTooLarge = (size: number | null): boolean =>
+  size !== null && size > IMAGE_MAX_BYTES
 
 /** Picked in a form, not at the hub yet. */
 export type PickedImage =
@@ -77,9 +84,11 @@ export interface ImageCaller {
 }
 
 export interface GroupImageApi {
+  /** Stops when `signal` aborts: a transfer is cancelled, and what the hub still finishes is `cancelled` too. */
   readonly stage: (
     groupId: string,
     picked: PickedImage,
+    signal: AbortSignal,
   ) => Promise<ImageOutcome<{ readonly image: StagedImage }>>
   readonly use: (
     groupId: string,
@@ -89,6 +98,8 @@ export interface GroupImageApi {
   ) => Promise<ImageOutcome<object>>
   readonly clear: (groupId: string) => Promise<ImageOutcome<object>>
 }
+
+const CANCELLED = { ok: false, reason: 'cancelled' } as const
 
 export function groupImageApi(caller: ImageCaller): GroupImageApi {
   const written = async (method: string, input: object): Promise<ImageOutcome<object>> => {
@@ -101,19 +112,25 @@ export function groupImageApi(caller: ImageCaller): GroupImageApi {
   const upload = async (
     groupId: string,
     file: Extract<PickedImage, { kind: 'file' }>,
+    signal: AbortSignal,
   ): Promise<ImageOutcome<{ readonly image: StagedImage }>> => {
     if (caller.upload === null) return { ok: false, reason: 'failed' }
     const ticket = TicketSchema.parse(await caller.mutate(CAP, 'requestImageUpload', { groupId }))
     if (!ticket.ok) return ticket
+    if (signal.aborted) return CANCELLED
     const url = caller.hubUrl(artifactReadPath(ticket.path))
-    const sent = await caller.upload.uploadFile(file.handle, {
-      url,
-      method: 'PUT',
-      headers: {
-        ...caller.authHeaders(url),
-        'content-type': file.mimeType ?? 'application/octet-stream',
+    const sent = await caller.upload.uploadFile(
+      file.handle,
+      {
+        url,
+        method: 'PUT',
+        headers: {
+          ...caller.authHeaders(url),
+          'content-type': file.mimeType ?? 'application/octet-stream',
+        },
       },
-    })
+      { signal },
+    )
     if (!sent.ok) {
       const said = ReasonSchema.safeParse(jsonOf(sent.body))
       return { ok: false, reason: said.success ? said.data.reason : sent.failure }
@@ -121,12 +138,18 @@ export function groupImageApi(caller: ImageCaller): GroupImageApi {
     return stagedOf(RowSchema.parse(jsonOf(sent.body)))
   }
   return {
-    stage: async (groupId, picked) => {
+    stage: async (groupId, picked, signal) => {
       try {
-        if (picked.kind === 'file') return await upload(groupId, picked)
+        if (signal.aborted) return CANCELLED
+        if (picked.kind === 'file') {
+          const out = await upload(groupId, picked, signal)
+          return signal.aborted ? CANCELLED : out
+        }
         const answer = ImportSchema.parse(
           await caller.mutate(CAP, 'importImageUrl', { groupId, url: picked.url }),
         )
+        // A read the hub had begun cannot be stopped: its picture is staged, and the group never wears it.
+        if (signal.aborted) return CANCELLED
         return answer.ok ? stagedOf(answer.artifact) : answer
       } catch (error) {
         return { ok: false, reason: 'failed', error }
@@ -168,4 +191,29 @@ export function useGroupImage(): GroupImageApi {
       }),
     [client, upload, hubUrl, authHeaders],
   )
+}
+
+/**
+ * The picked file of a page: let go when it is forgotten, when another takes its place and when the page closes. The
+ * phone keeps a copy of a picked file until then.
+ */
+export function useHeldFile(picked: PickedImage | null): void {
+  const upload = useFileUpload()
+  const handle = picked?.kind === 'file' ? picked.handle : null
+  useEffect(
+    () => () => {
+      if (handle !== null) void upload?.release(handle)
+    },
+    [handle, upload],
+  )
+}
+
+/** Aborted when the page that asked is gone: what it had begun stops, and its answers change nothing. */
+export function usePageSignal(): () => AbortSignal {
+  const life = useRef(new AbortController())
+  useEffect(() => {
+    if (life.current.signal.aborted) life.current = new AbortController()
+    return () => life.current.abort()
+  }, [])
+  return useCallback(() => life.current.signal, [])
 }

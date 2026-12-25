@@ -44,6 +44,7 @@ const IMAGE = {
 async function world(
   kinds: Readonly<Record<string, string>>,
   mode: 'ok' | 'throws' | 'partial' = 'ok',
+  codes: () => Promise<ReadonlySet<string>> = async () => new Set(),
 ) {
   const records = await makeRecordsAccessForOwner('core-notifier')
   await records.declare(groupRecordKinds)
@@ -61,11 +62,48 @@ async function world(
         if (mode === 'throws') throw new Error('read failed')
         return { kinds: new Map(Object.entries(kinds)), complete: mode === 'ok' }
       },
+      groupsWithCode: codes,
       logger: quiet,
     },
   )
   return { provider, store }
 }
+
+describe('hasMagicCode', () => {
+  const twoGroups = async (codes: () => Promise<ReadonlySet<string>>) => {
+    const w = await world({}, 'ok', codes)
+    for (const id of ['g-a', 'g-b'])
+      await w.provider.createInstance({ id, name: id, kind: 'group' })
+    return w
+  }
+
+  it('says of each group whether it has a code, on get and list', async () => {
+    const w = await twoGroups(async () => new Set(['g-a']))
+    const listed = await w.provider.listInstances({})
+    expect(new Map(listed.map((i) => [i.id, i.formValues['hasMagicCode']]))).toEqual(
+      new Map([
+        ['g-a', true],
+        ['g-b', false],
+      ]),
+    )
+    expect((await w.provider.getInstance({ id: 'g-a' }))?.formValues['hasMagicCode']).toBe(true)
+  })
+
+  it('is left out, not false, when it could not be read', async () => {
+    const w = await twoGroups(async () => {
+      throw new Error('keychain busy')
+    })
+    const [first] = await w.provider.listInstances({})
+    expect(first !== undefined && 'hasMagicCode' in first.formValues).toBe(false)
+  })
+
+  it('is never stored, whatever a form sends back', async () => {
+    const w = await twoGroups(async () => new Set())
+    await w.provider.updateInstance({ id: 'g-a', values: { hasMagicCode: true } })
+    expect((await w.store.getById('g-a'))?.config).not.toHaveProperty('hasMagicCode')
+    expect((await w.provider.getInstance({ id: 'g-a' }))?.formValues['hasMagicCode']).toBe(false)
+  })
+})
 
 describe('hasAppMember', () => {
   it('is true with a phone member and false with only external members, on get and list', async () => {

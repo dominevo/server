@@ -97,6 +97,7 @@ describe('memberKindsSource', () => {
           complete: read.unreadable.length === 0,
         }
       },
+      groupsWithCode: async () => new Set(),
       logger: quiet,
     })
     await wrapped.createInstance({

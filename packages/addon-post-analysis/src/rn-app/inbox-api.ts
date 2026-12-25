@@ -33,6 +33,7 @@ import {
   InboxUnreadSchema,
   type InboxEntry,
 } from './inbox-schemas.js'
+import { createInboxMarks, type InboxMarks } from './inbox-marks.js'
 import { errorText } from './nc-model.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -44,10 +45,18 @@ export interface InboxList {
   readonly view: InboxView
   readonly loadMore: () => void
   readonly reload: () => void
+  /** Identifies the list on screen: another question, or the same one asked again, is another list. */
+  readonly listKey: string
+}
+
+/** The marks under way, shared by the reads and the writes of one History screen. */
+export function useInboxMarks(): InboxMarks {
+  const [marks] = useState(createInboxMarks)
+  return marks
 }
 
 /** The person's inbox for these filters; a filter change starts a new list (a cursor never crosses filters). */
-export function useInboxList(filters: InboxFilters): InboxList {
+export function useInboxList(filters: InboxFilters, marks: InboxMarks): InboxList {
   const client = useCapClient()
   const [paging, setPaging] = useState<InboxPaging>(INITIAL_PAGING)
   const key = inboxQueryKey(filters)
@@ -62,7 +71,7 @@ export function useInboxList(filters: InboxFilters): InboxList {
     const mine = ++ticket.current
     issuedAt.current = Date.now()
     setPaging(() => INITIAL_PAGING)
-    readPage(client, buildInboxQuery(filtersRef.current, null, issuedAt.current)).then(
+    readPage(client, marks, buildInboxQuery(filtersRef.current, null, issuedAt.current)).then(
       (page) => {
         if (ticket.current === mine) setPaging((prev) => pagingLoaded(prev, page, 'replace'))
       },
@@ -73,7 +82,7 @@ export function useInboxList(filters: InboxFilters): InboxList {
     return () => {
       ticket.current++
     }
-  }, [client, key, nonce, setPaging])
+  }, [client, marks, key, nonce, setPaging])
 
   const cursor = paging.nextCursor
   const moreState = paging.more
@@ -81,7 +90,7 @@ export function useInboxList(filters: InboxFilters): InboxList {
     if (cursor === null || moreState === 'loading') return
     const mine = ticket.current
     setPaging((prev) => ({ ...prev, more: 'loading' }))
-    readPage(client, buildInboxQuery(filtersRef.current, cursor, issuedAt.current)).then(
+    readPage(client, marks, buildInboxQuery(filtersRef.current, cursor, issuedAt.current)).then(
       (page) => {
         if (ticket.current === mine) setPaging((prev) => pagingLoaded(prev, page, 'append'))
       },
@@ -89,7 +98,7 @@ export function useInboxList(filters: InboxFilters): InboxList {
         if (ticket.current === mine) setPaging((prev) => pagingFailed(prev, 'more'))
       },
     )
-  }, [client, cursor, moreState, setPaging])
+  }, [client, marks, cursor, moreState, setPaging])
 
   // An empty page that still has a cursor is not "no results": keep asking until it answers something or runs out.
   useEffect(() => {
@@ -97,20 +106,36 @@ export function useInboxList(filters: InboxFilters): InboxList {
   }, [paging, loadMore])
 
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
-  return { paging, setPaging, view: inboxView(paging), loadMore, reload }
+  return {
+    paging,
+    setPaging,
+    view: inboxView(paging),
+    loadMore,
+    reload,
+    listKey: `${key}#${nonce}`,
+  }
 }
 
 async function readPage(
   client: KitCapClient,
+  marks: InboxMarks,
   input: object,
 ): Promise<{
   readonly entries: readonly InboxEntry[]
   readonly nextCursor?: string
 }> {
-  const page = InboxPageSchema.parse(await client.query(CAP, 'getOwnHistory', input))
+  const read = marks.reading()
+  const { raw, correct } = await client.query(CAP, 'getOwnHistory', input).then(
+    (answer) => ({ raw: answer, ...read.answered() }),
+    (err: unknown) => {
+      read.answered()
+      throw err
+    },
+  )
+  const page = InboxPageSchema.parse(raw)
   // No `ifChangedSince` is ever sent, so the hub cannot answer `unchanged`; if it does, that is an error, not an empty list.
   if (page.unchanged) throw new Error('unexpected unchanged answer')
-  return page
+  return { ...page, entries: correct(page.entries) }
 }
 
 export interface InboxUnreadRead {
@@ -119,26 +144,35 @@ export interface InboxUnreadRead {
   readonly reload: () => void
 }
 
-export function useInboxUnread(): InboxUnreadRead {
+export function useInboxUnread(marks: InboxMarks): InboxUnreadRead {
   const client = useCapClient()
   const [unread, set] = useState<InboxUnread>({ kind: 'loading' })
   const [nonce, setNonce] = useState(0)
   useEffect(() => {
     let live = true
+    const read = marks.reading()
     client.query(CAP, 'getOwnUnread', {}).then(
       (raw) => {
+        const { crossed } = read.answered()
         if (!live) return
+        if (crossed) {
+          marks.whenIdle(() => {
+            if (live) setNonce((n) => n + 1)
+          })
+          return
+        }
         const parsed = InboxUnreadSchema.parse(raw)
         set({ kind: 'ready', total: parsed.total, groups: parsed.groups })
       },
       () => {
+        read.answered()
         if (live) set({ kind: 'failed' })
       },
     )
     return () => {
       live = false
     }
-  }, [client, nonce])
+  }, [client, marks, nonce])
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
   return { unread, set, reload }
 }
@@ -158,6 +192,7 @@ export function useInboxWrites(
   setUnread: (next: (prev: InboxUnread) => InboxUnread) => void,
   order: InboxFilters['order'],
   queryKey: string,
+  marks: InboxMarks,
 ): InboxWrites {
   const client = useCapClient()
   const notice = useNotice()
@@ -174,7 +209,6 @@ export function useInboxWrites(
 
   const write = useCallback(
     async (entries: readonly InboxEntry[], read: boolean, quiet: boolean): Promise<boolean> => {
-      const issuedKey = keyRef.current
       // Judged on the entries handed in: one opened by a delivery link is not in the loaded page, and still
       // has to reach the hub and move the counters.
       const changed = flippedBy(entries.map(latest), read)
@@ -182,21 +216,20 @@ export function useInboxWrites(
       const ids = changed.map((e) => e.id)
       setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
       setUnread((prev) => unreadAfter(prev, changed, read ? -1 : 1))
+      const answered = marks.begin({ ids, read })
       try {
         InboxMarkResultSchema.parse(await client.mutate(CAP, 'markOwnRead', { ids, read }))
-        // The filters changed while the mark was on its way: the new list may have been read before it landed.
-        if (issuedKey !== keyRef.current) {
-          setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, read).entries }))
-        }
+        answered(true)
         return true
       } catch (err) {
+        answered(false)
         setPaging((prev) => ({ ...prev, entries: setRead(prev.entries, ids, !read).entries }))
         setUnread((prev) => unreadAfter(prev, changed, read ? 1 : -1))
         if (!quiet) notice({ title: t('app.inbox.markFailed'), message: errorText(err) })
         return false
       }
     },
-    [client, latest, notice, setPaging, setUnread, t],
+    [client, latest, marks, notice, setPaging, setUnread, t],
   )
 
   const mark = useCallback(
@@ -216,10 +249,13 @@ export function useInboxWrites(
       setPaging((prev) => ({ ...prev, entries: removeEntries(prev.entries, ids).entries }))
       const wasUnread = entries.map(latest).filter((e) => e.read !== true)
       setUnread((prev) => unreadAfter(prev, wasUnread, -1))
+      const answered = marks.begin(null)
       try {
         InboxDeleteResultSchema.parse(await client.mutate(CAP, 'deleteOwn', { ids }))
+        answered(true)
         return true
       } catch (err) {
+        answered(false)
         setPaging((prev) => ({
           ...prev,
           entries: restoreIfCurrent(prev.entries, removed, order, issuedKey, keyRef.current),
@@ -229,7 +265,7 @@ export function useInboxWrites(
         return false
       }
     },
-    [client, latest, notice, order, setPaging, setUnread, t],
+    [client, latest, marks, notice, order, setPaging, setUnread, t],
   )
 
   return useMemo(() => ({ mark, markSeen, remove }), [mark, markSeen, remove])

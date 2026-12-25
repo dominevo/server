@@ -131,6 +131,12 @@ export function originalOf(config: Readonly<Record<string, unknown>>): GroupOrig
   return parsed.success ? parsed.data.original : null
 }
 
+/** Whether a group has a code for outside senders; `null` when the hub did not say (an older one never does). */
+export function hasCodeOf(config: Readonly<Record<string, unknown>>): boolean | null {
+  const has = config['hasMagicCode']
+  return typeof has === 'boolean' ? has : null
+}
+
 /** Colours the look picker offers: the viewer's own tokens, restricted to the one form a group stores (`#RRGGBB`), each once. */
 export function storableColors(
   candidates: readonly { readonly id: string; readonly color: string }[],
