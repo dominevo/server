@@ -237,10 +237,10 @@ function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>)
   })
 }
 
-/** True when `path` is `root` or lies below it, on a directory boundary (`/a/yt` is not under `/a/y`). */
 /** The origin of a folder item whose root is not configured any more. */
 const NO_ROOT = 'folder:none'
 
+/** True when `path` is `root` or lies below it, on a directory boundary (`/a/yt` is not under `/a/y`). */
 function isUnder(roots: readonly string[], path: string): boolean {
   return roots.some((root) => {
     const base = root.endsWith('/') ? root : `${root}/`
