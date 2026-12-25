@@ -450,7 +450,10 @@ describe('a raise about what an addon limits', () => {
 
   it('getSupport says the subject is honoured', async () => {
     const world = await open()
-    expect(await world.center.buildSendProvider()?.getSupport({})).toEqual({ subject: true })
+    expect(await world.center.buildSendProvider()?.getSupport({})).toEqual({
+      subject: true,
+      blocks: true,
+    })
   })
 
   it('the caller decides who is asked: an addon id a field names is not read', async () => {

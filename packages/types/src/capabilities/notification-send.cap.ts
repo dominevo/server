@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
-import {
-  NotificationContentRefusalSchema,
-  type NotificationContentDraft,
-} from '../schemas/notification-content.js'
 import { NotificationAskChoiceIdSchema } from '../schemas/notification-ask.js'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import type { NotificationBlocks } from '../schemas/notification-blocks.js'
+import {
+  type NotificationContentDraft,
+  NotificationContentRefusalSchema,
+} from '../schemas/notification-content.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NotificationActionIconSchema } from './notification-output.cap.js'
 
 /**
@@ -67,6 +68,15 @@ const NotificationRaiseContentSchema = z.custom<NotificationContentDraft>(
   { message: 'content must be an object' },
 )
 
+/**
+ * The blocks of plain data the hub draws for the sender. Checked only for being an array, as the
+ * content is only for being an object: `judgeNotificationBlocks` bounds them, then parses them.
+ */
+const NotificationRaiseBlocksSchema = z.custom<NotificationBlocks>(
+  (value) => Array.isArray(value),
+  { message: 'blocks must be an array' },
+)
+
 /** The most choices one raised notification offers. */
 export const NOTIFICATION_RAISE_MAX_CHOICES = 3
 
@@ -123,6 +133,13 @@ export const NotificationRaiseInputSchema = z.object({
    */
   content: NotificationRaiseContentSchema.optional(),
   /**
+   * What the expanded notification shows, as plain data (a list of sections and rows) the hub draws:
+   * nothing to lay out. Not with `content` (`content-and-blocks`); a refusal is `content-refused`.
+   * With an empty `body` the hub says the blocks as text instead. A centre that does not know this
+   * field drops it (`getSupport().blocks`): a sender that must be read there writes its body.
+   */
+  blocks: NotificationRaiseBlocksSchema.optional(),
+  /**
    * Buttons under the notification, frozen now. Only the person's own app shows them; every other
    * target, and a group, gets the notification without them, so `title` and `body` must stand
    * alone here too. One choice per person and occurrence stands: the first one tapped. It reaches
@@ -157,8 +174,10 @@ export const NotificationRaiseRefusedReasonSchema = z.enum([
   'media-not-yours',
   'media-not-readable',
   'rate-limited',
-  /** The content draft was refused by the judge; nothing was stored. See `contentRefusal`. */
+  /** The content draft, or the blocks, were refused by their judge; nothing was stored. See `contentRefusal`. */
   'content-refused',
+  /** Both `content` and `blocks`: one of them draws the notification; nothing was stored. */
+  'content-and-blocks',
   /** Two choices share an id; nothing was stored. */
   'bad-choices',
 ])
@@ -248,6 +267,8 @@ export type NotificationCancelOutput = z.infer<typeof NotificationCancelOutputSc
 export const NotificationSendSupportSchema = z.object({
   /** It asks `notification-audience` who may see `subject` before every send. */
   subject: z.boolean(),
+  /** It draws `blocks`. Absent = a centre from before them. */
+  blocks: z.boolean().optional(),
 })
 export type NotificationSendSupport = z.infer<typeof NotificationSendSupportSchema>
 

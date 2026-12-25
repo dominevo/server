@@ -211,3 +211,80 @@ describe('a content draft on raise (planning#1504)', () => {
     expect(plain.results[0]?.status).toBe('queued')
   })
 })
+
+describe('blocks on raise (planning#1607)', () => {
+  const BLOCKS = [
+    { kind: 'list', sections: [{ title: 'Low', count: 1, rows: [{ title: 'A', value: '9%' }] }] },
+  ]
+  const raise = (world: AskWorld, extra: Record<string, unknown>) =>
+    world.provider.raise(
+      stamped(
+        raiseInput({
+          occurrenceKey: 'blocks:1',
+          recipients: [{ kind: 'target', targetId: 'phone-ann' }],
+          title: 'Batteries',
+          ...extra,
+        }),
+        ASK_ADDON,
+      ),
+    )
+  const sendOf = async (world: AskWorld) => {
+    await world.outbox.drainOnce()
+    await world.outbox.idle()
+    return world.sends[0]?.notification
+  }
+
+  it('are drawn by the hub and served as the content of the delivery', async () => {
+    const world = makeAskWorld()
+    expect((await raise(world, { body: 'One is low', blocks: BLOCKS })).results[0]?.status).toBe(
+      'queued',
+    )
+    const sent = await sendOf(world)
+    expect(sent?.body).toBe('One is low')
+    const reply = await callPlane(
+      contentPlane(world),
+      `/${(sent?.content ?? '').slice('content/'.length)}`,
+      'ann',
+    )
+    expect(JSON.parse(reply.text).data.collections['b0.items']).toMatchObject([
+      { title: { v: 'Low' }, name: { v: 'A' }, note: { v: '9%' } },
+    ])
+  })
+
+  it('are said as text when the raise wrote no body, in the entry of the hub language too', async () => {
+    const plain = makeAskWorld()
+    await raise(plain, { body: '', blocks: BLOCKS })
+    expect((await sendOf(plain))?.body).toBe('Low (1)\n• A · 9%')
+    const translated = makeAskWorld()
+    await raise(translated, {
+      body: 'x',
+      translations: { en: { title: 'T', body: ' ' }, it: { title: 'T', body: ' ' } },
+      blocks: BLOCKS,
+    })
+    expect((await sendOf(translated))?.body).toBe('Low (1)\n• A · 9%')
+  })
+
+  it.each([
+    ['a kind this hub does not draw', [{ kind: 'chart' }], 'unknown-block', 'blocks.0.kind'],
+    ['a row with no title', [{ kind: 'list', sections: [{ rows: [{}] }] }], 'bad-shape', 'title'],
+  ])('%s refuses the raise by name, and nothing is stored', async (_, blocks, reason, detail) => {
+    const world = makeAskWorld()
+    expect((await raise(world, { body: 'b', blocks })).results).toMatchObject([
+      {
+        status: 'refused',
+        reason: 'content-refused',
+        contentRefusal: { reason, detail: expect.stringContaining(detail) },
+      },
+    ])
+    expect(world.outbox.raisedPendingCount(raiseRuleId(ASK_ADDON))).toBe(0)
+  })
+
+  it('and a content together are refused by name', async () => {
+    const world = makeAskWorld()
+    const both = { body: 'b', blocks: BLOCKS, content: askVectors()['draft'] }
+    expect((await raise(world, both)).results).toMatchObject([
+      { status: 'refused', reason: 'content-and-blocks' },
+    ])
+    expect(world.outbox.raisedPendingCount(raiseRuleId(ASK_ADDON))).toBe(0)
+  })
+})
