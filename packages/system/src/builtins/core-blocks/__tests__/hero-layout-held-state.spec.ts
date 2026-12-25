@@ -54,7 +54,7 @@ function rig(facts: Facts, options?: Record<string, CommandHoldOptions>) {
         online: true,
         features: [],
       }),
-      caps: async () => facts.caps,
+      caps: async () => facts.caps.map((capName) => ({ capName })),
       // The same query the device-manager serves: `confirmed` picks the view.
       slice: heroSliceReader(async ({ deviceId, capName, confirmed }) =>
         h.mirror.capSlice(deviceId, capName, confirmed === true ? 'confirmed' : 'effective'),

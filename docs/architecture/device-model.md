@@ -1316,6 +1316,21 @@ The operator's choice of value and controls is stored on the device (D1223). A p
 
 `deviceTiles.listSections` answers two optional fields beside `locations`. `sources` groups every visible device, containers and folded children included, under the addon that owns it, by the display name in its manifest; it is absent, never empty, when the names cannot be read, and a device whose addon has no name is in no source. `childLocations` lists only the folded children, each under its OWN area, with the area ids of `locations`; a child without an area is in none. An empty `childLocations` means none, an absent one means an older hub.
 
+## What the hero model states for a device page (planning#1422)
+
+`buildHeroModel` (`packages/types/src/device/hero/`) is the one place that says what a device offers and what is wrong with it. Every surface draws its answer; none works it out again.
+
+**Commands follow the state and the provider.** `hero-contributions-devices.ts` lists what a robot offers in each state:
+
+| | Vacuum | Mower |
+| --- | --- | --- |
+| Cleaning / mowing | Pause, Stop, Return to base | Pause, Return to base |
+| Paused | Resume, Stop, Return to base | Resume, Return to base |
+| Returning | Pause, Stop | (the capability has no such state) |
+| Error | Start, Return to base | Start, Return to base |
+
+The mower capability has no `stop` method, so no Stop is offered. A command also has to be in the binding's `implementedMethods` (`getBindings`, carried by `HeroModelInput.implementedMethods`): one the provider does not implement is left out, the suction picker included. A binding without `implementedMethods` did not say, and keeps every command.
+
 ## The temperature on a tile (planning#1524)
 
 A thermostat and a water heater lead with the temperature the device MEASURED: `tile.value` is the current temperature with its unit (`20.9 °C`), and `null` when the device does not report one. It is never the target and never `0` for a missing reading. Both numbers also travel apart from any sentence, on the hero model and on the tile, as `thermal`:

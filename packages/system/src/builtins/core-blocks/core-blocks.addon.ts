@@ -442,9 +442,7 @@ export class CoreBlocksAddon extends BaseAddon {
               }
         },
         caps: async (deviceId) =>
-          (await requireApi().deviceManager.getBindings.query({ deviceId })).entries.map(
-            (e) => e.capName,
-          ),
+          (await requireApi().deviceManager.getBindings.query({ deviceId })).entries,
         slice: heroSliceReader((input) => requireApi().deviceState.getCapSlice.query(input)),
         remoteCommands: async (deviceId) =>
           (await requireApi().mediaPlayer.listKeys.query({ deviceId })).length,

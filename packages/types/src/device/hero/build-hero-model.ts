@@ -66,6 +66,8 @@ export interface HeroModelInput {
   }
   /** Kebab cap names the device is bound to. */
   readonly caps: readonly string[]
+  /** The methods each cap's bound provider implements; a cap that is absent did not say. */
+  readonly implementedMethods?: Readonly<Record<string, readonly string[]>>
   readonly features: readonly string[]
   /** Raw runtime slice per cap name; absent = not answered. */
   readonly slices: Readonly<Record<string, unknown>>
@@ -358,6 +360,9 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     running: runningOf(input),
     remoteCommands: input.remoteCommands,
     caps: input.caps,
+    ...(input.implementedMethods !== undefined
+      ? { implementedMethods: input.implementedMethods }
+      : {}),
     quantity: device.quantity ?? null,
     ...(input.switchOptions !== undefined ? { switchOptions: input.switchOptions } : {}),
     ...(input.powerSupplySettable !== undefined

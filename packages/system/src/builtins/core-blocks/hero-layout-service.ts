@@ -64,12 +64,30 @@ export interface HeroDeviceFacts {
   readonly tileChoice?: TileChoice | null
 }
 
+/** One cap the device is bound to, as `getBindings` lists it. */
+export interface HeroCapBinding {
+  readonly capName: string
+  /** The methods its bound provider implements; absent = it did not say (every method is offered). */
+  readonly implementedMethods?: readonly string[]
+}
+
+/** The methods per cap, for the caps whose binding says them. */
+function implementedMethodsByCap(
+  bindings: readonly HeroCapBinding[],
+): Readonly<Record<string, readonly string[]>> {
+  return Object.fromEntries(
+    bindings.flatMap((b) =>
+      b.implementedMethods === undefined ? [] : [[b.capName, b.implementedMethods]],
+    ),
+  )
+}
+
 /** The reads the service needs; the addon wires them to `ctx.api`. */
 export interface HeroLayoutReader {
   /** The device facts, or null when the registry does not know it. */
   readonly device: (deviceId: number) => Promise<HeroDeviceFacts | null>
-  /** Kebab cap names the device is bound to. */
-  readonly caps: (deviceId: number) => Promise<readonly string[]>
+  /** The caps the device is bound to (kebab names), with what each provider implements. */
+  readonly caps: (deviceId: number) => Promise<readonly HeroCapBinding[]>
   /** The raw slice of one cap on the device; throws when it cannot be read. */
   readonly slice: (deviceId: number, capName: string) => Promise<unknown>
   /** Saved remote commands; throws when the remote cannot be asked. */
@@ -280,7 +298,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       logger.warn('hero model: device not found', { tags: { deviceId } })
       return null
     }
-    const bound = await reader.caps(deviceId)
+    const bindings = await reader.caps(deviceId)
+    const bound = bindings.map((b) => b.capName)
     const slices: Record<string, unknown> = {}
     await Promise.all(
       bound
@@ -323,6 +342,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       // The remote is a system cap, never in `getBindings`: it is offered to any
       // type, and its contribution decides (0 commands = no button, unknown = a button).
       caps: [...bound.filter((cap) => cap !== REMOTE_CAP), REMOTE_CAP],
+      implementedMethods: implementedMethodsByCap(bindings),
       features: device.features,
       slices,
       now: this.deps.now(),

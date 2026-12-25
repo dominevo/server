@@ -99,7 +99,7 @@ function harness() {
         online: true,
         features: [],
       }),
-      caps: async () => ['location'],
+      caps: async () => [{ capName: 'location' }],
       slice: async () => ({ latitude: 45, longitude: 9, lastChangedAt: 1 }),
       remoteCommands: async () => 0,
       switchOptions: async () => SWITCH_DEFAULT_OPTIONS,

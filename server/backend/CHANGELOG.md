@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - People without administrator rights can read the history charts of the devices they were given access to; any other device is refused.
+- A robot vacuum offers Stop while it cleans or is paused, Pause while it returns, and a robot offers Start after an error; a command its integration does not support is no longer offered
 
 ## [0.1.219] - 2026-12-25
 

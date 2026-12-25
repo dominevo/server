@@ -258,6 +258,21 @@ function robotAction(
   )
 }
 
+/**
+ * The controls whose command the bound provider implements: a command nobody answers is never
+ * offered. A binding that does not say (an older worker, a wrapper) keeps them all.
+ */
+function implementedOnly(
+  controls: readonly Draft<HeroControl>[],
+  ctx: HeroContext,
+): Draft<HeroControl>[] {
+  return controls.filter((c) => {
+    const call = c.kind === 'action' ? c.action.call : c.kind === 'picker' ? c.call : null
+    if (call === null) return true
+    return ctx.implementedMethods?.[call.cap]?.includes(call.method) ?? true
+  })
+}
+
 const vac = (
   id: string,
   label: HeroPhrase,
@@ -278,20 +293,22 @@ function vacuumControls(state: VacuumState | null): Draft<HeroControl>[] {
     'house',
     'returnToBase',
   )
+  const stop = vac('stop', heroPhrase('devices.vacuum.stop', 'Stop'), 'square', 'stop')
   switch (state) {
     case 'cleaning':
-      return [pause(true), base]
+      return [pause(true), stop, base]
     case 'paused':
-      return [resume, base]
+      return [resume, stop, base]
     case 'returning':
+      return [pause(false), stop]
     case 'drying':
-      return [vac('stop', heroPhrase('devices.vacuum.stop', 'Stop'), 'square', 'stop')]
+      return [stop]
     case 'idle':
       return [start(true), base]
     case 'docked':
       return [start(true)]
     case 'error':
-      return [base]
+      return [start(true), base]
     case null:
       // Nothing is known: every declared action is offered, none is guessed.
       return [start(false), pause(false), base]
@@ -351,12 +368,18 @@ const vacuumContribution = contribution(
               value: heroValue(slice.fanSpeed),
             },
           ]
+    const suctionOffered = implementedOnly(suctionControls, ctx)
     const suctionRows: readonly Draft<HeroRow>[] =
-      suctionControls.length === 0
+      suctionOffered.length === 0
         ? []
-        : [{ id: 'vacuum-suction', icon: 'bot', status: null, controls: suctionControls }]
+        : [{ id: 'vacuum-suction', icon: 'bot', status: null, controls: suctionOffered }]
     const vacuumRows: readonly Draft<HeroRow>[] = [
-      { id: 'vacuum', icon: 'bot', status: title ?? unknownText, controls },
+      {
+        id: 'vacuum',
+        icon: 'bot',
+        status: title ?? unknownText,
+        controls: implementedOnly(controls, ctx),
+      },
       ...suctionRows,
     ]
     return {
@@ -432,7 +455,7 @@ function mowerControls(activity: LawnMowerActivity | null): Draft<HeroControl>[]
     case 'docked':
       return [start(true)]
     case 'error':
-      return [dock]
+      return [start(true), dock]
     case null:
       return [start(false), pause(false), dock]
   }
@@ -459,7 +482,7 @@ const mowerContribution = contribution(
           id: 'mower',
           icon: 'sprout',
           status: title ?? unknownText,
-          controls: mowerControls(activity),
+          controls: implementedOnly(mowerControls(activity), ctx),
         },
       ],
       facts: [
