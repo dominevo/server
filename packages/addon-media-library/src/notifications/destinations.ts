@@ -2,11 +2,12 @@
  * Where one title goes NOW: the targets of every rule that names it, each once.
  *
  * A target is used when it was looked at, is on, belongs to the rule's owner (or the owner is an
- * administrator, or the rule is for everyone), and its owner did not say "never about this title".
+ * administrator, or the rule is for everyone), and its owner may use Media, whoever wrote the rule,
+ * and did not say "never about this title".
  * What could not be looked at is `unchecked`: owed, never called gone.
  */
 import type { NotificationTargetsRead } from '@dominevo/types'
-import type { MediaPerson } from './people.js'
+import type { MediaAccess, MediaPerson } from './people.js'
 import type { StoredRule } from './rule-store.js'
 
 export interface Destination {
@@ -30,6 +31,10 @@ export interface Miss {
     | 'target-not-seen'
     | 'target-off'
     | 'target-of-another'
+    | 'recipient-gone'
+    | 'recipient-disabled'
+    | 'recipient-not-allowed'
+    | 'recipient-not-checked'
     | 'title-stopped'
 }
 
@@ -43,6 +48,12 @@ const NO_ACCESS = {
   gone: 'owner-gone',
   disabled: 'owner-disabled',
   'not-allowed': 'owner-not-allowed',
+} as const
+
+const RECIPIENT_NO_ACCESS = {
+  gone: 'recipient-gone',
+  disabled: 'recipient-disabled',
+  'not-allowed': 'recipient-not-allowed',
 } as const
 
 /** The rules that are on and name this title. */
@@ -71,13 +82,15 @@ export function destinationsOf(input: {
   const { rules, titleKey, people, targets } = input
   const byId = new Map(targets.targets.map((target) => [target.id, target]))
   const stopped = stoppedBy(rules, titleKey)
+  const accessOf = (userId: string): MediaAccess =>
+    people.find((person) => person.id === userId)?.access ?? 'gone'
   const ready = new Map<string, Destination>()
   const unchecked: Miss[] = []
   const leftOut: Miss[] = []
   for (const { id: ruleId, ownerUserId, config } of rulesFor(rules, titleKey)) {
     const owner = people.find((person) => person.id === ownerUserId)
     if (ownerUserId !== null) {
-      const access = owner?.access ?? 'gone'
+      const access = accessOf(ownerUserId)
       if (access === 'unknown') {
         unchecked.push({ ruleId, reason: 'owner-not-checked' })
         continue
@@ -95,6 +108,7 @@ export function destinationsOf(input: {
     for (const targetId of new Set(config.targetIds)) {
       const target = byId.get(targetId)
       const foreign = target?.ownerUserId !== undefined && target.ownerUserId !== ownerUserId
+      const reads = target?.ownerUserId === undefined ? 'allowed' : accessOf(target.ownerUserId)
       if (target === undefined) {
         if (targets.unreadable.length > 0)
           unchecked.push({ ruleId, targetId, reason: 'target-not-seen' })
@@ -105,6 +119,10 @@ export function destinationsOf(input: {
         leftOut.push({ ruleId, targetId, reason: 'target-of-another' })
       } else if (target.ownerUserId !== undefined && stopped.has(target.ownerUserId)) {
         leftOut.push({ ruleId, targetId, reason: 'title-stopped' })
+      } else if (reads === 'unknown') {
+        unchecked.push({ ruleId, targetId, reason: 'recipient-not-checked' })
+      } else if (reads !== 'allowed') {
+        leftOut.push({ ruleId, targetId, reason: RECIPIENT_NO_ACCESS[reads] })
       } else {
         ready.set(targetId, {
           targetId,

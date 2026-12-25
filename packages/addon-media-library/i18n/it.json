@@ -111,6 +111,7 @@
   "mediaLibrary.notify.form.recipients": "Invia a",
   "mediaLibrary.notify.form.recipientsHelp": "Nessuno scelto: non viene inviato nulla.",
   "mediaLibrary.notify.form.nameRequired": "Dai un nome alla regola.",
+  "mediaLibrary.notify.form.titleUnknown": "Scegli un titolo dall'elenco.",
   "mediaLibrary.notify.cannotTest": "Questo avviso non si può provare: parte quando arriva un titolo.",
   "mediaLibrary.notify.summary.all": "Tutti i titoli seguiti",
   "mediaLibrary.notify.summary.chosen.one": "{count} titolo",

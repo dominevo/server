@@ -1,17 +1,18 @@
 import {
   type NotificationRaiseInput,
+  NotificationRaiseInputSchema,
   type NotificationRaiseResult,
   type NotificationTargetsRead,
-  NotificationRaiseInputSchema,
 } from '@dominevo/types'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RecordingLogger, recordingLogger } from '../../__tests__/helpers.js'
 import type { ItemRow } from '../../rows.js'
 import { createReadyAnswers } from '../answers.js'
+import { ReadyArrivals } from '../arrivals.js'
 import { readReadyTitle } from '../library-title.js'
 import { ReadyOccurrences } from '../occurrences.js'
 import type { MediaPerson } from '../people.js'
-import { READY_GIVE_UP_MS, ReadySender, POSTER_KEEP_MS } from '../ready-sender.js'
+import { POSTER_KEEP_MS, READY_GIVE_UP_MS, ReadySender } from '../ready-sender.js'
 import { ReadyConfigSchema, readyRecordKinds } from '../record-kinds.js'
 import { personalRuleId, ReadyRuleStore } from '../rule-store.js'
 import {
@@ -42,6 +43,7 @@ let rows: ItemRow[]
 let released: string[]
 let filed: (readonly string[] | null)[]
 let poster: boolean
+let library: 'up' | 'down'
 let world: Awaited<ReturnType<typeof recordsWorld>>
 let rules: ReadyRuleStore
 let sender: ReadySender
@@ -51,13 +53,20 @@ const film = itemRow({ id: MOVIE_ID, kind: 'movie', title: 'Il faro', year: 2026
 const series = itemRow({ id: SERIES_ID, kind: 'series', title: 'Costa Nord', filePath: null })
 
 /** A sender over the SAME stored rows: what a restart of the hub starts from. */
-function start(): ReadySender {
+function start(
+  occurrences = new ReadyOccurrences(
+    world.records.kind(readyRecordKinds['ready-occurrences']),
+    () => now,
+    () => {},
+  ),
+): ReadySender {
   return new ReadySender({
-    occurrences: new ReadyOccurrences(
-      world.records.kind(readyRecordKinds['ready-occurrences']),
+    arrivals: new ReadyArrivals(
+      world.records.kind(readyRecordKinds['ready-arrivals']),
       () => now,
-      () => {},
+      logger,
     ),
+    occurrences,
     rules,
     posters: {
       file: async (_occurrence, _item, readers, _kept, note) => {
@@ -69,7 +78,10 @@ function start(): ReadySender {
       },
       release: async (id) => void released.push(id),
     },
-    subjectOf: async (file) => (file.kind === 'movie' ? MOVIE_SUBJECT : SERIES_SUBJECT),
+    subjectOf: async (file) => {
+      if (library === 'down') throw new Error('library busy')
+      return file.kind === 'movie' ? { ...MOVIE_SUBJECT, itemId: file.id } : SERIES_SUBJECT
+    },
     readTitle: (occurrence) =>
       readReadyTitle(
         {
@@ -123,6 +135,7 @@ beforeEach(async () => {
   released = []
   filed = []
   poster = true
+  library = 'up'
   world = await recordsWorld()
   rules = new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => now)
   sender = start()
@@ -378,5 +391,239 @@ describe('the poster', () => {
     await sender.tick()
     expect(raised.at(-1)?.media).toBeUndefined()
     expect(raised).toHaveLength(2)
+  })
+})
+
+describe('a new file is written down before anything is asked about it', () => {
+  it('one failed read only delays it', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    library = 'down'
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    library = 'up'
+    sender = start()
+    now += 2 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it('a file the scan still works on waits for it; after a restart it does not', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.expect([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    sender = start()
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it('a store that refuses the file for a moment only delays it', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    const kind = world.records.kind(readyRecordKinds['ready-arrivals'])
+    vi.spyOn(kind, 'put').mockRejectedValueOnce(new Error('store busy'))
+    const arrivals = new ReadyArrivals(kind, () => now, logger)
+    await arrivals.add([appeared(film)])
+    expect(await arrivals.due()).toMatchObject([{ id: MOVIE_ID }])
+  })
+
+  it('the quiet window counts from when the file appeared, not from the late read', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    library = 'down'
+    await sender.note([appeared(episodeRow(2, 4, 'A')), appeared(episodeRow(2, 5, 'B'))])
+    await sender.tick()
+    library = 'up'
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids.length)).toEqual([3])
+  })
+
+  it('a day without an answer is the bound, and says so', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    library = 'down'
+    await sender.note([appeared(film)])
+    await sender.tick()
+    now += READY_GIVE_UP_MS
+    await sender.tick()
+    expect(logger.lines.some((l) => l.message.includes('given up'))).toBe(true)
+    library = 'up'
+    now += 60 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+  })
+
+  it('an episode without a number is left out, and does not cost the others', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    const unnumbered = { ...episodeRow(2, 9, 'X'), episodeNumber: null }
+    rows = [...rows, unnumbered]
+    await sender.note([appeared(unnumbered), appeared(episodeRow(2, 4, 'A'))])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids)).toEqual([[SERIES_ID, 'folder:e:2x4']])
+    expect(logger.lines.some((l) => l.message.includes('no season or episode number'))).toBe(true)
+  })
+})
+
+describe('the same film or episode under another file', () => {
+  const otherFilm = { ...film, id: 'arr:m:7', sourceId: 'arr' }
+  const otherEpisode = { ...episodeRow(2, 4, 'A'), id: 'folder:e:better', filePath: '/b.mkv' }
+
+  it.each([
+    ['a better file later', true],
+    ['two sources in one scan', false],
+  ])('%s: one film, one notification', async (_name, later) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    if (later) await sender.tick()
+    rows = [...rows, otherFilm]
+    await sender.note([appeared(otherFilm)])
+    now += MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it.each([
+    ['a better file later', true],
+    ['two files in one window', false],
+  ])('%s: an episode is told and named once', async (_name, later) => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A'))])
+    now += 10 * MIN
+    if (later) await sender.tick()
+    else now -= 9 * MIN
+    rows = [...rows, otherEpisode]
+    await sender.note([appeared(otherEpisode)])
+    now += 20 * MIN
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids.length)).toEqual([2])
+  })
+
+  it('the film whose first file went away is told with the file that is there', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film), appeared(otherFilm)])
+    rows = [otherFilm, series]
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids)).toEqual([[otherFilm.id]])
+  })
+})
+
+describe('a file that was away when its turn came, and returns', () => {
+  it('is told then: a film', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    rows = [series]
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(raised).toHaveLength(0)
+    rows = [film, series]
+    await sender.note([appeared(film)])
+    now += MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+
+  it('is told then: one episode of several, without the others', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(episodeRow(2, 4, 'A')), appeared(episodeRow(2, 5, 'B'))])
+    const all = rows
+    rows = rows.filter((row) => row.id !== 'folder:e:2x5')
+    now += 10 * MIN
+    await sender.tick()
+    rows = all
+    await sender.note([appeared(episodeRow(2, 4, 'A')), appeared(episodeRow(2, 5, 'B'))])
+    now += 10 * MIN
+    await sender.tick()
+    expect(raised.map((r) => r.subject?.ids)).toEqual([
+      [SERIES_ID, 'folder:e:2x4'],
+      [SERIES_ID, 'folder:e:2x5'],
+    ])
+  })
+})
+
+describe('a person named by a rule that is not theirs', () => {
+  it.each([
+    ['a rule for everyone', 'house:1'],
+    ["an administrator's own rule", 'boss'],
+  ])('%s: without Media they get nothing and read no poster', async (_name, rule) => {
+    const boss = person('boss', { isAdmin: true })
+    for (const anna of [
+      [person('anna', { access: 'disabled' })],
+      [person('anna', { access: 'not-allowed' })],
+      [],
+    ]) {
+      raised = []
+      filed = []
+      world = await recordsWorld()
+      rules = new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => now)
+      await saveRule(rule, { targetIds: ['anna-phone', 'boss-phone'] })
+      sender = start()
+      people = [boss, ...anna]
+      await sender.note([appeared(film)])
+      await sender.tick()
+      expect(sentTo()).toEqual(['boss-phone'])
+      expect(filed).toEqual([['boss']])
+    }
+  })
+
+  it('an unknown answer is asked again, and holds nobody else back', async () => {
+    await saveRule('house:1', { targetIds: ['anna-phone', 'boss-phone'] })
+    const boss = person('boss', { isAdmin: true })
+    people = [boss, person('anna', { access: 'unknown' })]
+    await sender.note([appeared(film)])
+    await sender.tick()
+    expect(sentTo()).toEqual(['boss-phone'])
+    people = [boss, person('anna')]
+    now += 2 * MIN
+    await sender.tick()
+    expect(sentTo()).toEqual(['boss-phone', 'anna-phone'])
+  })
+})
+
+describe('what could not be seen is not gone', () => {
+  it('a target whose addon does not answer stays owed', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    const seen = targets
+    targets = targetsRead({}, { unreadable: [{ addonId: 'notifier', error: 'not running' }] })
+    await sender.note([appeared(film)])
+    await sender.tick()
+    targets = seen
+    now += 2 * MIN
+    await sender.tick()
+    expect(raised).toHaveLength(1)
+  })
+})
+
+describe('the passes', () => {
+  it('a second pass does not start while one is sending', async () => {
+    await saveRule('anna', { targetIds: ['anna-phone'] })
+    await sender.note([appeared(film)])
+    await Promise.all([sender.tick(), sender.tick()])
+    expect(raised).toHaveLength(1)
+  })
+
+  it('a failure after a good pass is logged again', async () => {
+    const failures = (): number =>
+      logger.lines.filter((l) => l.message.includes('not sent this pass')).length
+    const kind = world.records.kind(readyRecordKinds['ready-occurrences'])
+    let down = true
+    const occurrences = new ReadyOccurrences(
+      {
+        ...kind,
+        query: async (q, o) => {
+          if (down) throw new Error('store busy')
+          return kind.query(q, o)
+        },
+      },
+      () => now,
+      () => {},
+    )
+    sender = start(occurrences)
+    await sender.tick()
+    await sender.tick()
+    expect(failures()).toBe(1)
+    down = false
+    await sender.tick()
+    down = true
+    await sender.tick()
+    expect(failures()).toBe(2)
   })
 })

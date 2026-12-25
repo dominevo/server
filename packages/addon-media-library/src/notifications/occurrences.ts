@@ -10,6 +10,8 @@ import { type OccurrenceBody, OccurrenceBodySchema } from './record-kinds.js'
 import { titleKeyOf } from './title-key.js'
 
 const READ_PAGE = 200
+/** The outcome of an occurrence none of whose files was there any more: nobody was told. */
+export const GONE = 'gone'
 
 export interface Occurrence extends OccurrenceBody {
   readonly id: string
@@ -28,18 +30,32 @@ export class ReadyOccurrences {
     private readonly onUnreadable: (id: string) => void,
   ) {}
 
-  /** One new file of a followed title. A movie closes at once, a series after `windowMs` of quiet. */
-  note(subject: FollowedSubject, itemId: string, windowMs: number): Promise<NoteResult> {
+  /**
+   * One new file of a followed title. A movie closes at once, a series after `windowMs` without
+   * another episode, counted from when the file appeared. A part that was told is not told again,
+   * under any file; one that was away when its turn came was not told.
+   */
+  note(
+    subject: FollowedSubject,
+    item: OccurrenceBody['items'][number],
+    appearedAt: number,
+    windowMs: number,
+  ): Promise<NoteResult> {
     return this.locked(async () => {
       const titleKey = titleKeyOf(subject.kind, subject.tmdbId)
-      const known = await this.read({ titleKey })
-      if (known.some((row) => row.itemIds.includes(itemId) && row.state !== 'open')) {
+      const known = (await this.read({ titleKey })).filter((row) => row.outcome !== GONE)
+      if (
+        known.some(
+          (row) => row.state !== 'open' && row.items.some(({ part }) => part === item.part),
+        )
+      ) {
         return 'already-announced'
       }
-      const dueAt = this.now() + (subject.kind === 'series' ? windowMs : 0)
+      const dueAt = appearedAt + (subject.kind === 'series' ? windowMs : 0)
       const open = known.find((row) => row.state === 'open')
-      if (open !== undefined && subject.kind === 'series') {
-        await this.write({ ...open, dueAt, itemIds: [...new Set([...open.itemIds, itemId])] })
+      if (open !== undefined) {
+        const items = [...open.items.filter(({ id }) => id !== item.id), item]
+        await this.write({ ...open, dueAt: Math.max(open.dueAt, dueAt), items })
         return 'joined'
       }
       await this.write({
@@ -49,7 +65,7 @@ export class ReadyOccurrences {
         kind: subject.kind,
         titleKey,
         titleId: subject.itemId,
-        itemIds: [itemId],
+        items: [item],
         dueAt,
         settledTargetIds: [],
         posters: [],

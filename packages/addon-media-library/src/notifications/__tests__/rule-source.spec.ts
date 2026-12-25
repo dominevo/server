@@ -1,23 +1,26 @@
+import type { ConfigOption } from '@dominevo/types'
 import { RuleKindSchema, SourceRuleListSchema } from '@dominevo/types/notification-source'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { recordingLogger } from '../../__tests__/helpers.js'
 import { readyRecordKinds } from '../record-kinds.js'
 import { createReadyRuleSource } from '../rule-source.js'
 import { ReadyRuleStore } from '../rule-store.js'
-import { MOVIE_KEY, recordsWorld } from './support.js'
+import { MOVIE_KEY, recordsWorld, SERIES_KEY } from './support.js'
 
 let world: Awaited<ReturnType<typeof recordsWorld>>
 let source: ReturnType<typeof createReadyRuleSource>
 let asked: (string | undefined)[]
+let offered: readonly ConfigOption[]
 
 beforeEach(async () => {
   world = await recordsWorld()
   asked = []
+  offered = [{ value: MOVIE_KEY, label: 'Il faro' }]
   source = createReadyRuleSource({
     store: new ReadyRuleStore(world.records.kind(readyRecordKinds['ready-rules']), () => 5),
     titles: async (userId) => {
       asked.push(userId)
-      return [{ value: MOVIE_KEY, label: 'Il faro' }]
+      return offered
     },
     logger: recordingLogger(),
     newId: () => 'n1',
@@ -89,6 +92,29 @@ describe('the rules', () => {
       issues: [{ path: 'titles.0' }],
     })
     expect(await source.saveRule({ ...house, name: ' ' })).toMatchObject({ status: 'invalid' })
+  })
+
+  it.each([
+    'titles',
+    'exceptTitles',
+  ])('a title the person cannot see is refused in %s, and not named as existing', async (field) => {
+    const unseen = { ...mine, config: { ...mine.config, [field]: [MOVIE_KEY, SERIES_KEY] } }
+    expect(await source.saveRule(unseen)).toMatchObject({
+      status: 'invalid',
+      issues: [{ path: field }],
+    })
+    expect(asked).toEqual(['anna'])
+    expect((await source.listRules({ ownerUserId: 'anna' })).rules).toMatchObject([{ rev: 0 }])
+    const forAll = { ...house, config: { ...house.config, [field]: [SERIES_KEY] } }
+    expect(await source.saveRule(forAll)).toMatchObject({ status: 'invalid' })
+  })
+
+  it('a title already in the rule may stay when it is not offered any more', async () => {
+    const config = { ...mine.config, exceptTitles: [MOVIE_KEY] }
+    expect(await source.saveRule({ ...mine, config })).toMatchObject({ status: 'saved' })
+    offered = []
+    const again = { ...mine, enabled: false, config }
+    expect(await source.saveRule(again)).toMatchObject({ status: 'saved' })
   })
 
   it('keeps a setting of a later version', async () => {

@@ -53,6 +53,8 @@ export interface ScanDeps {
   readonly now: () => number
   /** Told, once the items are stored, which ids this scan INSERTED (no row before): the new ones, whatever date the source gives them. */
   readonly onInserted?: (ids: readonly string[]) => void
+  /** The files `onFilesAppeared` will be told, before their items are stored. Must not throw. */
+  readonly onFilesExpected?: (files: readonly AppearedFile[]) => Promise<void>
   /**
    * Told, once the files are stored, which episodes and movies GAINED a readable file in this scan: the
    * item had no row, or a row without a file, and its source already held items before (the first scan
@@ -487,7 +489,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       // changed on the row; a source with no row at all is being imported for the first time, so its
       // files are the existing library, not news (no flood on first connect or an empty library).
       if (
-        deps.onFilesAppeared !== undefined &&
+        (deps.onFilesAppeared !== undefined || deps.onFilesExpected !== undefined) &&
         item.filePath !== null &&
         (item.kind === 'episode' || item.kind === 'movie') &&
         (previous === undefined || previous.filePath === null)
@@ -515,11 +517,6 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
     }
   }
-  stampRecentAt(writes, existingItems)
-  if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
-  deps.onInserted?.(inserted)
-
-  // Files: ONE probe per changed file, keyed by path + size + mtime.
   const knownFiles = new Map<string, FileRow>()
   for (const raw of await queryAll(db, FILES, 'path')) {
     const parsed = FileRowSchema.safeParse(raw)
@@ -537,8 +534,35 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       if (item.filePath !== null) filePaths.set(item.filePath, item.id)
   }
   outcome.files = filePaths.size
-  const fileWrites: DbData[] = []
+
+  // Which new files are news, decided BEFORE the items are stored: a file is new only until then, so
+  // whoever tells people about it writes it down first and a stop of the hub during the probes loses
+  // nothing.
   const appeared: AppearedFile[] = []
+  for (const [path, id] of filePaths) {
+    const fresh = newlyFiled.get(id)
+    const stat = fresh === undefined ? null : await deps.stat(path)
+    if (fresh === undefined || stat === null) continue
+    // The same bytes the library already stored under a path that is no longer catalogued: the file
+    // moved (renamed file or folder, moved root), it did not arrive.
+    const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
+      (old) => old !== path && !filePaths.has(old),
+    )
+    if (movedFrom === undefined) appeared.push(fresh)
+    else
+      logger.info('new file not announced: it is a file the library already knew, moved', {
+        tags: { itemId: id },
+        meta: { path, movedFrom, reason: 'moved-file' },
+      })
+  }
+  if (appeared.length > 0) await deps.onFilesExpected?.(appeared)
+
+  stampRecentAt(writes, existingItems)
+  if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
+  deps.onInserted?.(inserted)
+
+  // Files: ONE probe per changed file, keyed by path + size + mtime.
+  const fileWrites: DbData[] = []
   let chaptersReprobed = 0
   for (const [path, id] of filePaths) {
     const stat = await deps.stat(path)
@@ -549,20 +573,6 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
       outcome.skipped += 1
       continue
-    }
-    const fresh = newlyFiled.get(id)
-    if (fresh !== undefined) {
-      // The same bytes the library already stored under a path that is no longer catalogued: the file
-      // moved (renamed file or folder, moved root), it did not arrive.
-      const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
-        (old) => old !== path && !filePaths.has(old),
-      )
-      if (movedFrom === undefined) appeared.push(fresh)
-      else
-        logger.info('new file not announced: it is a file the library already knew, moved', {
-          tags: { itemId: id },
-          meta: { path, movedFrom, reason: 'moved-file' },
-        })
     }
     const known = knownFiles.get(path)
     const unchanged =

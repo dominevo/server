@@ -16,6 +16,7 @@ import type { LibraryStore } from '../library-store.js'
 import type { AppearedFile } from '../scanner.js'
 import { type RosterApi, readAllTargets } from './all-targets.js'
 import { createReadyAnswers } from './answers.js'
+import { ReadyArrivals } from './arrivals.js'
 import { readReadyTitle } from './library-title.js'
 import { ReadyOccurrences } from './occurrences.js'
 import { type PeopleReads, readMediaPeople } from './people.js'
@@ -49,6 +50,8 @@ export interface MediaNotifications {
   readonly source: INotificationSourceProvider
   readonly answers: INotificationAnswersProvider
   readonly sender: ReadySender
+  /** Before the scan stores the items of these files. */
+  expect(files: readonly AppearedFile[]): Promise<void>
   note(files: readonly AppearedFile[]): Promise<void>
 }
 
@@ -71,6 +74,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     }))
   }
   const sender = new ReadySender({
+    arrivals: new ReadyArrivals(deps.records.kind(readyRecordKinds['ready-arrivals']), now, logger),
     occurrences,
     rules,
     posters: new ReadyPosters({
@@ -98,6 +102,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
     source: createReadyRuleSource({ store: rules, titles, logger, newId: randomUUID }),
     answers: createReadyAnswers({ store: rules, logger }),
     sender,
+    expect: (files) => sender.expect(files),
     note: (files) => sender.note(files),
   }
 }

@@ -14,7 +14,7 @@ import type {
   SourceRule,
 } from '@dominevo/types'
 import { z } from 'zod'
-import { ReadyConfigSchema } from './record-kinds.js'
+import { type ReadyConfig, ReadyConfigSchema } from './record-kinds.js'
 import { HOUSE_KIND_ID, PERSONAL_KIND_ID, readyKinds, readySummary } from './rule-kinds.js'
 import {
   personalRuleId,
@@ -84,6 +84,33 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
     }
   }
 
+  /**
+   * The titles a save adds that the form would not offer this person. Hidden, not followed and made up
+   * read the same. One that is in the stored rule already stays: a follow may have ended since.
+   */
+  async function unseenTitles(
+    ownerUserId: string | null,
+    id: string | undefined,
+    config: ReadyConfig,
+    locale: Locale,
+  ): Promise<readonly RuleIssue[]> {
+    if (config.titles.length + config.exceptTitles.length === 0) return []
+    const stored =
+      ownerUserId === null
+        ? id === undefined
+          ? null
+          : await store.get(id)
+        : (await personalRule(ownerUserId)).rules[0]
+    const fine = new Set([
+      ...(await deps.titles(ownerUserId ?? undefined, locale)).map(({ value }) => value),
+      ...(stored?.config.titles ?? []),
+      ...(stored?.config.exceptTitles ?? []),
+    ])
+    return (['titles', 'exceptTitles'] as const)
+      .filter((field) => config[field].some((title) => !fine.has(title)))
+      .map((path) => ({ path, message: notifyText(locale, 'form.titleUnknown') }))
+  }
+
   async function save(input: SaveSourceRuleInput): Promise<RuleChangeResult> {
     const { ownerUserId, id, ifRev, enabled, locale = 'en' } = input
     const personal = input.kindId === PERSONAL_KIND_ID
@@ -100,6 +127,8 @@ export function createReadyRuleSource(deps: RuleSourceDeps): INotificationSource
       issues.push({ path: 'name', message: notifyText(locale, 'form.nameRequired') })
     }
     if (!parsed.success || issues.length > 0) return { status: 'invalid', issues }
+    const unseen = await unseenTitles(ownerUserId, id, parsed.data, locale)
+    if (unseen.length > 0) return { status: 'invalid', issues: [...unseen] }
     const edit = { name, enabled, config: parsed.data }
     if (id === undefined) {
       const created = await store.create(`${HOUSE_PREFIX}${deps.newId()}`, edit)
