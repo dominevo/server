@@ -50,11 +50,12 @@ export function bodyOverContent(
   const written = payload.template?.body
   const shipped = written === undefined && !texts.isEdited(key)
   const text = written ?? texts.raw(key) ?? ''
-  if (LONE_PLACEHOLDER.test(text)) return 'list'
+  const lists = templatePlaceholders(text).some((name) => LISTS.has(name))
+  if (lists && LONE_PLACEHOLDER.test(text)) return 'list'
   // A shipped sentence about updates names the package, the node and the versions, and that a node
   // restarts: all of the list, and more.
   if (shipped && payload.subject.systemEvent?.updates !== undefined) return 'mixed'
   if (shipped && payload.bodyRepeatsContent === true) return 'list'
-  if (!templatePlaceholders(text).some((name) => LISTS.has(name))) return 'own'
+  if (!lists) return 'own'
   return payload.drawnBesideBody === true ? 'own' : 'mixed'
 }

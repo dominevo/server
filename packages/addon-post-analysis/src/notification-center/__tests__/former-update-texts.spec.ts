@@ -7,6 +7,7 @@
 import type { ClusterUpdateJob } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ROLLOUT_NODE_DEADLINE_MS, ROLLOUT_QUIET_MS } from '../update-rollout.js'
+import { ncTable } from './support/nc-test-deps.js'
 import { MINUTE, rollNode, RolloutWorld, SERVER } from './support/update-rollout-world.js'
 
 const OLD = '1.2.499'
@@ -143,5 +144,16 @@ describe('an update text the operator worded before the message became a list', 
   it('is not used when he never touched it', async () => {
     const [said] = await bodies(oneWaits, {})
     expect(said).toBe(`Agent A:\n\u2022 Server 1.0.0 \u2192 ${NEW}`)
+  })
+
+  it('goes with the drawing when that one is cut, not alone', async () => {
+    const world = await RolloutWorld.start('2026-12-24T10:00:00Z')
+    worlds.push(world)
+    await world.word({ 'system.server-update-available.body.list': 'New: {{list}}' })
+    world.available('server', SERVER, `${NEW}-${'preview.'.repeat(8)}1`, ['agent-a'])
+    await world.pass(SETTLED)
+    const [payload] = [...ncTable(world.records, 'outbox').values()].map((row) => row['payload'])
+    expect(payload).toMatchObject({ content: expect.anything(), drawnBesideBody: true })
+    expect(payload).not.toHaveProperty('besideBody')
   })
 })

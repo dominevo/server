@@ -231,6 +231,7 @@ export function buildEntries(
     host.scheduleSite?.(),
   )
   const given = rowDrawing(extras?.content !== undefined ? extras : subject)
+  const ours = rowDrawing(extras?.drawing ?? {})
   return scheduled.map((target) => {
     // #487: this target's own texts and priority over the rule's defaults; a
     // fault's warning tier is delivered one level below the rule's priority.
@@ -251,8 +252,7 @@ export function buildEntries(
         ? { ...rule.template, ...own.texts }
         : undefined
     // The centre's own drawing says what its body says: a body the operator wrote stands alone.
-    const drawn =
-      given.content === undefined && template?.body === undefined ? extras?.drawing : given
+    const drawn = given.content === undefined && template?.body === undefined ? ours : given
     const base: NcOutboxPayload = {
       ruleName: rule.name,
       delivery: rule.delivery,

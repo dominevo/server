@@ -603,6 +603,7 @@ export async function evaluateAndEnqueue(
         ...(alarmIntrusion !== undefined ? { alarmIntrusion } : {}),
         ...(event.content !== undefined ? { content: event.content } : {}),
         ...(event.closed !== undefined ? { closed: event.closed } : {}),
+        ...(event.besideBody !== undefined ? { besideBody: event.besideBody } : {}),
       },
     )
     const entries = host.groupWindow.hold(rule, built)

@@ -88,7 +88,12 @@ import { createNotificationGroupsProvider } from '../../packages/system/src/buil
 import { GroupSendLimiter } from '../../packages/system/src/builtins/core-notifier/group-send-limiter.js'
 import { closedNotificationOf } from '../../packages/system/src/builtins/personal-devices/push/closed-notification.js'
 import { shrinkingSteps } from '../../packages/system/src/builtins/personal-devices/push/push-payload.js'
-import { type CentreSent, refusedArm, scheduledSummary } from './support/centre-world.js'
+import {
+  armedAroundMuted,
+  type CentreSent,
+  refusedArm,
+  scheduledSummary,
+} from './support/centre-world.js'
 
 const texts = new NcTextCatalog({ language: 'en' })
 const NAMES: Readonly<Record<number, string>> = { 1: 'Barn door', 2: 'Attic window', 3: 'Cellar' }
@@ -174,8 +179,10 @@ function rowOf(system: NcSystemEventSubject, drawing: NcRowDrawing): NcOutboxEnq
 
 /** A message only the centre itself can queue, with what its row was given to draw. */
 async function fromCentre(send: () => Promise<CentreSent>): Promise<Sent> {
-  const { notification, content } = await send()
-  return { notification: { ...notification, content }, drawn: textsOf(content) }
+  const { notification, content, draws } = await send()
+  return draws
+    ? { notification: { ...notification, content }, drawn: textsOf(content) }
+    : { notification, drawn: [] }
 }
 
 async function queued(
@@ -490,7 +497,7 @@ const PRODUCERS: ReadonlyArray<readonly [name: string, says: Says, send: () => P
   ],
   ['a burst', 'list', () => burst()],
   ['a scheduled summary, from the centre', 'list', () => fromCentre(scheduledSummary)],
-  ['alarm: refused, from the centre', 'list', () => fromCentre(refusedArm)],
+  ['alarm: refused, from the centre', 'list', () => fromCentre(() => refusedArm())],
   ['calendar: digest', 'list', () => digest()],
   ['calendar: reminder', 'facts', () => reminder()],
   ['media: a film', 'list', () => media({ kind: 'movie', row: film, minutes: 90 })],
@@ -670,6 +677,27 @@ describe("an alarm text of the operator's own", () => {
     new NcTextCatalog({ language: 'en', overrides: { en: { [key]: text } } })
   const armed = (own: NcTextCatalog): Promise<Sent> =>
     alarm({ kind: 'alarm-armed' }, buildArmAnnouncement(COVERAGE, nameOf), COVERAGE, [], own)
+
+  // Sent by a rule, through the centre itself: nothing here hands the row its drawing.
+  it('that a rule sends keeps why one is skipped, drawn under it', async () => {
+    const sent = await fromCentre(() =>
+      armedAroundMuted({ 'alarm.arm.body.devicesSkipped': 'Good night. Watching {{names}}' }),
+    )
+    expect(sent.notification.body).toMatch(/^Good night\. Watching/)
+    expect(sent.drawn).toContain('Cellar')
+    expect(sent.notification.closed).toBeUndefined()
+  })
+
+  it.each([
+    ['rule', 'Home'],
+    ['mode', 'Away'],
+    // It has no value on an alarm, and is still not the list.
+    ['ruleName', ''],
+  ])('that is only {{%s}} is his, and no list takes its place', async (name, said) => {
+    const sent = await fromCentre(() => refusedArm({ 'alarm.armRefused.body.hint': `{{${name}}}` }))
+    expect(sent.notification.body).toBe(said)
+    expect(sent.notification.closed).toBeUndefined()
+  })
 
   it('that lists the devices among other words keeps why one is skipped, drawn under it', async () => {
     const sent = await armed(
