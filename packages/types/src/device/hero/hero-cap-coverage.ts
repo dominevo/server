@@ -48,11 +48,12 @@ export const HERO_CAP_COVERAGE: Readonly<Record<string, HeroCapCoverage>> = {
   'device-transitions': {
     none: 'audit log of what changed and who asked; reachable from the device page history',
   },
-  'device-status': { none: NOT_A_HERO_FACT },
+  'device-status': 'contributes',
   dishwasher: 'contributes',
   'do-not-disturb': 'contributes',
   doorbell: 'contributes',
   'enum-sensor': 'contributes',
+  error: 'contributes',
   'event-emitter': 'contributes',
   'fan-control': 'contributes',
   'feature-probe': { none: NOT_A_HERO_FACT },

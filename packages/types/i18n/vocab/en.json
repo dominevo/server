@@ -755,6 +755,7 @@
   "hero.groups.groupStatus.text.else": "{included} of {total} reporting",
   "hero.groups.groupStatus.text.excluded": "{total} members",
   "hero.groups.groupStatus.tiles.left.label": "Members",
+  "hero.health.fault": "Fault",
   "hero.heatPump.circuitControl": "Mode",
   "hero.heatPump.circuitControl.dhw": "Level",
   "hero.heatPump.copPill.text": "Instantaneous COP {text}",

@@ -18,6 +18,7 @@
  * Zod-first, so the `hero-layout` cap serves it without a second declaration of
  * the shape; both clients render this and nothing else. No React, no I/O.
  */
+import { DeviceErrorSeveritySchema } from '../../capabilities/error.cap.js'
 import { z } from 'zod'
 import { FanOscillationAxisNameSchema } from '../../capabilities/fan-control.cap.js'
 import { TimedRunQuickRunSchema } from '../../capabilities/timed-run.cap.js'
@@ -548,6 +549,17 @@ export const HeroThermalSchema = z.object({
 })
 export type HeroThermal = z.infer<typeof HeroThermalSchema>
 
+/** One fault the device reports. */
+export const HeroFaultSchema = z.object({
+  /** The device's own code; `null` = it gave none. */
+  code: z.string().nullable(),
+  label: HeroTextSchema,
+  severity: DeviceErrorSeveritySchema,
+  /** Epoch ms the fault started. Absent = not known: a client then says nothing about when. */
+  since: z.number().optional(),
+})
+export type HeroFault = z.infer<typeof HeroFaultSchema>
+
 export const HeroModelSchema = z.object({
   deviceId: z.number().int(),
   type: z.string(),
@@ -608,6 +620,17 @@ export const HeroModelSchema = z.object({
    * device is offline: the fan keeps its single `fan.oscillating` toggle.
    */
   oscillation: z.array(HeroOscillationAxisSchema).min(1).optional(),
+  /**
+   * The faults the device reports (planning#1422), the principal first. `[]` = it answered that it
+   * has none; absent = not known (no `error` capability, or not read yet), never "no fault". On an
+   * offline device they are the last ones it reported.
+   */
+  faults: z.array(HeroFaultSchema).optional(),
+  /**
+   * Epoch ms since when the device is offline. Present only while `state` is `offline` and the hub
+   * recorded the moment; absent = not known, and a client then says "offline" alone.
+   */
+  offlineSince: z.number().optional(),
   /** Ids of parts that actuate the device, hidden from a session that may not act on it. */
   gated: z.array(z.string()),
   provenance: z.array(HeroProvenanceSchema),

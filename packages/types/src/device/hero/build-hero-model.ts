@@ -191,6 +191,7 @@ function provenanceOf(cap: string, fragment: HeroFragment): readonly HeroProvena
   if (fragment.tiles !== undefined) ids.push('side-tiles')
   if (fragment.scene !== undefined) ids.push('scene')
   if (fragment.remote !== undefined) ids.push('remote')
+  if (fragment.faults !== undefined) ids.push('faults')
   for (const badge of fragment.badges ?? []) ids.push(badge.id)
   for (const row of fragment.rows ?? []) ids.push(row.id)
   return ids.map((partId) => ({ partId, cap }))
@@ -471,6 +472,12 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
 
   const oscillation = fragments.flatMap((f) => f.oscillation ?? [])
 
+  const faults = fragments.find((f) => f.faults !== undefined)?.faults
+  const offlineSince =
+    state === 'offline'
+      ? fragments.find((f) => f.offlineSince !== undefined)?.offlineSince
+      : undefined
+
   const gated: string[] = []
   if (!input.access.canActuate) {
     if (ownPower !== null) gated.push('own-power')
@@ -508,6 +515,8 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     ...(measurement === undefined ? {} : { measurement }),
     ...(measurements === undefined ? {} : { measurements }),
     ...(oscillation.length === 0 || state === 'offline' ? {} : { oscillation }),
+    ...(faults === undefined ? {} : { faults }),
+    ...(offlineSince === undefined ? {} : { offlineSince }),
     gated,
     provenance: contributed.flatMap((c) => provenanceOf(c.cap, c.fragment)),
   }

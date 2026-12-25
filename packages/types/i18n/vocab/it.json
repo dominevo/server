@@ -698,6 +698,7 @@
   "hero.groups.groupStatus.text.else": "{included} di {total} rispondono",
   "hero.groups.groupStatus.text.excluded": "{total} membri",
   "hero.groups.groupStatus.tiles.left.label": "Membri",
+  "hero.health.fault": "Guasto",
   "hero.heatPump.circuitControl": "Modalità",
   "hero.heatPump.circuitControl.dhw": "Livello",
   "hero.heatPump.copPill.text": "COP istantaneo {text}",
