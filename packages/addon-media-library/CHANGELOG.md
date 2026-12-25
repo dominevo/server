@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Playing on a TV: when the TV does not go to the place you left off and starts from the beginning, your saved place is kept instead of being overwritten, and Continue here opens at that place
+
 ## [0.1.51] - 2026-12-25
 
 ### Changed
@@ -22,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: after a video that did not resume, a place you choose is kept as your position even when the video lands a little off it
 - Media app: a new Catalogue section, for administrators: search a series or a movie and follow it, also before its first episode is out, and see what is missing and what comes out next (needs a viewer with room for five sections)
 - An administrator with an age limit no longer finds what is above it in the followed titles, in what is missing or coming out, and when searching for something to follow
-- Playing on a TV: when the TV does not go to the place you left off and starts from the beginning, your saved place is kept instead of being overwritten, and Continue here opens at that place
 
 ## [0.1.50] - 2026-12-25
 
