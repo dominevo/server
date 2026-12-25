@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The figures in the centre of the energy card no longer overlap their names in any language
 - The device picker names the kinds of device in your language
+### Added
+
+- The actions menu can show its dots in a row as well as in a column
+
+### Changed
+
+- The segmented switch can draw its icons alone
+- A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
+- The sheet an actions menu opens in on a phone can be titled with the thing it acts on
+- The widget list says which widgets belong to the sign-in page
+- A widget whose code could not be loaded, for example during a hub restart, loads when it is tried again, without reloading the page
+- Device cards: in a narrow place four values stand two by two, so none is cut
+- A person chosen in a list and not in it any more is called "not in the list", because the list cannot tell whether they are gone
+- Enter in the search of a list no longer confirms the whole dialog
+- A choice by area can name its items as areas
 
 ## [0.1.110] - 2026-12-25
 
@@ -39,21 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the new Net tools file methods
-### Added
-
-- The actions menu can show its dots in a row as well as in a column
-
-### Changed
-
-- The segmented switch can draw its icons alone
-- A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
-- The sheet an actions menu opens in on a phone can be titled with the thing it acts on
-- The widget list says which widgets belong to the sign-in page
-- A widget whose code could not be loaded, for example during a hub restart, loads when it is tried again, without reloading the page
-- Device cards: in a narrow place four values stand two by two, so none is cut
-- A person chosen in a list and not in it any more is called "not in the list", because the list cannot tell whether they are gone
-- Enter in the search of a list no longer confirms the whole dialog
-- A choice by area can name its items as areas
 
 ## [0.1.106] - 2026-12-25
 

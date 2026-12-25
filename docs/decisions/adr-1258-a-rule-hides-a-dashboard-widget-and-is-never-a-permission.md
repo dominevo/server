@@ -6,6 +6,8 @@ date: 2026-12-25
 supersedes:
 applies-to:
   - packages/types/src/schemas/dashboard.ts
+  - packages/types/src/device/offered-reading.ts
+  - packages/system/src/builtins/local-auth/dashboards/**
   - packages/addon-admin-ui/src/dashboards/model/visibility.ts
   - packages/addon-admin-ui/src/dashboards/widgets/**
 ---
@@ -28,6 +30,17 @@ those who may see the dashboard.
 - A condition is judged by the hub with the rights of the person who LOOKS. A device that person may
   not read, an unknown state or a judge that did not answer all SHOW the widget: a rule that could
   not be read must never look like one that said no (D315).
+- Who may see a device may not name just any field of its state: a state holds things that are nobody's
+  to read, and "contains" answered yes or no gives a camera password letter by letter. A condition and
+  a computed value name only what the device OFFERS (`getWireableFields`), read through the one door
+  `offered-reading.ts`, where an address loses its credentials. This holds for administrators too. When
+  it is judged, any other field is unknown, like one that does not exist, so a stored one answers
+  nothing. When it is saved, a new one is refused in the same words whether the field exists or not,
+  and after the check of who sees the device.
+- A removed device leaves the conditions that read it, and the widget goes on hiding exactly when it did:
+  a condition nobody can read never hides, so each one that goes counts as whatever shows the widget. A
+  copy leaves out, in the same way, the devices its new owner cannot see. A device that is only read
+  counts as used by the dashboard before it is deleted; it is still opened to nobody.
 - A widget that reads something of its own reads it as the person who looks. Without the right it
   says "not available", never an empty list. The latest events ask only for the cameras that person
   may see, since the hub refuses the whole read for one it may not give.
@@ -49,6 +62,8 @@ those who may see the dashboard.
 
 ## Enforcement
 
-Specs only, in `packages/addon-admin-ui/src/dashboards`: `visibility.spec.ts`,
+`packages/types/src/__tests__/offered-reading.spec.ts`; in
+`packages/system/src/builtins/local-auth/dashboards/__tests__` `visibility-conditions.spec.ts` (what
+may be named, judged and saved) and `removal-hook.spec.ts`; in `packages/addon-admin-ui/src/dashboards` `visibility.spec.ts`,
 `use-verdicts.spec.tsx`, `camera-events.spec.tsx`, `house-widgets.spec.tsx`, `device-card.spec.tsx`
 and `offers.spec.ts`. That the editor never presents a rule as protection is review only.

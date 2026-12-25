@@ -6,6 +6,7 @@ import {
   DashboardContentSchema,
   devicesOfDashboard,
   newAutoWidgets,
+  unreadableAutoWidgets,
 } from '../schemas/dashboard.js'
 
 type Config = Readonly<Record<string, unknown>>
@@ -72,7 +73,7 @@ describe('an automatic list or a computed value in a document', () => {
   it.each<[string, Drawn]>([
     ['a rule that is not one', list({ ...LIST, rule: { kind: 'unicorn', test: 'any' } })],
     ['51 rows', list({ ...LIST, limit: 51 })],
-    ['no order', list({ ...LIST, sort: undefined })],
+    ['an order nobody knows', list({ ...LIST, sort: 'sideways' })],
     ['lights by value', list({ ...LIST, sort: 'value' })],
     [
       'temperatures by when they changed',
@@ -80,10 +81,34 @@ describe('an automatic list or a computed value in a document', () => {
     ],
     ['a sum of nothing', sum({ op: 'sum', inputs: [] })],
     ['a broken formula', sum({ ...SUM, op: 'formula', expr: 'a +' })],
-  ])('refuses %s, by the name of the widget', (_name, widget) => {
-    const parsed = DashboardContentSchema.safeParse(documentOf([widget]))
-    expect(parsed.success).toBe(false)
-    expect(parsed.error?.issues[0]?.message).toContain(`widget "${widget.id}"`)
+  ])('is not saved with %s, and the widget is named', (_name, widget) => {
+    const [problem, ...others] = unreadableAutoWidgets(null, parse(widget))
+    expect(problem).toContain(`widget "${widget.id}"`)
+    expect(others).toEqual([])
+  })
+
+  it('of a newer version is read, kept as it came, and may stay in what is saved', () => {
+    const newer = [
+      list({ ...LIST, rule: { kind: 'robot-mower', test: 'any' } }),
+      sum({ ...SUM, op: 'spread' }),
+    ]
+    const stored = parse(...newer)
+    expect(stored.pages[0]?.sections[0]?.widgets.map(({ config }) => config)).toEqual(
+      newer.map(({ config }) => config),
+    )
+    // What it reads is still known: its devices are named and leave when they are removed.
+    expect([...computedDevicesOf(stored)]).toEqual([7, 8])
+    const [mower, spread] = newer
+    const renamed = parse({ ...mower!, config: { ...mower!.config, title: 'Garden' } }, spread!)
+    expect(unreadableAutoWidgets(stored, renamed)).toEqual([])
+    const other = parse(list({ ...LIST, rule: { kind: 'robot-dog', test: 'any' } }), spread!)
+    expect(unreadableAutoWidgets(stored, other)).toHaveLength(1)
+  })
+
+  it('that was right is not saved with a setting that is not', () => {
+    expect(unreadableAutoWidgets(parse(list()), parse(list({ ...LIST, limit: 51 })))).toHaveLength(
+      1,
+    )
   })
 
   it('opens only what `devices` names, to look at', () => {
@@ -108,9 +133,7 @@ describe('what only an administrator may save', () => {
     expect(newAutoWidgets(null, stored)).toEqual(['widglist', 'widgsumm'])
     const other = { ...LIST, rule: { kind: 'light', test: 'inactive' } }
     expect(newAutoWidgets(stored, parse(list(other), sum()))).toEqual(['widglist'])
-    expect(newAutoWidgets(stored, parse(list(), sum({ ...SUM, op: 'mean' })))).toEqual([
-      'widgsumm',
-    ])
+    expect(newAutoWidgets(stored, parse(list(), sum({ ...SUM, op: 'mean' })))).toEqual(['widgsumm'])
   })
 
   it('is not the title, the order or the colours, nor a widget that only moved', () => {

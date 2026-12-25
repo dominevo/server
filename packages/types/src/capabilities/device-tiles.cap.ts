@@ -31,6 +31,7 @@ import {
   TileChoicePatchSchema,
   TileChoiceSchema,
 } from '../device/tile/tile-choice.js'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { WidgetCommandSchema, WidgetControlSchema } from '../device/tile/widget-control.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -71,7 +72,7 @@ export const TileRunRefusalSchema = z.enum([
 ])
 export type TileRunRefusal = z.infer<typeof TileRunRefusalSchema>
 
-const DeviceIdSchema = z.number().int().nonnegative()
+const DeviceIdSchema = NonNegativeInt
 
 /**
  * A read that may answer "nothing changed": a client sends the `revision` it was last given as
@@ -333,8 +334,11 @@ export type WidgetLibraryResult = z.infer<typeof WidgetLibraryResultSchema>
 /** How many widgets one `resolveWidgets` takes; a page with more asks again. */
 export const RESOLVE_WIDGETS_MAX = 64
 
+/** `null` = as many as the number needs. */
+const DecimalsSchema = NonNegativeInt.nullable()
+
 export const ResolveWidgetItemSchema = z.object({
-  widgetId: z.string().min(1).max(64),
+  widgetId: NonEmptyString.max(64),
   widget: z.enum(['auto-list', 'computed-value']),
   /**
    * The widget's `config`, or a draft of it. Judged by the provider, so one that does not fit
@@ -359,7 +363,7 @@ export const ResolvedWidgetSchema = z.discriminatedUnion('kind', [
     /** In the order of the list, cut to its limit. */
     rows: z.array(
       z.object({
-        deviceId: z.number().int(),
+        deviceId: DeviceIdSchema,
         room: z.string().nullable(),
         /** What the rule compared, in `unit`; `null` for on or off, and when it was not read. */
         value: z.number().nullable(),
@@ -368,13 +372,13 @@ export const ResolvedWidgetSchema = z.discriminatedUnion('kind', [
     /** `''` = the rows have no number. */
     unit: z.string(),
     /** `null` = as many as the number needs. */
-    decimals: z.number().int().nullable(),
+    decimals: DecimalsSchema,
     /** How many match, those cut away included. */
-    matched: z.number().int().nonnegative(),
+    matched: NonNegativeInt,
     /** How many devices the rule is about. */
-    checked: z.number().int().nonnegative(),
+    checked: NonNegativeInt,
     /** How many of them gave no answer: with one, an empty list is not "nothing". */
-    unread: z.number().int().nonnegative(),
+    unread: NonNegativeInt,
   }),
   z.object({
     kind: z.literal('value'),
@@ -386,11 +390,11 @@ export const ResolvedWidgetSchema = z.discriminatedUnion('kind', [
     /** The one its thresholds are kept in; `''` = none, or no reading says what it measures. */
     baseUnit: z.string(),
     /** `null` = as many as the number needs. */
-    decimals: z.number().int().nullable(),
+    decimals: DecimalsSchema,
     tone: ComputedToneSchema,
     /** It is made of `used` readings out of `total`. A device the caller does not see is not used. */
-    used: z.number().int().nonnegative(),
-    total: z.number().int().nonnegative(),
+    used: NonNegativeInt,
+    total: NonNegativeInt,
     reason: WidgetValueReasonSchema.optional(),
   }),
   z.object({ kind: z.literal('invalid'), widgetId: z.string(), message: z.string() }),
@@ -402,7 +406,7 @@ export const ResolveWidgetsResultSchema = z.discriminatedUnion('unchanged', [
     unchanged: z.literal(false),
     widgets: z.array(ResolvedWidgetSchema),
     /** The devices the caller sees whose change can change an answer. */
-    watch: z.array(z.number().int()),
+    watch: z.array(DeviceIdSchema),
     revision: z.string(),
   }),
   z.object({ unchanged: z.literal(true) }),

@@ -42,6 +42,17 @@ answer is made of it after filtering for the person who asks: rows, order, cut, 
   lowest, the highest and a count are given with how many answered; a sum, a difference and a formula
   give no number without every member. An empty list hides its widget only when everything answered.
   A device that did not answer is `unread` also under a rule that tests nothing.
+- A device that was removed, or that the new owner of a copy cannot see, keeps its place among the
+  readings without its id (`deviceId: null`). A sum, a difference and a formula then have no number, and
+  the card says that a device was removed; it does not become the smaller sum of the others. The place
+  goes only when an administrator says so in the settings. The widget itself stays, also when the device
+  its tap opened is gone.
+- A reading is one the device offers, with addresses without their credentials, also in a formula
+  (D1258).
+- A rule or a calculation this version does not know is kept, and its card says that it cannot be read:
+  a page made on a newer hub must open after the update is taken back. It is not part of the schema of
+  the document; the hub refuses it only where somebody writes it, and lets one through that is stored
+  already.
 - Readings are put together only when they measure the same thing. Two whose quantity is not known are
   not the same one: there is no number, and the reason is said (`unknown`). A number without a unit
   (`none`) measures the same thing only as the same reading of another device: two food levels have a
@@ -100,6 +111,7 @@ hub was measured.
 
 Specs only. `server/backend/src/device-tiles/__tests__/resolve-widgets.spec.ts` (rights, missing
 readings, one read for many callers, the limits and how long the house is held), `packages/types/src/__tests__/dashboard-auto-widgets.spec.ts`,
-`packages/system/src/builtins/local-auth/dashboards/__tests__/auto-widgets.spec.ts` (who may save),
+`packages/system/src/builtins/local-auth/dashboards/__tests__/auto-widgets.spec.ts` (who may save,
+what a newer hub left), `removal-hook.spec.ts` beside it,
 and in `packages/addon-admin-ui/src/dashboards` `auto-widgets.spec.tsx`, `pressed-rows.spec.tsx`,
 `auto-list.spec.tsx` and `computed-value.spec.tsx`.

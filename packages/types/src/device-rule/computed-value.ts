@@ -17,6 +17,7 @@ import {
 } from '../expression/expression-source.js'
 import { MAX_EXPRESSION_SOURCE_LENGTH } from '../expression/limits.js'
 import { evaluateAggregate } from '../composition/helpers/aggregate.js'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { readDeviceRule } from './device-rule.js'
 
 export const COMPUTED_VALUE_BOUNDS = {
@@ -33,12 +34,14 @@ export const COMPUTED_OPS = ['sum', 'mean', 'median', 'min', 'max', 'difference'
 export const ComputedOpSchema = z.enum([...COMPUTED_OPS, 'count'])
 export type ComputedOp = z.infer<typeof ComputedOpSchema>
 
+const FieldName = NonEmptyString.max(COMPUTED_VALUE_BOUNDS.pathLength)
 export const ComputedInputSchema = z.object({
   /** What a formula calls it. */
-  name: z.string().min(1).max(COMPUTED_VALUE_BOUNDS.nameLength),
-  deviceId: z.number().int().nonnegative(),
-  cap: z.string().min(1).max(COMPUTED_VALUE_BOUNDS.pathLength),
-  path: z.string().min(1).max(COMPUTED_VALUE_BOUNDS.pathLength),
+  name: NonEmptyString.max(COMPUTED_VALUE_BOUNDS.nameLength),
+  /** `null` = the device was removed. Its place stays, or a sum would quietly become a smaller one. */
+  deviceId: NonNegativeInt.nullable(),
+  cap: FieldName,
+  path: FieldName,
 })
 export type ComputedInput = z.infer<typeof ComputedInputSchema>
 
@@ -51,7 +54,7 @@ export type ComputedThreshold = z.infer<typeof ComputedThresholdSchema>
 const Shown = {
   /** What a formula gives has any unit; every other result only one its readings convert to. */
   unit: z.string().max(COMPUTED_VALUE_BOUNDS.unitLength).optional(),
-  decimals: z.number().int().min(0).max(COMPUTED_VALUE_BOUNDS.decimals).optional(),
+  decimals: NonNegativeInt.max(COMPUTED_VALUE_BOUNDS.decimals).optional(),
   /** In the base unit, lowest first. */
   thresholds: z.array(ComputedThresholdSchema).max(COMPUTED_VALUE_BOUNDS.thresholds).optional(),
 }
@@ -63,7 +66,7 @@ export const ComputedValueSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('formula'),
     inputs: Inputs,
-    expr: z.string().min(1).max(MAX_EXPRESSION_SOURCE_LENGTH),
+    expr: NonEmptyString.max(MAX_EXPRESSION_SOURCE_LENGTH),
     ...Shown,
   }),
   /** How many devices a rule matches; the rule is judged by `readDeviceRule`. */
@@ -82,7 +85,9 @@ function inputsProblem(inputs: readonly ComputedInput[]): string | null {
   if (new Set(inputs.map(({ name }) => name)).size < inputs.length) {
     return 'two values have the same name'
   }
-  const keys = inputs.map(({ deviceId, cap, path }) => `${deviceId}|${cap}|${path}`)
+  const keys = inputs
+    .filter(({ deviceId }) => deviceId !== null)
+    .map(({ deviceId, cap, path }) => `${deviceId}|${cap}|${path}`)
   if (new Set(keys).size < keys.length) return 'the same value is used twice'
   return inputs.some(({ path }) => path.split('.').some((part) => FORBIDDEN.has(part)))
     ? 'a value names something that is not a reading'

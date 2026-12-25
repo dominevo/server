@@ -55,12 +55,33 @@ const NAMES = [...LETTERS, ...LETTERS.map((letter) => `${letter}1`)].slice(
 const sameReading = (a: PickedValue, b: PickedValue): boolean =>
   a.deviceId === b.deviceId && a.cap === b.cap && a.path === b.path
 
-/** One that stays keeps its name: a formula may use it. */
+/** A reading that has its device. */
+type LiveReading = ComputedInput & { readonly deviceId: number }
+const isLive = (one: ComputedInput): one is LiveReading => one.deviceId !== null
+
+/** What a person can pick from: the readings whose device is there. */
+export const liveReadings = (config: Config): readonly LiveReading[] =>
+  readingsOf(config).filter(isLive)
+
+/** How many readings lost their device. */
+export const removedReadings = (config: Config): number =>
+  readingsOf(config).filter((one) => !isLive(one)).length
+
+export const withoutRemoved = (config: Config): Config => ({
+  ...config,
+  inputs: liveReadings(config),
+})
+
+/**
+ * One that stays keeps its name: a formula may use it. One without its device stays whatever is
+ * picked, until the person takes it out: a sum must not become a smaller one unnoticed.
+ */
 export function withReadings(config: Config, picked: readonly PickedValue[]): Config {
-  const old = readingsOf(config)
+  const removed = readingsOf(config).filter((one) => !isLive(one))
+  const old = liveReadings(config)
   const kept = old.filter((one) => picked.some((next) => sameReading(one, next)))
-  const free = NAMES.filter((name) => !kept.some((one) => one.name === name))
-  const inputs: ComputedInput[] = []
+  const free = NAMES.filter((name) => ![...removed, ...kept].some((one) => one.name === name))
+  const inputs: ComputedInput[] = [...removed]
   for (const { deviceId, cap, path } of picked) {
     if (cap === undefined || path === undefined) continue
     const same = kept.find((one) => sameReading(one, { deviceId, cap, path }))

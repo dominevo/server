@@ -9,7 +9,7 @@ import {
   unitDimension,
   unitsForDimension,
 } from '@dominevo/types'
-import { DeviceValuePicker, ErrorBox, FormField, Input, Select } from '@dominevo/ui-library'
+import { Button, DeviceValuePicker, ErrorBox, FormField, Input, Select } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MayBeOld } from '../widgets/AutoState'
@@ -25,11 +25,14 @@ import { ThresholdFields } from './ThresholdFields'
 import { type AutoPreview, useAutoPreview } from './use-auto-preview'
 import {
   opOf,
+  liveReadings,
   readingsOf,
+  removedReadings,
   storedValueOf,
   thresholdsOf,
   VALUE_OPS,
   withOp,
+  withoutRemoved,
   withReadings,
 } from './value-draft'
 
@@ -45,7 +48,14 @@ const isValue = (answer: AutoPreview['answer']): answer is ValueAnswer => answer
 /** The unit is not known when nothing answered; a number without a unit is known to have none. */
 const isMeasured = ({ value, unit }: ValueAnswer): boolean => value !== null || unit !== ''
 
-function ValuePreview({ op, preview }: { op: ComputedOp; preview: AutoPreview }): ReactNode {
+interface ValuePreviewProps {
+  readonly op: ComputedOp
+  readonly preview: AutoPreview
+  /** A device it is made of was removed. */
+  readonly removed: boolean
+}
+
+function ValuePreview({ op, preview, removed }: ValuePreviewProps): ReactNode {
   const { t } = useTranslation()
   const { answer, auto, read } = preview
   const value = isValue(answer) ? answer : null
@@ -57,14 +67,14 @@ function ValuePreview({ op, preview }: { op: ComputedOp; preview: AutoPreview })
     >
       {value && value.value === null && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-foreground">{noValueText(value, t)}</p>
+          <p className="text-sm text-foreground">{noValueText(value, t, removed)}</p>
           {auto.stale && <MayBeOld />}
         </div>
       )}
       {value && value.value !== null && (
         <div className="flex flex-col gap-1.5">
           <ValueNumber op={op} answer={value} size="preview" />
-          <ValueLine op={op} answer={value} stale={auto.stale} />
+          <ValueLine op={op} answer={value} stale={auto.stale} removed={removed} />
         </div>
       )}
     </PreviewBox>
@@ -92,6 +102,7 @@ interface PartProps {
 function SourceFields({ op, config, onChange }: PartProps): ReactNode {
   const { t } = useTranslation()
   const rule = draftRuleOf(config['rule'])
+  const removed = removedReadings(config)
   const labels = {
     op: t('dashboards.value.edit.op'),
     readings: t('dashboards.value.edit.readings'),
@@ -119,11 +130,22 @@ function SourceFields({ op, config, onChange }: PartProps): ReactNode {
           <DeviceValuePicker
             multiple
             requires={MEASURES}
-            value={readingsOf(config)}
+            value={liveReadings(config)}
             onChange={(picked) => onChange(withReadings(config, picked))}
-            maxItems={op === 'difference' ? 2 : COMPUTED_VALUE_BOUNDS.inputs}
+            maxItems={(op === 'difference' ? 2 : COMPUTED_VALUE_BOUNDS.inputs) - removed}
           />
         </FormField>
+      )}
+      {op !== 'count' && removed > 0 && (
+        <ErrorBox
+          variant="warning"
+          message={t('dashboards.value.edit.removed', { count: removed })}
+          action={
+            <Button size="sm" variant="secondary" onClick={() => onChange(withoutRemoved(config))}>
+              {t('dashboards.value.edit.goOnWithout', { count: removed })}
+            </Button>
+          }
+        />
       )}
       {op === 'formula' && (
         <FormulaField
@@ -247,7 +269,11 @@ export function ComputedValueFields(props: AutoFieldsProps): ReactNode {
   return (
     <>
       {readComputedValue(asked).ok ? (
-        <ValuePreview op={op} preview={preview} />
+        <ValuePreview
+          op={op}
+          preview={preview}
+          removed={op !== 'count' && removedReadings(config) > 0}
+        />
       ) : (
         <ErrorBox
           variant="warning"

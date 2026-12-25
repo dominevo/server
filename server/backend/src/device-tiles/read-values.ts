@@ -9,9 +9,12 @@
  * the device's override, else its role's defaults, else the metric default.
  */
 import {
+  offeredFieldsOf,
+  type OfferedFields,
+  offeredKey,
+  offeredValue,
   resolveReadingDisplay,
   type IScopedLogger,
-  type ReadingQuantity,
   type ReadValueItem,
   type ReadValueReason,
   type ReadValueResult,
@@ -21,7 +24,6 @@ import {
 import type { DeviceManagerPort, ShownDeviceInfo } from '../camera-controls/linked-set.js'
 import { errorText } from '../camera-controls/linked-set.js'
 import type { ClusterMetricsReader } from './cluster-metrics.js'
-import { maskUrlCredentialsDeep } from '../api/trpc/device-config-secret-redaction.js'
 
 type ReadScalar = number | string | boolean
 
@@ -43,23 +45,16 @@ const unread = (reason: ReadValueReason): ReadValueResult => ({
   reason,
 })
 
-function scalarAt(status: unknown, path: string): ReadScalar | null {
-  let cursor: unknown = status
-  for (const segment of path.split('.')) {
-    if (cursor === null || typeof cursor !== 'object') return null
-    cursor = Reflect.get(cursor, segment)
-  }
-  if (typeof cursor === 'number') return Number.isFinite(cursor) ? cursor : null
-  if (typeof cursor === 'string' || typeof cursor === 'boolean') return cursor
-  return null
+function scalarOf(value: unknown): ReadScalar | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  return typeof value === 'string' || typeof value === 'boolean' ? value : null
 }
 
 /** What one device contributes: its bound caps, quantities and display rule. */
 interface DeviceFacts {
-  /** `cap\0path` of every scalar status field the device WIRES: the only fields a read may name. */
-  readonly wired: ReadonlySet<string>
+  /** The only fields a read may name. */
+  readonly offered: OfferedFields
   readonly bound: ReadonlySet<string>
-  readonly quantityOf: (cap: string, path: string) => ReadingQuantity | undefined
   readonly info: ShownDeviceInfo | null
 }
 
@@ -188,20 +183,9 @@ async function readDeviceValues(
             deviceManager.getWireableFields({ deviceId }),
             deviceManager.getDevice({ deviceId }),
           ])
-          const quantities = new Map<string, ReadingQuantity>()
-          const wired = new Set<string>()
-          for (const entry of wireable.caps) {
-            for (const field of entry.fields) {
-              if (field.item === true) continue
-              wired.add(`${entry.cap}\u0000${field.path}`)
-              if (field.quantity !== undefined)
-                quantities.set(`${entry.cap}\u0000${field.path}`, field.quantity)
-            }
-          }
           facts.set(deviceId, {
-            wired,
+            offered: offeredFieldsOf(wireable),
             bound: boundOf.get(deviceId) ?? new Set<string>(),
-            quantityOf: (cap, path) => quantities.get(`${cap}\u0000${path}`),
             info,
           })
         } catch (err) {
@@ -227,7 +211,7 @@ async function readDeviceValues(
     if (
       item.path === undefined ||
       !f.bound.has(item.cap) ||
-      !f.wired.has(`${item.cap}\u0000${item.path}`)
+      !f.offered.has(offeredKey(item.cap, item.path))
     ) {
       out[i] = unread('no-binding')
       return
@@ -279,12 +263,12 @@ async function readDeviceValues(
       out[i] = unread('read-failed')
       return
     }
-    const value = scalarAt(maskUrlCredentialsDeep(status), item.path)
+    const value = scalarOf(offeredValue(status, item.cap, item.path, f.offered))
     if (value === null) {
       out[i] = unread('no-value')
       return
     }
-    const quantity = f.quantityOf(item.cap, item.path)
+    const quantity = f.offered.get(offeredKey(item.cap, item.path))
     if (typeof value !== 'number') {
       out[i] = { value, quantity: quantity ?? null, display: null }
       return

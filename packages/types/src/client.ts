@@ -489,6 +489,7 @@ export {
   PageLayoutSchema,
   type SectionPos,
   SectionPosSchema,
+  unreadableAutoWidgets,
 } from './schemas/dashboard.js'
 export {
   AUTO_LIST_BOUNDS,

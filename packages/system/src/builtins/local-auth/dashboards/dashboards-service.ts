@@ -2,7 +2,7 @@
  * The dashboards of the hub (planning#765): the provider of the `dashboards` cap and the cleanup
  * around it. Contract: a dashboard the caller may not open is `not-found`; an invalid document is
  * answered, not thrown; the order of the checks in `update` is not-found, not-allowed, conflict,
- * invalid, devices.
+ * invalid, devices, readings.
  *
  * Every write, and every write of a dashboard's grants, runs one at a time and re-reads that
  * dashboard into the index. A re-read that fails takes the dashboard OUT of the index: what cannot
@@ -10,21 +10,25 @@
  */
 import {
   type CapCaller,
-  computedDevicesOf,
-  conditionDevicesOf,
   type Dashboard,
   type DashboardAccess,
   type DashboardContent,
   DashboardContentSchema,
   type DashboardPersonName,
+  type DashboardReading,
   type DashboardRefused,
   DASHBOARDS_PER_OWNER,
   type DashboardSummary,
   devicesOfDashboard,
+  devicesOnlyRead,
   errMsg,
   type IDashboardsProvider,
   type IScopedLogger,
   newAutoWidgets,
+  type OfferedFields,
+  offeredKey,
+  readingsOfDashboard,
+  unreadableAutoWidgets,
   userError,
 } from '@dominevo/types'
 import { randomBytes } from 'node:crypto'
@@ -88,8 +92,6 @@ interface Named {
 
 const NOTHING: Named = { uses: new Map(), onlyRead: new Set() }
 
-const onlyReadBy = (content: DashboardContent): ReadonlySet<number> =>
-  new Set([...conditionDevicesOf(content), ...computedDevicesOf(content)])
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
 const TOO_MANY = {
@@ -111,6 +113,17 @@ function parseContent(raw: unknown): Parsed {
     })
     .join('; ')
   return { ok: false, refused: { status: 'refused', code: 'invalid', message } }
+}
+
+/** An automatic widget this hub cannot work out is not written here, but one that is there stays. */
+function unreadableIn(
+  stored: DashboardContent | null,
+  next: DashboardContent,
+): Extract<DashboardRefused, { code: 'invalid' }> | null {
+  const problems = unreadableAutoWidgets(stored, next)
+  if (problems.length === 0) return null
+  const message = problems.slice(0, MAX_ISSUES).join('; ')
+  return { status: 'refused', code: 'invalid', message }
 }
 
 function toDashboard(row: DashboardBody, access: DashboardAccess): Dashboard {
@@ -158,12 +171,15 @@ export class DashboardsService implements IDashboardsProvider {
     this.serialised(async () => {
       const parsed = parseContent(content)
       if (!parsed.ok) return this.refuse(caller, null, parsed.refused)
+      const unreadable = unreadableIn(null, parsed.content)
+      if (unreadable !== null) return this.refuse(caller, null, unreadable)
       const person = await this.personOf(caller)
       if (person === null) return this.refuse(caller, null, NOT_ALLOWED)
       if (await this.ownsTooMany(person)) return this.refuse(caller, null, TOO_MANY)
       const refused =
         this.judgeAuto(person, null, parsed.content) ??
-        this.judgeDevices(person, NOTHING, parsed.content, true)
+        this.judgeDevices(person, NOTHING, parsed.content, true) ??
+        (await this.judgeReadings(null, parsed.content))
       if (refused !== null) return this.refuse(caller, null, refused)
       return { status: 'saved', dashboard: await this.insert(person.userId, parsed.content) }
     })
@@ -180,15 +196,18 @@ export class DashboardsService implements IDashboardsProvider {
       const parsed = parseContent(content)
       if (!parsed.ok) return this.refuse(caller, id, parsed.refused)
       const { content: stored, ownerUserId } = row.data
+      const unreadable = unreadableIn(stored, parsed.content)
+      if (unreadable !== null) return this.refuse(caller, id, unreadable)
       const person = await this.personOf(caller)
       const refused =
         this.judgeAuto(person, stored, parsed.content) ??
         this.judgeDevices(
           person,
-          { uses: devicesOfDashboard(stored), onlyRead: onlyReadBy(stored) },
+          { uses: devicesOfDashboard(stored), onlyRead: devicesOnlyRead(stored) },
           parsed.content,
           ownerUserId === caller.userId,
-        )
+        ) ??
+        (await this.judgeReadings(stored, parsed.content))
       if (refused !== null) return this.refuse(caller, id, refused)
       const next = this.nextRevision(row.data, parsed.content, caller.userId)
       await this.write(next, row.rev)
@@ -204,7 +223,8 @@ export class DashboardsService implements IDashboardsProvider {
       if (!titled.ok) return this.refuse(caller, id, titled.refused)
       if (await this.ownsTooMany(person)) return this.refuse(caller, id, TOO_MANY)
       const { content } = titled
-      const { hidden } = this.judge(person, [...devicesOfDashboard(content).keys()])
+      const named = new Set([...devicesOfDashboard(content).keys(), ...devicesOnlyRead(content)])
+      const { hidden } = this.judge(person, [...named])
       const copy = dropDevices(content, hidden)
       return { status: 'saved', dashboard: await this.insert(person.userId, copy) }
     })
@@ -361,7 +381,7 @@ export class DashboardsService implements IDashboardsProvider {
       if (naming.length > 0) {
         this.deps.logger.info('removed device taken out of dashboards', {
           tags: { deviceId },
-          meta: { dashboards: naming.length },
+          meta: { dashboards: naming.map(({ id }) => id) },
         })
       }
       return naming.length
@@ -436,7 +456,7 @@ export class DashboardsService implements IDashboardsProvider {
     isOwner: boolean,
   ): DashboardRefused | null {
     const rises = risesBetween(stored.uses, devicesOfDashboard(next))
-    const asked = [...onlyReadBy(next)].filter((id) => !stored.onlyRead.has(id))
+    const asked = [...devicesOnlyRead(next)].filter((id) => !stored.onlyRead.has(id))
     if (rises.length === 0 && asked.length === 0) return null
     if (person === null) return NOT_ALLOWED
     const { hidden } = this.judge(person, [
@@ -450,6 +470,55 @@ export class DashboardsService implements IDashboardsProvider {
         ? null
         : { status: 'refused', code: 'device-not-visible', deviceIds: unseen })
     )
+  }
+
+  /**
+   * A condition and a computed value may name only what the device offers. After the devices, so that
+   * nobody learns it of one they do not see; in the same words whether the field exists or not.
+   */
+  private async judgeReadings(
+    stored: DashboardContent | null,
+    next: DashboardContent,
+  ): Promise<DashboardRefused | null> {
+    const keyOf = ({ deviceId, cap, path }: DashboardReading): string =>
+      `${deviceId}|${offeredKey(cap, path)}`
+    const known = new Set(stored === null ? [] : readingsOfDashboard(stored).map(keyOf))
+    const added = readingsOfDashboard(next).filter((reading) => !known.has(keyOf(reading)))
+    if (added.length === 0) return null
+    const reads = this.deps.conditionReads()
+    if (reads === null) throw notReady('The hub cannot say yet what these devices offer.')
+    const deviceIds = [...new Set(added.map(({ deviceId }) => deviceId))]
+    const offered = new Map(
+      await Promise.all(deviceIds.map((deviceId) => this.offeredBy(deviceId, reads))),
+    )
+    const wrong = added.filter(
+      ({ deviceId, cap, path }) => offered.get(deviceId)?.has(offeredKey(cap, path)) !== true,
+    )
+    if (wrong.length === 0) return null
+    const messages = wrong.map(
+      ({ widgetId, deviceId }) =>
+        `widget "${widgetId}" reads something device ${deviceId} does not offer`,
+    )
+    return {
+      status: 'refused',
+      code: 'invalid',
+      message: [...new Set(messages)].slice(0, MAX_ISSUES).join('; '),
+    }
+  }
+
+  private async offeredBy(
+    deviceId: number,
+    reads: ConditionReads,
+  ): Promise<readonly [number, OfferedFields]> {
+    try {
+      return [deviceId, await reads.offered(deviceId)]
+    } catch (error: unknown) {
+      this.deps.logger.warn('what a device offers could not be read: the dashboard is not saved', {
+        tags: { deviceId },
+        meta: { error: errMsg(error) },
+      })
+      throw notReady('The hub cannot say yet what these devices offer.')
+    }
   }
 
   private refuse<R extends DashboardRefused>(caller: Caller, id: string | null, refused: R): R {

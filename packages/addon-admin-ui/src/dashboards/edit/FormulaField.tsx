@@ -13,7 +13,7 @@ export interface FormulaFieldProps {
 
 export function FormulaField({ inputs, requires, value, onChange }: FormulaFieldProps): ReactNode {
   const { t } = useTranslation()
-  const ids = [...new Set(inputs.map(({ deviceId }) => deviceId))]
+  const ids = [...new Set(inputs.flatMap(({ deviceId }) => deviceId ?? []))]
   const { data } = useDeviceManagerSearch(
     { ids, requires, limit: Math.max(ids.length, 1) },
     { enabled: ids.length > 0 },
@@ -35,7 +35,9 @@ export function FormulaField({ inputs, requires, value, onChange }: FormulaField
             <li key={name} className="flex items-baseline gap-2">
               <span className="font-mono font-semibold">{name}</span>
               <span className="min-w-0 truncate">
-                {[device?.name ?? `#${deviceId}`, reading?.label].filter(Boolean).join(' · ')}
+                {deviceId === null
+                  ? t('dashboards.value.removed')
+                  : [device?.name ?? `#${deviceId}`, reading?.label].filter(Boolean).join(' · ')}
               </span>
               {unit !== undefined && <span className="text-foreground-muted">{unit}</span>}
             </li>

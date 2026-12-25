@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An add-on that offers several kinds of personal entries answers and changes an entry only for the person it belongs to
+- One rule for what may be read of a device by naming a field: only what the device offers, and addresses without their credentials
+- The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
+- A widget of an addon can declare the host version it was built for and a form for its settings: a dashboard shows the form, and says when the hub is too old for the widget
+- An addon can name its widgets and their settings in every language it ships, beside the English text
+- Rules over devices and values worked out of several of them, for the new dashboard widgets
 
 ## [0.1.148] - 2026-12-25
 
@@ -68,12 +73,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stays of a personal device can be read for up to 31 days at once
 - A device says since when its current owner has it (ownerSince), and the device history read answers a non-administrator the positions of a device only from that change on
 - pipelineAnalytics.getSensorEvents leaves out the presence of a linked phone from before its last change of owner, except for an administrator
-### Changed
-
-- The order of the sections in a dashboard's layout is documented as its reading order, to be stored and returned unchanged
-- A widget of an addon can declare the host version it was built for and a form for its settings; nothing uses them yet
-- An addon can name its widgets and their settings in every language it ships, beside the English text
-- Rules over devices and values worked out of several of them, for the new dashboard widgets
 
 ## [0.1.144] - 2026-12-25
 

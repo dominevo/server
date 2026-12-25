@@ -35,7 +35,8 @@ const VALUES: readonly DashboardWidget[] = [
   value('lightcnt', null, { op: 'count', rule: { kind: 'light', test: 'active' } }),
   value('sleeping', 'Bedroom temperature', {
     op: 'median',
-    inputs: [degrees('a', 171), degrees('b', 172), degrees('c', 173)],
+    // The device of the last one was removed.
+    inputs: [degrees('a', 171), degrees('b', 172), { ...degrees('c', 173), deviceId: null }],
   }),
   value('outinout', 'Outside compared to inside', {
     op: 'difference',
@@ -43,7 +44,11 @@ const VALUES: readonly DashboardWidget[] = [
   }),
   value('sunpower', 'Energy from the sun', {
     op: 'sum',
-    inputs: ['a', 'b', 'c'].map((name, i) => reading(name, 165 + i, 'energy-meter', 'energy')),
+    // The device of the second one was removed.
+    inputs: ['a', 'b', 'c'].map((name, i) => ({
+      ...reading(name, 165 + i, 'energy-meter', 'energy'),
+      ...(name === 'b' && { deviceId: null }),
+    })),
   }),
 ]
 /** Six cells, `columns` beside each other. */

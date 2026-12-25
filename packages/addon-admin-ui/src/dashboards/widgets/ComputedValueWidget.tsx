@@ -16,6 +16,7 @@ import { autoName, KIND_ICONS } from './rule-texts'
 import { UNKNOWN_ICON } from './TileCard'
 import { IconTile, TONE_FILL } from './TileFrame'
 import {
+  hasRemoved,
   madeOfText,
   noValueText,
   oldNoValueText,
@@ -74,6 +75,8 @@ export interface ValueLineProps {
   readonly namedAfterIt?: boolean
   /** It could not be read again. */
   readonly stale?: boolean
+  /** A device it is made of was removed. */
+  readonly removed?: boolean
 }
 
 /** What the number is made of, or what of it is missing. */
@@ -82,11 +85,14 @@ export function ValueLine({
   answer,
   namedAfterIt = false,
   stale = false,
+  removed = false,
 }: ValueLineProps): ReactNode {
   const { t } = useTranslation()
-  const partial = partialText(op, answer, t)
+  const partial = partialText(op, answer, t, removed)
   if (partial !== null) {
-    return <NotAllRead>{stale ? `${partial} · ${t('dashboards.auto.old')}` : partial}</NotAllRead>
+    // A narrow card has two lines for it.
+    const said = stale && removed ? t('dashboards.value.removed') : partial
+    return <NotAllRead>{stale ? `${said} · ${t('dashboards.auto.old')}` : said}</NotAllRead>
   }
   if (stale) return <MayBeOld />
   const said =
@@ -121,9 +127,10 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
   if (answer === null) return <AutoState read={read.status === 'ok' ? null : read} name={name} />
   const { look } = widget
   const { op } = parsed.spec
+  const removed = hasRemoved(parsed.spec)
   const { value, tone, unit } = answer
   const isPartial = value === null || answer.used < answer.total
-  const saysTwoThings = value !== null && isPartial && auto.stale
+  const saysTwoThings = value !== null && isPartial && (auto.stale || removed)
   const isIncomplete = isPartial || auto.stale
   const chosen = look?.icon === undefined ? null : chosenIcon(look.icon)
   // The colour chosen for it gives way to one that warns.
@@ -161,16 +168,17 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
         >
           {value === null && auto.stale ? (
             <NotAllRead>
-              <span className="text-foreground">{oldNoValueText(answer, t)}</span>
+              <span className="text-foreground">{oldNoValueText(answer, t, removed)}</span>
             </NotAllRead>
           ) : value === null ? (
-            <p className="text-xs leading-4 text-foreground">{noValueText(answer, t)}</p>
+            <p className="text-xs leading-4 text-foreground">{noValueText(answer, t, removed)}</p>
           ) : (
             <ValueLine
               op={op}
               answer={answer}
               namedAfterIt={title === undefined}
               stale={auto.stale}
+              removed={removed}
             />
           )}
         </div>

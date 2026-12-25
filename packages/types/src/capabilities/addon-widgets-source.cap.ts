@@ -7,6 +7,10 @@ import {
 } from './capability-definition.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { NonEmptyString, PositiveInt } from '../schema-parts.js'
+
+/** Columns or rows of a dashboard, see `defaultColumns`. */
+const CellCount = PositiveInt.max(12)
 
 /**
  * `addon-widgets-source` — collection cap exposing per-addon raw widget
@@ -143,13 +147,13 @@ const WidgetMetadataSchema = z.object({
      * means 1. A page with an older host does not mount it: its cell says it
      * needs an update.
      */
-    hostApi: z.number().int().min(1).optional(),
+    hostApi: PositiveInt.optional(),
     /**
      * The kinds of device it is for, as `DeviceType` names; absent means every kind. A dashboard
      * offers only these when a person picks its device, and keeps a widget placed on another. A
      * name the page does not know is ignored, and when it knows none of them it offers every kind.
      */
-    deviceTypes: z.array(z.string().min(1)).min(1).readonly().optional(),
+    deviceTypes: z.array(NonEmptyString).min(1).readonly().optional(),
   }),
   /**
    * The settings of one placed widget, in the schema every settings form uses.
@@ -173,8 +177,8 @@ const WidgetMetadataSchema = z.object({
   /** How large it is on a dashboard, see above. */
   defaultSize: WidgetSizeEnum.default('md'),
   allowedSizes: z.array(WidgetSizeEnum).readonly().default(['sm', 'md', 'lg']),
-  defaultColumns: z.number().int().min(1).max(12).default(6),
-  defaultRows: z.number().int().min(1).max(12).default(1),
+  defaultColumns: CellCount.default(6),
+  defaultRows: CellCount.default(1),
 })
 
 export const addonWidgetsSourceCapability = {

@@ -6,6 +6,7 @@ import {
   DashboardContentSchema,
   type DashboardWidget,
   type IScopedLogger,
+  offeredFieldsOf,
   type RecordsAccess,
 } from '@dominevo/types'
 import { vi } from 'vitest'
@@ -124,8 +125,21 @@ export interface WorldOptions {
   readonly names?: Readonly<Record<string, string>>
   readonly shares?: (real: SharingStore) => DashboardShares
   readonly reachOf?: () => PersonDeviceReachOf | null
-  /** What visibility conditions read; none unless a spec gives it. */
-  readonly conditionReads?: ConditionReads
+  /** What visibility conditions read; `null` = the hub cannot read yet. */
+  readonly conditionReads?: ConditionReads | null
+}
+
+/** Every device offers the same few readings, and none has a value. */
+const USUAL_READS: ConditionReads = {
+  slice: async () => null,
+  offered: async () =>
+    offeredFieldsOf({
+      caps: [
+        { cap: 'lock-control', fields: [{ path: 'state' }] },
+        { cap: 'power-meter', fields: [{ path: 'power' }] },
+      ],
+    }),
+  site: async () => ({ timeZone: 'UTC', lat: 0, lon: 0 }),
 }
 
 export async function world(options: WorldOptions = {}): Promise<World> {
@@ -172,7 +186,8 @@ export async function world(options: WorldOptions = {}): Promise<World> {
           ? null
           : { username: `${userId}@login`, displayName: options.names?.[userId] ?? null },
       reachOf: options.reachOf ?? (() => (person) => reach(person.userId, person.isAdmin)),
-      conditionReads: () => options.conditionReads ?? null,
+      conditionReads: () =>
+        options.conditionReads === undefined ? USUAL_READS : options.conditionReads,
       changed,
       logger: silentLogger(),
       now: () => ++clock,

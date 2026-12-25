@@ -16772,7 +16772,8 @@
         "unread_other": "Not available: {{count}} of {{total}} readings cannot be read",
         "formula": "Not available: the formula gives no number",
         "mixed": "Not available: the readings do not measure the same thing",
-        "unknown": "Not available: it is not known what every reading measures"
+        "unknown": "Not available: it is not known what every reading measures",
+        "removed": "Not available: a device was removed"
       },
       "edit": {
         "op": "Calculation",
@@ -16800,8 +16801,14 @@
         "formula": "Formula",
         "formulaHelp": "The readings come in these units, whatever unit you see them in elsewhere.",
         "formulaProblem": "This formula cannot be worked out",
-        "formulaUnit": "Unit of the result"
-      }
+        "formulaUnit": "Unit of the result",
+        "removed_one": "The device of a reading was removed",
+        "removed_other": "The devices of {{count}} readings were removed",
+        "goOnWithout_one": "Go on without it",
+        "goOnWithout_other": "Go on without them"
+      },
+      "removed": "A device was removed",
+      "partialRemoved": "{{op}}, {{used}} of {{total}}: a device was removed"
     }
   }
 }

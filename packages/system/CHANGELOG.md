@@ -306,6 +306,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removing a Zigbee device before its server sent the device list says to try again, in English and Italian.
 - Hub: a search for TVs names the add-ons not asked because they are switched off, apart from the ones that could not search
 - Only an administrator can save a new or changed rule or calculation in a dashboard
+- A dashboard condition or calculation reads only what a device offers: a hidden field answers like one that does not exist, when it is judged and when it is saved
+- Before a device is deleted, the dashboards that only read it are listed too; a calculation then says that a device was removed instead of giving a smaller number
+- A dashboard made on a newer hub still opens after the update is taken back
 
 ### Removed
 

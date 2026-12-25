@@ -4,7 +4,12 @@
  * (`fleet-snapshot`): a unit or a role default changed meanwhile shows some seconds later. It is taken
  * BEFORE anybody's rights: whoever uses it asks first whether the person sees the device.
  */
-import type { IScopedLogger, ReadingQuantity, RoleDisplayDefault } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  offeredFieldsOf,
+  type OfferedFields,
+  type RoleDisplayDefault,
+} from '@dominevo/types'
 import {
   type DeviceManagerPort,
   errorText,
@@ -13,8 +18,7 @@ import {
 import { readInTime, type SharedReadClock } from './shared-read.js'
 
 export interface DeviceFacts {
-  /** The readings it offers, by `cap|path`, and what each one measures. */
-  readonly fields: ReadonlyMap<string, ReadingQuantity | undefined>
+  readonly fields: OfferedFields
   readonly info: ShownDeviceInfo | null
 }
 
@@ -64,12 +68,7 @@ export function houseFacts(
         manager.getWireableFields({ deviceId }),
         manager.getDevice({ deviceId }),
       ])
-      const fields = wireable.caps.flatMap(({ cap, fields: own }) =>
-        own
-          .filter(({ item }) => item !== true)
-          .map(({ path, quantity }) => [`${cap}|${path}`, quantity] as const),
-      )
-      return { fields: new Map(fields), info }
+      return { fields: offeredFieldsOf(wireable), info }
     } catch (err) {
       logger.warn('a device of a computed value could not be read — the reading is missing', {
         tags: { deviceId },

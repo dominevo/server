@@ -205,6 +205,17 @@ it('a reading taken away from a formula that uses it is noticed', () => {
   expect(screen.getByText('This formula cannot be worked out')).toBeTruthy()
 })
 
+it('a removed device is said, and taken out only when the person says so', async () => {
+  const [a, b] = SUM.inputs
+  const onDone = open({ ...SUM, inputs: [{ ...a, deviceId: null }, b] })
+  expect(screen.getByText('The device of a reading was removed')).toBeTruthy()
+  expect(screen.getByText('1 picked')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Go on without it' }))
+  expect(screen.queryByText('The device of a reading was removed')).toBeNull()
+  done()
+  expect(onDone.mock.lastCall?.[0].config['inputs']).toEqual([b])
+})
+
 it('who is no admin cannot change what it is made of, but can change how it is written', async () => {
   const onDone = open(SUM, {}, false)
   expect(await screen.findByText('1.84')).toBeTruthy()
