@@ -17,6 +17,7 @@ import {
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { useKeyboardRoom } from './use-keyboard-room.js'
 import { useNetT } from './use-net-t.js'
 
 export interface ActionButtonProps {
@@ -183,9 +184,7 @@ const FILLED_STAR = '\u2605\uFE0E'
 export function FavouriteStar({ size }: { readonly size: number }): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
-    <Text
-      style={[styles.star, { color: colors.primary, fontSize: size, lineHeight: size + 2 }]}
-    >
+    <Text style={[styles.star, { color: colors.primary, fontSize: size, lineHeight: size + 2 }]}>
       {FILLED_STAR}
     </Text>
   )
@@ -343,13 +342,17 @@ export function SectionRoot({
 /**
  * The full screen an editor or detail is: the kit toolbar with Back, a scrolling body and a pinned footer
  * for the Save bar. While mounted it hides the section selector and answers the host Back, so Back pops
- * this screen before it leaves the app.
+ * this screen before it leaves the app. `fill` is for content that scrolls itself (a text, a document): it gets
+ * the room that is left, above the soft keyboard.
  */
 export function PushedFrame({
   title,
   subtitle,
   onClose,
   actions = [],
+  maxBarActions,
+  belowBar,
+  fill = false,
   footer,
   testID,
   children,
@@ -358,6 +361,11 @@ export function PushedFrame({
   readonly subtitle?: string
   readonly onClose: () => void
   readonly actions?: readonly KitHeaderAction[]
+  /** How many actions stand in the toolbar; without it they are all behind `⋯`. */
+  readonly maxBarActions?: number
+  /** What stays between the toolbar and the page: the section switch of a wide window. */
+  readonly belowBar?: React.ReactNode
+  readonly fill?: boolean
   readonly footer?: React.ReactNode
   readonly testID: string
   readonly children: React.ReactNode
@@ -370,15 +378,24 @@ export function PushedFrame({
   })
   return (
     <View style={styles.root} testID={testID}>
-      <ScreenToolbar
-        title={title}
-        {...(subtitle === undefined ? {} : { subtitle })}
-        onBack={onClose}
-        actions={actions.map((a) => ({ ...a, overflow: true }))}
-      />
-      <KitScreenScroll contentContainerStyle={styles.content}>
-        <View style={styles.stack}>{children}</View>
-      </KitScreenScroll>
+      <View style={belowBar === undefined ? undefined : styles.wideHead}>
+        <ScreenToolbar
+          title={title}
+          {...(subtitle === undefined ? {} : { subtitle })}
+          onBack={onClose}
+          {...(maxBarActions === undefined
+            ? { actions: actions.map((a) => ({ ...a, overflow: true })) }
+            : { actions, maxBarActions })}
+        />
+      </View>
+      {belowBar}
+      {fill ? (
+        <FillBody>{children}</FillBody>
+      ) : (
+        <KitScreenScroll contentContainerStyle={styles.content}>
+          <View style={styles.stack}>{children}</View>
+        </KitScreenScroll>
+      )}
       {footer === undefined ? null : (
         <View
           style={[
@@ -393,8 +410,23 @@ export function PushedFrame({
   )
 }
 
+function FillBody({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  const room = useKeyboardRoom()
+  return (
+    <View
+      ref={room.ref}
+      onLayout={room.onLayout}
+      style={[styles.root, { paddingBottom: room.inset }]}
+    >
+      {children}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  // The toolbar's round buttons are taller than the title and must not reach the switch below.
+  wideHead: { paddingBottom: SPACING.sm },
   content: { padding: SCREEN_GUTTER },
   stack: { gap: SPACING['2xl'] },
   footer: {
@@ -454,7 +486,7 @@ const styles = StyleSheet.create({
   },
   warningTitle: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   warningText: { fontSize: TYPOGRAPHY.size.sm },
-  skeleton: { height: 64 },
+  skeleton: { position: 'relative', height: 64 },
 })
 
 /** The height of a chip. A line of text that stands where a row of chips would takes the same height. */

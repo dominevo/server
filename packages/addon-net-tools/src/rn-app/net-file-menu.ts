@@ -3,6 +3,9 @@
  * actions column and the right-click menu, so no width loses an action the others have.
  */
 export type FileMenuId =
+  | 'open'
+  | 'share'
+  | 'edit'
   | 'info'
   | 'download'
   | 'copy'
@@ -19,6 +22,12 @@ export interface FileMenuEntry {
 
 export interface FileMenuInput {
   readonly isFolder: boolean
+  /** This viewer can show a file. */
+  readonly canOpen?: boolean
+  /** This device has a share panel for this file. */
+  readonly canShare?: boolean
+  /** A text within the edit limit on a share that can be written. */
+  readonly canEdit?: boolean
   readonly canDownload: boolean
   readonly canWrite: boolean
   /** Host-to-host copy and move need the app's clipboard and a listed folder. */
@@ -31,9 +40,13 @@ const entry = (id: FileMenuId): FileMenuEntry => ({ id, destructive: id === 'rem
 
 /** The row's actions in the order every menu shows them; delete is always last. */
 export function fileMenu(input: FileMenuInput): readonly FileMenuEntry[] {
+  const file = !input.isFolder
   const ids: readonly (FileMenuId | null)[] = [
+    file && input.canOpen === true ? 'open' : null,
+    file && input.canShare === true ? 'share' : null,
+    file && input.canEdit === true ? 'edit' : null,
     'info',
-    input.canDownload && !input.isFolder ? 'download' : null,
+    input.canDownload && file ? 'download' : null,
     input.clipboard ? 'copy' : null,
     input.clipboard && input.canWrite ? 'move' : null,
     input.otherPane === true ? 'copyOther' : null,
@@ -55,4 +68,3 @@ export type FileListMode = 'auto' | 'rows'
 export function fileListMode(wide: boolean, hasActionSheet: boolean): FileListMode {
   return wide && !hasActionSheet ? 'rows' : 'auto'
 }
-

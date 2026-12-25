@@ -10,6 +10,7 @@ import type {
   NetBrowsableHost,
   NetConnectionTest,
   NetFileEntry,
+  NetFilesInfoResult,
   NetFilesListResult,
   NetHost,
   NetHostKeyCheck,
@@ -215,6 +216,20 @@ export type NetListResult = z.infer<typeof ListResultSchema>
 export const DoneResultSchema = z.union([z.object({ kind: z.literal('done') }), RefusalSchema])
 export type NetDoneResult = z.infer<typeof DoneResultSchema>
 
+export const InfoResultSchema = z.union([
+  z.object({
+    kind: z.literal('info'),
+    name: z.string(),
+    size: z.number(),
+    /** `null` when the machine did not say. */
+    modifiedAt: z.number().nullable(),
+    stamp: z.string().nullable(),
+    write: z.enum(['yes', 'read-only', 'denied', 'unknown']),
+  }),
+  RefusalSchema,
+])
+export type NetInfoResult = z.infer<typeof InfoResultSchema>
+
 const BrowsableShareSchema = z.object({
   id: z.string(),
   protocol: ShareProtocolSchema,
@@ -387,6 +402,7 @@ export interface NetSchemaConformance {
   readonly trust: (row: NetTrustResultRow) => NetTrustResult
   readonly entry: (row: NetFileEntryRow) => NetFileEntry
   readonly listed: (row: Extract<NetListResult, { kind: 'listed' }>) => NetFilesListResult
+  readonly info: (row: Extract<NetInfoResult, { kind: 'info' }>) => NetFilesInfoResult
   readonly browsable: (row: NetBrowsableHostRow) => NetBrowsableHost
   readonly connectionTest: (row: NetConnectionTestRow) => NetConnectionTest
   readonly transferJob: (row: NetTransferJobRow) => NetTransferJob
@@ -400,6 +416,7 @@ export const NET_SCHEMA_CONFORMANCE: NetSchemaConformance = {
   trust: (row) => row,
   entry: (row) => row,
   listed: (row) => row,
+  info: (row) => row,
   browsable: (row) => row,
   connectionTest: (row) => row,
   transferJob: (row) => row,

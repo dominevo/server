@@ -35,6 +35,37 @@ describe('the actions of one file row', () => {
   })
 })
 
+describe('opening, sharing and editing', () => {
+  const all = { canOpen: true, canShare: true, canEdit: true, canDownload: true, clipboard: true }
+  it('come first, then the actions there were, in the order they had', () => {
+    expect(ids({ ...all, isFolder: false, canWrite: true })).toEqual([
+      'open',
+      'share',
+      'edit',
+      'info',
+      'download',
+      'copy',
+      'move',
+      'rename',
+      'remove',
+    ])
+  })
+  it('are never offered for a folder', () => {
+    expect(ids({ ...all, isFolder: true, canWrite: true })).not.toContain('open')
+    expect(ids({ ...all, isFolder: true, canWrite: true })).not.toContain('share')
+    expect(ids({ ...all, isFolder: true, canWrite: true })).not.toContain('edit')
+  })
+  it('a read-only share keeps Open and Share', () => {
+    expect(ids({ ...all, isFolder: false, canWrite: false, canEdit: false })).toEqual([
+      'open',
+      'share',
+      'info',
+      'download',
+      'copy',
+    ])
+  })
+})
+
 describe('with a second pane on another machine', () => {
   it('offers a direct copy and move to it, right after the clipboard ones', () => {
     expect(
@@ -47,9 +78,10 @@ describe('with a second pane on another machine', () => {
     ).toEqual(['info', 'copy', 'copyOther'])
   })
   it('offers neither without a second pane', () => {
-    expect(
-      ids({ isFolder: false, canDownload: false, canWrite: false, clipboard: true }),
-    ).toEqual(['info', 'copy'])
+    expect(ids({ isFolder: false, canDownload: false, canWrite: false, clipboard: true })).toEqual([
+      'info',
+      'copy',
+    ])
   })
 })
 
@@ -62,4 +94,3 @@ describe('a viewer without the action sheet', () => {
     expect(fileListMode(true, true)).toBe('auto')
   })
 })
-

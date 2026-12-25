@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Files: the hub can send part of a file, and show images, video, audio and PDF as what they are; the file viewer that uses it comes with a later version
-- Files: the hub can save a text of up to 256 KB back to a machine without overwriting what somebody else changed meanwhile; the editor that uses it comes with a later version
+- Files: tap a file to open it (text, growing logs, images, video, audio, PDF), share it without leaving a copy on the device, and edit a text of up to 256 KB; it needs an up-to-date viewer app, an older one keeps downloading
+- Files: the hub can send part of a file, and show images, video, audio and PDF as what they are
+- Files: the hub can save a text of up to 256 KB back to a machine without overwriting what somebody else changed meanwhile
 
 ### Changed
 

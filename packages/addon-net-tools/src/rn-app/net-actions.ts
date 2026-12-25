@@ -13,6 +13,7 @@ import {
   HostOrNullSchema,
   HostSchema,
   IdentitySchema,
+  InfoResultSchema,
   ListResultSchema,
   RemoveIdentityResultSchema,
   RemovedSchema,
@@ -25,6 +26,7 @@ import {
   type NetHostKeyCheckRow,
   type NetHostRow,
   type NetIdentityRow,
+  type NetInfoResult,
   type NetListResult,
   type NetRemoveIdentityResult,
   type NetTransferDone,
@@ -64,6 +66,8 @@ export interface NetActions {
   ) => Promise<NetTrustResultRow>
   readonly forgetHostKey: (hostId: string, port: number) => Promise<boolean>
   readonly listFolder: (hostId: string, shareId: string, path: string) => Promise<NetListResult>
+  /** Size and time of one file. It does not ask whether it can be written: the editor does that when it opens. */
+  readonly fileInfo: (hostId: string, shareId: string, path: string) => Promise<NetInfoResult>
   readonly renameEntry: (
     hostId: string,
     shareId: string,
@@ -115,6 +119,7 @@ export function makeNetActions(client: KitCapClient): NetActions {
       hosts('forgetHostKey', { hostId, port }, ForgetResultSchema).then((r) => r.forgotten),
     listFolder: (hostId, shareId, path) =>
       files('list', { hostId, shareId, path }, ListResultSchema),
+    fileInfo: (hostId, shareId, path) => files('info', { hostId, shareId, path }, InfoResultSchema),
     renameEntry: (hostId, shareId, path, toPath) =>
       files('rename', { hostId, shareId, path, toPath }, DoneResultSchema),
     removeEntry: (hostId, shareId, path) =>

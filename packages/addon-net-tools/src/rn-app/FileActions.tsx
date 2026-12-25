@@ -12,6 +12,9 @@ export const HAS_ACTION_SHEET = typeof ActionSheet === 'function'
 
 /** The catalog key of an action's name. */
 export const FILE_MENU_LABEL: Readonly<Record<FileMenuId, string>> = {
+  open: 'net.file.open',
+  share: 'net.file.share',
+  edit: 'net.file.edit',
   info: 'net.file.info',
   download: 'net.file.download',
   copy: 'net.clip.copy',
@@ -22,6 +25,9 @@ export const FILE_MENU_LABEL: Readonly<Record<FileMenuId, string>> = {
   remove: 'net.remove',
 }
 const FILE_MENU_HINT: Readonly<Record<FileMenuId, string>> = {
+  open: 'net.file.hint.open',
+  share: 'net.file.hint.share',
+  edit: 'net.file.hint.edit',
   info: 'net.file.hint.info',
   download: 'net.file.hint.download',
   copy: 'net.file.hint.copy',
@@ -33,6 +39,10 @@ const FILE_MENU_HINT: Readonly<Record<FileMenuId, string>> = {
 }
 /** The glyph of an action in a row menu. */
 export const FILE_MENU_ICON: Readonly<Record<FileMenuId, string>> = {
+  open: 'eye',
+  share: 'share-2',
+  // The pencil is already Rename.
+  edit: 'square-pen',
   info: 'info',
   download: 'download',
   copy: 'copy',

@@ -13,6 +13,16 @@ import { useNetT } from './use-net-t.js'
 
 export interface ShownProblem extends Problem {
   readonly onRetry?: () => void
+  /** A sentence after the cause: what became of the person's work. */
+  readonly noteKey?: string
+  /** The technical text is shown at once. */
+  readonly openDetail?: boolean
+  /** Another way out, before Retry. */
+  readonly other?: ProblemWayOut
+}
+export interface ProblemWayOut {
+  readonly labelKey: string
+  readonly onPress: () => void
 }
 export type ShowProblem = (problem: ShownProblem) => void
 
@@ -23,10 +33,16 @@ export function useProblem(): ShowProblem {
 }
 
 /** The technical text, closed until asked for. */
-export function ProblemDetails({ detail }: { readonly detail: string }): React.JSX.Element {
+export function ProblemDetails({
+  detail,
+  initiallyOpen = false,
+}: {
+  readonly detail: string
+  readonly initiallyOpen?: boolean
+}): React.JSX.Element {
   const t = useNetT()
   const { colors } = useKitTheme()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   return (
     <View style={styles.details}>
       <Pressable
@@ -74,16 +90,32 @@ export function ProblemProvider({
           sheetStyle={{ backgroundColor: colors.background }}
           testID="net-problem"
         >
-          <SheetHeader title={t(shown.titleKey)} onClose={close} />
           <View style={styles.body}>
+            <SheetHeader title={t(shown.titleKey)} onClose={close} />
             {shown.cause === 'keyChanged' ? (
               <ReadWarning tone="danger" title={t(shown.bodyKey)} message="" />
             ) : (
-              <Text style={[styles.text, { color: colors.foreground }]}>{t(shown.bodyKey)}</Text>
+              <Text style={[styles.text, { color: colors.foreground }]}>
+                {[shown.bodyKey, ...(shown.noteKey === undefined ? [] : [shown.noteKey])]
+                  .map((key) => t(key))
+                  .join(' ')}
+              </Text>
             )}
-            {shown.detail === null ? null : <ProblemDetails detail={shown.detail} />}
+            {shown.detail === null ? null : (
+              <ProblemDetails detail={shown.detail} initiallyOpen={shown.openDetail ?? false} />
+            )}
             <View style={styles.actions}>
               <ActionButton label={t('net.problem.close')} onPress={close} />
+              {shown.other === undefined ? null : (
+                <ActionButton
+                  label={t(shown.other.labelKey)}
+                  onPress={() => {
+                    const way = shown.other
+                    close()
+                    way?.onPress()
+                  }}
+                />
+              )}
               {shown.onRetry === undefined ? null : (
                 <ActionButton
                   label={t('net.problem.retry')}
@@ -111,5 +143,5 @@ const styles = StyleSheet.create({
   detailsLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   detailsLabel: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   detailsText: { fontSize: TYPOGRAPHY.size.sm, fontFamily: 'monospace' },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: SPACING.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: SPACING.md },
 })

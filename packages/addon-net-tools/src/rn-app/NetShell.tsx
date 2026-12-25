@@ -14,7 +14,6 @@ import {
   KIT_WIDE_BREAKPOINT,
   logger,
   SegmentedTabs,
-  useKitBottomInset,
   ScreenToolbar,
   useConfirm,
   useKitStorage,
@@ -27,9 +26,11 @@ import {
 import { ElsewhereShells } from './ElsewhereShells.js'
 import { FilePanes } from './FilePanes.js'
 import { FilesTab } from './FilesTab.js'
+import { FileMediaView } from './FileMediaView.js'
+import { FileScreen } from './FileScreen.js'
+import { HostChrome, HostFrame, InsetProbe, type ChromeProps } from './HostChrome.js'
 import { HostForm } from './HostForm.js'
 import { HostPicker, type HostPickerData } from './HostPicker.js'
-import { HostStrip } from './HostStrip.js'
 import { HostWorkspace } from './HostWorkspace.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { MACHINE_SIDE_WIDTH, MachineSide } from './MachineSide.js'
@@ -49,7 +50,6 @@ import {
   useNetMe,
   useNodeDirectory,
 } from './net-api.js'
-import { resolveBarInset } from './bottom-inset.js'
 import { machineRows, netLayout, paneCount } from './net-layout.js'
 import { elsewhereShells, shellsPollOn, type ElsewhereShell } from './net-elsewhere.js'
 import { limitsFrom } from './net-limits.js'
@@ -84,7 +84,7 @@ import { terminalRetryToken } from './net-setup.js'
 import type { NetHostRow } from './net-schemas.js'
 import { SCREEN_GUTTER, SPACING } from './net-tokens.js'
 import type { SessionLimits } from './terminal-wire.js'
-import { ProblemProvider } from './NetProblem.js'
+import { useOpenFiles } from './OpenFiles.js'
 import { useNetT } from './use-net-t.js'
 
 type BarSection = Extract<HostSection, 'terminal' | 'files' | 'tools'>
@@ -129,6 +129,10 @@ export function NetShell(): React.JSX.Element {
   const confirm = useConfirm()
   const notice = useNotice()
   const uploads = useHostUploadsControl()
+  const files = useOpenFiles()
+  const covers = files?.covers ?? false
+  /** Leaves the open file first, if there is one; a text with changes asks. */
+  const whenFree = (run: () => void): void => (files === null ? run() : files.whenFree(run))
   useKitKeepFrame()
   // The frame stays mounted when the person goes to another app: nothing is asked of the hub while it is not on screen.
   const onScreen = useFrameActive()
@@ -270,6 +274,13 @@ export function NetShell(): React.JSX.Element {
     setSettings((s) => (s !== null && s.hostId === hostId ? null : s))
     if (session.tabs.length === 1) goMachines()
     setSession((s) => closeHost(s, hostId))
+  }
+  /** Closing a machine leaves the file that is open on it, or in the page it is behind. */
+  const closeMachine = (hostId: string): void => {
+    const run = (): void => void closeTab(hostId)
+    const touches = hostId === session.active || hostId === files?.state?.file.address.hostId
+    if (touches) whenFree(run)
+    else run()
   }
   const addShellTo = (hostId: string): void => {
     const result = addShell(session, hostId, nextId, limits)
@@ -418,7 +429,7 @@ export function NetShell(): React.JSX.Element {
     hosts: hostList,
     host,
     onSelect: select,
-    onClose: (id) => void closeTab(id),
+    onClose: closeMachine,
     onAdd: goMachines,
     onSettings: () => {
       if (activeTab !== undefined) openSettings(activeTab.hostId)
@@ -516,11 +527,19 @@ export function NetShell(): React.JSX.Element {
     />
   )
 
+  /** The open file in the place of the Files area. It is asked before the machine: one that is gone keeps its text. */
+  const covered = (id: PhoneSection, belowBar?: React.ReactNode): React.JSX.Element | null =>
+    covers && files !== null && id === 'files' ? (
+      <FileScreen files={files} belowBar={belowBar} />
+    ) : null
+
   /** One section of the phone layout: the open machines and the toolbar above its content. */
   const sectionBody = (id: PhoneSection): React.JSX.Element => {
     if (id === 'hosts')
       return <HostPicker data={pickerData} mode="page" onPick={open} onClose={() => undefined} />
     if (settings !== null) return settingsPage(settings) ?? <View style={styles.fill} />
+    const file = covered(id)
+    if (file !== null && host === undefined) return file
     if (activeTab === undefined)
       return (
         <EmptyState
@@ -540,8 +559,8 @@ export function NetShell(): React.JSX.Element {
       identityId: host.identityId,
       signInRevision: 0,
     })
-    return (
-      <View style={styles.fill}>
+    const list = (
+      <View style={file === null ? styles.fill : styles.hidden}>
         {filesScreen ? null : (
           <>
             <HostChrome {...chromeProps} />
@@ -583,6 +602,13 @@ export function NetShell(): React.JSX.Element {
         )}
       </View>
     )
+    // The list stays mounted under the file, on the folder it shows.
+    return (
+      <View style={styles.fill}>
+        {list}
+        {file}
+      </View>
+    )
   }
 
   const sections: readonly KitAppSection[] = PHONE_SECTIONS.map((id) => ({
@@ -595,6 +621,21 @@ export function NetShell(): React.JSX.Element {
   /** The right side of a wide window: the machine's name, the section switch on top, the section under it. */
   const wideBody = (): React.JSX.Element => {
     if (settings !== null) return settingsPage(settings) ?? <View style={styles.fill} />
+    const sectionSwitch = (
+      <SegmentedTabs
+        options={BAR_SECTIONS.map((id) => ({
+          id,
+          label: t(`net.hostbar.${id}`),
+          icon: SECTION_ICONS[id],
+        }))}
+        value={section}
+        onChange={(id) => whenFree(() => goSection(id))}
+        testID="net-section-switch"
+      />
+    )
+    /** An open file takes the whole area: its toolbar in the machine's place, one pane, no transfers. */
+    const file = covered(section, sectionSwitch)
+    if (file !== null && host === undefined) return file
     if (activeTab === undefined)
       return (
         <EmptyState
@@ -609,8 +650,8 @@ export function NetShell(): React.JSX.Element {
           <BlockSkeleton />
         </View>
       )
-    return (
-      <View style={styles.fill}>
+    const page = (
+      <View style={file === null ? styles.fill : styles.hidden}>
         {/* Room under the toolbar: its round gear is taller than the title, and must not reach the switch below. */}
         <View style={styles.wideHead}>
           <ScreenToolbar
@@ -626,16 +667,7 @@ export function NetShell(): React.JSX.Element {
             ]}
           />
         </View>
-        <SegmentedTabs
-          options={BAR_SECTIONS.map((id) => ({
-            id,
-            label: t(`net.hostbar.${id}`),
-            icon: SECTION_ICONS[id],
-          }))}
-          value={section}
-          onChange={goSection}
-          testID="net-section-switch"
-        />
+        {sectionSwitch}
         <View style={styles.fill} onLayout={(e) => setSlotTop(Math.round(e.nativeEvent.layout.y))}>
           {section === 'files' ? (
             <FilePanes
@@ -658,6 +690,12 @@ export function NetShell(): React.JSX.Element {
         </View>
       </View>
     )
+    return (
+      <View style={styles.fill}>
+        {page}
+        {file}
+      </View>
+    )
   }
 
   const wide = layout === 'wide'
@@ -669,158 +707,84 @@ export function NetShell(): React.JSX.Element {
   return (
     <NetRefreshContext.Provider value={reloadAll}>
       <NetClipboardProvider>
-        <ProblemProvider>
-          <View style={styles.fill}>
-            {wide ? (
-              <View style={styles.wide}>
-                <MachineSide
-                  rows={machineRows(
-                    hostList,
-                    session.tabs.map((tab) => tab.hostId),
-                    session.active,
-                  )}
-                  answered={hosts.data !== undefined}
-                  onOpen={(hostId) => {
-                    const target = hostOf(hostId)
-                    if (target !== undefined) open(target)
-                  }}
-                  onClose={(hostId) => void closeTab(hostId)}
-                  onAdd={() => setPicker(true)}
-                />
-                <View style={styles.fill}>{wideBody()}</View>
-              </View>
-            ) : (
-              <AppSections
-                key={nav}
-                sections={sections}
-                initial={phone}
-                stateKey={`net-tools-${nav}`}
-                onChange={onPhoneSection}
-                persistent={<InsetProbe onInset={setBarInset} />}
+        <View style={styles.fill}>
+          {wide ? (
+            <View style={styles.wide}>
+              <MachineSide
+                rows={machineRows(
+                  hostList,
+                  session.tabs.map((tab) => tab.hostId),
+                  session.active,
+                )}
+                answered={hosts.data !== undefined}
+                onOpen={(hostId) => {
+                  const target = hostOf(hostId)
+                  if (target !== undefined) whenFree(() => open(target))
+                }}
+                onClose={closeMachine}
+                onAdd={() => setPicker(true)}
               />
-            )}
-            <TerminalLayer
-              shown={terminalShown}
-              rect={
-                wide
-                  ? { top: slotTop, left: MACHINE_SIDE_WIDTH, bottom: 0 }
-                  : { top: 0, left: 0, bottom: barInset }
-              }
-              session={session}
-              hosts={hostList}
-              known={knownList}
-              chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
-              limits={limits}
-              beside={wide && paneCount(width) === 2 ? beside : null}
-              {...(wide && paneCount(width) === 2 ? { onBeside: toggleBeside } : {})}
-              footer={<ElsewhereShells shells={elsewhere} onBring={bringHere} />}
-              endRequests={endRequests}
-              onAddShell={() => {
-                if (activeTab !== undefined) addShellTo(activeTab.hostId)
-              }}
-              onSelectShell={pickShell}
-              onCloseShell={(shellId) => {
-                if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
-              }}
-              onReport={report}
-              onLimits={setHubLimits}
-              onFix={fixes}
-              onSettings={() => {
-                if (activeTab !== undefined) openSettings(activeTab.hostId)
-              }}
-              total={totalShellCount(session)}
+              <View style={styles.fill}>{wideBody()}</View>
+            </View>
+          ) : (
+            <AppSections
+              key={nav}
+              sections={sections}
+              initial={phone}
+              stateKey={`net-tools-${nav}`}
+              onChange={onPhoneSection}
+              persistent={<InsetProbe onInset={setBarInset} />}
             />
-          </View>
-          {picker ? (
-            <HostPicker
-              data={pickerData}
-              mode="sheet"
-              onPick={open}
-              onClose={() => setPicker(false)}
-            />
-          ) : null}
-        </ProblemProvider>
+          )}
+          <TerminalLayer
+            shown={terminalShown}
+            rect={
+              wide
+                ? { top: slotTop, left: MACHINE_SIDE_WIDTH, bottom: 0 }
+                : { top: 0, left: 0, bottom: barInset }
+            }
+            session={session}
+            hosts={hostList}
+            known={knownList}
+            chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
+            limits={limits}
+            beside={wide && paneCount(width) === 2 ? beside : null}
+            {...(wide && paneCount(width) === 2 ? { onBeside: toggleBeside } : {})}
+            footer={<ElsewhereShells shells={elsewhere} onBring={bringHere} />}
+            endRequests={endRequests}
+            onAddShell={() => {
+              if (activeTab !== undefined) addShellTo(activeTab.hostId)
+            }}
+            onSelectShell={pickShell}
+            onCloseShell={(shellId) => {
+              if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
+            }}
+            onReport={report}
+            onLimits={setHubLimits}
+            onFix={fixes}
+            onSettings={() => {
+              if (activeTab !== undefined) openSettings(activeTab.hostId)
+            }}
+            total={totalShellCount(session)}
+          />
+        </View>
+        {picker ? (
+          <HostPicker
+            data={pickerData}
+            mode="sheet"
+            onPick={(target) => whenFree(() => open(target))}
+            onClose={() => setPicker(false)}
+          />
+        ) : null}
+        {files === null ? null : <FileMediaView files={files} />}
       </NetClipboardProvider>
     </NetRefreshContext.Provider>
   )
 }
 
-/** Reads the room the phone's bottom bar takes, from inside the section switch, for the layer outside it. */
-function InsetProbe({ onInset }: { readonly onInset: (inset: number) => void }): null {
-  const inset = resolveBarInset(useKitBottomInset)
-  useEffect(() => {
-    onInset(inset)
-  }, [inset, onInset])
-  return null
-}
-
-interface ChromeProps {
-  readonly session: NetSession
-  readonly hosts: readonly NetHostRow[]
-  readonly host: NetHostRow | undefined
-  readonly onSelect: (hostId: string) => void
-  readonly onClose: (hostId: string) => void
-  readonly onAdd: () => void
-  readonly onSettings: () => void
-}
-
-/** The strip of open hosts and the toolbar (host name, its settings gear): the top of every phone section. */
-function HostChrome({
-  session,
-  hosts,
-  host,
-  onSelect,
-  onClose,
-  onAdd,
-  onSettings,
-}: ChromeProps): React.JSX.Element {
-  const t = useNetT()
-  return (
-    <View>
-      <HostStrip
-        tabs={session.tabs}
-        hosts={hosts}
-        active={session.active ?? ''}
-        onSelect={onSelect}
-        onClose={onClose}
-        onAdd={onAdd}
-      />
-      <ScreenToolbar
-        title={host?.label ?? ''}
-        {...(host === undefined ? {} : { subtitle: host.address })}
-        actions={[
-          {
-            id: 'host-settings',
-            icon: 'settings',
-            label: t('net.hostSettings'),
-            onPress: onSettings,
-          },
-        ]}
-      />
-    </View>
-  )
-}
-
-/** The chrome above a section's content. */
-function HostFrame({
-  grow = true,
-  children,
-  ...chrome
-}: ChromeProps & {
-  /** Fill the room below (a section's content), or take only the chrome's own height (the terminal layer). */
-  readonly grow?: boolean
-  readonly children: React.ReactNode
-}): React.JSX.Element {
-  return (
-    <View style={grow ? styles.fill : undefined}>
-      <HostChrome {...chrome} />
-      {children}
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  hidden: { display: 'none' },
   wideHead: { paddingBottom: SPACING.sm },
   wide: { flex: 1, flexDirection: 'row' },
   content: { padding: SCREEN_GUTTER, gap: SPACING.xl },

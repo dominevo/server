@@ -20,3 +20,22 @@ export function supportsMultiHost(kit: Readonly<Record<string, unknown>>): boole
       : typeof kit[name] === 'function',
   )
 }
+
+/** What the screens that open, share and edit a file are built on, the newest of it from API 31. */
+export const FILE_SCREEN_KIT_EXPORTS = [
+  'plainLogLines',
+  'appendLogText',
+  'prependLogText',
+  'KitPdfView',
+  'SaveDiscardBar',
+  'ActionSheet',
+  'ErrorState',
+  'SheetIconButton',
+  'ProgressStrip',
+  'useKitShareMedia',
+] as const
+
+/** Without them a file is downloaded, as before. */
+export function supportsFileScreens(kit: Readonly<Record<string, unknown>>): boolean {
+  return FILE_SCREEN_KIT_EXPORTS.every((name) => typeof kit[name] === 'function')
+}

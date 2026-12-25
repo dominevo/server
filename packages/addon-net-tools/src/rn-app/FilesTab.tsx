@@ -1,5 +1,6 @@
 /**
- * FilesTab — the file browser of ONE share, opened from the host page: walk its folders, download, and
+ * FilesTab — the file browser of ONE share, opened from the host page: walk its folders, open a file (`OpenFiles`),
+ * download, and
  * upload several files at once (picked, or dropped on the list). Every row offers the same actions at every
  * width: the row's menu on a phone, an actions column and a right click on a wide window. Rename / move,
  * new folder and delete work on a share that is not read-only (the host is the caller's own, D1170); every
@@ -12,13 +13,11 @@ import {
   DataListRow,
   KIT_WIDE_BREAKPOINT,
   KitDropZone,
+  MODAL_DISMISS_SETTLE_MS,
   Section,
-  useAuthHeaders,
   useConfirm,
   useHostBack,
-  useHubUrl,
   useKitTheme,
-  useMediaDownload,
   useNotice,
   Icon,
   type KitColumn,
@@ -68,16 +67,13 @@ import {
   plainColumn,
   type FileTableLabels,
 } from './net-tables.js'
-import { isLargeDownload, mimeOf } from './net-download.js'
-import {
-  fileListMode,
-  fileMenu,
-  type FileMenuEntry,
-  type FileMenuId,
-} from './net-file-menu.js'
+import { fileListMode, fileMenu, type FileMenuEntry, type FileMenuId } from './net-file-menu.js'
 import { CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY, controlHitSlop } from './net-tokens.js'
-import { browserDeliver, downloadShareFile, type DeliverFile } from './net-transfer.js'
 import { CAN_UPLOAD, useHostUploads } from './NetUploads.js'
+import { canEditFile, type OpenFile } from './open-file.js'
+import { useOpenFiles, type OpenFiles } from './OpenFiles.js'
+import { ShareCard } from './ShareCard.js'
+import { useFileDownload } from './use-file-download.js'
 import { useRowContextMenu } from './use-row-context-menu.js'
 import { useProblem } from './NetProblem.js'
 import { problemOf, problemOfError } from './net-problem.js'
@@ -95,6 +91,12 @@ type Listing =
   | ListingState
 
 const IS_WEB = Platform.OS === 'web'
+
+/** A phone presents a window or the system panel only once the menu that asked for it has gone. */
+function afterMenu(run: () => void): void {
+  if (IS_WEB) run()
+  else setTimeout(run, MODAL_DISMISS_SETTLE_MS ?? 0)
+}
 
 export function FilesTab({
   hostId,
@@ -140,8 +142,6 @@ export function FilesTab({
   const confirm = useConfirm()
   const notice = useNotice()
   const problem = useProblem()
-  const hubUrl = useHubUrl()
-  const headers = useAuthHeaders()
   const choices = useMemo(
     () => shareChoices(browsable.data ?? []).filter((c) => c.hostId === hostId),
     [browsable.data, hostId],
@@ -163,7 +163,8 @@ export function FilesTab({
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
   // The queue lives above this view: a file keeps going when the view goes away.
   const uploads = useHostUploads(hostId, reload)
-  const kitDownload = useMediaDownload()
+  const files = useOpenFiles()
+  const sendDownload = useFileDownload(problem)
   const { colors } = useKitTheme()
   const wide = useWindowDimensions().width >= KIT_WIDE_BREAKPOINT
   /** The row whose actions sheet is open (wide windows). */
@@ -174,6 +175,15 @@ export function FilesTab({
     onScreen(screenOpen)
     return () => onScreen(false)
   }, [screenOpen, onScreen])
+
+  // A text was saved, or saved as a copy: its row changed, or a new one is there.
+  const revision = files?.revision ?? 0
+  const lastRevision = useRef(revision)
+  useEffect(() => {
+    if (lastRevision.current === revision) return
+    lastRevision.current = revision
+    reload()
+  }, [revision, reload])
 
   // What the refusal was about changed (fingerprint confirmed, sign-in saved): list again.
   const lastToken = useRef(retryToken)
@@ -272,7 +282,8 @@ export function FilesTab({
   const act = (row: FileRow): void => {
     const action = rowAction(row, caps.canDownload)
     if (action === 'open-folder') setDir(joinPath(dir, row.name))
-    else if (action === 'download') void download(row)
+    else if (action === 'download' && files !== null) withFile(row, (open, file) => open.open(file))
+    else if (action === 'download') download(row)
     else setPushed({ kind: 'info', row })
   }
 
@@ -281,34 +292,29 @@ export function FilesTab({
       ? null
       : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
 
-  // The browser streams a download to disk itself; a phone goes through the viewer's downloader, which
-  // saves the file in the app's cache and opens the share sheet.
-  const deliver: DeliverFile = IS_WEB
-    ? browserDeliver
-    : (file) =>
-        kitDownload({
-          url: file.url,
-          fileName: file.name,
-          mime: mimeOf(file.name),
-          ...(file.headers === undefined ? {} : { headers: file.headers }),
-        })
-
-  const download = async (row: FileRow): Promise<void> => {
+  const download = (row: FileRow): void => {
     const target = address(row.name)
-    if (target === null) return
-    if (isLargeDownload(row.size)) {
-      const ok = await confirm({
-        title: t('net.file.largeTitle', { size: formatSize(row.size) ?? '' }),
-        message: t(IS_WEB ? 'net.file.largeMessage' : 'net.file.largeMessagePhone'),
-        confirmLabel: t('net.file.download'),
-      })
-      if (!ok) return
+    if (target !== null) void sendDownload({ address: target, name: row.name, size: row.size })
+  }
+
+  /** The row as a file to open, or `null` where files are only downloaded. */
+  const fileOf = (row: FileRow): OpenFile | null => {
+    const target = address(row.name)
+    if (files === null || share === undefined || target === null || row.isFolder) return null
+    return {
+      address: target,
+      name: row.name,
+      size: row.size,
+      modifiedAt: row.modifiedAt,
+      permissions: row.permissions,
+      hostLabel: share.hostLabel,
+      shareLabel: share.shareLabel,
+      readOnly: share.readOnly,
     }
-    try {
-      await downloadShareFile({ hubUrl, headers, deliver }, target, row.name)
-    } catch (err: unknown) {
-      problem({ ...problemOfError('download', err), onRetry: () => void download(row) })
-    }
+  }
+  const withFile = (row: FileRow, run: (open: OpenFiles, file: OpenFile) => void): void => {
+    const file = fileOf(row)
+    if (files !== null && file !== null) run(files, file)
   }
 
   const upload = (): void => {
@@ -403,20 +409,31 @@ export function FilesTab({
     }
   }
 
-  const menuOf = (row: FileRow): readonly FileMenuEntry[] =>
-    fileMenu({
+  const menuOf = (row: FileRow): readonly FileMenuEntry[] => {
+    const file = row.kind === 'file' ? fileOf(row) : null
+    return fileMenu({
       isFolder: row.isFolder,
+      canOpen: file !== null,
+      canShare: file !== null && files?.sharing.canShare(file) === true,
+      canEdit: file !== null && canEditFile(file),
       canDownload: caps.canDownload,
       canWrite: caps.canWrite,
       clipboard: clipboard !== null && listing.kind === 'listed',
       otherPane: other !== null && listing.kind === 'listed',
     })
+  }
   const runAction = (row: FileRow, id: FileMenuId): void => {
     switch (id) {
+      case 'open':
+        return afterMenu(() => withFile(row, (open, file) => open.open(file)))
+      case 'share':
+        return afterMenu(() => withFile(row, (open, file) => open.sharing.send(file)))
+      case 'edit':
+        return withFile(row, (open, file) => open.edit(file))
       case 'info':
         return setPushed({ kind: 'info', row })
       case 'download':
-        return void download(row)
+        return download(row)
       case 'copy':
         return clipRow(row, 'copy')
       case 'move':
@@ -592,6 +609,11 @@ export function FilesTab({
       )}
     />
   )
+  const sent = files?.sharing.share?.address
+  const shareCard =
+    files !== null && sent !== undefined && sent.hostId === hostId && sent.shareId === shareId ? (
+      <ShareCard sharing={files.sharing} />
+    ) : null
   const dropTarget = share === undefined ? null : { hostId: share.hostId, shareId: share.shareId }
   // Files dragged from the computer land in the folder on screen (web and desktop; a plain wrapper on a phone).
   const dropList =
@@ -599,7 +621,7 @@ export function FilesTab({
     uploads !== null &&
     caps.canUpload &&
     dropTarget !== null ? (
-      <KitDropZone style={styles.fill} onFiles={(files) => uploads.add(dropTarget, dir, files)}>
+      <KitDropZone style={styles.fill} onFiles={(dropped) => uploads.add(dropTarget, dir, dropped)}>
         {({ active }) => (
           <View style={styles.fill}>
             {list}
@@ -629,6 +651,7 @@ export function FilesTab({
   return (
     <View style={styles.fill}>
       <View style={styles.fill}>
+        {wide ? shareCard : null}
         <View style={styles.bar}>
           <FilePathBar steps={pathSteps(share?.shareLabel ?? '', crumbs)} onOpen={setDir} />
           <View style={styles.barActions}>
@@ -649,12 +672,14 @@ export function FilesTab({
             ) : null}
           </View>
         </View>
+        {wide ? null : shareCard}
         {uploads === null ? null : (
           <UploadsStrip
             items={uploads.items}
             onCancel={uploads.cancel}
             onRetry={uploads.retry}
             onReplace={uploads.replace}
+            onCopy={uploads.copy}
             onDismiss={uploads.dismiss}
             onClear={uploads.clear}
           />
