@@ -32,8 +32,8 @@ export function readAddonWidget(
   }
   const { hostApi = 1, integrationContext } = entry.requires
   if (hostApi > DASHBOARD_HOST_API) return { status: 'newer', entry, hostApi }
-  // A dashboard belongs to no integration.
-  return entry.hosts.includes('dashboard') && !integrationContext
+  // A dashboard belongs to no integration, and is not the sign-in page.
+  return entry.hosts.includes('dashboard') && !integrationContext && entry.preAuth !== true
     ? { status: 'ok', entry }
     : { status: 'not-here' }
 }

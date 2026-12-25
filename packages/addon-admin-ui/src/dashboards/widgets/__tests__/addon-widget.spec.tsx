@@ -107,6 +107,7 @@ describe('that cannot be drawn', () => {
 
   it.each([
     ['is not for dashboards', listed({ hosts: ['device-tab'] })],
+    ['belongs to the sign-in page', listed({ preAuth: true })],
     [
       'needs an integration',
       listed({ requires: { deviceContext: false, integrationContext: true } }),

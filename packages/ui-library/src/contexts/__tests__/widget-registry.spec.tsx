@@ -26,6 +26,7 @@ const CLOCK = {
   hosts: ['dashboard'],
   requires: { deviceContext: false, integrationContext: false, hostApi: 3 },
   configSchema: { sections: [] },
+  preAuth: true,
 }
 
 function Told() {
@@ -35,7 +36,7 @@ function Told() {
     <>
       <output data-testid="state">{registry.listState}</output>
       <output data-testid="clock">
-        {JSON.stringify([clock?.requires.hostApi, clock?.configSchema])}
+        {JSON.stringify([clock?.requires.hostApi, clock?.configSchema, clock?.preAuth])}
       </output>
     </>
   )
@@ -65,10 +66,10 @@ it.each([
   expect(textOf('state')).toBe(state)
 })
 
-it('hands on the host API and the settings a widget declares', () => {
+it('hands on the host API, the settings and the sign-in mark a widget declares', () => {
   hub.answer.mockReturnValue({ data: [CLOCK], isError: false })
   show()
-  expect(textOf('clock')).toBe('[3,{"sections":[]}]')
+  expect(textOf('clock')).toBe('[3,{"sections":[]},true]')
 })
 
 it('lets the host draw what a slot cannot show', () => {

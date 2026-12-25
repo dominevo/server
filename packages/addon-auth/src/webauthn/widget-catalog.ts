@@ -27,6 +27,7 @@ export const authWebauthnWidgets: readonly WidgetMetadata[] = [
   {
     tab: 'dashboard',
     label: 'Passkeys',
+    labelKey: 'auth:widget.passkey-enrollment.label',
     kind: 'remote' as const,
     remote: {
       remoteName: AUTH_WEBAUTHN_REMOTE_NAME,
@@ -35,6 +36,7 @@ export const authWebauthnWidgets: readonly WidgetMetadata[] = [
     },
     stableId: 'passkey-enrollment',
     description: 'Enroll and manage passkeys (WebAuthn) for your account.',
+    descriptionKey: 'auth:widget.passkey-enrollment.description',
     icon: 'fingerprint',
     bundle: AUTH_WEBAUTHN_BUNDLE,
     hosts: ['dashboard'] as const,

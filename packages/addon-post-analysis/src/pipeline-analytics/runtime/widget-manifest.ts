@@ -20,6 +20,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Audio Level History',
+        labelKey: 'post-analysis:widget.audio-history-chart.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -30,6 +31,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'audio-history-chart',
         description: 'Sparkline of audio dBFS over a configurable window with class hits.',
+        descriptionKey: 'post-analysis:widget.audio-history-chart.description',
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -42,6 +44,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Audio Metrics',
+        labelKey: 'post-analysis:widget.audio-metrics-panel.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -52,6 +55,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'audio-metrics-panel',
         description: 'Live dBFS + dominant class + per-class summary card.',
+        descriptionKey: 'post-analysis:widget.audio-metrics-panel.description',
         icon: 'mic',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -64,6 +68,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Occupancy History',
+        labelKey: 'post-analysis:widget.occupancy-history-chart.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -74,6 +79,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'occupancy-history-chart',
         description: 'Frame-wide tracked-object count over time.',
+        descriptionKey: 'post-analysis:widget.occupancy-history-chart.description',
         icon: 'users',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -86,6 +92,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Motion History',
+        labelKey: 'post-analysis:widget.motion-history-chart.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -96,6 +103,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'motion-history-chart',
         description: 'Histogram of motion events over a configurable window.',
+        descriptionKey: 'post-analysis:widget.motion-history-chart.description',
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -108,6 +116,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Detection History',
+        labelKey: 'post-analysis:widget.detection-history-chart.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -118,6 +127,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'detection-history-chart',
         description: 'Stacked-by-class histogram of object detections.',
+        descriptionKey: 'post-analysis:widget.detection-history-chart.description',
         icon: 'eye',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -130,6 +140,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Live Occupancy',
+        labelKey: 'post-analysis:widget.live-occupancy-panel.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -140,6 +151,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         preAuth: false,
         stableId: 'live-occupancy-panel',
         description: 'Per-zone breakdown + frame-wide aggregate (no polling).',
+        descriptionKey: 'post-analysis:widget.live-occupancy-panel.description',
         icon: 'layers',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
@@ -152,6 +164,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
       {
         tab: 'device-tab',
         label: 'Live Stats',
+        labelKey: 'post-analysis:widget.live-stats.label',
         kind: 'remote' as const,
         remote: {
           remoteName: REMOTE_NAME,
@@ -163,6 +176,7 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         stableId: 'live-stats',
         description:
           'Aggregated live-telemetry tab — occupancy, audio metrics, and the audio/occupancy/motion/detection history charts in one layout.',
+        descriptionKey: 'post-analysis:widget.live-stats.description',
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab'] as const,

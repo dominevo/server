@@ -1,0 +1,51 @@
+/** The widgets this addon declares for `addon-widgets-source.listWidgets`. Pure data. */
+import type { WidgetMetadata } from '@dominevo/types'
+
+export const streamBrokerWidgets: readonly WidgetMetadata[] = [
+  {
+    tab: 'device-tab',
+    label: 'Stream Brokers',
+    labelKey: 'pipeline:widget.stream-broker-panel.label',
+    preAuth: false,
+    kind: 'remote' as const,
+    remote: {
+      remoteName: 'addon_stream_broker_widgets',
+      exposedModule: './widgets',
+      componentKey: 'stream-broker-panel',
+    },
+    stableId: 'stream-broker-panel',
+    description: 'Per-camera stream broker panel with adaptive controls.',
+    descriptionKey: 'pipeline:widget.stream-broker-panel.description',
+    icon: 'radio',
+    bundle: 'remoteEntry.js',
+    hosts: ['device-tab', 'dashboard'] as const,
+    requires: { deviceContext: true, integrationContext: false },
+    defaultSize: 'lg' as const,
+    allowedSizes: ['md', 'lg', 'xl'] as const,
+    defaultColumns: 8,
+    defaultRows: 2,
+  },
+  {
+    tab: 'device-tab',
+    label: 'FFmpeg Parameters',
+    labelKey: 'pipeline:widget.ffmpeg-params.label',
+    preAuth: false,
+    kind: 'remote' as const,
+    remote: {
+      remoteName: 'addon_stream_broker_widgets',
+      exposedModule: './widgets',
+      componentKey: 'ffmpeg-params',
+    },
+    stableId: 'ffmpeg-params',
+    description: 'Per-camera FFmpeg encoding parameter editor.',
+    descriptionKey: 'pipeline:widget.ffmpeg-params.description',
+    icon: 'settings',
+    bundle: 'remoteEntry.js',
+    hosts: ['device-tab'] as const,
+    requires: { deviceContext: true, integrationContext: false },
+    defaultSize: 'md' as const,
+    allowedSizes: ['md', 'lg'] as const,
+    defaultColumns: 6,
+    defaultRows: 2,
+  },
+]

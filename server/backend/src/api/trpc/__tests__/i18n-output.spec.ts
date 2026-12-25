@@ -4,7 +4,7 @@
  * catalog text in the request language, English otherwise).
  */
 import { getCatalogRegistry, resetCatalogRegistryForTests } from '@dominevo/server/system'
-import { userError } from '@dominevo/types'
+import { addonWidgetsCapability, userError } from '@dominevo/types'
 import { TRPCError } from '@trpc/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { formatTrpcError } from '../cap-route-error-formatter.js'
@@ -175,5 +175,98 @@ describe('schema localization middleware', () => {
   it('only touches the methods that serve a schema', async () => {
     const other = await caller(ctxFor('it')).other.getThing()
     expect(other).toEqual(schema)
+  })
+})
+
+describe('the widgets of addons', () => {
+  beforeEach(() => {
+    resetCatalogRegistryForTests()
+    getCatalogRegistry().set(
+      'demo',
+      'it',
+      { 'widget.clock.label': 'Orologio', 'widget.clock.seconds': 'Secondi' },
+      'spec',
+    )
+  })
+  afterEach(() => resetCatalogRegistryForTests())
+
+  const clock = {
+    tab: 'dashboard',
+    label: 'Clock',
+    labelKey: 'demo:widget.clock.label',
+    description: 'What time it is',
+    descriptionKey: 'demo:widget.clock.description',
+    kind: 'remote' as const,
+    remote: { remoteName: 'demo_widgets', exposedModule: './widgets', componentKey: 'clock' },
+    stableId: 'clock',
+    bundle: 'remoteEntry.js',
+    hosts: ['dashboard' as const],
+    requires: {},
+    configSchema: {
+      sections: [
+        {
+          id: 'look',
+          title: 'Look',
+          fields: [
+            {
+              type: 'boolean' as const,
+              key: 'seconds',
+              label: 'Seconds',
+              labelKey: 'demo:widget.clock.seconds',
+            },
+          ],
+        },
+      ],
+    },
+    addonId: 'demo',
+    bundleUrl: '/api/addon-widgets/demo/remoteEntry.js',
+  }
+  const { labelKey: _labelKey, descriptionKey: _descriptionKey, ...unkeyed } = clock
+  // Through the cap's own output schema: a key it does not know would be dropped here.
+  const router = trpcRouter({
+    addonWidgets: trpcRouter({
+      listWidgets: protectedProcedure
+        .output(addonWidgetsCapability.methods.listWidgets.output)
+        .query(() => [clock, { ...unkeyed, stableId: 'unkeyed' }]),
+    }),
+  })
+  const read = (lang?: 'en' | 'it') =>
+    createCallerFactory(router)({
+      user: {
+        id: 'u',
+        username: 'u',
+        isAdmin: false,
+        isApiKey: false,
+        permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+        scopes: ['*'],
+      },
+      ...(lang !== undefined ? { lang } : {}),
+    }).addonWidgets.listWidgets()
+
+  it('are named in the language of the request, their settings included', async () => {
+    const [widget] = await read('it')
+    expect(widget?.label).toBe('Orologio')
+    expect(widget?.configSchema?.sections[0]?.fields[0]).toMatchObject({ label: 'Secondi' })
+  })
+
+  it('keep the English of a text the catalog does not have', async () => {
+    const [widget] = await read('it')
+    expect(widget?.description).toBe('What time it is')
+  })
+
+  it('keep the English when they name no key at all', async () => {
+    const [, widget] = await read('it')
+    expect(widget?.label).toBe('Clock')
+  })
+
+  it.each(['en', undefined] as const)('are in English for a request in %s', async (lang) => {
+    const [widget] = await read(lang)
+    expect(widget?.label).toBe('Clock')
+  })
+
+  it('are in English when the addon ships no such language', async () => {
+    resetCatalogRegistryForTests()
+    const [widget] = await read('it')
+    expect(widget?.label).toBe('Clock')
   })
 })
