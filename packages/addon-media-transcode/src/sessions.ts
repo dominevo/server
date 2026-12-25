@@ -1,0 +1,332 @@
+/**
+ * The open streams: one per person and device, each with a random token, a conversion slot while it
+ * is in use, a folder of its own, and exactly one reason when it ends.
+ */
+import { randomBytes, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import {
+  errMsg,
+  type IMediaTranscodeProvider,
+  type IScopedLogger,
+  type MediaConversionSource,
+  type MediaStreamEndReason,
+  type MediaStreamState,
+  type MediaTranscodeRefusal,
+} from '@dominevo/types'
+import { type AccessVerdict, createAccess, verdictOf } from './access.js'
+import { AHEAD_SEC, BEHIND_SEC, Conversion, type FilmReader } from './conversion.js'
+import { DISK_LIMIT_BYTES, type DiskSpace, diskRefusalOf } from './disk-budget.js'
+import { buildFilmPlaylist, PLAYLIST_FILE } from './playlist.js'
+import { SegmentStore } from './segment-store.js'
+
+/** Streams that may convert at once. A copy costs the disk, hardly the processor. */
+export const SLOTS = 4
+export const RENEW_EVERY_MS = 15_000
+/** Three renewals missed, and no segment asked for: the slot is free. */
+export const SLOT_SILENCE_MS = 45_000
+/** A phone that was locked finds its stream again for this long. */
+export const SLEEP_MS = 15 * 60_000
+export const MAX_AGE_MS = 12 * 60 * 60_000
+const TICK_MS = 5_000
+/** How many ended streams are remembered, to tell their app why. */
+const ENDED_KEPT = 64
+
+export interface SessionsDeps {
+  readonly source: (input: {
+    readonly itemId: string
+    readonly userId: string
+  }) => Promise<MediaConversionSource>
+  readonly read: FilmReader
+  readonly enabled: () => boolean
+  /** Where a stream's folder goes: read once per stream. */
+  readonly folder: () => string
+  /** The free space there; `null` when it cannot be read. */
+  readonly space: (dir: string) => Promise<DiskSpace | null>
+  /** The hub-relative address of a token's own files, without a trailing slash. */
+  readonly addressOf: (token: string) => string
+  readonly logger: IScopedLogger
+  readonly now: () => number
+  readonly settleMs?: number
+  readonly holdMs?: number
+}
+
+type StartInput = Parameters<IMediaTranscodeProvider['start']>[0]
+
+export class StreamSession {
+  readonly streamId = randomUUID()
+  /** 192 random bits: the only authority of the public plane. It is written to no log. */
+  readonly token = randomBytes(24).toString('base64url')
+  readonly tags: Readonly<Record<string, string>>
+  readonly playlist: string
+  readonly startedAt: number
+  state: MediaStreamState['state'] = 'running'
+  heardAt: number
+  sleptAt: number | null = null
+
+  constructor(
+    readonly input: StartInput,
+    readonly store: SegmentStore,
+    readonly access: () => Promise<AccessVerdict>,
+    now: number,
+  ) {
+    this.tags = { itemId: input.itemId, sessionId: this.streamId }
+    this.playlist = buildFilmPlaylist(input.plan.segmentStartsSec, input.plan.durationSec)
+    this.startedAt = now
+    this.heardAt = now
+  }
+}
+
+/** A stream with what makes its segments. */
+export interface LiveSession {
+  readonly session: StreamSession
+  readonly conversion: Conversion
+}
+
+export class StreamSessions {
+  private readonly live = new Map<string, LiveSession>()
+  private readonly ended = new Map<
+    string,
+    { readonly userId: string; readonly reason: MediaStreamEndReason }
+  >()
+  private readonly closing = new Set<Promise<void>>()
+  private readonly timer: NodeJS.Timeout
+  private down = false
+
+  constructor(private readonly deps: SessionsDeps) {
+    this.timer = setInterval(() => void this.tick(), TICK_MS)
+    this.timer.unref()
+  }
+
+  async start(input: StartInput): Promise<Awaited<ReturnType<IMediaTranscodeProvider['start']>>> {
+    const { deps } = this
+    const { itemId, userId, plan } = input
+    const refuse = (
+      reason: MediaTranscodeRefusal,
+      detail: Readonly<Record<string, unknown>> = {},
+    ): { readonly ok: false; readonly reason: MediaTranscodeRefusal } => {
+      deps.logger.info('conversion refused', {
+        tags: { itemId },
+        meta: { reason, cause: plan.cause, ...detail },
+      })
+      return { ok: false, reason }
+    }
+    if (this.down || !deps.enabled()) return refuse('conversion-off')
+
+    let source: MediaConversionSource
+    try {
+      source = await deps.source({ itemId, userId })
+    } catch (error) {
+      return refuse('access-unreadable', { error: errMsg(error) })
+    }
+    if (source.state !== 'visible') return refuse('not-found', { state: source.state })
+    const verdict = verdictOf(source, plan)
+    if (verdict.kind !== 'allowed') return refuse('file-changed')
+
+    const folder = deps.folder()
+    const usedBytes = this.usedBytes()
+    const expectedBytes = Math.round((plan.size / plan.durationSec) * (AHEAD_SEC + BEHIND_SEC))
+    const space = await deps.space(folder)
+    const disk = diskRefusalOf({ usedBytes, expectedBytes, space })
+    if (disk !== null) return refuse(disk, { usedBytes, expectedBytes, ...space })
+
+    // From here to the entry in the map nothing waits: two starts cannot both take the last slot.
+    const before = [...this.live.values()].find(
+      ({ session }) => session.input.userId === userId && session.input.clientId === input.clientId,
+    )
+    const busy = this.running(before)
+    if (busy >= SLOTS) return refuse('converter-busy', { used: busy, limit: SLOTS })
+    if (this.down) return refuse('conversion-off')
+    if (before !== undefined) this.end(before, 'replaced')
+
+    const entry = this.open(input, folder, verdict.path)
+    const { session, conversion } = entry
+    this.live.set(session.token, entry)
+    deps.logger.info('conversion started', {
+      tags: session.tags,
+      meta: {
+        cause: plan.cause,
+        picture: 'copy',
+        sound: plan.audioStream === null ? 'none' : plan.convertSound ? 'convert' : 'copy',
+        startSec: Math.round(plan.startSec),
+        segments: plan.segmentStartsSec.length,
+      },
+    })
+    conversion.begin()
+    return {
+      ok: true,
+      streamId: session.streamId,
+      url: `${deps.addressOf(session.token)}/${PLAYLIST_FILE}`,
+      renewEveryMs: RENEW_EVERY_MS,
+    }
+  }
+
+  async renew(input: {
+    readonly streamId: string
+    readonly userId: string
+  }): Promise<MediaStreamState> {
+    const entry = this.ownedBy(input)
+    if (entry === undefined) return this.endedState(input)
+    const verdict = await this.judge(entry)
+    if (verdict.kind === 'ended') return this.endedState(input)
+    // One that could not be judged keeps its slot: its segments are refused anyway.
+    if (this.live.has(entry.session.token)) this.wake(entry)
+    else return this.endedState(input)
+    return { state: entry.session.state, endReason: null }
+  }
+
+  async close(input: {
+    readonly streamId: string
+    readonly userId: string
+  }): Promise<MediaStreamState> {
+    const entry = this.ownedBy(input)
+    if (entry !== undefined) await this.end(entry, 'closed')
+    return this.endedState(input)
+  }
+
+  byToken(token: string): LiveSession | null {
+    return this.live.get(token) ?? null
+  }
+
+  /** The library's word on a stream now; a stream it no longer allows is ended here. */
+  async judge(entry: LiveSession): Promise<AccessVerdict> {
+    const verdict = await entry.session.access()
+    if (verdict.kind === 'ended') void this.end(entry, verdict.reason)
+    return verdict
+  }
+
+  /** Someone is using this stream. `false`: it ended, or slept and every slot is taken. */
+  wake({ session }: LiveSession): boolean {
+    if (session.state === 'ended') return false
+    session.heardAt = this.deps.now()
+    if (session.state === 'running') return true
+    if (this.running() >= SLOTS) return false
+    session.state = 'running'
+    session.sleptAt = null
+    this.deps.logger.info('conversion woke up', { tags: session.tags })
+    return true
+  }
+
+  /** End every stream and wait until no child and no folder is left. */
+  async shutdown(): Promise<void> {
+    this.down = true
+    clearInterval(this.timer)
+    for (const entry of [...this.live.values()]) void this.end(entry, 'shutdown')
+    await Promise.all(this.closing)
+  }
+
+  async tick(): Promise<void> {
+    const now = this.deps.now()
+    for (const entry of [...this.live.values()]) {
+      const { session, conversion } = entry
+      if (now - session.startedAt >= MAX_AGE_MS) void this.end(entry, 'max-age')
+      else if (session.sleptAt !== null) {
+        if (now - session.sleptAt >= SLEEP_MS) void this.end(entry, 'lease-expired')
+      } else if (now - session.heardAt >= SLOT_SILENCE_MS) {
+        session.state = 'sleeping'
+        session.sleptAt = now
+        this.deps.logger.info('conversion asleep: nobody asks for it', { tags: session.tags })
+        await conversion.stop()
+        if (session.state === 'sleeping') await session.store.prune(() => false)
+      }
+    }
+  }
+
+  // ── internals ──────────────────────────────────────────────────────────
+
+  private open(input: StartInput, folder: string, path: string): LiveSession {
+    const { deps } = this
+    const { itemId, userId, plan } = input
+    const session: StreamSession = new StreamSession(
+      input,
+      new SegmentStore(join(folder, randomUUID())),
+      createAccess({
+        ask: () => deps.source({ itemId, userId }),
+        version: plan,
+        now: deps.now,
+      }),
+      deps.now(),
+    )
+    const conversion = new Conversion({
+      path,
+      plan,
+      store: session.store,
+      read: deps.read,
+      logger: deps.logger,
+      tags: session.tags,
+      mayWrite: () => this.usedBytes() < DISK_LIMIT_BYTES,
+      onFault: (reason, detail) => {
+        const entry = this.live.get(session.token)
+        if (entry !== undefined) void this.end(entry, reason, detail)
+      },
+      now: deps.now,
+      settleMs: deps.settleMs,
+      holdMs: deps.holdMs,
+    })
+    return { session, conversion }
+  }
+
+  private usedBytes(): number {
+    return [...this.live.values()].reduce((sum, { session }) => sum + session.store.bytes, 0)
+  }
+
+  private running(except?: LiveSession): number {
+    return [...this.live.values()].filter(
+      (entry) => entry !== except && entry.session.state === 'running',
+    ).length
+  }
+
+  private ownedBy(input: {
+    readonly streamId: string
+    readonly userId: string
+  }): LiveSession | undefined {
+    return [...this.live.values()].find(
+      ({ session }) => session.streamId === input.streamId && session.input.userId === input.userId,
+    )
+  }
+
+  private endedState(input: {
+    readonly streamId: string
+    readonly userId: string
+  }): MediaStreamState {
+    const known = this.ended.get(input.streamId)
+    return {
+      state: 'ended',
+      endReason: known !== undefined && known.userId === input.userId ? known.reason : null,
+    }
+  }
+
+  /** The first reason is the only one: the token is dead before anything is waited for. */
+  private end(
+    entry: LiveSession,
+    reason: MediaStreamEndReason,
+    detail: Readonly<Record<string, unknown>> = {},
+  ): Promise<void> {
+    const { session, conversion } = entry
+    if (!this.live.delete(session.token)) return Promise.resolve()
+    session.state = 'ended'
+    this.ended.set(session.streamId, { userId: session.input.userId, reason })
+    const [oldest] = this.ended.keys()
+    if (this.ended.size > ENDED_KEPT && oldest !== undefined) this.ended.delete(oldest)
+
+    const close = async (): Promise<void> => {
+      try {
+        await conversion.close()
+        await session.store.destroy()
+      } catch (error) {
+        this.deps.logger.warn('the files of an ended conversion could not be deleted', {
+          tags: session.tags,
+          meta: { error: errMsg(error) },
+        })
+      }
+      const { filmSec, speed } = conversion.produced
+      const line = { tags: session.tags, meta: { reason, filmSec, speed, ...detail } }
+      if (reason === 'converter-failed' || reason === 'format-changed')
+        this.deps.logger.warn('conversion ended', line)
+      else this.deps.logger.info('conversion ended', line)
+    }
+    const closed = close()
+    this.closing.add(closed)
+    void closed.finally(() => this.closing.delete(closed))
+    return closed
+  }
+}

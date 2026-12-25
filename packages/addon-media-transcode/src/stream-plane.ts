@@ -1,0 +1,160 @@
+/**
+ * What a player reads: `/<token>/index.m3u8`, `init.mp4` and the segments. Public, because a
+ * player sends no credential of its own: the token in the path is the authority, it lives in memory
+ * and dies with its stream. The path is therefore written to no log.
+ *
+ * A segment that does not exist yet is HELD, then `503`: never `404`, which the hub counts as a
+ * failure of whoever asks and which a player takes for the end.
+ */
+import { type FileHandle, open } from 'node:fs/promises'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { type DataPlaneHandler, errMsg, type IScopedLogger } from '@dominevo/types'
+import { parseResource } from './playlist.js'
+import type { LiveSession, StreamSessions } from './sessions.js'
+import { sendBody, sendFile, type SendOutcome } from './write-with-drain.js'
+
+/** Where the hub serves this addon's planes. */
+export const HUB_PLANE_BASE = '/addon/media-transcode'
+export const STREAM_PLANE_PREFIX = 'stream'
+/** A peer that takes nothing for this long is cut. */
+export const WRITE_DEADLINE_MS = 30_000
+const RETRY_AFTER_SEC = 2
+
+const PLAYLIST_TYPE = 'application/vnd.apple.mpegurl'
+const VIDEO_TYPE = 'video/mp4'
+
+export interface StreamPlaneDeps {
+  readonly sessions: StreamSessions
+  readonly logger: IScopedLogger
+  readonly writeDeadlineMs?: number
+}
+
+const headers = (type: string, bytes: number): Record<string, string> => ({
+  'Content-Type': type,
+  'Content-Length': String(bytes),
+  'Cache-Control': 'private, no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+})
+
+export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandler {
+  const { sessions, logger } = deps
+  const deadlineMs = deps.writeDeadlineMs ?? WRITE_DEADLINE_MS
+
+  const refuse = async (
+    res: ServerResponse,
+    status: 404 | 405 | 503,
+    entry: LiveSession | null,
+    reason: string,
+  ): Promise<void> => {
+    logger.debug('stream request refused', {
+      ...(entry === null ? {} : { tags: entry.session.tags }),
+      meta: { status, reason },
+    })
+    res.writeHead(status, {
+      ...headers('text/plain', 0),
+      ...(status === 503 ? { 'Retry-After': String(RETRY_AFTER_SEC) } : {}),
+    })
+    await sendBody(res, '', deadlineMs)
+  }
+
+  const report = ({ session }: LiveSession, outcome: SendOutcome, what: string): void => {
+    if (outcome === 'cut')
+      logger.warn('stream request cut: the player takes no bytes', {
+        tags: session.tags,
+        meta: { what, deadlineMs },
+      })
+    else logger.debug('stream request answered', { tags: session.tags, meta: { what, outcome } })
+  }
+
+  /** Whether the stream may be served now; a refusal was already written when not. */
+  const allowed = async (res: ServerResponse, entry: LiveSession): Promise<boolean> => {
+    const verdict = await sessions.judge(entry)
+    if (verdict.kind === 'unreadable') {
+      logger.warn('stream not served: the library did not say who may see it', {
+        tags: entry.session.tags,
+        meta: { error: verdict.error },
+      })
+      await refuse(res, 503, entry, 'access-unreadable')
+      return false
+    }
+    if (verdict.kind === 'allowed' && entry.session.state !== 'ended') return true
+    await refuse(res, 404, entry, 'ended')
+    return false
+  }
+
+  const serveSegment = async (
+    res: ServerResponse,
+    entry: LiveSession,
+    index: number,
+    head: boolean,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const { session, conversion } = entry
+    if (index >= session.input.plan.segmentStartsSec.length)
+      return refuse(res, 404, entry, 'no-such-segment')
+    if (!sessions.wake(entry)) return refuse(res, 503, entry, 'converter-busy')
+    const answer = await conversion.segment(index, signal)
+    if (signal.aborted) return report(entry, 'closed', 'segment')
+    // It may have been held for longer than an answer about access lasts.
+    if (!(await allowed(res, entry))) return
+    if (answer !== 'ready') return refuse(res, 503, entry, answer)
+
+    let file: FileHandle
+    try {
+      file = await open(session.store.pathOf(index), 'r')
+    } catch (error) {
+      // Deleted between the answer and here: the player moved on, or asks again.
+      logger.debug('segment gone before it was read', {
+        tags: session.tags,
+        meta: { error: errMsg(error) },
+      })
+      return refuse(res, 503, entry, 'deleted')
+    }
+    try {
+      const { size } = await file.stat()
+      res.writeHead(200, headers(VIDEO_TYPE, size))
+      report(
+        entry,
+        head ? await sendBody(res, '', deadlineMs) : await sendFile(res, file, size, deadlineMs),
+        'segment',
+      )
+    } finally {
+      await file.close()
+    }
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const head = req.method === 'HEAD'
+    if (req.method !== 'GET' && !head) return refuse(res, 405, null, 'method')
+    const [path = ''] = (req.url ?? '').split('?')
+    const [token = '', name = '', ...rest] = path.replace(/^\//, '').split('/')
+    const entry = sessions.byToken(token)
+    const resource = rest.length === 0 ? parseResource(name) : null
+    if (entry === null || resource === null) return refuse(res, 404, entry, 'unknown')
+
+    const gone = new AbortController()
+    const leave = (): void => gone.abort()
+    res.once('close', leave)
+    try {
+      if (!(await allowed(res, entry))) return
+      const { session, conversion } = entry
+      if (resource.kind === 'segment')
+        return await serveSegment(res, entry, resource.index, head, gone.signal)
+      if (resource.kind === 'playlist') {
+        res.writeHead(200, headers(PLAYLIST_TYPE, Buffer.byteLength(session.playlist)))
+        report(entry, await sendBody(res, head ? '' : session.playlist, deadlineMs), 'playlist')
+        return
+      }
+      if (!sessions.wake(entry)) return await refuse(res, 503, entry, 'converter-busy')
+      const init = await conversion.init(gone.signal)
+      if (gone.signal.aborted) return report(entry, 'closed', 'init')
+      if (!(await allowed(res, entry))) return
+      if (init === null) return await refuse(res, 503, entry, 'late')
+      res.writeHead(200, headers(VIDEO_TYPE, init.length))
+      report(entry, await sendBody(res, head ? '' : init, deadlineMs), 'init')
+    } finally {
+      res.off('close', leave)
+    }
+  }
+}
