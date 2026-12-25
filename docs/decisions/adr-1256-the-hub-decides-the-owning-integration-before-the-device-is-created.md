@@ -65,7 +65,8 @@ created. `deviceManager.previewDeviceOwner` gives the same decision without its 
 Only the hub makes a default integration: an addon that adds a device by itself goes through
 `deviceManager.createDevice` and names none.
 
-An integration created for an add that the provider then fails stays: the next try uses it. A caller that
+An integration created for an add that the provider then fails stays: the next try uses it. A manual add
+that fails after the provider reserved its row leaves that empty row, without an owner; a retry uses it. A caller that
 names a disabled integration is obeyed; only the default choice refuses a switched-off one. Devices without
 an owner from before this rule are still repaired by the boot backfill.
 

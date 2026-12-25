@@ -267,6 +267,9 @@ const IntegrationInstanceRedirectSchema = z.object({
 })
 export type IntegrationInstanceRedirect = z.infer<typeof IntegrationInstanceRedirectSchema>
 
+/** A redirect logs in to the typed address (20 s) and then adds the device through the hub (60 s). */
+const INSTANCE_REDIRECT_TIMEOUT_MS = 90_000
+
 export const integrationInstancesCapability = {
   name: 'integration-instances',
   scope: 'system',
@@ -356,7 +359,12 @@ export const integrationInstancesCapability = {
         kind: z.string().min(1).optional(),
       }),
       IntegrationInstanceRedirectSchema.nullable(),
-      { kind: 'mutation', auth: 'protected', caller: 'scoped' },
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        caller: 'scoped',
+        timeoutMs: INSTANCE_REDIRECT_TIMEOUT_MS,
+      },
     ),
     /** Create or change an integration instance. */
     updateInstance: method(IntegrationInstancePatchSchema, z.object({ ok: z.literal(true) }), {

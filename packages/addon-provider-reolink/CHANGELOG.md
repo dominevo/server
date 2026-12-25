@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A camera counts as reached as soon as it answers a login, so its return after a restart is reported when it is real (#1580)
 - A camera typed into the NVR form is added by the hub like any other, under the one default Reolink integration, and an NVR is never taken for it
+- An integration the addon could not read at start is read again when it is listed, so adding a camera does not stay refused
 
 ## [0.1.12] - 2026-12-24
 

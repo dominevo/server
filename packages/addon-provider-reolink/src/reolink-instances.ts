@@ -277,6 +277,44 @@ export function buildReolinkInstances(
   return instances
 }
 
+/** How long a listing waits for the registry about an integration the cache does not know. */
+export const EVIDENCE_READ_DEADLINE_MS = 3_000
+
+/**
+ * Fill the cache for ONE integration it does not know: the boot read may have failed, and nothing
+ * else asks again. At most one read per integration at a time, and nobody waits for a read already
+ * running: a hub that lists the instances in order to answer that very read must not wait for
+ * itself. A listing that gets no answer says the kind is unread; the next one asks again.
+ */
+function evidenceReader(
+  deps: Pick<ReolinkInstancesDeps, 'registryEvidenceOf'> & {
+    readonly evidenceCache: Pick<ReolinkEvidenceCache, 'get' | 'set'>
+  },
+): (id: string) => Promise<void> {
+  const reading = new Set<string>()
+  const read = async (id: string): Promise<void> => {
+    try {
+      const evidence = await deps.registryEvidenceOf(id)
+      if (evidence !== null) deps.evidenceCache.set(id, evidence)
+    } finally {
+      reading.delete(id)
+    }
+  }
+  return async (id) => {
+    if (deps.evidenceCache.get(id) !== null || reading.has(id)) return
+    reading.add(id)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, EVIDENCE_READ_DEADLINE_MS)
+    })
+    try {
+      await Promise.race([read(id), deadline])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+
 /**
  * The provider handed to the hub: the default integration (no connection) shows no hub form, an
  * NVR / Home Hub one does, and a create wizard (no id yet) sets up a hub.
@@ -294,7 +332,9 @@ export function reolinkInstancesProvider(
   // default integration holds standalone cameras (a scan adds more of them); an NVR / Home Hub
   // integration adopts only its own children (a scan there would offer other hosts, which are new
   // integrations).
+  const fillEvidence = evidenceReader(deps)
   const withAddDevice = async (instance: IntegrationInstance): Promise<IntegrationInstance> => {
+    await fillEvidence(instance.id)
     const isHub = await integrationIsHubCached(instances, deps.evidenceCache, instance.id)
     // The default kind only for an integration the registry named and that is no hub: a hub with
     // a missing host stays testable, and so does one nothing is known about yet.
@@ -364,8 +404,8 @@ export async function integrationIsHub(
 }
 
 /**
- * `integrationIsHub` from the cache alone, for the request path: no evidence yet reads as "not a
- * hub" (the same answer as a registry that cannot name the integration) and never asks the hub.
+ * `integrationIsHub` from the cache alone: no evidence yet reads as "not a hub" (the same answer as
+ * a registry that cannot name the integration) and never asks the hub.
  */
 export async function integrationIsHubCached(
   instances: Pick<RecordIntegrationInstances<ReolinkConnectionBody>, 'getResolved'>,

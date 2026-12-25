@@ -310,6 +310,46 @@ describe('an add that fails takes back only what it made', () => {
   })
 })
 
+describe('a provider that fails after it reserved the row', () => {
+  it('manual creation: the empty row stays without an integration, and a retry uses it', async () => {
+    const w = await castWorld()
+    const one = await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    const create = () =>
+      w.h.provider.createDevice({
+        addonId: CAST,
+        type: DeviceType.Generic,
+        config: { stableId: 'tv-1' },
+      })
+    // The hub does not know the stable id of a manual add, so it cannot tell whose row this is.
+    w.cast.onCreate = async () => {
+      await w.h.provider.allocateDeviceId({ addonId: CAST, stableId: 'tv-1' })
+      throw new Error('login failed')
+    }
+    await expect(create()).rejects.toThrow('login failed')
+    const [left, ...others] = await w.deviceIds()
+    if (left === undefined) throw new Error('no row was left')
+    expect(others).toEqual([])
+    expect(await w.ownerOf(left)).toBeUndefined()
+
+    w.cast.onCreate = async () => {}
+    const device = await create()
+    expect(device.id).toBe(left)
+    expect(await w.ownerOf(left)).toBe(one.id)
+    expect(await w.deviceIds()).toEqual([left])
+  })
+
+  it('adoption: the hub knows the device, and the empty row goes', async () => {
+    const w = await castWorld()
+    await w.integrations.createIntegration({ addonId: CAST, name: 'One' })
+    w.cast.onCreate = async () => {
+      await w.h.provider.allocateDeviceId({ addonId: CAST, stableId: 'tv-1' })
+      throw new Error('login failed')
+    }
+    await expect(w.adopt(CAST, 'tv-1')).rejects.toThrow('login failed')
+    expect(await w.deviceIds()).toEqual([])
+  })
+})
+
 describe('a device that already has an integration', () => {
   it('is not taken by adding it again under another one', async () => {
     const w = await castWorld()

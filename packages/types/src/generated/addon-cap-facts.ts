@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 533 state leaves, 23 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 533 state leaves, 24 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -498,6 +498,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "device-manager": { "migrateDevice": 720000, "runDiscoverySweep": 120000 },
   "device-provider": { "reloadDevice": 180000 },
   "geocoder": { "reverse": 30000, "search": 30000 },
+  "integration-instances": { "redirectInstance": 90000 },
   "llm": { "generate": 600000, "generateVision": 600000 },
   "llm-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
   "local-network": { "scanNetwork": 90000 },

@@ -1023,9 +1023,12 @@ export class ReolinkProviderAddon extends BaseDeviceProvider {
         this.evidenceCache.set(id, evidence)
         return evidence
       } catch (err) {
-        this.ctx.logger.warn('Reolink integration form: instance lookup failed — hub form shown', {
-          meta: { integrationId: id, error: errMsg(err) },
-        })
+        this.ctx.logger.warn(
+          'Reolink: the integration could not be read from the registry — its kind is not known yet',
+          {
+            meta: { integrationId: id, error: errMsg(err) },
+          },
+        )
         return null
       }
     }
