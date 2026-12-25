@@ -193,6 +193,14 @@ function keepWritten(queryClient: QueryClient, key: string, written: Written): v
   )
 }
 
+/** What follows a write, if who asked for it is still on screen. */
+export interface WriteThen {
+  /** The hub said so. */
+  readonly onDone: () => void
+  /** It refused, or did not answer: whether it was done is not known. */
+  readonly onFailed: () => void
+}
+
 export interface CatalogueWrites {
   /** The titles (`titleKey`) a write is under way for. */
   readonly pending: ReadonlySet<string>
@@ -200,8 +208,7 @@ export interface CatalogueWrites {
     title: { readonly kind: TitleKind; readonly tmdbId: number; readonly title: string },
     fromSeason?: number,
   ) => void
-  /** `onDone` runs once the hub said so, if who asked is still on screen. */
-  readonly unfollow: (entry: Followed, onDone?: () => void) => void
+  readonly unfollow: (entry: Followed, then?: WriteThen) => void
 }
 
 export function useCatalogueWrites(): CatalogueWrites {
@@ -245,12 +252,13 @@ export function useCatalogueWrites(): CatalogueWrites {
     [writing.join('\n')],
   )
   const start = useCallback(
-    (write: CatalogueWrite, onDone?: () => void): void => {
+    (write: CatalogueWrite, then?: WriteThen): void => {
       const busy = queryClient
         .getMutationCache()
         .findAll({ mutationKey: WRITE_KEY, status: 'pending' })
         .some(({ state }) => isWrite(state.variables) && state.variables.key === write.key)
-      if (!busy) mutate(write, onDone === undefined ? {} : { onSuccess: onDone })
+      if (!busy)
+        mutate(write, then === undefined ? {} : { onSuccess: then.onDone, onError: then.onFailed })
     },
     [queryClient, mutate],
   )
@@ -266,7 +274,7 @@ export function useCatalogueWrites(): CatalogueWrites {
           title,
           ...(fromSeason === undefined ? {} : { fromSeason }),
         }),
-      unfollow: (entry, onDone) =>
+      unfollow: (entry, then) =>
         start(
           {
             what: 'unfollow',
@@ -274,7 +282,7 @@ export function useCatalogueWrites(): CatalogueWrites {
             id: entry.id,
             title: entry.title,
           },
-          onDone,
+          then,
         ),
     }),
     [pending, start],

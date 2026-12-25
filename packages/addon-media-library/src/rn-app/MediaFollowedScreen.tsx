@@ -14,6 +14,7 @@ import { CatalogueCard } from './components/MediaCatalogueFrame.js'
 import {
   CatalogueAdminOnly,
   CatalogueListSkeleton,
+  CatalogueNotice,
   useSentence,
   usePhrases,
 } from './components/MediaCatalogueParts.js'
@@ -29,7 +30,13 @@ import { MediaSeasonSheet, useSeasonLabel } from './components/MediaSeasonSheet.
 import { MediaSkeleton } from './components/MediaSkeleton.js'
 import { MediaErrorState } from './MediaErrorState.js'
 import { useBottomInset } from './media-bottom-inset.js'
-import { followedPill, isForbidden, titleKey, type TitleKind } from './media-catalogue.js'
+import {
+  followedPill,
+  isForbidden,
+  nextIsInCalendar,
+  titleKey,
+  type TitleKind,
+} from './media-catalogue.js'
 import {
   followedEpisodes,
   followedFacts,
@@ -119,7 +126,8 @@ export function MediaFollowedScreen({ kind, tmdbId }: MediaFollowedScreenProps):
 
 interface TitleProps {
   readonly entry: Followed
-  readonly onReleasing: (entry: Followed) => void
+  /** The title being let go; `null` when the hub did not confirm it: the list is then the only word. */
+  readonly onReleasing: (entry: Followed | null) => void
   /** The hub said it is not followed any more. */
   readonly onReleased: () => void
 }
@@ -157,7 +165,7 @@ function Title({ entry, onReleasing, onReleased }: TitleProps): React.JSX.Elemen
     })
     if (!sure) return
     onReleasing(entry)
-    writes.unfollow(entry, onReleased)
+    writes.unfollow(entry, { onDone: onReleased, onFailed: () => onReleasing(null) })
   }
 
   const head = (
@@ -173,6 +181,13 @@ function Title({ entry, onReleasing, onReleased }: TitleProps): React.JSX.Elemen
           headersFor: urls.headersFor,
         }}
       />
+      {calendar.isError && calendar.data === undefined && nextIsInCalendar(entry) ? (
+        <CatalogueNotice
+          testID="media-followed-next-unread"
+          text={t('media.catalogue.nextEpisodeUnread')}
+          onRetry={() => void calendar.refetch()}
+        />
+      ) : null}
       {entry.kind === 'movie' || unread ? null : episodes !== null ? (
         <MediaFollowedCounts
           held={episodes.held}
@@ -197,11 +212,9 @@ function Title({ entry, onReleasing, onReleased }: TitleProps): React.JSX.Elemen
           : { seasons: { label: seasonLabel(from), onPress: () => setChoosing(true) } })}
         onUnfollow={() => void unfollow()}
       />
-      {entry.kind === 'movie' ? (
-        <Text style={[styles.note, { color: colors.foregroundMuted }]}>
-          {t('media.catalogue.followHint')}
-        </Text>
-      ) : null}
+      <Text style={[styles.note, { color: colors.foregroundMuted }]}>
+        {t('media.catalogue.followHint')}
+      </Text>
     </>
   )
   const below =

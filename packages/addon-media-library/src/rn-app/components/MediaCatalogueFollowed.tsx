@@ -3,23 +3,27 @@
  * all of them or only the ones with something missing. While there is a text in the search field: the
  * ones it matches, at once, and under them the titles found online to follow.
  */
-import React, { useState } from 'react'
+import React, { memo, useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { EmptyState, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
 import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import {
+  calendarByTitle,
   followedLine,
   followedPill,
   lacksSomething,
+  noonToday,
   refusalOf,
   titleKey,
   type CatalogueHit,
   type TitleKind,
 } from '../media-catalogue.js'
 import { matching } from '../media-fuzzy.js'
+import { followedPath } from '../media-routes.js'
 import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useTitleHits, type CatalogueWrites } from '../use-catalogue.js'
 import { useMediaLanguage, useMediaUrls } from '../use-media.js'
+import { useMediaNav } from '../use-media-nav.js'
 import { useMediaT } from '../use-media-t.js'
 import {
   CatalogueHeading,
@@ -43,8 +47,52 @@ export interface MediaCatalogueFollowedProps {
   /** The text looked for among them; empty shows them all. */
   readonly search: string
   readonly writes: CatalogueWrites
-  readonly onOpen: (entry: Followed) => void
 }
+
+/** Nothing of a title is in the calendar: always the same list, so its row is not drawn again. */
+const NOTHING_AHEAD: readonly FollowCalendarItem[] = []
+
+interface FollowedRowProps {
+  readonly entry: Followed
+  /** What the calendar has of this title; `null` while it is not known. */
+  readonly ahead: readonly FollowCalendarItem[] | null
+  readonly first: boolean
+  readonly busy: boolean
+  /** The same for the whole day (`noonToday`). */
+  readonly now: number
+}
+
+/** Drawn again only when something of its title changes, not at each key typed in a search. */
+const FollowedRow = memo(function FollowedRow({
+  entry,
+  ahead,
+  first,
+  busy,
+  now,
+}: FollowedRowProps): React.JSX.Element {
+  const t = useMediaT()
+  const language = useMediaLanguage()
+  const urls = useMediaUrls()
+  const nav = useMediaNav()
+  const say = usePhrases()
+  const pill = followedPill(entry, now)
+  return (
+    <MediaCatalogueRow
+      testID={`media-followed-${titleKey(entry.kind, entry.tmdbId)}`}
+      first={first}
+      title={entry.title}
+      line={say(followedLine(entry, ahead, { now, language }))}
+      poster={{
+        uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
+        headersFor: urls.headersFor,
+      }}
+      busy={busy}
+      end={<CataloguePill pill={pill} />}
+      endLabel={t(pill.key, pill.values)}
+      onPress={() => nav.open(followedPath(entry.kind, entry.tmdbId))}
+    />
+  )
+})
 
 export function MediaCatalogueFollowed({
   query,
@@ -53,29 +101,20 @@ export function MediaCatalogueFollowed({
   onShowAll,
   search,
   writes,
-  onOpen,
 }: MediaCatalogueFollowedProps): React.JSX.Element {
   const t = useMediaT()
-  const language = useMediaLanguage()
-  const urls = useMediaUrls()
-  const say = usePhrases()
-  const now = Date.now()
+  const now = noonToday(Date.now())
+  const ahead = useMemo(() => (calendar === null ? null : calendarByTitle(calendar)), [calendar])
   const row = (entry: Followed, index: number): React.JSX.Element => {
     const key = titleKey(entry.kind, entry.tmdbId)
     return (
-      <MediaCatalogueRow
+      <FollowedRow
         key={key}
-        testID={`media-followed-${key}`}
+        entry={entry}
+        ahead={ahead === null ? null : (ahead.get(entry.id) ?? NOTHING_AHEAD)}
         first={index === 0}
-        title={entry.title}
-        line={say(followedLine(entry, calendar, { now, language }))}
-        poster={{
-          uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
-          headersFor: urls.headersFor,
-        }}
         busy={writes.pending.has(key)}
-        end={<CataloguePill pill={followedPill(entry, now)} />}
-        onPress={() => onOpen(entry)}
+        now={now}
       />
     )
   }

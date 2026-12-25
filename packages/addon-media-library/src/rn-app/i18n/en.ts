@@ -16,6 +16,8 @@ export const EN: MediaCatalog = {
     'media.catalogue.tabTitles': 'Titles',
     'media.catalogue.onlyMissing': 'With missing',
     'media.catalogue.showAllTitles': 'Show all titles',
+    'media.catalogue.showAll': 'Show all {{count}}',
+    'media.catalogue.nextEpisodeUnread': 'The next episode could not be read.',
     'media.catalogue.shownOf_one': '{{shown}} of {{count}} title',
     'media.catalogue.shownOf_other': '{{shown}} of {{count}} titles',
     'media.catalogue.nextEpisode': 'next: {{code}} {{date}}',

@@ -100,6 +100,7 @@ export function MediaCatalogueCalendar({
             <CatalogueHeading text={heading(day)} strong={day.today} />
             {day.items.map((item, index) => {
               const entry = titles.get(item.followId)
+              const pill = item.hasFile === true ? ARRIVED : UPCOMING
               return (
                 <MediaCatalogueRow
                   key={
@@ -116,7 +117,8 @@ export function MediaCatalogueCalendar({
                     uri: urls.resolve(entry?.posterPath ?? entry?.onlinePosterUrl ?? null),
                     headersFor: urls.headersFor,
                   }}
-                  end={<CataloguePill pill={item.hasFile === true ? ARRIVED : UPCOMING} />}
+                  end={<CataloguePill pill={pill} />}
+                  endLabel={t(pill.key, pill.values)}
                   testID={`media-calendar-row-${item.followId}`}
                   {...(entry === undefined ? {} : { onPress: () => onOpen(entry) })}
                 />

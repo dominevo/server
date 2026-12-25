@@ -16,6 +16,8 @@ export const IT: MediaCatalog = {
     'media.catalogue.tabTitles': 'Titoli',
     'media.catalogue.onlyMissing': 'Con mancanti',
     'media.catalogue.showAllTitles': 'Mostra tutti i titoli',
+    'media.catalogue.showAll': 'Mostra tutti ({{count}})',
+    'media.catalogue.nextEpisodeUnread': 'Non riesco a leggere il prossimo episodio.',
     'media.catalogue.shownOf_one': '{{shown}} di {{count}} titolo',
     'media.catalogue.shownOf_other': '{{shown}} di {{count}} titoli',
     'media.catalogue.nextEpisode': 'prossimo: {{code}} {{date}}',

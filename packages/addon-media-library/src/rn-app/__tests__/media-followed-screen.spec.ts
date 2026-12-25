@@ -128,7 +128,7 @@ describe('a series', () => {
     expect(screen.queryByTestId('media-season-1-held')).toBeNull()
   })
 
-  it('on a computer every season that lacks something is open, in a card with its count', async () => {
+  it('on a computer the newest seasons that lack something are open, in a card with its count', async () => {
     Platform.OS = 'web'
     windowSize.width = 1440
     mountScreen(
@@ -146,6 +146,71 @@ describe('a series', () => {
     await screen.findByTestId('media-followed-seasons')
     expect(rows()).toEqual(['3-2', '3-3', '3-4', '2-2'])
     expect(screen.getByText('6 out · 1 coming')).toBeTruthy()
+  })
+
+  it('a series that lacks everything opens on a few rows of its newest seasons, and shows all on request', async () => {
+    Platform.OS = 'web'
+    windowSize.width = 1440
+    const all = Array.from({ length: 30 }, (_, s) =>
+      Array.from({ length: 25 }, (_, e) => ep(s + 1, e + 1, false)),
+    ).flat()
+    mountScreen(
+      createElement(
+        MediaFrameProvider,
+        { initial: 'catalogue', onRoot: () => undefined, onSettings: () => undefined },
+        createElement(MediaFollowedScreen, { kind: 'series', tmdbId: 7 }),
+      ),
+      {
+        'mediaLibrary.listFollowed': [SERIES],
+        'mediaLibrary.calendar': [],
+        'mediaLibrary.followEpisodes': all,
+      },
+    )
+    await screen.findByTestId('media-followed-seasons')
+    expect(rows()).toHaveLength(3 * 8)
+    expect(rows().at(-1)).toBe('28-8')
+    fireEvent.click(screen.getByTestId('media-season-30-all'))
+    expect(rows().filter((id) => id?.startsWith('30-'))).toHaveLength(25)
+    expect(rows()).toHaveLength(25 + 2 * 8)
+    expect(screen.getAllByText('Show all 25')).toHaveLength(2)
+  })
+
+  it('says that following downloads nothing', async () => {
+    open()
+    expect(await screen.findByText(/By itself it does not download anything/)).toBeTruthy()
+  })
+
+  it('when the calendar cannot be read it says the next episode is not known, and reads it again', async () => {
+    let up = false
+    open({
+      listFollowed: [{ ...SERIES, nextAirDate: '2099-01-01' }],
+      calendar: () => {
+        if (!up) throw new Error('no answer')
+        return [
+          {
+            kind: 'series',
+            followId: 'f1',
+            seriesTitle: 'Cinder Bay',
+            season: 3,
+            episode: 4,
+            title: null,
+            airDate: '2099-01-01',
+            hasFile: false,
+          },
+        ]
+      },
+    })
+    await screen.findByText('The next episode could not be read.')
+    up = true
+    fireEvent.click(screen.getByTestId('media-followed-next-unread-retry'))
+    await screen.findByText(/next: S03E04/)
+    expect(screen.queryByTestId('media-followed-next-unread')).toBeNull()
+  })
+
+  it('an unread calendar is not mentioned where no next episode is left out', async () => {
+    open({ calendar: refuse })
+    await screen.findByTestId('media-followed-seasons')
+    expect(screen.queryByTestId('media-followed-next-unread')).toBeNull()
   })
 
   it('the seasons it is not followed from are named and cannot be opened', async () => {
@@ -232,6 +297,22 @@ describe('what can be done', () => {
     // on its way out the page is still the title's
     expect(screen.queryByText('You do not follow this title')).toBeNull()
     expect(screen.getByText('Cinder Bay')).toBeTruthy()
+  })
+
+  it('let go by the hub without an answer, it is not shown as followed once the list lacks it', async () => {
+    let list: readonly unknown[] = [SERIES]
+    open({
+      listFollowed: () => list,
+      unfollow: () => {
+        list = []
+        throw new Error('timed out')
+      },
+    })
+    fireEvent.click(await screen.findByTestId('media-follow-stop'))
+    await screen.findByText('You do not follow this title')
+    expect(fakeHost.notices).toHaveLength(1)
+    expect(screen.queryByTestId('media-follow-stop')).toBeNull()
+    expect(back()).toBe(0)
   })
 
   it('stays after a no, and after a refusal', async () => {

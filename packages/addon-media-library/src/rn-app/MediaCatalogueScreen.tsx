@@ -133,7 +133,6 @@ function Catalogue(): React.JSX.Element {
         onShowAll={() => setOnlyMissing(false)}
         search={query}
         writes={writes}
-        onOpen={openTitle}
       />
       {query === '' ? null : (
         <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />

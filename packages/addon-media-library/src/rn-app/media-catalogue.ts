@@ -320,6 +320,29 @@ function movieNews(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
   ]
 }
 
+/** Whether what comes next of it is said from the calendar: without the calendar the line leaves it out. */
+export function nextIsInCalendar(entry: Followed): boolean {
+  return (
+    entry.kind === 'series' &&
+    entry.catalogRefreshedAt !== null &&
+    entry.nextAirDate !== null &&
+    (entry.airedCount ?? 0) > 0
+  )
+}
+
+/** The calendar by the title it is of (`followId`), each title's releases in their order. */
+export function calendarByTitle(
+  calendar: readonly FollowCalendarItem[],
+): ReadonlyMap<string, readonly FollowCalendarItem[]> {
+  const titles = new Map<string, FollowCalendarItem[]>()
+  for (const item of calendar) {
+    const own = titles.get(item.followId)
+    if (own === undefined) titles.set(item.followId, [item])
+    else own.push(item)
+  }
+  return titles
+}
+
 /** The part of the line of a title that changes with time: what is out, what comes next. */
 export function followedNews(
   entry: Followed,
@@ -364,6 +387,11 @@ export function followedPill(entry: Followed, now: number): FollowPill {
 /** Whether something of it is out and not in the library: what its pill counts. */
 export function lacksSomething(entry: Followed, now: number): boolean {
   return followedPill(entry, now).tone === 'degraded'
+}
+
+/** The same moment for the whole of a day: what is said of a title changes only from a day to the next. */
+export function noonToday(now: number): number {
+  return new Date(now).setHours(12, 0, 0, 0)
 }
 
 /** `YYYY-MM-DD` of a moment, here. */

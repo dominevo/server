@@ -72,7 +72,6 @@ describe('an episode', () => {
     // as the hub counts it: the number beside the title and the rows are then the same
     ['out today', { hasFile: false, airDate: TODAY }, 'missing'],
     ['out tomorrow', { hasFile: false, airDate: '2026-12-26' }, 'coming'],
-    ['without a date', { hasFile: false, airDate: null }, 'coming'],
   ])('%s', (_, over, state) => {
     expect(episodeState(ep(1, 1, over), NOW)).toBe(state)
   })
@@ -111,20 +110,39 @@ describe('the seasons', () => {
 
   it('are the newest first, their episodes in order, each counted once', () => {
     const { seasons, before, ...total } = followedEpisodes(ALL, 1, NOW)
-    expect(seasons.map((s) => s.season)).toEqual([4, 3, 2, 1])
-    expect(seasons[2]?.episodes.map((e) => e.episode)).toEqual([1, 2])
+    expect(seasons.map((s) => s.season)).toEqual([3, 2, 1])
+    expect(seasons[1]?.episodes.map((e) => e.episode)).toEqual([1, 2])
     expect(before).toBeNull()
-    expect(total).toEqual({ held: 2, missing: 2, coming: 2 })
+    expect(total).toEqual({ held: 2, missing: 2, coming: 1 })
   })
 
   it('that are not followed are named apart and count for nothing', () => {
     const { seasons, before, missing, held } = followedEpisodes(ALL, 3, NOW)
-    expect(seasons.map((s) => s.season)).toEqual([4, 3])
+    expect(seasons.map((s) => s.season)).toEqual([3])
     expect(before).toEqual({ from: 1, to: 2 })
     expect({ missing, held }).toEqual({ missing: 1, held: 0 })
   })
 
-  it('open by themselves only where something is missing: the newest, or all with room for it', () => {
+  it('an episode without a date and a file is left out, as the hub does: an ended series is complete', () => {
+    const undated = { airDate: null }
+    const { seasons, ...total } = followedEpisodes(
+      [ep(1, 1), ep(1, 2, undated), ep(1, 3, { ...out, ...undated })],
+      1,
+      NOW,
+    )
+    expect(total).toMatchObject({ held: 2, missing: 0, coming: 0 })
+    expect(seasons.map((s) => s.episodes.map((e) => e.episode))).toEqual([[1, 2]])
+    expect(seasons.map((s) => seasonPill(s).key)).toEqual(['media.catalogue.complete'])
+  })
+
+  it('with room for it only the newest few open, however many lack something', () => {
+    const many = Array.from({ length: 30 }, (_, n) => ep(n + 1, 1, out))
+    const { seasons } = followedEpisodes(many, 1, NOW)
+    expect(openSeasons(seasons, true)).toEqual([30, 29, 28])
+    expect(openSeasons(seasons, false)).toEqual([30])
+  })
+
+  it('open by themselves only where something is missing: the newest, or more with room for it', () => {
     const { seasons } = followedEpisodes(ALL, 1, NOW)
     expect(openSeasons(seasons, false)).toEqual([3])
     expect(openSeasons(seasons, true)).toEqual([3, 2])

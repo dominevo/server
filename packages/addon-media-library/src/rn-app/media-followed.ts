@@ -2,7 +2,8 @@
  * media-followed — the page of a followed title, pure: its episodes gathered in seasons, each episode
  * in the library, missing or still to come, and what is said of the title above them.
  *
- * "Missing" is counted as the hub counts it: out today or before, and not in the library.
+ * "Missing" is counted as the hub counts it: out today or before, and not in the library. An episode
+ * without a date and without a file is left out, as the hub leaves it out: it may never come.
  */
 import type { FollowCalendarItem, Followed, FollowEpisode } from '@dominevo/types'
 import {
@@ -37,6 +38,7 @@ export function parseFollowEpisode(raw: unknown): FollowEpisode | null {
 
 export type EpisodeState = 'held' | 'missing' | 'coming'
 
+/** Of an episode that is listed: one without a file has a date. */
 export function episodeState(episode: FollowEpisode, now: number): EpisodeState {
   if (episode.hasFile) return 'held'
   return episode.airDate !== null && episode.airDate <= dayKey(now) ? 'missing' : 'coming'
@@ -60,13 +62,16 @@ export interface FollowedEpisodes extends EpisodeCounts {
   readonly before: { readonly from: number; readonly to: number } | null
 }
 
+const isListed = (episode: FollowEpisode): boolean => episode.hasFile || episode.airDate !== null
+
 const byNumber = (a: FollowEpisode, b: FollowEpisode): number => a.episode - b.episode
 
 export function followedEpisodes(
-  episodes: readonly FollowEpisode[],
+  all: readonly FollowEpisode[],
   fromSeason: number,
   now: number,
 ): FollowedEpisodes {
+  const episodes = all.filter(isListed)
   const numbers = [...new Set(episodes.map((episode) => episode.season))].sort((a, b) => b - a)
   const seasons = numbers
     .filter((season) => season >= fromSeason)
@@ -96,10 +101,13 @@ export function followedEpisodes(
   }
 }
 
-/** The seasons that open by themselves: the newest that lacks something, or with the room for it all of them. */
+/** With the room for it, this many seasons open by themselves: a series just followed may lack them all. */
+export const ROOMY_OPEN_SEASONS = 3
+
+/** The seasons that open by themselves: the newest that lacks something, or with the room for it the newest few. */
 export function openSeasons(seasons: readonly FollowedSeason[], roomy: boolean): readonly number[] {
   const lacking = seasons.filter((season) => season.missing > 0).map((season) => season.season)
-  return roomy ? lacking : lacking.slice(0, 1)
+  return lacking.slice(0, roomy ? ROOMY_OPEN_SEASONS : 1)
 }
 
 export function seasonPill({ held, missing, coming }: EpisodeCounts): FollowPill {

@@ -351,7 +351,7 @@ describe('the titles and what they lack', () => {
     airedCount: 20,
     ...over,
   })
-  const airing = (followId: string, episode: number): unknown => ({
+  const airing = (followId: string, episode: number) => ({
     kind: 'series',
     followId,
     seriesTitle: 'x',
@@ -379,6 +379,17 @@ describe('the titles and what they lack', () => {
     expect(row.getByText('3 missing')).toBeTruthy()
     expect(screen.getAllByRole('tab').map((e) => e.textContent)).toEqual(['Titles', 'Calendar'])
     expect(screen.getByText('3 titles')).toBeTruthy()
+  })
+
+  it('a row is read out with what its pill says, in both lists', async () => {
+    open({
+      listFollowed: LIST,
+      calendar: [airing('f1', 6), { ...airing('f2', 1), hasFile: true }],
+    })
+    await screen.findByRole('button', { name: /^Amber Station\. .*\. 3 missing$/ })
+    tab('Calendar')
+    await screen.findByRole('button', { name: /^x\. S03E06\. Coming$/ })
+    expect(screen.getByRole('button', { name: /^x\. S03E01\. Arrived$/ })).toBeTruthy()
   })
 
   it('“With missing” counts the titles that lack something, shows only them, and lets go', async () => {
