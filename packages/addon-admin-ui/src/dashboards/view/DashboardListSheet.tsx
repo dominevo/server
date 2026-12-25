@@ -8,16 +8,18 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  KebabMenu,
   Skeleton,
 } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
-import { Check, Plus } from 'lucide-react'
+import { Check, Copy, Plus, Trash2 } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DashboardSummary } from '../data/port'
 import { useDashboardList } from '../data/use-dashboards'
 import { TONE_FILL, useIcon } from '../widgets/TileFrame'
 import { ReadFailed } from './states'
+import { type DashboardActions, useDashboardActions } from './use-dashboard-actions'
 
 const DEFAULT_ICON = 'layout-dashboard'
 
@@ -34,20 +36,25 @@ interface RowProps {
   readonly one: DashboardSummary
   readonly callerId: string
   readonly current: boolean
+  readonly actions: DashboardActions
   readonly onOpen: (id: string) => void
 }
 
-function Row({ one, callerId, current, onOpen }: RowProps): ReactNode {
+function Row({ one, callerId, current, actions, onOpen }: RowProps): ReactNode {
   const { t } = useTranslation()
   const Icon = useIcon(one.icon ?? DEFAULT_ICON)
+  const copied = actions.copies.has(one.id)
   return (
-    <li className="border-b border-border">
+    <li
+      data-new={copied ? '' : undefined}
+      className={cn('flex items-center gap-1 border-b border-border', copied && 'bg-primary/10')}
+    >
       <Button
         type="button"
         variant="unstyled"
         aria-current={current ? 'page' : undefined}
         onClick={() => onOpen(one.id)}
-        className="flex w-full cursor-pointer items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           className={cn(
@@ -67,6 +74,29 @@ function Row({ one, callerId, current, onOpen }: RowProps): ReactNode {
         </span>
         {current && <Check className="size-5 shrink-0 text-primary" aria-hidden />}
       </Button>
+      <KebabMenu
+        dots="horizontal"
+        title={t('dashboards.list.actions', { title: one.title })}
+        sheetTitle={one.title}
+        triggerClassName="shrink-0 p-2.5"
+        items={[
+          {
+            id: 'duplicate',
+            label: t('dashboards.duplicate.menu'),
+            icon: Copy,
+            onClick: () => void actions.duplicate(one),
+          },
+          {
+            id: 'delete',
+            label: t('dashboards.delete.menu'),
+            icon: Trash2,
+            danger: true,
+            separatorBefore: true,
+            hidden: one.access !== 'owner',
+            onClick: () => void actions.remove(one),
+          },
+        ]}
+      />
     </li>
   )
 }
@@ -76,6 +106,8 @@ export interface DashboardListProps {
   readonly currentId: string | undefined
   readonly onOpen: (id: string) => void
   readonly onNew: () => void
+  /** The hub no longer has this one. */
+  readonly onDeleted: (id: string) => void
 }
 
 export function DashboardList({
@@ -83,9 +115,11 @@ export function DashboardList({
   currentId,
   onOpen,
   onNew,
+  onDeleted,
 }: DashboardListProps): ReactNode {
   const { t } = useTranslation()
   const list = useDashboardList(callerId)
+  const actions = useDashboardActions(callerId, onDeleted)
   return (
     <div>
       {list.data?.length === 0 && (
@@ -99,6 +133,7 @@ export function DashboardList({
               one={one}
               callerId={callerId}
               current={one.id === currentId}
+              actions={actions}
               onOpen={onOpen}
             />
           ))}

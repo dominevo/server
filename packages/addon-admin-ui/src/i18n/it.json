@@ -16235,7 +16235,8 @@
       "someoneElses": "Di un'altra persona",
       "shared": "Condivisa con te",
       "canEdit": "puoi modificarla",
-      "viewOnly": "sola lettura"
+      "viewOnly": "sola lettura",
+      "actions": "Azioni di {{title}}"
     },
     "new": {
       "title": "Nuova dashboard",
@@ -16450,6 +16451,21 @@
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
-    "hubError": "L'hub ha risposto con un errore: {{message}}"
+    "hubError": "L'hub ha risposto con un errore: {{message}}",
+    "duplicate": {
+      "menu": "Duplica",
+      "name": "{{title}} (copia)",
+      "failed": "La dashboard non è stata duplicata",
+      "notSent": "L'hub non è connesso: non è stato duplicato nulla. Riprova quando torna."
+    },
+    "delete": {
+      "menu": "Elimina",
+      "title": "Eliminare “{{title}}”?",
+      "message": "La perde anche chi la usa perché l'hai condivisa. Non si può annullare.",
+      "messageOfOther": "È di un'altra persona, che la perde insieme a tutti quelli con cui è condivisa. Non si può annullare.",
+      "confirm": "Elimina",
+      "notAllowed": "Non hai il permesso di eliminarla.",
+      "notSent": "L'hub non è connesso: non è stato eliminato nulla. Riprova quando torna."
+    }
   }
 }

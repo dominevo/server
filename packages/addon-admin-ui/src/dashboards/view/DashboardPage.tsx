@@ -91,6 +91,11 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
             close()
             if (next !== id) void navigate(dashboardPath(base, next))
           }}
+          onDeleted={(gone) => {
+            if (gone !== id) return
+            close()
+            void navigate(base, { replace: true })
+          }}
           onNew={() => {
             close()
             void create()

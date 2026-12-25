@@ -13829,6 +13829,12 @@
           "doc": "A visible label on the trigger, beside the dots (\"More\"). For a menu that stands in for several labelled buttons — a page header on a phone "
         },
         {
+          "name": "sheetTitle",
+          "type": "string",
+          "optional": true,
+          "doc": "Compact windows only: the title of the sheet the items open in, when it is not the trigger's."
+        },
+        {
           "name": "dots",
           "type": "'vertical' | 'horizontal'",
           "optional": true,

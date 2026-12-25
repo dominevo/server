@@ -17,6 +17,9 @@ import { SAFETY_READ_MS } from './page-tiles'
 import type {
   Dashboard,
   DashboardCreateAnswer,
+  DashboardDeleteAnswer,
+  DashboardDuplicate,
+  DashboardDuplicateAnswer,
   DashboardReadAnswer,
   DashboardSummary,
   DashboardsPort,
@@ -116,6 +119,56 @@ export function useCreateDashboard(
         // The hub may have made it all the same.
         void queries.invalidateQueries({ queryKey: listKey(callerId) })
         throw error
+      }
+    },
+    [port, queries, callerId],
+  )
+}
+
+/** Copies a dashboard; the copy is read from memory and is in the list. */
+export function useDuplicateDashboard(
+  callerId: string,
+): (copy: DashboardDuplicate) => Promise<DashboardDuplicateAnswer> {
+  const port = useDashboardsPort()
+  const queries = useQueryClient()
+  return useCallback(
+    async (copy) => {
+      try {
+        const answer = await port.duplicate(copy)
+        if (answer.status === 'saved') await remember(queries, callerId, answer.dashboard)
+        return answer
+      } catch (error) {
+        // The hub may have made it all the same.
+        void queries.invalidateQueries({ queryKey: listKey(callerId) })
+        throw error
+      }
+    },
+    [port, queries, callerId],
+  )
+}
+
+/** Deletes a dashboard; one that is gone, by whoever, is off the list at once. */
+export function useDeleteDashboard(
+  callerId: string,
+): (id: string) => Promise<DashboardDeleteAnswer> {
+  const port = useDashboardsPort()
+  const queries = useQueryClient()
+  return useCallback(
+    async (id) => {
+      const list = listKey(callerId)
+      try {
+        const answer = await port.delete(id)
+        if (answer.status !== 'refused') {
+          // No older read may bring it back.
+          await queries.cancelQueries({ queryKey: list })
+          queries.setQueryData<readonly DashboardSummary[]>(list, (all) =>
+            all?.filter((one) => one.id !== id),
+          )
+          queries.removeQueries({ queryKey: dashboardKey(callerId, id), type: 'inactive' })
+        }
+        return answer
+      } finally {
+        void queries.invalidateQueries({ queryKey: list })
       }
     },
     [port, queries, callerId],

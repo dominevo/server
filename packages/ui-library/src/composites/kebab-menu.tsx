@@ -65,6 +65,8 @@ export interface KebabMenuProps {
    * a bare icon would not say what it holds.
    */
   readonly label?: string
+  /** Compact windows only: the title of the sheet the items open in, when it is not the trigger's. */
+  readonly sheetTitle?: string
   /** How the dots of the trigger lie (default `vertical`). */
   readonly dots?: 'vertical' | 'horizontal'
 }
@@ -75,6 +77,7 @@ export function KebabMenu({
   triggerClassName,
   title = 'More actions',
   label,
+  sheetTitle,
   dots = 'vertical',
 }: KebabMenuProps): JSX.Element | null {
   const [open, setOpen] = useState(false)
@@ -98,7 +101,11 @@ export function KebabMenu({
         <Dots className="h-4 w-4" />
         {label !== undefined && <span className="pr-1 text-xs font-medium">{label}</span>}
       </PopoverTrigger>
-      <PopoverContent align="end" sheetTitle={label ?? title} className="min-w-[200px] p-1">
+      <PopoverContent
+        align="end"
+        sheetTitle={sheetTitle ?? label ?? title}
+        className="min-w-[200px] p-1"
+      >
         {header && (
           <div className="px-2 py-1 text-caption uppercase tracking-wider text-foreground-subtle">
             {header}

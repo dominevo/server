@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The segmented switch can draw its icons alone
 - A page that hosts addon widgets can tell a list not read yet from a missing widget, and draw its own message for a widget that cannot be shown
+- The sheet an actions menu opens in on a phone can be titled with the thing it acts on
 
 ## [0.1.105] - 2026-12-25
 

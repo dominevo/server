@@ -255,10 +255,10 @@ describe('the list', () => {
     const list = await screen.findByRole('dialog')
     expect(
       within(list)
-        .getByRole('button', { name: /Our home/ })
+        .getByRole('button', { name: /^Our home/ })
         .getAttribute('aria-current'),
     ).toBe('page')
-    fireEvent.click(within(list).getByRole('button', { name: /Cottage/ }))
+    fireEvent.click(within(list).getByRole('button', { name: /^Cottage/ }))
     expect(await screen.findByRole('heading', { name: 'Cottage' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })

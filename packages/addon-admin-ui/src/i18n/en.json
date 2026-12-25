@@ -16213,7 +16213,8 @@
       "someoneElses": "Someone else's",
       "shared": "Shared with you",
       "canEdit": "can edit",
-      "viewOnly": "view only"
+      "viewOnly": "view only",
+      "actions": "Actions of {{title}}"
     },
     "new": {
       "title": "New dashboard",
@@ -16428,6 +16429,21 @@
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",
-    "hubError": "The hub answered with an error: {{message}}"
+    "hubError": "The hub answered with an error: {{message}}",
+    "duplicate": {
+      "menu": "Duplicate",
+      "name": "{{title}} (copy)",
+      "failed": "The dashboard was not duplicated",
+      "notSent": "The hub is not connected: nothing was duplicated. Try again when it is back."
+    },
+    "delete": {
+      "menu": "Delete",
+      "title": "Delete “{{title}}”?",
+      "message": "Whoever uses it because you shared it loses it too. This cannot be undone.",
+      "messageOfOther": "It belongs to somebody else, who loses it with everyone it is shared with. This cannot be undone.",
+      "confirm": "Delete",
+      "notAllowed": "You are not allowed to delete it.",
+      "notSent": "The hub is not connected: nothing was deleted. Try again when it is back."
+    }
   }
 }
