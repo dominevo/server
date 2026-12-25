@@ -6,6 +6,7 @@
 import {
   forbiddenError,
   type AppRule,
+  type AppRuleChangeResult,
   type AppRuleSource,
   type AppRuleSourceStatus,
   type CapCaller,
@@ -25,7 +26,7 @@ import {
   type DeviceSight,
   type WhoSeesDevice,
 } from './rule-devices.js'
-import { NOT_FOUND, refused, type Refused } from './rule-refusals.js'
+import { NOT_FOUND, refused, type NotFound, type Refused } from './rule-refusals.js'
 import {
   askChange,
   readKinds,
@@ -37,6 +38,7 @@ import {
 } from './rule-sources.js'
 import {
   judgeTargets,
+  knownTargetsOf,
   sendsNotShown,
   isWholeRead,
   targetOptionsFor,
@@ -162,6 +164,17 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     }
   }
 
+  /** The answer of a change, its rule told like one of `list`: read after the change. */
+  async function told(
+    { caller }: Pick<Ask, 'caller'>,
+    result: RuleChangeResult,
+  ): Promise<AppRuleChangeResult> {
+    if (result.status !== 'saved' && result.status !== 'conflict') return result
+    const { rule } = result
+    const read = targetIdsOf(rule).length === 0 ? null : await targetsOrNull()
+    return { ...result, rule: { ...rule, ...knownTargetsOf(rule.targets, read, caller) } }
+  }
+
   async function usersOrNull(): Promise<readonly AppRulesUser[] | null> {
     try {
       return await deps.users()
@@ -254,7 +267,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     ask: Ask,
     id: string,
     ownerUserId: string | undefined,
-  ): Promise<FoundRule | RuleChangeResult> {
+  ): Promise<FoundRule | Refused | NotFound> {
     const { caller, locale } = ask
     const loaded = await load(ask, caller.userId)
     if ('status' in loaded) return loaded
@@ -406,7 +419,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
     ])
     const unavailable: SourceList = { status: { addonId, status: 'unavailable' }, rules: [] }
     if (kinds.status !== 'ok') return unavailable
-    // The list shows no form, so the targets are not read for it.
+    // The list shows no form, so the targets do not matter here.
     const visible = visibleKinds(kinds.value, caller, null)
     if (visible === null && !caller.isAdmin) return null
     if (read.status !== 'ok') return unavailable
@@ -482,12 +495,17 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       ])
       const names = new Map((users ?? []).map((user) => [user.id, user.name]))
       const shown = answers.filter((answer) => answer !== null)
-      const rules = shown.flatMap(({ status, rules: read }) =>
-        read.map((rule): AppRule => {
+      const namesTargets = shown.some(({ rules: theirs }) =>
+        theirs.some(({ targets }) => targets.kind === 'ids' && targets.ids.length > 0),
+      )
+      const targets = namesTargets ? await targetsOrNull() : null
+      const rules = shown.flatMap(({ status, rules: theirs }) =>
+        theirs.map((rule): AppRule => {
           const ownerName = rule.ownerUserId === null ? undefined : names.get(rule.ownerUserId)
           return {
             ...rule,
             addonId: status.addonId,
+            ...knownTargetsOf(rule.targets, targets, caller),
             ...(ownerName !== undefined ? { ownerName } : {}),
           }
         }),
@@ -518,7 +536,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
           config: mergeRuleConfig(kind.defaults, input.config),
           ...inLocale(locale),
         }
-        return store(ask, made, rule, null)
+        return told(ask, await store(ask, made, rule, null))
       }
 
       const found = await find(ask, input.id, ownerUserId)
@@ -530,7 +548,9 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
       if (ownerUserId !== undefined && ownerUserId !== rule.ownerUserId) {
         return refused(caller.isAdmin ? 'owner-fixed' : 'owner-not-allowed', locale)
       }
-      if (input.ifRev !== undefined && input.ifRev !== rule.rev) return { status: 'conflict', rule }
+      if (input.ifRev !== undefined && input.ifRev !== rule.rev) {
+        return told(ask, { status: 'conflict', rule })
+      }
       const chooser = await chooserFor(caller, rule.ownerUserId, locale)
       if ('status' in chooser) return chooser
       const changed: SaveSourceRuleInput = {
@@ -544,7 +564,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
         config: mergeRuleConfig(rule.config, input.config),
         ...inLocale(locale),
       }
-      return store(ask, { source, kind, chooser }, changed, rule)
+      return told(ask, await store(ask, { source, kind, chooser }, changed, rule))
     },
 
     setEnabled: async ({ caller: stamped, addonId, id, enabled, locale }) => {
@@ -573,11 +593,12 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
         async (p) => p.setRuleEnabled({ id, enabled, ...inLocale(locale) }),
         logger,
       )
-      return checked({ source, locale }, answer, rule)
+      return told(ask, checked({ source, locale }, answer, rule))
     },
 
     delete: async ({ caller: stamped, addonId, id, locale }) => {
-      const found = await find(askOf(stamped, addonId, locale), id, undefined)
+      const ask = askOf(stamped, addonId, locale)
+      const found = await find(ask, id, undefined)
       if ('status' in found) return found
       const { source, rule } = found
       if (rule.readOnly === true) return refused('read-only', locale)
@@ -587,7 +608,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
         async (p) => p.deleteRule({ id, ...inLocale(locale) }),
         logger,
       )
-      return checked({ source, locale }, answer, rule)
+      return told(ask, checked({ source, locale }, answer, rule))
     },
 
     test: async ({ caller: stamped, addonId, kindId, ownerUserId, config, locale }) => {
@@ -610,7 +631,7 @@ export function createAppRulesProvider(deps: AppRulesDeps): IAppRulesProvider {
           p.testRule({ kindId, ownerUserId: owner, config: merged, ...inLocale(locale) }),
         logger,
       )
-      return checked({ source, locale }, answer, { kindId, ownerUserId: owner })
+      return told(ask, checked({ source, locale }, answer, { kindId, ownerUserId: owner }))
     },
 
     removeUser: async ({ userId }) => {

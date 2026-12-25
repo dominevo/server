@@ -25,7 +25,7 @@ import {
  * - A device credential, a share link and any token that is not a person or an administrator are
  *   refused with FORBIDDEN.
  *
- * Every refusal of a change is an answer (`RuleChangeResult`), so a form can show it.
+ * Every refusal of a change is an answer (`AppRuleChangeResult`), so a form can show it.
  */
 
 /**
@@ -81,6 +81,11 @@ export const AppRuleTargetOptionSchema = z.object({
   label: z.string(),
   /** What kind of target it is, for an icon. */
   kindId: z.string().optional(),
+  /**
+   * Whether the target is switched on; one that is off receives nothing. Absent: not known. A
+   * screen then claims nothing: absent is not "on".
+   */
+  enabled: z.boolean().optional(),
 })
 export type AppRuleTargetOption = z.infer<typeof AppRuleTargetOptionSchema>
 
@@ -105,8 +110,32 @@ export const AppRuleTargetsSchema = z.discriminatedUnion('kind', [
 ])
 export type AppRuleTargets = z.infer<typeof AppRuleTargetsSchema>
 
+/** A notification target a rule names, as it is now. */
+export const AppRuleKnownTargetSchema = z.object({
+  id: z.string().min(1),
+  label: z.string(),
+  /** One that is switched off receives nothing. */
+  enabled: z.boolean(),
+})
+export type AppRuleKnownTarget = z.infer<typeof AppRuleKnownTargetSchema>
+
+/**
+ * The targets in `targets.ids`, with their names and whether they are switched on.
+ *
+ * - PRESENT: it is about every id of the rule. An id of `targets.ids` that is missing here is gone:
+ *   that target does not exist any more. It never means anything else.
+ * - ABSENT: nothing is known about any of them, and a screen claims nothing. It is left out as a
+ *   whole, never by single entries: when the caller may not see one of the targets, when one could
+ *   not be read, and when `targets` names none (`own-devices`, `not-shown`).
+ *
+ * So "nothing is sent" may be said of `targets.ids: []`, always, and of a rule whose `knownTargets`
+ * is present with every id switched off or gone.
+ */
+const KnownTargetsField = z.array(AppRuleKnownTargetSchema).optional()
+
 export const AppRuleSchema = SourceRuleSchema.extend({
   targets: AppRuleTargetsSchema,
+  knownTargets: KnownTargetsField,
   /** The addon the rule belongs to; with `id` it names the rule. */
   addonId: z.string(),
   /** The owner's name, for an administrator. Absent when it is not known. */
@@ -119,6 +148,24 @@ export const AppRuleListSchema = z.object({
   sources: z.array(AppRuleSourceStatusSchema),
 })
 export type AppRuleList = z.infer<typeof AppRuleListSchema>
+
+const ChangedRuleSchema = SourceRuleSchema.extend({ knownTargets: KnownTargetsField })
+const [SavedSchema, DoneSchema, InvalidSchema, ConflictSchema, NotFoundSchema, RefusedSchema] =
+  RuleChangeResultSchema.options
+
+/**
+ * The answer of every change at the door: the addon's own (`RuleChangeResult`), and the rule in it
+ * carries the same `knownTargets` as `list`.
+ */
+export const AppRuleChangeResultSchema = z.discriminatedUnion('status', [
+  SavedSchema.extend({ rule: ChangedRuleSchema }),
+  DoneSchema,
+  InvalidSchema,
+  ConflictSchema.extend({ rule: ChangedRuleSchema }),
+  NotFoundSchema,
+  RefusedSchema,
+])
+export type AppRuleChangeResult = z.infer<typeof AppRuleChangeResultSchema>
 
 /** The language of the answer: its issues, its refusal and the rule's `summary`. */
 const ChangeLocale = LocaleSchema.optional()
@@ -185,21 +232,21 @@ export const appRulesCapability = {
       { auth: 'protected', caller: 'required', role: 'baseline' },
     ),
     /** Create a rule, or change one the caller may change. */
-    save: method(SaveAppRuleInputSchema, RuleChangeResultSchema, {
+    save: method(SaveAppRuleInputSchema, AppRuleChangeResultSchema, {
       kind: 'mutation',
       auth: 'protected',
       caller: 'required',
       role: 'baseline',
     }),
     /** Switch one rule on or off. */
-    setEnabled: method(RuleRefSchema.extend({ enabled: z.boolean() }), RuleChangeResultSchema, {
+    setEnabled: method(RuleRefSchema.extend({ enabled: z.boolean() }), AppRuleChangeResultSchema, {
       kind: 'mutation',
       auth: 'protected',
       caller: 'required',
       role: 'baseline',
     }),
     /** Delete one rule. */
-    delete: method(RuleRefSchema, RuleChangeResultSchema, {
+    delete: method(RuleRefSchema, AppRuleChangeResultSchema, {
       kind: 'mutation',
       auth: 'protected',
       caller: 'required',
@@ -214,7 +261,7 @@ export const appRulesCapability = {
         config: z.record(z.string(), z.unknown()),
         locale: ChangeLocale,
       }),
-      RuleChangeResultSchema,
+      AppRuleChangeResultSchema,
       { kind: 'mutation', auth: 'protected', caller: 'required', role: 'baseline' },
     ),
     /** A person was deleted: tell every addon to remove their rules. */

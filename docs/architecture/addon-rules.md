@@ -71,11 +71,21 @@ each naming the `addonId`. The provider is never reached by a call the door refu
 
 - `listSources({ ownerUserId? })` answers the kinds the caller may use and `targetOptions`, the
   targets the owner may use: the only place a form reads its choices from, and the set `save`
-  checks. `null` = could not be read.
+  checks. `null` = could not be read. Each option says whether it is `enabled`; an option without it
+  makes no claim (not known, not "on").
 - `list` answers `{ rules, sources }`. A source is `ok`, `partial` (`skipped` = how many kinds or
   rules were left out; an administrator also gets `skippedIds`) or `unavailable`. Neither of the
   last two is ever "no rules". A person is named only the addons `listSources` shows them.
   `mine: true` narrows an administrator to their own rules.
+- A rule whose `targets` are `ids` carries `knownTargets`, `{ id, label, enabled }` for each id. An
+  id that is missing from it is gone: the target does not exist any more, and it never means
+  anything else. When the caller may not see one of the targets, or one could not be read, the WHOLE
+  field is absent and a screen claims nothing about any of them. A target that belongs to nobody
+  and that an administrator chose for a person is in it, though not in that person's
+  `targetOptions`. A reader of a house rule (`not-shown`) never gets it. Every change that answers a
+  rule (`saved`, `conflict`) answers the same `knownTargets` as `list`.
+- "Nothing is sent" may be said in two cases only: `targets.ids` is empty, or `knownTargets` is
+  present and every id is switched off or gone. For a choice not saved yet, use `enabled` of the options.
 - `save` refuses a device its owner does not see (`device-not-visible`, with `deviceIds`), and
   refuses too when that cannot be read (`devices-unreadable`). A house rule is saved by an
   administrator only.

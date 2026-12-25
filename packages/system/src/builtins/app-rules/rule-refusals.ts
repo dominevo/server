@@ -5,7 +5,9 @@ import { serverText } from '../shared/server-text.js'
 export type Refused = Extract<RuleChangeResult, { status: 'refused' }>
 export type Invalid = Extract<RuleChangeResult, { status: 'invalid' }>
 
-export const NOT_FOUND: RuleChangeResult = { status: 'not-found' }
+export type NotFound = Extract<RuleChangeResult, { status: 'not-found' }>
+
+export const NOT_FOUND: NotFound = { status: 'not-found' }
 
 export function appRuleText(locale: Locale | undefined, code: AppRuleRefusalCode): string {
   return serverText(locale ?? 'en', `app-rules.refused.${code}`)

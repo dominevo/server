@@ -8,7 +8,10 @@
  */
 import {
   RuleKindSchema,
+  type AppRuleKnownTarget,
   type AppRuleTargetOption,
+  type AppRuleTargets,
+  type CapCaller,
   type NotificationTargetRef,
   type NotificationTargetsRead,
   type RuleKind,
@@ -42,7 +45,36 @@ export function targetOptionsFor(
   if (!isWholeRead(read)) return null
   return read.targets
     .filter((target) => mayUse(target, chooser))
-    .map((target) => ({ id: target.id, label: target.name, kindId: target.kind }))
+    .map(({ id, name, kind, enabled }) => ({ id, label: name, kindId: kind, enabled }))
+}
+
+/** What `knownTargets` adds to a rule: the whole list, or nothing. */
+export interface KnownTargets {
+  readonly knownTargets?: AppRuleKnownTarget[]
+}
+
+/**
+ * The targets a rule names, for a caller who may see all of them. An id that is left out is GONE,
+ * so whatever else is not certain leaves out the whole field: a target of another person, or an id
+ * that is not found while some targets could not be read. One that belongs to nobody was given to
+ * the rule by an administrator, and its owner is told its name.
+ */
+export function knownTargetsOf(
+  targets: AppRuleTargets,
+  read: NotificationTargetsRead | null,
+  caller: Pick<CapCaller, 'userId' | 'isAdmin'>,
+): KnownTargets {
+  if (targets.kind !== 'ids') return {}
+  if (targets.ids.length === 0) return { knownTargets: [] }
+  if (read === null) return {}
+  const byId = new Map(read.targets.map((target) => [target.id, target]))
+  const found = targets.ids.flatMap((id) => byId.get(id) ?? [])
+  if (found.length < targets.ids.length && !isWholeRead(read)) return {}
+  const ofAnother = found.some(
+    ({ ownerUserId }) => ownerUserId !== undefined && ownerUserId !== caller.userId,
+  )
+  if (ofAnother && !caller.isAdmin) return {}
+  return { knownTargets: found.map(({ id, name, enabled }) => ({ id, label: name, enabled })) }
 }
 
 export type TargetVerdict =

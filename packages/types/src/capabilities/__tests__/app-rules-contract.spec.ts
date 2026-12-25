@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import {
   APP_RULE_REFUSAL_CODES,
+  AppRuleChangeResultSchema,
   AppRuleSchema,
   appRulesCapability,
   AppRuleSourcesSchema,
@@ -42,10 +43,11 @@ describe('the fixture is the contract', () => {
     ['listSources, targets unread', methods.listSources.output, fixture.listSourcesTargetsUnread],
     ['list', methods.list.output, fixture.list],
     ['list, administrator', methods.list.output, fixture.listForAdministrator],
+    ['list, targets unread', methods.list.output, fixture.listTargetsUnread],
     ['a rule to all devices of its owner', AppRuleSchema, fixture.ruleToOwnDevices],
     ['the rules of an addon', SourceRuleListSchema, fixture.sourceListRules],
     ...Object.entries(fixture.changes).map(
-      ([name, answer]) => [`change: ${name}`, RuleChangeResultSchema, answer] as const,
+      ([name, answer]) => [`change: ${name}`, AppRuleChangeResultSchema, answer] as const,
     ),
   ]
   it.each(cases)('%s', (_name, schema, example) => {
@@ -76,7 +78,7 @@ describe('the fixture is the contract', () => {
 
   it('has an example of every status', () => {
     const statuses = Object.values(fixture.changes).map((answer) => answer.status)
-    const known = RuleChangeResultSchema.options.map((option) => option.shape.status.value)
+    const known = AppRuleChangeResultSchema.options.map((option) => option.shape.status.value)
     expect([...new Set(statuses)].toSorted()).toEqual([...known].toSorted())
   })
 })
@@ -133,5 +135,53 @@ describe('the devices a rule names', () => {
       unreadable: ['odd'],
     })
     expect(ruleDevicesOf(undefined, config)).toEqual({ deviceIds: [], unreadable: [] })
+  })
+})
+
+describe('the devices of a rule, as they are now', () => {
+  const [digest, reminders, house] = fixture.list.rules
+  const [forAdministrator] = fixture.listForAdministrator.rules
+
+  it('names each with its state; an id that is missing there is gone', () => {
+    expect(digest).toMatchObject({ knownTargets: [{ id: 't-phone', enabled: true }] })
+    expect(reminders).toMatchObject({ targets: { ids: [] }, knownTargets: [] })
+    expect(forAdministrator).toMatchObject({
+      targets: { ids: ['t-hall', 't-gone'] },
+      knownTargets: [{ id: 't-hall', enabled: false }],
+    })
+  })
+
+  it('is absent as a whole for a reader, and when one of them is not known', () => {
+    expect(house).toMatchObject({ targets: { kind: 'not-shown' } })
+    const [unread] = fixture.listTargetsUnread.rules
+    for (const rule of [house, unread, fixture.changes['saved-targets-unread'].rule]) {
+      expect(AppRuleSchema.parse({ addonId: 'a', ...rule })).not.toHaveProperty('knownTargets')
+    }
+  })
+
+  it('needs the state of every device it names', () => {
+    const known = [{ id: 't-phone', label: 'Phone' }]
+    expect(AppRuleSchema.safeParse({ ...digest, knownTargets: known }).success).toBe(false)
+  })
+
+  it('every change that answers a rule answers them too, and every verb has that answer', () => {
+    const { saved, conflict } = fixture.changes
+    for (const { rule } of [saved, conflict]) expect(rule).toHaveProperty('knownTargets')
+    for (const verb of ['save', 'setEnabled', 'delete', 'test'] as const) {
+      expect(methods[verb].output).toBe(AppRuleChangeResultSchema)
+    }
+  })
+
+  it('only the door says it: from an addon it is dropped', () => {
+    expect(SourceRuleSchema.parse(digest)).not.toHaveProperty('knownTargets')
+  })
+
+  it('an option that does not say whether it is switched on makes no claim', () => {
+    const options = AppRuleSourcesSchema.parse(fixture.listSourcesForAdministrator).targetOptions
+    expect(options?.map((option) => [option.id, option.enabled])).toEqual([
+      ['t-phone', true],
+      ['t-hall', false],
+      ['t-desk', undefined],
+    ])
   })
 })

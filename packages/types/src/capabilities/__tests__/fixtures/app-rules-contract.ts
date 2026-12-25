@@ -202,6 +202,7 @@ export const appRulesContractFixture = {
         id: 't-phone',
         label: 'Phone',
         kindId: 'app',
+        enabled: true,
       },
     ],
   },
@@ -253,10 +254,18 @@ export const appRulesContractFixture = {
         id: 't-phone',
         label: 'Phone',
         kindId: 'app',
+        enabled: true,
       },
       {
         id: 't-hall',
         label: 'Hall tablet',
+        kindId: 'app',
+        enabled: false,
+      },
+      /** No `enabled`: whether it is switched on is not known. It is not "on". */
+      {
+        id: 't-desk',
+        label: 'Desk',
         kindId: 'app',
       },
     ],
@@ -283,6 +292,7 @@ export const appRulesContractFixture = {
           kind: 'ids',
           ids: ['t-phone'],
         },
+        knownTargets: [{ id: 't-phone', label: 'Phone', enabled: true }],
         summary: '07:00 · 7 days ahead · every calendar',
         lastSentAt: 1789000060000,
         createdAt: 1788000000000,
@@ -305,6 +315,7 @@ export const appRulesContractFixture = {
           kind: 'ids',
           ids: [],
         },
+        knownTargets: [],
         summary: '0 calendars followed',
         createdAt: 0,
         updatedAt: 0,
@@ -357,13 +368,15 @@ export const appRulesContractFixture = {
         config: {
           minutes: 10,
           windows: [41, 42],
-          phones: ['t-hall'],
+          phones: ['t-hall', 't-gone'],
         },
         rev: 1,
         targets: {
           kind: 'ids',
-          ids: ['t-hall'],
+          ids: ['t-hall', 't-gone'],
         },
+        /** `t-hall` is switched off, `t-gone` does not exist any more: this rule reaches nobody. */
+        knownTargets: [{ id: 't-hall', label: 'Hall tablet', enabled: false }],
         createdAt: 1788000000000,
         updatedAt: 1788000000000,
       },
@@ -383,6 +396,7 @@ export const appRulesContractFixture = {
           kind: 'ids',
           ids: ['t-phone'],
         },
+        knownTargets: [{ id: 't-phone', label: 'Phone', enabled: true }],
         summary: '07:00 · 7 days ahead · every calendar',
         lastSentAt: 1789000060000,
         createdAt: 1788000000000,
@@ -396,6 +410,39 @@ export const appRulesContractFixture = {
         status: 'partial',
         skipped: 2,
         skippedIds: ['w-7', 'w-9'],
+      },
+    ],
+  },
+  /**
+   * No `knownTargets`: a device it names could not be read, or is not one this person may see.
+   * Nothing is claimed about any of them, not even about the ones that could be read.
+   */
+  listTargetsUnread: {
+    rules: [
+      {
+        addonId: 'calendars',
+        id: 'd-1',
+        kindId: 'digest',
+        name: 'Morning',
+        enabled: true,
+        ownerUserId: 'u-anna',
+        config: {
+          horizonDays: 7,
+          targetIds: ['t-phone', 't-other'],
+        },
+        rev: 3,
+        targets: {
+          kind: 'ids',
+          ids: ['t-phone', 't-other'],
+        },
+        createdAt: 1788000000000,
+        updatedAt: 1788500000000,
+      },
+    ],
+    sources: [
+      {
+        addonId: 'calendars',
+        status: 'ok',
       },
     ],
   },
@@ -533,6 +580,28 @@ export const appRulesContractFixture = {
           kind: 'ids',
           ids: ['t-phone'],
         },
+        knownTargets: [{ id: 't-phone', label: 'Phone', enabled: true }],
+        createdAt: 1788000000000,
+        updatedAt: 1789000000000,
+      },
+    },
+    'saved-targets-unread': {
+      status: 'saved',
+      rule: {
+        id: 'd-1',
+        kindId: 'digest',
+        name: 'Morning',
+        enabled: false,
+        ownerUserId: 'u-anna',
+        config: {
+          horizonDays: 7,
+          targetIds: ['t-phone'],
+        },
+        rev: 5,
+        targets: {
+          kind: 'ids',
+          ids: ['t-phone'],
+        },
         createdAt: 1788000000000,
         updatedAt: 1789000000000,
       },
@@ -566,6 +635,7 @@ export const appRulesContractFixture = {
           kind: 'ids',
           ids: ['t-phone'],
         },
+        knownTargets: [{ id: 't-phone', label: 'Phone', enabled: true }],
         createdAt: 1788000000000,
         updatedAt: 1789000500000,
       },
