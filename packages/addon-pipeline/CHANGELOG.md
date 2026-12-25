@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Its widgets have Italian names and descriptions
+- A dashboard offers only cameras for its widgets
 
 ## [0.1.34] - 2026-12-24
 

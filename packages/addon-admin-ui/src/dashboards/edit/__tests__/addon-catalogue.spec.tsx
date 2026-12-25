@@ -23,8 +23,15 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useLiveEvent: () => undefined,
   useOptionalWidgetRegistry: () => page.registry,
   WidgetSlot: () => <p>Drawn by the addon</p>,
-  DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
-    <button type="button" onClick={() => props.onChange({ deviceId: 103 })}>
+  DeviceValuePicker: (props: {
+    fixedTypes?: readonly string[]
+    onChange: (picked: { deviceId: number }) => void
+  }) => (
+    <button
+      type="button"
+      title={props.fixedTypes?.join()}
+      onClick={() => props.onChange({ deviceId: 103 })}
+    >
       Pick 103
     </button>
   ),
@@ -44,7 +51,7 @@ const MOTION = entry('video', 'motion', 'Motion history', {
   defaultSize: 'lg',
   allowedSizes: ['md', 'lg'],
   defaultRows: 2,
-  requires: { ...NO_CONTEXT, deviceContext: true },
+  requires: { ...NO_CONTEXT, deviceContext: true, deviceTypes: ['camera'] },
 })
 const NOTES = entry('board', 'notes', 'Notes', { description: 'What was written down' })
 const AGENDA = entry('agenda', 'next', 'Next events', { requires: { ...NO_CONTEXT, hostApi: 99 } })
@@ -241,7 +248,9 @@ describe('adding one', () => {
   it('asks for the device first when it needs one, and fills a narrower section', async () => {
     const saved = await openList()
     fireEvent.click(await screen.findByRole('button', { name: /^Motion history/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
+    const picker = await screen.findByRole('button', { name: 'Pick 103' })
+    expect(picker.title).toBe('camera')
+    fireEvent.click(picker)
     const { widgets, placed } = await saved()
     const added = widgets?.find(({ widgetId }) => widgetId === 'video/motion')
     expect(added).toMatchObject({ source: 'addon', devices: [103], config: {} })
