@@ -2,13 +2,28 @@
  * A stand-in for the host's `@dominevo/viewer-kit` (kit 4), for the plugin's specs: the data and
  * shell hooks run against `fakeHost`, the components are plain DOM. The host provides the real kit.
  */
-import { createElement, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { fakeHost, type HeaderClaim } from './fake-host.js'
 
 /** The shell bar's inset (host API 8). Absent by default, like a host 7 viewer; a spec sets it. */
 export let useKitBottomInset: (() => number) | undefined
 export function setKitBottomInset(hook: (() => number) | undefined): void {
   useKitBottomInset = hook
+}
+
+/** How many sections the bar takes (host API 26). Absent by default, like an older viewer; a spec sets it. */
+export let KIT_MAX_APP_SECTIONS: number | undefined
+export function setKitMaxAppSections(max: number | undefined): void {
+  KIT_MAX_APP_SECTIONS = max
 }
 
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
@@ -296,6 +311,47 @@ interface StubSection {
   readonly icon: string
   readonly render: () => ReturnType<typeof createElement>
 }
+type StubAction = NonNullable<HeaderClaim['actions']>[number]
+const SettingsAction = createContext<StubAction | null>(null)
+/** The kit's: an action only in an app of five sections whose settings have something to show. */
+export const useAppSectionsSettingsAction = (): StubAction | null => useContext(SettingsAction)
+
+export const SearchField = (p: {
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly placeholder?: string
+  readonly testID?: string
+}): ReturnType<typeof createElement> =>
+  createElement('input', {
+    'data-testid': p.testID,
+    placeholder: p.placeholder,
+    value: p.value,
+    onChange: (e: { readonly target: { readonly value: string } }) => p.onChange(e.target.value),
+  })
+export const SegmentedTabs = (p: {
+  readonly options: readonly { readonly id: string; readonly label: string }[]
+  readonly value: string
+  readonly onChange: (id: string) => void
+  readonly testID?: string
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'div',
+    { 'data-testid': p.testID },
+    p.options.map((option) =>
+      createElement(
+        'button',
+        {
+          key: option.id,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': option.id === p.value,
+          onClick: () => p.onChange(option.id),
+        },
+        option.label,
+      ),
+    ),
+  )
+
 /** The active section per `stateKey`, kept for the process (the kit's `restoreActiveSection`). */
 export const restoredSections = new Map<string, string>()
 
@@ -305,7 +361,10 @@ export function AppSections(p: {
   readonly initial?: string
   readonly stateKey?: string
   readonly onChange?: (id: string) => void
+  readonly settings?: { readonly render?: () => ReturnType<typeof createElement> }
 }): ReturnType<typeof createElement> {
+  // the kit of an older viewer drops what its bar has no room for
+  if (p.sections.length > (KIT_MAX_APP_SECTIONS ?? 4)) throw new Error('too many sections')
   // the kit's `resolveActive`: the section remembered for this `stateKey` beats `initial`
   const key = p.stateKey ?? 'app'
   const [active, setActive] = useState(restoredSections.get(key) ?? p.initial ?? p.sections[0]?.id)
@@ -315,6 +374,22 @@ export function AppSections(p: {
     icons: p.sections.map((s) => s.icon),
     initial: p.initial ?? null,
   }
+  const openSettings = useMemo<StubAction | null>(
+    () =>
+      p.sections.length === 5 && p.settings?.render !== undefined
+        ? {
+            id: 'app-settings',
+            icon: 'settings',
+            label: 'Settings',
+            onPress: () => setActive('settings'),
+          }
+        : null,
+    [p.sections.length, p.settings],
+  )
+  const page =
+    active === 'settings'
+      ? p.settings?.render?.()
+      : p.sections.find((s) => s.id === active)?.render()
   return createElement(
     'div',
     { 'data-testid': 'app-sections' },
@@ -337,6 +412,6 @@ export function AppSections(p: {
         ),
       ),
     ),
-    p.sections.find((s) => s.id === active)?.render(),
+    createElement(SettingsAction.Provider, { value: openSettings }, page),
   )
 }

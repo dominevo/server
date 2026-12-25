@@ -2,14 +2,14 @@
  * media-routes — where the media app's screens live, pure.
  *
  * A screen has a path (the host's `initialPath` and the in-app links speak
- * paths) and a route (what the plugin's own stack navigates by). Home, Series
- * Movies and Videos are one `Browse` route whose sections the kit's `AppSections` switches;
+ * paths) and a route (what the plugin's own stack navigates by). Home, Series,
+ * Movies, Videos and Catalogue are one `Browse` route whose sections the kit's `AppSections` switches;
  * a series page, an album page, a movie page and the player are full screens above it.
  */
 import type { MediaItemKind } from '@dominevo/types'
 import { parseSeasonParam } from './media-series.js'
 
-export type MediaSection = 'home' | 'series' | 'movies' | 'videos'
+export type MediaSection = 'home' | 'series' | 'movies' | 'videos' | 'catalogue'
 
 export interface MediaSectionSpec {
   readonly id: MediaSection
@@ -25,7 +25,18 @@ export const MEDIA_SECTIONS: readonly MediaSectionSpec[] = [
   { id: 'series', path: '/series', labelKey: 'media.nav.series', icon: 'monitor' },
   { id: 'movies', path: '/movies', labelKey: 'media.nav.movies', icon: 'clapperboard' },
   { id: 'videos', path: '/videos', labelKey: 'media.nav.videos', icon: 'video' },
+  {
+    id: 'catalogue',
+    path: '/catalogue',
+    labelKey: 'media.nav.catalogue',
+    icon: 'library',
+  },
 ]
+
+/** The sections a viewer has room for: the kit's bar takes four, and five from host API 26 on. */
+export function sectionsWithin(max: number | undefined): readonly MediaSectionSpec[] {
+  return MEDIA_SECTIONS.slice(0, max ?? 4)
+}
 
 export const MEDIA_HOME = '/'
 export const MEDIA_SEARCH = '/search'
@@ -88,6 +99,7 @@ export function activeMediaSection(path: string): MediaSection {
     return 'movies'
   if (path === '/videos' || path.startsWith('/videos/') || path.startsWith('/album/'))
     return 'videos'
+  if (path === '/catalogue') return 'catalogue'
   return 'home'
 }
 
@@ -194,6 +206,7 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/series') return { name: 'Browse', params: { section: 'series' } }
   if (clean === '/movies') return { name: 'Browse', params: { section: 'movies' } }
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
+  if (clean === '/catalogue') return { name: 'Browse', params: { section: 'catalogue' } }
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === '/settings') return { name: 'Settings', params: {} }
   const person = /^\/person\/(\d{1,15})$/.exec(clean)
