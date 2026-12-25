@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The figures in the centre of the energy card no longer overlap their names in any language
+- The device picker names the kinds of device in your language
+
 ## [0.1.110] - 2026-12-25
 
 ### Changed
@@ -32,10 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the new Net tools file methods
-### Changed
-
-- The figures in the centre of the energy card no longer overlap their names in any language
-- The device picker names the kinds of device in your language
 
 ## [0.1.106] - 2026-12-25
 
