@@ -23,24 +23,30 @@ import type {
   NotificationRaiseRefusedReason,
   NotificationRaiseResult,
 } from '@dominevo/types'
-import { decideOpenTarget, errMsg, judgeNotificationContent } from '@dominevo/types'
+import {
+  decideOpenTarget,
+  errMsg,
+  judgeNotificationBlocks,
+  judgeNotificationContent,
+  notificationBlocksText,
+} from '@dominevo/types'
 import type { NcTargetRef } from '../dispatcher.js'
 import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
 import type { NcRaiseAddonState } from './addon-state.js'
+import { NcRaiseLimits, type NcRaiseLimitVerdict, RAISE_DAY_MS } from './limits.js'
 import { loggedOccurrenceKey } from './logged-key.js'
-import { NcRaiseLimits, RAISE_DAY_MS, type NcRaiseLimitVerdict } from './limits.js'
 import { repeatedChoiceId } from './raise-choices.js'
 import {
+  type NcOutboxRaise,
   RAISE_DEFAULT_LIFETIME_MS,
+  raisedOpenInput,
   raiseRowInput,
   raiseRuleId,
-  raisedOpenInput,
-  type NcOutboxRaise,
 } from './raise-row.js'
 import {
+  type NcRaiseCatalogue,
   raisedMediaReadableBy,
   resolveRaiseRecipient,
-  type NcRaiseCatalogue,
 } from './recipients.js'
 
 /** A raise may be held at most this long (`notBefore`): the outbox reloads only recent rows. */
@@ -129,19 +135,61 @@ function failedWhole(error: string): RaiseEndedWhole {
   return { ok: false, verdict: { status: 'failed', error } }
 }
 
-/** The title and body in the hub's language when the addon gave them, else its own. */
+type RaiseContentJudged =
+  | {
+      readonly ok: true
+      readonly content?: RaisedContent
+      /** The blocks as text: the body of a raise that wrote none. */
+      readonly said?: string
+    }
+  | RaiseEndedWhole
+
+/** What the raise draws, from its content draft or from its blocks; at most one of them. */
+function judgeRaisedContent(
+  input: Pick<NotificationRaiseInput, 'content' | 'blocks'>,
+): RaiseContentJudged {
+  if (input.content === undefined && input.blocks === undefined) return { ok: true }
+  if (input.content !== undefined && input.blocks !== undefined) {
+    return refusedWhole('content-and-blocks')
+  }
+  const blocks = input.blocks === undefined ? undefined : judgeNotificationBlocks(input.blocks)
+  const judged = blocks ?? judgeNotificationContent(input.content)
+  if (!judged.ok) {
+    return {
+      ok: false,
+      verdict: {
+        status: 'refused',
+        reason: 'content-refused',
+        contentRefusal: {
+          reason: judged.reason,
+          ...(judged.detail !== undefined ? { detail: judged.detail } : {}),
+        },
+      },
+    }
+  }
+  return {
+    ok: true,
+    content: { content: judged.content, bytes: Buffer.byteLength(judged.json, 'utf8') },
+    ...(blocks?.ok === true ? { said: notificationBlocksText(blocks.blocks) } : {}),
+  }
+}
+
+/**
+ * The title and body in the hub's language when the addon gave them, else its own. `said` stands
+ * for a body that is empty.
+ */
 export function raisedWords(
   input: Pick<NotificationRaiseInput, 'title' | 'body' | 'translations'>,
   language: string,
+  said = '',
 ): Pick<NcOutboxRaise, 'title' | 'body'> {
   const wanted = language.toLowerCase()
   const entries = Object.entries(input.translations ?? {})
   const match =
     entries.find(([locale]) => locale.toLowerCase() === wanted) ??
     entries.find(([locale]) => locale.toLowerCase().split(/[-_]/)[0] === wanted)
-  return match === undefined
-    ? { title: input.title, body: input.body }
-    : { title: match[1].title, body: match[1].body }
+  const { title, body } = match === undefined ? input : match[1]
+  return { title, body: body.trim() === '' ? said || body : body }
 }
 
 function mediaName(mediaType: string, index: number, mime: string): string {
@@ -166,7 +214,7 @@ export class NcRaiseProvider {
     return {
       raise: (input) => this.raise(input),
       cancel: (input) => this.cancel(input),
-      getSupport: async () => ({ subject: true }),
+      getSupport: async () => ({ subject: true, blocks: true }),
     }
   }
 
@@ -297,24 +345,9 @@ export class NcRaiseProvider {
     }
     // Judged once, before anything is read or written: every row of the raise then holds the
     // same judged value, and a draft the judge refuses queues nothing.
-    let content: RaisedContent | undefined
-    if (input.content !== undefined) {
-      const judged = judgeNotificationContent(input.content)
-      if (!judged.ok) {
-        return {
-          ok: false,
-          verdict: {
-            status: 'refused',
-            reason: 'content-refused',
-            contentRefusal: {
-              reason: judged.reason,
-              ...(judged.detail !== undefined ? { detail: judged.detail } : {}),
-            },
-          },
-        }
-      }
-      content = { content: judged.content, bytes: Buffer.byteLength(judged.json, 'utf8') }
-    }
+    const judged = judgeRaisedContent(input)
+    if (!judged.ok) return judged
+    const { content } = judged
     const described = await this.describeMedia(caller, input)
     if (!described.ok) return described
     const { media } = described
@@ -329,7 +362,7 @@ export class NcRaiseProvider {
     const raise: NcOutboxRaise = {
       addonId: caller,
       occurrenceKey: input.occurrenceKey,
-      ...raisedWords(input, this.deps.language()),
+      ...raisedWords(input, this.deps.language(), judged.said),
       ...(input.category !== undefined ? { category: input.category } : {}),
       ...(input.open !== undefined ? { open: input.open } : {}),
       notAfter,
