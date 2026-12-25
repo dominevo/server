@@ -17,6 +17,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
   {
     tab: 'device-tab',
     label: 'Pipeline Quick Stats',
+    labelKey: 'pipeline-orchestrator:widget.pipeline-quick-stats.label',
     preAuth: false,
     kind: 'remote' as const,
     remote: {
@@ -26,6 +27,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
     },
     stableId: 'pipeline-quick-stats',
     description: 'Phase / Detection FPS / Inference / Active Tracks tile row.',
+    descriptionKey: 'pipeline-orchestrator:widget.pipeline-quick-stats.description',
     icon: 'activity',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab', 'dashboard'] as const,
@@ -38,6 +40,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
   {
     tab: 'device-tab',
     label: 'Zone Editor',
+    labelKey: 'pipeline-orchestrator:widget.zone-editor.label',
     preAuth: false,
     kind: 'remote' as const,
     remote: {
@@ -47,6 +50,7 @@ export const pipelineOrchestratorWidgets: readonly WidgetMetadata[] = [
     },
     stableId: 'zone-editor',
     description: 'Polygon / tripwire CRUD + per-stage rule editor.',
+    descriptionKey: 'pipeline-orchestrator:widget.zone-editor.description',
     icon: 'shapes',
     bundle: 'remoteEntry.js',
     hosts: ['device-tab'] as const,

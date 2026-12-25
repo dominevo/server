@@ -131,6 +131,21 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
     return at === -1 ? registryKey : registryKey.slice(0, at)
   }
 
+  /** What the listing says of one source's widgets; a declaration it could not carry is left out. */
+  private enrich(sourceId: string, widgets: readonly RawWidget[]): readonly EnrichedWidget[] {
+    const addonId = this.bareAddonId(sourceId)
+    const readable = readableWidgets(widgets, (stableId, problem) =>
+      this.ctx.logger.warn('addon widget left out: its declaration cannot be read', {
+        meta: { sourceId, stableId, problem },
+      }),
+    )
+    return readable.map((widget) => ({
+      ...widget,
+      addonId,
+      bundleUrl: this.makeBundleUrl(addonId, widget.bundle),
+    }))
+  }
+
   private async aggregate(): Promise<readonly EnrichedWidget[]> {
     // `getCollectionEntries` returns `[addonId, provider]` tuples — the
     // raw `addon-widgets-source` cap doesn't carry an `id` on the
@@ -156,19 +171,9 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
     )
 
     for (const [addonId, result] of settled) {
-      const publicAddonId = this.bareAddonId(addonId)
       seenIds.add(addonId)
       if (result.ok) {
-        const readable = readableWidgets(result.value, (stableId, problem) =>
-          this.ctx.logger.warn('addon widget left out: its declaration cannot be read', {
-            meta: { sourceId: addonId, stableId, problem },
-          }),
-        )
-        const enriched: EnrichedWidget[] = readable.map((w: RawWidget) => ({
-          ...w,
-          addonId: publicAddonId,
-          bundleUrl: this.makeBundleUrl(publicAddonId, w.bundle),
-        }))
+        const enriched = this.enrich(addonId, result.value)
         for (const item of enriched) out.push(item)
         // Cache successful snapshot — used as fallback on next failure.
         this.lastGood.set(addonId, enriched)
@@ -227,11 +232,7 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
 
     try {
       const widgets = await Promise.resolve(source.listWidgets())
-      const enriched: EnrichedWidget[] = widgets.map((w: RawWidget) => ({
-        ...w,
-        addonId: publicAddonId,
-        bundleUrl: this.makeBundleUrl(publicAddonId, w.bundle),
-      }))
+      const enriched = this.enrich(addonId, widgets)
       this.lastGood.set(addonId, enriched)
       this.ctx.logger.info('addon-widgets-source recovered after retry', {
         meta: { sourceId: addonId, attempt: attempt + 1, widgets: enriched.length },

@@ -109,5 +109,9 @@
   "events.place-entered": "Entrato in un luogo",
   "events.place-left": "Uscito da un luogo",
   "events.place-entered-description": "Un dispositivo localizzato è entrato in uno dei luoghi.",
-  "events.place-left-description": "Un dispositivo localizzato è uscito da uno dei luoghi, oppure il luogo è stato eliminato mentre era dentro."
+  "events.place-left-description": "Un dispositivo localizzato è uscito da uno dei luoghi, oppure il luogo è stato eliminato mentre era dentro.",
+  "widget.pipeline-quick-stats.label": "Stato della pipeline",
+  "widget.pipeline-quick-stats.description": "Fase, FPS di rilevamento, inferenza e tracce attive.",
+  "widget.zone-editor.label": "Editor delle zone",
+  "widget.zone-editor.description": "Disegna zone e linee di attraversamento e imposta le regole di ogni fase."
 }

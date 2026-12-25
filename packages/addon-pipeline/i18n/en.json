@@ -131,5 +131,9 @@
   "manifest.audio-analyzer.description": "Audio level metering (dB/RMS) with optional classification",
   "manifest.stream-broker.name": "Stream Broker",
   "manifest.recorder.name": "Recorder",
-  "manifest.recorder.description": "Continuous, local, filesystem-native camera recording — passthrough ffmpeg segmenter per profile with a RAM index and HLS variant/master playlists"
+  "manifest.recorder.description": "Continuous, local, filesystem-native camera recording — passthrough ffmpeg segmenter per profile with a RAM index and HLS variant/master playlists",
+  "widget.stream-broker-panel.label": "Stream Brokers",
+  "widget.stream-broker-panel.description": "Per-camera stream broker panel with adaptive controls.",
+  "widget.ffmpeg-params.label": "FFmpeg Parameters",
+  "widget.ffmpeg-params.description": "Per-camera FFmpeg encoding parameter editor."
 }

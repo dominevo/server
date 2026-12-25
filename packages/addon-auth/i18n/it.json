@@ -36,5 +36,7 @@
   "manifest.auth-oidc.name": "OpenID Connect",
   "manifest.auth-oidc.description": "Autenticazione OIDC conforme agli standard. Imposta l'URL dell'issuer e le credenziali del client per abilitare l'SSO con Google, Microsoft, Okta, Keycloak e altri. Gira nel processo dell'hub: solo HTTP/JWT, senza dipendenze native.",
   "manifest.auth-webauthn.name": "Passkey",
-  "manifest.auth-webauthn.description": "Autenticazione a due fattori senza password e resistente al phishing, tramite lo standard WebAuthn. Gli utenti registrano una passkey (Touch ID, Windows Hello, YubiKey, …) e accedono con la richiesta nativa del browser, senza codici da digitare."
+  "manifest.auth-webauthn.description": "Autenticazione a due fattori senza password e resistente al phishing, tramite lo standard WebAuthn. Gli utenti registrano una passkey (Touch ID, Windows Hello, YubiKey, …) e accedono con la richiesta nativa del browser, senza codici da digitare.",
+  "widget.passkey-enrollment.label": "Passkey",
+  "widget.passkey-enrollment.description": "Registra e gestisci le passkey (WebAuthn) del tuo account."
 }

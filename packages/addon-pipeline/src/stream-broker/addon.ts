@@ -29,6 +29,7 @@ import {
 // by VALUE is what pins it to one instance. A bare side-effect import let the
 // bundler emit it twice — see the note on `STREAM_BROKER_LOG_CHANNELS`.
 import { STREAM_BROKER_LOG_CHANNELS } from './log-channels.js'
+import { streamBrokerWidgets } from './widget-catalog.js'
 import { type ProbedSnapshotMap } from './stream-broker/probed-summary.js'
 import {
   flattenByDevice,
@@ -943,50 +944,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // dashboard / device-tab dispatcher mounts each widget via
     // <WidgetSlot widgetId="stream-broker/stream-broker-panel" deviceId=…/>.
     const widgetsProvider: IAddonWidgetsSourceProvider = {
-      listWidgets: async () => [
-        {
-          tab: 'device-tab',
-          label: 'Stream Brokers',
-          preAuth: false,
-          kind: 'remote' as const,
-          remote: {
-            remoteName: 'addon_stream_broker_widgets',
-            exposedModule: './widgets',
-            componentKey: 'stream-broker-panel',
-          },
-          stableId: 'stream-broker-panel',
-          description: 'Per-camera stream broker panel with adaptive controls.',
-          icon: 'radio',
-          bundle: 'remoteEntry.js',
-          hosts: ['device-tab', 'dashboard'] as const,
-          requires: { deviceContext: true, integrationContext: false },
-          defaultSize: 'lg' as const,
-          allowedSizes: ['md', 'lg', 'xl'] as const,
-          defaultColumns: 8,
-          defaultRows: 2,
-        },
-        {
-          tab: 'device-tab',
-          label: 'FFmpeg Parameters',
-          preAuth: false,
-          kind: 'remote' as const,
-          remote: {
-            remoteName: 'addon_stream_broker_widgets',
-            exposedModule: './widgets',
-            componentKey: 'ffmpeg-params',
-          },
-          stableId: 'ffmpeg-params',
-          description: 'Per-camera FFmpeg encoding parameter editor.',
-          icon: 'settings',
-          bundle: 'remoteEntry.js',
-          hosts: ['device-tab'] as const,
-          requires: { deviceContext: true, integrationContext: false },
-          defaultSize: 'md' as const,
-          allowedSizes: ['md', 'lg'] as const,
-          defaultColumns: 6,
-          defaultRows: 2,
-        },
-      ],
+      listWidgets: async () => streamBrokerWidgets,
     }
 
     this.ctx.logger.info('Stream broker manager initialized')

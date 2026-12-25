@@ -147,6 +147,8 @@ export interface WidgetMetadataEntry {
   readonly bundleUrl: string
   readonly hosts: readonly WidgetHost[]
   readonly requires: WidgetRequirements
+  /** It is for the sign-in page, before anyone is signed in. */
+  readonly preAuth?: boolean
   /** The settings of one placed widget, as the addon sent them: read before drawing a form. */
   readonly configSchema?: ConfigUISchema
   readonly defaultSize: WidgetSize
@@ -411,6 +413,7 @@ export function WidgetRegistryProvider({
       bundleUrl: entry.bundleUrl,
       hosts: entry.hosts,
       requires: entry.requires,
+      preAuth: entry.preAuth,
       configSchema: entry.configSchema,
       defaultSize: entry.defaultSize,
       allowedSizes: entry.allowedSizes,
