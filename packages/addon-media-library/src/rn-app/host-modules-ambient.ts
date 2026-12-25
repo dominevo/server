@@ -325,7 +325,10 @@ declare module 'react-native-video' {
   export interface VideoSource {
     readonly uri: string
     readonly headers?: Readonly<Record<string, string>> | undefined
-    /** Where the picture starts, in ms: applied before the first frame. */
+    /**
+     * Where the picture starts, in ms. Android prepares the file there; an iPhone and a browser open the
+     * file and jump once it is ready, so a position before it can be reported first.
+     */
     readonly startPosition?: number
     /** Text tracks the player loads beside the file's own. */
     readonly textTracks?: readonly {

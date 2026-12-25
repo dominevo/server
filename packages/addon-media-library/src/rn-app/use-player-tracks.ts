@@ -24,8 +24,8 @@ export interface PlayerTracksInput {
   readonly itemId: string
   /** The series of the title: `undefined` while the title is not loaded, `null` for one outside any series. */
   readonly seriesId: string | null | undefined
-  /** Where the picture is now, read when a change reloads the source. */
-  readonly positionMs: () => number
+  /** Where the picture is now, read when a change reloads the source; `null` before the first load. */
+  readonly positionMs: () => number | null
 }
 
 /** A mutable cell: the position to return to after a reload, or `null`. */

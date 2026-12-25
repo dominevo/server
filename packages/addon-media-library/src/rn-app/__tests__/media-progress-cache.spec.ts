@@ -74,6 +74,8 @@ async function watchTo(seconds: number, itemId = 'm1', startAtMs: number | null 
   await waitFor(() => expect(fakeHost.videoSources.length).toBeGreaterThan(0))
   await settle()
   load(7200)
+  // the picture goes on from where it was asked to start, then is at `seconds`
+  at((fakeHost.video?.source?.startPosition ?? 0) / 1000 + 0.5)
   at(seconds)
   fakeHost.hub['mediaLibrary.getProgress'] = refuse
   view.unmount()
@@ -287,7 +289,7 @@ describe('the player left while the connection stalls', () => {
   it('opened again, it starts at the last position that was written', async () => {
     fakeHost.hub['mediaLibrary.getItem'] = title()
     fakeHost.hub['mediaLibrary.getProgress'] = place('m1', 600_000, 5)
-    const view = show(createElement(MediaPlayerScreen, { itemId: 'm1' }))
+    const view = show(createElement(MediaPlayerScreen, { itemId: 'm1', startAtMs: 2_399_000 }))
     await waitFor(() => expect(fakeHost.videoSources.length).toBeGreaterThan(0))
     await settle()
     load(7200)

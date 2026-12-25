@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * A picture that does not come (planning#1571): the player says it is waiting, gives up after a bound
- * with a Retry that goes on from the same point, leaves one line in the log for each step, and a
+ * with a Retry that goes on from the same point, leaves its steps in the log, and a
  * title sent to a TV and brought back is played by a new player from where the TV was.
  */
 import { createElement, type ReactNode } from 'react'
@@ -13,6 +13,7 @@ import {
   createPlayerWait,
   STALL_AFTER_MS,
   WAIT_LIMIT_MS,
+  WAIT_LONG_MS,
   WAIT_SHOWN_AFTER_MS,
   type WaitEvent,
 } from '../media-player-wait.js'
@@ -28,56 +29,108 @@ describe('the wait, by itself', () => {
     for (let t = 0; t < ms; t += 250) wait.tick(250)
   }
 
-  it('a file that never comes is waited for, then given up once', () => {
+  const kinds = (events: readonly WaitEvent[]): string[] => events.map((e) => e.kind)
+
+  it('a file that never comes is waited for, told once as it lasts, then given up once', () => {
     const { events, wait } = make()
-    wait.opened()
+    wait.opened(0)
     pass(wait, WAIT_LIMIT_MS)
+    const why = { cause: 'open', loaded: false }
     expect(events).toEqual([
-      { kind: 'started', cause: 'open' },
-      { kind: 'exceeded', elapsedMs: WAIT_LIMIT_MS },
+      { kind: 'started', ...why, elapsedMs: WAIT_SHOWN_AFTER_MS },
+      { kind: 'lasts', ...why, elapsedMs: WAIT_LONG_MS },
+      { kind: 'exceeded', ...why, elapsedMs: WAIT_LIMIT_MS },
     ])
   })
 
-  it('landing on the start is not playing; moving on from it is', () => {
+  it('landing on the start is not playing; going on from it is', () => {
     const { events, wait } = make()
-    wait.opened()
+    wait.opened(0)
     pass(wait, WAIT_SHOWN_AFTER_MS)
-    wait.jumped(600_000)
-    wait.moved(600_040)
+    wait.loaded()
+    wait.startsAt(600_000)
+    expect(wait.moved(600_040)).toBe(false)
     expect(events.length).toBe(1)
-    wait.moved(600_540)
-    expect(events[1]).toEqual({ kind: 'ended', by: 'running', elapsedMs: WAIT_SHOWN_AFTER_MS })
+    expect(wait.moved(600_540)).toBe(true)
+    expect(events[1]).toEqual({
+      kind: 'ended',
+      by: 'running',
+      cause: 'open',
+      loaded: true,
+      elapsedMs: WAIT_SHOWN_AFTER_MS,
+    })
+  })
+
+  it('a position far from the start is nobody’s, however it changes', () => {
+    const { events, wait } = make()
+    wait.opened(600_000)
+    pass(wait, WAIT_SHOWN_AFTER_MS)
+    for (const at of [0, 500, 1_000, 5_000, 9_000, 0]) expect(wait.moved(at)).toBe(false)
+    pass(wait, WAIT_LIMIT_MS - WAIT_SHOWN_AFTER_MS)
+    expect(kinds(events)).toEqual(['started', 'lasts', 'exceeded'])
+  })
+
+  it('a landing a little before the start plays on from there', () => {
+    const { wait } = make()
+    wait.opened(600_000)
+    expect(wait.moved(599_200)).toBe(false)
+    expect(wait.moved(599_700)).toBe(true)
   })
 
   it('a picture that stops moving without a word is waiting too', () => {
     const { events, wait } = make()
-    wait.opened()
-    wait.moved(0)
+    wait.opened(0)
     wait.moved(500)
     pass(wait, STALL_AFTER_MS - 250)
     expect(events).toEqual([])
     wait.tick(250)
-    expect(events).toEqual([{ kind: 'started', cause: 'stalled' }])
+    expect(events).toMatchObject([{ kind: 'started', cause: 'stalled' }])
   })
 
   it('shows sooner when the player itself says it is buffering', () => {
     const { events, wait } = make()
-    wait.opened()
-    wait.moved(0)
+    wait.opened(0)
     wait.moved(500)
     wait.buffering(true)
     pass(wait, WAIT_SHOWN_AFTER_MS)
-    expect(events).toEqual([{ kind: 'started', cause: 'buffering' }])
+    expect(events).toMatchObject([{ kind: 'started', cause: 'buffering' }])
   })
 
   it('a pause ends it, and the time before the pause does not count after it', () => {
     const { events, wait } = make()
-    wait.opened()
+    wait.opened(0)
     pass(wait, WAIT_LIMIT_MS - 1_000)
     wait.rest()
     expect(events.at(-1)).toMatchObject({ kind: 'ended', by: 'rest' })
     pass(wait, WAIT_LIMIT_MS - 1_000)
     expect(events.some((e) => e.kind === 'exceeded')).toBe(false)
+  })
+
+  it('a seek gives a wait its whole time again, and says how long it all lasted', () => {
+    const { events, wait } = make()
+    wait.opened(0)
+    wait.moved(500)
+    pass(wait, 20_000)
+    wait.sought(900_000)
+    pass(wait, WAIT_LIMIT_MS - 250)
+    expect(kinds(events)).toEqual(['started', 'lasts'])
+    wait.tick(250)
+    expect(events.at(-1)).toMatchObject({
+      kind: 'exceeded',
+      elapsedMs: 50_000,
+    })
+  })
+
+  it('a picture that plays on where it was did not take the seek: it runs', () => {
+    const { events, wait } = make()
+    wait.opened(0)
+    wait.moved(500)
+    wait.sought(900_000)
+    pass(wait, STALL_AFTER_MS)
+    const played = [1_000, 2_000, 3_000].map((at) => wait.moved(at))
+    expect(played).toEqual([false, false, false])
+    expect(wait.moved(4_000)).toBe(true)
+    expect(events.at(-1)).toMatchObject({ kind: 'ended', by: 'running' })
   })
 })
 
@@ -99,7 +152,13 @@ const SAVED = {
   updatedAt: 5,
 }
 const load = (): void =>
-  act(() => fakeHost.video?.onLoad?.({ duration: 6000, audioTracks: [], textTracks: [] }))
+  act(() =>
+    fakeHost.video?.onLoad?.({
+      duration: 6000,
+      audioTracks: [],
+      textTracks: [],
+    }),
+  )
 const at = (seconds: number): void =>
   act(() => fakeHost.video?.onProgress?.({ currentTime: seconds }))
 const pass = async (ms: number): Promise<void> => {
@@ -141,14 +200,22 @@ describe('the player in front of a file that does not come', () => {
     expect(view.queryByTestId('media-player-waiting')).not.toBeNull()
     at(600.5)
     expect(view.queryByTestId('media-player-waiting')).toBeNull()
-    expect(waits().map((l) => l.message)).toEqual(['playback wait started', 'playback wait ended'])
-    expect(waits()[1]?.data).toMatchObject({ itemId: 'm1', positionMs: 600_500, by: 'running' })
+    expect(waits().map((l) => l.message)).toEqual([
+      'playback wait started',
+      'playback wait lasts',
+      'playback wait ended',
+    ])
+    expect(waits()[2]?.data).toMatchObject({
+      itemId: 'm1',
+      positionMs: 600_000,
+      by: 'running',
+    })
   })
 
   it('gives up at the bound, lets the file go, and Retry goes on from the same point', async () => {
     const view = await mount()
     load()
-    at(1234)
+    at(600.5)
     at(1235)
     await pass(WAIT_LIMIT_MS + STALL_AFTER_MS)
     expect(view.getByTestId('media-cannot-play').textContent).toContain(
@@ -188,14 +255,26 @@ describe('the player in front of a file that does not come', () => {
     cleanup()
     await mount()
     // the file is much shorter than the hub said: the saved place is its end, so it starts over
-    act(() => fakeHost.video?.onLoad?.({ duration: 604, audioTracks: [], textTracks: [] }))
+    act(() =>
+      fakeHost.video?.onLoad?.({
+        duration: 604,
+        audioTracks: [],
+        textTracks: [],
+      }),
+    )
     expect(fakeHost.video?.source?.startPosition).toBe(600_000)
     expect(fakeHost.seeks).toEqual([0])
   })
 })
 
 describe('sent to a TV, stopped there, and played here again', () => {
-  const TV = { deviceId: 1, name: 'Living room TV', state: 'idle', busy: false, sessionId: null }
+  const TV = {
+    deviceId: 1,
+    name: 'Living room TV',
+    state: 'idle',
+    busy: false,
+    sessionId: null,
+  }
   const session = (over: Record<string, unknown> = {}) => ({
     sessionId: 's1',
     itemId: 'm1',
@@ -230,12 +309,16 @@ describe('sent to a TV, stopped there, and played here again', () => {
       'mediaCast.listTargets': [TV],
       'mediaCast.list': [],
       'mediaCast.start': { ok: true, session: session() },
-      'mediaCast.get': session({ state: 'playing', positionMs: 2_467_000, durationMs: 6_000_000 }),
+      'mediaCast.get': session({
+        state: 'playing',
+        positionMs: 2_467_000,
+        durationMs: 6_000_000,
+      }),
       'mediaCast.stop': { ok: true, positionMs: 2_470_000 },
     })
     await pass(50)
     load()
-    at(700)
+    at(600.5)
     at(700.5)
     expect(fakeHost.videosOpen).toBe(1)
 

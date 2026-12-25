@@ -1,11 +1,20 @@
 /**
  * use-player-wait — the player's wait for the file on the screen and in the log: `waiting` while the
- * picture should run and does not, `exceeded` once that lasted too long. One line is logged when a
- * wait starts, ends and is given up, with the position and how long it lasted.
+ * picture should run and does not, `onExceeded` once that lasted too long.
+ *
+ * Every step of a wait is logged with its cause, whether the file had loaded, the position and how long
+ * it lasted. The viewer sends only warnings of this app to the hub, so a wait that lasts, one that ended
+ * with the person closing or pausing it and one given up are warnings; the start and the end of an
+ * ordinary short one stay on the device.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { logger } from '@dominevo/viewer-kit'
-import { createPlayerWait, type PlayerWait, type WaitEvent } from './media-player-wait.js'
+import {
+  createPlayerWait,
+  WAIT_LONG_MS,
+  type PlayerWait,
+  type WaitEvent,
+} from './media-player-wait.js'
 import { useLatest } from './use-latest.js'
 import { useForeground } from './use-title-progress.js'
 
@@ -16,10 +25,12 @@ const TICK_MAX_MS = 1_000
 export interface PlayerWaitOptions {
   readonly itemId: string
   /** What the player was given; a new object is a new load. `null`: nothing to wait for. */
-  readonly source: object | null
+  readonly source: { readonly startPosition?: number } | null
   /** The picture should be moving: not paused, not over. */
   readonly running: boolean
   readonly positionMs: () => number
+  /** A new source is on its way: what the last one reported is over. */
+  readonly onOpened: () => void
   /** The wait lasted too long. */
   readonly onExceeded: () => void
 }
@@ -27,8 +38,8 @@ export interface PlayerWaitOptions {
 export interface PlayerWaitState {
   readonly waiting: boolean
   readonly onBuffer: (data: { readonly isBuffering: boolean }) => void
-  readonly moved: PlayerWait['moved']
-  readonly jumped: PlayerWait['jumped']
+  /** What the player tells of its loads, positions and jumps; the same object for the whole visit. */
+  readonly picture: Pick<PlayerWait, 'loaded' | 'isLoaded' | 'moved' | 'startsAt' | 'sought'>
 }
 
 export function usePlayerWait({
@@ -36,32 +47,34 @@ export function usePlayerWait({
   source,
   running,
   positionMs,
+  onOpened,
   onExceeded,
 }: PlayerWaitOptions): PlayerWaitState {
   const [waiting, setWaiting] = useState(false)
   // Out of sight the system may hold the picture: that is not a wait.
   const foreground = useForeground()
   const onEvent = useLatest((event: WaitEvent): void => {
-    setWaiting(event.kind === 'started')
-    const at = { itemId, positionMs: Math.round(positionMs()) }
-    if (event.kind === 'started')
-      logger.info('media', 'playback wait started', { ...at, cause: event.cause, elapsedMs: 0 })
-    else if (event.kind === 'ended')
-      logger.info('media', 'playback wait ended', {
-        ...at,
-        by: event.by,
-        elapsedMs: event.elapsedMs,
-      })
-    else {
-      logger.warn('media', 'playback wait given up', { ...at, elapsedMs: event.elapsedMs })
+    const { kind, ...facts } = event
+    setWaiting(kind === 'started' || kind === 'lasts')
+    const data = { itemId, positionMs: Math.round(positionMs()), ...facts }
+    if (event.kind === 'started') logger.info('media', 'playback wait started', data)
+    else if (event.kind === 'lasts') logger.warn('media', 'playback wait lasts', data)
+    else if (event.kind === 'ended') {
+      const ordinary = event.by === 'running' && event.elapsedMs < WAIT_LONG_MS
+      logger[ordinary ? 'info' : 'warn']('media', 'playback wait ended', data)
+    } else {
+      logger.warn('media', 'playback wait given up', data)
       onExceeded()
     }
   })
   const wait = useMemo(() => createPlayerWait(onEvent), [onEvent])
   const active = source !== null && running && foreground
+  const opened = useLatest(onOpened)
   useEffect(() => {
-    if (source !== null) wait.opened()
-  }, [source, wait])
+    if (source === null) return
+    wait.opened(source.startPosition ?? 0)
+    opened()
+  }, [source, wait, opened])
   useEffect(() => {
     if (!active) return
     let last = Date.now()
@@ -79,5 +92,5 @@ export function usePlayerWait({
     (data: { readonly isBuffering: boolean }): void => wait.buffering(data.isBuffering),
     [wait],
   )
-  return { waiting, onBuffer, moved: wait.moved, jumped: wait.jumped }
+  return { waiting, onBuffer, picture: wait }
 }

@@ -92,6 +92,11 @@ const load = (seconds: number): void =>
   act(() => fakeHost.video?.onLoad?.({ duration: seconds, audioTracks: [], textTracks: [] }))
 const at = (seconds: number): void =>
   act(() => fakeHost.video?.onProgress?.({ currentTime: seconds }))
+/** The picture goes on from where it was asked to start, then is at `seconds`. */
+const plays = (seconds: number, from: number): void => {
+  at(from + 0.5)
+  at(seconds)
+}
 /** Where the file itself is asked to start, in ms: nothing is opened at the top and jumped away from. */
 const startedAt = (): number | undefined => fakeHost.video?.source?.startPosition
 /** A clock the spec moves; it also runs by itself so the queries and `waitFor` still settle. */
@@ -160,7 +165,7 @@ describe('where a TV is asked to start from the player', () => {
     load(6000)
     fireEvent.click(await view.findByTestId('media-player-cast'))
     await view.findByText('Play on Living room TV')
-    at(1234)
+    plays(1234, 600)
     fireEvent.click(view.getByText('Play on Living room TV'))
     await waitFor(() => expect(starts().length).toBe(1))
     expect(starts()[0]).toEqual({ itemId: 'm1', deviceId: 1, positionMs: 1_234_000 })
@@ -217,7 +222,7 @@ describe('the picture and the saved position', () => {
     const view = mount({ 'mediaLibrary.getProgress': null })
     await waitFor(() => expect(fakeHost.video).not.toBeNull())
     load(6000)
-    at(1234)
+    plays(1234, 0)
     act(() => fakeHost.video?.onError?.(new Error('network')))
     fireEvent.click(await view.findByTestId('media-cannot-retry'))
     await waitFor(() => expect(view.queryByTestId('media-cannot-retry')).toBeNull())
@@ -262,8 +267,8 @@ describe('a saved position the hub could not read', () => {
     load(6000)
     expect(startedAt()).toBe(4_200_000)
     expect(fakeHost.seeks).toEqual([])
-    at(4230)
-    await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 4_230_000 }))
+    at(4200.5)
+    await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 4_200_500 }))
   })
 
   it('a Retry that fails too says so again', async () => {
@@ -281,7 +286,7 @@ describe('a saved position the hub could not read', () => {
     load(6000)
     expect(startedAt()).toBeUndefined()
     expect(fakeHost.seeks).toEqual([])
-    at(30)
+    plays(30, 0)
     await waitFor(() => expect(written()[0]?.input).toMatchObject({ positionMs: 30_000 }))
   })
 
@@ -315,7 +320,7 @@ describe('the sleep timer', () => {
   it('"in 30 minutes" goes with the person to the next episode', async () => {
     const view = await mount()
     await choose(view, '30')
-    at(995)
+    plays(995, 0)
     fireEvent.click(await view.findByText(/Next episode/))
     await waitFor(() =>
       expect(fakeHost.navCalls).toContainEqual({ method: 'replace', args: ['Play', { id: 'e2' }] }),
@@ -325,7 +330,7 @@ describe('the sleep timer', () => {
 
   it('"at the end of this episode" counts nothing down to the next one and does not follow', async () => {
     const view = await mount()
-    at(995)
+    plays(995, 0)
     expect((await view.findByTestId('media-next-card')).textContent).toMatch(
       /Next episode in \d+ s/,
     )

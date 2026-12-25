@@ -2,9 +2,10 @@
  * usePlayerSource — what the player is given to play: the file as the hub serves it, or a signed
  * link on a page of another origin, plus the chosen external subtitle carrying its delay. The
  * source is frozen once playback starts and dropped when playback fails, so a retry builds it anew.
- * It says where to start, so the player asks the hub for that part of the file first instead of
- * opening the top and jumping away from it. A player reloads on any change of its source: the start
- * is read once per file and subtitle, and the object stays the same while they do.
+ * It says where to start, so the player goes there by itself as soon as the file can play: an iPhone
+ * still opens the top of the file and jumps from it, and may report 0 before it lands
+ * (`media-player-wait`). A player reloads on any change of its source: the start is read once per file
+ * and subtitle, and the object stays the same while they do.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Platform } from 'react-native'
@@ -96,12 +97,18 @@ export function usePlayerSource({
       viaLinks ? undefined : urls.headersFor(subUrl),
     )
   }, [playUrl, urls, externalSub, delayMs, viaLinks, linkData])
-  const given = useRef<{ readonly key: string; readonly source: VideoSource } | null>(null)
+  const given = useRef<{
+    readonly key: string
+    readonly source: VideoSource
+  } | null>(null)
   const key = file === null ? null : JSON.stringify(file)
   if (file === null || key === null) given.current = null
   else if (given.current?.key !== key) {
     const startMs = Math.round(startAt())
-    given.current = { key, source: startMs > 0 ? { ...file, startPosition: startMs } : file }
+    given.current = {
+      key,
+      source: startMs > 0 ? { ...file, startPosition: startMs } : file,
+    }
   }
 
   // Links about to expire are replaced before a playback starts on them.

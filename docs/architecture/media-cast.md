@@ -204,6 +204,17 @@ capability and holds no state of its own:
   keeps the last write that landed before its own answer, which may never come. A mark on a series
   forgets the position of every other episode, also under an open page, and the cached rows take the
   mark that was asked, except a row newer than it, which the hub keeps too (`media-mark-cache.ts`).
+- **A position counts once the picture went on from its start.** A player reports positions that are
+  nobody's: an iPhone opens the top of the file, says 0 and only then jumps to the start. Until the
+  picture moved on from the place it was asked to be at (`media-player-wait.ts`), a position far from
+  that place is neither shown nor written, whatever ends the wait (Retry after 30 seconds, an error,
+  a pause, the way out, the background), and Retry, a subtitle change and a TV go by the place asked
+  for (`use-player-progress.ts`). A seek is held the same way; a picture that ran and plays on for 3
+  seconds where it was did not take the seek, and runs there. The log of the hub has the waits that say
+  something: `playback wait lasts` from 5 seconds, `playback wait ended` when it was long or the person
+  closed or paused it, `playback wait given up`, each with `cause` and `loaded`.
+- **The remote's bar shows the place asked for until the TV went there**: a report nearer the asked
+  place than the old one (`MediaCastSeekBar`), for 5 seconds at most.
 - **A title on a TV has no remembered position.** The hub writes it, so the app drops its cached
   copy when a TV takes the title, when this person stops it, when `get` says it ended, and when `get`
   answers `null` (the hub no longer knows the session, so nobody will say where it got to; when the

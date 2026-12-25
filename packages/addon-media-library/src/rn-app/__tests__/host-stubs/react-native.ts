@@ -266,9 +266,14 @@ export const useWindowDimensions = (): {
 export const Dimensions = {
   get: () => ({ width: 390, height: 844, scale: 3 }),
 }
+/** Who listens to the app going in and out of sight; a spec calls them with the new state. */
+export const appStateListeners = new Set<(state: string) => void>()
 export const AppState = {
   currentState: 'active',
-  addEventListener: (): { remove: () => void } => ({ remove: () => undefined }),
+  addEventListener: (_type: string, listener: (state: string) => void): { remove: () => void } => {
+    appStateListeners.add(listener)
+    return { remove: () => void appStateListeners.delete(listener) }
+  },
 }
 /** The stand-in runs no gesture: it keeps what the screen asked for, so a spec can play one. */
 export const PanResponder = {
