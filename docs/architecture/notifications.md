@@ -1758,7 +1758,9 @@ send to it answers `success: false` with `push-lost: <reason>`.
   with a 1.5 s bound; absent when unknown, for a notification with no camera, and for a camera
   without a battery cap). The size comes from the bytes the notification centre held when it named
   the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
-  4 KB budget the shrink gives up, in order: media (tail first), every attachment, buttons, body
+  4 KB budget the shrink gives up, in order: the open target, an alarm button's `alarm.device`, then
+  its whole `alarm` (none of the three costs the phone a button or a picture, so the push does not
+  count as trimmed), media (tail first), every attachment, buttons, body
   text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
   `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
@@ -4080,6 +4082,18 @@ them, so when that second link cannot be signed the button is left out with a WA
 checks whose delivery it is and that the code is unspent, nothing about an unlock.
 A notifier with no `actionUnlock` that is not the app keeps the plain link and its
 single tap.
+
+**An alarm button says what it does** (`NotificationAction.alarm`, copied onto the
+push's `RULE` entry), so the app can draw its own alarm controls; labels, icons and
+order are what they were, and an app that does not read it shows plain buttons.
+
+| `do` | with |
+| --- | --- |
+| `arm` | `mode` |
+| `disarm`, `arm-anyway` | nothing |
+| `bypass-input` | `device`: the name of the device left out, at most 64 UTF-8 bytes, cut on a whole character; absent when it could not be read. `camera: true` when that device is the camera itself, not a sensor linked to it |
+
+It names the button and grants nothing: the code still runs the grant it was minted for.
 
 ### A confirm button asks for the phone unlock where the notifier can
 

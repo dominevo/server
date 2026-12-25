@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Alarm notifications tell the app what each alarm button does, so a coming app version can draw its own alarm controls
+
 ### Changed
 
 - Alarm notifications: Disarm, Bypass until disarm and Arm anyway ask for the phone's unlock first; arming still works from a locked phone

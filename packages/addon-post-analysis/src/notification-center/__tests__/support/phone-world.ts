@@ -110,6 +110,8 @@ export interface PhoneWorldOptions {
   readonly snoozeGate?: NcDispatcherDeps['snoozeGate']
   /** What the hand-over to one member answers instead of sending; undefined = really sent. */
   readonly refuseMember?: (targetId: string) => SendResult | undefined
+  /** The name of a device; every device is `Gate` when absent. */
+  readonly deviceName?: NcDispatcherDeps['getDeviceName']
   readonly dispatcher?: Partial<NcDispatcherDeps>
 }
 
@@ -238,13 +240,14 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
   })
 
   const panel = options.panel
+  const getDeviceName = options.deviceName ?? (async (): Promise<string> => 'Gate')
   const mintHost: MintButtonsHost = {
     rules: { get: () => options.rule },
     actionRunner: null,
     actionCatalog: { knownIds: () => new Set<string>() },
     actionTokens: tokens,
     deps: {
-      dispatcher: {},
+      dispatcher: { getDeviceName },
       mintActionUrl: async ({ id, expMs }) =>
         buildActionUrl({
           baseUrl: HUB,
@@ -282,7 +285,7 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
       return input.addonId === GROUP_ADDON ? groups.provider.send(wire) : app.send(wire)
     },
     getMediaForOwner: async () => [],
-    getDeviceName: async () => 'Gate',
+    getDeviceName,
     deliveryIndex: index,
     buildActions: (input) => mintButtons(mintHost, input),
     now,

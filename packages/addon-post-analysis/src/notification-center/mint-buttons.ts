@@ -155,7 +155,8 @@ export interface MintButtonsHost {
     | 'acknowledgeableFaultCodes'
     | 'actuate'
   > & {
-    readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'>
+    readonly dispatcher: Pick<NotificationCenterDeps['dispatcher'], 'publicUrlBase'> &
+      Partial<Pick<NotificationCenterDeps['dispatcher'], 'getDeviceName'>>
   }
   readonly logger: IScopedLogger
   readonly now: () => number
@@ -473,6 +474,8 @@ export async function mintButtons(
   // The input a trigger row is about — off the ROW's frozen source, never the
   // panel's latest trigger.
   const bypassable = rowBypassableInput(input.systemEvent)
+  const bypassDeviceName =
+    bypassable === undefined ? null : await bypassedDeviceName(host, input, bypassable)
   const alarmButtons =
     alarmKind === null
       ? []
@@ -487,6 +490,7 @@ export async function mintButtons(
                 },
           ...(refusalId !== undefined ? { refusalId } : {}),
           ...(bypassable !== undefined ? { bypassable } : {}),
+          ...(bypassDeviceName !== null ? { bypassDeviceName } : {}),
           labels: {
             disarm: host.texts.text({ key: 'button.alarm.disarm' }),
             arm: (mode) => host.texts.text({ key: `button.alarm.arm.${mode}` }),
@@ -712,6 +716,23 @@ export async function mintButtons(
   }
   return [...openActions, ...resolved]
 }
+/** The name of the device a Bypass leaves out; `null` when nobody can name it: the button still goes. */
+async function bypassedDeviceName(
+  host: MintButtonsHost,
+  input: NcMintButtonsInput,
+  bypassable: NcAlarmBypassableInput,
+): Promise<string | null> {
+  try {
+    return (await host.deps.dispatcher.getDeviceName?.(bypassable.inputDeviceId)) ?? null
+  } catch (err) {
+    host.logger.info('alarm Bypass button names no device: the name could not be read', {
+      tags: { deviceId: bypassable.inputDeviceId },
+      meta: { ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+    })
+    return null
+  }
+}
+
 /** How much of a subject a button label shows before it is cut with an ellipsis. */
 const SNOOZE_LABEL_SUBJECT_MAX = 24
 

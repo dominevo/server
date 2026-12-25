@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Notification actions can carry an optional alarm marker: what an alarm button does, its mode and the name of the device it leaves out
+
 ## [0.1.143] - 2026-12-25
 
 ### Added

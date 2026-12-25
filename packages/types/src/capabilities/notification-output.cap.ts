@@ -4,6 +4,7 @@ import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
 import { NotificationOpenSchema } from '../notification/open-target.js'
+import { AlarmArmModeSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -194,6 +195,27 @@ export const TypedPushActionSchema = z.object({
 })
 export type TypedPushAction = z.infer<typeof TypedPushActionSchema>
 
+/** The most UTF-8 bytes a button's `alarm.device` name takes; the producer cuts it on a whole character. */
+export const ALARM_ACTION_DEVICE_MAX_BYTES = 64
+
+/**
+ * What an alarm button does (planning#1550), beside its label: an app that reads it can draw its
+ * own alarm controls. It names the button and grants nothing; the authority is still the grant.
+ */
+export const NotificationAlarmActionSchema = z.object({
+  do: z.enum(['arm', 'disarm', 'arm-anyway', 'bypass-input']),
+  /** `arm` only: the mode it arms. */
+  mode: AlarmArmModeSchema.optional(),
+  /**
+   * `bypass-input` only: the name of the device that is left out, at most
+   * {@link ALARM_ACTION_DEVICE_MAX_BYTES}. Absent = the name is not known, or did not fit the push.
+   */
+  device: z.string().optional(),
+  /** `bypass-input` only: the device left out is the camera itself, not a sensor linked to it. */
+  camera: z.literal(true).optional(),
+})
+export type NotificationAlarmAction = z.infer<typeof NotificationAlarmActionSchema>
+
 /** A single tap-through action button. */
 export const NotificationActionSchema = z.object({
   id: z.string(),
@@ -246,6 +268,8 @@ export const NotificationActionSchema = z.object({
    * a notifier that renders links has nothing to render for such a button.
    */
   code: z.string().min(1).max(128).optional(),
+  /** Set on an alarm button only: what it does. The phone push carries it; label and icon stay. */
+  alarm: NotificationAlarmActionSchema.optional(),
 })
 export type NotificationAction = z.infer<typeof NotificationActionSchema>
 
