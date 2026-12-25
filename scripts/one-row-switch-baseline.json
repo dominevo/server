@@ -6,7 +6,9 @@
     "notification-rules.cap.ts:setRuleEnabled": "a notification rule is a rule row with its own cap, not an integration instance",
     "schedulers.cap.ts:setEnabled": "a scheduler job has its own cap and store, not an integration-instances provider",
     "packages/addon-post-analysis/src/notification-center/nc-actions.ts:nc.setRuleTargetEnabled": "a rule's per-target switch inside a notification rule row, not an integration instance",
-    "stream-broker.cap.ts:setRtspEnabled": "the broker's RTSP server toggle, a node setting, not an instance"
+    "stream-broker.cap.ts:setRtspEnabled": "the broker's RTSP server toggle, a node setting, not an instance",
+    "app-rules.cap.ts:setEnabled": "the switch of a rule row of an addon, behind the one door for them, not an integration instance",
+    "notification-source.cap.ts:setRuleEnabled": "the addon's half of app-rules.setEnabled: a rule row of its own, not an integration instance"
   },
   "setInstanceEnabledImplementations": {
     "packages/types/src/addon/notification-targets.ts": "a per-user notification target: the wrapper only refuses a caller who does not own the row, then delegates to RecordIntegrationInstances.setInstanceEnabled (no second stored field)",

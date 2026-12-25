@@ -29,7 +29,8 @@
       "record-entries.cap.ts:deleteEntry": "generic record browser over any record kind, not one instance family",
       "recording.cap.ts:listSources": "per-device read of the recordable sources of a camera, not configured instances",
       "videoclips.cap.ts:listSources": "per-device read of the clip sources of a camera, not configured instances",
-      "terminal-session.cap.ts:listProfiles": "the pre-declared terminal profiles an operator may open, a fixed catalogue; terminal sessions have their own typed cap"
+      "terminal-session.cap.ts:listProfiles": "the pre-declared terminal profiles an operator may open, a fixed catalogue; terminal sessions have their own typed cap",
+      "app-rules.cap.ts:listSources": "runtime read of the rule kinds the running addons offer a person, not configured instances"
     }
   }
 }

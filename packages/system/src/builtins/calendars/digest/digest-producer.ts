@@ -13,11 +13,14 @@
  */
 import {
   calendarAccessOf,
+  DEFAULT_LOCALE,
   findLastClosedWindow,
+  SUPPORTED_LOCALES,
   type CalendarEvent,
   type CalendarPerson,
   type ClosedWindow,
   type IScopedLogger,
+  type Locale,
   type MyCalendarNotifications,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
@@ -29,7 +32,10 @@ import { messageOf } from '../calendars-write-access.js'
 import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'
 import { DigestConfigSchema, type DigestConfig, type DigestRule } from './digest-rule.js'
 import type { DigestStore } from './digest-store.js'
-import { digestWords } from './digest-text.js'
+import { digestWords, type DigestWords } from './digest-text.js'
+
+/** What a digest says: in the default language, and in every other the hub speaks. */
+type DigestMessage = Required<Pick<NotificationRaiseInput, 'title' | 'body' | 'translations'>>
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -306,9 +312,13 @@ export class CalendarDigestProducer {
       },
       { what: 'calendar digest', userId: rule.ownerUserId, chosen: left, meta },
     )
-    const words = {
-      en: digestWords('en', events, now, config.horizonDays),
-      it: digestWords('it', events, now, config.horizonDays),
+    const wordsIn = (locale: Locale): DigestWords =>
+      digestWords(locale, events, now, config.horizonDays)
+    const message: DigestMessage = {
+      ...wordsIn(DEFAULT_LOCALE),
+      translations: Object.fromEntries(
+        SUPPORTED_LOCALES.map((locale) => [locale, wordsIn(locale)] as const),
+      ),
     }
     let owed: Extract<TargetOutcome, { kind: 'owed' }> | null = null
     let handedOver = 0
@@ -320,7 +330,7 @@ export class CalendarDigestProducer {
         deps.logger.info('calendar digest changed while it was prepared; looked at again', { meta })
         return
       }
-      const outcome = await this.raise(digest, targetId, words)
+      const outcome = await this.raise(digest, targetId, message)
       if (outcome.kind === 'owed') {
         if (owed === null || outcome.retryMs < owed.retryMs) owed = outcome
         continue
@@ -343,7 +353,7 @@ export class CalendarDigestProducer {
   private async raise(
     digest: DueDigest,
     targetId: string,
-    words: Readonly<Record<'en' | 'it', { readonly title: string; readonly body: string }>>,
+    message: DigestMessage,
   ): Promise<TargetOutcome> {
     const { rule, config, window } = digest
     try {
@@ -351,9 +361,7 @@ export class CalendarDigestProducer {
         await this.deps.raise({
           occurrenceKey: digestOccurrenceKey(rule.id, window.endMs),
           recipients: [{ kind: 'target', targetId }],
-          title: words.en.title,
-          body: words.en.body,
-          translations: { en: words.en, it: words.it },
+          ...message,
           category: 'home',
           priority: config.priority,
           notAfter: window.endMs + DIGEST_LOOKBACK_MS,
