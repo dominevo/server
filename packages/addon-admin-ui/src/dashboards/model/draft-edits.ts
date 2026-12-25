@@ -16,6 +16,7 @@ import type {
   RenameTarget,
   SectionTarget,
   WidgetDestination,
+  WidgetOptions,
   WidgetTarget,
 } from './draft'
 import { insertWidget, moveSection, moveWidget, resizeSection, resizeWidget } from './edit-layout'
@@ -199,9 +200,19 @@ function deleteSection(draft: DashboardDraft, sectionId: string): DashboardDraft
   )
 }
 
+/** Nothing opens a page that is gone. */
+function withoutTapTo(widget: DashboardWidget, pageId: string): DashboardWidget {
+  if (widget.tap?.kind !== 'page' || widget.tap.pageId !== pageId) return widget
+  const { tap: _gone, ...others } = widget
+  return others
+}
+
 function deletePage(draft: DashboardDraft, pageId: string): DashboardDraft {
-  const pages = draft.content.pages.filter(({ id }) => id !== pageId)
-  if (pages.length === 0 || pages.length === draft.content.pages.length) return draft
+  const kept = draft.content.pages.filter(({ id }) => id !== pageId)
+  if (kept.length === 0 || kept.length === draft.content.pages.length) return draft
+  const pages = kept.map((page) =>
+    editWidgets(page, (widgets) => widgets.map((one) => withoutTapTo(one, pageId))),
+  )
   return { ...draft, content: { ...draft.content, pages } }
 }
 
@@ -226,16 +237,21 @@ function relabel(draft: DashboardDraft, target: RenameTarget, label: Label): Das
   }
 }
 
-function configure(
-  draft: DashboardDraft,
-  widgetId: string,
-  config: DashboardWidget['config'],
-  devices: readonly number[] | undefined,
-): DashboardDraft {
-  const set = (widget: DashboardWidget): DashboardWidget =>
-    widget.id === widgetId
-      ? { ...widget, config, devices: [...(devices ?? widget.devices)] }
-      : widget
+function withOptions(widget: DashboardWidget, options: WidgetOptions): DashboardWidget {
+  const { look: _look, tap: _tap, visible: _visible, ...others } = widget
+  const { look, tap, visible } = options
+  return { ...others, ...(look && { look }), ...(tap && { tap }), ...(visible && { visible }) }
+}
+
+type Configure = Extract<DraftEdit, { readonly type: 'configure' }>
+
+function configure(draft: DashboardDraft, edit: Configure): DashboardDraft {
+  const { widgetId, config, devices, options } = edit
+  const set = (widget: DashboardWidget): DashboardWidget => {
+    if (widget.id !== widgetId) return widget
+    const configured = { ...widget, config, devices: [...(devices ?? widget.devices)] }
+    return options ? withOptions(configured, options) : configured
+  }
   return editPage(draft, hasWidget(widgetId), (page) =>
     editWidgets(page, (widgets) => widgets.map(set)),
   )
@@ -293,6 +309,6 @@ export function applyEdit(draft: DashboardDraft, edit: DraftEdit): DashboardDraf
     case 'set-icon':
       return relabel(draft, edit.target, { icon: edit.icon ?? undefined })
     case 'configure':
-      return configure(draft, edit.widgetId, edit.config, edit.devices)
+      return configure(draft, edit)
   }
 }

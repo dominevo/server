@@ -1,6 +1,6 @@
 /** The dashboards app in view mode: the dashboard of the address, else the first of the list. */
 import type { DashboardBreakpoint } from '@dominevo/types/client'
-import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/auth-context'
 import type { Dashboard } from '../data/port'
@@ -8,6 +8,7 @@ import { useDashboardChanges } from '../data/use-dashboard-changes'
 import { useDashboard, useDashboardList } from '../data/use-dashboards'
 import { EditorPage } from '../edit/EditorPage'
 import { breakpointOf } from '../model/breakpoints'
+import { type WidgetTaps, WidgetTapsContext } from '../widgets/Tap'
 import { useElementSize } from '../widgets/use-element-size'
 import { DashboardHeader, PageTabs } from './DashboardHeader'
 import { DashboardListSheet } from './DashboardListSheet'
@@ -49,6 +50,15 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
   const [listed, setListed] = useState(false)
   const close = useCallback(() => setListed(false), [])
   const narrow = breakpoint === 'phone'
+  const isAdmin = useAuth().user?.isAdmin === true
+  const taps = useMemo<WidgetTaps>(
+    () => ({
+      pageTitle: (target) => content.pages.find((one) => one.id === target)?.title,
+      openPage: (target) => void navigate(dashboardPath(base, id, target)),
+      mayOpenDevice: isAdmin,
+    }),
+    [content, navigate, base, id, isAdmin],
+  )
   const page = content.pages.find((one) => one.id === pageId) ?? content.pages[0]
   const tabs = page && content.pages.length > 1 && (
     <PageTabs
@@ -77,7 +87,9 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
       {narrow && tabs && <div className="flex px-3.5 pt-3">{tabs}</div>}
       <div className={narrow ? 'px-3.5 pb-6 pt-3' : 'px-5 pb-6 pt-5.5'}>
         {page && (
-          <PageCanvas key={page.id} callerId={callerId} page={page} breakpoint={breakpoint} />
+          <WidgetTapsContext.Provider value={taps}>
+            <PageCanvas key={page.id} callerId={callerId} page={page} breakpoint={breakpoint} />
+          </WidgetTapsContext.Provider>
         )}
       </div>
       {listed && (

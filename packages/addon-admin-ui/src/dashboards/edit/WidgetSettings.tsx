@@ -1,30 +1,21 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
-import type { DashboardWidget } from '@dominevo/types/client'
-import { DASHBOARD_BOUNDS } from '@dominevo/types/client'
-import {
-  Button,
-  DeviceValuePicker,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  Select,
-  useDeviceSeriesList,
-} from '@dominevo/ui-library'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
+import { DeviceValuePicker, FormField, Select, useDeviceSeriesList } from '@dominevo/ui-library'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
 import { textSetting } from '../widgets/widget-props'
+import { LookFields } from './LookFields'
 import { coreOfferOf } from './offers'
+import { SettingsDialog } from './SettingsDialog'
+import { lookDraftOf, withLook, withSetting } from './widget-options'
 
 export interface WidgetContent {
   readonly config: DashboardWidget['config']
   readonly devices: readonly number[]
+  readonly options: WidgetOptions
 }
 
 export interface WidgetChange extends WidgetContent {
@@ -32,16 +23,6 @@ export interface WidgetChange extends WidgetContent {
 }
 
 const sizeKey = ({ w, h }: GridSize): string => `${w}x${h}`
-
-/** A setting left empty is not stored; what this version does not know stays. */
-function withSetting(
-  config: DashboardWidget['config'],
-  key: string,
-  value: string,
-): DashboardWidget['config'] {
-  const { [key]: _old, ...others } = config
-  return value === '' ? others : { ...others, [key]: value }
-}
 
 interface SeriesFieldProps {
   readonly deviceId: number
@@ -75,6 +56,10 @@ function SeriesField({ deviceId, value, onChange }: SeriesFieldProps): ReactNode
 export interface WidgetSettingsProps {
   readonly widget: DashboardWidget
   readonly name: string
+  /** What it is called without a name of its own. */
+  readonly ownName: string
+  /** The other pages of the dashboard. */
+  readonly pages: readonly DashboardPage[]
   readonly size: GridSize
   /** The columns of its section: a wider size does not fit. */
   readonly columns: number
@@ -84,15 +69,16 @@ export interface WidgetSettingsProps {
 }
 
 export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
-  const { widget, name, size, columns, isAdmin, onDone, onClose } = props
+  const { widget, name, ownName, pages, size, columns, isAdmin, onDone, onClose } = props
   const { t } = useTranslation()
-  const [title, setTitle] = useState(textSetting(widget, 'title') ?? '')
+  const [look, setLook] = useState(() => lookDraftOf(widget))
   const [picked, setPicked] = useState(size)
   const [deviceId, setDeviceId] = useState(widget.devices[0])
   const [fit, setFit] = useState(textSetting(widget, 'fit') ?? 'cover')
   const [series, setSeries] = useState(textSetting(widget, 'series') ?? '')
 
-  const offered = (coreWidgetOf(widget)?.sizes ?? []).filter(({ w }) => w <= columns)
+  const core = coreWidgetOf(widget)
+  const offered = (core?.sizes ?? []).filter(({ w }) => w <= columns)
   // The one it was dragged to is a size like the others.
   const sizes = offered.some((one) => sizeKey(one) === sizeKey(size)) ? offered : [size, ...offered]
   const offer = coreOfferOf(widget.widgetId)
@@ -104,9 +90,8 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     setSeries('')
   }
 
-  const submit = (event: FormEvent): void => {
-    event.preventDefault()
-    const named = withSetting(widget.config, 'title', title.trim())
+  const submit = (): void => {
+    const named = withSetting(widget.config, 'title', look.title.trim())
     const fitted =
       widget.widgetId === 'camera' ? withSetting(named, 'fit', fit === 'cover' ? '' : fit) : named
     const config =
@@ -114,74 +99,77 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     onDone({
       config,
       devices: deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)],
+      options: withLook(widget, look),
       size: picked,
     })
   }
 
+  const hasIcon = core?.hasIcon === true
+  const content = (
+    <>
+      <FormField label={t('dashboards.edit.settings.device')}>
+        <DeviceValuePicker
+          pick="device"
+          clearable={false}
+          value={deviceId === undefined ? null : { deviceId }}
+          onChange={(next) => next !== null && pickDevice(next.deviceId)}
+          {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
+        />
+      </FormField>
+      <FormField label={t('dashboards.edit.settings.size')}>
+        <Select
+          aria-label={t('dashboards.edit.settings.size')}
+          value={sizeKey(picked)}
+          onChange={(event) =>
+            setPicked(sizes.find((one) => sizeKey(one) === event.target.value) ?? picked)
+          }
+          options={sizes.map((one) => ({
+            value: sizeKey(one),
+            label: t('dashboards.edit.settings.cells', { w: one.w, h: one.h }),
+          }))}
+        />
+      </FormField>
+      {widget.widgetId === 'camera' && (
+        <FormField label={t('dashboards.edit.settings.fit')}>
+          <Select
+            aria-label={t('dashboards.edit.settings.fit')}
+            value={fit}
+            onChange={(event) => setFit(event.target.value)}
+            options={[
+              { value: 'cover', label: t('dashboards.edit.settings.cover') },
+              { value: 'contain', label: t('dashboards.edit.settings.contain') },
+            ]}
+          />
+        </FormField>
+      )}
+      {widget.widgetId === 'sensor-chart' && isAdmin && deviceId !== undefined && (
+        <SeriesField deviceId={deviceId} value={series} onChange={setSeries} />
+      )}
+    </>
+  )
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent width="sm" placement="sheet-on-mobile">
-        <form onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>{t('dashboards.edit.settings.title', { name })}</DialogTitle>
-          </DialogHeader>
-          <DialogBody className="flex flex-col gap-4">
-            <FormField label={t('dashboards.edit.settings.name')}>
-              <Input
-                aria-label={t('dashboards.edit.settings.name')}
-                placeholder={name}
-                value={title}
-                maxLength={DASHBOARD_BOUNDS.titleLength}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </FormField>
-            <FormField label={t('dashboards.edit.settings.device')}>
-              <DeviceValuePicker
-                pick="device"
-                clearable={false}
-                value={deviceId === undefined ? null : { deviceId }}
-                onChange={(next) => next !== null && pickDevice(next.deviceId)}
-                {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
-              />
-            </FormField>
-            <FormField label={t('dashboards.edit.settings.size')}>
-              <Select
-                aria-label={t('dashboards.edit.settings.size')}
-                value={sizeKey(picked)}
-                onChange={(event) =>
-                  setPicked(sizes.find((one) => sizeKey(one) === event.target.value) ?? picked)
-                }
-                options={sizes.map((one) => ({
-                  value: sizeKey(one),
-                  label: t('dashboards.edit.settings.cells', { w: one.w, h: one.h }),
-                }))}
-              />
-            </FormField>
-            {widget.widgetId === 'camera' && (
-              <FormField label={t('dashboards.edit.settings.fit')}>
-                <Select
-                  aria-label={t('dashboards.edit.settings.fit')}
-                  value={fit}
-                  onChange={(event) => setFit(event.target.value)}
-                  options={[
-                    { value: 'cover', label: t('dashboards.edit.settings.cover') },
-                    { value: 'contain', label: t('dashboards.edit.settings.contain') },
-                  ]}
-                />
-              </FormField>
-            )}
-            {widget.widgetId === 'sensor-chart' && isAdmin && deviceId !== undefined && (
-              <SeriesField deviceId={deviceId} value={series} onChange={setSeries} />
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('dashboards.edit.cancel')}
-            </Button>
-            <Button type="submit">{t('dashboards.edit.done')}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <SettingsDialog
+      name={name}
+      onDone={submit}
+      onClose={onClose}
+      tabs={{
+        content,
+        look: (
+          <LookFields
+            draft={look}
+            onChange={setLook}
+            name={ownName}
+            pages={pages}
+            can={{
+              hideTitle: true,
+              title: true,
+              icon: hasIcon,
+              accent: hasIcon,
+              device: isAdmin && deviceId !== undefined,
+            }}
+          />
+        ),
+      }}
+    />
   )
 }

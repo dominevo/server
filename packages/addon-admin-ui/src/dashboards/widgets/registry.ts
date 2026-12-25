@@ -15,6 +15,8 @@ export interface CoreWidgetDefinition {
   /** The sizes offered when it is added, in cells; it can be drawn at any size. */
   readonly sizes: readonly GridSize[]
   readonly defaultSize: GridSize
+  /** It draws the icon of its device, which can be another one. */
+  readonly hasIcon: boolean
   /** The settings it reads; a stored config may hold more, which is kept. */
   readonly configSchema: z.ZodObject
 }
@@ -32,6 +34,7 @@ export type DrawnWidgetId = Exclude<
 export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
+    hasIcon: true,
     sizes: [size(2, 1), size(3, 1), size(4, 1), size(4, 2)],
     // Two beside each other in half a page, whatever the size of the page.
     defaultSize: size(2, 1),
@@ -39,24 +42,28 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
   },
   camera: {
     component: CameraWidget,
+    hasIcon: false,
     sizes: [size(2, 1), size(4, 2), size(6, 3)],
     defaultSize: size(4, 2),
     configSchema: z.object({ ...TITLE, fit: z.enum(['cover', 'contain']).optional() }),
   },
   'sensor-chart': {
     component: SensorChartWidget,
+    hasIcon: false,
     sizes: [size(4, 1), size(4, 2), size(6, 1), size(6, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object({ ...TITLE, series: z.string().optional() }),
   },
   'scene-button': {
     component: SceneButtonWidget,
+    hasIcon: true,
     sizes: [size(2, 1), size(3, 1)],
     defaultSize: size(2, 1),
     configSchema: z.object(TITLE),
   },
   'media-player': {
     component: MediaPlayerWidget,
+    hasIcon: true,
     sizes: [size(3, 1), size(4, 1), size(4, 2)],
     defaultSize: size(4, 1),
     configSchema: z.object(TITLE),

@@ -7,13 +7,15 @@ import {
   WidgetSlot,
 } from '@dominevo/ui-library'
 import { ArrowUpCircle, Hourglass, Puzzle, RefreshCw } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useInstalledAddons } from '../data/use-installed-addons'
 import type { GridSize } from '../model/layout'
+import { asksFor, readAddonSettings } from './addon-settings'
 import { useBundleRetry } from './bundle-retry'
 import { CrashedTile } from './CrashedTile'
 import { MissingTile, NotReadLink, TileLink, TileOfDevice, Waiting } from './TileCard'
+import { useIcon } from './TileFrame'
 import { addonOf, DASHBOARD_HOST_API, readAddonWidget } from './use-addon-widgets'
 import { textSetting } from './widget-props'
 
@@ -107,25 +109,53 @@ function UnloadedWidget({ entry, name, retry }: UnloadedWidgetProps): ReactNode 
   return <CrashedTile name={name} retry={retry} />
 }
 
+interface OwnHeaderProps {
+  readonly title: string | undefined
+  readonly icon: string | undefined
+}
+
+/** The name and the icon a person gave it, over what the addon draws. */
+function OwnHeader({ title, icon }: OwnHeaderProps): ReactNode {
+  const Icon = useIcon(icon)
+  return (
+    <div className="flex shrink-0 items-center gap-2 px-3 pt-3 text-sm font-semibold text-foreground">
+      {icon !== undefined && <Icon className="size-4 shrink-0 text-foreground-muted" aria-hidden />}
+      {title !== undefined && <span className="truncate">{title}</span>}
+    </div>
+  )
+}
+
 function MountedWidget({ widget, size, entry, name }: MountedWidgetProps): ReactNode {
   // A new mount is what loads its code again.
   const [mount, setMount] = useState(0)
   const [deviceId] = widget.devices
+  const ownIcon = widget.look?.icon
+  // A title the addon asks for itself is drawn by its widget.
+  const drawnByAddon = useMemo(
+    () => asksFor(readAddonSettings(entry.configSchema), 'title'),
+    [entry.configSchema],
+  )
+  const ownTitle = drawnByAddon ? undefined : textSetting(widget, 'title')
   const mounted = (
-    <div className="h-full overflow-auto bg-surface">
-      <WidgetSlot
-        key={mount}
-        widgetId={widget.widgetId}
-        host="dashboard"
-        instanceId={widget.id}
-        config={widget.config}
-        deviceId={deviceId}
-        columns={size.w}
-        rows={size.h}
-        renderProblem={() => (
-          <UnloadedWidget entry={entry} name={name} retry={() => setMount((n) => n + 1)} />
-        )}
-      />
+    <div className="flex h-full flex-col bg-surface">
+      {(ownTitle !== undefined || ownIcon !== undefined) && (
+        <OwnHeader title={ownTitle} icon={ownIcon} />
+      )}
+      <div className="min-h-0 flex-1 overflow-auto">
+        <WidgetSlot
+          key={mount}
+          widgetId={widget.widgetId}
+          host="dashboard"
+          instanceId={widget.id}
+          config={widget.config}
+          deviceId={deviceId}
+          columns={size.w}
+          rows={size.h}
+          renderProblem={() => (
+            <UnloadedWidget entry={entry} name={name} retry={() => setMount((n) => n + 1)} />
+          )}
+        />
+      </div>
     </div>
   )
   if (deviceId === undefined && !entry.requires.deviceContext) return mounted

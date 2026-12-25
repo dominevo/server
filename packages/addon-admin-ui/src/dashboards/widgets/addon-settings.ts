@@ -102,6 +102,22 @@ const schemaProblem = (raw: unknown): string | null =>
 
 const isReadable = (raw: unknown): raw is ConfigUISchema => schemaProblem(raw) === null
 
+const fieldsUnder = (field: unknown): readonly unknown[] => {
+  const tabs = at(field, 'tabs')
+  const groups = [
+    at(field, 'fields'),
+    ...(Array.isArray(tabs) ? tabs : []).map((tab) => at(tab, 'fields')),
+  ]
+  return groups.flatMap((fields) => (Array.isArray(fields) ? fields : []))
+}
+
+/** Whether the form of the addon has a field of this key: that setting is the addon's to draw. */
+export function asksFor(settings: AddonSettings, key: string): boolean {
+  if (settings.status !== 'ok') return false
+  const has = (field: unknown): boolean => at(field, 'key') === key || fieldsUnder(field).some(has)
+  return settings.schema.sections.some(({ fields }) => fields.some(has))
+}
+
 export function readAddonSettings(raw: unknown): AddonSettings {
   if (raw === undefined) return { status: 'none' }
   if (!isReadable(raw)) return { status: 'unreadable', reason: schemaProblem(raw) ?? '' }

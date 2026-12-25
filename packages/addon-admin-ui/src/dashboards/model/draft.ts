@@ -55,6 +55,9 @@ export interface DropPlace {
   readonly to: GridPoint
 }
 
+/** What a widget has beside its own config. */
+export type WidgetOptions = Pick<DashboardWidget, 'look' | 'tap' | 'visible'>
+
 export type NewPage = Pick<DashboardPage, 'id' | 'title' | 'icon'>
 
 export type DraftEdit =
@@ -105,6 +108,8 @@ export type DraftEdit =
       /** The whole config, not a patch. */
       readonly config: DashboardWidget['config']
       readonly devices?: readonly number[]
+      /** All of them, not a patch: one left out is taken off. */
+      readonly options?: WidgetOptions
     }
 
 export type DraftAction =

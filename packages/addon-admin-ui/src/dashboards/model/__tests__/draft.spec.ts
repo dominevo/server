@@ -17,7 +17,14 @@ import {
   pos,
   widget,
 } from '../../__fixtures__/documents'
-import { type DashboardDraft, type DraftAction, draftOf, draftReducer, isDirty } from '../draft'
+import {
+  type DashboardDraft,
+  type DraftAction,
+  draftOf,
+  draftReducer,
+  isDirty,
+  type WidgetOptions,
+} from '../draft'
 
 const freeze = <T>(value: T): T => {
   if (typeof value === 'object' && value !== null) {
@@ -318,6 +325,38 @@ describe('widgets, sections and pages', () => {
     expect(draft.content.title).toBe('A')
     expect(pageOf(draft).title).toBe('B')
     expect(pageOf(draft).sections.map((section) => section.title)).toEqual(['Kitchen', 'C'])
+  })
+
+  it('takes off the taps that open a page with the page', () => {
+    const tap = { kind: 'page', pageId: 'pageaway' } as const
+    const dressed: DraftAction = {
+      type: 'configure',
+      widgetId: 'camkitch',
+      config: {},
+      options: { look: { title: 'hidden' }, tap },
+    }
+    const page = { id: 'pageaway', title: 'Away' }
+    const two = play(start(), { type: 'add-page', page, breakpoint: 'phone' }, dressed)
+    const camera = (draft: DashboardDraft) =>
+      pageOf(draft).sections[0]?.widgets.find(({ id }) => id === 'camkitch')
+    expect(camera(two)?.tap).toEqual(tap)
+    const one = play(two, { type: 'delete-page', pageId: 'pageaway' })
+    expect(camera(one)).toEqual({ ...CAMERA, config: {}, look: { title: 'hidden' } })
+    expect(problems(one)).toEqual([])
+  })
+
+  it('replaces the options of a widget whole, and leaves them when none are given', () => {
+    const camera = (draft: DashboardDraft) =>
+      pageOf(draft).sections[0]?.widgets.find(({ id }) => id === 'camkitch')
+    const set = (options?: WidgetOptions): DraftAction => ({
+      type: 'configure',
+      widgetId: 'camkitch',
+      config: {},
+      ...(options && { options }),
+    })
+    const hidden = play(start(), set({ look: { title: 'hidden' }, tap: { kind: 'none' } }))
+    expect(camera(play(hidden, set()))).toMatchObject({ look: { title: 'hidden' } })
+    expect(camera(play(hidden, set({ tap: { kind: 'none' } })))).not.toHaveProperty('look')
   })
 
   it('configures a widget, its devices only when given', () => {
