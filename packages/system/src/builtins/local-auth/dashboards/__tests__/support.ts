@@ -119,6 +119,8 @@ export interface WorldOptions {
   readonly rights?: Readonly<Record<string, Rights>>
   /** Users with no live row. */
   readonly gone?: readonly string[]
+  /** What people call themselves; nobody has a name unless a spec gives it. */
+  readonly names?: Readonly<Record<string, string>>
   readonly shares?: (real: SharingStore) => DashboardShares
   readonly reachOf?: () => PersonDeviceReachOf | null
   /** What visibility conditions read; none unless a spec gives it. */
@@ -164,6 +166,10 @@ export async function world(options: WorldOptions = {}): Promise<World> {
         options.gone?.includes(userId) === true
           ? null
           : { userId, isAdmin: userId === 'root', scopes: [] },
+      nameOf: async (userId) =>
+        options.gone?.includes(userId) === true
+          ? null
+          : { username: `${userId}@login`, displayName: options.names?.[userId] ?? null },
       reachOf: options.reachOf ?? (() => (person) => reach(person.userId, person.isAdmin)),
       conditionReads: () => options.conditionReads ?? null,
       changed,

@@ -183,7 +183,7 @@ Singleton or collection providers, addressed without a device.
 | `composer` | 2 | — | — | — | ✓ | `composer` |
 | `core-blocks` | 28 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |
-| `dashboards` | 8 | — | — | — | — | `local-auth` |
+| `dashboards` | 9 | — | — | — | — | `local-auth` |
 | `data-store-provider` | 18 | — | — | — | ✓ | `sqlite-settings` |
 | `database-snapshot` | 2 | — | — | — | ✓ | `sqlite-settings` |
 | `daylight-phase` | 3 | — | — | — | — | `core-blocks` |

@@ -26,6 +26,7 @@ const CALLS = [
   ['update', { id: 'board0001', baseRevision: 1, content: {} }],
   ['duplicate', { id: 'board0001', title: 'Copy' }],
   ['delete', { id: 'board0001' }],
+  ['listPeople', { id: 'board0001' }],
   ['judgeConditions', { conditions: [{ widgetId: 'w', when: null }] }],
 ] as const
 

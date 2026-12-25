@@ -15,6 +15,7 @@ import {
   type DashboardAccess,
   type DashboardContent,
   DashboardContentSchema,
+  type DashboardPersonName,
   type DashboardRefused,
   DASHBOARDS_PER_OWNER,
   type DashboardSummary,
@@ -28,7 +29,12 @@ import { randomBytes } from 'node:crypto'
 import { type DeviceUses, refusalOf, risesBetween, sightOf } from './device-check.js'
 import type { DashboardPerson, PersonDeviceReach, PersonDeviceReachOf } from './device-reach.js'
 import { type DashboardHeading, DashboardIndex } from './dashboard-index.js'
-import type { DashboardRows, DashboardShares, StoredDashboard } from './dashboard-rows.js'
+import {
+  type DashboardRows,
+  type DashboardShares,
+  levelsOf,
+  type StoredDashboard,
+} from './dashboard-rows.js'
 import { dropDevices } from './drop-devices.js'
 import { type ConditionReads, judgeConditions } from './judge-conditions.js'
 import type { DashboardBody } from './record-kinds.js'
@@ -40,6 +46,12 @@ export interface DashboardChange {
   readonly people: ReadonlySet<string>
 }
 
+/** What an account is called. */
+export interface AccountName {
+  readonly username: string
+  readonly displayName: string | null
+}
+
 /** The users that exist, read from the store at each call. */
 export type LiveUserIds = () => Promise<ReadonlySet<string>>
 
@@ -48,6 +60,8 @@ export interface DashboardsDeps {
   readonly shares: DashboardShares
   /** The caller's stored row, read now. `null` = unknown or disabled: no reach, no new dashboard. */
   readonly person: (userId: string) => Promise<DashboardPerson | null>
+  /** Read now; `null` = no such account. */
+  readonly nameOf: (userId: string) => Promise<AccountName | null>
   /** Resolved per call; `null` = the hub has not published it yet. */
   readonly reachOf: () => PersonDeviceReachOf | null
   /** What visibility conditions are read from; `null` = this node cannot read states yet. */
@@ -202,6 +216,25 @@ export class DashboardsService implements IDashboardsProvider {
   countForUser: IDashboardsProvider['countForUser'] = async ({ userId }) => {
     const own = (await this.whole()).ownedBy(userId)
     return { total: own.length, shared: own.filter(({ sharedWith }) => sharedWith > 0).length }
+  }
+
+  listPeople: IDashboardsProvider['listPeople'] = async ({ caller, id }) => {
+    const open = await this.open(caller, id)
+    if (open === null || open.access === 'view') return NOT_FOUND
+    const { ownerUserId } = open.row.data
+    const sharedWith = levelsOf(await this.deps.shares.grantsFor('dashboard', id)).keys()
+    const people = await Promise.all(
+      [...new Set([ownerUserId, ...sharedWith])].map(
+        async (userId): Promise<readonly DashboardPersonName[]> => {
+          const account = await this.deps.nameOf(userId)
+          if (account === null) return []
+          const instead = caller.isAdmin ? account.username : null
+          const displayName = account.displayName?.trim() || instead
+          return [{ userId, displayName, isOwner: userId === ownerUserId }]
+        },
+      ),
+    )
+    return { status: 'ok', people: people.flat() }
   }
 
   judgeConditions: IDashboardsProvider['judgeConditions'] = async ({ caller, conditions }) => {

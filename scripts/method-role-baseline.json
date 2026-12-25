@@ -287,6 +287,7 @@
   "dashboards.get": "feature:dashboards",
   "dashboards.judgeConditions": "feature:dashboards",
   "dashboards.list": "feature:dashboards",
+  "dashboards.listPeople": "feature:dashboards",
   "dashboards.update": "feature:dashboards",
   "dataStoreProvider.aggregate": "admin",
   "dataStoreProvider.count": "admin",
