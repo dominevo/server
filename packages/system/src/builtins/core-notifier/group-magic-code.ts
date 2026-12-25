@@ -75,6 +75,8 @@ export interface GroupMagicCodeService {
   revoke(groupId: string, caller: CapCaller): Promise<{ readonly revoked: boolean }>
   /** The group a code belongs to, or null. Compares hashes in constant time; logs nothing about the code. */
   resolve(code: string): Promise<string | null>
+  /** The groups that have a code: ids alone, nothing is revealed. Callers serve it only to who may manage the group. */
+  issued(): Promise<ReadonlySet<string>>
   /** Forget the code of a group that is gone. */
   release(groupId: string): Promise<void>
 }
@@ -141,6 +143,17 @@ export function createGroupMagicCodeService(
         cursor = page.nextCursor ?? undefined
       } while (cursor !== undefined)
       return found
+    },
+
+    async issued() {
+      const ids = new Set<string>()
+      let cursor: string | undefined
+      do {
+        const page = await rows.query({ limit: PAGE, ...(cursor === undefined ? {} : { cursor }) })
+        for (const row of page.records) ids.add(row.id)
+        cursor = page.nextCursor ?? undefined
+      } while (cursor !== undefined)
+      return ids
     },
 
     async release(groupId) {

@@ -2,8 +2,10 @@
  * inbox-read-on-view — an entry that was shown on screen becomes read (planning#1600). The pure half: which ids
  * were seen, when they are sent and what comes back when the hub says no. No React, no host module.
  *
- * The rule. While the person scrolls, every entry that comes into view is collected; one second after the last
- * movement they are marked together. A list that opens and is only looked at marks nothing, unless it is SHORTER
+ * The rule. While the person scrolls, every entry that stayed in view for {@link READ_DWELL_MS} without a break is
+ * collected; one second after the last movement they are marked together. A row that a fast scroll carried across the
+ * screen is not. The time is measured here, per row, from what the list reports as in view: a list's own "minimum view
+ * time" is too short to tell the two apart, and it is not the same on every platform. A list that opens and is only looked at marks nothing, unless it is SHORTER
  * than the screen: it can never be scrolled, so there "seen" is two uninterrupted seconds in view, with the app in
  * the foreground and nothing drawn over the list.
  *
@@ -17,6 +19,8 @@ import type { InboxEntry } from './inbox-schemas.js'
 /** The most ids one `markOwnRead` names: the hub's own bound, pinned by its type. */
 export const READ_BATCH_MAX: typeof NC_OWN_INBOX_IDS_MAX = 200
 export const READ_SETTLE_MS = 1_000
+/** In view this long is seen. Under the settle time, so what stands where the list stopped has always been there enough. */
+export const READ_DWELL_MS = 800
 export const SHORT_LIST_DWELL_MS = 2_000
 /** On the web there is no drag to hear: a list moved this far was moved by the person, not by a reflow. */
 export const WEB_SCROLL_MIN_PX = 40
@@ -24,8 +28,8 @@ export const WEB_SCROLL_MIN_PX = 40
 // ── What was seen ───────────────────────────────────────────────────────────
 
 export interface SeenState {
-  /** In view now. */
-  readonly visible: readonly string[]
+  /** In view now, and since when without a break. */
+  readonly since: ReadonlyMap<string, number>
   /** Collected and not sent yet. */
   readonly pending: ReadonlySet<string>
   /** The person moved the list since the last batch. */
@@ -37,7 +41,7 @@ export interface SeenState {
 }
 
 export const NOTHING_SEEN: SeenState = {
-  visible: [],
+  since: new Map(),
   pending: new Set(),
   scrolled: false,
   kept: new Set(),
@@ -49,19 +53,21 @@ const union = (a: ReadonlySet<string>, b: Iterable<string>): ReadonlySet<string>
 const without = (a: ReadonlySet<string>, b: ReadonlySet<string>): ReadonlySet<string> =>
   new Set([...a].filter((id) => !b.has(id)))
 
-export function seenVisible(
-  state: SeenState,
-  visible: readonly string[],
-  selecting: boolean,
-): SeenState {
-  return state.scrolled && !selecting
-    ? { ...state, visible, pending: union(state.pending, visible) }
-    : { ...state, visible }
+/** What has been in view long enough joins the collected, if the person moved the list. */
+export function seenLongEnough(state: SeenState, now: number): SeenState {
+  if (!state.scrolled) return state
+  const seen = [...state.since].filter(([, at]) => now - at >= READ_DWELL_MS).map(([id]) => id)
+  return { ...state, pending: union(state.pending, seen) }
 }
 
-/** The person moved the list (or a short list was looked at long enough): what is in view counts. */
-export function seenMoved(state: SeenState): SeenState {
-  return { ...state, scrolled: true, pending: union(state.pending, state.visible) }
+/** Another set is in view: what stays keeps its start, what comes (back) starts now. */
+export function seenVisible(state: SeenState, visible: readonly string[], now: number): SeenState {
+  return { ...state, since: new Map(visible.map((id) => [id, state.since.get(id) ?? now])) }
+}
+
+/** The time starts again for everything in view: until now the list could not be looked at. */
+export function seenAgain(state: SeenState, now: number): SeenState {
+  return { ...state, since: new Map([...state.since.keys()].map((id) => [id, now])) }
 }
 
 export function keptUnread(state: SeenState, ids: readonly string[]): SeenState {
@@ -146,6 +152,11 @@ export function createReadOnView(ports: ReadOnViewPorts): ReadOnView {
   let short = false
   let y = 0
   let restY = 0
+  /** The list can be looked at: on screen, uncovered, and not being chosen from. */
+  const watched = (at: ListSurroundings): boolean => at.active && !at.selecting && !at.covered
+  const collect = (): void => {
+    if (watched(around)) state = seenLongEnough(state, Date.now())
+  }
   let settle: ReturnType<typeof setTimeout> | null = null
   let dwell: ReturnType<typeof setTimeout> | null = null
 
@@ -158,6 +169,7 @@ export function createReadOnView(ports: ReadOnViewPorts): ReadOnView {
     if (around.selecting) return
     settle = stop(settle)
     restY = y
+    collect()
     const taken = takeBatches(state, ports.entries())
     state = taken.state
     for (const batch of taken.batches) {
@@ -180,22 +192,23 @@ export function createReadOnView(ports: ReadOnViewPorts): ReadOnView {
   const armDwell = (): void => {
     dwell = stop(dwell)
     if (!short || !around.active || around.selecting || around.covered) return
-    if (state.visible.length === 0) return
+    if (state.since.size === 0) return
     dwell = setTimeout(() => {
-      state = seenMoved(state)
+      state = { ...state, scrolled: true }
       flush()
     }, SHORT_LIST_DWELL_MS)
   }
 
   const moved = (): void => {
     if (around.selecting) return
-    state = seenMoved(state)
+    state = { ...state, scrolled: true }
     armSettle()
   }
 
   return {
     visible: (ids) => {
-      state = seenVisible(state, ids, around.selecting)
+      collect()
+      state = seenVisible(state, ids, Date.now())
       if (state.scrolled) armSettle()
       armDwell()
     },
@@ -221,10 +234,18 @@ export function createReadOnView(ports: ReadOnViewPorts): ReadOnView {
       ) {
         return
       }
+      collect()
       around = next
-      if (next.selecting) settle = stop(settle)
-      else if (before.active && !next.active) flush()
-      else if (before.selecting && state.pending.size > 0) armSettle()
+      if (watched(next) && !watched(before)) state = seenAgain(state, Date.now())
+      if (next.selecting) {
+        settle = stop(settle)
+        state = { ...state, scrolled: false }
+        restY = y
+      } else if (before.active && !next.active) flush()
+      else if (before.selecting) {
+        restY = y
+        if (state.pending.size > 0) armSettle()
+      }
       armDwell()
     },
     keepUnread: (ids) => {
@@ -235,7 +256,7 @@ export function createReadOnView(ports: ReadOnViewPorts): ReadOnView {
       flush()
       settle = stop(settle)
       dwell = stop(dwell)
-      state = { ...state, visible: [], scrolled: false }
+      state = { ...state, since: new Map(), scrolled: false }
       short = false
       y = 0
       restY = 0

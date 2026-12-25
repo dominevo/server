@@ -141,6 +141,7 @@ function ManagedPage({
           onChanged()
           setFraming(false)
         }}
+        onLateChange={onChanged}
         onBack={() => setFraming(false)}
       />
     )
@@ -159,6 +160,7 @@ function ManagedPage({
         devices={data.devices}
         editor={editor}
         onImage={() => setFraming(true)}
+        onCode={onChanged}
         onDeleted={() => {
           onChanged()
           onClose()

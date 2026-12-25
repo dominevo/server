@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { AttachmentStage } from './AttachmentStage.js'
 import { EntryFace, EntryMenu, type InboxItemProps } from './InboxCardParts.js'
-import { entryName, entryWords } from './inbox-detail-model.js'
+import { entryName, entryWords, formatBody } from './inbox-detail-model.js'
 import { swipeProps } from './kit-33.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
@@ -89,7 +89,7 @@ export function InboxCard(props: InboxCardProps): React.JSX.Element {
           )}
           {words.body === null ? null : (
             <Text style={[styles.body, { color: colors.foregroundMuted }]} numberOfLines={3}>
-              {words.body}
+              {formatBody(words.body)}
             </Text>
           )}
           {words.title === null && words.body === null ? (

@@ -86,7 +86,6 @@ export const GROUP_EN: Readonly<Record<string, string>> = {
   'app.groups.outside.offTitle': 'Turn off sending from outside?',
   'app.groups.outside.offMessage':
     'The code stops working at once. You can create a new one later.',
-  'app.groups.outside.readFailed': 'Could not check whether the group has a code',
   'app.groups.outside.failed': 'It did not work',
   'app.groups.outside.copied': 'Copied',
   'app.groups.outside.copyFailed': 'Could not copy',
@@ -198,7 +197,6 @@ export const GROUP_IT: Readonly<Record<string, string>> = {
   'app.groups.outside.offTitle': "Disattivare l'invio da fuori?",
   'app.groups.outside.offMessage':
     'Il codice smette subito di funzionare. Potrai crearne uno nuovo più avanti.',
-  'app.groups.outside.readFailed': 'Non riesco a controllare se il gruppo ha un codice',
   'app.groups.outside.failed': 'Non ha funzionato',
   'app.groups.outside.copied': 'Copiato',
   'app.groups.outside.copyFailed': 'Non riesco a copiare',

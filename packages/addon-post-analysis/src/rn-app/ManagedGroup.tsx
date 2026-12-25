@@ -14,6 +14,7 @@ import {
   groupDraftOf,
   groupNameProblem,
   groupValues,
+  hasCodeOf,
   lookOf,
   sameDraft,
   type GroupDraft,
@@ -79,12 +80,15 @@ export function ManagedGroup({
   devices,
   editor,
   onImage,
+  onCode,
   onDeleted,
 }: {
   readonly instance: GroupInstance
   readonly devices: readonly PersonalDeviceRow[]
   readonly editor: GroupEditor
   readonly onImage: () => void
+  /** The group got a code, or lost it. */
+  readonly onCode: () => void
   readonly onDeleted: () => void
 }): React.JSX.Element {
   const t = useNcT()
@@ -116,7 +120,12 @@ export function ManagedGroup({
         imageId={lookOf(instance.formValues).imageId}
         onImage={onImage}
       />
-      <GroupOutside key={instance.id} groupId={instance.id} />
+      <GroupOutside
+        key={instance.id}
+        groupId={instance.id}
+        hasCode={hasCodeOf(instance.formValues)}
+        onChanged={onCode}
+      />
       {canDelete(instance) ? (
         <ActionButton
           label={t('app.groups.delete')}
