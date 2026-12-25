@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { AppDeclarationSchema } from './app-source.cap.js'
+import { NotificationFaceSchema } from './notification-output.cap.js'
+import { CatalogLangSchema } from '../i18n/translation.js'
 
 /**
  * `apps` — hub singleton aggregator over `app-source`. The shell reads the apps
@@ -34,6 +36,21 @@ export const appsCapability = {
       caller: 'required',
       role: 'baseline',
     }),
+    /**
+     * What a notification of that addon wears when it goes straight to a phone: the name and the
+     * icon of the app the addon declares, the image kept as an artifact the phone can fetch.
+     * `appId` picks one when the addon declares several. `null` = it declares none.
+     */
+    faceOf: method(
+      z.object({
+        addonId: z.string().min(1),
+        appId: z.string().optional(),
+        /** The language of the name; English when absent. */
+        language: CatalogLangSchema.optional(),
+      }),
+      NotificationFaceSchema.nullable(),
+      { auth: 'admin' },
+    ),
     getNavBadges: method(z.object({ appId: z.string() }), z.record(z.string(), AppNavBadgeSchema), {
       auth: 'protected',
       caller: 'required',

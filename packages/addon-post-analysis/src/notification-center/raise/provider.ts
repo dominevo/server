@@ -47,6 +47,7 @@ import {
   raiseRowInput,
   raiseRuleId,
 } from './raise-row.js'
+import type { RaisedFaceSubject } from './raised-face.js'
 import {
   type NcRaiseCatalogue,
   raisedMediaReadableBy,
@@ -72,9 +73,9 @@ export interface NcRaiseProviderDeps {
   readonly catalogue: () => Promise<NcRaiseCatalogue>
   /** The hub's language: which entry of `translations` is frozen on the row. */
   readonly language: () => string
-  /** The row of one hub artifact, `null` for an id the store does not hold. */
   /** The closing line of blocks with more rows than fit, in the hub's language. */
   readonly more: BlockMoreWords
+  /** The row of one hub artifact, `null` for an id the store does not hold. */
   readonly describeArtifact: (artifactId: string) => Promise<ArtifactRow | null>
   readonly addonState: NcRaiseAddonState
   readonly limits?: NcRaiseLimits
@@ -83,6 +84,8 @@ export interface NcRaiseProviderDeps {
   readonly now?: () => number
   /** Where the content of a push made elsewhere is kept; absent = this node keeps none. */
   readonly content?: NcKeepContentPorts
+  /** Told of every raise it plans, so the face of its app is known when it is sent. */
+  readonly warmFace?: (raise: RaisedFaceSubject) => void
 }
 
 /** One media file of a raise, as the store described it. */
@@ -414,6 +417,7 @@ export class NcRaiseProvider {
           ? { subjectIds: [] }
           : {}),
     }
+    this.deps.warmFace?.(raise)
     return {
       ok: true,
       plan: {

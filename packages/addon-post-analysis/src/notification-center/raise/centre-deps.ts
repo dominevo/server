@@ -4,10 +4,12 @@
 import type {
   Alert,
   ArtifactRow,
+  CatalogLang,
   NotificationAnswerDeliverInput,
   NotificationAnswerDeliverOutput,
   NotificationAudienceInput,
   NotificationAudienceOutput,
+  NotificationFace,
 } from '@dominevo/types'
 import type { NcAddonRosterEntry } from './addon-state.js'
 
@@ -26,6 +28,12 @@ export interface NcRaiseCentreDeps {
     addonId: string,
     input: NotificationAnswerDeliverInput,
   ) => Promise<NotificationAnswerDeliverOutput>
+  /** `apps.faceOf`: what the app an addon declares looks like. Absent: a raise names no face. */
+  readonly appFace?: (
+    addonId: string,
+    appId: string | undefined,
+    language: CatalogLang,
+  ) => Promise<NotificationFace | null>
   /**
    * `notification-audience.whoMaySee` of one addon: who may be told about a subject of its own.
    * Throws when the addon did not answer. Absent: a notification with a subject reaches nobody.

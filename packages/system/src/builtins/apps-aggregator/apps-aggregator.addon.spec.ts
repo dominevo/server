@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   type AddonContext,
   type AppDeclaration,
@@ -32,7 +35,18 @@ function isAppsProvider(value: unknown): value is IAppsAggregatorProvider {
   )
 }
 
-async function bootWith(list: () => Promise<unknown>, keys: readonly string[] = ['esphome']) {
+interface BootExtras {
+  readonly app?: AppDeclaration
+  readonly artifacts?: object
+  readonly kernel?: object
+  readonly peerBytes?: object
+}
+
+async function bootWith(
+  list: () => Promise<unknown>,
+  keys: readonly string[] = ['esphome'],
+  extras: BootExtras = {},
+) {
   const warn = vi.fn()
   const logger: IScopedLogger = {
     debug: vi.fn(),
@@ -43,7 +57,7 @@ async function bootWith(list: () => Promise<unknown>, keys: readonly string[] = 
     withTags: () => logger,
   }
   // As a provider in the hub process registers: no `id` on the object, only the registry key.
-  const source: IAppSourceProvider = { listApps: async () => [APP] }
+  const source: IAppSourceProvider = { listApps: async () => [extras.app ?? APP] }
   const base = makeAddonContext({
     id: 'apps-aggregator',
     logger,
@@ -61,13 +75,15 @@ async function bootWith(list: () => Promise<unknown>, keys: readonly string[] = 
       getSection: async () => ({}),
       setSection: async () => undefined,
     },
-    api: { addons: { list: { query: list } } },
+    api: { addons: { list: { query: list } }, artifacts: extras.artifacts ?? {} },
   })
   const ctx: AddonContext = Object.assign(base, {
     capabilities: {
       getCollection: () => keys.map(() => source),
       getCollectionEntries: () => keys.map((key) => [key, source] as const),
     },
+    ...(extras.kernel !== undefined ? { kernel: extras.kernel } : {}),
+    ...(extras.peerBytes !== undefined ? { peerBytes: extras.peerBytes } : {}),
   })
   const addon = new AppsAggregatorAddon()
   const provider = registrationsOf(await addon.initialize(ctx))
@@ -111,5 +127,54 @@ describe('apps-aggregator: the addon id comes from the registry key', () => {
     const { provider } = await bootWith(async () => [], ['esphome', 'esphome@node-b'])
     const apps = await provider.listApps({ caller: { userId: 'u1', isAdmin: true } })
     expect(apps.map((a) => a.addonId)).toEqual(['esphome'])
+  })
+})
+
+describe('apps-aggregator: the picture of a face is kept once', () => {
+  it('a hub that restarts names the picture the phones already hold, and drops the copy', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'app-face-'))
+    const icon = join(dir, 'icon.svg')
+    writeFileSync(
+      icon,
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#208020"/></svg>',
+    )
+    const stored: { id: string; sha256: string; state: string }[] = []
+    let owned: readonly string[] = []
+    const boot = () =>
+      bootWith(async () => [], ['planner'], {
+        app: { ...APP, icon: { kind: 'image', asset: 'icon.svg' } },
+        kernel: { addonAssetFile: () => icon },
+        peerBytes: { offerBuffer: async () => ({ kind: 'ticket', ticket: 'ticket-1' }) },
+        artifacts: {
+          importTicket: {
+            mutate: async () => {
+              const artifact = {
+                id: `art_${String(stored.length).padStart(22, '0')}`,
+                sha256: 'same-picture',
+                state: 'committed',
+              }
+              stored.push(artifact)
+              return { ok: true, artifact }
+            },
+          },
+          listOwned: { query: async () => stored.filter((row) => owned.includes(row.id)) },
+          setOwned: {
+            mutate: async ({ ids }: { ids: readonly string[] }) => {
+              owned = ids
+              return { skipped: [] }
+            },
+          },
+        },
+      })
+    try {
+      const first = await (await boot()).provider.faceOf({ addonId: 'planner' })
+      const second = await (await boot()).provider.faceOf({ addonId: 'planner' })
+      expect(first?.image).toEqual({ artifactId: stored[0]?.id })
+      expect(second?.image).toEqual(first?.image)
+      expect(stored).toHaveLength(2)
+      expect(owned).toEqual([stored[0]?.id])
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
   })
 })

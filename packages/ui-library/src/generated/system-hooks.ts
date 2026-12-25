@@ -290,6 +290,9 @@ export const useAppRulesRemoveUser: typeof trpc.appRules.removeUser.useMutation 
 /** Generated alias around `trpc.apps.listApps.useQuery`. */
 export const useAppsListApps: typeof trpc.apps.listApps.useQuery = /*#__PURE__*/ alias(() => trpc.apps.listApps.useQuery)
 
+/** Generated alias around `trpc.apps.faceOf.useQuery`. */
+export const useAppsFaceOf: typeof trpc.apps.faceOf.useQuery = /*#__PURE__*/ alias(() => trpc.apps.faceOf.useQuery)
+
 /** Generated alias around `trpc.apps.getNavBadges.useQuery`. */
 export const useAppsGetNavBadges: typeof trpc.apps.getNavBadges.useQuery = /*#__PURE__*/ alias(() => trpc.apps.getNavBadges.useQuery)
 

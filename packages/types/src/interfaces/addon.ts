@@ -453,6 +453,11 @@ export interface IKernelServices {
     readonly deviceId: number
   }>
   /**
+   * The file behind `/api/addon-assets/<addonId>/<assetPath>`, by the same rules as that route, or
+   * `null` when it serves none (hub only). For a hub builtin that needs the picture itself.
+   */
+  readonly addonAssetFile?: (addonId: string, assetPath: string) => string | null
+  /**
    * Told every time a register frame of a hub child changed the device-scoped
    * native caps that child lists (hub only; a direct call, not a bus event, so
    * it cannot be dropped). Fed from the frame itself, before any manifest gate.

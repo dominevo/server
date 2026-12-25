@@ -132,7 +132,7 @@ import {
 import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
-import type { AddonAssetRoot } from '../../api/static/addon-asset-response'
+import { type AddonAssetRoot, resolveAddonAssetFile } from '../../api/static/addon-asset-response'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from '../../legacy-package-names'
 import { decidePrune, prunePlacementLeftovers } from './prune-misplaced-addons.js'
 import {
@@ -4119,6 +4119,11 @@ export class AddonRegistryService {
         listStorageLocationDeclarers: () => this.addonLoader.listStorageLocationDeclarers(),
         listBackupDataFolders: () => this.addonLoader.listBackupDataFolders(),
         readinessRegistry: this.moleculer.readinessRegistry,
+        addonAssetFile: (addonId: string, assetPath: string) => {
+          const root = this.getAddonAssetRoot(addonId)
+          const found = root === null ? null : resolveAddonAssetFile(root, assetPath)
+          return found?.ok === true ? found.file : null
+        },
         // D3: handshake-fed native-cap view of the whole cluster. Backed by
         // `HubNodeRegistry.listNativeCapEntries()` populated by every
         // `$hub.registerNode` re-handshake. Used by device-manager as the
