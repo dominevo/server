@@ -306,8 +306,10 @@ export const nodesCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Every event kind an addon declared now, from the hub's node registry (planning#855).
-     * The picker of the event views and of a notification rule reads it.
+     * Every kind of event the add-ons declare right now. It fills the picker of the event views and
+     * of a notification rule.
+     *
+     * See planning#855.
      */
     listAddonEventKinds: method(z.void(), z.array(ListedAddonEventKindSchema).readonly(), {
       auth: 'protected',

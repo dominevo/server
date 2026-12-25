@@ -458,12 +458,9 @@ export const pipelineExecutorCapability = {
     /** The inference engine currently selected for this executor. */
     getSelectedEngine: method(z.void(), PipelineEngineChoiceSchema),
     /**
-     * Per-node detection-engine provisioning snapshot. Returns the live
-     * state of the lazy runtime-provisioning machine on `nodeId`
-     * (idle / installing / verifying / ready / failed). The UI pairs this
-     * one-shot query with the `pipeline.engine-provisioning` live event
-     * (emitted on every transition) to drive a per-node "engine ready?"
-     * indicator without polling. Phase 2.
+     * Whether the detection engine of node `nodeId` is ready: idle, installing, verifying, ready or
+     * failed. The engine is installed when first needed; the live event
+     * `pipeline.engine-provisioning` announces every change, so there is no need to poll.
      */
     getEngineProvisioning: method(z.object({ nodeId: z.string() }), EngineProvisioningSchema),
     /**
@@ -772,6 +769,10 @@ export const pipelineExecutorCapability = {
     ),
 
     /**
+     * Run the detection steps on several raw frames in one call, which costs less than one
+     * `runPipeline` call per frame. The gain needs a single step and one model for every frame;
+     * steps that work on crops of a previous step run one after the other.
+     *
      * Batched run — N raw frames packed into one cap call. The provider
      * routes the batch through `SharedInferencePool.inferBatch`
      * (`MSG_INFER_BATCH = 0x03`) so the IPC framing and JSON response

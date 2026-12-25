@@ -173,9 +173,11 @@ export const remoteCapability = {
       },
     ),
     /**
-     * The button grid of a device's remote: the layout template linked to it, else a
-     * DEFAULT layout derived from the roles that resolve on the device (planning#1340);
-     * null when no role resolves or the linked template is gone.
+     * The button grid of a device's remote: the layout template linked to it, else a DEFAULT layout
+     * made of the buttons the device supports; null when it supports none or the linked template is
+     * gone.
+     *
+     * See planning#1340.
      */
     getLayout: method(deviceInput, RemoteLayoutPayloadSchema.nullable(), {
       auth: 'protected',

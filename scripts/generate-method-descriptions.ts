@@ -9,8 +9,9 @@
  *      `*.cap.ts` (read with the TypeScript parser, never a regex over text).
  *
  * The text is read by people and assistants outside this repository (the MCP tools carry it), so
- * a `{@link x}` becomes plain text, and a decision id stops the codegen: say what the method does,
- * and keep the id in a later paragraph of the comment.
+ * a `{@link x}` becomes plain text, and a decision id or a planning ticket stops the codegen: say
+ * what the method does, and keep the reference in a later paragraph of the comment
+ * (`lib/internal-wording.ts`).
  *
  * A method with neither is simply absent from the map: the explorer shows no
  * line for it, and `scripts/check-method-descriptions.ts`-style reports can
@@ -26,6 +27,7 @@ import type {
 } from '../packages/types/src/capabilities/capability-definition.js'
 import { expandCapMethods } from '../packages/types/src/index.js'
 import { writeIfChanged } from './codegen-write.ts'
+import { decisionNumbers, internalWordingProblems } from './lib/internal-wording.ts'
 
 const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
 const CAPS_DIR = path.join(ROOT, 'packages/types/src/capabilities')
@@ -44,20 +46,6 @@ export function plainLinks(text: string): string {
     /\{@link(?:code|plain)?\s+(?:\*\s+)?([^\s|}]+)\s*\|?\s*([^}]*)\}/g,
     (_, target: string, label: string) => (label.trim() === '' ? target : label.trim()),
   )
-}
-
-const DECISION_ID = /\bD\d+\b|\badr[- ]?\d+\b/i
-
-/** The methods whose description cites a decision, one line each, naming the method and the id. */
-export function decisionIdProblems(entries: readonly (readonly [string, string])[]): string[] {
-  return entries.flatMap(([method, text]) => {
-    const id = DECISION_ID.exec(text)?.[0]
-    return id === undefined
-      ? []
-      : [
-          `${method}: its description cites ${id}. Say what the method does; the id may stay in a later paragraph of the comment.`,
-        ]
-  })
 }
 
 /** Plain text, first paragraph, one line. */
@@ -160,7 +148,7 @@ async function main(): Promise<void> {
     }
   }
   entries.sort((a, b) => a[0].localeCompare(b[0]))
-  const problems = decisionIdProblems(entries)
+  const problems = internalWordingProblems(entries, decisionNumbers())
   if (problems.length > 0) throw new Error(`method-descriptions:\n  ${problems.join('\n  ')}`)
 
   const body = `/**

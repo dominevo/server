@@ -43,7 +43,11 @@ export const personalDeviceSelfCapability = {
   scope: 'system',
   mode: 'singleton',
   methods: {
-    /** Walkie-talkie (planning#1305): who the caller's device may talk to, and its own do-not-disturb. */
+    /**
+     * Walkie-talkie: who the caller's device may talk to, and its own do-not-disturb.
+     *
+     * See planning#1305.
+     */
     walkieTargets: method(WalkieTargetsInputSchema, WalkieTargetsResultSchema, {
       role: 'baseline',
       auth: 'protected',

@@ -176,6 +176,9 @@ export const audioAnalyzerCapability = {
     }),
 
     /**
+     * Stop analysing this camera's audio and release its stream. Calling it again is harmless; a
+     * stream nobody reads any more is also released on its own.
+     *
      * Stop pulling this camera's audio and release the broker subscription. Idempotent. A detach
      * that never arrives is the one failure mode this split adds, which is why `AudioChunkPlane`
      * reaps a subscription nobody drains rather than trusting it.
@@ -192,6 +195,9 @@ export const audioAnalyzerCapability = {
     dispose: method(z.void(), z.void(), { kind: 'mutation' }),
 
     /**
+     * Detect again which audio analysis backend suits this machine best and store the result as the
+     * suggested one. A backend chosen by the operator is not changed.
+     *
      * Re-run the host platform-probe for the audio backend and persist
      * the detected value into `probedBestAudioBackend`. Replaces the
      * orchestrator's legacy `AgentPipelineSettings.audio.engine` —

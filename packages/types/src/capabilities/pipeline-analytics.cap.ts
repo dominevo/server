@@ -3335,6 +3335,12 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
+     * Delete every track of the device last seen before `cutoffMs`, with everything that belongs to
+     * it: object events and their media, the media of the track and of its faces and plates,
+     * unassigned face reads and search embeddings. Faces and plates assigned to someone and the
+     * media of identities are kept. Returns the deleted counts per kind (`tracks` is the reference
+     * one).
+     *
      * Track-centric retention entry point (design §5.1). Selects every
      * persisted track for the device whose `lastSeen < cutoffMs` (paged) and
      * runs the extensible whole-track deletion cascade (design §3): object
@@ -3354,11 +3360,9 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
-     * Operator "clean slate" for a device (design §5.3): prune EVERY track for
-     * the device via the same cascade as `pruneTracksBefore` with `cutoffMs =
-     * now`. One call per device — no client-side track enumeration. Enrolled
-     * gallery + identity media are exempt (design §4). Returns per-family
-     * deleted counts.
+     * Delete EVERY track of the device with everything that belongs to it, as `pruneTracksBefore`
+     * does with the cutoff at now. Faces and plates assigned to someone and the media of identities
+     * are kept. Returns the deleted counts per kind.
      */
     wipeAllAnalytics: method(z.object({ deviceId: z.number() }), TrackCascadeCountsSchema, {
       kind: 'mutation',

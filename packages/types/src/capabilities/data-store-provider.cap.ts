@@ -181,7 +181,10 @@ export const dataStoreProviderCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Upsert many records in ONE transaction; see the door's `upsertMany`. */
+    /**
+     * Insert or overwrite many records in ONE transaction, all or nothing. `conflict` names the
+     * columns that identify an existing record; every record must carry the same set of columns.
+     */
     upsertMany: method(
       z.object({
         namespace: z.string().optional(),
@@ -204,7 +207,11 @@ export const dataStoreProviderCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Several writes in ONE transaction behind an optional guard; see the door. */
+    /**
+     * Several writes in ONE transaction, all or nothing. With `guard`, the row it names is read
+     * inside the transaction: if it is missing or holds another value, nothing is written and the
+     * answer is `applied: false` with the value found in `current`.
+     */
     transact: method(
       z.object({
         namespace: z.string().optional(),

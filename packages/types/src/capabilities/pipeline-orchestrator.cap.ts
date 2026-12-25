@@ -1152,11 +1152,11 @@ export const pipelineOrchestratorCapability = {
     // intended.
 
     /**
-     * Per node, why placement avoids it right now (planning#1424): the open
-     * decode-failed episode and/or the lack of a usable inference device. Only
-     * nodes with an open issue are listed, so `[]` is "every node answered
-     * healthy". `null` means the read FAILED (the persisted episodes could not be
-     * read): never to be shown as healthy.
+     * Per node, why cameras are not placed on it right now: video decoding is failing there and/or
+     * it has no usable inference device. Only nodes with an open issue are listed, so `[]` is
+     * "every node answered healthy". `null` means the read FAILED: never to be shown as healthy.
+     *
+     * See planning#1424.
      */
     getNodePlacementHealth: method(
       z.void(),
@@ -1274,24 +1274,18 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Set one node's multi-device inference opt-in (Phase 4 multi-device) — the
-     * per-node `deviceKey → { enabled, weight }` map that decides which
-     * accelerators the dispatcher may balance detection sessions across.
-     * The map REPLACES the node's stored `inferenceDevices` wholesale (pass the
-     * complete desired set; an empty map clears the opt-in → the node reverts to
-     * its single DEFAULT accelerator). `weight` is optional and defaults to 1.
-     * `models` is the optional per-device model override (`stepId → modelId`,
-     * C7.2/C7.4) — a stepId absent ⇒ the step uses that device's default model.
-     * Creates the node's settings entry if absent. Changes take effect on the
-     * next dispatch/rebalance cycle — the dispatcher reads the enabled set via
-     * `PipelineSettingsStore.buildNodeInferenceDevices` when placing sessions
-     * and the per-(node,device) base provisioning via
-     * `buildNodeInferenceDeviceSteps`.
-     * `maxSessions` is a LIMIT, with one exception: when the node's default
-     * pool is itself an excluded device (turned off or not functional) a
-     * camera that would overflow every cap is placed over the cap on the
-     * least-loaded eligible device, because the default pool must never serve
-     * it (#610). The overflow is logged, naming any pin it overrode.
+     * Choose the accelerators of one node that detection may be spread across: a map from the
+     * device key to `{ enabled, weight }`. The map REPLACES the stored one whole, so pass the
+     * complete set; an empty map returns the node to its single DEFAULT accelerator. `weight` is
+     * optional and defaults to 1. `models` optionally names a model per detection step for that
+     * device; a step left out uses the device's default model. `maxSessions` limits the cameras of
+     * that device, with one exception: when the node's default accelerator is itself turned off or
+     * not working, a camera that would exceed every limit is placed on the least-loaded usable
+     * device, and the log says so. Takes effect the next time cameras are placed or rebalanced.
+     *
+     * Creates the node's settings entry if absent. The dispatcher reads the enabled set via
+     * `PipelineSettingsStore.buildNodeInferenceDevices` when placing sessions and the per-(node,device)
+     * base provisioning via `buildNodeInferenceDeviceSteps`. The overflow exception is planning#610.
      */
     setAgentInferenceDevices: method(
       z.object({
@@ -1481,13 +1475,14 @@ export const pipelineOrchestratorCapability = {
       auth: 'admin',
     }),
     /**
-     * Health digest (planning#572) — findings an operator can act on, built
-     * every 5 minutes from state the orchestrator already holds in memory
-     * (no log scan, no database read): motion that never becomes a detection,
-     * candidates all under the class floor, inference slower than the fps it
-     * must allow, shed frames, unusable inference devices. `latest` is null
-     * until the first tick; `previous` holds older digests when `history` > 1.
-     * In memory on the hub — a restart starts empty.
+     * Health digest: findings an operator can act on, built every 5 minutes from what the hub
+     * already holds in memory (no log scan, no database read): motion that never becomes a
+     * detection, candidates all under the minimum confidence of their class, inference slower than
+     * the frame rate it must allow, dropped frames, unusable inference devices. `latest` is null
+     * until the first digest is built; `previous` holds older digests when `history` > 1. In memory
+     * on the hub: a restart starts empty.
+     *
+     * See planning#572.
      */
     getHealthDigest: method(HealthDigestInputSchema, HealthDigestAnswerSchema, {
       auth: 'admin',

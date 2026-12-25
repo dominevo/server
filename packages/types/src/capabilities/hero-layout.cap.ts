@@ -108,8 +108,11 @@ export const heroLayoutCapability = {
       role: 'baseline',
     }),
     /**
-     * The tiles of many devices in ONE call, projected from the same model as the hero (planning#1282).
-     * One entry per request, in order; `null` = the registry does not know the device or reading it failed.
+     * The tiles of many devices in ONE call, built from the same data as the top section of the
+     * device page. One entry per request, in order; `null` = the device is unknown or reading it
+     * failed.
+     *
+     * See planning#1282.
      */
     getTiles: method(tilesInput, z.array(DeviceTileSchema.nullable()), {
       auth: 'protected',

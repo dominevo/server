@@ -714,10 +714,11 @@ export const coreBlocksCapability = {
       { kind: 'mutation', auth: 'admin', access: 'view' },
     ),
     /**
-     * Propose the running threshold and dwells of a SOURCE device's power
-     * field from its own history (planning#405). Read-only advice: nothing is
-     * stored, the operator applies it through the ordinary save. An answer
-     * with too little history says why, with the catalog defaults.
+     * Propose the running threshold and dwells of a SOURCE device's power field from its own
+     * history. Read-only advice: nothing is stored, the operator applies it through the ordinary
+     * save. An answer with too little history says why, with the catalog defaults.
+     *
+     * See planning#405.
      */
     proposeRunningThreshold: method(
       z.object({
@@ -730,11 +731,12 @@ export const coreBlocksCapability = {
       { auth: 'admin', access: 'view' },
     ),
     /**
-     * An automation block reports one run (or one coalesced skip) to the hub's
-     * `runs` ledger. Only the block itself may: the transport stamps
-     * `callerAddonId`, and anything but `core-block-<blockId>` is refused.
-     * `keepTraces` bounds the ring; `runStartedAt` moves the cooldown stamp;
-     * `onForHolds` replaces the devices the block holds on (`on-for.ts`).
+     * An automation reports one run (or one group of skipped runs) to the hub's run history. Only
+     * the automation itself may: the hub knows which process calls, and any other caller is
+     * refused. `keepTraces` limits how many entries are kept; `runStartedAt` moves the start of the
+     * cooldown; `onForHolds` replaces the list of devices the automation is keeping on.
+     *
+     * The transport stamps `callerAddonId`; anything but `core-block-<blockId>` is refused. Holds: `on-for.ts`.
      */
     reportAutomationRun: method(
       z.object({
@@ -754,13 +756,13 @@ export const coreBlocksCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Run an automation by hand (planning#1265): the trigger is skipped, the
-     * conditions are judged only when `evaluateConditions`, then the same
-     * actions run through the same executor, and the run lands in the run
-     * history with a `manual` trigger. The answer says the request was handed
-     * to the block, not how the run ended: the outcome is the new trace
-     * (`getTraces`). A request that cannot be honoured is refused by name,
-     * never silently dropped.
+     * Run an automation by hand: the trigger is skipped, the conditions are judged only when
+     * `evaluateConditions`, then the same actions run as in an ordinary run, and the run lands in
+     * the run history with a `manual` trigger. The answer says the request was handed to the
+     * automation, not how the run ended: the outcome is the new entry of `getTraces`. A request
+     * that cannot be honoured is refused with its reason, never silently dropped.
+     *
+     * See planning#1265.
      */
     runNow: method(
       z.object({ blockId: z.string().min(1), evaluateConditions: z.boolean() }),

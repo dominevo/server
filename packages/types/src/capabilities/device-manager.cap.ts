@@ -1183,8 +1183,12 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Set (or clear, `userId: null`) the owner of a device (planning#946). An
-     *  owned device is visible only to its owner, admins and `sharing` grantees. */
+    /**
+     * Set (or clear, `userId: null`) the owner of a device. An owned device is visible only to its
+     * owner, administrators and the people it is shared with.
+     *
+     * See planning#946.
+     */
     setOwner: method(z.object({ deviceId: z.number(), userId: z.string().nullable() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
@@ -1272,15 +1276,15 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** The per-cap catalog of readable status-schema fields for one device.
-     *  This is the SOURCE PICKER — it outlived the Wiring tab that first
-     *  needed it (deleted 2026-08-08) and becomes the picker of a composition
-     *  recipe: every field the old tab could target, a composed device can
-     *  read. Caps without a status schema are omitted. Item-array caps
-     *  (`status.itemArray`, e.g. consumables) also emit their per-item fields
-     *  tagged `item: true` plus the cap-level `itemArray` descriptor.
-     *  `includeSynthesizable: true` unions in unbound device-scoped caps that
-     *  declare `status.empty` and match the device's type. */
+    /**
+     * The readable state fields of one device, per capability: what a picker offers as a source,
+     * for example when composing a device from others. Capabilities without a state are omitted. A
+     * capability that holds a list of items (e.g. consumables) also gives the fields of each item,
+     * marked `item: true`, plus the `itemArray` descriptor. `includeSynthesizable: true` adds the
+     * capabilities the device does not have yet but that fit its type and can start empty.
+     *
+     * The source of a composition recipe: every field listed here, a composed device can read.
+     */
     getWireableFields: method(
       z.object({
         deviceId: z.number(),
@@ -1386,14 +1390,16 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Cross-integration identity candidates (planning#593) — READ-ONLY, links
-     *  nothing. Every pair of devices from DIFFERENT integrations that share a
-     *  strong identifier, with the keys they share and a confidence: `auto` (two
-     *  strong kinds, or `mac` + `ip`), `proposal` (one strong kind). Weak keys
-     *  alone never pair; a same-integration match is no candidate. Answered from
-     *  the device-manager's identifier index, never a fleet scan. `unknown`
-     *  until the index has loaded (never an empty list); `undeclaredDeviceIds`
-     *  are the devices whose identity is unknown, never "no match". */
+    /**
+     * Devices of DIFFERENT integrations that may be the same physical device. Read-only, links
+     * nothing. Every pair that shares a strong identifier, with the identifiers they share and a
+     * confidence: `auto` (two strong kinds, or `mac` + `ip`), `proposal` (one strong kind). Weak
+     * identifiers alone never make a pair, nor do two devices of one integration. The answer is
+     * `unknown` until the identifiers have been loaded after a start (never an empty list);
+     * `undeclaredDeviceIds` are the devices whose identity is unknown, never "no match".
+     *
+     * See planning#593.
+     */
     listIdentityCandidates: method(z.object({}), IdentityCandidatesSchema, {
       kind: 'query',
       auth: 'admin',
@@ -1825,12 +1831,13 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * The device → value picker's one query: filter by text, capability and
-     * location / integration / type, with faceted counts, cursor pagination,
-     * the live reading of each matching value, suggestions by the context
-     * device's location, and `ids` resolution for already-picked values.
-     * See `device-search.ts`. Not in `DEVICE_ENUMERATION_METHODS`: a
-     * device-scoped token is refused rather than shown the whole fleet.
+     * Find devices and their values, for a picker: filter by text, capability and location /
+     * integration / type, with a count per filter value, pages by cursor, the live reading of each
+     * matching value, suggestions by the location of the context device, and `ids` to look up
+     * values already picked. A token limited to some devices is refused rather than shown every
+     * device.
+     *
+     * See `device-search.ts`. Not in `DEVICE_ENUMERATION_METHODS`, hence the refusal of a device-scoped token.
      */
     search: method(DeviceSearchInputSchema, DeviceSearchResultSchema, {
       role: 'baseline',
@@ -2505,10 +2512,12 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * What adopting THESE ids would do, in the user's words: each id with its name and type,
-     * whether it is already adopted, and the ids the integration does not offer (a throw naming
-     * them). Reads the whole candidate list, so a source that fails to answer is an error, never
-     * an empty answer (planning#1455).
+     * What adopting THESE ids would do, in the user's words: each id with its name and type and
+     * whether it is already adopted. An id the integration does not offer fails the call with an
+     * error that names it. Reads the whole candidate list, so a source that fails to answer is an
+     * error, never an empty answer.
+     *
+     * See planning#1455.
      */
     adoptionPreviewPicked: method(AdoptionPickInputSchema, AdoptionPickPreviewSchema, {
       auth: 'admin',
@@ -2631,10 +2640,12 @@ export const deviceManagerCapability = {
     }),
 
     /**
-     * The forms one device can take (planning#1459): what its provider listed at the
-     * last register plus the container form, the one in force, the operator's pick.
-     * `null` when the provider lists none. Answered from the stored list, so it works
-     * while the provider is away.
+     * The forms one device can take (as which kind of device it is shown): those its integration
+     * listed when the device was last registered plus the container form, the one in force, and the
+     * operator's pick. `null` when the integration lists none. Answered from the stored list, so it
+     * works while the integration is away.
+     *
+     * See planning#1459.
      */
     getDeviceForms: method(GetDeviceFormsInputSchema, DeviceFormsSchema.nullable(), {
       kind: 'query',
@@ -2642,9 +2653,12 @@ export const deviceManagerCapability = {
     }),
 
     /**
-     * Take another form (planning#1459). A form that folds a child is judged by the
-     * same dry run the automatic fold uses and applied through the same path; a refusal
-     * leaves nothing stored and is returned, never thrown. `dryRun` changes nothing.
+     * Change the form a device takes (one of those `getDeviceForms` lists). A form that folds a
+     * child device into its parent is checked first with the same rules as an automatic fold; a
+     * refusal stores nothing and is returned as the answer, not as an error. `dryRun` changes
+     * nothing.
+     *
+     * See planning#1459.
      */
     setDeviceForm: method(SetDeviceFormInputSchema, SetDeviceFormResultSchema, {
       kind: 'mutation',

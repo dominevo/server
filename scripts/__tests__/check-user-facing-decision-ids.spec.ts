@@ -40,6 +40,18 @@ describe('what the guard flags', () => {
   })
 })
 
+describe('the public MCP', () => {
+  const src = "const STEPS = ['Start from the hub (D857).', 'Then pair (planning#12).']\n// D912\n"
+
+  it('is judged on every string, also in a plain array', () => {
+    expect(hits('packages/cli/src/mcp/setup-hubs.ts', src)).toEqual(['UI string', 'UI string'])
+  })
+
+  it('and not the rest of the CLI', () => {
+    expect(hits('packages/cli/src/commands/a.ts', src)).toEqual([])
+  })
+})
+
 describe('what the guard leaves alone', () => {
   it('ignores comments, identifiers, log lines and non-UI properties', () => {
     const src = [

@@ -61,6 +61,9 @@ export const addonPagesSourceCapability = {
   internal: true,
   methods: {
     /**
+     * The pages one add-on contributes to the admin UI, as the add-on declares them. For the hub's
+     * own use: the complete list, ready to load, is `addonPages.listPages`.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — this was reachable on the AppRouter by ANY
      * authenticated session at the default `auth: 'protected'`. The only

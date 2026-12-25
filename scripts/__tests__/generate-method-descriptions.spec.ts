@@ -3,12 +3,7 @@
  * JSDoc paragraph above its property, as plain text.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  decisionIdProblems,
-  firstParagraph,
-  jsdocByMethod,
-  plainLinks,
-} from '../generate-method-descriptions.ts'
+import { firstParagraph, jsdocByMethod, plainLinks } from '../generate-method-descriptions.ts'
 
 const SOURCE = `
 export const demoCapability = {
@@ -65,17 +60,5 @@ describe('a description is read outside this repository', () => {
     ['no link { at } all', 'no link { at } all'],
   ])('%s', (from, to) => {
     expect(plainLinks(from)).toBe(to)
-  })
-
-  it('one that cites a decision is refused, naming the method and the id', () => {
-    const problems = decisionIdProblems([
-      ['demo.fine', 'Lists the widgets of a DS1 bus and an SD10 card.'],
-      ['demo.list', 'Lists the widgets (D1210).'],
-      ['demo.read', 'Reads one, see ADR-0042.'],
-    ])
-    expect(problems).toEqual([
-      expect.stringMatching(/^demo\.list: .*D1210/),
-      expect.stringMatching(/^demo\.read: .*ADR-0042/),
-    ])
   })
 })

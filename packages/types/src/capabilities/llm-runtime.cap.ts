@@ -260,6 +260,9 @@ export const llmRuntimeCapability = {
   internal: true,
   methods: {
     /**
+     * Run one completion on the local language model of a node. For the hub's own use: call the
+     * methods of `llm` instead, which choose the profile and the node.
+     *
      * `complete`, `status`, `listLocalModels` and `getDiskUsage` had NO
      * `auth` override — `internal: true` did not gate the mount (see the
      * 2026-08-26 note on `data-store-provider`), so they were reachable on

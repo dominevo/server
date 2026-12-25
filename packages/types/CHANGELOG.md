@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Method descriptions are plain text: no internal links and no internal decision numbers
+- More method descriptions say what the method does in plain words, and the pet feeder ones name the models again
+
 ## [0.1.144] - 2026-12-25
 
 ### Added

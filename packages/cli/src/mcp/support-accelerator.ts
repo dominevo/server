@@ -127,7 +127,7 @@ interface Expectation {
 }
 
 const CORAL_OPT_IN: readonly string[] = [
-  'A Coral is enabled by default (D912), so one that reads disabled was switched off by an operator or its stored entry says so.',
+  'A Coral is enabled by default, so one that reads disabled was switched off by an operator or its stored entry says so.',
   'In the admin UI open the node, Inference devices, and enable the Coral (edgetpu) device; Auto tune only sizes devices that are already enabled.',
 ]
 

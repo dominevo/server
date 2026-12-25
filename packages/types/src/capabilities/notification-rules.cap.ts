@@ -4241,13 +4241,11 @@ export const notificationRulesCapability = {
       access: 'view',
     }),
     /**
-     * Queryable delivery history — a read-only view over the durable outbox
-     * (fired rule, subject summary, target, status, timestamps, error on a
-     * dead row). Newest-first, bounded by `filter.limit`. Retention follows
-     * the outbox's own terminal-row prune horizon (no separate history
-     * horizon — single collection, single source of truth). Admin-only in
-     * P1 (no user dimension); the P2 viewer History screen adds per-caller
-     * scoping on the same method.
+     * The history of notifications sent: the rule that fired, a summary of the subject, target,
+     * status, times and the error of a failed one. Newest first, at most `filter.limit`. An entry
+     * is kept as long as its delivery record, there is no separate retention. Administrators only.
+     *
+     * A read-only view over the durable outbox; retention is the outbox's own terminal-row prune horizon.
      */
     getHistory: method(
       z.object({
@@ -4338,12 +4336,14 @@ export const notificationRulesCapability = {
     }),
 
     /**
-     * Run ONE typed push action (planning#1263) on a delivery the hub already made: the phone
-     * posts `{n, k, t, v}` to the personal-devices route, which checks `k` and calls this with
-     * the person `k` names. `SNOOZE` opens the same per-rule window the snooze button of that
-     * notification opens; `DELETE` removes the delivery's history and outbox record. A type
-     * the centre does not serve yet (`POSTPONE`, `MARK_AS_READ`) is refused `not-allowed`, and a
-     * delivery that is not addressed to `userId` is refused `not-allowed` too.
+     * Run ONE action of a push notification the hub already sent, for the person it was sent to.
+     * The phone posts `{n, k, t, v}` to the hub, which checks the key `k` and calls this with the
+     * person that key names. `SNOOZE` opens the same per-rule window the snooze button of that
+     * notification opens; `DELETE` removes the notification from the history and from the delivery
+     * queue. A type that is not supported yet (`POSTPONE`, `MARK_AS_READ`) is refused
+     * `not-allowed`, and so is a notification that is not addressed to `userId`.
+     *
+     * See planning#1263.
      */
     applyPushAction: method(NcPushActionInputSchema, NcPushActionResultSchema, {
       kind: 'mutation',
@@ -4443,12 +4443,14 @@ export const notificationRulesCapability = {
       auth: 'admin',
     }),
     /**
-     * The CURRENT state of each asked device as the alarm reads it — open, closed, unknown (why) or
-     * not an opening, plus liveness. Classified by the same table the arm check uses
-     * (`alarm-openings.ts`), so the editor and the arm can never disagree. The caller names the ids
-     * (the household openings it already holds); at most `NC_ALARM_SENSORS_MAX`.
+     * The CURRENT state of each asked device as the alarm reads it: open, closed, unknown (why) or
+     * not an opening, plus whether the device is reachable. Judged by the same rules as the check
+     * made when arming, so an editor and the arming never disagree. The caller names the ids; at
+     * most 500.
      *
      * See D697.
+     *
+     * Classified by `alarm-openings.ts`, the table the arm check uses; the bound is `NC_ALARM_SENSORS_MAX`.
      */
     getAlarmSensors: method(NcAlarmSensorsInputSchema, NcAlarmSensorsSchema, {
       auth: 'admin',

@@ -121,6 +121,8 @@ export const controlCapability = {
       },
     ),
     /**
+     * Select one step forward through `options`. Only a control of kind `select` supports it.
+     *
      * Select one step forward through `options` (#544). `providerOptional`
      * (hence `optionalMethod`): only a `kind: 'select'` provider implements
      * it — the stepping math is NOT re-derived per provider, it is the one
@@ -146,7 +148,11 @@ export const controlCapability = {
         },
       ],
     }),
-    /** Select one step backward through `options` (#544) — mirrors `next`. */
+    /**
+     * Select one step backward through `options`; the opposite of `next`.
+     *
+     * See planning#544.
+     */
     previous: optionalMethod(ControlStepInputSchema, z.void(), {
       kind: 'mutation',
       auth: 'protected',
@@ -166,7 +172,11 @@ export const controlCapability = {
         },
       ],
     }),
-    /** Select the first entry of `options` (#544). */
+    /**
+     * Select the first entry of `options`.
+     *
+     * See planning#544.
+     */
     first: optionalMethod(ControlBoundaryInputSchema, z.void(), {
       kind: 'mutation',
       auth: 'protected',
@@ -179,7 +189,11 @@ export const controlCapability = {
         },
       ],
     }),
-    /** Select the last entry of `options` (#544). */
+    /**
+     * Select the last entry of `options`.
+     *
+     * See planning#544.
+     */
     last: optionalMethod(ControlBoundaryInputSchema, z.void(), {
       kind: 'mutation',
       auth: 'protected',

@@ -207,6 +207,9 @@ export const embeddingEncoderCapability = {
   internal: true,
   methods: {
     /**
+     * Compute the embedding of an image crop (`width` x `height`): the vector used to search by
+     * similarity, and how long the inference took.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — every method below was reachable on the
      * AppRouter by ANY authenticated session at the default

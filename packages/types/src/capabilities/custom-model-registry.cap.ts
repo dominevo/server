@@ -97,6 +97,9 @@ export const customModelRegistryCapability = {
   internal: true,
   methods: {
     /**
+     * The custom detection models registered on the hub, each with the detection step it is for and
+     * its catalog entry.
+     *
      * `internal: true` did not gate the mount (see the 2026-08-26 note on
      * `data-store-provider`) — this was reachable on the AppRouter by ANY
      * authenticated session at the default `auth: 'protected'`. The only

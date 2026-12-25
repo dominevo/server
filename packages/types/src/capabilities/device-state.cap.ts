@@ -167,12 +167,14 @@ export const deviceStateCapability = {
     // after it on a release) is what `listClaims` and the boot seed read.
 
     /**
-     * Claim `fields` of `capName` on a device for `owner`. The PLANNED field set
-     * is explicit (ruling S5): `values` may be partial and MUST be a subset of
-     * `fields` (else `field-not-claimed`); a claimed field with no value is HELD,
-     * never answered from the native. A re-claim by the same owner REPLACES
-     * `fields` and MERGES `values` — a field dropped from `fields` loses its
-     * value. Another owner's claim → `owned-by-other`.
+     * Claim `fields` of `capName` on a device for `owner`, which then provides their values in
+     * place of the device. `fields` is the full set: `values` may be partial and MUST be a subset
+     * of it (else `field-not-claimed`); a claimed field with no value yet is HELD, never answered
+     * from the device. A new claim by the same owner REPLACES `fields` and MERGES `values`: a field
+     * dropped from `fields` loses its value. A field another owner has claimed answers
+     * `owned-by-other`.
+     *
+     * The explicit field set is ruling S5.
      */
     claimFields: method(
       z.object({
@@ -187,9 +189,11 @@ export const deviceStateCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Write owned values. Every key of `values` must be in the claim's `fields`
-     * (`field-not-claimed`); no claim → `not-claimed`; another owner's →
-     * `owned-by-other`. Partial patches merge (S5); debounced like a native slice.
+     * Write values of claimed fields. Every key of `values` must be in the claim's `fields` (else
+     * `field-not-claimed`); no claim answers `not-claimed`, another owner's claim `owned-by-other`.
+     * A partial patch is merged, and quick successive writes are grouped as for any device state.
+     *
+     * Partial merge is ruling S5; debounced like a native slice.
      */
     patchOwnedFields: method(
       z.object({
