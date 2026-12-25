@@ -67,49 +67,49 @@ function toneOf(id: EnergyNodeId): string {
   return SLOT_TEXT[token]
 }
 
-const BUS = { x: 130, y: 92 } as const
+const BUS = { x: 140, y: 92 } as const
 const R = 19
 /** The bus dot, and the circle that holds the day's figures. */
 const BUS_R = 6
-const CENTRE_R = 48
+const CENTRE_R = 66
 const ICON = 18
-/** Half-width and spacing of the centre figures' rows. */
-const ROW_DX = 38
-const ROW_DY = 14
+/** The width and line height of the centre figures; four rows of it fit in the circle. */
+const ROW_W = 120
+const ROW_H = 13
 
 interface NodePlace {
   readonly x: number
   readonly y: number
   readonly lx: number
   readonly ly: number
-  readonly anchor: 'start' | 'middle' | 'end'
+  readonly anchor: 'start' | 'middle'
   readonly glyph: CardGlyph
 }
 
 const PLACE: Readonly<Record<EnergyNodeId, NodePlace>> = {
-  solar: { x: 130, y: -6, lx: 154, ly: -12, anchor: 'start', glyph: 'solar' },
-  grid: { x: 28, y: 92, lx: 28, ly: 124, anchor: 'middle', glyph: 'grid' },
+  solar: { x: 140, y: -24, lx: 164, ly: -30, anchor: 'start', glyph: 'solar' },
+  grid: { x: 34, y: 92, lx: 34, ly: 124, anchor: 'middle', glyph: 'grid' },
   battery: {
-    x: 232,
+    x: 246,
     y: 92,
-    lx: 256,
+    lx: 246,
     ly: 124,
-    anchor: 'end',
+    anchor: 'middle',
     glyph: 'battery',
   },
   house: {
     x: 76,
-    y: 160,
+    y: 172,
     lx: 76,
-    ly: 192,
+    ly: 204,
     anchor: 'middle',
     glyph: 'home',
   },
   heatPump: {
-    x: 184,
-    y: 160,
-    lx: 184,
-    ly: 192,
+    x: 204,
+    y: 172,
+    lx: 204,
+    ly: 204,
     anchor: 'middle',
     glyph: 'heatPump',
   },
@@ -225,7 +225,9 @@ function Node({ node }: { readonly node: EnergyNodeView }): ReactElement {
 
 /**
  * The day's four figures inside the bus circle as a list of rows: the name on
- * the left, the value on the right with its unit small after it.
+ * the left, the value on the right with its unit small after it. The rows are
+ * HTML, so each one measures its own text: the value keeps its width and a name
+ * too long for what is left is cut, never drawn under the value.
  */
 function CentreFigures({
   figures,
@@ -233,36 +235,35 @@ function CentreFigures({
   readonly figures: readonly EnergyCentreFigure[]
 }): ReactElement {
   const rows = figures.slice(0, 4)
+  const height = rows.length * ROW_H
   return (
-    <g
+    <foreignObject
+      x={BUS.x - ROW_W / 2}
+      y={BUS.y - height / 2}
+      width={ROW_W}
+      height={height}
       role="group"
       aria-label={rows.map((f) => `${f.label}: ${f.value}${f.unit ?? ''}`).join(', ')}
       data-testid="dc-energy-centre"
     >
-      {rows.map((f, i) => {
-        const y = BUS.y + (i - (rows.length - 1) / 2) * ROW_DY + 3
-        return (
-          <g key={f.id} data-testid={`dc-energy-centre-${f.id}`}>
-            <text x={BUS.x - ROW_DX} y={y} className="fill-foreground-muted text-caption">
-              {f.label}
-            </text>
-            <text
-              x={BUS.x + ROW_DX}
-              y={y}
-              textAnchor="end"
-              className="fill-foreground text-caption font-semibold tabular-nums"
-            >
-              {f.value}
-              {f.unit === undefined ? null : (
-                <tspan dx={1.5} className="fill-foreground-muted text-caption font-normal">
-                  {f.unit}
-                </tspan>
-              )}
-            </text>
-          </g>
-        )
-      })}
-    </g>
+      {rows.map((f) => (
+        <div
+          key={f.id}
+          className="flex items-baseline gap-1 text-caption leading-[13px]"
+          data-testid={`dc-energy-centre-${f.id}`}
+        >
+          <span className="min-w-0 flex-1 truncate text-foreground-muted" title={f.label}>
+            {f.label}
+          </span>
+          <span className="shrink-0 font-semibold text-foreground tabular-nums">
+            {f.value}
+            {f.unit === undefined ? null : (
+              <span className="ml-0.5 font-normal text-foreground-muted">{f.unit}</span>
+            )}
+          </span>
+        </div>
+      ))}
+    </foreignObject>
   )
 }
 
@@ -282,7 +283,7 @@ export function EnergyFlowIllustration({
   const still = nodes.every((n) => n.still)
   return (
     <svg
-      viewBox="0 -32 260 238"
+      viewBox="0 -48 292 272"
       role="img"
       aria-label={ariaLabel}
       data-still={still}
@@ -294,6 +295,7 @@ export function EnergyFlowIllustration({
         ))}
       </g>
       <circle
+        data-testid="dc-energy-bus"
         cx={BUS.x}
         cy={BUS.y}
         r={busR}
