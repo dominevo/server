@@ -26,6 +26,8 @@ export interface DbFilter {
 export interface DbMutationFilter {
   readonly where?: Readonly<Record<string, DbScalar>>
   readonly whereIn?: Readonly<Record<string, DbScalar[]>>
+  /** Compared with what is stored, whatever a read makes of it. An empty list excludes nothing. */
+  readonly whereNotIn?: Readonly<Record<string, DbScalar[]>>
 }
 
 export type DbData = Readonly<Record<string, unknown>>

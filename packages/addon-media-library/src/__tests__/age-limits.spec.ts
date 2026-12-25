@@ -8,7 +8,7 @@ import type {
   StreamingTitle,
 } from '@dominevo/types'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
-import type { DbData, LibraryDb } from '../db.js'
+import type { LibraryDb } from '../db.js'
 import { FollowService } from '../follow-service.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryBrowser } from '../library-browser.js'
@@ -114,8 +114,6 @@ describe('an age limit holds wherever the library is read', () => {
   let store: LibraryStore
   let provider: IMediaLibraryProvider
   let broken: boolean
-  /** What the store gives back for a hidden-title row. */
-  let damage: (row: DbData) => DbData
   let elsewhere: number
   /** Requests the online subtitle service got. */
   let asked: string[]
@@ -164,15 +162,13 @@ describe('an age limit holds wherever the library is read', () => {
     logger.lines.length = 0
     audit.events.length = 0
     broken = false
-    damage = (row) => row
     elsewhere = 0
     asked = []
     const db: LibraryDb = {
       ...real.db,
       query: async (collection, filter, columns) => {
         if (collection === AGE_LIMITS && broken) throw new Error('store unreachable')
-        const rows = await real.db.query(collection, filter, columns)
-        return collection === BLOCKS ? rows.map(damage) : rows
+        return real.db.query(collection, filter, columns)
       },
     }
     store = new LibraryStore(
@@ -439,21 +435,65 @@ describe('an age limit holds wherever the library is read', () => {
     }
   })
 
-  it('a hidden-title row that is damaged still hides: that title, or all when it names none', async () => {
+  /** A hidden-title row as something else left it in the store, which hands `[]` back as a list. */
+  const storeBlock = (userId: string, itemId: string, blockedAt: number | string = 1) =>
+    real.db.upsertMany(BLOCKS, ['userId', 'itemId'], [{ userId, itemId, blockedAt }])
+  const errors = () => logger.lines.filter((line) => line.level === 'error')
+
+  it('a hidden title whose person cannot be read is hidden from everybody, and nothing else is', async () => {
+    await storeBlock('[]', 's-kid')
+    for (const caller of [ANN, ROOT]) {
+      expect(ids((await provider.listSeries({ caller })).items)).toEqual(['s-adult'])
+      expect((await provider.listMovies({ caller })).total).toBe(5)
+      const found = await provider.searchLibrary({ query: 'lantern', limit: 60, caller })
+      expect(ids(found.titles.items)).toContain('s-adult')
+      expect(ids(found.titles.items)).not.toContain('s-kid')
+      expect(ids(found.episodes.items)).toEqual(['e-a1', 'e-a2'])
+      expect(await provider.getItem({ itemId: 's-kid', caller })).toBeNull()
+      expect(await provider.getItem({ itemId: 'e-k1', caller })).toBeNull()
+      expect(await provider.getItem({ itemId: 'm-all', caller })).not.toBeNull()
+    }
+    expect(errors()[0]).toMatchObject({
+      message: expect.stringContaining('hidden from everybody'),
+      tags: { itemId: 's-kid' },
+    })
+    // Beside what is hidden from one person by name.
     await store.setItemBlocks('m-all', ['ann'])
-    damage = (row) => ({ ...row, blockedAt: 'x' })
-    clock.now += ACCESS_MAX_AGE_MS
-    expect(ids((await provider.listMovies({ caller: ANN })).items)).not.toContain('m-all')
-    expect(await store.listBlocks()).toHaveLength(1)
-    damage = (row) => ({ ...row, itemId: null })
-    clock.now += ACCESS_MAX_AGE_MS
+    expect((await provider.listMovies({ caller: ANN })).total).toBe(4)
+    expect(await provider.getItem({ itemId: 's-kid', caller: ANN })).toBeNull()
+  })
+
+  it('a row that does not say which title it hides refuses its person alone, until their limit is saved', async () => {
+    await storeBlock('ann', '[ ]')
+    await storeBlock('kid', '{}')
+    await store.setItemBlocks('m-all', ['ann'])
     await expect(provider.listMovies({ caller: ANN })).rejects.toThrow('blocks-unreadable')
-    expect((await provider.listMovies({ caller: KID })).total).toBe(2)
+    expect((await provider.listMovies({ caller: ROOT })).total).toBe(5)
     const people = (await provider.listAgeLimits({})).people
-    expect(people.map((person) => person.sees === null)).toEqual([true, false, false])
-    damage = (row) => ({ ...row, userId: null })
-    clock.now += ACCESS_MAX_AGE_MS
-    await expect(provider.listMovies({ caller: KID })).rejects.toThrow('names no person')
+    expect(people.map((person) => person.sees === null)).toEqual([true, true, false])
+
+    // The limit is stored even when the removal fails, and the answer says nothing is seen yet.
+    const removal = vi
+      .spyOn(store, 'clearUnreadableBlocks')
+      .mockRejectedValueOnce(new Error('down'))
+    expect(await limit('ann', null)).toMatchObject({ maxAge: null, sees: null })
+    removal.mockRestore()
+
+    expect((await limit('ann', null)).sees).toEqual({ movies: 4, series: 2 })
+    // What could be read stays hidden, and somebody else's row is theirs to repair.
+    expect(ids((await provider.listMovies({ caller: ANN })).items)).not.toContain('m-all')
+    await expect(provider.listMovies({ caller: KID })).rejects.toThrow('blocks-unreadable')
+  })
+
+  it('a row that names neither a person nor a title is skipped and logged', async () => {
+    await storeBlock('[]', '{}')
+    for (const caller of [ANN, ROOT]) expect((await provider.listMovies({ caller })).total).toBe(5)
+    expect(errors()).toHaveLength(1)
+  })
+
+  it('a row whose time cannot be read still hides its title', async () => {
+    await storeBlock('ann', 'm-all', 'x')
+    expect(ids((await provider.listMovies({ caller: ANN })).items)).not.toContain('m-all')
   })
 
   it('subtitles are not searched nor fetched for a title a person may not see', async () => {

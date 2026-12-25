@@ -32,8 +32,9 @@ import {
 import {
   AGE_LIMITS,
   BLOCKS,
-  BlockRowSchema,
+  storedBlockOf,
   type BlockRow,
+  type StoredBlock,
   COLLECTIONS,
   FILES,
   FileRowSchema,
@@ -212,7 +213,7 @@ export class LibraryStore {
     private readonly markers: MarkerStore | null = null,
   ) {
     this.prefs = new PlaybackPrefs(db, logger, now)
-    this.blocks = new BlockSet(db, this.invalid(BLOCKS), now)
+    this.blocks = new BlockSet(db, logger, now)
     this.ageLimits = new AgeLimits(db, this.invalid(AGE_LIMITS), now)
     this.ageOf = createAgeOf(logger)
   }
@@ -387,13 +388,9 @@ export class LibraryStore {
     return row !== undefined && (await this.visible(userId, [row])).length === 0
   }
 
-  /** Every block row, grouped by the admin views. */
-  async listBlocks(): Promise<BlockRow[]> {
-    return parseRows(
-      BlockRowSchema,
-      await queryAll(this.db, BLOCKS, 'itemId', {}),
-      this.invalid(BLOCKS),
-    )
+  /** Every block row, those that cannot be read whole included, grouped by the admin views. */
+  async listBlocks(): Promise<StoredBlock[]> {
+    return (await queryAll(this.db, BLOCKS, 'itemId')).map(storedBlockOf)
   }
 
   /** The top-level item of `itemId`, or a refusal: only a series or a movie can be blocked. */
@@ -406,10 +403,11 @@ export class LibraryStore {
 
   /**
    * Replace who may NOT see `itemId`: exactly `userIds` are blocked afterwards; empty unblocks it for
-   * everyone. One replace of a title at a time: two that overlap would leave both choices standing.
+   * everyone, whatever its rows said. One write of the blocks at a time: two that overlap would leave
+   * both choices standing.
    */
   setItemBlocks(itemId: string, userIds: readonly string[]): Promise<readonly string[]> {
-    return this.locked(`blocks\u0000${itemId}`, () => this.replaceItemBlocks(itemId, userIds))
+    return this.locked(BLOCKS, () => this.replaceItemBlocks(itemId, userIds))
   }
 
   private async replaceItemBlocks(
@@ -418,12 +416,6 @@ export class LibraryStore {
   ): Promise<readonly string[]> {
     await this.requireBlockable(itemId)
     const wanted = [...new Set(userIds)]
-    const before = parseRows(
-      BlockRowSchema,
-      await queryAll(this.db, BLOCKS, 'userId', { where: { itemId } }),
-      this.invalid(BLOCKS),
-    )
-    const freed = before.map((row) => row.userId).filter((userId) => !wanted.includes(userId))
     // Written before anything is removed: whoever stays blocked is blocked at every moment, so a
     // request that arrives in between is never served.
     if (wanted.length > 0) {
@@ -434,14 +426,38 @@ export class LibraryStore {
         wanted.map((userId) => ({ userId, itemId, blockedAt })),
       )
     }
-    if (freed.length > 0) {
-      await this.db.deleteWhere(BLOCKS, { where: { itemId }, whereIn: { userId: freed } })
-    }
+    await this.db.deleteWhere(BLOCKS, { where: { itemId }, whereNotIn: { userId: wanted } })
     this.logger.info('item blocks replaced', {
       tags: { itemId },
       meta: { userIds: wanted },
     })
     return wanted
+  }
+
+  /** Block rows carried over from another item id. */
+  addBlocks(rows: readonly BlockRow[]): Promise<void> {
+    return this.locked(BLOCKS, () => this.db.upsertMany(BLOCKS, ['userId', 'itemId'], rows))
+  }
+
+  /**
+   * Remove the rows of `userId` that do not say which title they hide: until then everything is
+   * refused to them. Which title it was cannot be known, so an administrator has to ask for it.
+   */
+  clearUnreadableBlocks(userId: string): Promise<void> {
+    return this.locked(BLOCKS, async () => {
+      const rows = (await queryAll(this.db, BLOCKS, 'itemId', { where: { userId } })).map(
+        storedBlockOf,
+      )
+      const readable = rows.flatMap((row) => (row.itemId === null ? [] : [row.itemId]))
+      if (readable.length === rows.length) return
+      const removed = await this.db.deleteWhere(BLOCKS, {
+        where: { userId },
+        whereNotIn: { itemId: readable },
+      })
+      this.logger.warn('hidden-title rows that named no title were removed', {
+        meta: { userId, removed },
+      })
+    })
   }
 
   // ── summaries ─────────────────────────────────────────────────────────

@@ -264,6 +264,12 @@ describe('mediaLibrary continuity through the provider: a person, admins include
     await expect(episodes(VIEWER)).rejects.toThrow(`unknown-follow: ${SERIES} is not followed`)
   })
 
+  it("a followed title whose hidden-title row names no person is in nobody's follow lists", async () => {
+    const { titles } = await followTwo()
+    await store.setItemBlocks(SERIES, ['[]'])
+    for (const caller of [ADMIN, VIEWER]) expect(await titles(caller)).toEqual(only('Beta'))
+  })
+
   it('the follow lists and the searches keep to the age limit of who asks, an administrator too', async () => {
     const { titles, episodes } = await followTwo()
     const rate = async (rating: string, id = SERIES): Promise<void> => {

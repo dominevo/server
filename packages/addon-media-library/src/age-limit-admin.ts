@@ -59,6 +59,13 @@ export function createAgeLimitAdmin(
       if (user === undefined) throw new Error(`unknown-user: ${userId}`)
       const limit = await store.ageLimits.set(userId, patch)
       store.logger.info('age limit set', { meta: { userId, ...patch } })
+      // Saving somebody's limit is also how a hidden-title row that shuts them out is removed. The limit
+      // is stored by now: a removal that fails leaves them shut out, and `sees` says so.
+      await store.clearUnreadableBlocks(userId).catch((error: unknown) => {
+        store.logger.error('hidden-title rows that name no title could not be removed', {
+          meta: { userId, error: error instanceof Error ? error.message : String(error) },
+        })
+      })
       // The write is what was asked and what is audited: it stands even when the count fails.
       return {
         userId: user.id,

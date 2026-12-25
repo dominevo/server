@@ -359,6 +359,19 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     expect((await rig.get(`/file/${MOVIE}`, person('root', '1'))).status).toBe(404)
   })
 
+  it.each(
+    PLANES,
+  )('%s: a title whose hidden-title row names no person is served to nobody, the rest is', async (_n, path) => {
+    const links = await linksOf('ann', MOVIE)
+    await rig.store.setItemBlocks(MOVIE, ['[]'])
+    for (const who of [person('ann'), person('root', '1')]) {
+      expect((await rig.get(await path(MOVIE), who)).status).toBe(404)
+      expect((await rig.get(`/img/${EPISODE}/poster`, who)).status).toBe(200)
+    }
+    expect((await rig.get(relative(links?.video ?? ''), {})).status).toBe(404)
+    expect(await linksOf('ann', MOVIE)).toBeNull()
+  })
+
   it('an unreadable block set serves nothing, says so in the log, and recovers', async () => {
     rig.breakBlockReads(Number.POSITIVE_INFINITY)
     for (const id of [MOVIE, MISSING]) {
