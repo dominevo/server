@@ -11,12 +11,16 @@ import {
   type NativeSyntheticEvent,
   Platform,
   type ScrollEventData,
+  type ViewabilityConfig,
 } from 'react-native'
 import { createReadOnView, type ReadOnView } from './inbox-read-on-view.js'
 import type { InboxEntry } from './inbox-schemas.js'
 
-/** Half of a row for a quarter of a second: a row that only flew past was not shown. */
-const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 250 } as const
+/** For a quarter of a second: a row that only flew past was not shown. */
+const minimumViewTime = 250
+/** Half of the row; or, for a card taller than the screen, half of the screen. */
+const HALF_ROW = { itemVisiblePercentThreshold: 50, minimumViewTime } as const
+const HALF_SCREEN = { viewAreaCoveragePercentThreshold: 50, minimumViewTime } as const
 
 export interface ReadOnViewInput<TRow> {
   readonly entries: readonly InboxEntry[]
@@ -29,12 +33,13 @@ export interface ReadOnViewInput<TRow> {
   readonly canGrow: boolean
   readonly selecting: boolean
   readonly covered: boolean
+  /** The entries on screen changed (a player that left it stops). */
+  readonly onShown?: (ids: readonly string[]) => void
 }
 
 export type ReadOnViewListProps<TRow> = Pick<
   FlatListProps<TRow>,
-  | 'onViewableItemsChanged'
-  | 'viewabilityConfig'
+  | 'viewabilityConfigCallbackPairs'
   | 'onScrollBeginDrag'
   | 'onScroll'
   | 'scrollEventThrottle'
@@ -73,11 +78,21 @@ export function useReadOnView<TRow>(input: ReadOnViewInput<TRow>): {
   useEffect(() => tellFits.current(), [canGrow, listKey])
 
   // The list refuses a viewability callback that changes: these are made once.
-  const listProps = useMemo<ReadOnViewListProps<TRow>>(
-    () => ({
-      viewabilityConfig: VIEWABILITY,
-      onViewableItemsChanged: ({ viewableItems }) =>
-        model.visible(viewableItems.flatMap((v) => latest.current.idsOf(v.item))),
+  const listProps = useMemo<ReadOnViewListProps<TRow>>(() => {
+    const shown: Record<'row' | 'screen', readonly string[]> = { row: [], screen: [] }
+    const rule = (viewabilityConfig: ViewabilityConfig, by: 'row' | 'screen') => ({
+      viewabilityConfig,
+      onViewableItemsChanged: (info: {
+        readonly viewableItems: readonly { readonly item: TRow }[]
+      }): void => {
+        shown[by] = info.viewableItems.flatMap((v) => latest.current.idsOf(v.item))
+        const ids = [...new Set([...shown.row, ...shown.screen])]
+        latest.current.onShown?.(ids)
+        model.visible(ids)
+      },
+    })
+    return {
+      viewabilityConfigCallbackPairs: [rule(HALF_ROW, 'row'), rule(HALF_SCREEN, 'screen')],
       onScrollBeginDrag: () => model.dragged(),
       onScroll: (e: NativeSyntheticEvent<ScrollEventData>) =>
         model.scrolledTo(e.nativeEvent.contentOffset.y),
@@ -90,8 +105,7 @@ export function useReadOnView<TRow>(input: ReadOnViewInput<TRow>): {
         heights.current = { ...heights.current, content }
         tellFits.current()
       },
-    }),
-    [model],
-  )
+    }
+  }, [model])
   return { listProps, keepUnread: model.keepUnread, flush: model.flush }
 }

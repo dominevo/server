@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const notice = vi.fn()
 const mutate = vi.fn()
+const shown = vi.fn()
 const frame = { active: true }
 const client = { mutate, query: vi.fn() }
 vi.mock('@dominevo/viewer-kit', () => ({
@@ -63,6 +64,7 @@ function List({
     canGrow,
     selecting: false,
     covered: false,
+    onShown: shown,
   })
   seen = { paging, unread, list: listProps }
   return null
@@ -71,10 +73,15 @@ function List({
 let root: Root
 const draw = (listKey = 'k1', canGrow = false): void =>
   act(() => root.render(React.createElement(List, { listKey, canGrow })))
+/** The list reports by its two rules: half of the row (0), half of the screen (1). */
+const show = (ids: readonly string[], rule: 0 | 1 = 0): void =>
+  seen.list.viewabilityConfigCallbackPairs?.[rule]?.onViewableItemsChanged({
+    viewableItems: ids.map((id) => ({ item: entry(id) })),
+  })
 const scrollPast = (id: string): void =>
   act(() => {
     seen.list.onScrollBeginDrag?.()
-    seen.list.onViewableItemsChanged?.({ viewableItems: [{ item: entry(id) }] })
+    show([id])
   })
 const wait = (ms: number): Promise<void> =>
   act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
@@ -84,6 +91,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   notice.mockReset()
+  shown.mockReset()
   mutate.mockReset().mockResolvedValue({ updated: 1, notFound: [] })
   frame.active = true
   root = createRoot(document.createElement('div'))
@@ -143,13 +151,25 @@ describe('the History list marks what was shown', () => {
     act(() => {
       seen.list.onLayout?.({ nativeEvent: { layout } })
       seen.list.onContentSizeChange?.(390, 300)
-      seen.list.onViewableItemsChanged?.({ viewableItems: [{ item: entry('a') }] })
+      show(['a'])
     })
     await wait(SHORT_LIST_DWELL_MS)
     expect(sentIds()).toEqual([])
     draw('k1', false)
     await wait(SHORT_LIST_DWELL_MS)
     expect(sentIds()).toEqual([{ ids: ['a'], read: true }])
+  })
+
+  it('counts a card taller than the screen once it fills half of the screen', async () => {
+    draw()
+    act(() => {
+      seen.list.onScrollBeginDrag?.()
+      show([], 0)
+      show(['b'], 1)
+    })
+    expect(shown).toHaveBeenLastCalledWith(['b'])
+    await wait(READ_SETTLE_MS)
+    expect(sentIds()).toEqual([{ ids: ['b'], read: true }])
   })
 
   it('hands the list the same callbacks at every render', () => {

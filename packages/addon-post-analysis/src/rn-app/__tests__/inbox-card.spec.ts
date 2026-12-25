@@ -4,6 +4,18 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@dominevo/viewer-kit', async () => ({
   Icon: (await import('./host-stubs/kit-icon.js')).Icon,
+  FilterChip: () => null,
+  ActionSheet: () => null,
+  ErrorState: () => null,
+  SheetIconButton: () => null,
+  SegmentedControl: () => null,
+  TextField: () => null,
+  SaveDiscardBar: () => null,
+  Button: () => null,
+  SwatchGrid: () => null,
+  useKitBottomInset: () => 0,
+  kitScrollBottomPadding: () => 0,
+  MediaViewer: () => null,
   useKitTheme: () => ({ colors: {} }),
   useKitLanguage: () => ({ preference: 'it', resolved: 'it' }),
   useCapClient: () => ({}),
@@ -11,29 +23,47 @@ vi.mock('@dominevo/viewer-kit', async () => ({
   useAuthHeaders: () => () => undefined,
 }))
 
-import { InboxCard, type InboxCardProps } from '../InboxCard.js'
+import { InboxCard } from '../InboxCard.js'
+import type { InboxItemProps } from '../InboxCardParts.js'
+import { InboxRow } from '../InboxRow.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 
 const ENTRY: InboxEntry = { id: 'e1', at: 1, title: 'Titolo', body: 'Testo', kind: 'device-event' }
-const draw = (entry: Partial<InboxEntry>, over: Partial<InboxCardProps> = {}): string =>
+const item = (entry: Partial<InboxEntry>, over: Partial<InboxItemProps>): InboxItemProps => ({
+  entry: { ...ENTRY, ...entry },
+  time: '10:00',
+  selecting: false,
+  selected: false,
+  groupLook: null,
+  actions: [],
+  onPress: () => undefined,
+  onLongPress: () => undefined,
+  onMenu: () => undefined,
+  ...over,
+})
+type Draw = (entry: Partial<InboxEntry>, over?: Partial<InboxItemProps>) => string
+const card: Draw = (entry, over = {}) =>
   renderToStaticMarkup(
     React.createElement(InboxCard, {
-      entry: { ...ENTRY, ...entry },
-      expanded: true,
-      source: 'S',
-      time: '10:00',
-      selecting: false,
-      selected: false,
-      groupLook: null,
-      onPress: () => undefined,
-      onLongPress: () => undefined,
-      onMenu: () => undefined,
-      ...over,
+      ...item(entry, over),
+      source: 'Ingresso',
+      picked: undefined,
+      onPick: () => undefined,
+      playing: false,
+      onPlay: () => undefined,
     }),
   )
+const row: Draw = (entry, over = {}) =>
+  renderToStaticMarkup(
+    React.createElement(InboxRow, { ...item(entry, over), first: true, last: true }),
+  )
+const both = [
+  ['expanded', card],
+  ['compact', row],
+] as const
 
-describe('a card whose words are missing', () => {
-  it('says so in neutral words, for the eye and for a screen reader', () => {
+describe.each(both)('one notification in the %s view', (_view, draw) => {
+  it('says that its words are missing, for the eye and for a screen reader', () => {
     const html = draw({ title: '', body: '' })
     expect(html).toContain('>Testo non disponibile<')
     expect(html).toContain('aria-label="Testo non disponibile"')
@@ -43,16 +73,40 @@ describe('a card whose words are missing', () => {
     expect(draw({ title: '' })).not.toMatch(/non disponibile|<span><\/span>/)
     expect(draw({ body: '' })).not.toMatch(/non disponibile|<span><\/span>/)
   })
-})
+  it('marks the unread for the eye and for a screen reader, and not one that is read or unknown', () => {
+    const unread = draw({ read: false })
+    expect(unread).toContain('data-testid="nc-inbox-unread"')
+    expect(unread).toContain('aria-label="Da leggere. Titolo"')
+    expect(draw({ read: true })).not.toContain('nc-inbox-unread')
+    expect(draw({})).not.toContain('nc-inbox-unread')
+  })
+  it('says that it is critical', () => {
+    expect(draw({ critical: true })).toMatch(/>Critica<|aria-label="Critica"/)
+    expect(draw({})).not.toContain('Critica')
+  })
+  it('gives up the menu and the face for the select mark while the list is choosing', () => {
+    expect(draw({})).toContain('data-icon="ellipsis"')
+    const choosing = draw({}, { selecting: true, selected: true })
+    expect(choosing).not.toContain('data-icon="ellipsis"')
+    expect(choosing).not.toContain('data-icon="bell"')
+    expect(choosing).toContain('data-icon="check"')
+  })
 
-describe('the group of a card', () => {
   const group = { id: 'g1', name: 'Casa' }
-  it('wears its face', () => {
+  it('wears the face of its group', () => {
     const imageId = 'art_AAAAAAAAAAAAAAAAAAAAAA'
     const html = draw({ group }, { groupLook: { glyph: 'door', color: null, imageId } })
     expect(html).toContain(`src="/addon/artifacts/a/${imageId}"`)
   })
-  it('keeps the neutral glyph while its look is not known', () => {
+  it('keeps the neutral glyph while that look is not known, and a bell without a group', () => {
     expect(draw({ group })).toContain('data-icon="users"')
+    expect(draw({})).toContain('data-icon="bell"')
+  })
+})
+
+describe('where an expanded card says it comes from', () => {
+  it('names the group and the camera, or the camera alone', () => {
+    expect(card({ group: { id: 'g1', name: 'Casa' } })).toContain('>Casa · Ingresso<')
+    expect(card({})).toContain('>Ingresso<')
   })
 })
