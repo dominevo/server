@@ -86,7 +86,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     devices: 'one',
     named: true,
     icon: null,
-    sizes: [size(4, 3), size(4, 4), size(6, 4), size(6, 7)],
+    sizes: [size(4, 3), size(4, 4), size(4, 5), size(4, 6), size(6, 4), size(6, 11)],
     defaultSize: size(4, 4),
     configSchema: z.object(TITLE),
   },

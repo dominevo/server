@@ -1,5 +1,5 @@
 /** The large card of a device: for admins, and only where there is one. */
-import type { ConnectedCardResolution } from '@dominevo/ui-library'
+import type { ConnectedCardRead } from '@dominevo/ui-library'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -8,14 +8,25 @@ import { lampOn } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import { DeviceCardWidget } from '../DeviceCardWidget'
 
-const hub = vi.hoisted(() => ({ isAdmin: true, kind: vi.fn() }))
+interface SensorCardProps {
+  readonly fallback: ReactNode
+  readonly failed: (retry: () => void) => ReactNode
+}
+
+const hub = vi.hoisted(() => ({
+  isAdmin: true,
+  card: vi.fn(),
+  sensorRead: true,
+  retry: vi.fn(),
+}))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useConnectedCardKind: (): ConnectedCardResolution => hub.kind(),
+  useConnectedCard: (): ConnectedCardRead => hub.card(),
   ConnectedDeviceCard: ({ kind, deviceId }: { kind: string; deviceId: number }) => (
     <p>{`card ${kind} ${deviceId}`}</p>
   ),
-  ConnectedSensorCard: ({ fallback }: { fallback: ReactNode }) => fallback,
+  ConnectedSensorCard: ({ fallback, failed }: SensorCardProps) =>
+    hub.sensorRead ? fallback : failed(hub.retry),
 }))
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'one', isAdmin: hub.isAdmin } }),
@@ -41,11 +52,13 @@ const LAMP: TileRead = { status: 'ok', tile: { ...lampOn(111), name: 'Lamp' } }
 
 afterEach(() => {
   cleanup()
-  hub.kind.mockReset()
+  hub.card.mockReset()
+  hub.retry.mockReset()
+  hub.sensorRead = true
 })
 
 it('draws the card of the device under its name, or under the one it was given', () => {
-  hub.kind.mockReturnValue('light')
+  hub.card.mockReturnValue({ status: 'ok', kind: 'light' })
   draw(LAMP)
   expect(screen.getByText('card light 111')).toBeTruthy()
   expect(screen.getByRole('heading', { name: 'Lamp' })).toBeTruthy()
@@ -58,7 +71,7 @@ it('draws the card of the device under its name, or under the one it was given',
 it('is not available to others, and reads nothing for them', () => {
   draw(LAMP, false)
   expect(screen.getByText('Not available')).toBeTruthy()
-  expect(hub.kind).not.toHaveBeenCalled()
+  expect(hub.card).not.toHaveBeenCalled()
 })
 
 it('is not available for a device that is gone', () => {
@@ -66,12 +79,31 @@ it('is not available for a device that is gone', () => {
   expect(screen.getByText('Not available')).toBeTruthy()
 })
 
-it('says that a device has no large card, but not while it is still asking', () => {
-  hub.kind.mockReturnValue('pending')
+const NONE = 'This device has no large card'
+const AGAIN = { name: 'Not read, try again' }
+
+it('says that a device has no large card only when the hub said so', () => {
+  hub.card.mockReturnValue({ status: 'pending' })
   draw(LAMP)
-  expect(screen.queryByText('This device has no large card')).toBeNull()
+  expect(screen.queryByText(NONE)).toBeNull()
+  expect(screen.queryByRole('button', AGAIN)).toBeNull()
   cleanup()
-  hub.kind.mockReturnValue(null)
+  hub.card.mockReturnValue({ status: 'ok', kind: null })
   draw(LAMP)
-  expect(screen.getByText('This device has no large card')).toBeTruthy()
+  expect(screen.getByText(NONE)).toBeTruthy()
+})
+
+it('says that the card was not read, and reads it again', () => {
+  hub.card.mockReturnValue({ status: 'failed', retry: hub.retry })
+  draw(LAMP)
+  expect(screen.queryByText(NONE)).toBeNull()
+  screen.getByRole('button', AGAIN).click()
+  expect(hub.retry).toHaveBeenCalledOnce()
+  cleanup()
+  hub.card.mockReturnValue({ status: 'ok', kind: null })
+  hub.sensorRead = false
+  draw(LAMP)
+  expect(screen.queryByText(NONE)).toBeNull()
+  screen.getByRole('button', AGAIN).click()
+  expect(hub.retry).toHaveBeenCalledTimes(2)
 })

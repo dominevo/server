@@ -10370,7 +10370,7 @@
       "noArea": "Nessuna area",
       "nounPerson": "persona",
       "pluralPeople": "persone",
-      "personRemoved": "Una persona che non c'è più",
+      "personRemoved": "Una persona non in elenco",
       "personUnread": "Una persona"
     },
     "deviceFilterBar": {
@@ -16607,7 +16607,10 @@
       "allDay": "Tutto il giorno",
       "running": "In corso",
       "none": "Niente nelle prossime due settimane",
-      "unread": "Non letti: {{names}}"
+      "unread": "Non letti: {{names}}",
+      "calendarsUnread": "I calendari non sono stati letti.",
+      "calendarsGone": "I calendari scelti qui non esistono più",
+      "calendarsRetry": "Calendari non letti, riprova"
     },
     "events": {
       "none": "Ancora niente di visto"
