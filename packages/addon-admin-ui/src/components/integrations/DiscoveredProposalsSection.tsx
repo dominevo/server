@@ -9,11 +9,15 @@
  * adopted or set up as an integration) and renders nothing for an empty answer.
  *
  * Adopt reuses the scan modal's flows: a `setupIntegration` proposal opens the
- * integration form, any other goes through `deviceManager.adoptDevice`.
+ * integration form, any other goes through `deviceManager.adoptDevice`. The hub decides which
+ * integration the device goes under (D1256): the section says which one it was, and a refusal shows
+ * its reason on the row.
  */
 import {
   Badge,
   Button,
+  ErrorBox,
+  errorMessageOf,
   TEXT_SECTION_LABEL,
   useDeviceManagerAdoptDevice,
   useDeviceManagerDismissDiscoveryProposal,
@@ -23,6 +27,7 @@ import type { DiscoveryProposal } from '@dominevo/types'
 import { Check, Loader2 } from 'lucide-react'
 import { type ReactElement, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AddedDeviceLine, type AddedDevice } from './AddedDeviceLine'
 import { integrationSetupSeed, type IntegrationFormSeed } from './integration-setup-seed'
 
 /** The list re-reads on this clock; the listener and the sweep fill it in the background. */
@@ -76,16 +81,28 @@ export function DiscoveredProposalsSection({
   const adopt = useDeviceManagerAdoptDevice()
   const dismiss = useDeviceManagerDismissDiscoveryProposal()
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
+  const [added, setAdded] = useState<readonly AddedDevice[]>([])
   const { refetch } = query
 
   const withBusy = useCallback(
     async (id: string, run: () => Promise<unknown>) => {
       setBusy((prev) => new Set(prev).add(id))
+      setFailures((prev) => new Map([...prev].filter(([key]) => key !== id)))
       try {
         await run()
         void refetch()
-      } catch {
-        // the row stays in the list, still actionable
+      } catch (error) {
+        // The row stays in the list, still actionable, with the hub's reason under it.
+        setFailures((prev) =>
+          new Map(prev).set(
+            id,
+            errorMessageOf(
+              error,
+              t('integrations.discoveryProposals.unknownError', 'Unknown error'),
+            ),
+          ),
+        )
       } finally {
         setBusy((prev) => {
           const next = new Set(prev)
@@ -94,7 +111,7 @@ export function DiscoveredProposalsSection({
         })
       }
     },
-    [refetch],
+    [refetch, t],
   )
 
   const onAdopt = useCallback(
@@ -104,9 +121,17 @@ export function DiscoveredProposalsSection({
         onSetupIntegration(seed)
         return
       }
-      await withBusy(proposal.id, () =>
-        adopt.mutateAsync({ addonId: proposal.addonId, candidate: proposal.candidate }),
-      )
+      await withBusy(proposal.id, async () => {
+        const device = await adopt.mutateAsync({
+          addonId: proposal.addonId,
+          candidate: proposal.candidate,
+        })
+        setAdded((prev) => [
+          ...prev,
+          // `?? null`: a hub older than this page does not name the integration.
+          { id: device.id, name: device.name, integration: device.integration ?? null },
+        ])
+      })
     },
     [adopt, onSetupIntegration, withBusy],
   )
@@ -117,7 +142,7 @@ export function DiscoveredProposalsSection({
   )
 
   const proposals = query.data?.proposals ?? []
-  if (proposals.length === 0) return null
+  if (proposals.length === 0 && added.length === 0) return null
 
   return (
     <section className="space-y-2" data-testid="discovery-proposals">
@@ -127,32 +152,38 @@ export function DiscoveredProposalsSection({
         </span>
         <span className="text-caption text-foreground-subtle">({proposals.length})</span>
       </h3>
+      {added.map((device) => (
+        <AddedDeviceLine key={device.id} device={device} />
+      ))}
       <div className="space-y-1.5">
         {proposals.map((proposal) => (
           <div
             key={proposal.id}
             data-testid="discovery-proposal"
-            className="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2"
+            className="space-y-2 rounded-lg border border-border bg-surface px-3 py-2"
           >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">
-                {proposal.candidate.suggestedName}
-              </p>
-              <p className="truncate text-xs text-foreground-muted">{proposal.addonId}</p>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {proposal.candidate.suggestedName}
+                </p>
+                <p className="truncate text-xs text-foreground-muted">{proposal.addonId}</p>
+              </div>
+              {busy.has(proposal.id) ? (
+                <Loader2 className="h-4 w-4 animate-spin text-foreground-muted" aria-hidden />
+              ) : (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => void onDismiss(proposal)}>
+                    {t('integrations.discoveryProposals.dismiss', 'Dismiss')}
+                  </Button>
+                  <Button size="sm" onClick={() => void onAdopt(proposal)}>
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    {t('integrations.discoveryProposals.adopt', 'Adopt')}
+                  </Button>
+                </>
+              )}
             </div>
-            {busy.has(proposal.id) ? (
-              <Loader2 className="h-4 w-4 animate-spin text-foreground-muted" aria-hidden />
-            ) : (
-              <>
-                <Button variant="secondary" size="sm" onClick={() => void onDismiss(proposal)}>
-                  {t('integrations.discoveryProposals.dismiss', 'Dismiss')}
-                </Button>
-                <Button size="sm" onClick={() => void onAdopt(proposal)}>
-                  <Check className="h-3.5 w-3.5" aria-hidden />
-                  {t('integrations.discoveryProposals.adopt', 'Adopt')}
-                </Button>
-              </>
-            )}
+            {failures.has(proposal.id) && <ErrorBox message={failures.get(proposal.id)} />}
           </div>
         ))}
       </div>

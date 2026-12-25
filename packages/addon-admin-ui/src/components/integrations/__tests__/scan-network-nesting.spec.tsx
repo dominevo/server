@@ -139,6 +139,17 @@ describe('Scan network modal — nesting and bulk add', () => {
     )
     expect(adopted.sort()).toEqual(['esp:a', 'esp:b'])
   })
+
+  it('a board the hub refuses keeps its row, with the reason next to it', async () => {
+    adopt.mockRejectedValueOnce(new Error('The integration "Boards" is switched off.'))
+    renderModal()
+    const row = screen.getByTestId('scan-row-esp:a')
+    fireEvent.click(within(row).getByRole('button', { name: 'Add' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('The integration "Boards" is switched off.')
+    expect(row.parentElement?.contains(alert)).toBe(true)
+    expect(within(row).getByRole('button', { name: 'Add' })).toBeTruthy()
+  })
 })
 
 describe('Scan network modal — extra subnets', () => {

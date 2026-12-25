@@ -2235,7 +2235,11 @@
     "discoveryProposals": {
       "title": "Found in the background",
       "dismiss": "Dismiss",
-      "adopt": "Adopt"
+      "adopt": "Adopt",
+      "added": "{{name}} was added.",
+      "addedTo": "{{name}} was added to the integration {{integration}}.",
+      "addedToNew": "{{name}} was added. The integration {{integration}} was created for it.",
+      "unknownError": "Unknown error"
     },
     "filters": "Integration filters",
     "clearFilters": "Clear filters",
