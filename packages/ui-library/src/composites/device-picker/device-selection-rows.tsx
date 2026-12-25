@@ -14,9 +14,9 @@
  * list" (D641).
  */
 
-import type { SelectedDeviceRow, SelectionId } from './device-selection'
 import { type JSX } from 'react'
-import { defaultUiText, useUiText, type UiTextFn } from '../../contexts/ui-text'
+import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
+import type { SelectedDeviceRow, SelectionId } from './device-selection'
 
 /**
  * What a picker lists, for its sentences. `class` is a detection class (D641);
@@ -32,6 +32,7 @@ export type PickerNoun =
   | 'face'
   | 'calendar'
   | 'action'
+  | 'person'
 
 /** Each noun's plural. */
 export const PICKER_NOUN_PLURAL: Readonly<Record<PickerNoun, string>> = {
@@ -44,6 +45,7 @@ export const PICKER_NOUN_PLURAL: Readonly<Record<PickerNoun, string>> = {
   face: 'faces',
   calendar: 'calendars',
   action: 'actions',
+  person: 'people',
 }
 
 /** What a picker lists, plural — the only words the loading / failed lines say. */
@@ -70,6 +72,8 @@ export function pickerNounLabel(noun: PickerNoun, t: UiTextFn): string {
       return t('uiLibrary.devicePicker.nounCalendar', 'calendar')
     case 'action':
       return t('uiLibrary.devicePicker.nounAction', 'action')
+    case 'person':
+      return t('uiLibrary.devicePicker.nounPerson', 'person')
   }
 }
 
@@ -94,6 +98,8 @@ export function pickerNounPluralLabel(noun: PickerNoun, t: UiTextFn): string {
       return t('uiLibrary.devicePicker.pluralCalendars', 'calendars')
     case 'action':
       return t('uiLibrary.devicePicker.pluralActions', 'actions')
+    case 'person':
+      return t('uiLibrary.devicePicker.pluralPeople', 'people')
   }
 }
 
@@ -118,6 +124,8 @@ function translatePlural(plural: PickerNounPlural, t: UiTextFn): string {
       return pickerNounPluralLabel('calendar', t)
     case PICKER_NOUN_PLURAL.action:
       return pickerNounPluralLabel('action', t)
+    case PICKER_NOUN_PLURAL.person:
+      return pickerNounPluralLabel('person', t)
     default:
       return plural
   }
@@ -175,6 +183,10 @@ export function orphanDeviceLabel<Id extends SelectionId>(
         return t('uiLibrary.devicePicker.actionNotFound', '{{id}} — action not found', { id })
       }
       return row.name ?? id
+    // An account id says nothing to anybody.
+    case 'person':
+      if (row.removed) return t('uiLibrary.devicePicker.personRemoved', 'A person who is gone')
+      return row.name ?? t('uiLibrary.devicePicker.personUnread', 'A person')
     case 'camera':
     case 'device':
       if (row.removed) {

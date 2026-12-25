@@ -6,7 +6,11 @@
  * different versions, and the person must read why. It rejects when the call failed, and when somebody
  * else than the owner or an admin asks about sharing.
  */
-import type { DashboardContent, DashboardPage } from '@dominevo/types/client'
+import type {
+  DashboardContent,
+  DashboardPage,
+  DashboardWidgetVisibility,
+} from '@dominevo/types/client'
 
 /** What the caller may do; an admin is an `owner` of every dashboard. */
 export type DashboardAccess = 'owner' | 'edit' | 'view'
@@ -123,6 +127,31 @@ export interface DashboardUnshared {
   readonly removed: boolean
 }
 
+/** One visibility condition, by the widget it belongs to. */
+export interface DashboardCondition {
+  readonly widgetId: string
+  readonly when: NonNullable<DashboardWidgetVisibility['when']>
+}
+
+/** `unknown`: a state is not known, or not to the caller. The widget is shown. */
+export type DashboardVerdict = 'shown' | 'hidden' | 'unknown'
+
+export interface DashboardJudged {
+  readonly widgetId: string
+  readonly verdict: DashboardVerdict
+}
+
+export interface DashboardPerson {
+  readonly userId: string
+  /** `null` = they gave no name. */
+  readonly displayName: string | null
+  readonly isOwner: boolean
+}
+
+export type DashboardPeopleAnswer =
+  | { readonly status: 'ok'; readonly people: readonly DashboardPerson[] }
+  | DashboardNotFound
+
 export interface DashboardsPort {
   readonly list: () => Promise<readonly DashboardSummary[]>
   readonly get: (id: string) => Promise<DashboardReadAnswer>
@@ -138,4 +167,12 @@ export interface DashboardsPort {
   readonly share: (share: DashboardShare) => Promise<DashboardGrant>
   readonly unshare: (share: DashboardUnshare) => Promise<DashboardUnshared>
   readonly listGrants: (id: string) => Promise<readonly DashboardGrant[]>
+  /** Judged on what the caller reaches on their own, for a rule nobody saved yet too. */
+  readonly judgeConditions: (
+    conditions: readonly DashboardCondition[],
+  ) => Promise<readonly DashboardJudged[]>
+  /** The owner and who it is shared with, for whoever may edit it. */
+  readonly listPeople: (id: string) => Promise<DashboardPeopleAnswer>
+  /** Every person of the hub. It rejects for whoever is not an admin. */
+  readonly listEverybody: () => Promise<readonly DashboardPerson[]>
 }

@@ -7,6 +7,7 @@ import { usePageTilesContext } from '../data/page-tiles'
 import { CellBoundary } from './CellBoundary'
 import { type SectionFactKind, sectionFacts } from './section-facts'
 import { useIcon } from './TileFrame'
+import { tenths } from './tenths'
 
 const FACT_ICONS: Readonly<Record<SectionFactKind, LucideIcon>> = {
   temperature: Thermometer,
@@ -33,9 +34,7 @@ interface SectionFactsProps {
 
 function SectionFacts({ tiles, narrow }: SectionFactsProps): ReactNode {
   const { t, i18n } = useTranslation()
-  const facts = sectionFacts(tiles, narrow ? 2 : 3, (value) =>
-    value.toLocaleString(i18n.language, { maximumFractionDigits: 1 }),
-  )
+  const facts = sectionFacts(tiles, narrow ? 2 : 3, (value) => tenths(value, i18n.language))
   return (
     <ul className="flex shrink-0 items-center gap-3 text-xs text-foreground-muted">
       {facts.map(({ kind, text }) => {

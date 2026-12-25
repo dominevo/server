@@ -1,5 +1,5 @@
 /** The settings of a widget an addon brings: its device if it needs one, and the form it declares. */
-import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
+import type { DashboardWidget } from '@dominevo/types/client'
 import {
   ConfigFormBuilder,
   DeviceValuePicker,
@@ -13,10 +13,10 @@ import { z } from 'zod'
 import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
 import { type AddonSettings, asksFor, readAddonSettings } from '../widgets/addon-settings'
 import { CellBoundary } from '../widgets/CellBoundary'
-import { LookFields } from './LookFields'
 import { SettingsDialog } from './SettingsDialog'
+import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
 import type { WidgetContent } from './WidgetSettings'
-import { lookDraftOf, withLook, withSetting } from './widget-options'
+import { withSetting } from './widget-options'
 
 type WidgetConfig = DashboardWidget['config']
 
@@ -64,24 +64,18 @@ function SchemaForm({ settings, widgetId, config, onChange }: SchemaFormProps): 
   )
 }
 
-export interface AddonWidgetSettingsProps {
-  readonly widget: DashboardWidget
+export interface AddonWidgetSettingsProps extends OptionTabsProps {
   readonly entry: WidgetMetadataEntry
   readonly name: string
-  /** What it is called without a name of its own. */
-  readonly ownName: string
-  /** The other pages of the dashboard. */
-  readonly pages: readonly DashboardPage[]
-  readonly isAdmin: boolean
   readonly onDone: (change: WidgetContent) => void
   readonly onClose: () => void
 }
 
 export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode {
-  const { widget, entry, name, ownName, pages, isAdmin, onDone, onClose } = props
+  const { widget, entry, name, editing, onDone, onClose } = props
   const { t } = useTranslation()
   const [config, setConfig] = useState(widget.config)
-  const [look, setLook] = useState(() => lookDraftOf(widget))
+  const { title, options, unfinished, tabs } = useOptionTabs(props)
   const [deviceId, setDeviceId] = useState(widget.devices[0])
   const settings = useMemo(() => readAddonSettings(entry.configSchema), [entry.configSchema])
 
@@ -91,8 +85,8 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
 
   const submit = (): void => {
     const devices = deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)]
-    const named = canName ? withSetting(config, 'title', look.title.trim()) : config
-    onDone({ config: asStored(named), devices, options: withLook(widget, look) })
+    const named = canName ? withSetting(config, 'title', title.trim()) : config
+    onDone({ config: asStored(named), devices, options })
   }
 
   const content = (
@@ -120,24 +114,17 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
       name={name}
       onDone={submit}
       onClose={onClose}
+      unfinished={unfinished}
       tabs={{
         ...((needsDevice || settings.status !== 'none') && { content }),
-        look: (
-          <LookFields
-            draft={look}
-            onChange={setLook}
-            name={ownName}
-            pages={pages}
-            // Its frame has a name and an icon to add; what it draws itself is the addon's.
-            can={{
-              hideTitle: false,
-              title: canName,
-              icon: true,
-              accent: false,
-              device: isAdmin && deviceId !== undefined,
-            }}
-          />
-        ),
+        // Its frame has a name and an icon to add; what it draws itself is the addon's.
+        ...tabs({
+          hideTitle: false,
+          title: canName,
+          icon: true,
+          accent: false,
+          device: editing.isAdmin && deviceId !== undefined,
+        }),
       }}
     />
   )

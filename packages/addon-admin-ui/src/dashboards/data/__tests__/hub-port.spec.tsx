@@ -1,5 +1,6 @@
 /** The app on a hub that goes away, answers late, or is used by somebody else at the same time. */
 import type { System } from '@dominevo/sdk'
+import type { AutomationWhen } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { TRPCError } from '@trpc/server'
@@ -169,4 +170,14 @@ describe('a hub that answers with an error', () => {
     expect(await save(alice, renamed('Mine'))).toEqual({ status: 'failed', cause })
     await expect(alice.port.list()).rejects.toThrow('the disk is full')
   })
+})
+
+it('asks the hub who may be named and what a condition is', async () => {
+  const { port } = await browserOf('alice')
+  const people = [expect.objectContaining({ userId: 'alice', isOwner: true })]
+  expect(await port.listPeople(home.id)).toEqual({ status: 'ok', people })
+  const when: AutomationWhen = { kind: 'device-fault-is', deviceId: 101, codes: [] }
+  expect(await port.judgeConditions([{ widgetId: 'camentry', when }])).toEqual([
+    { widgetId: 'camentry', verdict: 'unknown' },
+  ])
 })
