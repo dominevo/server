@@ -4,6 +4,7 @@
  */
 import {
   createRecordsAccess,
+  judgeNotificationBlocks,
   type CalendarEvent,
   type CalendarListEventsCheckedResult,
   type CalendarPerson,
@@ -216,6 +217,7 @@ async function world(): Promise<World> {
     rowOf: (userId, eventId, startMs, minutes) =>
       ledger.get(reminderKey(userId, CAL, `src:${eventId}`, startMs, minutes)),
     engine: new CalendarReminderEngine({
+      colorsOf: async () => () => '#112233',
       rules: {
         load: async (userId) => {
           if (w.failRules) throw new Error('settings store is busy')
@@ -1374,5 +1376,38 @@ describe('the reminder choices of ended events', () => {
     w.source = 'down'
     await w.engine.sync('far')
     expect(await w.exceptions.get(CAL, 'src:gone')).toEqual({ reminders: [] })
+  })
+})
+
+describe('a reminder drawn (planning#1607)', () => {
+  it('is its day, and the event with its hours in the colour of its calendar', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    w.source = [timed('e1', T0 + 2 * HOUR, { location: 'High street' })]
+    await w.engine.sync('far')
+    w.now = T0 + 90 * MIN
+    await w.engine.fire()
+    const words = w.raised.at(-1)?.translations?.['en']
+    expect(words?.blocks).toEqual([
+      {
+        kind: 'list',
+        sections: [
+          {
+            title: expect.stringMatching(/Monday/),
+            rows: [
+              {
+                title: 'Dentist',
+                detail: 'High street',
+                value: expect.stringMatching(/^\d\d:\d\d.*\u2013\d\d:\d\d/),
+                color: '#112233',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    expect(judgeNotificationBlocks(words?.blocks).ok).toBe(true)
+    // The words a phone without the drawing reads are the ones of before.
+    expect(words?.body).toContain('High street')
   })
 })

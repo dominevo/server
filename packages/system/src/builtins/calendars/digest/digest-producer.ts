@@ -17,6 +17,7 @@ import {
   calendarAccessOf,
   DEFAULT_LOCALE,
   findLastClosedWindow,
+  raiseDrawn,
   SUPPORTED_LOCALES,
   type CalendarEvent,
   type CalendarPerson,
@@ -35,6 +36,7 @@ import {
   type DestinationMiss,
   type DestinationMissReason,
 } from '../calendar-destinations.js'
+import type { CalendarColorOf } from '../calendar-blocks.js'
 import { messageOf } from '../calendars-write-access.js'
 import { readDigestCalendars, type DigestReadDeps } from './digest-read.js'
 import {
@@ -44,10 +46,10 @@ import {
   type DigestRule,
 } from './digest-rule.js'
 import type { DigestStore } from './digest-store.js'
-import { digestWords, type DigestWords } from './digest-text.js'
+import { digestBlocks, digestWords, type DigestWords } from './digest-text.js'
 
 /** What a digest says: in the default language, and in every other the hub speaks. */
-type DigestMessage = Required<Pick<NotificationRaiseInput, 'title' | 'body' | 'translations'>>
+type DigestMessage = Pick<NotificationRaiseInput, 'title' | 'body' | 'translations'>
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -68,6 +70,8 @@ export interface DigestProducerDeps extends DigestReadDeps {
   readonly people: () => Promise<readonly CalendarPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
   readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
+  /** The colours that person sees the calendars in; it never throws. */
+  readonly colorsOf: (userId: string) => Promise<CalendarColorOf>
   readonly logger: IScopedLogger
   readonly now: () => number
 }
@@ -427,10 +431,14 @@ export class CalendarDigestProducer {
     logLeftOut(deps.logger, 'calendar digest', meta, usable.leftOut, wait?.leftOut ?? [])
     const wordsIn = (locale: Locale): DigestWords =>
       digestWords(locale, events, now, config.horizonDays)
+    const colorOf = await deps.colorsOf(rule.ownerUserId)
     const message: DigestMessage = {
       ...wordsIn(DEFAULT_LOCALE),
       translations: Object.fromEntries(
-        SUPPORTED_LOCALES.map((locale) => [locale, wordsIn(locale)] as const),
+        SUPPORTED_LOCALES.map((locale) => {
+          const blocks = digestBlocks(locale, events, now, colorOf)
+          return [locale, { ...wordsIn(locale), ...(blocks === undefined ? {} : { blocks }) }]
+        }),
       ),
     }
     const owed: DestinationMiss[] = [...usable.unchecked]
@@ -480,14 +488,21 @@ export class CalendarDigestProducer {
     const { rule, config, window } = digest
     try {
       return outcomeOf(
-        await this.deps.raise({
-          occurrenceKey: digestOccurrenceKey(rule.id, window.endMs),
-          recipients: [{ kind: 'target', targetId }],
-          ...message,
-          category: 'home',
-          priority: config.priority,
-          notAfter: window.endMs + DIGEST_LOOKBACK_MS,
-        }),
+        await raiseDrawn(
+          this.deps.raise,
+          {
+            occurrenceKey: digestOccurrenceKey(rule.id, window.endMs),
+            recipients: [{ kind: 'target', targetId }],
+            ...message,
+            category: 'home',
+            priority: config.priority,
+            notAfter: window.endMs + DIGEST_LOOKBACK_MS,
+          },
+          (refusal) =>
+            this.deps.logger.warn('calendar digest sent without its drawing', {
+              meta: { ruleId: rule.id, windowEndMs: window.endMs, targetId, refusal },
+            }),
+        ),
       )
     } catch (err: unknown) {
       return notStored(messageOf(err))

@@ -186,6 +186,7 @@ export async function digestWorld(): Promise<DigestWorld> {
           raised.push(input)
           return { results: [w.answer(input)] }
         },
+        colorsOf: async () => (id) => (id === 'src:work' ? '#112233' : '#445566'),
         logger,
         now: () => w.now,
       }),
