@@ -508,5 +508,123 @@ export const IT: NetCatalog = {
     'net.favourite.notKeptTitle': 'Preferito non salvato',
     'net.favourite.notKept':
       "L'hub non ha tenuto il preferito: la sua versione non lo conosce. Aggiorna l'hub e riprova.",
+    'net.file.open': 'Apri',
+    'net.file.share': 'Condividi',
+    'net.file.edit': 'Modifica',
+    'net.file.hint.open': 'Guardalo qui, senza scaricarlo',
+    'net.file.hint.share': 'Mandalo a una persona o a un’altra app',
+    'net.file.hint.edit': 'Cambia il testo e salvalo sulla macchina',
+    'net.file.folder': 'Cartella',
+    'net.file.closeViewer': 'Chiudi',
+    'net.share.preparing': 'Preparo {{name}}',
+    'net.share.progress': '{{received}} di {{total}}',
+    'net.share.progressUnknown': '{{received}} finora',
+    'net.share.cancel': 'Annulla',
+    'net.share.ready': '{{name}} è pronto',
+    'net.share.readyHint': 'Premi Condividi per scegliere a chi mandarlo.',
+    'net.share.largeTitle': 'Condividere {{size}}?',
+    'net.share.largeMessage': 'Questo file è grande: la copia da mandare può richiedere tempo.',
+    'net.text.part': 'Ultimi {{count}} MB di {{size}}',
+    'net.text.part_one': 'Ultimo {{count}} MB di {{size}}',
+    'net.text.part_other': 'Ultimi {{count}} MB di {{size}}',
+    'net.text.partFull': '{{part}}. Per leggere le righe precedenti, scarica il file.',
+    'net.text.empty': 'Questo file è vuoto',
+    'net.text.note.markup': 'Mostrato come testo: la pagina non viene eseguita.',
+    'net.text.note.readOnly': 'Condivisione in sola lettura: qui il file non si può modificare.',
+    'net.text.note.notUtf8':
+      'Alcuni caratteri di questo file non sono testo standard (UTF-8): qui si può leggere ma non modificare.',
+    'net.text.note.restarted':
+      'Il file si è accorciato sulla macchina: ora è mostrato di nuovo dalla sua nuova fine.',
+    'net.text.note.stalled': 'La macchina non sta mandando le righe nuove. I tentativi continuano.',
+    'net.none.title': 'Questo file non si può vedere qui',
+    'net.none.archive': 'È un archivio compresso. Per aprirlo, scaricalo o mandalo a un’altra app.',
+    'net.none.document':
+      'È un documento di un’altra app. Per aprirlo, scaricalo o mandalo a quell’app.',
+    'net.none.program': 'È un programma o un’immagine disco. Puoi scaricarlo o condividerlo.',
+    'net.none.binary': 'Non contiene testo. Per aprirlo, scaricalo o mandalo a un’altra app.',
+    'net.none.format':
+      'Questo dispositivo non può mostrare questo formato. Scaricalo o mandalo a un’altra app.',
+    'net.none.noParts':
+      'Il computer che fa da ponte verso questa macchina manda solo file interi, e questo è troppo lungo. Aggiornalo, oppure scarica il file.',
+    'net.none.largePdf': 'PDF troppo grande per l’anteprima',
+    'net.none.largePdfBody':
+      'Pesa {{size}}; qui si vedono PDF fino a {{limit}}. Puoi scaricarlo o condividerlo.',
+    'net.none.largeImage': 'Immagine troppo grande per l’anteprima',
+    'net.none.largeImageBody':
+      'Pesa {{size}}; qui si vedono immagini fino a {{limit}}. Puoi scaricarla o condividerla.',
+    'net.edit.subtitle': 'Modifica · {{host}}',
+    'net.edit.field': 'Testo di {{name}}',
+    'net.edit.bar.clean': 'Nessuna modifica',
+    'net.edit.bar.dirty': 'Modifiche non salvate',
+    'net.edit.bar.busy': 'Salvataggio sulla macchina',
+    'net.edit.bar.saved': 'Salvato sulla macchina',
+    'net.edit.bar.copied': 'Salvato come copia',
+    'net.edit.stillHere': 'Le tue modifiche sono ancora qui.',
+    'net.edit.leftover':
+      'Sulla macchina è rimasta una copia temporanea che non si è potuta eliminare: {{path}}',
+    'net.edit.note.denied':
+      'L’utente con cui accedi a questa macchina non può scrivere questo file: puoi salvare il testo come copia.',
+    'net.edit.saveCopy': 'Salva come copia',
+    'net.edit.leaveTitle': 'Uscire senza salvare?',
+    'net.edit.leaveMessage': 'Le modifiche a {{name}} vanno perse.',
+    'net.edit.leaveBusy':
+      'Il salvataggio di {{name}} è ancora in corso: se esci non saprai se è riuscito.',
+    'net.edit.stay': 'Resta',
+    'net.edit.leave': 'Esci senza salvare',
+    'net.lost.owner':
+      'Ora il file appartiene al tuo utente: il vecchio proprietario lo legge solo se fa parte del suo gruppo.',
+    'net.lost.group':
+      'Il gruppo che poteva leggere questo file non può più farlo: un servizio che lo usa potrebbe smettere di funzionare.',
+    'net.lost.both':
+      'Ora il file appartiene al tuo utente: il vecchio proprietario e il suo gruppo non possono più leggerlo.',
+    'net.lost.someone':
+      'Qualcuno che poteva leggere questo file non può più farlo: un servizio che lo usa potrebbe smettere di funzionare.',
+    'net.conflict.title': '{{name}} è cambiato sulla macchina',
+    'net.conflict.goneTitle': '{{name}} è stato eliminato dalla macchina',
+    'net.conflict.copy': 'Salva il mio come copia',
+    'net.conflict.copyHint':
+      'Crea «{{copy}}», o il primo nome libero, nella stessa cartella. L’originale non si tocca.',
+    'net.conflict.copyGoneHint': 'Crea «{{copy}}», o il primo nome libero, nella stessa cartella.',
+    'net.conflict.create': 'Crealo di nuovo',
+    'net.conflict.createHint': 'Rimette la tua versione al suo posto, con lo stesso nome.',
+    'net.conflict.reload': 'Ricarica dalla macchina',
+    'net.conflict.reloadHint.time':
+      'Mostra la versione delle {{when}}. Le tue modifiche vanno perse.',
+    'net.conflict.reloadHint.date':
+      'Mostra la versione del {{when}}. Le tue modifiche vanno perse.',
+    'net.conflict.reloadHint.unknown':
+      'Mostra la versione della macchina. Le tue modifiche vanno perse.',
+    'net.conflict.overwrite': 'Sovrascrivi',
+    'net.conflict.overwriteHint':
+      'Mette la tua versione al posto di quella sulla macchina. Prima ti viene chiesto.',
+    'net.conflict.overwriteTitle': 'Sovrascrivere {{name}}?',
+    'net.conflict.overwriteMessage.time':
+      'La versione salvata sulla macchina alle {{when}} viene sostituita con la tua. Non si può recuperare.',
+    'net.conflict.overwriteMessage.date':
+      'La versione salvata sulla macchina il {{when}} viene sostituita con la tua. Non si può recuperare.',
+    'net.conflict.overwriteMessage.unknown':
+      'La versione sulla macchina viene sostituita con la tua. Non si può recuperare.',
+    'net.conflict.cancel': 'Annulla',
+    'net.problem.openFile.title': 'Il file non si è aperto',
+    'net.problem.share.title': 'Il file non è stato condiviso',
+    'net.problem.outcome.title': 'Non si sa se è stato salvato',
+    'net.problem.cause.denied':
+      'L’utente con cui accedi a questa macchina non ha il permesso di farlo. Controlla i suoi permessi sulla macchina.',
+    'net.problem.cause.deniedWrite':
+      'L’utente con cui accedi a questa macchina non può scrivere questo file.',
+    'net.problem.cause.notText':
+      'Questo file non è testo standard (UTF-8): si può leggere ma non modificare, così salvando non si rovina.',
+    'net.problem.cause.tooLarge': 'Qui si modificano testi fino a 256 KB, e questo è più lungo.',
+    'net.problem.cause.outdated':
+      'Il computer che fa da ponte verso questa macchina va aggiornato prima di poterlo fare.',
+    'net.problem.cause.noPanel':
+      'Questo dispositivo non può condividere questo file. Puoi scaricarlo.',
+    'net.problem.cause.outcome':
+      'Il collegamento è caduto mentre il file veniva scritto: può essere stato salvato oppure no. Quando salvi di nuovo, prima viene controllato il file sulla macchina.',
+    'net.upload.ownerNotKept':
+      'Non sostituito: il file avrebbe cambiato proprietario e chi lo legge oggi non avrebbe più potuto.',
+    'net.upload.modeNotKept': 'Non sostituito: la macchina non ha mantenuto i permessi del file.',
+    'net.upload.asCopy': 'Carica come copia',
+    'net.upload.arrived': 'Caricato. {{note}}',
   },
 }

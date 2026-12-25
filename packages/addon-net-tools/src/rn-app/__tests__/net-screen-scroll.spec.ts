@@ -35,6 +35,8 @@ vi.mock('@dominevo/viewer-kit', () => ({
   useKitTheme: () => ({ colors: {} }),
   useT: () => (k: string, fb?: string) => fb ?? k,
 }))
+// The room above the soft keyboard is measured by the host's modules.
+vi.mock('../use-keyboard-room.js', () => ({ useKeyboardRoom: () => ({ inset: 0 }) }))
 vi.mock('../use-net-t.js', () => ({ useNetT: () => (k: string) => k }))
 
 import { SectionRoot } from '../NetUi.js'

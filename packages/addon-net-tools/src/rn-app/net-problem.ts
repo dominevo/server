@@ -6,8 +6,10 @@
 
 export const PROBLEM_MOMENTS = [
   'open',
+  'openFile',
   'upload',
   'download',
+  'share',
   'paste',
   'remove',
   'rename',
@@ -25,6 +27,13 @@ export const PROBLEM_CAUSES = [
   'signIn',
   'exists',
   'readOnly',
+  'denied',
+  'notText',
+  'tooLarge',
+  'outdated',
+  'noPanel',
+  /** Nobody knows whether the file was written. */
+  'outcome',
   'keyUnknown',
   'keyChanged',
   'other',
@@ -57,6 +66,12 @@ const CAUSE_OF: Readonly<Record<string, ProblemCause>> = {
   'sign-in-unavailable': 'signIn',
   exists: 'exists',
   'read-only': 'readOnly',
+  denied: 'denied',
+  'not-text': 'notText',
+  'too-large': 'tooLarge',
+  'node-outdated': 'outdated',
+  'share-unavailable': 'noPanel',
+  'outcome-unknown': 'outcome',
   'host-key-unknown': 'keyUnknown',
   'host-key-changed': 'keyChanged',
 }
@@ -96,9 +111,18 @@ export function reasonOfError(err: unknown): string | null {
   return null
 }
 
-/** The problem an exception is: its named reason when it has one, its message as the detail otherwise. */
-export function problemOfError(moment: ProblemMoment, err: unknown): Problem {
+export interface SaidByError {
+  readonly reason: string | null
+  readonly detail: string | null
+}
+/** What an exception says: its named reason when it has one, its message as the detail otherwise. */
+export function saidBy(err: unknown): SaidByError {
   const reason = reasonOfError(err)
   const message = err instanceof Error ? err.message : String(err)
-  return problemOf(moment, reason, reason === null ? message : null)
+  return { reason, detail: reason === null ? message : null }
+}
+
+export function problemOfError(moment: ProblemMoment, err: unknown): Problem {
+  const { reason, detail } = saidBy(err)
+  return problemOf(moment, reason, detail)
 }

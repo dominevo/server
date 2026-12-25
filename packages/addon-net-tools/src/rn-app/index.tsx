@@ -10,7 +10,9 @@ import React from 'react'
 import * as kit from '@dominevo/viewer-kit'
 import { NetPluginApp } from './NetPluginApp.js'
 import { NetShell } from './NetShell.js'
+import { ProblemProvider } from './NetProblem.js'
 import { NetUploadsProvider } from './NetUploads.js'
+import { OpenFilesProvider } from './OpenFiles.js'
 import { supportsMultiHost } from './net-gate.js'
 
 export const hostApi = 13
@@ -18,6 +20,19 @@ export const hostApi = 13
 const MULTI_HOST = supportsMultiHost(kit)
 
 export default function NetApp(): React.JSX.Element {
-  // The uploads sit above the whole app: no screen of it going away stops a file on the wire.
-  return <NetUploadsProvider>{MULTI_HOST ? <NetShell /> : <NetPluginApp />}</NetUploadsProvider>
+  // The uploads and the open file sit above the whole app: no screen of it going away stops a file on the wire or
+  // drops a text being edited.
+  return (
+    <NetUploadsProvider>
+      {MULTI_HOST ? (
+        <ProblemProvider>
+          <OpenFilesProvider>
+            <NetShell />
+          </OpenFilesProvider>
+        </ProblemProvider>
+      ) : (
+        <NetPluginApp />
+      )}
+    </NetUploadsProvider>
+  )
 }

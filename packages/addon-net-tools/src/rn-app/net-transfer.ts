@@ -73,8 +73,20 @@ export interface DownloadDeps extends TransferDeps {
   readonly deliver: DeliverFile
 }
 
+/** Asks the plane whether it would send the file: a request whose refusal the app can read. Rejects with it. */
+export async function checkShareFile(
+  deps: TransferDeps,
+  address: ShareFileAddress,
+): Promise<Omit<DeliveredFile, 'name'>> {
+  const url = deps.hubUrl(planePath('download', address))
+  const headers = deps.headers(url)
+  const check = await fetch(`${url}&check=1`, { headers: headers ?? {} })
+  if (!check.ok) throw await refusalOf(check)
+  return { url, headers }
+}
+
 /**
- * Asks the plane whether the file would download (a request whose refusal the app can read), then hands
+ * Asks the plane whether the file would download, then hands
  * the address to `deliver`: the browser's own download on the web, the viewer's downloader on a phone.
  * The bytes never sit in this app's memory.
  */
@@ -83,10 +95,7 @@ export async function downloadShareFile(
   address: ShareFileAddress,
   name: string,
 ): Promise<void> {
-  const url = deps.hubUrl(planePath('download', address))
-  const headers = deps.headers(url)
-  const check = await fetch(`${url}&check=1`, { headers: headers ?? {} })
-  if (!check.ok) throw await refusalOf(check)
+  const { url, headers } = await checkShareFile(deps, address)
   const delivered = await deps.deliver({ url, name, headers })
   if (!delivered) throw new NetBytesError('not-delivered', 0)
 }

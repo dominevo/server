@@ -16,12 +16,7 @@ import {
   type KitFileUpload,
   type KitPickedFile,
 } from '@dominevo/viewer-kit'
-import {
-  uploadPlanePath,
-  uploadsOf,
-  type UploadItem,
-  type UploadTarget,
-} from './net-uploads.js'
+import { uploadPlanePath, uploadsOf, type UploadItem, type UploadTarget } from './net-uploads.js'
 import { createUploadRunner, type UploadRunner } from './upload-runner.js'
 import { useNetT } from './use-net-t.js'
 
@@ -36,6 +31,8 @@ export interface ShareUploads {
   readonly retry: (id: string) => void
   /** The person said to replace the file of that name on the machine. */
   readonly replace: (id: string) => void
+  /** The machine did not let it be replaced: send it beside the old one, under a free name. */
+  readonly copy: (id: string) => void
   readonly dismiss: (id: string) => void
   readonly clear: () => void
 }
@@ -202,6 +199,7 @@ export function useHostUploads(hostId: string, onArrived: ArrivedListener): Shar
       cancel: runner.cancel,
       retry: (id) => runner.dispatch({ kind: 'retry', id }),
       replace: (id) => runner.dispatch({ kind: 'replace', id }),
+      copy: (id) => runner.dispatch({ kind: 'copy', id }),
       dismiss: (id) => runner.dispatch({ kind: 'dismiss', id }),
       clear: () => runner.dispatch({ kind: 'clear', hostId }),
     }

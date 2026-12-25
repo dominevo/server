@@ -52,6 +52,26 @@ describe('the writers', () => {
     ])
     expect(calls[2]?.input).toEqual({ hostId: 'h1', shareId: 's1', path: 'a/x', toPath: 'a/y' })
   })
+  it('asks about one file without asking whether it can be written', async () => {
+    const info = {
+      kind: 'info',
+      name: 'a',
+      size: 5,
+      modifiedAt: null,
+      stamp: null,
+      write: 'unknown',
+    }
+    const { client, calls } = fakeClient(() => info)
+    expect(await makeNetActions(client).fileInfo('h1', 's1', 'a')).toEqual(info)
+    expect(calls).toEqual([
+      {
+        kind: 'mutate',
+        cap: 'netFiles',
+        method: 'info',
+        input: { hostId: 'h1', shareId: 's1', path: 'a' },
+      },
+    ])
+  })
   it('adds a share with every field the sheet holds, the start folder included', async () => {
     const { client, calls } = fakeClient(() => ({}))
     const share = toShareBody({

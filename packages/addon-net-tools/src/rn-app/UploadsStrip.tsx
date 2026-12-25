@@ -1,8 +1,9 @@
 /**
  * UploadsStrip — the files being sent to this share, above the list: one row each with its progress, a
  * cancel while it waits or moves, and its own refusal with a retry when it failed. A name that is taken
- * asks instead: the file is replaced only when the person taps Replace. A file that arrived is
- * not listed: the folder under the strip shows it.
+ * asks instead: the file is replaced only when the person taps Replace. When the machine would not keep the
+ * replaced file's owner or permissions, a copy beside it is offered. A file that arrived is not listed, the folder
+ * under the strip shows it, unless somebody lost access to it.
  */
 import React from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -10,12 +11,16 @@ import { Icon, ProgressStrip, useKitTheme, type Progress } from '@dominevo/viewe
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
 import {
   REPLACE_REFUSED,
+  canCopy,
   canReplace,
+  uploadCauseKey,
   uploadFraction,
+  uploadName,
   uploadReasonKey,
   uploadsBusy,
   type UploadItem,
 } from './net-uploads.js'
+import { lostAccessKey } from './edit-words.js'
 import { CONTROL, ICON, SPACING, controlHitSlop } from './net-tokens.js'
 import type { Translate } from './i18n/index.js'
 import { useNetT } from './use-net-t.js'
@@ -37,7 +42,10 @@ export function uploadLine(item: UploadItem, t: Translate): string {
         : t('net.upload.percent', { percent: Math.round(fraction * 100) })
     }
     case 'failed':
+      if (item.cause !== null) return t(uploadCauseKey(item.cause))
       return canReplace(item) ? t('net.upload.existsAsk') : t(uploadReasonKey(item.reason ?? ''))
+    case 'noted':
+      return t('net.upload.arrived', { note: t(lostAccessKey(item.lostAccess ?? 'someone')) })
   }
 }
 
@@ -74,6 +82,7 @@ export interface UploadsStripProps {
   readonly onCancel: (id: string) => void
   readonly onRetry: (id: string) => void
   readonly onReplace: (id: string) => void
+  readonly onCopy: (id: string) => void
   readonly onDismiss: (id: string) => void
   readonly onClear: () => void
 }
@@ -83,6 +92,7 @@ export function UploadsStrip({
   onCancel,
   onRetry,
   onReplace,
+  onCopy,
   onDismiss,
   onClear,
 }: UploadsStripProps): React.JSX.Element | null {
@@ -97,7 +107,7 @@ export function UploadsStrip({
           <CardRow key={item.id} first={index === 0}>
             <View style={styles.line}>
               <View style={styles.body}>
-                <Primary text={item.name} />
+                <Primary text={uploadName(item)} />
                 <Muted text={uploadLine(item, t)} />
                 {item.state === 'sending' && typeof ProgressStrip === 'function' ? (
                   <View style={styles.bar}>
@@ -117,6 +127,8 @@ export function UploadsStrip({
                   tone="danger"
                   onPress={() => onReplace(item.id)}
                 />
+              ) : canCopy(item) ? (
+                <ActionButton label={t('net.upload.asCopy')} onPress={() => onCopy(item.id)} />
               ) : item.state === 'failed' && !NO_RETRY.has(item.reason ?? '') ? (
                 <IconPress
                   icon="refresh-cw"

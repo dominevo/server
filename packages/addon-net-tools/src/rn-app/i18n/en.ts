@@ -502,5 +502,121 @@ export const EN: NetCatalog = {
     'net.favourite.notKeptTitle': 'Favourite not saved',
     'net.favourite.notKept':
       'The hub did not keep the favourite: its version does not know it. Update the hub and try again.',
+    'net.file.open': 'Open',
+    'net.file.share': 'Share',
+    'net.file.edit': 'Edit',
+    'net.file.hint.open': 'Look at it here, without downloading',
+    'net.file.hint.share': 'Send it to a person or another app',
+    'net.file.hint.edit': 'Change the text and save it on the machine',
+    'net.file.folder': 'Folder',
+    'net.file.closeViewer': 'Close',
+    'net.share.preparing': 'Preparing {{name}}',
+    'net.share.progress': '{{received}} of {{total}}',
+    'net.share.progressUnknown': '{{received}} so far',
+    'net.share.cancel': 'Cancel',
+    'net.share.ready': '{{name}} is ready',
+    'net.share.readyHint': 'Press Share to choose who gets it.',
+    'net.share.largeTitle': 'Share {{size}}?',
+    'net.share.largeMessage': 'This file is large: the copy to send can take a while.',
+    'net.text.part': 'Last {{count}} MB of {{size}}',
+    'net.text.part_one': 'Last {{count}} MB of {{size}}',
+    'net.text.part_other': 'Last {{count}} MB of {{size}}',
+    'net.text.partFull': '{{part}}. To read the lines before, download the file.',
+    'net.text.empty': 'This file is empty',
+    'net.text.note.markup': 'Shown as text: the page is not run.',
+    'net.text.note.readOnly': 'Read-only share: the file cannot be edited here.',
+    'net.text.note.notUtf8':
+      'Some characters of this file are not standard text (UTF-8): it can be read here but not edited.',
+    'net.text.note.restarted':
+      'The file got shorter on the machine: it is shown again from its new end.',
+    'net.text.note.stalled': 'The machine is not sending the new lines. It keeps trying.',
+    'net.none.title': 'This file cannot be shown here',
+    'net.none.archive':
+      'It is a compressed archive. To open it, download it or send it to another app.',
+    'net.none.document':
+      'It is a document of another app. To open it, download it or send it to that app.',
+    'net.none.program': 'It is a program or a disk image. You can download it or share it.',
+    'net.none.binary':
+      'It does not contain text. To open it, download it or send it to another app.',
+    'net.none.format':
+      'This device cannot show this format. Download it or send it to another app.',
+    'net.none.noParts':
+      'The computer that bridges to this machine only sends whole files, and this one is too long for that. Update it, or download the file.',
+    'net.none.largePdf': 'PDF too large to preview',
+    'net.none.largePdfBody':
+      'It is {{size}}; PDFs up to {{limit}} can be shown here. You can download or share it.',
+    'net.none.largeImage': 'Image too large to preview',
+    'net.none.largeImageBody':
+      'It is {{size}}; images up to {{limit}} can be shown here. You can download or share it.',
+    'net.edit.subtitle': 'Editing · {{host}}',
+    'net.edit.field': 'Text of {{name}}',
+    'net.edit.bar.clean': 'No changes',
+    'net.edit.bar.dirty': 'Unsaved changes',
+    'net.edit.bar.busy': 'Saving on the machine',
+    'net.edit.bar.saved': 'Saved on the machine',
+    'net.edit.bar.copied': 'Saved as a copy',
+    'net.edit.stillHere': 'Your changes are still here.',
+    'net.edit.leftover':
+      'The machine still holds a temporary copy that could not be deleted: {{path}}',
+    'net.edit.note.denied':
+      'The user you sign in with on this machine cannot write this file: you can save your text as a copy.',
+    'net.edit.saveCopy': 'Save as a copy',
+    'net.edit.leaveTitle': 'Leave without saving?',
+    'net.edit.leaveMessage': 'Your changes to {{name}} are lost.',
+    'net.edit.leaveBusy':
+      '{{name}} is still being saved: if you leave, you will not know whether it worked.',
+    'net.edit.stay': 'Stay',
+    'net.edit.leave': 'Leave without saving',
+    'net.lost.owner':
+      'The file now belongs to your account: its old owner reads it only as a member of its group.',
+    'net.lost.group':
+      'The group that could read this file no longer can: a service that uses it may stop working.',
+    'net.lost.both':
+      'The file now belongs to your account: its old owner and group can no longer read it.',
+    'net.lost.someone':
+      'Someone who could read this file no longer can: a service that uses it may stop working.',
+    'net.conflict.title': '{{name}} changed on the machine',
+    'net.conflict.goneTitle': '{{name}} was deleted from the machine',
+    'net.conflict.copy': 'Save mine as a copy',
+    'net.conflict.copyHint':
+      'Creates “{{copy}}”, or the first free name, in the same folder. The original is not touched.',
+    'net.conflict.copyGoneHint': 'Creates “{{copy}}”, or the first free name, in the same folder.',
+    'net.conflict.create': 'Create it again',
+    'net.conflict.createHint': 'Puts your version back in its place, with the same name.',
+    'net.conflict.reload': 'Reload from the machine',
+    'net.conflict.reloadHint.time': 'Shows the {{when}} version. Your changes are lost.',
+    'net.conflict.reloadHint.date': 'Shows the version of {{when}}. Your changes are lost.',
+    'net.conflict.reloadHint.unknown': 'Shows the version on the machine. Your changes are lost.',
+    'net.conflict.overwrite': 'Overwrite',
+    'net.conflict.overwriteHint':
+      'Puts your version in place of the one on the machine. You are asked first.',
+    'net.conflict.overwriteTitle': 'Overwrite {{name}}?',
+    'net.conflict.overwriteMessage.time':
+      'The version saved on the machine at {{when}} is replaced with yours. It cannot be recovered.',
+    'net.conflict.overwriteMessage.date':
+      'The version saved on the machine on {{when}} is replaced with yours. It cannot be recovered.',
+    'net.conflict.overwriteMessage.unknown':
+      'The version on the machine is replaced with yours. It cannot be recovered.',
+    'net.conflict.cancel': 'Cancel',
+    'net.problem.openFile.title': 'The file did not open',
+    'net.problem.share.title': 'The file was not shared',
+    'net.problem.outcome.title': 'It is not known whether it was saved',
+    'net.problem.cause.denied':
+      'The user you sign in with on this machine is not allowed to do this. Check its permissions on the machine.',
+    'net.problem.cause.deniedWrite':
+      'The user you sign in with on this machine cannot write this file.',
+    'net.problem.cause.notText':
+      'This file is not standard text (UTF-8): it can be read, not edited, so that saving cannot damage it.',
+    'net.problem.cause.tooLarge': 'Texts up to 256 KB can be edited here, and this one is longer.',
+    'net.problem.cause.outdated':
+      'The computer that bridges to this machine needs an update before it can do this.',
+    'net.problem.cause.noPanel': 'This device cannot share this file. You can download it.',
+    'net.problem.cause.outcome':
+      'The link was lost while the file was being written: it may have been saved or not. When you save again, the file on the machine is checked first.',
+    'net.upload.ownerNotKept':
+      'Not replaced: the file would have changed owner, and those who read it today could not any more.',
+    'net.upload.modeNotKept': 'Not replaced: the machine did not keep the file’s permissions.',
+    'net.upload.asCopy': 'Upload as a copy',
+    'net.upload.arrived': 'Uploaded. {{note}}',
   },
 }

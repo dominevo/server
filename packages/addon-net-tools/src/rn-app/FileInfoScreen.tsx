@@ -17,6 +17,7 @@ export function FileInfoScreen({
   hostId,
   shareId,
   subtitle,
+  belowBar,
   onClose,
 }: {
   readonly row: FileRow
@@ -25,6 +26,7 @@ export function FileInfoScreen({
   readonly hostId: string
   readonly shareId: string
   readonly subtitle: string
+  readonly belowBar?: React.ReactNode
   readonly onClose: () => void
 }): React.JSX.Element {
   const t = useNetT()
@@ -52,7 +54,13 @@ export function FileInfoScreen({
 
   const unknown = t('net.file.infoUnknown')
   return (
-    <PushedFrame title={info.name} subtitle={subtitle} onClose={onClose} testID="net-file-info">
+    <PushedFrame
+      title={info.name}
+      subtitle={subtitle}
+      belowBar={belowBar}
+      onClose={onClose}
+      testID="net-file-info"
+    >
       <Block title={t('net.file.info')}>
         <Fact label={t('net.file.infoPath')} value={info.path} />
         <Fact label={t('net.file.infoKind')} value={t(`net.file.kind.${info.kind}`)} />
