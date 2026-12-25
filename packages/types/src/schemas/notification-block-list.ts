@@ -343,6 +343,45 @@ function drawList(block: NotificationListBlock, head: string, pages: BlockPages)
   }
 }
 
+/** One heading with a paged list of its own under it: a part of a drawing its author composes. */
+export interface NotificationListPart {
+  /** The head its data is bound under, its own in the drawing. */
+  readonly head: string
+  readonly title: string
+  readonly count: string
+  readonly rows: readonly NotificationListRow[]
+}
+
+/**
+ * A part drawn (planning#1607), for a hub producer whose message is more than blocks: the heading
+ * and the rows look as they do in a `list`. `limit` null = the heading and its count, no rows.
+ */
+export function drawListPart(
+  { head, title, count, rows }: NotificationListPart,
+  limit: number | null,
+): Pick<DrawnBlock, 'node' | 'records' | 'collections'> {
+  const traits = traitsOf(rows)
+  const heading = headingNode(`${head}.title`, `${head}.count`)
+  const list = (perPage: number): NotificationContentNode =>
+    pagedNode({
+      of: `${head}.items`,
+      limit: perPage,
+      divided: true,
+      item: rowNodes(traits),
+      closed: false,
+    })
+  return {
+    node: {
+      kind: 'column',
+      space: 'm',
+      children: limit === null ? [heading] : [heading, list(limit)],
+    },
+    records: { [head]: { title: text(title), count: text(count) } },
+    collections:
+      limit === null ? {} : { [`${head}.items`]: rows.map((row) => rowFields(row, traits)) },
+  }
+}
+
 function sayList(block: NotificationListBlock): readonly SpokenLine[] {
   return block.sections.flatMap((section, at) => {
     const count = section.count === undefined ? '' : ` (${section.count})`
