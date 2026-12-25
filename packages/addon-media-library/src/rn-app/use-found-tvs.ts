@@ -60,6 +60,8 @@ export interface FoundTvs {
   readonly note: FoundNote | null
   /** The add-ons that could not search, by name. */
   readonly notSearched: readonly string[]
+  /** The add-ons not asked because they are switched off, by name; of a search that is over. */
+  readonly switchedOff: readonly string[]
   readonly adds: FoundTvAdds
   readonly searchAgain: () => void
   /** Adds one TV; `onAdded` hears of the device while the sheet is still open. */
@@ -158,10 +160,12 @@ export function useFoundTvs(enabled: boolean): FoundTvs {
   }
 
   const data = enabled ? (search.data ?? null) : null
+  const note = enabled ? foundNote({ phase, readFailed: search.isError, search: data }) : null
   return {
     found: data?.found ?? null,
-    note: enabled ? foundNote({ phase, readFailed: search.isError, search: data }) : null,
+    note,
     notSearched: data?.notSearched ?? [],
+    switchedOff: note === 'searching' || note === 'unknown' ? [] : (data?.switchedOff ?? []),
     adds,
     searchAgain: () => {
       // a reason belongs to the finds it was said of

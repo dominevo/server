@@ -40,6 +40,7 @@ const search = (over: Partial<TvSearch> = {}): TvSearch => ({
   providers: 'available',
   found: [],
   notSearched: [],
+  switchedOff: [],
   ...over,
 })
 const target = (deviceId: number, over: Partial<CastTarget> = {}): CastTarget => ({
@@ -56,6 +57,11 @@ describe('the answer of the search', () => {
   it('is read as the hub sent it', () => {
     const wire = search({ found: [found('a', { model: 'VX-43' })], notSearched: ['Chromecast'] })
     expect(parseTvSearch(wire)).toEqual(wire)
+    const off = search({ switchedOff: ['DLNA'] })
+    expect(parseTvSearch(off)).toEqual(off)
+    // a hub that does not tell them apart yet
+    const { switchedOff: _none, ...older } = search()
+    expect(parseTvSearch(older)?.switchedOff).toEqual([])
   })
   it('is null when the hub answered nothing or something unreadable, never "none found"', () => {
     for (const raw of [null, undefined, [], 'x', { state: 'odd' }])
@@ -94,6 +100,8 @@ describe('what the group says', () => {
     expect(note({ state: 'idle', found: null })).toBe('unknown')
     expect(note({ found: null })).toBe('unknown')
     expect(note({ notSearched: ['DLNA'] })).toBe('partial')
+    expect(note({ switchedOff: ['DLNA'] })).toBe('nothing')
+    expect(note({ notSearched: ['Chromecast'], switchedOff: ['DLNA'] })).toBe('partial')
     expect(note({ providers: 'none' })).toBe('no-addon')
     expect(note({ providers: 'off' })).toBe('addon-off')
     expect(note({ providers: 'unknown' })).toBe('unknown')

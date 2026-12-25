@@ -45,6 +45,7 @@ const search = (over: Record<string, unknown> = {}) => ({
   providers: 'available',
   found: [],
   notSearched: [],
+  switchedOff: [],
   ...over,
 })
 const SEARCHING = search({ state: 'searching', finishedAt: null, found: null })
@@ -237,6 +238,43 @@ describe('the state of the search', () => {
     })
     expect(await view.findByText(/Chromecast, DLNA/)).toBeTruthy()
     expect(view.queryByTestId('media-cast-none')).toBeNull()
+  })
+
+  const FAILED = 'There may be other TVs: the search did not work with Chromecast.'
+  const OFF = 'DLNA is switched off: its TVs are not searched.'
+  it.each([
+    ['off only', { switchedOff: ['DLNA'] }, [OFF]],
+    ['failed only', { notSearched: ['Chromecast'] }, [FAILED]],
+    ['both', { notSearched: ['Chromecast'], switchedOff: ['DLNA'] }, [FAILED, OFF]],
+    [
+      'two off',
+      { switchedOff: ['DLNA', 'Other'] },
+      [OFF, 'Other is switched off: its TVs are not searched.'],
+    ],
+  ])('add-ons not asked, %s: each sentence names only its own', async (_name, over, sentences) => {
+    for (const targets of [[LIVING], []]) {
+      const { view } = mount({
+        'mediaCast.listTargets': targets,
+        'deviceManager.startTvSearch': search(over),
+      })
+      await view.findByText(sentences[0] ?? '')
+      const said = [
+        ...view.queryAllByTestId('media-cast-found-note'),
+        ...view.queryAllByTestId('media-cast-found-off'),
+      ]
+      expect(said.map((line) => line.textContent)).toEqual(sentences)
+      cleanup()
+    }
+  })
+
+  it('an add-on that is off is not said while the search runs', async () => {
+    const { view } = mount({
+      'mediaCast.listTargets': [LIVING],
+      'deviceManager.startTvSearch': { ...SEARCHING, switchedOff: ['DLNA'] },
+      'deviceManager.getTvSearch': { ...SEARCHING, switchedOff: ['DLNA'] },
+    })
+    await view.findByText(text('media.cast.found.searching'))
+    expect(view.queryByTestId('media-cast-found-off')).toBeNull()
   })
 
   it('follows the search until it is over, then stops asking', async () => {

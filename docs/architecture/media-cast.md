@@ -75,15 +75,15 @@ All three methods are for administrators only.
 | Method | What it answers |
 | --- | --- |
 | `startTvSearch({})` | the search as it stands, at once; one that runs is not started twice |
-| `getTvSearch({})` | `state` (`idle`, `searching`, `finished`, `failed`), `providers`, `found`, `notSearched` |
+| `getTvSearch({})` | `state` (`idle`, `searching`, `finished`, `failed`), `providers`, `found`, `notSearched`, `switchedOff` |
 | `addFoundTv({ id })` | the device id and `alreadyAdded`, or a `reason` |
 
 - **Who is asked.** Only the providers whose status says `findsOnNetwork: ['video-player']`.
   `providers` is `none` or `off` only when every provider answered; otherwise `unknown`.
 - **`found: null` is not an empty list.** It means no search of the last 5 minutes has an answer. A
   failed search keeps the last answer while it is that fresh. A search that some add-ons could not
-  do is `finished` and names them in `notSearched`, the ones switched off included; when all are off,
-  `providers` alone says it. An error of the network scan counts as not done
+  do is `finished` and names them in `notSearched`. The ones not asked because they are switched off are
+  in `switchedOff` instead; when all are off, `providers` alone says it. An error of the network scan counts as not done
   here; every other discovery still ignores it.
 - **What was found is the discovery proposals.** There is no second store. A read takes the ones
   seen since the last finished search began, so a TV that did not answer it is not offered. A
@@ -279,9 +279,10 @@ capability and holds no state of its own:
 - **An administrator also sees the TVs found on the network** (`useFoundTvs`, `MediaFoundTvs`), under
   the known ones, which stay usable meanwhile. Opening the sheet calls `startTvSearch`; `getTvSearch`
   is read every 1.5 s until the search is over and no longer once the sheet closes. "None found" is
-  said only of a search that finished and asked every add-on (`foundNote`): failed, not answered,
-  partly done, add-ons off and no add-on each have their own sentence. Anybody else causes no call to
-  the three methods.
+  said only of a search that finished and asked every add-on that is on (`foundNote`): failed, not
+  answered, partly done, add-ons off and no add-on each have their own sentence. An add-on in
+  `switchedOff` has a line of its own, never the sentence of a search that did not work. Anybody else
+  causes no call to the three methods.
 - **Adding from the sheet** keeps the row busy until `listTargets` no longer says
   `awaitingFirstReading`; the TV is then in the first list, chosen unless the person picked another
   one before or meanwhile, and nothing starts. An add without an answer in 45 s is said so and can be

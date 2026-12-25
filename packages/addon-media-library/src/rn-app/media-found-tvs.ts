@@ -1,7 +1,8 @@
 /**
  * media-found-tvs — the pure part of the TVs found on the network (administrators only): what the
  * hub's search answered, read defensively, what the group says for it, and which rows it draws while
- * TVs are being added. "None found" is said only of a search that finished and asked everybody.
+ * TVs are being added. "None found" is said only of a search that finished and asked every add-on
+ * that is on; the ones switched off are named beside it.
  */
 import type {
   AddFoundTvRefusal,
@@ -42,6 +43,9 @@ function parseFound(raw: unknown): FoundTv | null {
   }
 }
 
+const names = (raw: unknown): readonly string[] =>
+  Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string') : []
+
 /** The search as the hub told it; `null` when it told nothing readable. */
 export function parseTvSearch(raw: unknown): TvSearch | null {
   if (!isWire(raw) || !isState(raw.state)) return null
@@ -53,9 +57,8 @@ export function parseTvSearch(raw: unknown): TvSearch | null {
     found: Array.isArray(raw.found)
       ? raw.found.map(parseFound).filter((tv): tv is FoundTv => tv !== null)
       : null,
-    notSearched: Array.isArray(raw.notSearched)
-      ? raw.notSearched.filter((name): name is string => typeof name === 'string')
-      : [],
+    notSearched: names(raw.notSearched),
+    switchedOff: names(raw.switchedOff),
   }
 }
 

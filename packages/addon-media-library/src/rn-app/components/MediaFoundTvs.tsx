@@ -99,6 +99,7 @@ export interface MediaFoundTvsProps {
   readonly rows: readonly FoundRow[]
   readonly note: FoundNote | null
   readonly notSearched: readonly string[]
+  readonly switchedOff: readonly string[]
   /** No TV was added yet: the group is all there is in the sheet. */
   readonly alone: boolean
   readonly onAdd: (tv: FoundTv) => void
@@ -109,6 +110,7 @@ export function MediaFoundTvs({
   rows,
   note,
   notSearched,
+  switchedOff,
   alone,
   onAdd,
   onSearch,
@@ -118,7 +120,8 @@ export function MediaFoundTvs({
   const muted = { color: colors.foregroundMuted }
   const empty = rows.length === 0
   // beside known TVs, a search that found nothing more has nothing to add
-  if (empty && (note === null || note === 'nothing') && !alone) return null
+  if (empty && (note === null || note === 'nothing') && !alone && switchedOff.length === 0)
+    return null
   const sentence =
     note === 'searching'
       ? t(alone && empty ? 'media.cast.searching' : 'media.cast.found.searching')
@@ -152,6 +155,11 @@ export function MediaFoundTvs({
           {sentence}
         </Text>
       )}
+      {switchedOff.map((name) => (
+        <Text key={name} style={[styles.message, muted]} testID="media-cast-found-off">
+          {t('media.cast.found.switchedOff', { name })}
+        </Text>
+      ))}
       {note === 'searching' && empty ? <MediaSkeleton style={styles.skeleton} /> : null}
       {alone && empty && note !== 'searching' && note !== null ? (
         <MediaOutlineButton

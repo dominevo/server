@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: a followed title opens a page of its own: how many episodes are in the library, missing and coming, then every season with what is missing; choosing the seasons and stop following are there
 - Media app: each release in the Catalogue's calendar has its cover, and a tap opens the page of its title
 - Media app: the Catalogue's search looks first among the titles you follow, then online for new ones, and the calendar has a search of its own; with a viewer that offers it, typing mistakes are forgiven
-- Media app: an administrator sees in Play on the TVs found on the network and adds one from there, then it is chosen unless they picked another one. The app now shows a TV the server has not read yet as "Checking", not as unreachable
+- Media app: an administrator sees in Play on the TVs found on the network and adds one from there, then it is chosen unless they picked another one. The app now shows a TV the server has not read yet as "Checking", not as unreachable, and names the add-ons whose TVs are not searched because they are switched off
 
 ## [0.1.52] - 2026-12-25
 

@@ -459,6 +459,7 @@ export const EN: MediaCatalog = {
     'media.cast.found.unknown':
       'The server did not say which TVs are on the network. Search again.',
     'media.cast.found.partial': 'There may be other TVs: the search did not work with {{names}}.',
+    'media.cast.found.switchedOff': '{{name}} is switched off: its TVs are not searched.',
     'media.cast.found.noAddon':
       'No add-on on this server looks for TVs. Install the one for Chromecast or DLNA.',
     'media.cast.found.addonOff':

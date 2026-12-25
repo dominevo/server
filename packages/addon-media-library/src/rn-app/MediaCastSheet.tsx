@@ -301,6 +301,7 @@ export function MediaCastSheet({
             rows={rows}
             note={tvs.note}
             notSearched={tvs.notSearched}
+            switchedOff={tvs.switchedOff}
             alone={noTv}
             onAdd={(tv) => tvs.add(tv, chooseAdded)}
             onSearch={tvs.searchAgain}
