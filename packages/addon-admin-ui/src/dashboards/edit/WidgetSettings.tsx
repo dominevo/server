@@ -75,6 +75,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
             value={deviceId === undefined ? null : { deviceId }}
             onChange={(next) => next !== null && pickDevice(next.deviceId)}
             {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
+            {...(offer?.excludeTypes && { excludeTypes: offer.excludeTypes })}
           />
         </FormField>
       )}

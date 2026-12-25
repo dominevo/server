@@ -7,6 +7,7 @@ import { AgendaWidget } from './AgendaWidget'
 import { CameraEventsWidget } from './CameraEventsWidget'
 import { CameraWidget } from './CameraWidget'
 import { ClockWidget } from './ClockWidget'
+import { DeviceCardWidget } from './DeviceCardWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
 import { NoteWidget } from './NoteWidget'
@@ -33,10 +34,7 @@ const TITLE = { title: z.string().max(120).optional() }
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
-/** The core widgets the page draws; one the schema knows and this list leaves out reads as "needs an update". */
-export type DrawnWidgetId = Exclude<CoreWidgetId, 'device-card'>
-
-export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
+export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
     devices: 'one',
@@ -83,6 +81,15 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
     defaultSize: size(4, 1),
     configSchema: z.object(TITLE),
   },
+  'device-card': {
+    component: DeviceCardWidget,
+    devices: 'one',
+    named: true,
+    icon: null,
+    sizes: [size(4, 3), size(4, 4), size(6, 4), size(6, 7)],
+    defaultSize: size(4, 4),
+    configSchema: z.object(TITLE),
+  },
   'camera-events': {
     component: CameraEventsWidget,
     devices: 'many',
@@ -126,6 +133,5 @@ export function coreWidgetOf(widget: DashboardWidget): CoreWidgetDefinition | nu
   if (widget.source !== 'core') return null
   const id = CoreWidgetIdSchema.safeParse(widget.widgetId)
   if (!id.success) return null
-  const drawn: Readonly<Partial<Record<CoreWidgetId, CoreWidgetDefinition>>> = CORE_WIDGETS
-  return drawn[id.data] ?? null
+  return CORE_WIDGETS[id.data]
 }

@@ -16291,7 +16291,8 @@
       "agenda": "Agenda",
       "clock": "Data e ora",
       "note": "Nota",
-      "camera-events": "Ultimi eventi"
+      "camera-events": "Ultimi eventi",
+      "device-card": "Scheda del dispositivo"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16441,6 +16442,11 @@
           "title": "Ultimi eventi",
           "description": "Chi e cosa hanno visto le telecamere",
           "pick": "Quale telecamera? Poi puoi aggiungerne altre"
+        },
+        "device-card": {
+          "title": "Scheda del dispositivo",
+          "description": "La scheda grande: meteo, energia, allarme, clima",
+          "pick": "Quale dispositivo?"
         }
       },
       "settings": {
@@ -16600,6 +16606,9 @@
     },
     "events": {
       "none": "Ancora niente di visto"
+    },
+    "card": {
+      "none": "Questo dispositivo non ha una scheda grande"
     }
   }
 }
