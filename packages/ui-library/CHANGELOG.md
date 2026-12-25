@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sheet an actions menu opens in on a phone can be titled with the thing it acts on
 - The widget list says which widgets belong to the sign-in page
 - A widget whose code could not be loaded, for example during a hub restart, loads when it is tried again, without reloading the page
+- Device cards: in a narrow place four values stand two by two, so none is cut
 
 ## [0.1.106] - 2026-12-25
 

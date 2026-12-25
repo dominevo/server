@@ -122,7 +122,8 @@ const STATS_COLUMNS: Readonly<Record<number, string>> = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-3',
-  4: 'grid-cols-4',
+  // A card in a narrow place has no room for four values side by side: two by two, none is cut.
+  4: 'grid-cols-4 @max-[20rem]:grid-cols-2',
 }
 
 export interface RowStatsProps extends RowBase {
