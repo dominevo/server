@@ -98,5 +98,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   pillText: { fontSize: TYPOGRAPHY.size.sm },
-  skeleton: { width: 168, height: PILL_HEIGHT, borderRadius: RADIUS.pill },
+  // The kit's box fills its parent unless it is told to take part in the layout.
+  skeleton: { position: 'relative', width: 168, height: PILL_HEIGHT, borderRadius: RADIUS.pill },
 })

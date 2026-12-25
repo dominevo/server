@@ -21,7 +21,7 @@ export function NewChat({ loading, onPick }: NewChatProps): React.JSX.Element {
     <View style={styles.root}>
       {SUGGESTIONS.map((key) =>
         loading ? (
-          <SkeletonBox key={key} style={styles.card} />
+          <SkeletonBox key={key} style={[styles.card, styles.skeleton]} />
         ) : (
           <Pressable
             key={key}
@@ -45,8 +45,10 @@ const styles = StyleSheet.create({
     minHeight: CONTROL.lg,
     justifyContent: 'center',
     borderRadius: RADIUS.xl,
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.xl,
     paddingVertical: SPACING.lg,
   },
+  // The kit's box fills its parent unless it is told to take part in the layout.
+  skeleton: { position: 'relative', height: MESSAGE_TEXT.lineHeight + 2 * SPACING.lg },
   kept: { marginTop: SPACING.xl, textAlign: 'center', fontSize: TYPOGRAPHY.size.sm },
 })

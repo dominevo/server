@@ -77,6 +77,16 @@ describe('an answer lands in the chat that asked, or nowhere', () => {
     expect(session.state().exchanges).toEqual([])
   })
 
+  it('the end of a stopped run does not end the one that follows it', async () => {
+    say('ciao')
+    session.stop()
+    session.redo()
+    // The first run settles as `cancelled` only now, with the second one open.
+    await heard()
+    expect(session.state().run).not.toBeNull()
+    expect(session.state().exchanges[0]?.answer).toMatchObject({ phase: 'waiting' })
+  })
+
   it('leaving the app stops the run and forgets the conversation', async () => {
     say('ciao')
     session.leave()
