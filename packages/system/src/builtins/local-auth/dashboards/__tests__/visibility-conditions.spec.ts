@@ -6,7 +6,7 @@ import {
   type OfferedFields,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConditionReads } from '../judge-conditions.js'
+import { type ConditionReads, JUDGE_TIMEOUT_MS, MOST_READS } from '../judge-conditions.js'
 import {
   ALICE,
   BOB,
@@ -155,6 +155,70 @@ describe('judging a visibility condition', () => {
   })
 })
 
+describe('what one call may cost', () => {
+  /** As many conditions, of as many rows, as one call takes. */
+  const fullCall = (leaf: (n: number) => AutomationWhen): readonly AutomationWhen[] =>
+    Array.from({ length: 300 }, (_, i) => ({
+      kind: 'any',
+      children: Array.from({ length: 32 }, (_, k) => leaf(i * 32 + k)),
+    }))
+  const every = (answers: readonly string[]) => [...new Set(answers)]
+
+  it('reads no state of a capability the device does not offer', async () => {
+    const reads = gateOpen()
+    const w = await world({ rights: RIGHTS, conditionReads: reads })
+    const invented = fullCall((n) => ({
+      kind: 'device-is',
+      deviceId: GATE,
+      cap: `made-up-${n}`,
+      fieldPath: 'state',
+      operator: 'eq',
+      value: 'x',
+    }))
+    expect(every(await verdicts(w, ALICE, ...invented))).toEqual(['unknown'])
+    expect(reads.slice).not.toHaveBeenCalled()
+    expect(reads.offered).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads one state once, however many rows ask for it', async () => {
+    const reads = gateOpen()
+    const w = await world({ rights: RIGHTS, conditionReads: reads })
+    const guesses = fullCall((n) => gateIs(`guess-${n}`))
+    expect(every(await verdicts(w, ALICE, ...guesses))).toEqual(['hidden'])
+    expect(reads.slice).toHaveBeenCalledTimes(1)
+    expect(reads.offered).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops reading at a limit, and shows the widgets it did not get to', async () => {
+    const reads = gateOpen({
+      slice: vi.fn<ConditionReads['slice']>(async () => ({ state: 'unlocked' })),
+    })
+    const w = await world({ conditionReads: reads })
+    const answers = await verdicts(w, ROOT, ...fullCall((n) => gateIs('locked', n + 1)))
+    expect(
+      vi.mocked(reads.slice).mock.calls.length + vi.mocked(reads.offered).mock.calls.length,
+    ).toBe(MOST_READS)
+    expect(answers.at(-1)).toBe('unknown')
+  })
+
+  it('does not wait for ever for a read that does not end', async () => {
+    const w = await world({
+      rights: RIGHTS,
+      conditionReads: gateOpen({ slice: () => new Promise(() => undefined) }),
+    })
+    vi.useFakeTimers()
+    try {
+      const thursday: AutomationWhen = { kind: 'time-is', days: ['thu'] }
+      const asked = verdicts(w, ALICE, gateIs('locked'), thursday)
+      await vi.advanceTimersByTimeAsync(JUDGE_TIMEOUT_MS)
+      expect(await asked).toEqual(['unknown', 'shown'])
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('a field the device does not offer', () => {
   const ADDRESS = 'rtsp://someone:hunter2@camera.test/live'
   const reading = (
@@ -292,6 +356,32 @@ describe('saving a visibility condition', () => {
       w.service.update({ caller: BOB, id, baseRevision: 1, content: next })
     expect(await save(plain)).toEqual(REFUSED)
     expect(await save(ruled)).toMatchObject({ status: 'saved' })
+  })
+
+  it('tells an editor nothing of what a device they do not see offers, also one that is read already', async () => {
+    const w = await world({ rights: RIGHTS })
+    const id = await make(w, ALICE, doc('Mine', [lampWhen(gateIs('locked'))]))
+    await w.share(id, 'bob', 'edit')
+    const save = (cap: string, fieldPath: string) => {
+      const added: AutomationWhen = {
+        kind: 'device-is',
+        deviceId: GATE,
+        cap,
+        fieldPath,
+        operator: 'eq',
+        value: 'x',
+      }
+      const when: AutomationWhen = { kind: 'all', children: [gateIs('locked'), added] }
+      return w.service.update({
+        caller: BOB,
+        id,
+        baseRevision: 1,
+        content: doc('Mine', [lampWhen(when)]),
+      })
+    }
+    expect(await save('power-meter', 'power')).toEqual(REFUSED)
+    expect(await save('power-meter', 'nope')).toEqual(REFUSED)
+    expect(await save('lock-control', 'nope')).toEqual(REFUSED)
   })
 
   it('does not take a device of a widget for one the editor sees', async () => {

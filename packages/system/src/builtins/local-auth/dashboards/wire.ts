@@ -19,6 +19,7 @@ import { DashboardRows } from './dashboard-rows.js'
 import { DashboardsService, type LiveUserIds } from './dashboards-service.js'
 import { getPersonDeviceReach } from './device-reach.js'
 import type { ConditionReads } from './judge-conditions.js'
+import { OfferedCache } from './offered-cache.js'
 import { dashboardRecordKinds } from './record-kinds.js'
 
 export interface DashboardsWiring {
@@ -34,14 +35,17 @@ export interface DashboardsWiring {
 
 function conditionReadsOver(
   api: AddonApi | undefined,
+  cache: OfferedCache,
   logger: IScopedLogger,
 ): ConditionReads | null {
   if (api === undefined) return null
   return {
     slice: (deviceId, capName) =>
       api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true }),
-    offered: async (deviceId) =>
-      offeredFieldsOf(await api.deviceManager.getWireableFields.query({ deviceId })),
+    offered: (asked) =>
+      cache.get(asked, async (deviceId) =>
+        offeredFieldsOf(await api.deviceManager.getWireableFields.query({ deviceId })),
+      ),
     site: () => readConditionSite(api, 'dashboards', logger),
   }
 }
@@ -49,6 +53,7 @@ function conditionReadsOver(
 export async function createDashboards(wiring: DashboardsWiring): Promise<DashboardsService> {
   const { records, sharing, users, eventBus, api, logger } = wiring
   await records.declare(dashboardRecordKinds)
+  const offeredCache = new OfferedCache()
   const userOf = async (userId: string): Promise<UserRecord | null> => {
     const manager = users()
     if (manager === null) throw new Error('local-auth: user manager not initialized')
@@ -67,7 +72,7 @@ export async function createDashboards(wiring: DashboardsWiring): Promise<Dashbo
       return user && { username: user.username, displayName: user.displayName ?? null }
     },
     reachOf: getPersonDeviceReach,
-    conditionReads: () => conditionReadsOver(api(), logger),
+    conditionReads: () => conditionReadsOver(api(), offeredCache, logger),
     changed: ({ id, revision, people }) => {
       const eventId = randomUUID()
       // Noted BEFORE it is sent: the hub asks who it is for as it hands it on.

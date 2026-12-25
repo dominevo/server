@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: the large card of a device as a widget, for administrators
 - Dashboards: a list that fills itself with the devices that match a rule now, like the lights left on or the batteries running low
 - Dashboards: one number out of several devices, such as a sum, a mean, a formula or how many are on, with colours by threshold
+- Editing a dashboard: the place for a new section is no longer drawn over another section
 
 ## [0.1.176] - 2026-12-25
 

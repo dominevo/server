@@ -141,6 +141,25 @@ describe('redactSettingsSections / redactSettingsAggregate / redactConfigEntries
   })
 })
 
+describe('addresses in a config blob and in the runtime state', () => {
+  const config = {
+    snapshot: '/snap.cgi?usr=ann&psw=hunter2&w=1',
+    stream: 'rtsp://ann:hun#ter2@cam.test/live',
+    note: 'Front door: ask me@home.test',
+  }
+  const shown = {
+    snapshot: '/snap.cgi?usr=***&psw=***&w=1',
+    stream: 'rtsp://***@cam.test/live',
+    note: config.note,
+  }
+
+  it('lose their login, relative and broken ones too, and a text stays as it is', () => {
+    expect(redactDeviceInfoSecrets({ id: 1, config })).toMatchObject({ config: shown })
+    const read = NON_ADMIN_CONFIG_REDACTED_METHODS.get('deviceState.getCapSlice')
+    expect(read?.(config)).toEqual(shown)
+  })
+})
+
 describe('redactStreamUrlSecrets — RTSP/RTMP userinfo (F0.3)', () => {
   it('masks user:pass@ in a `url` field but keeps the rest of the entry', () => {
     const out = redactStreamUrlSecrets({

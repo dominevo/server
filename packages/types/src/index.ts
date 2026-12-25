@@ -2129,6 +2129,7 @@ export {
   type OfferedFields,
   offeredKey,
   offeredState,
+  offersAnyOf,
   offeredValue,
 } from './device/offered-reading.js'
 export { getByPath, setByPath } from './device/path-util.js'
@@ -3488,7 +3489,7 @@ export {
   parseJsonObject,
   parseJsonUnknown,
 } from './utils/json-safe.js'
-export { maskUrlCredentials, maskUrlCredentialsDeep } from './utils/mask-url.js'
+export { maskUrlCredentials, maskUrlCredentialsDeep, maskUrlsInText } from './utils/mask-url.js'
 export { addressWithoutSecrets } from './utils/address-without-secrets.js'
 export {
   VendorLoginProxy,

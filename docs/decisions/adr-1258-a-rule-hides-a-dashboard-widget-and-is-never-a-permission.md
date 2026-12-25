@@ -37,9 +37,17 @@ those who may see the dashboard.
   it is judged, any other field is unknown, like one that does not exist, so a stored one answers
   nothing. When it is saved, a new one is refused in the same words whether the field exists or not,
   and after the check of who sees the device.
-- A removed device leaves the conditions that read it, and the widget goes on hiding exactly when it did:
-  a condition nobody can read never hides, so each one that goes counts as whatever shows the widget. A
-  copy leaves out, in the same way, the devices its new owner cannot see. A device that is only read
+  That check covers every device with a new field, also one the dashboard reads already: an editor who
+  does not see it is refused in the same way for any field.
+- What is offered never includes a field declared `.meta({ secret: true })`, and no field that looks
+  like a credential may be offered undeclared.
+- One call reads each state once, only of capabilities the device offers, up to a fixed number, and
+  ends in ten seconds: what was not read by then is shown. What a device offers is held for ten
+  seconds; it is the same for everybody, and who sees the device is asked at every call.
+- A removed device takes with it the whole condition that reads it, also the part on other devices, and
+  the widget is shown from then on. While the device could not be read the condition was unknown, which
+  shows; what is left of it could say no, and a removal would hide a widget that showed. A copy leaves
+  out, in the same way, a condition on a device its new owner cannot see. A device that is only read
   counts as used by the dashboard before it is deleted; it is still opened to nobody.
 - A widget that reads something of its own reads it as the person who looks. Without the right it
   says "not available", never an empty list. The latest events ask only for the cameras that person
@@ -64,6 +72,7 @@ those who may see the dashboard.
 
 `packages/types/src/__tests__/offered-reading.spec.ts`; in
 `packages/system/src/builtins/local-auth/dashboards/__tests__` `visibility-conditions.spec.ts` (what
-may be named, judged and saved) and `removal-hook.spec.ts`; in `packages/addon-admin-ui/src/dashboards` `visibility.spec.ts`,
+may be named, judged and saved, and what one call may cost), `wire.spec.ts` and `removal-hook.spec.ts`;
+`scripts/check-no-secret-offered.ts`; in `packages/addon-admin-ui/src/dashboards` `visibility.spec.ts`,
 `use-verdicts.spec.tsx`, `camera-events.spec.tsx`, `house-widgets.spec.tsx`, `device-card.spec.tsx`
 and `offers.spec.ts`. That the editor never presents a rule as protection is review only.

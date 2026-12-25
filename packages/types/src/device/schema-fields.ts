@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isZodSecret } from './zod-secret.js'
 import { isReadingQuantity, type ReadingQuantity } from '../units/quantity.js'
 
 /** A scalar member of a `union` field. */
@@ -90,13 +91,15 @@ function leafKind(schema: z.ZodType): LeafKind | null {
 /** Walk a cap status schema into flat wireable leaf fields (dotted paths).
  *  Recurses into nested ZodObject (unwrapping nullable/optional/default first),
  *  so fields with null live values are still offered. Arrays / unknown shapes
- *  are skipped — never throws. */
+ *  are skipped — never throws. A field declared `.meta({ secret: true })` is never offered, nor is
+ *  what is under it: whoever may name a field can guess its value (`check-no-secret-offered`). */
 export function enumerateSchemaFields(schema: z.ZodType, prefix = ''): readonly WireableField[] {
   const root = unwrapSchema(schema)
   if (!(root instanceof z.ZodObject)) return []
   const out: WireableField[] = []
   const shape = root.shape as Record<string, z.ZodType>
   for (const [key, field] of Object.entries(shape)) {
+    if (isZodSecret(field)) continue
     const path = prefix ? `${prefix}.${key}` : key
     const inner = unwrapSchema(field)
     if (inner instanceof z.ZodObject) {

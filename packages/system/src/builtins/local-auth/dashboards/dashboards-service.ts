@@ -90,7 +90,21 @@ interface Named {
   readonly onlyRead: ReadonlySet<number>
 }
 
-const NOTHING: Named = { uses: new Map(), onlyRead: new Set() }
+const namedBy = (stored: DashboardContent | null): Named =>
+  stored === null
+    ? { uses: new Map(), onlyRead: new Set() }
+    : { uses: devicesOfDashboard(stored), onlyRead: devicesOnlyRead(stored) }
+
+/** The fields `next` reads and `stored` does not. */
+function newReadings(
+  stored: DashboardContent | null,
+  next: DashboardContent,
+): readonly DashboardReading[] {
+  const keyOf = ({ deviceId, cap, path }: DashboardReading): string =>
+    `${deviceId}|${offeredKey(cap, path)}`
+  const known = new Set(stored === null ? [] : readingsOfDashboard(stored).map(keyOf))
+  return readingsOfDashboard(next).filter((reading) => !known.has(keyOf(reading)))
+}
 
 const NOT_FOUND = { status: 'not-found' } as const
 const NOT_ALLOWED = { status: 'refused', code: 'not-allowed' } as const
@@ -178,7 +192,7 @@ export class DashboardsService implements IDashboardsProvider {
       if (await this.ownsTooMany(person)) return this.refuse(caller, null, TOO_MANY)
       const refused =
         this.judgeAuto(person, null, parsed.content) ??
-        this.judgeDevices(person, NOTHING, parsed.content, true) ??
+        this.judgeDevices(person, null, parsed.content, true) ??
         (await this.judgeReadings(null, parsed.content))
       if (refused !== null) return this.refuse(caller, null, refused)
       return { status: 'saved', dashboard: await this.insert(person.userId, parsed.content) }
@@ -201,12 +215,7 @@ export class DashboardsService implements IDashboardsProvider {
       const person = await this.personOf(caller)
       const refused =
         this.judgeAuto(person, stored, parsed.content) ??
-        this.judgeDevices(
-          person,
-          { uses: devicesOfDashboard(stored), onlyRead: devicesOnlyRead(stored) },
-          parsed.content,
-          ownerUserId === caller.userId,
-        ) ??
+        this.judgeDevices(person, stored, parsed.content, ownerUserId === caller.userId) ??
         (await this.judgeReadings(stored, parsed.content))
       if (refused !== null) return this.refuse(caller, id, refused)
       const next = this.nextRevision(row.data, parsed.content, caller.userId)
@@ -451,12 +460,20 @@ export class DashboardsService implements IDashboardsProvider {
 
   private judgeDevices(
     person: DashboardPerson | null,
-    stored: Named,
+    stored: DashboardContent | null,
     next: DashboardContent,
     isOwner: boolean,
   ): DashboardRefused | null {
-    const rises = risesBetween(stored.uses, devicesOfDashboard(next))
-    const asked = [...devicesOnlyRead(next)].filter((id) => !stored.onlyRead.has(id))
+    const known = namedBy(stored)
+    const rises = risesBetween(known.uses, devicesOfDashboard(next))
+    // Another field of a device that is read already asks for the sight of it too: what is refused
+    // after this check would tell whether the device offers the field.
+    const asked = [
+      ...new Set([
+        ...[...devicesOnlyRead(next)].filter((id) => !known.onlyRead.has(id)),
+        ...newReadings(stored, next).map(({ deviceId }) => deviceId),
+      ]),
+    ]
     if (rises.length === 0 && asked.length === 0) return null
     if (person === null) return NOT_ALLOWED
     const { hidden } = this.judge(person, [
@@ -480,10 +497,7 @@ export class DashboardsService implements IDashboardsProvider {
     stored: DashboardContent | null,
     next: DashboardContent,
   ): Promise<DashboardRefused | null> {
-    const keyOf = ({ deviceId, cap, path }: DashboardReading): string =>
-      `${deviceId}|${offeredKey(cap, path)}`
-    const known = new Set(stored === null ? [] : readingsOfDashboard(stored).map(keyOf))
-    const added = readingsOfDashboard(next).filter((reading) => !known.has(keyOf(reading)))
+    const added = newReadings(stored, next)
     if (added.length === 0) return null
     const reads = this.deps.conditionReads()
     if (reads === null) throw notReady('The hub cannot say yet what these devices offer.')

@@ -1,5 +1,5 @@
 /** A removed device leaves every dashboard, and the documents stay legal (planning#765). */
-import { type AutomationWhen, DashboardContentSchema } from '@dominevo/types'
+import { type AutomationWhen, DashboardContentSchema, offeredKey } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { dropDevices } from '../drop-devices.js'
 import { dashboardRemovalHook } from '../removal-hook.js'
@@ -90,25 +90,55 @@ describe('a removed device that is only read', () => {
     expect(dropped(sumOf([GONE], GONE))).toMatchObject({ config: { inputs: [reading('a', null)] } })
   })
 
-  // A condition on a device nobody can read shows the widget, so what is left must do the same.
+  // Nobody can read a removed device, and a condition that cannot be read shows the widget: what is
+  // left of it might say no, and hide a widget that showed.
   it.each([
-    ['alone', locked(GONE), undefined],
-    ['turned', not(locked(GONE)), undefined],
-    ['and another', all(locked(GONE), locked(KEPT)), all(locked(KEPT))],
-    ['or another', any(locked(GONE), locked(KEPT)), undefined],
-    ['neither of two', not(any(locked(GONE), locked(KEPT))), not(any(locked(KEPT)))],
-    ['not both', not(all(locked(GONE), locked(KEPT))), undefined],
-    ['of another device', any(locked(KEPT)), any(locked(KEPT))],
-  ])('leaves a condition that hides exactly when it did: %s', (_, when, left) => {
+    ['alone', locked(GONE)],
+    ['turned', not(locked(GONE))],
+    ['and another', all(locked(GONE), locked(KEPT))],
+    ['or another', any(locked(GONE), locked(KEPT))],
+    ['neither of two', not(any(locked(GONE), locked(KEPT)))],
+    ['deep down', all(locked(KEPT), any(locked(KEPT), not(locked(GONE))))],
+  ])('takes the whole condition with it, so the widget is shown: %s', (_, when) => {
     const widget = dropped({ ...tile('widget01', KEPT), visible: { when, screens: ['phone'] } })
-    expect(widget?.visible).toEqual({
-      screens: ['phone'],
-      ...(left === undefined ? {} : { when: left }),
-    })
+    expect(widget?.visible).toEqual({ screens: ['phone'] })
+    expect(dropped({ ...tile('widget01', KEPT), visible: { when } })).not.toHaveProperty('visible')
+  })
+
+  it('leaves a condition on other devices', () => {
+    const visible = { when: any(locked(KEPT)) }
+    expect(dropped({ ...tile('widget01', KEPT), visible })?.visible).toEqual(visible)
   })
 })
 
 describe('dashboardRemovalHook', () => {
+  it('never hides a widget that showed', async () => {
+    const w = await world({
+      rights: { alice: { sees: [GONE, KEPT] } },
+      conditionReads: {
+        slice: async (deviceId) => (deviceId === KEPT ? { state: 'unlocked' } : null),
+        offered: async () => new Map([[offeredKey('lock-control', 'state'), undefined]]),
+        site: async () => ({ timeZone: 'UTC', lat: 0, lon: 0 }),
+      },
+    })
+    const spec = {
+      ...tile('widget01', KEPT),
+      visible: { when: all(locked(GONE), locked(KEPT)) },
+    }
+    const id = await make(w, ALICE, doc('Mine', [spec]))
+    const verdictNow = async () => {
+      const now = await w.service.get({ caller: ALICE, id })
+      const content = now.status === 'ok' ? now.dashboard.content : null
+      const when = content?.pages[0]?.sections[0]?.widgets[0]?.visible?.when
+      if (when === undefined) return 'no condition'
+      const conditions = [{ widgetId: 'widget01', when }]
+      return (await w.service.judgeConditions({ caller: ALICE, conditions }))[0]?.verdict
+    }
+    expect(await verdictNow()).toBe('unknown')
+    await w.service.removeDevice(GONE)
+    expect(await verdictNow()).toBe('no condition')
+  })
+
   it('names and rewrites also the dashboards that only read the device, and logs it', async () => {
     const w = await world({ rights: { alice: { sees: [GONE, KEPT] } } })
     const logger = silentLogger()

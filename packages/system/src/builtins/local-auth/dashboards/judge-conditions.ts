@@ -17,6 +17,7 @@ import {
   type IScopedLogger,
   type OfferedFields,
   offeredState,
+  offersAnyOf,
   readWidgetCondition,
   type TimeSite,
 } from '@dominevo/types'
@@ -39,6 +40,11 @@ export interface ConditionJudging {
   readonly now: () => number
   readonly logger: IScopedLogger
 }
+
+/** How many reads one call may make, of states and of what devices offer. */
+export const MOST_READS = 1_000
+/** Nobody waits longer than this for the verdicts: what is not known by then is shown. */
+export const JUDGE_TIMEOUT_MS = 10_000
 
 type Verdict = DashboardVerdict['verdict']
 
@@ -69,17 +75,49 @@ function withNamedReadings(when: AutomationWhen): AutomationWhen {
   }
 }
 
-/** Each state, what each device offers and the site are read once, however many conditions ask. */
-function readOnce(reads: ConditionReads) {
-  const sliceOf = once((deviceId: number) => once((cap: string) => reads.slice(deviceId, cap)))
-  const offered = once(reads.offered)
+/** Counts the reads of one call and refuses the ones over `MOST_READS`. */
+function readBudget(logger: IScopedLogger): () => void {
+  let left = MOST_READS
+  let isTold = false
+  return () => {
+    if (left > 0) {
+      left -= 1
+      return
+    }
+    if (!isTold) {
+      logger.warn('the visibility conditions ask for too many states: the rest is shown', {
+        meta: { mostReads: MOST_READS },
+      })
+    }
+    isTold = true
+    throw new Error('too many states are asked for at once')
+  }
+}
+
+/**
+ * Each state, what each device offers and the site are read once, however many conditions ask. What
+ * the device offers comes first: a capability somebody made up costs no read.
+ */
+function readOnce(reads: ConditionReads, logger: IScopedLogger) {
+  const spend = readBudget(logger)
+  const sliceOf = once((deviceId: number) =>
+    once(async (cap: string) => {
+      spend()
+      return reads.slice(deviceId, cap)
+    }),
+  )
+  const offered = once(async (deviceId: number) => {
+    spend()
+    return reads.offered(deviceId)
+  })
   const site = once((_: 'house') => reads.site())
   return {
     fetchSlice: async (deviceId: number, cap: string): Promise<unknown> => {
       const slice = sliceOf(deviceId)
       if (!cap.startsWith(NAMED)) return slice(cap)
       const named = cap.slice(NAMED.length)
-      return offeredState(await slice(named), named, await offered(deviceId))
+      const fields = await offered(deviceId)
+      return offersAnyOf(named, fields) ? offeredState(await slice(named), named, fields) : {}
     },
     site: () => site('house'),
   }
@@ -98,9 +136,20 @@ function legible(
     : { reason: 'it reads a device this person was not proven to see' }
 }
 
+/** One clock for the whole call: `passed` rejects when it runs out. */
+function startDeadline(ms: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const passed = new Promise<never>((_, refuse) => {
+    timer = setTimeout(() => refuse(new Error(`no answer in ${ms} ms`)), ms)
+  })
+  // Without conditions nobody listens to it.
+  passed.catch(() => undefined)
+  return { passed, stop: () => clearTimeout(timer) }
+}
+
 export async function judgeConditions(judging: ConditionJudging): Promise<DashboardVerdict[]> {
   const { conditions, sight, now, logger } = judging
-  const reads = readOnce(judging.reads)
+  const reads = readOnce(judging.reads, logger)
   const judge = async ({ widgetId, when: raw }: DashboardCondition): Promise<Verdict> => {
     const read = legible(raw, sight)
     if ('reason' in read) {
@@ -120,16 +169,19 @@ export async function judgeConditions(judging: ConditionJudging): Promise<Dashbo
     )
     return result === 'unknown' ? 'unknown' : result === 'true' ? 'shown' : 'hidden'
   }
-  return Promise.all(
-    conditions.map(async (condition) => {
-      try {
-        return { widgetId: condition.widgetId, verdict: await judge(condition) }
-      } catch (error: unknown) {
-        logger.warn('a visibility condition could not be judged: the widget is shown', {
-          meta: { widgetId: condition.widgetId, error: errMsg(error) },
-        })
-        return { widgetId: condition.widgetId, verdict: 'unknown' as const }
+  const deadline = startDeadline(JUDGE_TIMEOUT_MS)
+  const answers = conditions.map(async (condition) => {
+    try {
+      return {
+        widgetId: condition.widgetId,
+        verdict: await Promise.race([judge(condition), deadline.passed]),
       }
-    }),
-  )
+    } catch (error: unknown) {
+      logger.warn('a visibility condition could not be judged: the widget is shown', {
+        meta: { widgetId: condition.widgetId, error: errMsg(error) },
+      })
+      return { widgetId: condition.widgetId, verdict: 'unknown' as const }
+    }
+  })
+  return Promise.all(answers).finally(deadline.stop)
 }

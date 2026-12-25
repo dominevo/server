@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { maskUrlCredentials } from '../mask-url.js'
+import { maskUrlCredentials, maskUrlCredentialsDeep, maskUrlsInText } from '../mask-url.js'
 
 describe('maskUrlCredentials', () => {
   it('returns the input unchanged when no credentials present', () => {
@@ -120,5 +120,100 @@ describe('maskUrlCredentials', () => {
     const masked = maskUrlCredentials(address)
     expect(masked).not.toContain('SIGN123')
     expect(masked).toContain('exp=9')
+  })
+})
+
+describe('an address that cannot be read as one', () => {
+  it.each([
+    ['rtsp://admin:pa#ss@cam.test/live', 'rtsp://***@cam.test/live'],
+    ['rtsp://admin:pa/ss@cam.test/live', 'rtsp://***@cam.test/live'],
+    ['rtsp://admin:pa?ss@cam.test/live', 'rtsp://***@cam.test/live'],
+    ['http://admin:p@a#ss@cam.test/live', 'http://***@cam.test/live'],
+    // A password that starts with digits passes for a port.
+    ['rtsp://admin:12#ss@cam.test/live', 'rtsp://***@cam.test/live'],
+    ['http://admin:12/ss@cam.test/live?pwd=ss', 'http://***@cam.test/live?pwd=***'],
+    // Cut before its host.
+    ['rtsp://admin:pass', 'rtsp://***'],
+  ])('shows nothing of the login: %s', (address, shown) => {
+    expect(maskUrlCredentials(address)).toBe(shown)
+    expect(maskUrlCredentialsDeep({ list: [address] })).toEqual({ list: [shown] })
+  })
+
+  it.each([
+    'rtsp://192.168.10.5:554/cam@main',
+    'http://localhost:8080/@me',
+    'http://[::1]:8080/@me',
+    'https://social.test/@me',
+    'https://cam.test:8443/live?channel=1#top',
+  ])('leaves a good address alone: %s', (address) => {
+    expect(maskUrlCredentials(address)).toBe(address)
+  })
+
+  it('leaves the path of an address with a login at a known host', () => {
+    expect(maskUrlCredentials('rtsp://a:b@192.168.10.5:554/cam@main')).toBe(
+      'rtsp://192.168.10.5:554/cam@main',
+    )
+  })
+
+  it('masks an address inside another one', () => {
+    for (const src of ['rtsp://admin:hunter2@cam.test/live', '/snap?token=hunter2']) {
+      const nested = `http://hub.test/api?w=1&src=${encodeURIComponent(src)}`
+      expect(decodeURIComponent(maskUrlCredentials(nested))).not.toContain('hunter2')
+    }
+  })
+})
+
+describe('credential names of cameras and signed links', () => {
+  it.each([
+    'psw',
+    'pswd',
+    'passphrase',
+    'loginpas',
+    'loginuse',
+    'authSig',
+    'X-Amz-Signature',
+  ])('masks %s', (name) => {
+    expect(maskUrlCredentials(`http://cam.test/a?${name}=hunter2&w=1`)).toBe(
+      `http://cam.test/a?${name}=***&w=1`,
+    )
+  })
+})
+
+describe('maskUrlsInText', () => {
+  it.each([
+    ['/api/proxy/player?token=abc&cache=9', '/api/proxy/player?token=***&cache=9'],
+    ['api/proxy/player?token=abc&cache=9', 'api/proxy/player?token=***&cache=9'],
+    ['//cdn.test/a.jpg?token=abc', '//cdn.test/a.jpg?token=***'],
+    ['?cache=9&token=abc', '?cache=9&token=***'],
+    ['/done#access_token=abc', '/done#access_token=***'],
+  ])('masks a relative address: %s', (address, shown) => {
+    expect(maskUrlsInText(address)).toBe(shown)
+    expect(maskUrlCredentialsDeep({ currentMedia: { imageUrl: address } })).toEqual({
+      currentMedia: { imageUrl: shown },
+    })
+  })
+
+  it('masks the addresses in a sentence, and keeps the sentence', () => {
+    expect(maskUrlsInText('no answer from rtsp://admin:hunter2@cam.test/live after 5 s')).toBe(
+      'no answer from rtsp://cam.test/live after 5 s',
+    )
+    expect(maskUrlsInText('GET /snap.cgi?usr=ann&psw=hunter2 failed')).toBe(
+      'GET /snap.cgi?usr=***&psw=*** failed',
+    )
+    expect(maskUrlsInText('rtsp://admin:hun ter2@cam.test/live')).toBe('rtsp://***@cam.test/live')
+  })
+
+  it.each([
+    'What is the code? 42',
+    'token=abc',
+    'Read https://docs.test/help for more, or write to me@docs.test',
+    'https://docs.test: no answer, ask me@docs.test',
+    'a :// b',
+    'Rock & Roll = fun',
+    'user@docs.test',
+    '12:30#4@home',
+    '',
+  ])('leaves ordinary text alone: %s', (text) => {
+    expect(maskUrlsInText(text)).toBe(text)
   })
 })

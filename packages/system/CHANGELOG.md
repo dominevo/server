@@ -309,6 +309,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A dashboard condition or calculation reads only what a device offers: a hidden field answers like one that does not exist, when it is judged and when it is saved
 - Before a device is deleted, the dashboards that only read it are listed too; a calculation then says that a device was removed instead of giving a smaller number
 - A dashboard made on a newer hub still opens after the update is taken back
+- Dashboards: a condition reads each state once and only what the device offers, with a limit and a time limit; an editor learns nothing of a device they do not see
+- Dashboards: when a device is removed, a widget with a condition that read it is shown from then on
 
 ### Removed
 
