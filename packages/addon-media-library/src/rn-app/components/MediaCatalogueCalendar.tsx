@@ -4,8 +4,8 @@
  * another read: without it the days are all there, and a line says what is not.
  */
 import React from 'react'
-import { View } from 'react-native'
-import { EmptyState } from '@dominevo/viewer-kit'
+import { StyleSheet, Text, View } from 'react-native'
+import { EmptyState, useKitTheme } from '@dominevo/viewer-kit'
 import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import {
   CALENDAR_DAYS,
@@ -14,6 +14,8 @@ import {
   type CalendarDay,
   type FollowPill,
 } from '../media-catalogue.js'
+import { matching } from '../media-fuzzy.js'
+import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaLanguage, useMediaUrls } from '../use-media.js'
 import { useMediaT } from '../use-media-t.js'
 import {
@@ -33,6 +35,12 @@ export const CALENDAR_SHAPE: CatalogueShape = { poster: true, headingEvery: 2 }
 const ARRIVED: FollowPill = { tone: 'online', key: 'media.catalogue.arrived' }
 const UPCOMING: FollowPill = { tone: 'unknown', key: 'media.catalogue.upcoming' }
 
+const titleOf = (item: FollowCalendarItem): string =>
+  item.kind === 'movie' ? item.title : item.seriesTitle
+
+const releases = (days: readonly CalendarDay[]): number =>
+  days.reduce((sum, day) => sum + day.items.length, 0)
+
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
 export interface MediaCatalogueCalendarProps {
@@ -40,14 +48,20 @@ export interface MediaCatalogueCalendarProps {
   /** The titles they are of: where a cover and the page of a title come from. */
   readonly followed: ListQuery<Followed>
   readonly onOpen: (entry: Followed) => void
+  /** The text looked for in the titles; empty shows every release. */
+  readonly search: string
+  readonly onClearSearch: () => void
 }
 
 export function MediaCatalogueCalendar({
   query,
   followed,
   onOpen,
+  search,
+  onClearSearch,
 }: MediaCatalogueCalendarProps): React.JSX.Element {
   const t = useMediaT()
+  const { colors } = useKitTheme()
   const language = useMediaLanguage()
   const urls = useMediaUrls()
   const now = Date.now()
@@ -63,7 +77,17 @@ export function MediaCatalogueCalendar({
       shape={CALENDAR_SHAPE}
     >
       {(items) => {
-        const days = calendarDays(items, now)
+        const all = calendarDays(items, now)
+        const days = search === '' ? all : calendarDays(matching(items, search, titleOf), now)
+        if (all.length > 0 && days.length === 0)
+          return (
+            <EmptyState
+              icon="search"
+              title={t('media.catalogue.calendarNoMatch', { query: search })}
+              body={t('media.catalogue.calendarNoMatchBody')}
+              action={{ label: t('media.catalogue.clearSearch'), onPress: onClearSearch }}
+            />
+          )
         if (days.length === 0)
           return (
             <EmptyState
@@ -84,7 +108,7 @@ export function MediaCatalogueCalendar({
                       : `${item.followId}-${item.season}x${item.episode}`
                   }
                   first={index === 0}
-                  title={item.kind === 'movie' ? item.title : item.seriesTitle}
+                  title={titleOf(item)}
                   line={
                     item.kind === 'movie' ? t('media.catalogue.movieComesOut') : episodeName(item)
                   }
@@ -109,6 +133,11 @@ export function MediaCatalogueCalendar({
                 onRetry={() => void followed.refetch()}
               />
             ) : null}
+            {search === '' ? null : (
+              <Text style={[styles.found, { color: colors.foregroundMuted }]}>
+                {t('media.catalogue.releasesOf', { count: releases(days), total: releases(all) })}
+              </Text>
+            )}
             {list}
           </>
         )
@@ -116,3 +145,7 @@ export function MediaCatalogueCalendar({
     </CatalogueList>
   )
 }
+
+const styles = StyleSheet.create({
+  found: { fontSize: TYPOGRAPHY.size.sm, paddingTop: SPACING.md },
+})

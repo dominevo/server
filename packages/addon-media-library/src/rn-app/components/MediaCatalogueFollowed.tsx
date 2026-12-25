@@ -1,11 +1,11 @@
 /**
  * MediaCatalogueFollowed — the titles the household follows, each with what it lacks and what comes next,
- * all of them or only the ones with something missing; and, while
- * there is a text in the search field, the titles found online to follow instead.
+ * all of them or only the ones with something missing. While there is a text in the search field: the
+ * ones it matches, at once, and under them the titles found online to follow.
  */
-import React from 'react'
-import { StyleSheet, View } from 'react-native'
-import { EmptyState, StatusPill } from '@dominevo/viewer-kit'
+import React, { useState } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
+import { EmptyState, StatusPill, useKitTheme } from '@dominevo/viewer-kit'
 import type { Followed, FollowCalendarItem } from '@dominevo/types'
 import {
   followedLine,
@@ -16,14 +16,18 @@ import {
   type CatalogueHit,
   type TitleKind,
 } from '../media-catalogue.js'
+import { matching } from '../media-fuzzy.js'
+import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useTitleHits, type CatalogueWrites } from '../use-catalogue.js'
 import { useMediaLanguage, useMediaUrls } from '../use-media.js'
 import { useMediaT } from '../use-media-t.js'
 import {
   CatalogueHeading,
   CatalogueList,
+  CatalogueListSkeleton,
   CataloguePill,
   usePhrases,
+  type CatalogueShape,
   type ListQuery,
 } from './MediaCatalogueParts.js'
 import { MediaCatalogueRow } from './MediaCatalogueRow.js'
@@ -36,6 +40,8 @@ export interface MediaCatalogueFollowedProps {
   /** Only the titles with something missing. */
   readonly onlyMissing: boolean
   readonly onShowAll: () => void
+  /** The text looked for among them; empty shows them all. */
+  readonly search: string
   readonly writes: CatalogueWrites
   readonly onOpen: (entry: Followed) => void
 }
@@ -45,6 +51,7 @@ export function MediaCatalogueFollowed({
   calendar,
   onlyMissing,
   onShowAll,
+  search,
   writes,
   onOpen,
 }: MediaCatalogueFollowedProps): React.JSX.Element {
@@ -53,13 +60,38 @@ export function MediaCatalogueFollowed({
   const urls = useMediaUrls()
   const say = usePhrases()
   const now = Date.now()
+  const row = (entry: Followed, index: number): React.JSX.Element => {
+    const key = titleKey(entry.kind, entry.tmdbId)
+    return (
+      <MediaCatalogueRow
+        key={key}
+        testID={`media-followed-${key}`}
+        first={index === 0}
+        title={entry.title}
+        line={say(followedLine(entry, calendar, { now, language }))}
+        poster={{
+          uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
+          headersFor: urls.headersFor,
+        }}
+        busy={writes.pending.has(key)}
+        end={<CataloguePill pill={followedPill(entry, now)} />}
+        onPress={() => onOpen(entry)}
+      />
+    )
+  }
   return (
     <CatalogueList
       query={query}
       failedTitle={t('media.catalogue.followedFailed')}
-      shape={{ poster: true }}
+      shape={search === '' ? { poster: true } : SEARCHED_SHAPE}
     >
       {(all) => {
+        if (search !== '')
+          return all.length === 0 ? null : (
+            <FoundFollowed search={search} rows={matching(all, search, (entry) => entry.title)}>
+              {row}
+            </FoundFollowed>
+          )
         if (all.length === 0)
           return (
             <EmptyState
@@ -81,50 +113,96 @@ export function MediaCatalogueFollowed({
               action={{ label: t('media.catalogue.showAllTitles'), onPress: onShowAll }}
             />
           )
-        return rows.map((entry, index) => {
-          const key = titleKey(entry.kind, entry.tmdbId)
-          return (
-            <MediaCatalogueRow
-              key={key}
-              testID={`media-followed-${key}`}
-              first={index === 0}
-              title={entry.title}
-              line={say(followedLine(entry, calendar, { now, language }))}
-              poster={{
-                uri: urls.resolve(entry.posterPath ?? entry.onlinePosterUrl ?? null),
-                headersFor: urls.headersFor,
-              }}
-              busy={writes.pending.has(key)}
-              end={<CataloguePill pill={followedPill(entry, now)} />}
-              onPress={() => onOpen(entry)}
-            />
-          )
-        })
+        return rows.map(row)
       }}
     </CatalogueList>
   )
 }
 
+interface FoundFollowedProps {
+  readonly search: string
+  readonly rows: readonly Followed[]
+  readonly children: (entry: Followed, index: number) => React.ReactNode
+}
+
+/** The followed titles a search matches, or the word that none does: both before anything is asked online. */
+function FoundFollowed({ search, rows, children }: FoundFollowedProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  return (
+    <View testID="media-catalogue-among-followed">
+      <CatalogueHeading
+        text={t('media.catalogue.amongFollowed')}
+        {...(rows.length === 0
+          ? {}
+          : { count: t('media.catalogue.titles', { count: rows.length }) })}
+      />
+      {rows.length === 0 ? (
+        <Text style={[styles.none, { color: colors.foregroundMuted }]}>
+          {t('media.catalogue.noFollowedMatch', { query: search })}
+        </Text>
+      ) : (
+        rows.map(children)
+      )}
+    </View>
+  )
+}
+
+const NOTHING_SHOWN: ReadonlySet<string> = new Set()
+
 export interface MediaCatalogueHitsProps {
+  /** What was asked online: the text once it is still. Empty while it is not still for the first time. */
   readonly term: string
   /** What is followed, when it is known: the later word on a title found before it was followed. */
   readonly followed: readonly Followed[] | undefined
   readonly writes: CatalogueWrites
 }
 
+/** The titles found online. A new text is a new search, with its own idea of what was followed before it. */
 export function MediaCatalogueHits(props: MediaCatalogueHitsProps): React.JSX.Element {
   const t = useMediaT()
+  if (props.term !== '') return <Hits key={props.term} {...props} />
+  return (
+    <View>
+      <CatalogueHeading text={t('media.catalogue.toFollow')} />
+      <CatalogueListSkeleton {...SEARCHED_SHAPE} />
+    </View>
+  )
+}
+
+function Hits(props: MediaCatalogueHitsProps): React.JSX.Element {
+  const t = useMediaT()
+  // A match followed before the search stands in the group above. One followed from here stays where it was tapped.
+  const [above] = useState<ReadonlySet<string>>(() =>
+    props.followed === undefined
+      ? NOTHING_SHOWN
+      : new Set(
+          matching(props.followed, props.term, (entry) => entry.title).map((entry) =>
+            titleKey(entry.kind, entry.tmdbId),
+          ),
+        ),
+  )
   const series = useTitleHits('series', props.term)
   const movies = useTitleHits('movie', props.term)
   // Without a key for the online database both searches are refused for the same reason: said once.
   if (refusalOf(series.error) === 'not-configured' || refusalOf(movies.error) === 'not-configured')
-    return <EmptyState icon="search" title={t('media.catalogue.notConfigured')} />
+    return <NothingOnline title={t('media.catalogue.notConfigured')} />
   if (series.data?.length === 0 && movies.data?.length === 0)
-    return <EmptyState icon="search" title={t('media.search.none', { query: props.term })} />
+    return <NothingOnline title={t('media.search.none', { query: props.term })} />
   return (
     <View testID="media-catalogue-hits">
-      <HitGroup {...props} kind="series" query={series} />
-      <HitGroup {...props} kind="movie" query={movies} />
+      <HitGroup {...props} above={above} kind="series" query={series} />
+      <HitGroup {...props} above={above} kind="movie" query={movies} />
+    </View>
+  )
+}
+
+function NothingOnline({ title }: { readonly title: string }): React.JSX.Element {
+  const t = useMediaT()
+  return (
+    <View>
+      <CatalogueHeading text={t('media.catalogue.toFollow')} />
+      <EmptyState icon="search" title={title} />
     </View>
   )
 }
@@ -132,20 +210,30 @@ export function MediaCatalogueHits(props: MediaCatalogueHitsProps): React.JSX.El
 interface HitGroupProps extends MediaCatalogueHitsProps {
   readonly kind: TitleKind
   readonly query: ListQuery<CatalogueHit>
+  /** The titles shown among the followed ones. */
+  readonly above: ReadonlySet<string>
 }
 
 const HIT_WORDS = {
-  series: { heading: 'media.nav.series', kind: 'media.catalogue.kindSeries' },
-  movie: { heading: 'media.nav.movies', kind: 'media.catalogue.kindMovie' },
+  series: { heading: 'media.catalogue.toFollowSeries', kind: 'media.catalogue.kindSeries' },
+  movie: { heading: 'media.catalogue.toFollowMovies', kind: 'media.catalogue.kindMovie' },
 } as const
 
 /** The two groups of a search share the page. */
 const HIT_GROUP_SHARE = 0.5
+const SEARCHED_SHAPE: CatalogueShape = { poster: true, share: HIT_GROUP_SHARE }
 
-function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.Element | null {
+function HitGroup({
+  kind,
+  query,
+  above,
+  followed,
+  writes,
+}: HitGroupProps): React.JSX.Element | null {
   const t = useMediaT()
   const urls = useMediaUrls()
-  if (query.data?.length === 0 && !query.isError) return null
+  const isNew = (hit: CatalogueHit): boolean => !above.has(titleKey(kind, hit.tmdbId))
+  if (query.data !== undefined && !query.data.some(isNew) && !query.isError) return null
   const known =
     followed === undefined
       ? null
@@ -153,13 +241,9 @@ function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.E
   return (
     <View>
       <CatalogueHeading text={t(HIT_WORDS[kind].heading)} />
-      <CatalogueList
-        query={query}
-        failedTitle={t('media.search.failed')}
-        shape={{ poster: true, share: HIT_GROUP_SHARE }}
-      >
+      <CatalogueList query={query} failedTitle={t('media.search.failed')} shape={SEARCHED_SHAPE}>
         {(hits) =>
-          hits.map((hit, index) => {
+          hits.filter(isNew).map((hit, index) => {
             const key = titleKey(kind, hit.tmdbId)
             const busy = writes.pending.has(key)
             return (
@@ -202,4 +286,5 @@ function HitGroup({ kind, query, followed, writes }: HitGroupProps): React.JSX.E
 
 const styles = StyleSheet.create({
   button: { flexShrink: 0 },
+  none: { fontSize: TYPOGRAPHY.size.sm, lineHeight: 17, paddingVertical: SPACING.sm },
 })

@@ -90,6 +90,8 @@ export interface CatalogueHeadingProps {
   readonly strong?: boolean
   /** Said after the heading, smaller. */
   readonly note?: string
+  /** Said at the end of a plain heading: how many are under it. */
+  readonly count?: string
   /** What stands at the end of the line. */
   readonly end?: React.ReactNode
   /** What it is about is not part of the list. */
@@ -107,6 +109,7 @@ export function CatalogueHeading({
   text,
   strong = false,
   note,
+  count,
   end,
   faded = false,
   open = false,
@@ -150,16 +153,17 @@ export function CatalogueHeading({
     )
   }
   return (
-    <Text
-      accessibilityRole="header"
-      style={[
-        styles.headingText,
-        styles.headingSpace,
-        { color: strong ? colors.primary : colors.foregroundMuted },
-      ]}
-    >
-      {text}
-    </Text>
+    <View style={[styles.headingPlain, styles.headingSpace]}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.headingText, { color: strong ? colors.primary : colors.foregroundMuted }]}
+      >
+        {text}
+      </Text>
+      {count === undefined ? null : (
+        <Text style={[styles.headingCount, { color: colors.foregroundMuted }]}>{count}</Text>
+      )}
+    </View>
   )
 }
 
@@ -267,6 +271,8 @@ const styles = StyleSheet.create({
   headingStrong: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.bold },
   headingNote: { flex: 1, fontSize: TYPOGRAPHY.size.sm },
   faded: { opacity: FADED },
+  headingPlain: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },
+  headingCount: { fontSize: TYPOGRAPHY.size.sm },
   headingText: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },
   headingSpace: { paddingTop: SPACING.xl, paddingBottom: SPACING.sm },
 })

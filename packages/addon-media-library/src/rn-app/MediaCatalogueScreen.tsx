@@ -80,7 +80,9 @@ function Catalogue(): React.JSX.Element {
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [text, setText] = useState('')
   const settled = useDebounced(text, CATALOGUE_DEBOUNCE_MS).trim()
-  const term = text.trim() === '' ? '' : settled
+  const query = text.trim()
+  const term = query === '' ? '' : settled
+  const [calendarText, setCalendarText] = useState('')
   const followed = useFollowed(true)
   const calendar = useFollowCalendar(true)
   const writes = useCatalogueWrites()
@@ -99,7 +101,7 @@ function Catalogue(): React.JSX.Element {
   const total = followed.data?.length ?? 0
   const lacking = followed.data?.filter((entry) => lacksSomething(entry, Date.now())).length ?? 0
   const filter =
-    total === 0 || term !== '' ? null : (
+    total === 0 || query !== '' ? null : (
       <FilterChips
         mode="single"
         testID="media-catalogue-filter"
@@ -115,28 +117,47 @@ function Catalogue(): React.JSX.Element {
         ? t('media.catalogue.shownOf', { shown: lacking, count: total })
         : t('media.catalogue.titles', { count: total })
   const unread =
-    calendar.isError && ahead === null && total > 0 && term === '' ? (
+    calendar.isError && ahead === null && total > 0 && query === '' ? (
       <CatalogueNotice
         testID="media-catalogue-next-unread"
         text={t('media.catalogue.nextUnread')}
         onRetry={() => void calendar.refetch()}
       />
     ) : null
-  const titles =
-    term === '' ? (
+  const titles = (
+    <>
       <MediaCatalogueFollowed
         query={followed}
         calendar={ahead}
         onlyMissing={onlyMissing}
         onShowAll={() => setOnlyMissing(false)}
+        search={query}
         writes={writes}
         onOpen={openTitle}
       />
-    ) : (
-      <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
+      {query === '' ? null : (
+        <MediaCatalogueHits term={term} followed={followed.data} writes={writes} />
+      )}
+    </>
+  )
+  // nothing to look into while the calendar could not be read
+  const calendarSearch =
+    calendar.isError && ahead === null ? null : (
+      <SearchField
+        value={calendarText}
+        onChange={(next) => setCalendarText(next.slice(0, SEARCH_MAX))}
+        placeholder={t('media.catalogue.calendarSearch')}
+        testID="media-calendar-search"
+      />
     )
   const releases = (
-    <MediaCatalogueCalendar query={calendar} followed={followed} onOpen={openTitle} />
+    <MediaCatalogueCalendar
+      query={calendar}
+      followed={followed}
+      onOpen={openTitle}
+      search={calendarText.trim()}
+      onClearSearch={() => setCalendarText('')}
+    />
   )
   const daysAhead = t('media.catalogue.daysAhead', { count: CALENDAR_DAYS })
 
@@ -170,7 +191,16 @@ function Catalogue(): React.JSX.Element {
                 {titles}
               </CatalogueCard>
             </CatalogueStack>
-            <CatalogueCard column title={t('media.catalogue.tabCalendar')} count={daysAhead}>
+            <CatalogueCard
+              column
+              title={t('media.catalogue.tabCalendar')}
+              count={daysAhead}
+              end={
+                calendarSearch === null ? undefined : (
+                  <View style={styles.calendarSearch}>{calendarSearch}</View>
+                )
+              }
+            >
               {releases}
             </CatalogueCard>
           </>
@@ -204,7 +234,12 @@ function Catalogue(): React.JSX.Element {
                 {titles}
               </View>
             ) : (
-              releases
+              <View>
+                {calendarSearch === null ? null : (
+                  <View style={styles.phoneSearch}>{calendarSearch}</View>
+                )}
+                {releases}
+              </View>
             )}
           </>
         )}
@@ -271,6 +306,7 @@ const styles = StyleSheet.create({
   },
   // the heading and the chip keep their words on one line: the field is what gives way
   search: { width: 300, flexShrink: 1 },
+  calendarSearch: { width: 240, flexShrink: 1 },
   headFilter: { flexGrow: 0, flexShrink: 0 },
   count: { fontSize: TYPOGRAPHY.size.sm },
   shadows: { flex: 1, overflow: 'hidden' },

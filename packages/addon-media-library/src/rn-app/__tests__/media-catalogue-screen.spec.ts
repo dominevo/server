@@ -9,7 +9,11 @@ import { forgetSection } from '../media-frame.js'
 import type { MediaSection } from '../media-routes.js'
 import { imageSources } from './host-stubs/expo-image.js'
 import { fakeHost, type FakeHost, type HubAnswer } from './host-stubs/fake-host.js'
-import { restoredSections, setKitMaxAppSections } from './host-stubs/viewer-kit.js'
+import {
+  restoredSections,
+  setKitFuzzySearch,
+  setKitMaxAppSections,
+} from './host-stubs/viewer-kit.js'
 import { mountScreen } from './mount.js'
 
 beforeEach(() => forgetSection())
@@ -17,6 +21,7 @@ afterEach(() => {
   cleanup()
   restoredSections.clear()
   setKitMaxAppSections(undefined)
+  setKitFuzzySearch(undefined)
 })
 
 const LATER = { timeout: 3000 }
@@ -483,5 +488,138 @@ describe('the calendar', () => {
     tab('Calendar')
     await screen.findByTestId('media-calendar-row-f1')
     expect(screen.queryByText('The covers could not be read.')).toBeNull()
+  })
+})
+
+describe('the search', () => {
+  const name = (tmdbId: number, title: string) => ({ ...FOLLOWED, id: `f${tmdbId}`, tmdbId, title })
+  const LIST = [name(7, 'Cinder Bay'), name(8, 'Cold Harbour'), name(9, 'Dry River')]
+  const hit = (tmdbId: number, title: string) => ({ ...HIT, tmdbId, title })
+  const release = (tmdbId: number, seriesTitle: string, airDate: string) => ({
+    kind: 'series',
+    followId: `f${tmdbId}`,
+    seriesTitle,
+    season: 1,
+    episode: 2,
+    title: null,
+    airDate,
+    hasFile: false,
+  })
+  const AHEAD = [
+    release(9, 'Dry River', '2099-01-01'),
+    release(7, 'Cinder Bay', '2099-01-02'),
+    release(9, 'Dry River', '2099-01-03'),
+  ]
+  const above = () => within(screen.getByTestId('media-catalogue-among-followed'))
+  const rows = (pattern: RegExp) => screen.queryAllByTestId(pattern).map((e) => e.dataset['testid'])
+  const searchCalendar = (value: string): void => {
+    fireEvent.change(screen.getByTestId('media-calendar-search'), { target: { value } })
+  }
+
+  it('finds among the followed titles at once, and online only once the text is still', async () => {
+    const asked: string[] = []
+    open({
+      listFollowed: LIST,
+      searchSeries: () => {
+        asked.push('series')
+        return [hit(70, 'Cinder Road')]
+      },
+    })
+    await screen.findByTestId('media-followed-series:7')
+    search('cinder')
+    expect(above().getByText('1 title')).toBeTruthy()
+    expect(rows(/^media-followed-/)).toEqual(['media-followed-series:7'])
+    expect(asked).toEqual([])
+    // what is on its way online has its place, and nothing is said not to exist
+    expect(screen.getByText('To follow')).toBeTruthy()
+    expect(screen.getByTestId('media-catalogue-loading')).toBeTruthy()
+    await screen.findByTestId('media-hit-series:70', undefined, LATER)
+    expect(screen.getByText('To follow · series')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('media-followed-series:7'))
+    expect(fakeHost.navCalls).toEqual([
+      { method: 'push', args: ['Followed', { kind: 'series', tmdbId: 7 }] },
+    ])
+  })
+
+  it('a title found in both is shown once; one followed from here stays, marked', async () => {
+    let list = LIST
+    open({
+      listFollowed: () => list,
+      searchSeries: [{ ...hit(7, 'Cinder Bay'), followed: true }, hit(70, 'Cinder Road')],
+      follow: () => {
+        list = [...LIST, name(70, 'Cinder Road')]
+        return name(70, 'Cinder Road')
+      },
+    })
+    await screen.findByTestId('media-followed-series:7')
+    search('cinder')
+    await screen.findByTestId('media-hit-series:70', undefined, LATER)
+    expect(rows(/^media-hit-/)).toEqual(['media-hit-series:70'])
+    fireEvent.click(screen.getByTestId('media-follow-series:70'))
+    await within(screen.getByTestId('media-hit-series:70')).findByText('Following')
+  })
+
+  it('says where it found nothing: among the followed ones, and online', async () => {
+    open({ listFollowed: LIST })
+    await screen.findByTestId('media-followed-series:7')
+    search('zzyq')
+    expect(above().getByText('Nothing you follow looks like “zzyq”.')).toBeTruthy()
+    await screen.findByText('Nothing found for “zzyq”', undefined, LATER)
+    expect(screen.getByText('To follow')).toBeTruthy()
+  })
+
+  it('with a viewer that has it, the search forgives mistakes and puts the best first', async () => {
+    const asked: string[] = []
+    setKitFuzzySearch((items, query) => {
+      asked.push(query)
+      return [...items].reverse().slice(0, 2)
+    })
+    open({ listFollowed: LIST })
+    await screen.findByTestId('media-followed-series:7')
+    search('rievr')
+    expect(rows(/^media-followed-/)).toEqual(['media-followed-series:9', 'media-followed-series:8'])
+    expect(asked).toContain('rievr')
+  })
+
+  it('the calendar has its own: the releases of the titles it matches, in order of date', async () => {
+    // the best match first is not the order of a calendar
+    setKitFuzzySearch((items) => [...items].reverse())
+    open({ listFollowed: LIST, calendar: AHEAD })
+    tab('Calendar')
+    await screen.findAllByTestId('media-calendar-row-f9')
+    searchCalendar('x')
+    expect(rows(/^media-calendar-2099/)).toEqual([
+      'media-calendar-2099-01-01',
+      'media-calendar-2099-01-02',
+      'media-calendar-2099-01-03',
+    ])
+    setKitFuzzySearch(undefined)
+    searchCalendar('river')
+    expect(rows(/^media-calendar-row-/)).toEqual(['media-calendar-row-f9', 'media-calendar-row-f9'])
+    expect(screen.getByText('2 releases of 3')).toBeTruthy()
+  })
+
+  it('no release found is not an empty calendar, and one press shows them all again', async () => {
+    open({ listFollowed: LIST, calendar: AHEAD })
+    tab('Calendar')
+    await screen.findAllByTestId('media-calendar-row-f9')
+    searchCalendar('zzyq')
+    expect(screen.getByText('No release looks like “zzyq”')).toBeTruthy()
+    expect(screen.queryByText(/Nothing announced/)).toBeNull()
+    fireEvent.click(screen.getByText('Clear the search'))
+    expect(rows(/^media-calendar-row-/)).toHaveLength(3)
+  })
+
+  it('an empty calendar is said to be empty also with a text, and an unread one has no field', async () => {
+    open({ listFollowed: LIST, calendar: [] })
+    tab('Calendar')
+    await screen.findByText(/Nothing announced/)
+    searchCalendar('river')
+    expect(screen.getByText(/Nothing announced/)).toBeTruthy()
+    cleanup()
+    open({ listFollowed: LIST, calendar: refuse() })
+    tab('Calendar')
+    await screen.findByText('Could not load the calendar')
+    expect(screen.queryByTestId('media-calendar-search')).toBeNull()
   })
 })

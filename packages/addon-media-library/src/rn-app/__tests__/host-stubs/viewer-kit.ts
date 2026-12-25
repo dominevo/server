@@ -26,6 +26,20 @@ export function setKitMaxAppSections(max: number | undefined): void {
   KIT_MAX_APP_SECTIONS = max
 }
 
+export const matchesQuery = (text: string, query: string): boolean =>
+  text.toLowerCase().includes(query.trim().toLowerCase())
+
+type FuzzySearch = <T>(
+  items: readonly T[],
+  query: string,
+  textOf: (item: T) => string | readonly (string | null | undefined)[],
+) => readonly T[]
+/** The kit has it from host API 33 on. */
+export let fuzzySearch: FuzzySearch | undefined
+export function setKitFuzzySearch(search: FuzzySearch | undefined): void {
+  fuzzySearch = search
+}
+
 export const useKitLanguage = (): { readonly preference: string; readonly resolved: string } => ({
   preference: 'en',
   resolved: 'en',
