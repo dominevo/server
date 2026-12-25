@@ -1644,6 +1644,7 @@ async function bootstrap() {
     // it end-to-end (see the notifier icon routes).
     registerAddonPathGuard(fastify, {
       hasDataPlane: (id) => dataPlaneRegistry.has(id),
+      isDataPlanePath: (id, subPath) => dataPlaneRegistry.match(id, subPath) !== null,
       logger: addonGateLogger,
     })
     fastify.all<{

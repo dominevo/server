@@ -262,7 +262,7 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
       clientRes.destroy()
       return
     }
-    clientRes.writeHead(502, { 'content-type': 'application/json' })
+    clientRes.writeHead(502, { 'content-type': 'application/json', 'cache-control': 'no-store' })
     clientRes.end(JSON.stringify({ error: 'data-plane upstream error', detail: String(err) }))
   })
 

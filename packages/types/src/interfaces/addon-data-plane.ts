@@ -58,7 +58,8 @@ export interface AddonDataPlane {
    * Host a data-plane reachable at `/addon/<addonId>/<prefix>/*` through the hub.
    * Binds a localhost listener in this process and registers it with the hub.
    * Returns a handle; `dispose()` (also run automatically on shutdown) tears the
-   * listener down and deregisters it.
+   * listener down and deregisters it. The handler's own `cache-control` reaches the client; every answer the
+   * framework or the hub gives by itself (401, 403, 404, 429, 500, 502) is `no-store`.
    */
   serve(options: AddonDataPlaneServeOptions): Promise<AddonDataPlaneHandle>
   /**

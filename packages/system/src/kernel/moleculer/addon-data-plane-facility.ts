@@ -56,6 +56,9 @@ function trimSlashes(s: string): string {
   return s.replace(/^\/+/, '').replace(/\/+$/, '')
 }
 
+/** On the listener's own answers. A handler's answer keeps the cache header the handler wrote. */
+const NO_STORE = { 'cache-control': 'no-store' } as const
+
 export function createAddonDataPlaneFacility(args: {
   readonly addonId: string
   readonly logger: IScopedLogger
@@ -128,12 +131,12 @@ export function createAddonDataPlaneFacility(args: {
 
   const route = (req: IncomingMessage, res: ServerResponse): void => {
     if (req.headers[DATAPLANE_SECRET_HEADER] !== secret) {
-      res.writeHead(403).end()
+      res.writeHead(403, NO_STORE).end()
       return
     }
     const best = matchPrefix(req)
     if (best === null) {
-      res.writeHead(404).end()
+      res.writeHead(404, NO_STORE).end()
       return
     }
     Promise.resolve(best.entry.handler(req, res)).catch((err: unknown) => {
@@ -143,8 +146,9 @@ export function createAddonDataPlaneFacility(args: {
           error: err instanceof Error ? err.message : String(err),
         },
       })
-      if (!res.headersSent) res.writeHead(500).end()
-      else res.end()
+      if (!res.headersSent) res.writeHead(500, NO_STORE).end()
+      // Ending it would make a part look like the whole answer.
+      else if (!res.writableEnded) res.destroy()
     })
   }
 

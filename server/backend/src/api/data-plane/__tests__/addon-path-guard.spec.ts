@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { proxyToUpstream } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canonicalPathOf, registerAddonPathGuard } from '../addon-path-guard.js'
@@ -28,7 +30,11 @@ afterEach(async () => {
 /** A hub-shaped route: the guard in front, the route echoing what it would match and forward. */
 async function start(): Promise<number> {
   app = Fastify()
-  registerAddonPathGuard(app, { hasDataPlane: (id) => id === 'dp', logger: logger() })
+  registerAddonPathGuard(app, {
+    hasDataPlane: (id) => id === 'dp',
+    isDataPlanePath: (id) => id === 'dp',
+    logger: logger(),
+  })
   app.all('/addon/:addonId/*', async (request) => {
     const c = canonicalPathOf(request)
     return { reached: true, url: request.url, canonical: c }
@@ -118,5 +124,71 @@ describe('main.ts wiring', () => {
     expect(main).toContain('registerAddonPathGuard(fastify')
     expect(main).toContain('canonicalPathOf(request)')
     expect(main).toContain('forwardSubPath')
+  })
+})
+
+describe('the cache header of an answer on an addon path', () => {
+  /** The hub's shape: the guard, a JSON body parser with a limit, a refusal, and a proxied answer. */
+  async function hub(): Promise<string> {
+    const upstream = createServer((_req, res) =>
+      res.writeHead(200, { 'cache-control': 'private, max-age=3600' }).end('image'),
+    )
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
+    const upstreamAddress = upstream.address()
+    if (upstreamAddress === null || typeof upstreamAddress === 'string') throw new Error('no port')
+    app = Fastify({ bodyLimit: 10 })
+    app.addHook('onClose', async () => {
+      upstream.closeAllConnections()
+      upstream.close()
+    })
+    registerAddonPathGuard(app, {
+      hasDataPlane: (id) => id === 'dp',
+      isDataPlanePath: (_id, subPath) => subPath.startsWith('files/'),
+      logger: logger(),
+    })
+    app.all<{ Querystring: { refuse?: string } }>('/addon/:addonId/*', async (request, reply) => {
+      const { refuse } = request.query
+      if (refuse !== undefined) return reply.status(Number(refuse)).send({ error: 'refused' })
+      reply.hijack()
+      proxyToUpstream({
+        baseUrl: `http://127.0.0.1:${upstreamAddress.port}`,
+        secret: 's',
+        upstreamPath: '/x',
+        clientReq: request.raw,
+        clientRes: reply.raw,
+      })
+    })
+    return app.listen({ port: 0, host: '127.0.0.1' })
+  }
+  const cacheOf = async (response: Response): Promise<unknown> => {
+    await response.arrayBuffer()
+    return [response.status, response.headers.get('cache-control')]
+  }
+
+  it('is no-store on every answer the hub writes itself, framework errors included', async () => {
+    const base = await hub()
+    for (const status of [401, 403, 429, 500])
+      expect(await cacheOf(await fetch(`${base}/addon/dp/files/a?refuse=${status}`))).toEqual([
+        status,
+        'no-store',
+      ])
+    const post = (type: string) =>
+      fetch(`${base}/addon/dp/files/a`, {
+        method: 'POST',
+        headers: { 'content-type': type },
+        body: JSON.stringify({ long: 'body body' }),
+      })
+    expect(await cacheOf(await post('application/json'))).toEqual([413, 'no-store'])
+    expect(await cacheOf(await post('application/unknown'))).toEqual([415, 'no-store'])
+    expect(await cacheOf(await fetch(`${base}/addon/dp/files/a%2fb`))).toEqual([400, 'no-store'])
+  })
+
+  it("is the addon's own on an answer the addon gave, and untouched off the data plane", async () => {
+    const base = await hub()
+    expect(await cacheOf(await fetch(`${base}/addon/dp/files/a`))).toEqual([
+      200,
+      'private, max-age=3600',
+    ])
+    expect(await cacheOf(await fetch(`${base}/addon/dp/page?refuse=404`))).toEqual([404, null])
   })
 })
