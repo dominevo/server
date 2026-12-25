@@ -7,7 +7,7 @@ import { createElement, Fragment } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MediaAdminSection } from '../MediaAdminSection.js'
+import { MediaSettingsBody } from '../MediaSettingsScreen.js'
 import { MediaBrowseScreen } from '../MediaBrowseScreen.js'
 import { MediaHomeScreen } from '../MediaHomeScreen.js'
 import { MediaListScreen } from '../MediaListScreen.js'
@@ -167,12 +167,13 @@ describe('the limits an administrator sees', () => {
         return answer(NORA)
       },
     }
-    mountScreen(createElement(MediaAdminSection), hub)
+    mountScreen(createElement(MediaSettingsBody), hub)
     expect(asked).toBe(0)
     cleanup()
-    const view = mountScreen(createElement(MediaAdminSection), hub, (host) => {
+    const view = mountScreen(createElement(MediaSettingsBody), hub, (host) => {
       host.isAdmin = true
     })
+    fireEvent.click(view.getByRole('tab', { name: 'People' }))
     await view.findByTestId('media-age-person-nora')
   })
 })

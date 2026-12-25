@@ -163,7 +163,10 @@ export const IT: MediaCatalog = {
     'media.blocks.removeMessage': 'Tutti lo vedranno di nuovo.',
     'media.blocks.kindSeries': 'Serie',
     'media.blocks.kindMovie': 'Film',
-    'media.settings.administration': 'Amministrazione',
+    'media.settings.tabYou': 'Per te',
+    'media.settings.tabLibrary': 'Libreria',
+    'media.settings.tabServices': 'Servizi',
+    'media.settings.tabPeople': 'Persone',
     'media.settings.autoplayNext': 'Riproduci il prossimo episodio in automatico',
     'media.settings.autoplayNextHint':
       'Quando un episodio finisce, il successivo parte dopo un breve conto alla rovescia.',

@@ -1,6 +1,9 @@
 /**
- * MediaSettingsScreen — the media surface's own settings, in two groups that say where each one
- * applies. The playback preferences are the signed-in PERSON's and the hub keeps them: they follow
+ * MediaSettingsScreen — the Media settings. An administrator has four tabs: You, Library, Services and
+ * People; anybody else has only the first, so no tabs are drawn for them. A tab that was opened stays
+ * mounted behind the others: a change that was not saved is still there, with its Save / Discard.
+ *
+ * "You" is two groups that say where each one applies. The playback preferences are the signed-in PERSON's and the hub keeps them: they follow
  * the person to every device. The subtitle size stays on this device, because a large screen and
  * a small one want different sizes. Each applies at once (no Save / Discard).
  *
@@ -9,7 +12,7 @@
  * offers a retry. A hub that has no per-person preferences yet says so, and the values stay on
  * this device. Only when the hub keeps them does the title say "on all your devices".
  */
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { SUBTITLE_SIZES, useMediaPrefsStore, type SubtitleSize } from './media-prefs-store.js'
@@ -20,17 +23,25 @@ import {
 } from './media-next-episode.js'
 import { languageName, PREFERRED_LANGUAGES } from './media-tracks.js'
 import {
+  SegmentedTabs,
   Section,
   SelectRow,
   ToggleRow,
+  useKitIsAdmin,
   useKitLanguage,
   useKitTheme,
   type SelectOption,
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
-import { MediaAdminSection } from './MediaAdminSection.js'
+import { HAS_ADMIN_KIT, MediaAdminForm, MediaPeopleSettings } from './MediaAdminSection.js'
 import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
+import {
+  LIBRARY_SECTIONS,
+  MEDIA_SETTINGS_TABS,
+  SERVICES_SECTIONS,
+  type MediaSettingsTab,
+} from './media-settings-tabs.js'
 import { useMediaDevice } from './use-media-device.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
@@ -47,6 +58,9 @@ const SUBTITLE_SIZE_LABEL: Record<SubtitleSize, string> = {
   large: 'media.player.subtitleSizeLarge',
 }
 
+const PAGE_MAX_WIDTH = 760
+const TABS_MAX_WIDTH = 520
+
 export function MediaSettingsScreen(): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
@@ -62,6 +76,55 @@ export function MediaSettingsScreen(): React.JSX.Element {
 
 /** The settings without a page of their own: the kit's Settings page draws the bar and the scroller. */
 export function MediaSettingsBody(): React.JSX.Element {
+  // Evaluated once per app, so the hook inside is either always or never called.
+  return HAS_ADMIN_KIT ? <GatedSettings /> : <YourSettings />
+}
+
+function GatedSettings(): React.JSX.Element {
+  const t = useMediaT()
+  const isAdmin = useKitIsAdmin()
+  const [tab, setTab] = useState<MediaSettingsTab>('you')
+  const [opened, setOpened] = useState<readonly MediaSettingsTab[]>(['you'])
+  const active = isAdmin ? tab : 'you'
+  const open = (next: MediaSettingsTab): void => {
+    setTab(next)
+    setOpened((current) => (current.includes(next) ? current : [...current, next]))
+  }
+  return (
+    <View style={styles.tabbed}>
+      {isAdmin ? (
+        <View style={styles.tabs}>
+          <SegmentedTabs<MediaSettingsTab>
+            options={MEDIA_SETTINGS_TABS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+            value={active}
+            onChange={open}
+            testID="media-settings-tabs"
+          />
+        </View>
+      ) : null}
+      {opened
+        .filter((id) => isAdmin || id === 'you')
+        .map((id) => (
+          <View key={id} style={id === active ? null : styles.behind}>
+            <TabBody id={id} />
+          </View>
+        ))}
+    </View>
+  )
+}
+
+interface TabBodyProps {
+  readonly id: MediaSettingsTab
+}
+
+function TabBody({ id }: TabBodyProps): React.JSX.Element {
+  if (id === 'library') return <MediaAdminForm sectionIds={LIBRARY_SECTIONS} />
+  if (id === 'services') return <MediaAdminForm sectionIds={SERVICES_SECTIONS} />
+  if (id === 'people') return <MediaPeopleSettings />
+  return <YourSettings />
+}
+
+function YourSettings(): React.JSX.Element {
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
@@ -191,7 +254,6 @@ export function MediaSettingsBody(): React.JSX.Element {
         />
       </Section>
       <MediaMyAgeLimit />
-      <MediaAdminSection />
     </View>
   )
 }
@@ -199,7 +261,11 @@ export function MediaSettingsBody(): React.JSX.Element {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   content: { padding: SCREEN_GUTTER },
-  body: { gap: SPACING.xl },
+  // A row on a wide window keeps its value near its label.
+  tabbed: { gap: SPACING.xl, maxWidth: PAGE_MAX_WIDTH },
+  tabs: { maxWidth: TABS_MAX_WIDTH },
+  behind: { display: 'none' },
+  body: { gap: SPACING.xl, maxWidth: PAGE_MAX_WIDTH },
   note: { fontSize: TYPOGRAPHY.size.sm, paddingHorizontal: SPACING.md },
   failed: { gap: SPACING.md },
   retry: { flexDirection: 'row', paddingHorizontal: SPACING.md },

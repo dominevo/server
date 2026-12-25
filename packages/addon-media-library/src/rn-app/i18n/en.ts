@@ -161,7 +161,10 @@ export const EN: MediaCatalog = {
     'media.blocks.removeMessage': 'Everyone will see it again.',
     'media.blocks.kindSeries': 'Series',
     'media.blocks.kindMovie': 'Movie',
-    'media.settings.administration': 'Administration',
+    'media.settings.tabYou': 'You',
+    'media.settings.tabLibrary': 'Library',
+    'media.settings.tabServices': 'Services',
+    'media.settings.tabPeople': 'People',
     'media.settings.autoplayNext': 'Play the next episode automatically',
     'media.settings.autoplayNextHint':
       'When an episode ends, the next one starts after a short countdown.',
