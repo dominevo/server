@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.147] - 2026-12-25
+
 ### Added
 
 - An addon can say what a notification or an event is about, and the hub asks it who may be told (capability notification-audience).

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-dlna",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DLNA device-provider addon for Dominevo — finds the media renderers of TVs over SSDP and adopts each as a media player",
   "keywords": [
     "dominevo",
@@ -61,7 +61,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.216"
+      "server": ">=0.1.217"
     }
   },
   "files": [

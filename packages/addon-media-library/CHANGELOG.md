@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-25
+
 ### Added
 
 - Notifications about films and episodes respect hidden titles and age limits, the "Ready to watch" rules included.

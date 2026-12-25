@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.96] - 2026-12-25
+
 ### Added
 
 - A notification about something a person may not see (a hidden title, an age limit) no longer reaches them, alone, in a group or in a grouped summary; it is kept out of their history too.

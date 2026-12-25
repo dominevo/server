@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.217] - 2026-12-25
+
 ### Added
 
 - New capability notification-audience: an addon with limited content is asked before each notification who may see it.
