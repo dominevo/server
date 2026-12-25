@@ -340,6 +340,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
 - A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
 - A file an addon stops sending half-way now ends as a cut download; before, the browser waited for ever
+- A media renderer that comes back on another port, or shares its host with another one, is noticed at once by passive discovery; a scan for several UPnP device versions takes no longer than one
 
 ## [1.2.537] - 2026-11-01
 

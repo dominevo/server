@@ -490,7 +490,8 @@ async function runSsdp(
   subnets: ResolvedSubnets,
   c: Collector,
 ): Promise<void> {
-  for (const target of new Set(entries.map((e) => e.mode.searchTarget))) {
+  // Side by side: a listen is seconds long, and one provider may ask for a type in several versions.
+  const search = async (target: string): Promise<void> => {
     const payload = Buffer.from(
       `M-SEARCH * HTTP/1.1\r\nHOST: ${WSD_GROUP}:${SSDP_PORT}\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: ${target}\r\n\r\n`,
     )
@@ -520,6 +521,7 @@ async function runSsdp(
       }
     }
   }
+  await Promise.all([...new Set(entries.map((e) => e.mode.searchTarget))].map(search))
 }
 
 // ── UDP broadcast ───────────────────────────────────────────────────────────
