@@ -9,6 +9,8 @@ applies-to:
   - packages/types/src/schemas/dashboard-auto-widgets.ts
   - server/backend/src/device-tiles/resolve-widgets.ts
   - server/backend/src/device-tiles/fleet-snapshot.ts
+  - server/backend/src/device-tiles/device-facts.ts
+  - server/backend/src/device-tiles/shared-read.ts
   - packages/addon-admin-ui/src/dashboards/widgets/AutoListWidget.tsx
   - packages/addon-admin-ui/src/dashboards/widgets/ComputedValueWidget.tsx
 ---
@@ -33,9 +35,16 @@ answer is made of it after filtering for the person who asks: rows, order, cut, 
 
 - A device the person may not see is not mentioned in a list or a count. In a value, which names its
   devices in the document, it is a reading that is missing.
+- What a device takes from another one, the room of the device it is folded under, is given only to who
+  sees that one too. Without it the device has no room: in the answer, in the order and for a rule that
+  names rooms.
 - What is missing is said, never taken for 0 or for "nothing" (D393, D315). A mean, a median, the
   lowest, the highest and a count are given with how many answered; a sum, a difference and a formula
   give no number without every member. An empty list hides its widget only when everything answered.
+  A device that did not answer is `unread` also under a rule that tests nothing.
+- Readings are put together only when they measure the same thing. Two whose quantity is not known are
+  not the same one: there is no number, and the reason is said (`unknown`).
+- An answer that could not be read again stays, is said to be old and hides nothing.
 - A rule gives no access. A dashboard opens the devices in `devices` alone (D1241), and a row of a
   list is a device the person could already read.
 - Only an administrator writes what a widget is worked out from (`rule`, `op`, `inputs`, `expr`). The
@@ -54,10 +63,25 @@ answer is made of it after filtering for the person who asks: rows, order, cut, 
 - A light switched off from a list keeps its row for five seconds, drawn as off, so that the list does
   not move under the finger.
 
+## Measured
+
+2026-12-25, one run on a loaded development machine (load average 21, Node 24), in-process fakes for
+the device manager and the states, so without the cost of the real ones or of the wait that gathers
+callers. 300 devices, 20 rooms, one call for 20 widgets (10 lists, 10 values of up to 32 readings), a
+person who does not see one device in seven:
+
+| | p50 | p95 |
+| --- | --- | --- |
+| the house is held (200 calls) | 13.0 ms | 29.5 ms |
+| the house is read again (30 calls) | 14.5 ms | 30.8 ms |
+
+The first call took 26.1 ms and asked 69 devices what they offer; the 200 after it asked none. No real
+hub was measured.
+
 ## Enforcement
 
 Specs only. `server/backend/src/device-tiles/__tests__/resolve-widgets.spec.ts` (rights, missing
-readings, one read for many callers), `packages/types/src/__tests__/dashboard-auto-widgets.spec.ts`,
+readings, one read for many callers and never two at a time), `packages/types/src/__tests__/dashboard-auto-widgets.spec.ts`,
 `packages/system/src/builtins/local-auth/dashboards/__tests__/auto-widgets.spec.ts` (who may save),
 and in `packages/addon-admin-ui/src/dashboards` `auto-widgets.spec.tsx`, `pressed-rows.spec.tsx`,
 `auto-list.spec.tsx` and `computed-value.spec.tsx`.
