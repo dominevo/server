@@ -1,0 +1,258 @@
+/**
+ * planning#1550 part A: from a locked phone, an alarm notification can no longer disarm, exclude
+ * an input or arm around an open door. Driven through the real mint, the real app notifier and the
+ * real push builder; the assertion is on what the phone opens.
+ *
+ * Disarm, one per gate:
+ *  - drop `unlockFirst` from one button of `buildAlarmButtons` -> that button's case fails;
+ *  - push the unlock draft into `drafts` -> "each code runs its own button" fails (the drafts are
+ *    matched by position);
+ *  - do not register it in `unlockDrafts` -> every case fails, the flag is dropped;
+ *  - give `arm` an unlock -> "plain arming stays free" fails.
+ */
+import type { AlarmArmMode } from '@dominevo/types'
+import { afterEach, describe, expect, it } from 'vitest'
+import { buildAlarmButtons, type NcAlarmButtonMint } from '../action-buttons.js'
+import type { NcActionGrant, NcAlarmGrant } from '../action-token.js'
+import type { NcOutboxSystemEvent } from '../dispatcher.js'
+import { mintButtons, NC_ALARM_ANNOUNCE_RULE_ID } from '../mint-buttons.js'
+import type { NcOutboxEntry } from '../outbox.js'
+import { createRuleActionHandler } from '../rule-action-plane.js'
+import { callPlane, closeAskServers } from './support/ask-world.js'
+import {
+  group,
+  makePhoneWorld,
+  PHONE_NOW,
+  type PhoneWorld,
+  type PhoneWorldOptions,
+  phone,
+} from './support/phone-world.js'
+
+afterEach(closeAskServers)
+
+const PANEL = 900
+const MODES: readonly AlarmArmMode[] = ['home', 'away', 'night']
+const ANN = phone(7, 'ann')
+
+function world(options: Partial<PhoneWorldOptions> = {}): PhoneWorld {
+  return makePhoneWorld({
+    rule: null,
+    targets: [ANN],
+    panel: { deviceId: PANEL, modes: MODES },
+    ...options,
+  })
+}
+
+const SOURCE = {
+  ruleId: 'r-hall',
+  ruleName: 'Hall',
+  deviceId: 55,
+  recordId: 'ev-55',
+  className: 'person',
+  timestamp: PHONE_NOW - 1_000,
+}
+
+function alarmRow(
+  event: Pick<NcOutboxSystemEvent, 'kind'> & Partial<NcOutboxSystemEvent>,
+  overrides: Partial<NcOutboxEntry> = {},
+): NcOutboxEntry {
+  return {
+    id: `alarm:${event.kind}`,
+    ruleId: NC_ALARM_ANNOUNCE_RULE_ID,
+    targetId: ANN.id,
+    deviceId: PANEL,
+    recordKind: 'system-event',
+    recordId: `t-${event.kind}`,
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: PHONE_NOW,
+    updatedAt: PHONE_NOW,
+    payload: {
+      ruleName: 'Alarm',
+      delivery: 'system-event',
+      priority: 4,
+      media: 'none',
+      subject: {
+        deviceId: PANEL,
+        className: '',
+        zones: [],
+        timestamp: PHONE_NOW,
+        systemEvent: { subject: 'alarm', data: {}, title: 'Alarm', body: 'Alarm', ...event },
+      },
+    },
+    ...overrides,
+  }
+}
+
+const TRIGGERED = { kind: 'alarm-triggered', alarmSource: SOURCE } as const
+const REFUSED = { kind: 'alarm-arm-refused', data: { refusalId: 'refusal-1' } } as const
+
+/** The grant a pushed code names, taken without spending anything else. */
+function grantOf(w: PhoneWorld, code: unknown): NcAlarmGrant {
+  const held = w.tokens.peek(String(code))
+  if (!held.ok || held.grant.kind !== 'alarm') throw new Error(`no alarm grant for ${String(code)}`)
+  return held.grant
+}
+
+describe('the alarm buttons a phone is pushed', () => {
+  it.each([
+    ['Disarm', { kind: 'alarm-armed' } as const, 0, 'disarm'],
+    ['Exclude this input', TRIGGERED, 1, 'bypass-input'],
+    ['Arm anyway', REFUSED, 0, 'arm-anyway'],
+  ])('%s asks for the unlock, and its code runs that button', async (_name, event, at, action) => {
+    const w = world()
+    expect(await w.dispatcher.deliver(alarmRow(event))).toMatchObject({ ok: true })
+    const entry = w.pushes[0]?.act[at]
+    expect(entry).toMatchObject({ t: 'RULE', authenticationRequired: true })
+    expect(grantOf(w, entry?.['c']).action).toBe(action)
+  })
+
+  it('plain arming stays free: one button per mode, none asking for the unlock', async () => {
+    const w = world()
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-disarmed' }))
+    const act = w.pushes[0]?.act ?? []
+    expect(act).toHaveLength(MODES.length)
+    for (const [index, entry] of act.entries()) {
+      expect(entry).not.toHaveProperty('authenticationRequired')
+      expect(grantOf(w, entry['c'])).toMatchObject({ action: 'arm', mode: MODES[index] })
+    }
+  })
+
+  it('each code runs its own button when two of them ask for the unlock', async () => {
+    const w = world()
+    const minted = await mintButtons(w.mintHost, {
+      ruleId: NC_ALARM_ANNOUNCE_RULE_ID,
+      ruleName: 'Alarm',
+      deviceId: PANEL,
+      targetId: ANN.id,
+      systemEvent: { subject: 'alarm', data: {}, title: '', body: '', ...TRIGGERED },
+    })
+    const idIn = (url: string | undefined): string =>
+      new URL(url ?? '').pathname.split('/').at(-1) ?? ''
+    expect(minted.map((b) => b.id)).toEqual(['alarm-disarm', 'alarm-bypass-input'])
+    for (const [index, action] of (['disarm', 'bypass-input'] as const).entries()) {
+      const button = minted[index]
+      expect(grantOf(w, idIn(button?.url)).action).toBe(action)
+      expect(grantOf(w, idIn(button?.unlock?.url)).action).toBe(action)
+      expect(button?.unlock?.url).not.toBe(button?.url)
+    }
+  })
+
+  it('through a notifier group every phone is asked too', async () => {
+    const w = world({
+      targets: [
+        ANN,
+        phone(8, 'bob'),
+        group('g', 'ann', [{ targetId: ANN.id }, { targetId: phone(8, 'bob').id }]),
+      ],
+    })
+    await w.dispatcher.deliver(alarmRow(TRIGGERED, { targetId: 'g' }))
+    expect(w.pushes).toHaveLength(2)
+    for (const push of w.pushes) {
+      expect(push.act.map((a) => a['authenticationRequired'])).toEqual([true, true])
+    }
+  })
+
+  it('a push that takes the place of one already on screen asks again, trimmed copy included', async () => {
+    const w = world()
+    await w.dispatcher.deliver(
+      alarmRow({ kind: 'alarm-pending', alarmSource: SOURCE }, { id: 'd1' }),
+    )
+    await w.dispatcher.deliver(alarmRow({ ...TRIGGERED, body: 'x'.repeat(4_000) }, { id: 'd2' }))
+    const [first, second] = w.pushes
+    // Same rule and device: the second replaces the first on the lock screen.
+    expect(second?.collapseId).toBe(first?.collapseId)
+    expect(first?.act.map((a) => a['authenticationRequired'])).toEqual([true, true])
+    // The second had to be trimmed: the phone fetches the full copy, whose buttons ask as well.
+    expect(second?.step).not.toBe('full')
+    const ref = w.index.refOf('d2') ?? ''
+    const full = w.parked.take({ deliveryRef: ref, deviceId: 7, userId: 'ann' })
+    if (full.kind !== 'hit') throw new Error('the full content must be parked')
+    expect(w.open(full.sealed)['act']).toMatchObject([
+      { t: 'RULE', authenticationRequired: true },
+      { t: 'RULE', authenticationRequired: true },
+    ])
+  })
+
+  it('a button whose unlock link cannot be signed is left out, never sent unlocked', async () => {
+    const w = world()
+    let calls = 0
+    const out = await mintButtons(
+      {
+        ...w.mintHost,
+        deps: {
+          ...w.mintHost.deps,
+          mintActionUrl: async ({ id }) =>
+            (calls += 1) === 1 ? `https://hub.example.com/${id}` : null,
+        },
+      },
+      {
+        ruleId: NC_ALARM_ANNOUNCE_RULE_ID,
+        ruleName: 'Alarm',
+        deviceId: PANEL,
+        targetId: ANN.id,
+        systemEvent: { subject: 'alarm', data: {}, title: '', body: '', kind: 'alarm-armed' },
+      },
+    )
+    expect(out).toEqual([])
+    expect(w.logs.some((l) => l.message.includes('unlock link could not be signed'))).toBe(true)
+  })
+})
+
+describe('what the hub itself checks', () => {
+  /**
+   * NOT a wish, a record of what is true: the unlock is asked by the phone and never proven to the
+   * hub. A caller holding the phone's credential and the code runs the button with no proof.
+   */
+  it('runs a pushed code with no proof of the unlock: the guard is the phone, not the hub', async () => {
+    const w = world()
+    await w.dispatcher.deliver(alarmRow({ kind: 'alarm-armed' }))
+    const ref = w.index.refOf('alarm:alarm-armed')
+    const ran: NcActionGrant[] = []
+    const handler = createRuleActionHandler({
+      index: w.index,
+      registry: w.tokens,
+      run: async (grant) => void ran.push(grant),
+      logger: w.mintHost.logger,
+    })
+    const code = String(w.pushes[0]?.act[0]?.['c'])
+    const reply = await callPlane(handler, `/${ref}/${code}`, 'ann', { method: 'POST' })
+    expect(reply.status).toBe(200)
+    expect(ran.map((g) => (g.kind === 'alarm' ? g.action : g.kind))).toEqual(['disarm'])
+    // Another person's credential is refused, as before.
+    expect((await callPlane(handler, `/${ref}/${code}`, 'bob', { method: 'POST' })).status).toBe(
+      404,
+    )
+  })
+})
+
+describe('buildAlarmButtons', () => {
+  it('asks for a second URL marked unlock on the three buttons that weaken the alarm only', () => {
+    const minted: NcAlarmButtonMint[] = []
+    const base = {
+      panel: { deviceId: PANEL, availableModes: MODES },
+      mintUrl: (input: NcAlarmButtonMint): string => {
+        minted.push(input)
+        return `u${minted.length}`
+      },
+      labels: { disarm: 'd', arm: (m: AlarmArmMode) => m, armAnyway: 'a', bypassInput: 'b' },
+    }
+    const input = { ruleId: 'r', ruleName: 'R', inputDeviceId: 1, cameraId: 2, notedAt: 3 }
+    const all = [
+      ...buildAlarmButtons({ ...base, kind: 'alarm-triggered', bypassable: input }),
+      ...buildAlarmButtons({ ...base, kind: 'alarm-arm-refused', refusalId: 'x' }),
+      ...buildAlarmButtons({ ...base, kind: 'alarm-disarmed' }),
+    ]
+    expect(all.filter((b) => b.unlock !== undefined).map((b) => b.id)).toEqual([
+      'alarm-disarm',
+      'alarm-bypass-input',
+      'alarm-arm-anyway',
+    ])
+    expect(minted.filter((m) => m.unlock === true).map((m) => m.action)).toEqual([
+      'disarm',
+      'bypass-input',
+      'arm-anyway',
+    ])
+  })
+})

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Alarm notifications: Disarm, Bypass until disarm and Arm anyway ask for the phone's unlock first; arming still works from a locked phone
+
 ## [0.1.94] - 2026-12-25
 
 ### Changed

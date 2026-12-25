@@ -233,7 +233,12 @@ export type NcAlarmButtonKind =
   | 'alarm-sensor-bypass'
 
 /** What one alarm button's grant is minted for. */
-export type NcAlarmButtonMint =
+export type NcAlarmButtonMint = NcAlarmButtonGrantSpec & {
+  /** Set for the direct URL a phone runs only after its unlock (see {@link unlockFirst}). */
+  readonly unlock?: true
+}
+
+export type NcAlarmButtonGrantSpec =
   | { readonly actionId: string; readonly action: 'arm'; readonly mode: AlarmArmMode }
   | { readonly actionId: string; readonly action: 'disarm' }
   | { readonly actionId: string; readonly action: 'arm-anyway'; readonly refusalId: string }
@@ -286,6 +291,21 @@ export interface NcAlarmButtonLabels {
   readonly arm: (mode: AlarmArmMode) => string
   readonly armAnyway: string
   readonly bypassInput: string
+}
+
+/**
+ * Disarm, Bypass this input and Arm anyway weaken the alarm, so a notifier that can demand an
+ * unlock asks for it first (planning#1550). Plain arming never carries this: it stays free on a
+ * locked phone. A notifier without `actionUnlock` drops the variant and keeps the plain URL.
+ */
+function unlockFirst(
+  input: BuildAlarmButtonsInput,
+  spec: NcAlarmButtonGrantSpec,
+): Pick<NotificationAction, 'url' | 'unlock'> {
+  return {
+    url: input.mintUrl(spec),
+    unlock: { url: input.mintUrl({ ...spec, unlock: true }) },
+  }
 }
 
 /**
@@ -344,7 +364,7 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
   const disarm: NotificationAction = {
     id: actionId,
     label: input.labels.disarm,
-    url: input.mintUrl({ actionId, action: 'disarm' }),
+    ...unlockFirst(input, { actionId, action: 'disarm' }),
     icon: 'disarm',
     destructive: true,
     mode: 'background',
@@ -362,7 +382,7 @@ export function buildAlarmButtons(input: BuildAlarmButtonsInput): readonly Notif
     {
       id: bypassId,
       label: input.labels.bypassInput,
-      url: input.mintUrl({ actionId: bypassId, action: 'bypass-input', ...bypassable }),
+      ...unlockFirst(input, { actionId: bypassId, action: 'bypass-input', ...bypassable }),
       // Not destructive: it narrows what is watched for THIS arm only, and the
       // disarm ends it. Background, like every alarm button.
       mode: 'background',
@@ -386,7 +406,7 @@ function armAnywayButton(
     {
       id: actionId,
       label: input.labels.armAnyway,
-      url: input.mintUrl({ actionId, action: 'arm-anyway', refusalId }),
+      ...unlockFirst(input, { actionId, action: 'arm-anyway', refusalId }),
       icon: 'arm',
       destructive: true,
       mode: 'background',

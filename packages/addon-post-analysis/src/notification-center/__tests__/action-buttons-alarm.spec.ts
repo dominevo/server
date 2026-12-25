@@ -85,9 +85,13 @@ describe('a REFUSAL offers the Arm anyway bound to it — and only that', () => 
     expect(out[0]?.mode).toBe('background')
     // No mode, no device ids: the panel's refusal record is the authority on
     // both, so an edited URL cannot widen what is excluded.
-    expect(minted).toEqual([
-      { actionId: 'alarm-arm-anyway', action: 'arm-anyway', refusalId: 'refusal:900:away:1000' },
-    ])
+    // Minted twice: the plain link, and the one a phone runs after its unlock (planning#1550).
+    const grant = {
+      actionId: 'alarm-arm-anyway',
+      action: 'arm-anyway',
+      refusalId: 'refusal:900:away:1000',
+    }
+    expect(minted).toEqual([grant, { ...grant, unlock: true }])
   })
 
   it('a refused row with NO refusal id (an older addon wrote it) gets no button', () => {

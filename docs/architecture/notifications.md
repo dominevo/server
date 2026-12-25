@@ -4072,6 +4072,15 @@ min), bound to the (rule, input) pair the row froze in `alarmSource` — see
 because that id is not a stored rule. A node with no panel produces none, and
 says so at INFO.
 
+The buttons that weaken the alarm (Disarm, Bypass until disarm, Arm anyway) also
+carry `unlock.url` (planning#1550), so a phone asks for its unlock before it runs
+them; plain arming stays free on a locked phone. They have no confirm page behind
+them, so when that second link cannot be signed the button is left out with a WARN.
+**The unlock is asked by the phone, not proven to the hub:** `POST action/<dlv>/<code>`
+checks whose delivery it is and that the code is unspent, nothing about an unlock.
+A notifier with no `actionUnlock` that is not the app keeps the plain link and its
+single tap.
+
 ### A confirm button asks for the phone unlock where the notifier can
 
 A rule button with `confirm: true` normally runs nothing on a tap. Its URL opens

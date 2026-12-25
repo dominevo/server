@@ -146,7 +146,7 @@ export interface MintButtonsHost {
   /** Only its presence is read: no actuator wired, no Action button. */
   readonly actionRunner: object | null
   readonly actionTokens: Pick<NcActionTokenRegistry, 'put'>
-  readonly alarmPanel: NcAlarmPanelPort | null
+  readonly alarmPanel: Pick<NcAlarmPanelPort, 'deviceId' | 'availableModes'> | null
   readonly deps: Pick<
     NotificationCenterDeps,
     | 'mintActionUrl'
@@ -221,8 +221,9 @@ export async function mintButtons(
   // draft carries its own TTL: a disarm link must not live as long as a
   // snooze one just because they arrived on the same notification.
   const drafts: NcButtonDraft[] = []
-  // The direct run URLs of confirm buttons (`unlock`), resolved beside the
-  // button that carries them; kept apart so `drafts` stays one per button.
+  // The direct run URLs of buttons that want an unlock first (`unlock`: a confirm
+  // button, an alarm button that weakens the alarm), resolved beside the button
+  // that carries them; kept apart so `drafts` stays one per button.
   const unlockDrafts = new Map<string, NcButtonDraft>()
 
   // 00. The alert's own `invoke`. First, so that on a channel that keeps only
@@ -503,7 +504,7 @@ export async function mintButtons(
               actionId: button.actionId,
               targetId: input.targetId,
             }
-            drafts.push({
+            const draft: NcButtonDraft = {
               id,
               ttlMs: actionTtlMs({ kind: 'alarm', action: button.action }),
               grant: (expiresAt) => {
@@ -540,7 +541,10 @@ export async function mintButtons(
                     }
                 }
               },
-            })
+            }
+            // Apart from `drafts`, which is matched to the buttons by position.
+            if (button.unlock === true) unlockDrafts.set(id, draft)
+            else drafts.push(draft)
             return id
           },
         })
@@ -690,6 +694,15 @@ export async function mintButtons(
     const unlockSlot = action.unlock === undefined ? undefined : unlockDrafts.get(action.unlock.url)
     const unlockUrl =
       unlockSlot === undefined ? null : await signButtonDraft(signer, unlockSlot, now)
+    if (action.unlock !== undefined && unlockUrl === null && action.mode === 'background') {
+      // No confirm page stands behind this button: without its unlock it would run from a
+      // locked phone, so it is left out instead.
+      host.logger.warn('notification button left out: its unlock link could not be signed', {
+        tags: { deviceId: input.deviceId },
+        meta: { ruleId: input.ruleId, targetId: input.targetId, button: action.id },
+      })
+      continue
+    }
     if (action.unlock === undefined || unlockUrl === null) {
       const { unlock: _unlock, ...plain } = action
       resolved.push({ ...plain, url })
