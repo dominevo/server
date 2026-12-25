@@ -397,6 +397,7 @@ describe('registerCorsPolicy — hijacked byte-range media', () => {
       reply.hijack()
       proxyToUpstream({
         baseUrl: `http://127.0.0.1:${address.port}`,
+        principalHeaders: {},
         secret: 's',
         upstreamPath: '/seg.mp4',
         clientReq: request.raw,

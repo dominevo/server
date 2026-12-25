@@ -1,4 +1,4 @@
-import type { AddonHttpRequest } from '@dominevo/types'
+import { type AddonHttpRequest, isHubOwnedRequestHeader } from '@dominevo/types'
 import type { AddonRouteCaller } from '../../auth/addon-route-auth.js'
 
 /** What the hub's addon catch-all knows when it hands a request to a route handler. */
@@ -16,14 +16,17 @@ export interface AddonRouteRequestInput {
 /**
  * The request an addon route handler receives. One builder for the public and
  * the authenticated branch of the catch-all, so the instance the registry
- * resolved reaches the handler on both.
+ * resolved reaches the handler on both. The verified caller travels in `user`; a
+ * caller header is the hub's alone to write, so the client's copy is dropped.
  */
 export function buildAddonRouteRequest(input: AddonRouteRequestInput): AddonHttpRequest {
   return {
     params: input.params,
     query: input.query,
     body: input.body,
-    headers: input.headers,
+    headers: Object.fromEntries(
+      Object.entries(input.headers).filter(([name]) => !isHubOwnedRequestHeader(name)),
+    ),
     ...(input.instanceId !== undefined ? { instanceId: input.instanceId } : {}),
     ...input.caller,
   }

@@ -9,7 +9,7 @@
  */
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import { createAddonDataPlaneFacility, DataPlaneRegistry } from '@dominevo/server/system'
-import type { AddonDataPlaneEndpoint, IScopedLogger } from '@dominevo/types'
+import { type AddonDataPlaneEndpoint, dataPlaneCallerOf, type IScopedLogger } from '@dominevo/types'
 import WebSocket, { WebSocketServer } from 'ws'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
@@ -426,6 +426,20 @@ describe('addon websocket upgrade with a socket ticket (planning#1247)', () => {
     const second = await connect(r.port, `/addon/dash/ui/socket?ticket=${ticket}`)
     expect(second.status).toBe(401)
     expect(JSON.stringify(r.warn.mock.calls)).not.toContain(ticket)
+  })
+
+  it('carries the device binding of the caller, never a forged one, as the HTTP path does', async () => {
+    const r = await rig({ websocket: true })
+    const forged = { 'x-dominevo-device-binding': '99' }
+    for (const principal of [{ ...ADMIN, deviceBinding: CAM }, ADMIN]) {
+      const { ticket } = r.tickets.mint(principal, route)
+      const { ws } = await connect(r.port, `/addon/dash/ui/socket?ticket=${ticket}`, forged)
+      ws?.close()
+    }
+    expect(r.seen.map((headers) => dataPlaneCallerOf({ headers }))).toMatchObject([
+      { kind: 'person', userId: 'u-1', deviceBinding: CAM },
+      { kind: 'person', userId: 'u-1', deviceBinding: null },
+    ])
   })
 
   it('splices out only the ticket pair and leaves the rest of the query byte-exact', async () => {

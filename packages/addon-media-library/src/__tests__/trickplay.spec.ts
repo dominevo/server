@@ -326,7 +326,7 @@ describe('the trickplay plane', () => {
       roots: async () => [root],
       logger,
     })
-    server = createServer((req, res) => void handler(req, res))
+    server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const address = server.address()
     base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
@@ -397,8 +397,8 @@ describe('getItem and the setting', () => {
       height: 1080,
     })
     expect(requests[0]?.durationMs).toBeGreaterThan(0)
-    expect(await store.trickplaySource('arr-movies:m:7')).toEqual(requests[0])
-    expect(await store.trickplaySource('arr-movies:m:404')).toBeNull()
+    expect(await store.trickplaySource('ann', 'arr-movies:m:7')).toEqual(requests[0])
+    expect(await store.trickplaySource('ann', 'arr-movies:m:404')).toBeNull()
   })
 
   it('is on by default', () => {

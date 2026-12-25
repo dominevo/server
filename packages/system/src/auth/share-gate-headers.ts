@@ -13,21 +13,8 @@
  * OPTED IN to that kind (`AddonDataPlaneServeOptions.share`) — a plane that
  * never reads the scope would otherwise serve every device to a link scoped to
  * two. The second is here: the scope's devices reach the plane in headers the
- * HUB sets after validation, and whatever the client sent under those names is
- * stripped first — the gate is the only writer.
+ * HUB sets after validation. Whatever the client sent under those names is dropped
+ * by the proxy that carries the request (`http/reverse-proxy.ts`), so the gate is
+ * the only writer.
  */
-export const SHARE_KIND_HEADER = 'x-dominevo-share-kind'
-export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
-
-/** The forwarded header set without any share header the client supplied. */
-export function stripShareHeaders(
-  headers: Readonly<Record<string, string>>,
-): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [key, value] of Object.entries(headers)) {
-    const lower = key.toLowerCase()
-    if (lower === SHARE_KIND_HEADER || lower === SHARE_DEVICES_HEADER) continue
-    out[key] = value
-  }
-  return out
-}
+export { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from '@dominevo/types'

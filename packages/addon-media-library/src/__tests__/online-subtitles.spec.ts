@@ -67,9 +67,9 @@ describe('online subtitles', () => {
 
   it('a fetched subtitle is a sidecar the existing lister returns, and getItem exposes it', async () => {
     const { store, service } = await rig()
-    expect(await store.subtitleSidecars(ITEM)).toEqual([])
+    expect(await store.subtitleSidecars('ann', ITEM)).toEqual([])
     const track = await service.fetch(ITEM, 777, 'en')
-    const listed = await store.subtitleSidecars(ITEM)
+    const listed = await store.subtitleSidecars('ann', ITEM)
     expect(listed.map((sidecar) => sidecar.id)).toEqual([track.id])
     expect(listed[0]).toMatchObject({ language: 'en', format: 'srt' })
     expect(track.path).toBe(`/addon/media-library/subtitle/${ITEM}/${track.id}`)
@@ -186,7 +186,7 @@ describe('online subtitles', () => {
         meta: expect.objectContaining({ reason: 'no-cues' }),
       }),
     )
-    expect(await store.subtitleSidecars(ITEM)).toEqual([])
+    expect(await store.subtitleSidecars('ann', ITEM)).toEqual([])
     expect(readdirSync(dir)).toEqual([])
   })
 
@@ -231,7 +231,7 @@ describe('online subtitles', () => {
       const track = await service.fetch(ITEM, 9, hostile)
       expect(track.language).toBeNull()
     }
-    const listed = await store.subtitleSidecars(ITEM)
+    const listed = await store.subtitleSidecars('ann', ITEM)
     for (const sidecar of listed) expect(sidecar.filePath.startsWith(dir)).toBe(true)
   })
 
@@ -283,7 +283,7 @@ describe('online subtitles', () => {
         roots: async () => roots,
         logger,
       })
-      server = createServer((req, res) => void handler(req, res))
+      server = createServer((req, res) => void handler(req, res, 'ann'))
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
       const address = server.address()
       base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
@@ -320,10 +320,10 @@ describe('online subtitles', () => {
           ['gamma.en.srt', 'gamma.en.srt'],
         ]),
       )
-      const alone = await store.subtitleSidecars(ITEM)
+      const alone = await store.subtitleSidecars('ann', ITEM)
       store.attachOnlineSubtitles(online)
       await online.save(ITEM, { fileId: 3, language: 'it', content: SRT })
-      const both = await store.subtitleSidecars(ITEM)
+      const both = await store.subtitleSidecars('ann', ITEM)
       expect(both).toHaveLength(2)
       expect(both[0]).toEqual(alone[0])
     })

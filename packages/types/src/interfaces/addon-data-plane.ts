@@ -35,6 +35,31 @@ export const CALLER_IS_ADMIN_HEADER = 'x-dominevo-user-admin'
 export const CALLER_DEVICE_BINDING_HEADER = 'x-dominevo-device-binding'
 
 /**
+ * The scope of a share link (its kind, its device ids comma-separated), written by the hub gate
+ * under the same rules, and only for a link: their presence is what makes a request a link's and
+ * not a person's.
+ */
+export const SHARE_KIND_HEADER = 'x-dominevo-share-kind'
+export const SHARE_DEVICES_HEADER = 'x-dominevo-share-devices'
+
+const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
+  CALLER_USERNAME_HEADER,
+  CALLER_USER_ID_HEADER,
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_DEVICE_BINDING_HEADER,
+  SHARE_KIND_HEADER,
+  SHARE_DEVICES_HEADER,
+])
+
+/**
+ * Whether only the hub may write this request header. Every door that hands a client's request to
+ * an addon drops the client's copy of one, then writes the hub's own.
+ */
+export function isHubOwnedRequestHeader(name: string): boolean {
+  return HUB_OWNED_REQUEST_HEADERS.has(name.toLowerCase())
+}
+
+/**
  * Addon HTTP **data-plane** — a generic, framework-level mechanism for an addon
  * to serve HTTP responses of ANY shape (files with `Range`, live streams, large
  * dynamic payloads) through the **hub's own port**, with the **addon producing

@@ -17,7 +17,11 @@ import {
   type OutgoingHttpHeaders,
 } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { DATAPLANE_SECRET_HEADER, type IScopedLogger } from '@dominevo/types'
+import {
+  DATAPLANE_SECRET_HEADER,
+  type IScopedLogger,
+  isHubOwnedRequestHeader,
+} from '@dominevo/types'
 import {
   discardRequestBody,
   type DiscardLimits,
@@ -29,6 +33,11 @@ export interface ReverseProxyOptions {
   readonly baseUrl: string
   /** Per-listener shared secret injected so the addon trusts the request. */
   readonly secret: string
+  /**
+   * Who the hub verified, in the headers it alone writes; empty when it verified nobody. Required,
+   * so no caller can forward a request without saying it: the client's own copies are dropped here.
+   */
+  readonly principalHeaders: Readonly<Record<string, string>>
   /** Upstream path INCLUDING any query string, leading-slashed (`/7/seg.m4s?x=1`). */
   readonly upstreamPath: string
   readonly clientReq: IncomingMessage
@@ -137,7 +146,11 @@ export function proxyToUpstream(opts: ReverseProxyOptions): void {
   const { baseUrl, secret, upstreamPath, clientReq, clientRes, replayBody } = opts
   const base = new URL(baseUrl)
 
-  const headers: OutgoingHttpHeaders = { ...clientReq.headers }
+  const headers: OutgoingHttpHeaders = {}
+  for (const [name, value] of Object.entries(clientReq.headers)) {
+    if (!isHubOwnedRequestHeader(name)) headers[name] = value
+  }
+  Object.assign(headers, opts.principalHeaders)
   // The upstream is a different host:port — drop the inbound Host and any
   // hop-by-hop framing we shouldn't replay, then stamp the trust secret.
   delete headers.host

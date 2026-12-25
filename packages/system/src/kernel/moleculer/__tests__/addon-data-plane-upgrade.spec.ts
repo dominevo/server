@@ -1,7 +1,7 @@
 /** D1133: the addon side of a data-plane WebSocket upgrade. */
 import { request } from 'node:http'
-import type { IScopedLogger, AddonDataPlaneEndpoint } from '@dominevo/types'
-import { DATAPLANE_SECRET_HEADER } from '@dominevo/types'
+import type { AddonDataPlaneEndpoint, DataPlaneCaller, IScopedLogger } from '@dominevo/types'
+import { DATAPLANE_SECRET_HEADER, dataPlaneCallerOf } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAddonDataPlaneFacility } from '../addon-data-plane-facility.js'
 
@@ -91,5 +91,34 @@ describe('data-plane upgrade on the addon side', () => {
     const { endpoint } = await setup(false)
     expect(endpoint.websocket).toBeUndefined()
     expect(await upgrade(endpoint, '/ui/socket', endpoint.secret)).toBe(404)
+  })
+
+  it('a direct request to the listener with forged caller headers never reaches the handler', async () => {
+    const published: AddonDataPlaneEndpoint[] = []
+    const callers: DataPlaneCaller[] = []
+    const facility = createAddonDataPlaneFacility({
+      addonId: 'dash',
+      logger: logger(),
+      sink: { set: (_id, eps) => published.splice(0, published.length, ...eps) },
+    })
+    disposers.push(() => facility.dispose())
+    await facility.dataPlane.serve({
+      prefix: 'file',
+      access: 'viewer',
+      handler: (req, res) => {
+        callers.push(dataPlaneCallerOf(req))
+        res.writeHead(204).end()
+      },
+    })
+    const url = `${published[0]?.baseUrl ?? ''}/file/1`
+    const forged = { 'x-dominevo-user-id': 'admin-1', 'x-dominevo-user-admin': '1' }
+    expect((await fetch(url, { headers: forged })).status).toBe(403)
+    expect(
+      (await fetch(url, { headers: { ...forged, [DATAPLANE_SECRET_HEADER]: 'guess' } })).status,
+    ).toBe(403)
+    expect(callers).toEqual([])
+    const secret = published[0]?.secret ?? ''
+    await fetch(url, { headers: { ...forged, [DATAPLANE_SECRET_HEADER]: secret } })
+    expect(callers).toMatchObject([{ kind: 'person', userId: 'admin-1' }])
   })
 })

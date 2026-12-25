@@ -1,9 +1,10 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import { extname } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
 import { isItemId } from './naming.js'
+import type { PersonPlaneHandler } from './plane-access.js'
 import { resolveServable } from './servable.js'
 
 export type RangeSpec =
@@ -47,8 +48,8 @@ const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
 export const DEFAULT_STALL_MS = 30_000
 
 export interface FilePlaneDeps {
-  /** The catalogued local path of `itemId`, or `null` — a client never names a path. */
-  readonly lookup: (itemId: string) => Promise<string | null>
+  /** The catalogued local path of `itemId`, or `null` when there is none `userId` may see. A client never names a path. */
+  readonly lookup: (itemId: string, userId: string) => Promise<string | null>
   readonly roots: () => Promise<readonly string[]>
   readonly logger: IScopedLogger
   readonly stallMs?: number
@@ -111,11 +112,9 @@ function reject(res: ServerResponse, status: number, extra?: Record<string, stri
 }
 
 /** The `file` plane: `GET|HEAD /<itemId>` direct-plays the catalogued file with real HTTP Range. */
-export function createFilePlaneHandler(
-  deps: FilePlaneDeps,
-): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+export function createFilePlaneHandler(deps: FilePlaneDeps): PersonPlaneHandler {
   const stallMs = deps.stallMs ?? DEFAULT_STALL_MS
-  return async (req, res) => {
+  return async (req, res, userId) => {
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') return reject(res, 405, { Allow: 'GET, HEAD' })
     const raw = (req.url ?? '/').split('?')[0] ?? '/'
@@ -135,7 +134,7 @@ export function createFilePlaneHandler(
       return reject(res, 404)
     }
     const tags = { itemId }
-    const catalogued = await deps.lookup(itemId)
+    const catalogued = await deps.lookup(itemId, userId)
     if (catalogued === null) {
       deps.logger.info('file request refused: not catalogued', {
         tags,

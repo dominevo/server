@@ -228,12 +228,12 @@ describe('item details: fetched with the match, stored with the item, served as 
 
   it('serves a person’s photo only from the stored credits of that very item', async () => {
     await scan()
-    expect(await store.imageSource(MOVIE, 'person-6384')).toEqual([
+    expect(await store.imageSource('ann', MOVIE, 'person-6384')).toEqual([
       { kind: 'remote', url: 'https://image.tmdb.org/t/p/w185/k.jpg' },
     ])
-    expect(await store.imageSource(MOVIE, 'person-30')).toEqual([])
-    expect(await store.imageSource(EPISODE, 'person-6384')).toEqual([])
-    expect(await store.imageSource(MOVIE, 'person-1')).toEqual([])
+    expect(await store.imageSource('ann', MOVIE, 'person-30')).toEqual([])
+    expect(await store.imageSource('ann', EPISODE, 'person-6384')).toEqual([])
+    expect(await store.imageSource('ann', MOVIE, 'person-1')).toEqual([])
   })
 
   it('keeps the stored details when a later fetch fails, and says so in the log', async () => {
@@ -323,7 +323,7 @@ describe('item details: fetched with the match, stored with the item, served as 
       photo: 'https://evil.example.com/k.jpg',
     }))
     await real.db.upsertMany(ITEMS, ['id'], [{ ...row, details: { ...details, cast } }])
-    expect(await store.imageSource(MOVIE, 'person-6384')).toEqual([])
+    expect(await store.imageSource('ann', MOVIE, 'person-6384')).toEqual([])
     expect((await store.getItemDetails('ann', MOVIE))?.cast[0]?.photoPath).toBeNull()
     expect(isPersonPhotoUrl('https://image.tmdb.org/t/p/w185/k.jpg')).toBe(true)
     expect(isPersonPhotoUrl('http://image.tmdb.org/t/p/w185/k.jpg')).toBe(false)

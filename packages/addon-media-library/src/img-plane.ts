@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
 import {
@@ -10,6 +10,7 @@ import {
 } from './image-source.js'
 import { type ImageKind, isImageKind } from './item-details.js'
 import { hashKey, isItemId } from './naming.js'
+import type { PersonPlaneHandler } from './plane-access.js'
 import { resolveServable } from './servable.js'
 import {
   httpRemoteFetch,
@@ -44,8 +45,12 @@ export const httpImageFetch: ImageFetch = async (url, apiKey) => {
 export { httpRemoteFetch, type RemoteFetch }
 
 export interface ImagePlaneDeps {
-  /** Candidates in order of preference; the first that yields an image wins. */
-  readonly source: (itemId: string, which: ImageKind) => Promise<readonly ImageSource[]>
+  /** Candidates in order of preference, none when `userId` may not see the item; the first that yields an image wins. */
+  readonly source: (
+    itemId: string,
+    which: ImageKind,
+    userId: string,
+  ) => Promise<readonly ImageSource[]>
   readonly fetchRemote: RemoteFetch
   /** The folders a local image may live in; with none, no local image is served. */
   readonly roots?: () => Promise<readonly string[]>
@@ -96,10 +101,27 @@ function end(res: ServerResponse, status: number): void {
   res.end()
 }
 
+/** Run `start` once for the requests that name `key` at the same time. */
+async function shared<T>(
+  flights: Map<string, Promise<T>>,
+  key: string,
+  start: () => Promise<T>,
+): Promise<T> {
+  const running = flights.get(key)
+  if (running !== undefined) return running
+  const flight = start()
+  flights.set(key, flight)
+  try {
+    return await flight
+  } finally {
+    flights.delete(key)
+  }
+}
+
 /** The `img` plane: `GET /<itemId>/poster|fanart`, fetched from the arr once and cached on disk. */
-export function createImagePlaneHandler(
-  deps: ImagePlaneDeps,
-): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+export function createImagePlaneHandler(deps: ImagePlaneDeps): PersonPlaneHandler {
+  /** One lookup at a time per person and image, one load at a time per image. */
+  const lookups = new Map<string, Promise<readonly ImageSource[]>>()
   const inFlight = new Map<string, Promise<Buffer | null>>()
 
   const now = deps.now ?? Date.now
@@ -159,8 +181,12 @@ export function createImagePlaneHandler(
     return deps.fetchImage(url, arr.apiKey)
   }
 
-  const load = async (itemId: string, which: ImageKind): Promise<Buffer | null> => {
-    for (const found of await deps.source(itemId, which)) {
+  const load = async (
+    itemId: string,
+    which: ImageKind,
+    sources: readonly ImageSource[],
+  ): Promise<Buffer | null> => {
+    for (const found of sources) {
       const bytes = await loadOne(itemId, which, found)
       if (bytes !== null) return bytes
     }
@@ -239,7 +265,7 @@ export function createImagePlaneHandler(
     }
   }
 
-  return async (req, res) => {
+  return async (req, res, userId) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405)
     const parts = ((req.url ?? '/').split('?')[0] ?? '/').replace(/^\//, '').split('/')
     const [rawId, which] = parts
@@ -256,14 +282,13 @@ export function createImagePlaneHandler(
       return end(res, 404)
     }
     const flightKey = `${itemId}:${which}`
-    const pending = inFlight.get(flightKey) ?? load(itemId, which)
-    inFlight.set(flightKey, pending)
-    let bytes: Buffer | null
-    try {
-      bytes = await pending
-    } finally {
-      inFlight.delete(flightKey)
-    }
+    // Asked for THIS person before the shared load: one who may not see the item never joins the
+    // load of one who may.
+    const sources = await shared(lookups, `${flightKey}:${userId}`, () =>
+      deps.source(itemId, which, userId),
+    )
+    if (sources.length === 0) return end(res, 404)
+    const bytes = await shared(inFlight, flightKey, () => load(itemId, which, sources))
     const contentType = bytes === null ? null : typeOf(bytes)
     if (bytes === null || contentType === null) return end(res, 404)
     res.writeHead(200, {

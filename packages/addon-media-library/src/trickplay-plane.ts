@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import type { IScopedLogger } from '@dominevo/types'
 import { isItemId } from './naming.js'
+import type { PersonPlaneHandler } from './plane-access.js'
 import { resolveServable } from './servable.js'
 import { TRICKPLAY_FILE_NAME, type TrickplayService, type TrickplaySource } from './trickplay.js'
 
 export interface TrickplayPlaneDeps {
-  /** The catalogued file of `itemId`; `null` when it has none. */
-  readonly source: (itemId: string) => Promise<TrickplaySource | null>
+  /** The catalogued file of `itemId`; `null` when it has none, or `userId` may not see it. */
+  readonly source: (itemId: string, userId: string) => Promise<TrickplaySource | null>
   readonly cache: Pick<TrickplayService, 'fileFor'>
   readonly roots: () => Promise<readonly string[]>
   readonly logger: IScopedLogger
@@ -19,10 +20,8 @@ function reject(res: ServerResponse, status: number, extra?: Record<string, stri
 }
 
 /** The `trickplay` plane: `GET|HEAD /<itemId>/index.vtt` and `/<itemId>/sprite-<n>.jpg`. */
-export function createTrickplayPlaneHandler(
-  deps: TrickplayPlaneDeps,
-): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
-  return async (req, res) => {
+export function createTrickplayPlaneHandler(deps: TrickplayPlaneDeps): PersonPlaneHandler {
+  return async (req, res, userId) => {
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') return reject(res, 405, { Allow: 'GET, HEAD' })
     const rawPath = (req.url ?? '/').split('?')[0] ?? '/'
@@ -51,7 +50,7 @@ export function createTrickplayPlaneHandler(
       return reject(res, 404)
     }
     // The client names an item and a file name; the media path and the cache path come only from here.
-    const source = await deps.source(itemId)
+    const source = await deps.source(itemId, userId)
     if (source === null) {
       deps.logger.info('trickplay request refused: the item has no file', {
         tags,

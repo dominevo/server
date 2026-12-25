@@ -237,7 +237,7 @@ describe('the subtitle plane', () => {
       roots: async () => [root],
       logger,
     })
-    server = createServer((req, res) => void handler(req, res))
+    server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const address = server.address()
     base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`

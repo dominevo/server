@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the seek bar of the player and of the TV remote follows the finger without moving the page, a video that does not start says it is loading and offers Retry from the same point after 30 seconds, and a film brought back from a TV opens in a new player where the TV was
 - Media app: a film that loads but does not start no longer loses its saved position, Retry goes back to where it was to start, and the TV remote's bar keeps the place you chose until the TV gets there
 - Media app: a video that cannot resume where you left it now plays from the start, says so and keeps your place instead of stopping after 30 seconds; a video that takes too long also offers From the beginning; a place chosen while paused is kept when you close
+### Changed
+
+- A title hidden from a person can no longer be opened by them through a saved address: video, subtitles, scrub thumbnails and pictures answer as if it did not exist, and a link already given to a TV stops
 
 ## [0.1.49] - 2026-12-24
 

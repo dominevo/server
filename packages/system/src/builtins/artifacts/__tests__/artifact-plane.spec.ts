@@ -529,11 +529,12 @@ describe('PUT /upload/<ticket>', () => {
 describe('PUT /upload/<ticket> through the hub proxy', () => {
   const owned = { owner, read: { kind: 'signed-in' } as const }
 
-  /** The hub in front of the plane: the only way a client ever reaches it. */
+  /** The hub in front of the plane: the only way a client ever reaches it. It names `u1`. */
   async function hubInFrontOf(fx: Fixture): Promise<number> {
     const hub = createServer((clientReq, clientRes) => {
       proxyToUpstream({
         baseUrl: fx.base,
+        principalHeaders: headersOf({ user: 'u1' }),
         secret: 'secret',
         upstreamPath: clientReq.url ?? '/',
         clientReq,

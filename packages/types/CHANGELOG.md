@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
+### Changed
+
+- Addon data planes can ask who is calling: a person, a share link, or not known (dataPlaneCallerOf)
 
 ## [0.1.143] - 2026-12-25
 

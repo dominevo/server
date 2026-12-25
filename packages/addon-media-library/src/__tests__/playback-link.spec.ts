@@ -67,6 +67,7 @@ async function startRig(): Promise<Rig> {
       roots: async () => [root],
       logger,
     }),
+    hiddenFrom: async () => new Set(),
     logger,
   })
   const server = createServer((req, res) => {
@@ -81,6 +82,7 @@ async function startRig(): Promise<Rig> {
 function mint(rig: Rig, itemId: string): ReturnType<typeof buildPlaybackLinks> {
   return buildPlaybackLinks({
     planeBase: '/addon/media-library',
+    userId: 'ann',
     itemId,
     sidecarIds: ['en'],
     durationMs: 2 * HOUR,
@@ -142,6 +144,13 @@ describe('media playback link plane', () => {
     expect((await fetch(`${rig.base}/subtitle/${encodeURIComponent(A)}/en${sig}`)).status).toBe(403)
   })
 
+  it('refuses a link whose person was swapped or removed', async () => {
+    const own = planeUrl(rig, mint(rig, A).video)
+    expect(own).toContain('u=ann&')
+    expect((await fetch(own.replace('u=ann', 'u=bob'))).status).toBe(403)
+    expect((await fetch(own.replace('u=ann&', ''))).status).toBe(403)
+  })
+
   it('refuses a tampered expiry, a missing signature and a truncated one', async () => {
     const links = mint(rig, A)
     const url = new URL(planeUrl(rig, links.video))
@@ -166,6 +175,7 @@ describe('media playback link plane', () => {
   it('refuses a link signed with another secret', async () => {
     const other = buildPlaybackLinks({
       planeBase: '/addon/media-library',
+      userId: 'ann',
       itemId: A,
       sidecarIds: [],
       durationMs: null,

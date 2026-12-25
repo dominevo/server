@@ -210,9 +210,9 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     expect((await store.getItem('ann', MOVIE))?.posterPath).toBe(
       '/addon/media-library/img/arr-movies:m:7/poster',
     )
-    expect(await store.imageSource(MOVIE, 'poster')).toMatchObject([{ kind: 'frame' }])
-    expect(await store.imageSource(MOVIE, 'fanart')).toEqual([])
-    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([
+    expect(await store.imageSource('ann', MOVIE, 'poster')).toMatchObject([{ kind: 'frame' }])
+    expect(await store.imageSource('ann', MOVIE, 'fanart')).toEqual([])
+    expect(await store.imageSource('ann', 'arr-series:e:201', 'poster')).toEqual([
       { kind: 'remote', url: 'https://artworks.example.com/e/201.jpg' },
     ])
     const [uno] = await store.queryItems({ where: { id: 'arr-series:e:201' } })
@@ -220,15 +220,15 @@ describe('LibraryStore progress and reads over the real SQLite store', () => {
     await real.db.upsertMany(ITEMS, ['id'], [{ ...uno, posterSource: 'http://x.test/a.jpg' }])
     logger.lines.length = 0
     // an absolute http cover is handed to the arr door, which fetches it only on the arr's own origin
-    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([
+    expect(await store.imageSource('ann', 'arr-series:e:201', 'poster')).toEqual([
       { kind: 'arr', path: 'http://x.test/a.jpg', sourceId: 'arr-series' },
     ])
     await real.db.upsertMany(ITEMS, ['id'], [{ ...uno, posterSource: 'ftp://x.test/a.jpg' }])
-    expect(await store.imageSource('arr-series:e:201', 'poster')).toEqual([])
+    expect(await store.imageSource('ann', 'arr-series:e:201', 'poster')).toEqual([])
     expect(
       logger.lines.find((line) => line.message === 'image skipped: no usable source')?.tags,
     ).toEqual({ itemId: 'arr-series:e:201' })
-    expect(await store.imageSource('arr-series:e:101', 'poster')).toMatchObject([
+    expect(await store.imageSource('ann', 'arr-series:e:101', 'poster')).toMatchObject([
       { kind: 'arr', path: '/MediaCover/1/101-720.jpg' },
       { kind: 'frame' },
     ])

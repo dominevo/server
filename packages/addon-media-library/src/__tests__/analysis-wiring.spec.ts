@@ -60,7 +60,7 @@ describe('what tells the analysis gate that someone is playing', () => {
       logger: recordingLogger(),
       onStream: () => gate.notePlayback(),
     })
-    const server = createServer((req, res) => void handler(req, res))
+    const server = createServer((req, res) => void handler(req, res, 'ann'))
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     try {
       const address = server.address()

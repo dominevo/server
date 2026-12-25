@@ -7,8 +7,10 @@
  * the snapshot link pattern (D720) over the same two handlers: a cap method mints a link, a PUBLIC
  * plane verifies it and delegates, so the HMAC is the authority and Range works untouched (D1147).
  *
- * What is signed: `<kind>:<itemId>[/<sidecarId>]` and the expiry. The kind and the item are inside the
- * signature, so a link for item A cannot fetch item B and a video link cannot fetch a subtitle.
+ * What is signed: `<kind>:<userId>:<itemId>[/<sidecarId>]` and the expiry. The kind and the item are
+ * inside the signature, so a link for item A cannot fetch item B and a video link cannot fetch a
+ * subtitle. The person is the one the link was minted for: whoever holds the link sees what that
+ * person may see now, not what they could see when it was made (D1254).
  * `offsetMs` on a subtitle link is NOT signed: it only shifts cues of the signed file.
  *
  * Pure: the addon owns the secret and the clock.
@@ -46,15 +48,19 @@ export type PlaybackLinkTarget =
   | { readonly kind: 'file'; readonly itemId: string }
   | { readonly kind: 'subtitle'; readonly itemId: string; readonly sidecarId: string }
 
-function signedId(target: PlaybackLinkTarget): string {
+function signedId(userId: string, target: PlaybackLinkTarget): string {
+  // Encoded: an id that holds a `:` cannot read as another person's item.
+  const who = encodeURIComponent(userId)
   return target.kind === 'file'
-    ? `file:${target.itemId}`
-    : `subtitle:${target.itemId}/${target.sidecarId}`
+    ? `file:${who}:${target.itemId}`
+    : `subtitle:${who}:${target.itemId}/${target.sidecarId}`
 }
 
 export interface BuildPlaybackLinksInput {
   /** Root-relative plane base, e.g. `/addon/media-library`. */
   readonly planeBase: string
+  /** The person the links are for: every request of the link is judged as theirs. */
+  readonly userId: string
   readonly itemId: string
   readonly sidecarIds: readonly string[]
   readonly durationMs: number | null
@@ -68,13 +74,19 @@ export interface BuiltPlaybackLinks {
   readonly expiresAt: number
 }
 
-function linkUrl(base: string, target: PlaybackLinkTarget, secret: string, exp: number): string {
+function linkUrl(
+  base: string,
+  userId: string,
+  target: PlaybackLinkTarget,
+  secret: string,
+  exp: number,
+): string {
   const path =
     target.kind === 'file'
       ? `file/${encodeURIComponent(target.itemId)}`
       : `subtitle/${encodeURIComponent(target.itemId)}/${encodeURIComponent(target.sidecarId)}`
-  const sig = signExpiringUrl(secret, signedId(target), exp)
-  return `${base}/${LINK_PLANE_PREFIX}/${path}?exp=${String(exp)}&sig=${sig}`
+  const sig = signExpiringUrl(secret, signedId(userId, target), exp)
+  return `${base}/${LINK_PLANE_PREFIX}/${path}?u=${encodeURIComponent(userId)}&exp=${String(exp)}&sig=${sig}`
 }
 
 /** Root-relative on purpose: the client already holds the hub address it called with. */
@@ -85,12 +97,19 @@ export function buildPlaybackLinks(input: BuildPlaybackLinksInput): BuiltPlaybac
   for (const sidecarId of input.sidecarIds)
     subtitles[sidecarId] = linkUrl(
       base,
+      input.userId,
       { kind: 'subtitle', itemId: input.itemId, sidecarId },
       input.secret,
       expiresAt,
     )
   return {
-    video: linkUrl(base, { kind: 'file', itemId: input.itemId }, input.secret, expiresAt),
+    video: linkUrl(
+      base,
+      input.userId,
+      { kind: 'file', itemId: input.itemId },
+      input.secret,
+      expiresAt,
+    ),
     subtitles,
     expiresAt,
   }
@@ -98,6 +117,8 @@ export function buildPlaybackLinks(input: BuildPlaybackLinksInput): BuiltPlaybac
 
 /** A verified request: the URL the underlying plane handler is given (its own, handler-relative). */
 export interface VerifiedPlaybackLink {
+  /** The person the link was minted for. */
+  readonly userId: string
   readonly target: PlaybackLinkTarget
   readonly innerUrl: string
 }
@@ -130,17 +151,20 @@ export function parseVerifiedPlaybackLink(
   else if (kind === 'subtitle' && sidecarId !== undefined && sidecarId !== '')
     target = { kind: 'subtitle', itemId, sidecarId }
   else return null
+  const userId = params.get('u')
+  if (userId === null || userId === '') return null
   const ok = verifyExpiringUrl({
     secret,
-    id: signedId(target),
+    id: signedId(userId, target),
     exp: params.get('exp') ?? undefined,
     sig: params.get('sig') ?? undefined,
     nowMs,
   })
   if (!ok) return null
-  if (target.kind === 'file') return { target, innerUrl: `/${encodeURIComponent(itemId)}` }
+  if (target.kind === 'file') return { userId, target, innerUrl: `/${encodeURIComponent(itemId)}` }
   const offset = params.get('offsetMs')
   return {
+    userId,
     target,
     innerUrl: `/${encodeURIComponent(itemId)}/${encodeURIComponent(target.sidecarId)}${
       offset === null ? '' : `?offsetMs=${encodeURIComponent(offset)}`
@@ -184,6 +208,7 @@ export async function mintPlaybackLinksFor(
     durationMs: source.durationMs,
     links: buildPlaybackLinks({
       planeBase: HUB_PLANE_BASE,
+      userId,
       itemId,
       sidecarIds: source.sidecarIds,
       durationMs: source.durationMs,

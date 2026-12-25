@@ -155,11 +155,13 @@ describe('season posters served by listSeasons', () => {
 
   it('the image plane source of a season is its stored one, remote or local', async () => {
     await seed({ '1': TMDB_S1, '2': `local:${SHOW_DIR}/season02.jpg` })
-    expect(await store.imageSource(SERIES, 'season-1')).toEqual([{ kind: 'remote', url: TMDB_S1 }])
-    expect(await store.imageSource(SERIES, 'season-2')).toEqual([
+    expect(await store.imageSource('ann', SERIES, 'season-1')).toEqual([
+      { kind: 'remote', url: TMDB_S1 },
+    ])
+    expect(await store.imageSource('ann', SERIES, 'season-2')).toEqual([
       { kind: 'local', path: `${SHOW_DIR}/season02.jpg` },
     ])
-    expect(await store.imageSource(SERIES, 'season-3')).toEqual([])
+    expect(await store.imageSource('ann', SERIES, 'season-3')).toEqual([])
   })
 })
 

@@ -72,11 +72,7 @@ export {
   type DeviceScopeLookup,
   type ScopeAccessResult,
 } from './auth/scope-access.js'
-export {
-  SHARE_DEVICES_HEADER,
-  SHARE_KIND_HEADER,
-  stripShareHeaders,
-} from './auth/share-gate-headers.js'
+export { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './auth/share-gate-headers.js'
 export {
   checkShareViewAccess,
   liveEventInShareScope,

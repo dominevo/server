@@ -18,6 +18,7 @@ import type {
   MediaRecentEntry,
   MediaSeason,
 } from '@dominevo/types'
+import { BlockSet } from './block-set.js'
 import {
   type DbData,
   type DbFilter,
@@ -156,6 +157,12 @@ export interface SubtitleLookup {
   readonly filePath: string | null
 }
 
+/** The catalogued file of an item. */
+export interface PlayableFile {
+  readonly path: string
+  readonly row: FileRow
+}
+
 const idList = (rows: readonly { readonly id: string }[]): DbScalar[] => rows.map((row) => row.id)
 
 /** One entry of continue watching: the item to play, and the position that put it there. */
@@ -170,6 +177,9 @@ export class LibraryStore {
   private readonly locks = new Map<string, Promise<unknown>>()
   /** What each person chose about playback; a row per user id. */
   private readonly prefs: PlaybackPrefs
+
+  /** What is hidden from whom, in memory; the ONE rule every list, item and media plane asks. */
+  private readonly blocks: BlockSet
 
   private online: OnlineSubtitleSource | null = null
 
@@ -187,6 +197,7 @@ export class LibraryStore {
     private readonly markers: MarkerStore | null = null,
   ) {
     this.prefs = new PlaybackPrefs(db, logger, now)
+    this.blocks = new BlockSet(db, this.invalid(BLOCKS))
   }
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
@@ -282,13 +293,8 @@ export class LibraryStore {
   // ── blocks ────────────────────────────────────────────────────────────
 
   /** The ids of the top-level items an admin hid from `userId`; an item under one of them is hidden too. */
-  async blockedItemIds(userId: string): Promise<ReadonlySet<string>> {
-    const rows = parseRows(
-      BlockRowSchema,
-      await queryAll(this.db, BLOCKS, 'itemId', { where: { userId } }),
-      this.invalid(BLOCKS),
-    )
-    return new Set(rows.map((row) => row.itemId))
+  blockedItemIds(userId: string): Promise<ReadonlySet<string>> {
+    return this.blocks.of(userId)
   }
 
   /** Whether `row` is hidden by `blocked`: its own id or its series' id is in the set. */
@@ -308,7 +314,14 @@ export class LibraryStore {
   private async visibleItem(userId: string, itemId: string): Promise<ItemRow | undefined> {
     const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     if (row === undefined) return undefined
-    return (await this.visible(userId, [row]))[0]
+    const [seen] = await this.visible(userId, [row])
+    if (seen === undefined) {
+      this.logger.info('item refused: hidden from this person', {
+        tags: { itemId },
+        meta: { reason: 'hidden', userId },
+      })
+    }
+    return seen
   }
 
   /** Every block row, grouped by the admin views. */
@@ -332,7 +345,14 @@ export class LibraryStore {
   async setItemBlocks(itemId: string, userIds: readonly string[]): Promise<readonly string[]> {
     await this.requireBlockable(itemId)
     const wanted = [...new Set(userIds)]
-    await this.db.deleteWhere(BLOCKS, { where: { itemId } })
+    const before = parseRows(
+      BlockRowSchema,
+      await queryAll(this.db, BLOCKS, 'userId', { where: { itemId } }),
+      this.invalid(BLOCKS),
+    )
+    const freed = before.map((row) => row.userId).filter((userId) => !wanted.includes(userId))
+    // Written before anything is removed: whoever stays blocked is blocked at every moment, so a
+    // request that arrives in between is never served.
     if (wanted.length > 0) {
       const blockedAt = this.now()
       await this.db.upsertMany(
@@ -340,6 +360,9 @@ export class LibraryStore {
         ['userId', 'itemId'],
         wanted.map((userId) => ({ userId, itemId, blockedAt })),
       )
+    }
+    if (freed.length > 0) {
+      await this.db.deleteWhere(BLOCKS, { where: { itemId }, whereIn: { userId: freed } })
     }
     this.logger.info('item blocks replaced', {
       tags: { itemId },
@@ -679,7 +702,7 @@ export class LibraryStore {
       playPath: file === undefined ? null : playPathOf(row.id),
       file: file === undefined ? null : toFileInfo(file),
       chapters: file?.chapters ?? [],
-      externalSubtitles: (await this.subtitleSidecars(row.id)).map((sidecar) => ({
+      externalSubtitles: (await this.sidecarsOf(row)).map((sidecar) => ({
         id: sidecar.id,
         language: sidecar.language,
         forced: sidecar.forced,
@@ -714,11 +737,11 @@ export class LibraryStore {
   } | null> {
     const row = await this.visibleItem(userId, itemId)
     if (row === undefined) return null
-    const catalogued = await this.playableFile(row.id)
+    const catalogued = await this.fileOf(row)
     if (catalogued === null) return null
     return {
       durationMs: catalogued.row.probeOk ? catalogued.row.durationMs : null,
-      sidecarIds: (await this.subtitleSidecars(row.id)).map((sidecar) => sidecar.id),
+      sidecarIds: (await this.sidecarsOf(row)).map((sidecar) => sidecar.id),
     }
   }
 
@@ -772,9 +795,9 @@ export class LibraryStore {
     return [...seasons.values()]
   }
 
-  /** The catalogued file of `itemId` as the trickplay cache sees it; `null` when it has none. */
-  async trickplaySource(itemId: string): Promise<TrickplaySource | null> {
-    const catalogued = await this.playableFile(itemId)
+  /** The catalogued file of `itemId` as the trickplay cache sees it; `null` when it has none, or `userId` may not see it. */
+  async trickplaySource(userId: string, itemId: string): Promise<TrickplaySource | null> {
+    const catalogued = await this.playableFile(userId, itemId)
     return catalogued === null ? null : trickplaySourceOf(itemId, catalogued.row)
   }
 
@@ -794,12 +817,17 @@ export class LibraryStore {
     return sources
   }
 
-  /** The subtitle files next to the video of `itemId`; empty when it has none or no file. */
-  async subtitleSidecars(itemId: string): Promise<readonly SubtitleSidecar[]> {
-    const catalogued = await this.playableFile(itemId)
+  /** The subtitle files next to the video of `itemId`; empty when it has none or no file, or `userId` may not see it. */
+  async subtitleSidecars(userId: string, itemId: string): Promise<readonly SubtitleSidecar[]> {
+    const row = await this.visibleItem(userId, itemId)
+    return row === undefined ? [] : this.sidecarsOf(row)
+  }
+
+  private async sidecarsOf(item: ItemRow): Promise<readonly SubtitleSidecar[]> {
+    const catalogued = await this.fileOf(item)
     if (catalogued === null) return []
     const beside = discoverSubtitles(catalogued.path, await this.listDir(dirname(catalogued.path)))
-    const online = this.online === null ? [] : await this.online.list(itemId)
+    const online = this.online === null ? [] : await this.online.list(item.id)
     return [...beside, ...online]
   }
 
@@ -830,12 +858,14 @@ export class LibraryStore {
     }
   }
 
-  /** The file a client may stream for `itemId`, or `null`: the path comes from here, never from the client. */
-  async playableFile(
-    itemId: string,
-  ): Promise<{ readonly path: string; readonly row: FileRow } | null> {
-    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
-    if (item === undefined || item.filePath === null) return null
+  /** The file `userId` may stream for `itemId`, or `null`: the path comes from here, never from the client. */
+  async playableFile(userId: string, itemId: string): Promise<PlayableFile | null> {
+    const row = await this.visibleItem(userId, itemId)
+    return row === undefined ? null : this.fileOf(row)
+  }
+
+  private async fileOf(item: ItemRow): Promise<PlayableFile | null> {
+    if (item.filePath === null) return null
     const [file] = await this.queryFiles({
       where: { path: item.filePath },
       limit: 1,
@@ -843,9 +873,12 @@ export class LibraryStore {
     return file === undefined ? null : { path: item.filePath, row: file }
   }
 
-  /** Where an image may come from, best first. A cover that fails falls back to a frame of the file. */
-  async imageSource(itemId: string, which: ImageKind): Promise<ImageSource[]> {
-    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+  /**
+   * Where an image may come from, best first; none when `userId` may not see the item. A cover that
+   * fails falls back to a frame of the file.
+   */
+  async imageSource(userId: string, itemId: string, which: ImageKind): Promise<ImageSource[]> {
+    const item = await this.visibleItem(userId, itemId)
     if (item === undefined) return []
     const personId = personIdOf(which)
     if (personId !== null) {

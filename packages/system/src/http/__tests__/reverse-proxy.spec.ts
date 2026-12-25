@@ -1,4 +1,5 @@
-import { createServer, request, type Server } from 'node:http'
+import { createServer, type IncomingHttpHeaders, request, type Server } from 'node:http'
+import { dataPlaneCallerOf } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { proxyToUpstream } from '../reverse-proxy.js'
 
@@ -43,6 +44,7 @@ describe('proxyToUpstream', () => {
         req.on('end', () => {
           proxyToUpstream({
             baseUrl: `http://127.0.0.1:${upstreamPort}`,
+            principalHeaders: {},
             secret: 'test-secret',
             upstreamPath: req.url ?? '/',
             clientReq: req,
@@ -90,6 +92,7 @@ describe('proxyToUpstream', () => {
         req.on('end', () => {
           proxyToUpstream({
             baseUrl: `http://127.0.0.1:${upstreamPort}`,
+            principalHeaders: {},
             secret: 'test-secret',
             upstreamPath: req.url ?? '/',
             clientReq: req,
@@ -146,6 +149,7 @@ describe('proxyToUpstream', () => {
           try {
             proxyToUpstream({
               baseUrl: `http://127.0.0.1:${upstreamPort}`,
+              principalHeaders: {},
               secret: 'test-secret',
               upstreamPath: req.url ?? '/',
               clientReq: req,
@@ -194,6 +198,7 @@ describe('proxyToUpstream', () => {
         res.setHeader('vary', 'Origin')
         proxyToUpstream({
           baseUrl: `http://127.0.0.1:${upstreamPort}`,
+          principalHeaders: {},
           secret: 'test-secret',
           upstreamPath: req.url ?? '/',
           clientReq: req,
@@ -230,6 +235,7 @@ describe('proxyToUpstream', () => {
         res.setHeader('vary', 'Origin')
         proxyToUpstream({
           baseUrl: `http://127.0.0.1:${upstreamPort}`,
+          principalHeaders: {},
           secret: 'test-secret',
           upstreamPath: req.url ?? '/',
           clientReq: req,
@@ -247,5 +253,54 @@ describe('proxyToUpstream', () => {
     expect(response.headers.get('access-control-expose-headers')).toBeNull()
     expect(response.headers.get('content-range')).toBe('bytes 0-1/10')
     expect(response.headers.get('vary')).toBe('Origin, Accept-Encoding')
+  })
+
+  it('a forged caller or share header never reaches the addon; the hub writes its own', async () => {
+    const seen: IncomingHttpHeaders[] = []
+    const upstreamPort = await listen(
+      createServer((req, res) => {
+        seen.push(req.headers)
+        res.writeHead(204).end()
+      }),
+    )
+    const answers: Record<string, string>[] = [
+      { 'x-dominevo-user-id': 'u-ann', 'x-dominevo-user-admin': '0' },
+      // A public plane: the hub verified nobody.
+      {},
+    ]
+    const proxyPort = await listen(
+      createServer((req, res) => {
+        proxyToUpstream({
+          baseUrl: `http://127.0.0.1:${upstreamPort}`,
+          principalHeaders: answers.shift() ?? {},
+          secret: 'test-secret',
+          upstreamPath: req.url ?? '/',
+          clientReq: req,
+          clientRes: res,
+        })
+      }),
+    )
+    const forged = {
+      'X-Dominevo-User': 'root',
+      'x-dominevo-user-id': 'admin-1',
+      'x-dominevo-user-admin': '1',
+      'x-dominevo-device-binding': '99',
+      'x-dominevo-share-kind': 'grid-view',
+      'x-dominevo-share-devices': '1,2',
+      'x-dominevo-lang': 'it',
+    }
+    await fetch(`http://127.0.0.1:${proxyPort}/file/1`, { headers: forged })
+    await fetch(`http://127.0.0.1:${proxyPort}/link/1`, { headers: forged })
+
+    expect(dataPlaneCallerOf({ headers: seen[0] ?? {} })).toEqual({
+      kind: 'person',
+      userId: 'u-ann',
+      username: null,
+      isAdmin: false,
+      deviceBinding: null,
+    })
+    expect(dataPlaneCallerOf({ headers: seen[1] ?? {} })).toEqual({ kind: 'unknown' })
+    // What is the client's to say still travels.
+    expect(seen[1]?.['x-dominevo-lang']).toBe('it')
   })
 })

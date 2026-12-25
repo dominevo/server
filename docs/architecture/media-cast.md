@@ -65,7 +65,7 @@ feature. `listTargets` returns exactly those devices.
    file directly, or refuses it (see Refusals).
 4. Origin — `resolveCastOrigin` picks the LAN HTTP origin (see the origin rule).
 5. One `playMedia` call on the receiver, with an absolute signed link
-   `<lan http origin>/addon/media-library/link/file/<id>?exp=&sig=` and the
+   `<lan http origin>/addon/media-library/link/file/<id>?u=&exp=&sig=` and the
    WebVTT subtitle link when a subtitle was chosen.
 6. The session follower reads the device's media-player slice every 2 s. It
    writes the STARTING user's progress at most every 10 s, and once at the end.

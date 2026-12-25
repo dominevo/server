@@ -30,6 +30,7 @@ async function headersOf(frameable: boolean | undefined): Promise<Headers> {
     createServer((req, res) => {
       proxyToUpstream({
         baseUrl: `http://127.0.0.1:${up}`,
+        principalHeaders: {},
         secret: 's',
         upstreamPath: '/',
         clientReq: req,
