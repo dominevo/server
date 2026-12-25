@@ -852,9 +852,13 @@ export {
   type DashboardWidgetSource,
   DashboardWidgetSourceSchema,
   devicesOfDashboard,
+  devicesOnlyRead,
   type GridItem,
   GridItemSchema,
   newAutoWidgets,
+  type DashboardReading,
+  readingsOfDashboard,
+  unreadableAutoWidgets,
   type PageLayout,
   PageLayoutSchema,
   type SectionPos,
@@ -868,6 +872,7 @@ export {
   type AutoWidgetId,
   autoWidgetKey,
   autoWidgetOf,
+  autoWidgetReadings,
   readAutoList,
 } from './schemas/dashboard-auto-widgets.js'
 export {
@@ -2118,6 +2123,14 @@ export {
   LocationIconAssignmentSchema,
   locationIconKey,
 } from './device/location-icon.js'
+export {
+  type OfferedCaps,
+  offeredFieldsOf,
+  type OfferedFields,
+  offeredKey,
+  offeredState,
+  offeredValue,
+} from './device/offered-reading.js'
 export { getByPath, setByPath } from './device/path-util.js'
 export type {
   ReachabilityPollHandle,
@@ -3475,7 +3488,7 @@ export {
   parseJsonObject,
   parseJsonUnknown,
 } from './utils/json-safe.js'
-export { maskUrlCredentials } from './utils/mask-url.js'
+export { maskUrlCredentials, maskUrlCredentialsDeep } from './utils/mask-url.js'
 export { addressWithoutSecrets } from './utils/address-without-secrets.js'
 export {
   VendorLoginProxy,

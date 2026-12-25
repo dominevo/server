@@ -5,10 +5,12 @@ import {
   deltaOrReading,
   nextThreshold,
   readingsOf,
+  removedReadings,
   START_VALUE,
   storedValueOf,
   VALUE_OPS,
   withOp,
+  withoutRemoved,
   withReadings,
 } from '../value-draft'
 
@@ -100,4 +102,24 @@ it('a new threshold is above the others, the first at what the value is now', ()
   expect(nextThreshold([], 1.84)).toEqual({ from: 2, tone: 'warning' })
   expect(nextThreshold([], null)).toEqual({ from: 0, tone: 'warning' })
   expect(nextThreshold([3], 1)).toEqual({ from: 4, tone: 'danger' })
+})
+
+describe('a reading whose device was removed', () => {
+  const [first, ...others] = readingsOf(sumOf(1, 2))
+  const config = { ...START_VALUE, inputs: [{ ...first, deviceId: null }, ...others] }
+
+  it('keeps its place whatever is picked, so that no sum becomes smaller unnoticed', () => {
+    const next = withReadings(config, [power(2), power(3)])
+    expect(readingsOf(next).map(({ name, deviceId }) => [name, deviceId])).toEqual([
+      ['a', null],
+      ['b', 2],
+      ['c', 3],
+    ])
+    expect(readComputedValue(storedValueOf(next)).ok).toBe(true)
+  })
+
+  it('goes when the person says so', () => {
+    expect(removedReadings(config)).toBe(1)
+    expect(readingsOf(withoutRemoved(config)).map(({ deviceId }) => deviceId)).toEqual([2])
+  })
 })

@@ -139,6 +139,23 @@ export function conditionDevices(when: AutomationWhen): ReadonlySet<number> {
   return devices
 }
 
+/** A field of a device that somebody wrote down. */
+export interface NamedReading {
+  readonly deviceId: number
+  readonly cap: string
+  readonly path: string
+}
+
+/** The fields one condition names. Every other leaf reads what the code chose. */
+export function conditionReadings(when: AutomationWhen): readonly NamedReading[] {
+  const readings: NamedReading[] = []
+  forEachLeaf(when, (leaf) => {
+    if (leaf.kind !== 'device-is') return
+    readings.push({ deviceId: leaf.deviceId, cap: leaf.cap, path: leaf.fieldPath })
+  })
+  return readings
+}
+
 // ── Visibility ──────────────────────────────────────────────────────────────
 
 const PeopleShape = z.object({

@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Its widgets have Italian names and descriptions
+- A dashboard offers only cameras for its widgets
+
 ## [0.1.35] - 2026-12-25
 
 ### Changed
 
 - After a restart the recorder says when it cannot tell how old a recording stall is, so it is not announced twice (#1580)
-### Changed
-
-- Its widgets have Italian names and descriptions
-- A dashboard offers only cameras for its widgets
 
 ## [0.1.34] - 2026-12-24
 

@@ -2,6 +2,9 @@
  * Which widgets a person sees now (planning#765): each visibility condition judged on what that
  * person reaches on their own. A device they cannot see is not read and makes the whole condition
  * `unknown`, so no answer tells a state. `unknown` shows the widget, so nothing here ever throws.
+ *
+ * What a person may name of a device they do see is what it offers (`offeredState`): any other field
+ * is `unknown` like one that does not exist, or a yes and a no would tell a password letter by letter.
  */
 import {
   type AutomationWhen,
@@ -12,6 +15,8 @@ import {
   evaluateStepCondition,
   hasTimeLeaves,
   type IScopedLogger,
+  type OfferedFields,
+  offeredState,
   readWidgetCondition,
   type TimeSite,
 } from '@dominevo/types'
@@ -20,6 +25,8 @@ import type { DeviceSight } from './device-reach.js'
 /** What a condition is read from. */
 export interface ConditionReads {
   readonly slice: (deviceId: number, cap: string) => Promise<unknown>
+  /** What the device lets a person name. */
+  readonly offered: (deviceId: number) => Promise<OfferedFields>
   /** The clock of the house. */
   readonly site: () => Promise<TimeSite>
 }
@@ -35,18 +42,46 @@ export interface ConditionJudging {
 
 type Verdict = DashboardVerdict['verdict']
 
-/** Each slice and the site are read once, however many conditions ask for them. */
-function readOnce(reads: ConditionReads): ConditionReads {
-  const slices = new Map<string, Promise<unknown>>()
-  let site: Promise<TimeSite> | null = null
+function once<K, T>(read: (key: K) => T): (key: K) => T {
+  const held = new Map<K, T>()
+  return (key) => {
+    const answer = held.get(key) ?? read(key)
+    held.set(key, answer)
+    return answer
+  }
+}
+
+/** What a cap is called when it was a person who named the field, and not the code of a condition. */
+const NAMED = 'named:'
+
+/** Kept apart, so that a condition whose code reads a whole state opens none of it to the others. */
+function withNamedReadings(when: AutomationWhen): AutomationWhen {
+  switch (when.kind) {
+    case 'all':
+    case 'any':
+      return { ...when, children: when.children.map(withNamedReadings) }
+    case 'not':
+      return { ...when, child: withNamedReadings(when.child) }
+    case 'device-is':
+      return { ...when, cap: `${NAMED}${when.cap}` }
+    default:
+      return when
+  }
+}
+
+/** Each state, what each device offers and the site are read once, however many conditions ask. */
+function readOnce(reads: ConditionReads) {
+  const sliceOf = once((deviceId: number) => once((cap: string) => reads.slice(deviceId, cap)))
+  const offered = once(reads.offered)
+  const site = once((_: 'house') => reads.site())
   return {
-    slice: (deviceId, cap) => {
-      const key = `${deviceId}|${cap}`
-      const held = slices.get(key) ?? reads.slice(deviceId, cap)
-      slices.set(key, held)
-      return held
+    fetchSlice: async (deviceId: number, cap: string): Promise<unknown> => {
+      const slice = sliceOf(deviceId)
+      if (!cap.startsWith(NAMED)) return slice(cap)
+      const named = cap.slice(NAMED.length)
+      return offeredState(await slice(named), named, await offered(deviceId))
     },
-    site: () => (site ??= reads.site()),
+    site: () => site('house'),
   }
 }
 
@@ -77,8 +112,8 @@ export async function judgeConditions(judging: ConditionJudging): Promise<Dashbo
     const { when } = read
     const site = hasTimeLeaves(when) ? await reads.site() : undefined
     const { result } = await evaluateStepCondition(
-      when,
-      { fetchSlice: reads.slice, fetchStableIds: async () => new Map() },
+      withNamedReadings(when),
+      { fetchSlice: reads.fetchSlice, fetchStableIds: async () => new Map() },
       now,
       undefined,
       site,

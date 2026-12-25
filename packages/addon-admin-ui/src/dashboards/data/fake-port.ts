@@ -12,6 +12,7 @@ import {
   devicesOfDashboard,
   newAutoWidgets,
   PageLayoutSchema,
+  unreadableAutoWidgets,
 } from '@dominevo/types/client'
 import {
   type Dashboard,
@@ -94,10 +95,16 @@ function accessOf(person: FakePerson, stored: StoredDashboard): DashboardAccess 
   return stored.grants.find((grant) => grant.userId === person.id)?.level ?? null
 }
 
-function documentRefusal(content: DashboardContent): DashboardInvalid | null {
+function documentRefusal(
+  content: DashboardContent,
+  stored: DashboardContent | null,
+): DashboardInvalid | null {
   const parsed = DashboardContentSchema.safeParse(content)
-  if (parsed.success) return null
-  const message = parsed.error.issues.map((issue) => issue.message).join('; ')
+  const problems = parsed.success
+    ? unreadableAutoWidgets(stored, parsed.data)
+    : parsed.error.issues.map((issue) => issue.message)
+  if (problems.length === 0) return null
+  const message = problems.join('; ')
   return { status: 'refused', code: 'invalid', message }
 }
 
@@ -281,7 +288,9 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
 
     create: async (content) => {
       const refusal =
-        documentRefusal(content) ?? limitRefusal() ?? rightsRefusal(caller, 'owner', null, content)
+        documentRefusal(content, null) ??
+        limitRefusal() ??
+        rightsRefusal(caller, 'owner', null, content)
       return refusal ?? { status: 'saved', dashboard: add(content) }
     },
 
@@ -294,7 +303,8 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
         return { status: 'conflict', current: answered(stored, access) }
       }
       const refusal =
-        documentRefusal(content) ?? rightsRefusal(caller, access, stored.content, content)
+        documentRefusal(content, stored.content) ??
+        rightsRefusal(caller, access, stored.content, content)
       if (refusal) return refusal
       const saved = memory.put({
         ...stored,
@@ -310,7 +320,9 @@ function portFor(memory: FakeStore, seed: FakePortSeed): FakeDashboardsPort {
       const opened = open(id)
       if (!opened) return NOT_FOUND
       const copy = { ...visibleContent(caller, opened[0].content), title }
-      return documentRefusal(copy) ?? limitRefusal() ?? { status: 'saved', dashboard: add(copy) }
+      return (
+        documentRefusal(copy, copy) ?? limitRefusal() ?? { status: 'saved', dashboard: add(copy) }
+      )
     },
 
     delete: async (id) => {

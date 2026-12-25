@@ -7,6 +7,7 @@ import {
   type IDeviceRemovalHookProvider,
   type IEventBus,
   type IScopedLogger,
+  offeredFieldsOf,
   type RecordsAccess,
 } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
@@ -39,6 +40,8 @@ function conditionReadsOver(
   return {
     slice: (deviceId, capName) =>
       api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true }),
+    offered: async (deviceId) =>
+      offeredFieldsOf(await api.deviceManager.getWireableFields.query({ deviceId })),
     site: () => readConditionSite(api, 'dashboards', logger),
   }
 }

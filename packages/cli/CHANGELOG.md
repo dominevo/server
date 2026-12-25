@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `dominevo api` lists the new call that judges a dashboard widget's visibility conditions
+- `dominevo api` lists the new call that names the people of a dashboard
+- The API catalogue lists the method that works out the automatic widgets of a dashboard
+
 ## [0.1.87] - 2026-12-25
 
 ### Changed
@@ -39,11 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP tool descriptions no longer carry internal wording, and the tool that lists the notification rules no longer names a removed rule kind
 - The pairing, Coral and calibration answers of the MCP tools no longer carry internal decision numbers
 - The API catalogue knows the new fields of a personal device report
-### Changed
-
-- `dominevo api` lists the new call that judges a dashboard widget's visibility conditions
-- `dominevo api` lists the new call that names the people of a dashboard
-- The API catalogue lists the method that works out the automatic widgets of a dashboard
 
 ## [0.1.83] - 2026-12-25
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { DASHBOARD_WIDGET_BOUNDS } from '../schemas/dashboard-widget-options.js'
+import { NonEmptyString, NonNegativeInt, PositiveInt } from '../schema-parts.js'
 import { DashboardContentSchema } from '../schemas/dashboard.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
@@ -15,6 +16,9 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * and hub can be of different versions and the person must read why the save failed. So `content`
  * is not judged by the input schema; the provider parses it with `DashboardContentSchema`.
  */
+
+const Int = z.number().int()
+const ShortId = NonEmptyString.max(64)
 
 /** The feature that opens the dashboards app and this cap. */
 export const DASHBOARDS_FEATURE = 'dashboards'
@@ -36,8 +40,8 @@ export const DashboardSummarySchema = z.object({
   icon: z.string().optional(),
   ownerUserId: z.string(),
   access: DashboardAccessSchema,
-  revision: z.number().int().positive(),
-  updatedAt: z.number().int(),
+  revision: PositiveInt,
+  updatedAt: Int,
   pages: z.array(DashboardPageSummarySchema),
 })
 export type DashboardSummary = z.infer<typeof DashboardSummarySchema>
@@ -47,15 +51,15 @@ export const DashboardSchema = z.object({
   ownerUserId: z.string(),
   access: DashboardAccessSchema,
   /** Rises by one on every write; `update` sends the one it started from. */
-  revision: z.number().int().positive(),
-  updatedAt: z.number().int(),
+  revision: PositiveInt,
+  updatedAt: Int,
   /** The user who wrote this revision. A removed device keeps the last person's. */
   updatedBy: z.string(),
   content: DashboardContentSchema,
 })
 export type Dashboard = z.infer<typeof DashboardSchema>
 
-const DashboardIdInputSchema = z.object({ id: z.string().min(1).max(64) })
+const DashboardIdInputSchema = z.object({ id: ShortId })
 
 const NotFoundSchema = z.object({ status: z.literal('not-found') })
 const SavedSchema = z.object({ status: z.literal('saved'), dashboard: DashboardSchema })
@@ -78,13 +82,13 @@ export const DashboardRefusedSchema = z.discriminatedUnion('code', [
     status: z.literal('refused'),
     /** The caller cannot see these devices on their own. */
     code: z.literal('device-not-visible'),
-    deviceIds: z.array(z.number().int()),
+    deviceIds: z.array(Int),
   }),
   z.object({
     status: z.literal('refused'),
     /** The caller sees these devices but does not hold the right the widget opens. */
     code: z.literal('device-not-allowed'),
-    deviceIds: z.array(z.number().int()),
+    deviceIds: z.array(Int),
   }),
   z.object({
     status: z.literal('refused'),
@@ -129,9 +133,9 @@ export const DashboardDeleteResultSchema = z.discriminatedUnion('status', [
 export type DashboardDeleteResult = z.infer<typeof DashboardDeleteResultSchema>
 
 export const DashboardUserCountSchema = z.object({
-  total: z.number().int().nonnegative(),
+  total: NonNegativeInt,
   /** How many of them are shared with at least one other person. */
-  shared: z.number().int().nonnegative(),
+  shared: NonNegativeInt,
 })
 export type DashboardUserCount = z.infer<typeof DashboardUserCountSchema>
 
@@ -153,7 +157,7 @@ export type DashboardPeopleResult = z.infer<typeof DashboardPeopleResultSchema>
 /** One visibility condition, asked for the widget it belongs to. */
 export const DashboardConditionSchema = z.object({
   /** The widget, or any other name the page gave it: it only comes back with the answer. */
-  widgetId: z.string().min(1).max(64),
+  widgetId: ShortId,
   /** A condition of `visible.when`. One that cannot be read is answered `unknown`, not thrown. */
   when: z.unknown(),
 })
@@ -209,7 +213,7 @@ export const dashboardsCapability = {
      */
     update: method(
       DashboardIdInputSchema.extend({
-        baseRevision: z.number().int().nonnegative(),
+        baseRevision: NonNegativeInt,
         content: z.unknown(),
       }),
       DashboardUpdateResultSchema,
@@ -252,7 +256,7 @@ export const dashboardsCapability = {
       caller: 'required',
     }),
     /** How many dashboards go with a user who is deleted, and how many of them are shared. */
-    countForUser: method(z.object({ userId: z.string().min(1) }), DashboardUserCountSchema, {
+    countForUser: method(z.object({ userId: NonEmptyString }), DashboardUserCountSchema, {
       role: 'admin',
       auth: 'admin',
       kind: 'query',

@@ -6,13 +6,11 @@
  * Neither gives access: a rule names no device, and only `devices` opens one (D1241).
  */
 import { z } from 'zod'
-import {
-  ComputedValueSchema,
-  readComputedValue,
-} from '../device-rule/computed-value.js'
+import { readComputedValue } from '../device-rule/computed-value.js'
 import { type DeviceRule, readDeviceRule } from '../device-rule/device-rule.js'
 import { groupTemplate } from '../composition/helpers/catalog.js'
 import { canonicalJson } from '../migrations/migration.js'
+import type { NamedReading } from './dashboard-widget-options.js'
 
 export const AUTO_LIST_BOUNDS = { limit: 50 } as const
 
@@ -99,12 +97,11 @@ export function autoWidgetKey(widget: WidgetLike): string | null {
   return canonicalJson([kind, parts])
 }
 
-/** The devices a computed value reads, for a widget whose config fits. */
-export function autoWidgetInputs(widget: WidgetLike): readonly number[] {
-  if (autoWidgetOf(widget) !== 'computed-value') return []
-  const parsed = ComputedValueSchema.safeParse(widget.config)
-  return parsed.success && parsed.data.op !== 'count'
-    ? parsed.data.inputs.map(({ deviceId }) => deviceId)
-    : []
-}
+const ReadingSchema = z.object({ deviceId: z.number(), cap: z.string(), path: z.string() })
 
+/** The fields a computed value names, also when this version does not know what is made of them. */
+export function autoWidgetReadings(widget: WidgetLike): readonly NamedReading[] {
+  const inputs = widget.config['inputs']
+  if (autoWidgetOf(widget) !== 'computed-value' || !Array.isArray(inputs)) return []
+  return inputs.flatMap((input: unknown) => ReadingSchema.safeParse(input).data ?? [])
+}

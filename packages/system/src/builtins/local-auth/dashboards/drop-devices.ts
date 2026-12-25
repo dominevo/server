@@ -3,8 +3,13 @@
  * who duplicates cannot see. A widget that loses its last device goes, with its grid item in every
  * layout this version knows. A widget that never named a device stays. In a breakpoint this version
  * does not know the position is left behind; the reader ignores one that names nothing.
+ *
+ * A device that is only read goes too. In a computed value its place stays, without a device: a sum
+ * then has no value and its card says why, where a sum of the others would be a believable wrong
+ * number. A condition goes on hiding the widget exactly when it did (`drop-condition`).
  */
 import {
+  autoWidgetReadings,
   type DashboardContent,
   type DashboardPage,
   type DashboardSection,
@@ -12,14 +17,44 @@ import {
   DashboardBreakpointSchema,
   type PageLayout,
 } from '@dominevo/types'
+import { dropFromCondition } from './drop-condition.js'
+
+const isGone = (input: unknown, gone: ReadonlySet<number>): input is object =>
+  typeof input === 'object' &&
+  input !== null &&
+  'deviceId' in input &&
+  typeof input.deviceId === 'number' &&
+  gone.has(input.deviceId)
+
+function withoutInputs(widget: DashboardWidget, gone: ReadonlySet<number>): DashboardWidget {
+  const { inputs } = widget.config
+  if (!Array.isArray(inputs) || !autoWidgetReadings(widget).some((one) => gone.has(one.deviceId))) {
+    return widget
+  }
+  const left = inputs.map((input: unknown) =>
+    isGone(input, gone) ? { ...input, deviceId: null } : input,
+  )
+  return { ...widget, config: { ...widget.config, inputs: left } }
+}
+
+function withoutCondition(widget: DashboardWidget, gone: ReadonlySet<number>): DashboardWidget {
+  const { visible, ...others } = widget
+  if (visible?.when === undefined) return widget
+  const { when, ...rest } = visible
+  const left = dropFromCondition(when, gone)
+  if (left !== null) return { ...widget, visible: { ...rest, when: left } }
+  return Object.keys(rest).length === 0 ? others : { ...widget, visible: rest }
+}
 
 function withoutDevices(
   widget: DashboardWidget,
   gone: ReadonlySet<number>,
 ): DashboardWidget | null {
   const devices = widget.devices.filter((id) => !gone.has(id))
-  if (devices.length === widget.devices.length) return widget
-  return devices.length === 0 ? null : { ...widget, devices }
+  const opensNone = devices.length === 0 && widget.devices.length > 0
+  // A computed value is made of its readings; the device it opens is only where a tap goes.
+  if (opensNone && autoWidgetReadings(widget).length === 0) return null
+  return withoutCondition(withoutInputs({ ...widget, devices }, gone), gone)
 }
 
 function dropFromSection(section: DashboardSection, gone: ReadonlySet<number>): DashboardSection {

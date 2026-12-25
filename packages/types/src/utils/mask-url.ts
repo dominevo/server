@@ -91,3 +91,20 @@ export function maskUrlCredentials(rawUrl: string): string {
     return rawUrl
   }
 }
+
+/**
+ * Mask URL credentials in EVERY string of an arbitrary payload — the runtime state reads
+ * (`deviceState.getSnapshot` / `getCapSlice` / `getAllSnapshots`), the status aggregates,
+ * `streamCatalog.getCatalog` and the values a dashboard reads. A camera driver may keep its stream
+ * addresses (`rtsp://user:pass@…`, `…&password=…`) in the `stream-catalog` slice, so a view-level
+ * read handed the camera password to any non-admin (D783). Only strings holding `://` are touched;
+ * no key is judged by its name here, so `eventTypeTokens` & co. keep their values.
+ */
+export function maskUrlCredentialsDeep(data: unknown): unknown {
+  if (typeof data === 'string') return data.includes('://') ? maskUrlCredentials(data) : data
+  if (Array.isArray(data)) return data.map(maskUrlCredentialsDeep)
+  if (typeof data !== 'object' || data === null) return data
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, maskUrlCredentialsDeep(value)]),
+  )
+}

@@ -2118,7 +2118,7 @@
 
 ### `addon-widgets-source` → `addonWidgetsSource.*`
 
-- **Source:** `packages/types/src/capabilities/addon-widgets-source.cap.ts:180`
+- **Source:** `packages/types/src/capabilities/addon-widgets-source.cap.ts:184`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 - **Provider interface:** `IAddonWidgetsSourceProvider`
@@ -2914,7 +2914,7 @@
 
 ### `dashboards` → `dashboards.*`
 
-- **Source:** `packages/types/src/capabilities/dashboards.cap.ts:169`
+- **Source:** `packages/types/src/capabilities/dashboards.cap.ts:173`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDashboardsProvider`
@@ -3404,7 +3404,7 @@
 
 ### `device-tiles` → `deviceTiles.*`
 
-- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:414`
+- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:418`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceTilesProvider`

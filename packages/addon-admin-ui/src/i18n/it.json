@@ -16794,7 +16794,8 @@
         "unread_other": "Non disponibile: {{count}} letture su {{total}} non si possono leggere",
         "formula": "Non disponibile: la formula non dà un numero",
         "mixed": "Non disponibile: le letture non misurano la stessa cosa",
-        "unknown": "Non disponibile: di una lettura non si sa che cosa misura"
+        "unknown": "Non disponibile: di una lettura non si sa che cosa misura",
+        "removed": "Non disponibile: un dispositivo è stato rimosso"
       },
       "edit": {
         "op": "Calcolo",
@@ -16822,8 +16823,14 @@
         "formula": "Formula",
         "formulaHelp": "Le letture arrivano in queste unità, qualunque sia quella in cui le vedi altrove.",
         "formulaProblem": "Questa formula non si può calcolare",
-        "formulaUnit": "Unità del risultato"
-      }
+        "formulaUnit": "Unità del risultato",
+        "removed_one": "Il dispositivo di una lettura è stato rimosso",
+        "removed_other": "I dispositivi di {{count}} letture sono stati rimossi",
+        "goOnWithout_one": "Continua senza",
+        "goOnWithout_other": "Continua senza"
+      },
+      "removed": "Un dispositivo è stato rimosso",
+      "partialRemoved": "{{op}}, {{used}} su {{total}}: un dispositivo è stato rimosso"
     }
   }
 }

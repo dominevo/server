@@ -6,15 +6,17 @@
  * kept as it came, never stripped and never refused.
  */
 import { z } from 'zod'
-import { autoWidgetInputs, autoWidgetKey, autoWidgetProblem } from './dashboard-auto-widgets.js'
+import { autoWidgetKey, autoWidgetProblem, autoWidgetReadings } from './dashboard-auto-widgets.js'
 import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
 import {
   conditionDevices,
+  conditionReadings,
   DashboardWidgetLookSchema,
   DashboardWidgetTapSchema,
   DashboardWidgetVisibilitySchema,
+  type NamedReading,
   widgetOptionProblems,
 } from './dashboard-widget-options.js'
 import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
@@ -218,8 +220,6 @@ export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
     if (badId !== null) refuse(badId)
     for (const problem of deviceProblems(widget.devices)) refuse(problem)
     if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
-    const notWorkedOut = autoWidgetProblem(widget)
-    if (notWorkedOut !== null) refuse(notWorkedOut)
     for (const problem of widgetOptionProblems(widget)) refuse(problem)
   })
 export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
@@ -507,7 +507,30 @@ export function conditionDevicesOf(content: DashboardContent): ReadonlySet<numbe
 
 /** The devices the computed values read. Like a condition, reading one here opens nothing. */
 export function computedDevicesOf(content: DashboardContent): ReadonlySet<number> {
-  return new Set(widgetsOf(content.pages).flatMap(autoWidgetInputs))
+  return new Set(
+    widgetsOf(content.pages).flatMap((widget) =>
+      autoWidgetReadings(widget).map(({ deviceId }) => deviceId),
+    ),
+  )
+}
+
+/** The devices the dashboard reads without opening them to anybody. */
+export function devicesOnlyRead(content: DashboardContent): ReadonlySet<number> {
+  return new Set([...conditionDevicesOf(content), ...computedDevicesOf(content)])
+}
+
+export interface DashboardReading extends NamedReading {
+  readonly widgetId: string
+}
+
+/** Every field of a device the dashboard names, in a condition or in a computed value. */
+export function readingsOfDashboard(content: DashboardContent): readonly DashboardReading[] {
+  return widgetsOf(content.pages).flatMap((widget) =>
+    [
+      ...(widget.visible?.when === undefined ? [] : conditionReadings(widget.visible.when)),
+      ...autoWidgetReadings(widget),
+    ].map((reading) => ({ ...reading, widgetId: widget.id })),
+  )
 }
 
 /**
@@ -522,5 +545,27 @@ export function newAutoWidgets(
   return widgetsOf(next.pages).flatMap((widget) => {
     const key = autoWidgetKey(widget)
     return key === null || known.has(key) ? [] : [widget.id]
+  })
+}
+
+/**
+ * What is wrong with the automatic widgets of `next`, for whoever saves it. Not part of the schema,
+ * so that a page made on a newer hub still opens after an update is taken back: a widget this
+ * version cannot work out is drawn as unknown, and may stay in a document that already has it.
+ */
+export function unreadableAutoWidgets(
+  stored: DashboardContent | null,
+  next: DashboardContent,
+): readonly string[] {
+  const problemOf = (widget: DashboardWidget): readonly [string, string] | null => {
+    const problem = autoWidgetProblem(widget)
+    return problem === null ? null : [`${autoWidgetKey(widget)} ${problem}`, problem]
+  }
+  const known = new Set(
+    stored === null ? [] : widgetsOf(stored.pages).map((widget) => problemOf(widget)?.[0]),
+  )
+  return widgetsOf(next.pages).flatMap((widget) => {
+    const found = problemOf(widget)
+    return found === null || known.has(found[0]) ? [] : [`widget "${widget.id}" ${found[1]}`]
   })
 }

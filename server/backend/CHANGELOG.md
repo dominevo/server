@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A formula of a dashboard never gets the credentials in an address
+- The names, descriptions and settings of addon widgets are answered in the reader's language
+- The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
+
 ## [0.1.218] - 2026-12-25
 
 ### Changed
@@ -46,10 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The images and fonts of the web app are kept by the browser and no longer downloaded again at every opening
 - A sign-in renewal can carry a retry key: asked again after a lost answer, it gives the same new token instead of ending the session
 - After a change of owner, the location history of a phone that has not moved starts at its first report instead of staying empty until it moves
-### Changed
-
-- The names, descriptions and settings of addon widgets are answered in the reader's language
-- The hub works out the automatic widgets of a dashboard, each person seeing only the devices they may see
 
 ## [0.1.214] - 2026-12-25
 

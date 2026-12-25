@@ -1,6 +1,7 @@
 /** Who may save an automatic list or a computed value (planning#765). */
 import type { DashboardContent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { DashboardBodySchema } from '../record-kinds.js'
 import { ALICE, BOB, doc, make, ROOT, tile, world, type WidgetSpec } from './support.js'
 
 const LAMP = 8
@@ -91,5 +92,30 @@ describe('saving a rule or a computed value', () => {
     const { w, id } = await shared(doc('Shared', [listOf('active'), tile('widget01', LAMP)]))
     const copy = await w.service.duplicate({ caller: BOB, id, title: 'My copy' })
     expect(copy.status).toBe('saved')
+  })
+
+  it('leaves a widget of a newer hub on the page after that hub is taken back', async () => {
+    const w = await world({ rights: RIGHTS })
+    const id = await make(w, ROOT, doc('Mine', [listOf('active'), tile('widget01', LAMP)]))
+    const row = await w.rows.get(id)
+    if (row === null) throw new Error('no row')
+    const newer = { kind: 'robot-mower', test: 'mowing' }
+    const written: unknown = JSON.parse(
+      JSON.stringify(row.data).replace(/"rule":\{[^}]*\}/, `"rule":${JSON.stringify(newer)}`),
+    )
+    await w.rows.put(DashboardBodySchema.parse(written), row.rev)
+
+    const open = await w.service.get({ caller: ROOT, id })
+    if (open.status !== 'ok') throw new Error('not opened')
+    expect(JSON.stringify(open)).toContain('robot-mower')
+    const { content } = open.dashboard
+    const save = (baseRevision: number, next: unknown) =>
+      w.service.update({ caller: ROOT, id, baseRevision, content: next })
+    expect(await save(1, { ...content, title: 'Renamed' })).toMatchObject({
+      status: 'saved',
+      dashboard: { content: { title: 'Renamed', pages: content.pages } },
+    })
+    const worse: unknown = JSON.parse(JSON.stringify(content).replace('mowing', 'parked'))
+    expect(await save(2, worse)).toMatchObject({ code: 'invalid' })
   })
 })

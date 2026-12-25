@@ -21,6 +21,8 @@ import {
   convertUnit,
   type DeviceRule,
   groupTemplate,
+  offeredKey,
+  offeredState,
   readAutoList,
   readComputedValue,
   readDeviceRule,
@@ -201,10 +203,9 @@ async function readInput(
   roles: RoleDefaults,
 ): Promise<InputRead> {
   const { fleet, sees } = deps
-  if (!sees(deviceId) || !fleet.bound(deviceId).has(cap)) return NOT_READ
+  if (deviceId === null || !sees(deviceId) || !fleet.bound(deviceId).has(cap)) return NOT_READ
   const facts = await fleet.factsOf(deviceId)
-  // Only a field the device offers as a reading: a state can hold things that are nobody's to read.
-  const field = `${cap}|${path}`
+  const field = offeredKey(cap, path)
   if (facts === null || !facts.fields.has(field)) return NOT_READ
   const declared = facts.fields.get(field)
   const { info } = facts
@@ -215,7 +216,10 @@ async function readInput(
     quantity: declared,
     deviceQuantity: info?.sourceInfo?.quantity,
   })
-  const value = computedInputValue(fleet.slice(deviceId, cap), path)
+  const value = computedInputValue(
+    offeredState(fleet.slice(deviceId, cap), cap, facts.fields),
+    path,
+  )
   const { quantity } = display
   return { value, quantity, measures: measuresOf(field, declared, quantity), display }
 }
@@ -284,7 +288,9 @@ async function resolveInputs(
   roles: RoleDefaults,
 ): Promise<Answer> {
   const reads = await Promise.all(spec.inputs.map((one) => readInput(one, deps, roles)))
-  const watch = spec.inputs.map(({ deviceId }) => deviceId).filter(deps.sees)
+  const watch = spec.inputs.flatMap(({ deviceId }) =>
+    deviceId !== null && deps.sees(deviceId) ? [deviceId] : [],
+  )
   return { widget: { kind: 'value', widgetId, ...shownValue(spec, reads, deps.now()) }, watch }
 }
 

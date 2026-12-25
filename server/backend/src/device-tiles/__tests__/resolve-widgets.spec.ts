@@ -504,6 +504,36 @@ describe('a computed value', () => {
     expect(await one([odd], [{ ...item, config }])).toMatchObject({ value: null, used: 0 })
   })
 
+  it('gives no sum when one of its devices was removed, and says how many are left', async () => {
+    const item = temperatures('sum', [1, 2])
+    const inputs = [
+      { name: 'a', deviceId: 1, cap: 'temperature-sensor', path: 'temperature' },
+      { name: 'b', deviceId: null, cap: 'temperature-sensor', path: 'temperature' },
+      { name: 'c', deviceId: null, cap: 'temperature-sensor', path: 'temperature' },
+    ]
+    const of = (op: string) => one([thermometer(1, 20)], [{ ...item, config: { op, inputs } }])
+    expect(await of('sum')).toMatchObject({ value: null, used: 1, total: 3, reason: 'unread' })
+    expect(await of('mean')).toMatchObject({ value: 20, used: 1, total: 3 })
+  })
+
+  it('never gives a formula the credentials of an address', async () => {
+    const camera: Device = {
+      id: 1,
+      type: 'sensor',
+      slices: { 'temperature-sensor': { link: 'rtsp://someone:hunter2@camera.test/live' } },
+    }
+    const matches = async (address: string) => {
+      const config = {
+        op: 'formula',
+        inputs: [{ name: 'a', deviceId: 1, cap: 'temperature-sensor', path: 'link' }],
+        expr: `a == '${address}' ? 1 : 0`,
+      }
+      return one([camera], [{ ...temperatures('sum', [1]), config }])
+    }
+    expect(await matches('rtsp://someone:hunter2@camera.test/live')).toMatchObject({ value: 0 })
+    expect(await matches('rtsp://camera.test/live')).toMatchObject({ value: 1 })
+  })
+
   it('counts a rule on what the person sees, and gives no 0 when nothing answered', async () => {
     const count: ResolveWidgetItem = {
       widgetId: 'count',

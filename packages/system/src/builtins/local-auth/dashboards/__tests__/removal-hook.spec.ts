@@ -1,9 +1,19 @@
 /** A removed device leaves every dashboard, and the documents stay legal (planning#765). */
-import { DashboardContentSchema } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { type AutomationWhen, DashboardContentSchema } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
 import { dropDevices } from '../drop-devices.js'
 import { dashboardRemovalHook } from '../removal-hook.js'
-import { ALICE, camera, doc, make, tile, world } from './support.js'
+import {
+  ALICE,
+  camera,
+  doc,
+  make,
+  ROOT,
+  silentLogger,
+  tile,
+  type WidgetSpec,
+  world,
+} from './support.js'
 
 const GONE = 7
 const KEPT = 8
@@ -41,7 +51,100 @@ describe('dropDevices', () => {
   })
 })
 
+const reading = (name: string, deviceId: number | null) => ({
+  name,
+  deviceId,
+  cap: 'power-meter',
+  path: 'power',
+})
+const sumOf = (devices: readonly number[], ...ids: (number | null)[]): WidgetSpec => ({
+  id: 'widgetsumm',
+  widgetId: 'computed-value',
+  devices,
+  config: { op: 'sum', inputs: ids.map((id, i) => reading('abc'.charAt(i), id)) },
+})
+const locked = (deviceId: number): AutomationWhen => ({
+  kind: 'device-is',
+  deviceId,
+  cap: 'lock-control',
+  fieldPath: 'state',
+  operator: 'eq',
+  value: 'locked',
+})
+const all = (...children: AutomationWhen[]): AutomationWhen => ({ kind: 'all', children })
+const any = (...children: AutomationWhen[]): AutomationWhen => ({ kind: 'any', children })
+const not = (child: AutomationWhen): AutomationWhen => ({ kind: 'not', child })
+
+describe('a removed device that is only read', () => {
+  const dropped = (spec: WidgetSpec) => {
+    const after = dropDevices(doc('Mine', [spec]), new Set([GONE]))
+    expect(DashboardContentSchema.safeParse(after).success).toBe(true)
+    return after.pages[0]?.sections[0]?.widgets[0]
+  }
+
+  it('leaves its place empty in a sum, which is never the smaller sum of the others', () => {
+    const left = { config: { op: 'sum', inputs: [reading('a', null), reading('b', KEPT)] } }
+    expect(dropped(sumOf([], GONE, KEPT))).toMatchObject(left)
+    // The device a tap opens goes, the value stays.
+    expect(dropped(sumOf([GONE], GONE, KEPT))).toMatchObject({ ...left, devices: [] })
+    expect(dropped(sumOf([GONE], GONE))).toMatchObject({ config: { inputs: [reading('a', null)] } })
+  })
+
+  // A condition on a device nobody can read shows the widget, so what is left must do the same.
+  it.each([
+    ['alone', locked(GONE), undefined],
+    ['turned', not(locked(GONE)), undefined],
+    ['and another', all(locked(GONE), locked(KEPT)), all(locked(KEPT))],
+    ['or another', any(locked(GONE), locked(KEPT)), undefined],
+    ['neither of two', not(any(locked(GONE), locked(KEPT))), not(any(locked(KEPT)))],
+    ['not both', not(all(locked(GONE), locked(KEPT))), undefined],
+    ['of another device', any(locked(KEPT)), any(locked(KEPT))],
+  ])('leaves a condition that hides exactly when it did: %s', (_, when, left) => {
+    const widget = dropped({ ...tile('widget01', KEPT), visible: { when, screens: ['phone'] } })
+    expect(widget?.visible).toEqual({
+      screens: ['phone'],
+      ...(left === undefined ? {} : { when: left }),
+    })
+  })
+})
+
 describe('dashboardRemovalHook', () => {
+  it('names and rewrites also the dashboards that only read the device, and logs it', async () => {
+    const w = await world({ rights: { alice: { sees: [GONE, KEPT] } } })
+    const logger = silentLogger()
+    const service = w.restart({ logger })
+    const hook = dashboardRemovalHook(service)
+    const value = await make(w, ROOT, doc('Value', [sumOf([], GONE, KEPT)]))
+    const rule = await make(
+      w,
+      ALICE,
+      doc('Rule', [{ ...tile('widget01', KEPT), visible: { when: locked(GONE) } }]),
+    )
+    await service.load()
+
+    const use = await hook.describeDeviceUse?.({ deviceId: GONE })
+    expect(use?.references.map(({ refId }) => refId).toSorted()).toEqual([value, rule].toSorted())
+    expect(await hook.listDeviceData()).toContainEqual({
+      store: 'dashboards',
+      deviceId: GONE,
+      count: 2,
+    })
+    // It is read, not opened: nobody gets to the device through the dashboard.
+    expect(service.index.offersOf('root', GONE)).toEqual([])
+
+    expect(await hook.onDeviceRemoved(REMOVED)).toEqual({ counts: { dashboards: 2 } })
+    expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ tags: { deviceId: GONE } }),
+    )
+    for (const id of [value, rule]) {
+      const now = await service.get({ caller: ROOT, id })
+      expect(now).toMatchObject({ dashboard: { revision: 2 } })
+      expect(JSON.stringify(now)).not.toContain(`"deviceId":${GONE}`)
+    }
+    expect(await hook.onDeviceRemoved(REMOVED)).toEqual({ counts: { dashboards: 0 } })
+  })
+
   it('rewrites the dashboards that name the device, once', async () => {
     const w = await world({ rights: { alice: { sees: [GONE, KEPT] } } })
     const hook = dashboardRemovalHook(w.service)

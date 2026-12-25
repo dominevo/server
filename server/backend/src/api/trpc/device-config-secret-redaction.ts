@@ -42,7 +42,7 @@
 /** What a non-admin sees instead of the value. Matches the `***` convention
  *  `maskUrlCredentials` already uses for credentials in log output, so one
  *  redaction marker means one thing across the system. */
-import { maskUrlCredentials } from '@dominevo/types'
+import { maskUrlCredentials, maskUrlCredentialsDeep } from '@dominevo/types'
 
 export const REDACTED_SECRET = '***'
 
@@ -439,24 +439,6 @@ export function redactStreamUrlSecrets(data: unknown): unknown {
         ? maskUrlCredentials(value)
         : value
   }
-  return out
-}
-
-/**
- * Mask URL credentials in EVERY string of an arbitrary payload — the runtime
- * state reads (`deviceState.getSnapshot` / `getCapSlice` / `getAllSnapshots`),
- * the status aggregates and `streamCatalog.getCatalog`. Reolink persists its
- * stream catalog (`rtsp://user:pass@…`, FLV `…&password=…`) in the
- * `stream-catalog` slice, so a view-level read handed the camera password to
- * any non-admin (D783). Only strings holding `://` are touched; no key is
- * judged by its name here, so `eventTypeTokens` & co. keep their values.
- */
-export function maskUrlCredentialsDeep(data: unknown): unknown {
-  if (typeof data === 'string') return data.includes('://') ? maskUrlCredentials(data) : data
-  if (Array.isArray(data)) return data.map(maskUrlCredentialsDeep)
-  if (!isRecord(data)) return data
-  const out: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(data)) out[key] = maskUrlCredentialsDeep(value)
   return out
 }
 

@@ -95,6 +95,22 @@ describe('what is missing', () => {
     expect(text).not.toMatch(/\b0\b/)
   })
 
+  it('a device that was removed is said, with a number and without', () => {
+    const inputs = [{ ...input('a', 1), deviceId: null }, input('b', 2), input('c', 3)]
+    const left = { used: 2, total: 3 }
+    draw(answer({ ...left, value: null, reason: 'unread' }), value({ inputs }))
+    expect(screen.getByText('Not available: a device was removed')).toBeTruthy()
+    cleanup()
+    draw(answer({ ...left, value: null, reason: 'unread' }), value({ inputs }), true)
+    expect(screen.getByText('A device was removed · May be out of date')).toBeTruthy()
+    cleanup()
+    draw(answer(left), value({ op: 'mean', title: 'Bedrooms', inputs }))
+    expect(screen.getByText('Mean, 2 of 3: a device was removed')).toBeTruthy()
+    cleanup()
+    draw(answer(left), value({ op: 'mean', title: 'Bedrooms', inputs }), true)
+    expect(screen.getByText('A device was removed · May be out of date')).toBeTruthy()
+  })
+
   it('a real 0 is a number', () => {
     draw(answer({ value: 0, decimals: 0 }))
     expect(screen.getByText('0')).toBeTruthy()

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Its widgets have Italian names and descriptions
+- A dashboard offers only cameras for its widgets
+
 ## [0.1.246] - 2026-12-25
 
 ### Changed
@@ -24,10 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.225.
-### Changed
-
-- Its widgets have Italian names and descriptions
-- A dashboard offers only cameras for its widgets
 
 ## [0.1.243] - 2026-12-25
 

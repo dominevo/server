@@ -12,6 +12,7 @@ import {
   type DashboardDeviceUse,
   type DashboardSummary,
   devicesOfDashboard,
+  devicesOnlyRead,
   type ShareLevel,
 } from '@dominevo/types'
 import type { DashboardBody } from './record-kinds.js'
@@ -23,7 +24,10 @@ export interface DashboardIndexEntry {
   readonly heading: DashboardHeading
   /** `userId → level`. */
   readonly grants: ReadonlyMap<string, ShareLevel>
+  /** What it opens. */
   readonly uses: ReadonlyMap<number, DashboardDeviceUse>
+  /** Every device it names, also one that is only read, by a condition or a computed value. */
+  readonly named: ReadonlySet<number>
 }
 
 /** One dashboard through which a person is offered a device. */
@@ -56,7 +60,9 @@ export function indexEntryOf(
   row: DashboardBody,
   grants: ReadonlyMap<string, ShareLevel>,
 ): DashboardIndexEntry {
-  return { heading: headingOf(row), grants, uses: devicesOfDashboard(row.content) }
+  const uses = devicesOfDashboard(row.content)
+  const named = new Set([...uses.keys(), ...devicesOnlyRead(row.content)])
+  return { heading: headingOf(row), grants, uses, named }
 }
 
 function accessIn(entry: DashboardIndexEntry, userId: string): DashboardAccess | null {
@@ -126,10 +132,10 @@ export class DashboardIndex {
     )
   }
 
-  /** The dashboards that name a device. */
+  /** The dashboards that name a device, also one they only read. */
   naming(deviceId: number): readonly DashboardHeading[] {
     return [...(this.entries ?? [])].flatMap(([, entry]) =>
-      entry.uses.has(deviceId) ? [entry.heading] : [],
+      entry.named.has(deviceId) ? [entry.heading] : [],
     )
   }
 
@@ -137,7 +143,7 @@ export class DashboardIndex {
   deviceCounts(): ReadonlyMap<number, number> {
     const counts = new Map<number, number>()
     for (const [, entry] of this.entries ?? []) {
-      for (const id of entry.uses.keys()) counts.set(id, (counts.get(id) ?? 0) + 1)
+      for (const id of entry.named) counts.set(id, (counts.get(id) ?? 0) + 1)
     }
     return counts
   }
