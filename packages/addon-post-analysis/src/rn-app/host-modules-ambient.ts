@@ -51,6 +51,9 @@ declare module 'react-native' {
     readonly textAlignVertical?: 'auto' | 'top' | 'bottom' | 'center'
     readonly borderTopWidth?: number
     readonly borderTopColor?: string
+    readonly borderLeftColor?: string
+    readonly borderBottomLeftRadius?: number
+    readonly borderBottomRightRadius?: number
     readonly borderColor?: string
     readonly borderBottomColor?: string
     readonly overflow?: 'hidden' | 'visible'
@@ -221,6 +224,7 @@ declare module 'react-native' {
   }
   export interface ViewabilityConfig {
     readonly itemVisiblePercentThreshold?: number
+    readonly viewAreaCoveragePercentThreshold?: number
     readonly minimumViewTime?: number
   }
   export interface FlatListProps<TItem> {
@@ -246,6 +250,13 @@ declare module 'react-native' {
       readonly viewableItems: readonly { readonly item: TItem }[]
     }) => void
     readonly viewabilityConfig?: ViewabilityConfig
+    /** Several rules at once, each with its own callback; must keep its identity too. */
+    readonly viewabilityConfigCallbackPairs?: readonly {
+      readonly viewabilityConfig: ViewabilityConfig
+      readonly onViewableItemsChanged: (info: {
+        readonly viewableItems: readonly { readonly item: TItem }[]
+      }) => void
+    }[]
     readonly onScrollBeginDrag?: () => void
     readonly onScroll?: (event: NativeSyntheticEvent<ScrollEventData>) => void
     readonly scrollEventThrottle?: number
@@ -324,4 +335,44 @@ declare module 'react-native' {
     readonly onPanResponderRelease?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
   }
   export const PanResponder: { readonly create: (config: PanResponderConfig) => PanResponderHandle }
+}
+
+declare module 'expo-image' {
+  import type { ComponentType } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+  export interface ImageProps {
+    readonly source: {
+      readonly uri: string
+      readonly headers?: Readonly<Record<string, string>> | undefined
+    }
+    readonly style?: StyleProp<ViewStyle>
+    readonly contentFit?: 'cover' | 'contain'
+    readonly cachePolicy?: 'memory-disk' | 'memory' | 'disk' | 'none'
+    /** An animated picture plays by itself. */
+    readonly autoplay?: boolean
+    readonly recyclingKey?: string
+    readonly onError?: () => void
+  }
+  export const Image: ComponentType<ImageProps>
+}
+
+declare module 'react-native-video' {
+  import type { ComponentType } from 'react'
+  import type { StyleProp, ViewStyle } from 'react-native'
+  export interface VideoProps {
+    readonly source: {
+      readonly uri: string
+      readonly headers?: Readonly<Record<string, string>> | undefined
+    }
+    readonly style?: StyleProp<ViewStyle>
+    readonly resizeMode?: 'contain' | 'cover' | 'stretch' | 'none'
+    readonly controls?: boolean
+    readonly paused?: boolean
+    readonly onLoad?: (e: { readonly duration: number }) => void
+    readonly onProgress?: (e: { readonly currentTime: number }) => void
+    readonly onEnd?: () => void
+    readonly onError?: (e: unknown) => void
+  }
+  const Video: ComponentType<VideoProps>
+  export default Video
 }

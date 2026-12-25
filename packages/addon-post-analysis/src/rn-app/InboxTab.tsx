@@ -1,7 +1,8 @@
 /**
  * InboxTab — the History section: the PERSON's own notifications (planning#1426), read through
- * `notificationOwnHistory`. The group chips, the search and the quick chips sit under the tabs and every one of
- * them (with the Filters sheet) is applied by the hub; the list pages by cursor, grouped by day. Marking and
+ * `notificationOwnHistory`. The group chips and the search, with the Filters button in it, sit under the tabs and
+ * all of them are applied by the hub; the list pages by cursor, grouped by day, in the view the person chose
+ * (planning#1600: compact or expanded, remembered). Marking and
  * deleting are optimistic with rollback, and an entry that was shown on screen is marked read (`use-read-on-view`):
  * it stays in its place, the Unread filter included, until the next reload or filter change. No camera filter, no
  * rule filter, no tags, no sort by priority.
@@ -10,21 +11,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native'
 import {
   EmptyState,
-  SearchField,
   useConfirm,
+  useKitFrameActive,
   useKitTheme,
+  type DataListMenuItem,
   type KitHeaderAction,
 } from '@dominevo/viewer-kit'
-import {
-  ActionSheet,
-  ErrorState,
-  FilterChip,
-  kitScrollBottomPadding,
-  useKitBottomInset,
-} from './kit24.js'
-import { InboxCard } from './InboxCard.js'
+import { ActionSheet, ErrorState, kitScrollBottomPadding, useKitBottomInset } from './kit24.js'
+import { InboxCard, type InboxCardProps } from './InboxCard.js'
+import type { InboxItemProps } from './InboxCardParts.js'
 import { InboxDetailSheet } from './InboxDetail.js'
 import { InboxFilterSheet } from './InboxFilterSheet.js'
+import { InboxRow } from './InboxRow.js'
+import { InboxSearch } from './InboxSearch.js'
 import { InboxSelectActions, InboxSelectBar } from './InboxSelectBar.js'
 import { useInboxList, useInboxUnread, useInboxWrites } from './inbox-api.js'
 import {
@@ -43,16 +42,30 @@ import type { NcCamera } from './nc-model.js'
 import { ActionButton, BlockSkeleton, Muted, NcRefreshContext, SectionRoot } from './NcUi.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
-import { useGroupLooks } from './group-looks.js'
+import { useGroupLooks, type GroupLooks } from './group-looks.js'
 import { entryName } from './inbox-detail-model.js'
-import { useInboxLayout } from './inbox-layout.js'
+import { INBOX_LAYOUTS, useInboxLayout } from './inbox-layout.js'
+import { viewActions } from './inbox-view-actions.js'
+import { FaceChip, RowSwipe } from './kit-33.js'
+import { GroupAvatar } from './GroupAvatar.js'
 import { useReadOnView } from './use-read-on-view.js'
 
 const SEARCH_DEBOUNCE_MS = 350
 
+/** Wider than this a picture over the full width of a card would fill a desktop window. */
+const LIST_MAX_WIDTH = 720
+/** The face on a group chip: the kit gives it 18 pt. */
+const CHIP_FACE = 18
+
 type Row =
   | { readonly kind: 'day'; readonly day: InboxDay }
-  | { readonly kind: 'entry'; readonly entry: InboxEntry }
+  | {
+      readonly kind: 'entry'
+      readonly entry: InboxEntry
+      /** Where it stands in its day: the compact view draws a day as one block. */
+      readonly first: boolean
+      readonly last: boolean
+    }
 
 const rowIds = (row: Row): readonly string[] => (row.kind === 'entry' ? [row.entry.id] : [])
 const KEEP_PLACE = { minIndexForVisible: 0 } as const
@@ -81,10 +94,13 @@ export function InboxTab({
   })
   const [searchText, setSearchText] = useState('')
   const [layout, setLayout] = useInboxLayout()
-  const expanded = layout === 'expanded'
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<readonly string[]>([])
   const [sheet, setSheet] = useState(false)
+  /** The file picked on a card, kept while the card is off screen. */
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map())
+  /** The one entry whose clip or sound plays. */
+  const [playing, setPlaying] = useState<string | null>(null)
   const [menuFor, setMenuFor] = useState<InboxEntry | null>(null)
   const [open, setOpen] = useState<
     { readonly entry: InboxEntry } | { readonly ref: string } | null
@@ -102,8 +118,11 @@ export function InboxTab({
   )
 
   const groupIds = useMemo(
-    () => paging.entries.flatMap((e) => (e.group === undefined ? [] : [e.group.id])),
-    [paging.entries],
+    () => [
+      ...(counts.unread.kind === 'ready' ? counts.unread.groups.map((g) => g.groupId) : []),
+      ...paging.entries.flatMap((e) => (e.group === undefined ? [] : [e.group.id])),
+    ],
+    [counts.unread, paging.entries],
   )
   const looks = useGroupLooks(groupIds)
 
@@ -115,7 +134,13 @@ export function InboxTab({
     canGrow: paging.nextCursor !== null,
     selecting,
     covered: open !== null || menuFor !== null || sheet,
+    onShown: (ids) => setPlaying((id) => (id !== null && ids.includes(id) ? id : null)),
   })
+  const frameActive = useKitFrameActive()
+  // Nothing plays under a page, while choosing, or in an app that was left.
+  useEffect(() => {
+    if (!frameActive || open !== null || selecting) setPlaying(null)
+  }, [frameActive, open, selecting])
   /** The person's own marking: what they set to unread stays unread for this visit. */
   const markByHand = (entries: readonly InboxEntry[], read: boolean): Promise<boolean> => {
     if (!read) readOnView.keepUnread(entries.map((e) => e.id))
@@ -132,13 +157,12 @@ export function InboxTab({
   }, [searchText])
 
   const cameraNames = useMemo(() => new Map((cameras ?? []).map((c) => [c.id, c.name])), [cameras])
-  const sourceOf = useCallback(
-    (e: InboxEntry): string =>
-      (e.deviceId === undefined ? undefined : cameraNames.get(e.deviceId)) ??
-      e.ruleName ??
-      t('app.inbox.detail.unknownSource'),
-    [cameraNames, t],
+  const placeOf = useCallback(
+    (e: InboxEntry): string | null =>
+      (e.deviceId === undefined ? undefined : cameraNames.get(e.deviceId)) ?? e.ruleName ?? null,
+    [cameraNames],
   )
+  const sourceOf = (e: InboxEntry): string => placeOf(e) ?? t('app.inbox.detail.unknownSource')
   const timeOf = useCallback(
     (at: number): string =>
       new Date(at).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }),
@@ -149,7 +173,14 @@ export function InboxTab({
     () =>
       groupByDay(paging.entries, Date.now()).flatMap((day): Row[] => [
         { kind: 'day', day },
-        ...day.entries.map((entry): Row => ({ kind: 'entry', entry })),
+        ...day.entries.map(
+          (entry, at): Row => ({
+            kind: 'entry',
+            entry,
+            first: at === 0,
+            last: at === day.entries.length - 1,
+          }),
+        ),
       ]),
     [paging.entries],
   )
@@ -197,12 +228,7 @@ export function InboxTab({
   }
 
   const actions: readonly KitHeaderAction[] = [
-    {
-      id: 'compact',
-      icon: expanded ? 'rows-3' : 'list',
-      label: expanded ? t('app.inbox.compactOn') : t('app.inbox.compactOff'),
-      onPress: () => setLayout(expanded ? 'compact' : 'expanded'),
-    },
+    ...viewActions({ layouts: INBOX_LAYOUTS, current: layout, t, onChoose: setLayout }),
     {
       id: 'select',
       icon: 'list-checks',
@@ -211,13 +237,35 @@ export function InboxTab({
     },
   ]
 
-  const unreadCount = groupUnread(counts.unread, filters.groupId)
+  /** Mark and delete: one list for the menu and for the swipe. */
+  const rowActions = (entry: InboxEntry): readonly DataListMenuItem[] => [
+    entry.read === false
+      ? {
+          id: 'read',
+          label: t('app.inbox.markRead'),
+          icon: 'mail-open',
+          onPress: () => void markByHand([entry], true),
+        }
+      : {
+          id: 'unread',
+          label: t('app.inbox.markUnread'),
+          icon: 'mail',
+          onPress: () => void markByHand([entry], false),
+        },
+    {
+      id: 'delete',
+      label: t('app.inbox.delete'),
+      icon: 'trash',
+      destructive: true,
+      onPress: () => void askDelete([entry]),
+    },
+  ]
   const view = list.view
   const bottomInset = useKitBottomInset()
 
   return (
     <NcRefreshContext.Provider value={refresh}>
-      <SectionRoot title={t('app.sections.history')} actions={actions} scroll={false}>
+      <SectionRoot title={t('app.sections.history')} actions={actions} refreshInBar scroll={false}>
         {selecting ? (
           <>
             <InboxSelectBar
@@ -238,51 +286,18 @@ export function InboxTab({
         <GroupChips
           filters={filters}
           unread={counts.unread}
+          looks={looks}
           onPick={(groupId) => setFilters((f) => ({ ...f, groupId }))}
           onRetry={counts.reload}
         />
-        <View style={styles.search}>
-          <SearchField
+        <View style={[styles.search, styles.column]}>
+          <InboxSearch
             value={searchText}
             onChange={setSearchText}
-            placeholder={t('app.inbox.search')}
-            testID="nc-inbox-search"
+            filterCount={sheetFilterCount(filters)}
+            onFilters={() => setSheet(true)}
           />
         </View>
-        {/* scroll-inset-ok: a horizontal chip strip, not a screen scroller */}
-        <ScrollView
-          horizontal
-          style={styles.rowScroll}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.quick}
-        >
-          <FilterChip
-            icon="sliders-horizontal"
-            label={t('app.inbox.filters')}
-            active={sheetFilterCount(filters) > 0}
-            {...(sheetFilterCount(filters) > 0 ? { count: sheetFilterCount(filters) } : {})}
-            onPress={() => setSheet(true)}
-          />
-          <FilterChip
-            label={
-              unreadCount === null || unreadCount === 0
-                ? t('app.inbox.unread')
-                : t('app.inbox.unreadCount', { count: unreadCount })
-            }
-            active={filters.unread}
-            onPress={() => setFilters((f) => ({ ...f, unread: !f.unread }))}
-          />
-          <FilterChip
-            label={t('app.inbox.withMedia')}
-            active={filters.withMedia}
-            onPress={() => setFilters((f) => ({ ...f, withMedia: !f.withMedia }))}
-          />
-          <FilterChip
-            label={t('app.inbox.critical')}
-            active={filters.critical}
-            onPress={() => setFilters((f) => ({ ...f, critical: !f.critical }))}
-          />
-        </ScrollView>
         <View style={styles.fill}>
           {view === 'loading' || view === 'keep-loading' ? (
             <View style={styles.pad}>
@@ -327,9 +342,13 @@ export function InboxTab({
               keyExtractor={(r) => (r.kind === 'day' ? `day:${r.day.key}` : r.entry.id)}
               contentContainerStyle={[
                 styles.listContent,
+                styles.column,
                 { paddingBottom: kitScrollBottomPadding(SPACING['3xl'], bottomInset) },
               ]}
               onEndReached={list.loadMore}
+              // Pictures load with the cards that mount: about a screen either way, not the default ten.
+              initialNumToRender={layout === 'compact' ? 12 : 3}
+              windowSize={3}
               // A title that turns from bold to regular may lose a line: what is on screen stays where it is.
               maintainVisibleContentPosition={KEEP_PLACE}
               {...readOnView.listProps}
@@ -339,27 +358,42 @@ export function InboxTab({
                     {dayLabel(item.day)}
                   </Text>
                 ) : (
-                  <View style={styles.cardGap}>
-                    <InboxCard
-                      entry={item.entry}
-                      expanded={expanded}
-                      source={sourceOf(item.entry)}
-                      time={timeOf(item.entry.at)}
-                      selecting={selecting}
-                      selected={selected.includes(item.entry.id)}
-                      groupLook={
+                  <EntryItem
+                    row={item}
+                    actions={rowActions(item.entry)}
+                    selecting={selecting}
+                    view={
+                      layout === 'compact'
+                        ? { kind: 'compact' }
+                        : {
+                            kind: 'expanded',
+                            source: placeOf(item.entry),
+                            picked: picked.get(item.entry.id),
+                            onPick: (id) => setPicked((m) => new Map([...m, [item.entry.id, id]])),
+                            playing: playing === item.entry.id,
+                            onPlay: (on) =>
+                              setPlaying((id) =>
+                                on ? item.entry.id : id === item.entry.id ? null : id,
+                              ),
+                          }
+                    }
+                    item={{
+                      entry: item.entry,
+                      time: timeOf(item.entry.at),
+                      selecting,
+                      selected: selected.includes(item.entry.id),
+                      groupLook:
                         item.entry.group === undefined
                           ? null
-                          : (looks.get(item.entry.group.id) ?? null)
-                      }
-                      onPress={() => openEntry(item.entry)}
-                      onLongPress={() => {
+                          : (looks.get(item.entry.group.id) ?? null),
+                      onPress: () => openEntry(item.entry),
+                      onLongPress: () => {
                         setSelecting(true)
                         setSelected((s) => (s.includes(item.entry.id) ? s : [...s, item.entry.id]))
-                      }}
-                      onMenu={() => setMenuFor(item.entry)}
-                    />
-                  </View>
+                      },
+                      onMenu: () => setMenuFor(item.entry),
+                    }}
+                  />
                 )
               }
               ListFooterComponent={
@@ -384,25 +418,12 @@ export function InboxTab({
           visible
           title={entryName(menuFor, t('app.inbox.noWords'))}
           onClose={() => setMenuFor(null)}
-          actions={[
-            menuFor.read === false
-              ? {
-                  id: 'read',
-                  label: t('app.inbox.markRead'),
-                  onPress: () => void markByHand([menuFor], true),
-                }
-              : {
-                  id: 'unread',
-                  label: t('app.inbox.markUnread'),
-                  onPress: () => void markByHand([menuFor], false),
-                },
-            {
-              id: 'delete',
-              label: t('app.inbox.delete'),
-              tone: 'danger',
-              onPress: () => void askDelete([menuFor]),
-            },
-          ]}
+          actions={rowActions(menuFor).map(({ id, label, destructive, onPress }) => ({
+            id,
+            label,
+            onPress,
+            ...(destructive === true ? { tone: 'danger' as const } : {}),
+          }))}
         />
       )}
       {open === null ? null : (
@@ -423,14 +444,54 @@ export function InboxTab({
   )
 }
 
+type EntryView =
+  | { readonly kind: 'compact' }
+  | ({ readonly kind: 'expanded' } & Pick<
+      InboxCardProps,
+      'source' | 'picked' | 'onPick' | 'playing' | 'onPlay'
+    >)
+
+/** One notification in the chosen view, with the swipe where the viewer has it. */
+function EntryItem({
+  row,
+  item,
+  view,
+  actions,
+  selecting,
+}: {
+  readonly row: Extract<Row, { readonly kind: 'entry' }>
+  readonly item: Omit<InboxItemProps, 'actions'>
+  readonly view: EntryView
+  readonly actions: readonly DataListMenuItem[]
+  readonly selecting: boolean
+}): React.JSX.Element {
+  if (view.kind === 'compact') {
+    return (
+      <RowSwipe actions={actions} enabled={!selecting}>
+        <InboxRow {...item} first={row.first} last={row.last} actions={actions} />
+      </RowSwipe>
+    )
+  }
+  const { kind: _kind, ...media } = view
+  return (
+    <View style={styles.cardGap}>
+      <RowSwipe actions={actions} enabled={!selecting}>
+        <InboxCard {...item} {...media} actions={actions} />
+      </RowSwipe>
+    </View>
+  )
+}
+
 function GroupChips({
   filters,
   unread,
+  looks,
   onPick,
   onRetry,
 }: {
   readonly filters: InboxFilters
   readonly unread: ReturnType<typeof useInboxUnread>['unread']
+  readonly looks: GroupLooks
   readonly onPick: (groupId: string | null) => void
   readonly onRetry: () => void
 }): React.JSX.Element {
@@ -440,8 +501,12 @@ function GroupChips({
     return n === null || n === 0 ? undefined : String(n)
   }
   const groups = unread.kind === 'ready' ? unread.groups : []
+  const faceOf = (g: { readonly groupId: string; readonly name: string }): React.ReactNode => {
+    const look = looks.get(g.groupId)
+    return look === undefined ? null : <GroupAvatar look={look} name={g.name} size={CHIP_FACE} />
+  }
   return (
-    <View>
+    <View style={styles.column}>
       {/* scroll-inset-ok: a horizontal group-chip strip, not a screen scroller */}
       <ScrollView
         horizontal
@@ -449,7 +514,8 @@ function GroupChips({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
       >
-        <FilterChip
+        <FaceChip
+          face={null}
           role="tab"
           label={t('app.inbox.all')}
           {...(count(null) === undefined ? {} : { value: count(null) })}
@@ -457,8 +523,9 @@ function GroupChips({
           onPress={() => onPick(null)}
         />
         {groups.map((g) => (
-          <FilterChip
+          <FaceChip
             key={g.groupId}
+            face={faceOf(g)}
             role="tab"
             label={g.name}
             {...(count(g.groupId) === undefined ? {} : { value: count(g.groupId) })}
@@ -510,7 +577,6 @@ const styles = StyleSheet.create({
   rowScroll: { flexGrow: 0 },
   pad: { padding: SCREEN_GUTTER },
   chips: { paddingHorizontal: SCREEN_GUTTER, paddingVertical: SPACING.md, gap: SPACING.md },
-  quick: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md, gap: SPACING.md },
   search: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md },
   counts: {
     flexDirection: 'row',
@@ -519,7 +585,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_GUTTER,
     paddingBottom: SPACING.md,
   },
-  listContent: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING['3xl'] },
+  listContent: {
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingBottom: SPACING['3xl'],
+  },
+  /** One centred column in a wide window. */
+  column: {
+    width: '100%',
+    maxWidth: LIST_MAX_WIDTH + 2 * SCREEN_GUTTER,
+    alignSelf: 'center',
+  },
   day: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.bold,

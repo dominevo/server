@@ -124,31 +124,25 @@ export function inboxQueryKey(filters: InboxFilters): string {
   ])
 }
 
-/** How many filters the sheet holds that are not at their default (the badge of the filter button). */
+/** How many filters of the sheet are not at their default (the number on the filter button). */
 export function sheetFilterCount(filters: InboxFilters): number {
-  return (filters.period === 'always' ? 0 : 1) + (filters.order === 'newest' ? 0 : 1)
+  return [
+    filters.unread,
+    filters.withMedia,
+    filters.critical,
+    filters.period !== DEFAULT_INBOX_FILTERS.period,
+    filters.order !== DEFAULT_INBOX_FILTERS.order,
+  ].filter(Boolean).length
 }
 
+/** The sheet's filters at their default; the group and the search are not the sheet's. */
 export function resetSheet(filters: InboxFilters): InboxFilters {
-  return {
-    ...filters,
-    period: DEFAULT_INBOX_FILTERS.period,
-    customFrom: null,
-    customTo: null,
-    order: DEFAULT_INBOX_FILTERS.order,
-  }
+  return { ...DEFAULT_INBOX_FILTERS, groupId: filters.groupId, search: filters.search }
 }
 
 /** True when anything narrows the list: it decides "no notifications" versus "nothing matches". */
 export function hasActiveFilter(filters: InboxFilters): boolean {
-  return (
-    filters.groupId !== null ||
-    filters.unread ||
-    filters.withMedia ||
-    filters.critical ||
-    filters.search.trim() !== '' ||
-    sheetFilterCount(filters) > 0
-  )
+  return filters.groupId !== null || filters.search.trim() !== '' || sheetFilterCount(filters) > 0
 }
 
 // ── Cursor paging ───────────────────────────────────────────────────────────

@@ -110,15 +110,11 @@ describe('the request the hub filters on', () => {
 
   it('counts the sheet filters and resets only them', () => {
     expect(sheetFilterCount(DEFAULT_INBOX_FILTERS)).toBe(0)
-    const f = withFilters({ period: 'week', order: 'oldest', unread: true, groupId: 'g1' })
+    const f = withFilters({ period: 'week', order: 'oldest', groupId: 'g1', search: 'porch' })
     expect(sheetFilterCount(f)).toBe(2)
-    expect(resetSheet(f)).toEqual({
-      ...f,
-      period: 'always',
-      order: 'newest',
-      customFrom: null,
-      customTo: null,
-    })
+    const all = { ...f, unread: true, withMedia: true, critical: true }
+    expect(sheetFilterCount(all)).toBe(5)
+    expect(resetSheet(all)).toEqual({ ...DEFAULT_INBOX_FILTERS, groupId: 'g1', search: 'porch' })
   })
 })
 

@@ -1,8 +1,8 @@
 /**
- * InboxFilterSheet — the History's Filters sheet (planning#1426): the period (always, today, this week, this month,
- * a custom range), the order, and a reset. There is no camera filter, no rule filter and no sort by priority. A
- * change applies at once (a view filter, never a saved setting); the group, the unread / media / critical chips
- * and the search live on the screen under the tabs.
+ * InboxFilterSheet — the History's Filters sheet (planning#1426, #1600): only the unread, those with media, the
+ * critical ones; the period (always, today, this week, this month, a custom range), the order, and a reset. There
+ * is no camera filter, no rule filter and no sort by priority. A change applies at once (a view filter, never a
+ * saved setting); the group and the search live on the screen under the tabs.
  */
 import React, { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -23,6 +23,7 @@ import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
 const PERIODS: readonly InboxPeriod[] = ['always', 'today', 'week', 'month', 'custom']
+const SHOW_ONLY = ['unread', 'withMedia', 'critical'] as const
 const ORDERS: readonly InboxOrder[] = ['newest', 'oldest']
 
 export function InboxFilterSheet({
@@ -64,6 +65,20 @@ export function InboxFilterSheet({
   return (
     <SheetFrame title={t('app.inbox.sheet.title')} onClose={onClose} testID="nc-inbox-filter-sheet">
       <View style={styles.body}>
+        <Text style={[styles.label, { color: colors.foregroundMuted }]}>
+          {t('app.inbox.sheet.show')}
+        </Text>
+        <View style={styles.chips}>
+          {SHOW_ONLY.map((key) => (
+            <FilterChip
+              key={key}
+              raised
+              label={t(`app.inbox.${key}`)}
+              active={filters[key]}
+              onPress={() => onChange({ ...filters, [key]: !filters[key] })}
+            />
+          ))}
+        </View>
         <Text style={[styles.label, { color: colors.foregroundMuted }]}>
           {t('app.inbox.sheet.period')}
         </Text>

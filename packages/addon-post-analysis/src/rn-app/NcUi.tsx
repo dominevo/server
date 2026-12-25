@@ -296,6 +296,11 @@ export interface SectionRootProps {
   readonly subtitle?: string
   /** The section's own actions (a create `+`); the refresh action is added here. */
   readonly actions?: readonly KitHeaderAction[]
+  /**
+   * Refresh stands last among the actions instead of behind `⋯`. An action behind `⋯` limits the bar to two others;
+   * without one the bar shows as many as fit, and moves the last ones (refresh first) when they do not.
+   */
+  readonly refreshInBar?: boolean
   /** `false`: the content is a list that scrolls itself (the kit's `DataList`), so no page scroll wraps it. */
   readonly scroll?: boolean
   readonly children: React.ReactNode
@@ -306,6 +311,7 @@ export function SectionRoot({
   title,
   subtitle,
   actions = [],
+  refreshInBar = false,
   scroll = true,
   children,
 }: SectionRootProps): React.JSX.Element {
@@ -313,19 +319,18 @@ export function SectionRoot({
   const refresh = useContext(NcRefreshContext)
   const onBack = useContext(NcBackContext)
   const tabs = useContext(NcTabsContext)
+  const refreshAction = (onPress: () => void): KitHeaderAction => ({
+    id: 'refresh',
+    icon: 'refresh',
+    label: t('app.refresh'),
+    onPress,
+  })
   const all: readonly KitHeaderAction[] =
     refresh === null
       ? actions
-      : [
-          {
-            id: 'refresh',
-            icon: 'refresh',
-            label: t('app.refresh'),
-            onPress: refresh,
-            overflow: true,
-          },
-          ...actions,
-        ]
+      : refreshInBar
+        ? [...actions, refreshAction(refresh)]
+        : [{ ...refreshAction(refresh), overflow: true }, ...actions]
   return (
     <View style={sectionStyles.root}>
       <ScreenToolbar
