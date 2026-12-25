@@ -16750,7 +16750,8 @@
         "min": "Lowest",
         "max": "Highest",
         "difference": "Difference",
-        "count": "How many"
+        "count": "How many",
+        "formula": "Formula"
       },
       "of": {
         "sum": "Sum of {{total}}",
@@ -16758,7 +16759,8 @@
         "median": "Median of {{total}}",
         "min": "Lowest of {{total}}",
         "max": "Highest of {{total}}",
-        "difference": "Difference"
+        "difference": "Difference",
+        "formula": "Formula"
       },
       "partial": "{{op}}, {{used}} of {{total}}",
       "outOf": "of {{total}}",
@@ -16792,7 +16794,11 @@
         "colour": "Colour",
         "addThreshold": "Add a colour",
         "removeThreshold": "Remove this colour",
-        "adminOnly": "Only an administrator can change what it is worked out from."
+        "adminOnly": "Only an administrator can change what it is worked out from.",
+        "formula": "Formula",
+        "formulaHelp": "The readings come in these units, whatever unit you see them in elsewhere.",
+        "formulaProblem": "This formula cannot be worked out",
+        "formulaUnit": "Unit of the result"
       }
     }
   }

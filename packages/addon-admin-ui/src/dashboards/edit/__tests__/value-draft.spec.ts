@@ -83,6 +83,14 @@ describe('what is stored', () => {
   })
 })
 
+it('a formula starts from the sum of the readings, and what was written comes back', () => {
+  const formula = withOp(sumOf(1, 2), 'formula')
+  expect(formula['expr']).toBe('a + b')
+  const written = { ...formula, expr: '(a - b) / 1000' }
+  expect(withOp(withOp(written, 'sum'), 'formula')['expr']).toBe('(a - b) / 1000')
+  expect(storedValueOf(withOp(written, 'sum'))).not.toHaveProperty('expr')
+})
+
 it('a threshold on a difference has no offset: 10 °C apart is 18 °F apart', () => {
   expect(deltaOrReading('difference', 10, '°C', '°F')).toBeCloseTo(18)
   expect(deltaOrReading('mean', 10, '°C', '°F')).toBeCloseTo(50)
