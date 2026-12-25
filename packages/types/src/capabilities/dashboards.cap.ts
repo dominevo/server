@@ -86,6 +86,12 @@ export const DashboardRefusedSchema = z.discriminatedUnion('code', [
     code: z.literal('device-not-allowed'),
     deviceIds: z.array(z.number().int()),
   }),
+  z.object({
+    status: z.literal('refused'),
+    /** These widgets work out something new; only an administrator writes a rule or a value. */
+    code: z.literal('admin-only'),
+    widgetIds: z.array(z.string()),
+  }),
 ])
 export type DashboardRefused = z.infer<typeof DashboardRefusedSchema>
 

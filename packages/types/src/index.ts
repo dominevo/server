@@ -828,6 +828,7 @@ export {
 export * from './schemas/notification-content.js'
 export * from './schemas/notification-ask.js'
 export {
+  computedDevicesOf,
   conditionDevicesOf,
   CORE_WIDGET_ACCESS,
   type CoreWidgetId,
@@ -853,11 +854,53 @@ export {
   devicesOfDashboard,
   type GridItem,
   GridItemSchema,
+  newAutoWidgets,
   type PageLayout,
   PageLayoutSchema,
   type SectionPos,
   SectionPosSchema,
 } from './schemas/dashboard.js'
+export {
+  AUTO_LIST_BOUNDS,
+  type AutoListSort,
+  autoListSorts,
+  type AutoListSpec,
+  type AutoWidgetId,
+  autoWidgetOf,
+  readAutoList,
+} from './schemas/dashboard-auto-widgets.js'
+export {
+  COMPUTED_OPS,
+  COMPUTED_VALUE_BOUNDS,
+  computedFormulaProblem,
+  type ComputedInput,
+  computedInputValue,
+  type ComputedOfInputs,
+  type ComputedOp,
+  type ComputedReason,
+  ComputedReasonSchema,
+  type ComputedResult,
+  type ComputedThreshold,
+  type ComputedTone,
+  ComputedToneSchema,
+  type ComputedValueSpec,
+  computeCount,
+  computeValue,
+  readComputedValue,
+  toneOf,
+} from './device-rule/computed-value.js'
+export {
+  DEVICE_RULE_BOUNDS,
+  type DeviceRule,
+  type DeviceRuleOperator,
+  type DeviceRuleTest,
+  judgeRule,
+  membersSeenBy,
+  readDeviceRule,
+  type RoomParents,
+  type RuleDevice,
+  type RuleMember,
+} from './device-rule/device-rule.js'
 export {
   conditionDevices,
   DASHBOARD_WIDGET_BOUNDS,

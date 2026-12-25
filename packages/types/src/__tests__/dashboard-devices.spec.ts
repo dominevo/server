@@ -81,6 +81,8 @@ describe('devicesOfDashboard', () => {
       agenda: 'view',
       clock: 'view',
       note: 'view',
+      'auto-list': 'view',
+      'computed-value': 'view',
     })
   })
 })

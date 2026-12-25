@@ -16240,7 +16240,8 @@
       "notAllowed": "You are not allowed to make dashboards.",
       "notVisible": "It has devices that are not available to you.",
       "deviceNotAllowed": "It has devices you are not allowed to use.",
-      "notSent": "The hub is not connected: nothing was created. Try again when it is back."
+      "notSent": "The hub is not connected: nothing was created. Try again when it is back.",
+      "adminOnly": "It has automatic lists or computed values. Only an administrator can create those."
     },
     "camera": {
       "noStill": "No picture",
@@ -16495,7 +16496,8 @@
         "tooLarge": "The dashboard is too large: {{size}} KB, and at most {{max}} KB fit. Remove widgets or pages, then save.",
         "notSent": "The hub is not connected: nothing was sent. Your changes are here: save again when it is back.",
         "noAccess": "Your role does not have the dashboards any more. Your changes are here, not saved.",
-        "hubError": "Your changes are here, not saved. The hub answered with an error: {{message}}"
+        "hubError": "Your changes are here, not saved. The hub answered with an error: {{message}}",
+        "adminOnly": "Only an administrator can add or change what an automatic list looks for or how a value is computed. Undo that change, then save."
       },
       "leaveSaving": {
         "title": "The dashboard is being saved",

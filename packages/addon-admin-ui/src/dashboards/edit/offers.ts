@@ -1,6 +1,5 @@
 /** The widgets a person can add, and which devices each is for. */
 import { DeviceType } from '@dominevo/types'
-import type { CoreWidgetId } from '@dominevo/types/client'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
 import {
   CalendarDays,
@@ -18,13 +17,13 @@ import {
 import type { GridSize } from '../model/layout'
 import { addonDefaultSize } from '../widgets/addon-widths'
 import { cardSizeOf } from '../widgets/card-sizes'
-import { CORE_WIDGETS } from '../widgets/registry'
+import { CORE_WIDGETS, type DrawnWidgetId } from '../widgets/registry'
 import { readAddonWidget } from '../widgets/use-addon-widgets'
 import { deviceKindsOf } from './device-kinds'
 
 export interface CoreOffer {
   readonly source: 'core'
-  readonly id: CoreWidgetId
+  readonly id: DrawnWidgetId
   readonly icon: LucideIcon
   /** The picker shows these only; without it, every device. */
   readonly deviceTypes?: readonly string[]
