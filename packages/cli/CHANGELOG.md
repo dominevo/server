@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The MCP tool descriptions no longer carry internal wording, and the tool that lists the notification rules no longer names a removed rule kind
+
 ## [0.1.82] - 2026-12-25
 
 ### Changed

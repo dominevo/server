@@ -757,11 +757,12 @@ export const systemCapability = {
     }),
 
     /**
-     * Write the logging settings document. The ONLY write authority over log
-     * levels and diagnostic windows — arming the request census went through
-     * `system.setRequestCensus` until 2026-08-27 and no longer does, because
-     * two writes that disagree about the same window is exactly the defect
-     * this document exists to remove (D245).
+     * Write the logging settings document. The ONLY write authority over log levels and diagnostic
+     * windows — arming the request census went through `system.setRequestCensus` until 2026-08-27
+     * and no longer does, because two writes that disagree about the same window is exactly the
+     * defect this document exists to remove.
+     *
+     * See D245.
      *
      * The patch MERGES: see {@link LoggingSettingsPatchSchema}.
      */

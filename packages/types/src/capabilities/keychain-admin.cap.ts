@@ -194,11 +194,12 @@ export const keychainAdminCapability = {
       { kind: 'mutation', auth: 'admin', caller: 'required' },
     ),
     /**
-     * Store a value an operator tool carries over from a retired store at an
-     * addon's own ref (`secret://<owner>/<scope>/<path>`) and answer the ref -
-     * the D870 migration moves a camera's restream tokens this way, so they
-     * never sit in a settings row as plaintext. Audited as the operator; the
-     * caller then writes the MARKER of the ref where the value used to be.
+     * Store a value an operator tool carries over from a retired store at an addon's own ref
+     * (`secret://<owner>/<scope>/<path>`) and answer the ref: a migration moves a camera's restream
+     * tokens this way, so they never sit in a settings row as plaintext. Audited as the operator;
+     * the caller then writes the MARKER of the ref where the value used to be.
+     *
+     * See D870.
      */
     importSecret: method(
       z.object({ ref: z.string().min(1), value: z.string().min(1) }),

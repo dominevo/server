@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Method descriptions are plain text: no internal links and no internal decision numbers
+
 ## [0.1.143] - 2026-12-25
 
 ### Added

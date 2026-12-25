@@ -58,12 +58,13 @@ export const storageMigrationCapability = {
       auth: 'admin',
     }),
     /**
-     * May a mover that touches these locations run NOW? One claim per physical
-     * root is owned by the storage orchestrator: a single-location repoint holds
-     * it while it carries its subtree, and a mover (`relocateMedia`,
-     * `relocateFootage`, a migration move) asks here AFTER registering its job and
-     * cancels itself on `clear: false`. The repoint, in turn, refuses while a
-     * registered mover touches its root. Asked, never polled (D3).
+     * May a mover that touches these locations run NOW? One claim per physical root is owned by the
+     * storage orchestrator: a single-location repoint holds it while it carries its subtree, and a
+     * mover (`relocateMedia`, `relocateFootage`, a migration move) asks here AFTER registering its
+     * job and cancels itself on `clear: false`. The repoint, in turn, refuses while a registered
+     * mover touches its root. Asked, never polled.
+     *
+     * See D3.
      */
     moverClearance: method(
       z.object({ locationIds: z.array(z.string()).readonly() }),
@@ -74,10 +75,11 @@ export const storageMigrationCapability = {
       { auth: 'admin' },
     ),
     /**
-     * What each class's SOURCE still holds, from the archive — never from the
-     * resident index (D295). Only classes with something left (or something
-     * unknown) are listed, so an empty list means there is nothing to drain and
-     * the UI has no honest button to offer.
+     * What each class's SOURCE still holds, from the archive — never from the resident index. Only
+     * classes with something left (or something unknown) are listed, so an empty list means there
+     * is nothing to drain and the UI has no honest button to offer.
+     *
+     * See D295.
      */
     residue: method(z.object({}), z.array(StorageMigrationResidueSchema).readonly(), {
       auth: 'admin',

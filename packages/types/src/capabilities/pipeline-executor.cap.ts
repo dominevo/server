@@ -860,11 +860,10 @@ export const pipelineExecutorCapability = {
     }),
 
     /**
-     * The effective provisioning of ONE pool of this node (operator override →
-     * the pool's own runtime row). `deviceKey` names the device pool; absent is
-     * the node-default pool. It answered only for the node default until
-     * D646, so a benchmark on `openvino:npu` recorded the onnx pool's tuning
-     * beside an NPU measurement.
+     * The effective provisioning of ONE pool of this node (operator override → the pool's own
+     * runtime row). `deviceKey` names the device pool; absent is the node-default pool.
+     *
+     * See D646.
      */
     getEffectiveTuning: method(
       z.object({ deviceKey: z.string().optional() }),

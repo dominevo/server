@@ -4099,19 +4099,22 @@ export const notificationRulesCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Every rule of every kind with its tags (D1054) — event rules, summaries,
-     * timelapses and calendar-events rules. The `tags` cap counts and rewrites
-     * from this one read; a rule without tags is listed with `[]`.
+     * Every rule of every kind with its tags — event rules, summaries, timelapses, device reports
+     * and the calendar digests that have not moved to the calendars yet. The `tags` cap counts and
+     * rewrites from this one read; a rule without tags is listed with `[]`.
+     *
+     * See D1054.
      */
     listRuleTags: method(z.object({}), z.object({ rules: z.array(NcRuleTagsEntrySchema) }), {
       kind: 'query',
       auth: 'admin',
     }),
     /**
-     * Replace ONE rule's tags (D1054) and nothing else — the `tags` cap's rename
-     * and remove write through this. `kind` names the store the rule lives in.
-     * Normalised on write (trimmed, deduplicated case-insensitively); `[]`
-     * clears them.
+     * Replace ONE rule's tags and nothing else — the `tags` cap's rename and remove write through
+     * this. `kind` names the store the rule lives in. Normalised on write (trimmed, deduplicated
+     * case-insensitively); `[]` clears them.
+     *
+     * See D1054.
      */
     setRuleTags: method(
       z.object({
@@ -4145,8 +4148,9 @@ export const notificationRulesCapability = {
     }),
 
     /**
-     * PERMANENT per-camera mute — the notifications half of the per-camera
-     * function switch group ([D61](../../../../docs/decisions/adr-0067.md)).
+     * PERMANENT per-camera mute — the notifications half of the per-camera function switch group.
+     *
+     * See D61.
      *
      * Deliberately NOT a snooze. A snooze is bounded at
      * {@link NC_SNOOZE_MAX_MINUTES} on purpose — "a snooze that could not
@@ -4189,10 +4193,11 @@ export const notificationRulesCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * The STATE SUMMARY a system rule would send now (D647) — for a saved rule
-     * or an unsaved draft. Pure: sends nothing, stamps nothing. A MUTATION
-     * only for transport (a whole rule does not belong in a GET URL). Admin,
-     * like `testRule`: it names devices and nodes across the installation.
+     * The STATE SUMMARY a system rule would send now — for a saved rule or an unsaved draft. Pure:
+     * sends nothing, stamps nothing. A MUTATION only for transport (a whole rule does not belong in
+     * a GET URL). Admin, like `testRule`: it names devices and nodes across the installation.
+     *
+     * See D647.
      */
     previewStateSummary: method(
       z.object({ rule: NcRuleInputSchema }),
@@ -4295,12 +4300,13 @@ export const notificationRulesCapability = {
     ),
 
     /**
-     * Mint the tap-through buttons a notification sent OUTSIDE a rule carries
-     * (an automation's or an Action's notify step): one vocabulary action on
-     * one device per button, on the same token plane a rule's buttons use
-     * (D47) — a single-use `device-command` grant per button, redeemed by the
-     * centre's own callback route. The caller attaches `actions` to the
-     * notification it sends through `notification-output`.
+     * Mint the tap-through buttons a notification sent OUTSIDE a rule carries (an automation's or
+     * an Action's notify step): one vocabulary action on one device per button, on the same token
+     * plane a rule's buttons use — a single-use `device-command` grant per button, redeemed by the
+     * centre's own callback route. The caller attaches `actions` to the notification it sends
+     * through `notification-output`.
+     *
+     * See D47.
      *
      * A button that cannot be minted is returned in `dropped` with its reason;
      * it never fails the call, because a button must not cost the notification.
@@ -4394,13 +4400,13 @@ export const notificationRulesCapability = {
       auth: 'admin',
     }),
     /**
-     * Patch the settings (durations — global and per mode —, recipients,
-     * per-mode non-blocking lists or one membership edit; `announceArm` is
-     * accepted and ignored — D630). Returns the WHOLE config,
-     * coverage and `live` included, so a
-     * client never has to guess what the server settled on — the panel clamps
-     * and normalises, and a form that re-rendered from its own input would
+     * Patch the settings (durations — global and per mode —, recipients, per-mode non-blocking
+     * lists or one membership edit; `announceArm` is accepted and ignored). Returns the WHOLE
+     * config, coverage and `live` included, so a client never has to guess what the server settled
+     * on — the panel clamps and normalises, and a form that re-rendered from its own input would
      * show a value the alarm is not using.
+     *
+     * See D630.
      */
     setAlarmConfig: method(z.object({ patch: NcAlarmSettingsPatchSchema }), NcAlarmConfigSchema, {
       kind: 'mutation',
@@ -4437,11 +4443,12 @@ export const notificationRulesCapability = {
       auth: 'admin',
     }),
     /**
-     * The CURRENT state of each asked device as the alarm reads it (D697) — open, closed,
-     * unknown (why) or not an opening, plus liveness. Classified by the same table the arm
-     * check uses (`alarm-openings.ts`), so the editor and the arm can never disagree. The
-     * caller names the ids (the household openings it already holds); at most
-     * `NC_ALARM_SENSORS_MAX`.
+     * The CURRENT state of each asked device as the alarm reads it — open, closed, unknown (why) or
+     * not an opening, plus liveness. Classified by the same table the arm check uses
+     * (`alarm-openings.ts`), so the editor and the arm can never disagree. The caller names the ids
+     * (the household openings it already holds); at most `NC_ALARM_SENSORS_MAX`.
+     *
+     * See D697.
      */
     getAlarmSensors: method(NcAlarmSensorsInputSchema, NcAlarmSensorsSchema, {
       auth: 'admin',

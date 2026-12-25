@@ -224,14 +224,24 @@ export const deviceExtensionCapability = {
     },
   },
   methods: {
-    /** One row per slot owner — the D554 source listing `slotRef` routes by. */
+    /**
+     * One row per slot owner — the source listing `slotRef` routes by.
+     *
+     * See D554.
+     */
     listSources: method(z.object({ deviceId: z.number().int() }), z.array(ExtensionSourceSchema)),
     /**
-     * Every slot this device is offered, read by each owner from its own
-     * store. A provider that throws is ONE `unreachable` row (D554.4).
+     * Every slot this device is offered, read by each owner from its own store. A provider that
+     * throws is ONE `unreachable` row.
+     *
+     * See D554.
      */
     listSlots: method(z.object({ deviceId: z.number().int() }), z.array(ExtensionSlotRowSchema)),
-    /** The devices the slot's editor may offer, suggestions pre-marked (D356). */
+    /**
+     * The devices the slot's editor may offer, suggestions pre-marked.
+     *
+     * See D356.
+     */
     listCandidates: method(ExtensionSlotRefInputSchema, ExtensionCandidatesSchema),
     /**
      * Write one slot through its owner's EXISTING write path. The owner

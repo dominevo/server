@@ -164,9 +164,11 @@ export const dataStoreProviderCapability = {
     ),
 
     /**
-     * Make a slot hold this row, and answer with the id the row HAS. The
-     * engine half of `settings-store.upsert` — read that docblock for why the
-     * store needed a slot that is not the primary key (D482).
+     * Make a slot hold this row, and answer with the id the row HAS. The engine half of
+     * `settings-store.upsert` — read that docblock for why the store needed a slot that is not the
+     * primary key.
+     *
+     * See D482.
      */
     upsert: method(
       z.object({

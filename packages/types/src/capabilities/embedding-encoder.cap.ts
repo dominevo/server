@@ -223,9 +223,11 @@ export const embeddingEncoderCapability = {
       { auth: 'admin' },
     ),
     /**
-     * `modelId` (a CLIP IMAGE model id, whose catalog `clip.textModelId` names
-     * the text tower) encodes in that model's space; absent, the cluster row's
-     * `clip-embedding` model — the space every writer is in (D649).
+     * `modelId` (a CLIP IMAGE model id, whose catalog `clip.textModelId` names the text tower)
+     * encodes in that model's space; absent, the cluster row's `clip-embedding` model — the space
+     * every writer is in.
+     *
+     * See D649.
      */
     encodeText: method(
       z.object({ text: z.string(), modelId: z.string().min(1).optional() }),

@@ -237,9 +237,10 @@ export const nodesCapability = {
       auth: 'admin',
     }),
     /**
-     * The cheap node list for pickers (D637): the hub's in-memory registry plus
-     * the durable node history, no per-node RPC. `complete: false` when the
-     * history could not be read.
+     * The cheap node list for pickers: the hub's in-memory registry plus the durable node history,
+     * no per-node RPC. `complete: false` when the history could not be read.
+     *
+     * See D637.
      */
     directory: method(z.void(), NodeDirectorySchema, { auth: 'admin' }),
     /** Deploy an addon onto a node. */

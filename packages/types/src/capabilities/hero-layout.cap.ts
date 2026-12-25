@@ -176,7 +176,11 @@ export const heroLayoutCapability = {
       HeroTileChoiceOptionsSchema.nullable(),
       { auth: 'admin', internal: true },
     ),
-    /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
+    /**
+     * The fixed rows of a kind: the type, refined by the role (a heater is a switch).
+     *
+     * See D1033.
+     */
     getLayout: method(
       z.object({
         deviceType: z.string(),

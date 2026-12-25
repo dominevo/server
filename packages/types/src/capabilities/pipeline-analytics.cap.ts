@@ -3483,8 +3483,10 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
-     * The archived debug notes, newest first — the corpus of what operators
-     * have asked to be checked, across tracks that no longer exist (D405).
+     * The archived debug notes, newest first — the corpus of what operators have asked to be
+     * checked, across tracks that no longer exist.
+     *
+     * See D405.
      *
      * `setTrackFlags` writes it: a patch carrying `debug: false` still clears
      * the note off the track row in the same statement (D353's invariant is
@@ -3511,12 +3513,13 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
-     * Tracking-bench ground truth (D681): "this track and that one are the
-     * same subject" / "different subjects". One row per unordered pair —
-     * re-marking replaces it — and a mark that contradicts an existing chain
-     * is REFUSED with the chain named. Writing a mark also sets `debug` on
-     * both tracks. Admin only, matching `setTrackFlags`: curating ground truth is an
-     * operator task, not something a granted person does.
+     * Tracking-bench ground truth: "this track and that one are the same subject" / "different
+     * subjects". One row per unordered pair — re-marking replaces it — and a mark that contradicts
+     * an existing chain is REFUSED with the chain named. Writing a mark also sets `debug` on both
+     * tracks. Admin only, matching `setTrackFlags`: curating ground truth is an operator task, not
+     * something a granted person does.
+     *
+     * See D681.
      */
     setTrackRelation: method(SetTrackRelationInputSchema, TrackRelationSchema, {
       kind: 'mutation',
@@ -3530,9 +3533,10 @@ export const pipelineAnalyticsCapability = {
       notOperatorFacing: 'curating recorded tracks in the review UI, not a live step',
     }),
     /**
-     * A track that is not ONE subject: `mixed` (two subjects, optionally
-     * switching at `switchAtMs`) or `not-a-subject`. `pure` clears the mark
-     * and answers `{ purity: null }` (D681).
+     * A track that is not ONE subject: `mixed` (two subjects, optionally switching at `switchAtMs`)
+     * or `not-a-subject`. `pure` clears the mark and answers `{ purity: null }`.
+     *
+     * See D681.
      */
     setTrackPurity: method(SetTrackPurityInputSchema, SetTrackPurityResultSchema, {
       kind: 'mutation',
@@ -3544,7 +3548,9 @@ export const pipelineAnalyticsCapability = {
     }),
 
     /**
-     * Birth decisions — one row per resolved confirmation-gate verdict (D409).
+     * Birth decisions — one row per resolved confirmation-gate verdict.
+     *
+     * See D409.
      *
      * The READ half of a measurement, and only that: it gates nothing and no
      * runtime path consults it. It exists because the two questions the
@@ -4067,8 +4073,9 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
-     * Finish with a track: `staging → trained`. **The only writer of that
-     * state** — D81 shipped the column with it deliberately unreachable.
+     * Finish with a track: `staging → trained`. Nothing else sets that state.
+     *
+     * See D81.
      *
      * Refuses a track the dataset holds no copies from. `trained` un-pins the
      * track's media, so completing without a copy is a delete order for material
@@ -4163,12 +4170,13 @@ export const pipelineAnalyticsCapability = {
     ),
 
     /**
-     * OFFER the annotated archive instead of pushing it (D805): the same tar
-     * `writeRetrainArchive` streams, behind a one-shot `ctx.peerBytes` ticket
-     * the caller dials at once (same host). For a consumer that cannot expose
-     * an upload URL — a training provider streaming straight into its cloud.
-     * The answer is the plan; the bytes and their sha256 are the consumer's
-     * to measure as they arrive.
+     * OFFER the annotated archive instead of pushing it: the same tar `writeRetrainArchive`
+     * streams, behind a one-shot `ctx.peerBytes` ticket the caller dials at once (same host). For a
+     * consumer that cannot expose an upload URL — a training provider streaming straight into its
+     * cloud. The answer is the plan; the bytes and their sha256 are the consumer's to measure as
+     * they arrive.
+     *
+     * See D805.
      */
     offerRetrainArchive: method(
       z.object({
@@ -4461,17 +4469,18 @@ export const pipelineAnalyticsCapability = {
       mcp: { tool: 'track_funnel', effect: 'read', toolset: 'ops' },
     }),
     /**
-     * Why a zone's occupancy flipped, and whether it was real. Flips come from the committed
-     * edges the notification outbox kept (exact) and from the 5-minute occupancy series (a
-     * bucket); each gets a verdict from facts only, with the evidence and what was missing.
-     * The parked-object registry's past is read from its durable event ledger (D1210); a window
-     * the ledger cannot vouch for (it began later, the runner restarted or dropped appends inside
-     * it, old rows were trimmed, the read was cut, or this is not the post-processing node)
-     * reports `registryEvents.complete: false` with `incompleteReasons`, which means "not
-     * recorded", never "no events". Server log lines are not served here: read the
-     * `hub_logs` tool for the deviceId around each flip time. What no read exposes is listed
-     * under `notAvailable`, a failed read is named in `unreadable`, never filled in. It reports
-     * facts and proposes no change.
+     * Why a zone's occupancy flipped, and whether it was real. Flips come from the committed edges
+     * the notification outbox kept (exact) and from the 5-minute occupancy series (a bucket); each
+     * gets a verdict from facts only, with the evidence and what was missing. The parked-object
+     * registry's past is read from its durable event ledger; a window the ledger cannot vouch for
+     * (it began later, the runner restarted or dropped appends inside it, old rows were trimmed,
+     * the read was cut, or this is not the post-processing node) reports `registryEvents.complete:
+     * false` with `incompleteReasons`, which means "not recorded", never "no events". Server log
+     * lines are not served here: read the `hub_logs` tool for the deviceId around each flip time.
+     * What no read exposes is listed under `notAvailable`, a failed read is named in `unreadable`,
+     * never filled in. It reports facts and proposes no change.
+     *
+     * See D1210.
      */
     getOccupancyAudit: method(OccupancyAuditInputSchema, OccupancyAuditResultSchema, {
       auth: 'admin',
@@ -4509,12 +4518,11 @@ export const pipelineAnalyticsCapability = {
       mcp: { tool: 'timeline_audit', effect: 'read', toolset: 'ops' },
     }),
     /**
-     * One track with its media audit: the best shot, which keyframes exist, every missing
-     * media kind with the reason the track recorded for it, and the media-contract findings of
-     * {@link getTrackMediaAudit} (cut at 15, the cut is counted), with links to the admin UI and
-     * the viewer built on the address flagged for app connections. A track that was not found is
-     * `found: false`; a part that could not be read is `null` with its reason in `unavailable`
-     * (never "no media" or "no findings").
+     * One track with its media audit: the best shot, which keyframes exist, every missing media
+     * kind with the reason the track recorded for it, and the findings of its media audit (cut at
+     * 15, the cut is counted), with links to the admin UI and the viewer built on the address
+     * flagged for app connections. A track that was not found is `found: false`; a part that could
+     * not be read is `null` with its reason in `unavailable` (never "no media" or "no findings").
      */
     getTrackReport: method(TrackReportInputSchema, TrackReportResultSchema, {
       auth: 'admin',

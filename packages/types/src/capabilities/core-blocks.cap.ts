@@ -552,10 +552,11 @@ export const coreBlocksCapability = {
       auth: 'admin',
     }),
     /**
-     * Hydrated settings form for one block, or null until a `settingsSchema`
-     * is known (extracted from the compiled entry's named export, or set on
-     * the block). Values live in the block addon's `addon-settings` rows (D880);
-     * a password field answers as a "set" view, never the value.
+     * Hydrated settings form for one block, or null until a `settingsSchema` is known (extracted
+     * from the compiled entry's named export, or set on the block). Values live in the block
+     * addon's `addon-settings` rows; a password field answers as a "set" view, never the value.
+     *
+     * See D880.
      */
     getBlockSettings: method(
       z.object({ blockId: z.string() }),
@@ -575,10 +576,11 @@ export const coreBlocksCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * D880: move every plaintext password a block's `settingsSchema` declares
-     * into the keychain and delete the legacy `core-blocks:settings` copy. Dry
-     * run unless `apply`; idempotent; counts only. A secret is read back from
-     * the keychain before its row is rewritten.
+     * Move every plaintext password a block's `settingsSchema` declares into the keychain and
+     * delete the legacy `core-blocks:settings` copy. Dry run unless `apply`; idempotent; counts
+     * only. A secret is read back from the keychain before its row is rewritten.
+     *
+     * See D880.
      */
     migrateRawSecrets: method(RawSecretMigrationInputSchema, RawSecretMigrationReportSchema, {
       kind: 'mutation',
@@ -601,9 +603,10 @@ export const coreBlocksCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Create a composition block (D659). VALIDATED first against the live
-     * sources and every stored composition; a refusal names every problem by
-     * path and reason (D391) and stores nothing.
+     * Create a composition block. VALIDATED first against the live sources and every stored
+     * composition; a refusal names every problem by path and reason and stores nothing.
+     *
+     * See D659, D391.
      */
     createComposition: method(
       z.object({ block: CompositionBlockInputSchema }),
@@ -624,15 +627,20 @@ export const coreBlocksCapability = {
       z.object({ block: CoreBlockSchema }),
       { kind: 'mutation', auth: 'admin', caller: 'required', systemCaller: true },
     ),
-    /** One composition and the composer's state for it, or `not-loaded` (D315). */
+    /**
+     * One composition and the composer's state for it, or `not-loaded`.
+     *
+     * See D315.
+     */
     getComposition: method(z.object({ blockId: z.string() }), CompositionGetReadSchema, {
       auth: 'admin',
     }),
     /**
-     * The automations made from one template, optionally those about one
-     * device (D1086). Reads the stored automations; create, update and delete
-     * go through `create`, `update` and `delete`, with the template link in
-     * the recipe. Never an empty list for "could not read": that throws.
+     * The automations made from one template, optionally those about one device. Reads the stored
+     * automations; create, update and delete go through `create`, `update` and `delete`, with the
+     * template link in the recipe. Never an empty list for "could not read": that throws.
+     *
+     * See D1086.
      */
     listTemplateInstances: method(
       ListTemplateInstancesInputSchema,
@@ -644,8 +652,10 @@ export const coreBlocksCapability = {
       auth: 'admin',
     }),
     /**
-     * The composition that customizes an existing device (D663), found by its
-     * TARGET — never by the block's derived name. One per device at most.
+     * The composition that customizes an existing device, found by its TARGET — never by the
+     * block's derived name. One per device at most.
+     *
+     * See D663.
      */
     getCustomization: method(
       z.object({ addonId: z.string().min(1), stableId: z.string().min(1) }),
@@ -653,13 +663,13 @@ export const coreBlocksCapability = {
       { auth: 'admin' },
     ),
     /**
-     * The whole-capability links of one device (D1076), for the energy card
-     * (viewer-facing) and the Customize table. A viewer reads it: the card
-     * must resolve the linked heat pump, and the per-device scope check already
-     * covers `deviceId`. Unlike `getCustomization` it returns no composition,
-     * formula or stored value, only the pair a link joins and its state.
-     * `not-loaded` until the compositions have been read, never an empty list
-     * (D315).
+     * The whole-capability links of one device, for the energy card (viewer-facing) and the
+     * Customize table. A viewer reads it: the card must resolve the linked heat pump, and the
+     * per-device scope check already covers `deviceId`. Unlike `getCustomization` it returns no
+     * composition, formula or stored value, only the pair a link joins and its state. `not-loaded`
+     * until the compositions have been read, never an empty list.
+     *
+     * See D1076, D315.
      */
     getCapLinks: method(z.object({ deviceId: z.number().int() }), CapLinksReadSchema, {
       role: 'baseline',
@@ -667,22 +677,24 @@ export const coreBlocksCapability = {
       kind: 'query',
     }),
     /**
-     * D1076: turn the plain per-field identity links of one cap, from one
-     * source device, into ONE `capLink`. Mixed groups are reported and left
-     * alone; a feature an identity link stamped (D1063) is skipped; a second
-     * run changes nothing. Bounded by the stored customizations; a dry run
-     * writes nothing.
+     * Turn the plain per-field identity links of one cap, from one source device, into ONE
+     * `capLink`. Mixed groups are reported and left alone; a feature an identity link stamped is
+     * skipped; a second run changes nothing. Bounded by the stored customizations; a dry run writes
+     * nothing.
+     *
+     * See D1076, D1063.
      */
     migrateCapLinks: method(MigrateCapLinksInputSchema, MigrateCapLinksReportSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),
     /**
-     * The capabilities a composition may BUILD on a device of `deviceType`
-     * (a new device, or added to an existing one), with their fields — the
-     * editor's feature list and the presets' availability (G2, D676). Built
-     * from the validator's own blockers; a replace of a BOUND cap is not
-     * listed here (the device's bindings say what it has).
+     * The capabilities a composition may BUILD on a device of `deviceType` (a new device, or added
+     * to an existing one), with their fields — the editor's feature list and the presets'
+     * availability. Built from the validator's own blockers; a replace of a BOUND cap is not listed
+     * here (the device's bindings say what it has).
+     *
+     * See D676.
      */
     listComposableCaps: method(
       z.object({ deviceType: z.enum(DeviceType) }),

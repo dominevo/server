@@ -159,9 +159,10 @@ export const userManagementCapability = {
     /** List every user account. */
     listUsers: method(z.void(), z.array(UserSummarySchema), { auth: 'admin' }),
     /**
-     * Read-only: does an admin account still carry the first-boot password
-     * (D728, D797)? One typed boolean; the password and its hash never leave
-     * the hub. Backs the `setup_wizard` admin step.
+     * Read-only: does an admin account still carry the first-boot password? One typed boolean; the
+     * password and its hash never leave the hub. Backs the `setup_wizard` admin step.
+     *
+     * See D728, D797.
      */
     getAdminBootstrapStatus: method(z.void(), z.object({ defaultPasswordInUse: z.boolean() }), {
       auth: 'admin',
@@ -282,9 +283,10 @@ export const userManagementCapability = {
       auth: 'admin',
     }),
     /**
-     * D878: move every TOTP seed stored in plaintext into the keychain (owner
-     * `system`), leaving a marker in the row. Dry run unless `apply`;
-     * idempotent; counts only.
+     * Move every TOTP seed stored in plaintext into the keychain (owner `system`), leaving a marker
+     * in the row. Dry run unless `apply`; idempotent; counts only.
+     *
+     * See D878.
      */
     migrateRawSecrets: method(RawSecretMigrationInputSchema, RawSecretMigrationReportSchema, {
       kind: 'mutation',

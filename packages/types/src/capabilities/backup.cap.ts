@@ -393,13 +393,13 @@ export const backupCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Every run the orchestrator knows about, in EXECUTION order: the
-     * running run first, then queued runs in the exact order they will
-     * execute (each with `queuePosition`, 1 = next), then the bounded
-     * finished history newest-first. Only one run executes at a time
-     * (D342) — the queued section IS the line. Each run carries live
-     * phase + byte counters so a runaway build is visible in seconds,
-     * not via `du`.
+     * Every run the orchestrator knows about, in EXECUTION order: the running run first, then
+     * queued runs in the exact order they will execute (each with `queuePosition`, 1 = next), then
+     * the bounded finished history newest-first. Only one run executes at a time — the queued
+     * section IS the line. Each run carries live phase + byte counters so a runaway build is
+     * visible in seconds, not via `du`.
+     *
+     * See D342.
      */
     listRuns: method(z.void(), z.array(BackupRunSchema).readonly(), {
       auth: 'admin',

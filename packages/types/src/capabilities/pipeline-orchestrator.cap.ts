@@ -911,13 +911,14 @@ export const pipelineOrchestratorCapability = {
   exposesDeviceSettings: true,
   methods: {
     /**
-     * D691 — an occupancy flip is pending on this camera and can commit
-     * `afterMs` from now: dial ONE occupancy burst at the end of its sustain
-     * window instead of leaving the commit to the 300 s parked-object cadence.
-     * Called by the notification centre, the only component that knows a flip
-     * is pending; the dial is the recheck's own (attach on the last session
-     * node, `requestOccupancyBurst`, detach). One pending look per camera; a
-     * session open at the due time is the look, and no burst is dialled.
+     * An occupancy flip is pending on this camera and can commit `afterMs` from now: dial ONE
+     * occupancy burst at the end of its sustain window instead of leaving the commit to the 300 s
+     * parked-object cadence. Called by the notification centre, the only component that knows a
+     * flip is pending; the dial is the recheck's own (attach on the last session node,
+     * `requestOccupancyBurst`, detach). One pending look per camera; a session open at the due time
+     * is the look, and no burst is dialled.
+     *
+     * See D691.
      */
     requestOccupancyLook: method(OccupancyLookRequestSchema, OccupancyLookAnswerSchema, {
       kind: 'mutation',
@@ -1001,13 +1002,13 @@ export const pipelineOrchestratorCapability = {
       z.object({ deviceKey: z.string().nullable() }),
     ),
     /**
-     * Trigger a full rebalance pass. Iterates over all assigned cameras,
-     * recomputes the optimal agent for each one based on current load +
-     * hardware affinity, and migrates cameras whose current agent is no
-     * longer optimal. Pinned cameras are never migrated. `skipped` names the
-     * cameras the pass wanted to move and could not, with why — a target node
-     * that has not answered its catalog / device health yet, or a device that
-     * cannot run the camera's root (D650).
+     * Trigger a full rebalance pass. Iterates over all assigned cameras, recomputes the optimal
+     * agent for each one based on current load + hardware affinity, and migrates cameras whose
+     * current agent is no longer optimal. Pinned cameras are never migrated. `skipped` names the
+     * cameras the pass wanted to move and could not, with why — a target node that has not answered
+     * its catalog / device health yet, or a device that cannot run the camera's root.
+     *
+     * See D650.
      */
     rebalance: method(
       z.void(),
@@ -1038,10 +1039,11 @@ export const pipelineOrchestratorCapability = {
     /** Get per-agent load summaries used by the load balancer + dashboards. */
     getAgentLoad: method(z.void(), z.array(AgentLoadSummarySchema).readonly()),
     /**
-     * The operator's STORED model choice for one cluster-scoped step (D651).
-     * Read three-way from this addon's own store, only once its boot has
-     * settled. Unlike `addonSettings.getScopedSettings`, it never answers a
-     * default as though someone chose it.
+     * The operator's STORED model choice for one cluster-scoped step. Read three-way from this
+     * addon's own store, only once its boot has settled. Unlike `addonSettings.getScopedSettings`,
+     * it never answers a default as though someone chose it.
+     *
+     * See D651.
      */
     getClusterModelChoice: method(z.object({ stepId: z.string() }), ClusterModelChoiceSchema),
     /** Aggregate global metrics across the whole detection cluster. */
@@ -1234,10 +1236,11 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Size ONE node's decode admission: its RAM budget and live-worker cap.
-     * `null` clears a limit (back to the cluster setting or the RAM-derived
-     * default); an omitted key leaves it alone. Read by the node's runner on
-     * its next lease refresh (D365).
+     * Size ONE node's decode admission: its RAM budget and live-worker cap. `null` clears a limit
+     * (back to the cluster setting or the RAM-derived default); an omitted key leaves it alone.
+     * Read by the node's runner on its next lease refresh.
+     *
+     * See D365.
      */
     setAgentDecodeLimits: method(
       z.object({
@@ -1307,11 +1310,12 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Write or clear one step's NODE-wide settings (D927) — the content that
-     * holds on every accelerator of the node (`agentSettings[node].stepSettings`).
-     * `settings` is the whole bag for the step; `null` or `{}` clears it.
-     * REFUSES a model-scoped key (a model id, a binding, a `minConfidence*`
-     * floor): those are set on the accelerator (`setAgentInferenceDevices`).
+     * Write or clear one step's NODE-wide settings — the content that holds on every accelerator of
+     * the node (`agentSettings[node].stepSettings`). `settings` is the whole bag for the step;
+     * `null` or `{}` clears it. REFUSES a model-scoped key (a model id, a binding, a
+     * `minConfidence*` floor): those are set on the accelerator (`setAgentInferenceDevices`).
+     *
+     * See D927.
      */
     setNodeStepSettings: method(
       z.object({
@@ -1323,9 +1327,10 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Set one step's CLUSTER switch (D1065): `off` | `on` | `opt-in`, or
-     * `null` to return to the catalog default. Re-resolves every placed
-     * camera's pipeline.
+     * Set one step's CLUSTER switch: `off` | `on` | `opt-in`, or `null` to return to the catalog
+     * default. Re-resolves every placed camera's pipeline.
+     *
+     * See D1065.
      */
     setClusterStepMode: method(
       z.object({ stepId: z.string(), mode: StepClusterModeSchema.nullable() }),
@@ -1333,8 +1338,10 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Set one step's NODE switch (D1065): `false` = the step never runs on a
-     * camera whose pipeline runs on that node; `null` = inherit.
+     * Set one step's NODE switch: `false` = the step never runs on a camera whose pipeline runs on
+     * that node; `null` = inherit.
+     *
+     * See D1065.
      */
     setNodeStepEnabled: method(
       z.object({ agentNodeId: z.string(), stepId: z.string(), enabled: z.boolean().nullable() }),
@@ -1342,9 +1349,10 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Set one step's DEVICE switch (D1065) on `(node, deviceKey)`: `false` =
-     * the step is not provisioned there (a detail step jumps to an allowed
-     * sibling, else is skipped); `null` = inherit.
+     * Set one step's DEVICE switch on `(node, deviceKey)`: `false` = the step is not provisioned
+     * there (a detail step jumps to an allowed sibling, else is skipped); `null` = inherit.
+     *
+     * See D1065.
      */
     setDeviceStepEnabled: method(
       z.object({
@@ -1357,10 +1365,11 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * The step switch matrix (D1065): per step, the cluster mode, how many
-     * cameras turn it on / off, and per node and device the effective cell —
-     * computed by the same placement function the attach path runs. The
-     * inspector renders this; it never derives a cell itself.
+     * The step switch matrix: per step, the cluster mode, how many cameras turn it on / off, and
+     * per node and device the effective cell — computed by the same placement function the attach
+     * path runs. The inspector renders this; it never derives a cell itself.
+     *
+     * See D1065.
      */
     getStepSwitches: method(z.void(), StepSwitchMatrixSchema),
     /**
@@ -1377,11 +1386,12 @@ export const pipelineOrchestratorCapability = {
      */
     getNodeInferenceDevices: method(z.object({ nodeId: z.string() }), NodeInferenceDevicesSchema),
     /**
-     * Delete ONE stored device entry of a node — the "forget" of a device the
-     * node no longer has (D919). Refused unless the node's probe ANSWERED and
-     * did not report the key: a present device is switched off, not forgotten,
-     * and an unreachable node proves nothing about its hardware. The rest of
-     * the node's map is kept as stored.
+     * Delete ONE stored device entry of a node — the "forget" of a device the node no longer has.
+     * Refused unless the node's probe ANSWERED and did not report the key: a present device is
+     * switched off, not forgotten, and an unreachable node proves nothing about its hardware. The
+     * rest of the node's map is kept as stored.
+     *
+     * See D919.
      */
     forgetInferenceDevice: method(
       z.object({ agentNodeId: z.string(), deviceKey: z.string() }),
@@ -1396,14 +1406,14 @@ export const pipelineOrchestratorCapability = {
     // `decoder.reprobeHwaccel`), read per node through `decoder.getInfo`.
 
     /**
-     * Reset one node's pipeline to its hardware-aware defaults — the HONEST
-     * reset (replaces the executor's legacy `resetToDefault`, which cleared a
-     * dead persisted step-tree seed nothing in the live path read):
-     *   (a) strips every `modelId` pin from that node's
-     *       `agentSettings.addonDefaults` (cells revert to Auto — the node
-     *       resolves its own hardware-aware format default at runtime);
-     *   (b) hot-reloads every camera assigned to the node.
-     * There is no per-camera model to clear (D927).
+     * Reset one node's pipeline to its hardware-aware defaults — the HONEST reset (replaces the
+     * executor's legacy `resetToDefault`, which cleared a dead persisted step-tree seed nothing in
+     * the live path read): (a) strips every `modelId` pin from that node's
+     * `agentSettings.addonDefaults` (cells revert to Auto — the node resolves its own
+     * hardware-aware format default at runtime); (b) hot-reloads every camera assigned to the node.
+     * There is no per-camera model to clear.
+     *
+     * See D927.
      *
      * Returns the EFFECTIVE post-reset object-detection model for the node
      * (the format default of the accelerator hosting the camera root) so the
@@ -1420,37 +1430,39 @@ export const pipelineOrchestratorCapability = {
     ),
 
     /**
-     * Auto tune (D745, D755) — DRY RUN. Recommends ONE detector family
-     * (YOLOv9) for the whole cluster from each node's static hardware class
-     * and the measured latency table: per device, the most accurate model
-     * that sustains at least `minSessionsPerDevice` parallel sessions at the
-     * camera rate with the headroom kept free (no load input), and lists every write
-     * the apply would make: the node model pins set, the enrichment pins and
-     * model-bound thresholds removed — all on the accelerators, the only
-     * layer that carries a model (D927). Writes nothing. Step
-     * enablement, device enablement, pins, recording, notifications, zones and
-     * rules are never part of it. `planHash` names exactly this diff.
+     * Auto tune — DRY RUN. Recommends ONE detector family (YOLOv9) for the whole cluster from each
+     * node's static hardware class and the measured latency table: per device, the most accurate
+     * model that sustains at least `minSessionsPerDevice` parallel sessions at the camera rate with
+     * the headroom kept free (no load input), and lists every write the apply would make: the node
+     * model pins set, the enrichment pins and model-bound thresholds removed — all on the
+     * accelerators, the only layer that carries a model. Writes nothing. Step enablement, device
+     * enablement, pins, recording, notifications, zones and rules are never part of it. `planHash`
+     * names exactly this diff.
+     *
+     * See D745, D755, D927.
      */
     planAutoTune: method(AutoTuneOptionsSchema, AutoTunePlanSchema, {
       auth: 'admin',
     }),
     /**
-     * Auto tune (D745) — APPLY the plan the operator confirmed. Recomputes
-     * the plan and refuses (`stale`, with the fresh plan) when its hash is not
-     * `planHash`, so what is written is exactly the confirmed diff. Offline
-     * nodes are skipped; there is no undo.
+     * Auto tune — APPLY the plan the operator confirmed. Recomputes the plan and refuses (`stale`,
+     * with the fresh plan) when its hash is not `planHash`, so what is written is exactly the
+     * confirmed diff. Offline nodes are skipped; there is no undo.
+     *
+     * See D745.
      */
     applyAutoTune: method(AutoTuneApplyInputSchema, AutoTuneApplyResultSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),
     /**
-     * Load balancing (D748) — write node shares (`detectWeight`) and per-node
-     * device shares (inference-device `weight`) in ONE atomic read-modify-write
-     * of the agent settings — the only writer of node shares (the per-node
-     * `setAgentDetectWeight` it replaced raced its siblings, one RMW each).
-     * A node or device left out keeps its weight. Never changes the
+     * Load balancing — write node shares (`detectWeight`) and per-node device shares
+     * (inference-device `weight`) in ONE atomic read-modify-write of the agent settings — the only
+     * writer of node shares (the per-node `setAgentDetectWeight` it replaced raced its siblings,
+     * one RMW each). A node or device left out keeps its weight. Never changes the
      * `sessionPlacement` policy.
+     *
+     * See D748.
      */
     setLoadBalancingShares: method(
       LoadBalancingSharesInputSchema,
@@ -1458,11 +1470,12 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Load balancing (D748) — what placement actually did: per node and
-     * device, sessions now, sessions started and the time-weighted share of
-     * PARALLEL sessions over `windowMs`; the cluster's parallel peak; yields
-     * a share election made; and every device pin the session path cannot
+     * Load balancing — what placement actually did: per node and device, sessions now, sessions
+     * started and the time-weighted share of PARALLEL sessions over `windowMs`; the cluster's
+     * parallel peak; yields a share election made; and every device pin the session path cannot
      * honour. In memory on the hub — a restart starts a new window.
+     *
+     * See D748.
      */
     getPlacementStats: method(PlacementStatsInputSchema, PlacementStatsSchema, {
       auth: 'admin',
@@ -1503,31 +1516,34 @@ export const pipelineOrchestratorCapability = {
       mcp: { tool: 'ops_unhealthy_devices', effect: 'read', toolset: 'ops' },
     }),
     /**
-     * Load balancing (D748, D755) — shares proportional to each node's
-     * capacity in parallel sessions: from the latency table at the models
-     * Auto tune picks (`hardware`), or from node benchmark results
-     * (`benchmark`, each node without results falling back to `hardware` and
-     * saying so). The automatic shares are exactly this answer. Per device,
-     * an ADVISORY session cap. Writes nothing.
+     * Load balancing — shares proportional to each node's capacity in parallel sessions: from the
+     * latency table at the models Auto tune picks (`hardware`), or from node benchmark results
+     * (`benchmark`, each node without results falling back to `hardware` and saying so). The
+     * automatic shares are exactly this answer. Per device, an ADVISORY session cap. Writes
+     * nothing.
+     *
+     * See D748, D755.
      */
     suggestShares: method(SuggestSharesInputSchema, SuggestSharesResultSchema, {
       auth: 'admin',
     }),
     /**
-     * Load balancing (D750) — the shares placement reads now: the source
-     * (automatic capacity shares or the operator's sliders), each node's and
-     * device's configured share, and the effective share after a node or
-     * device that cannot take sessions gave its share to the others.
+     * Load balancing — the shares placement reads now: the source (automatic capacity shares or the
+     * operator's sliders), each node's and device's configured share, and the effective share after
+     * a node or device that cannot take sessions gave its share to the others.
+     *
+     * See D750.
      */
     getEffectiveShares: method(z.void(), EffectiveSharesSchema, {
       auth: 'admin',
     }),
     /**
-     * Load balancing (D750, D755) — switch the share source: `hardware`
-     * (automatic, from static capacity), `benchmark` (automatic, from node
-     * benchmark results) or `manual`. Going manual seeds the sliders with the
-     * current automatic shares (one atomic write), so nothing jumps; going
-     * to an automatic source recomputes at once.
+     * Load balancing — switch the share source: `hardware` (automatic, from static capacity),
+     * `benchmark` (automatic, from node benchmark results) or `manual`. Going manual seeds the
+     * sliders with the current automatic shares (one atomic write), so nothing jumps; going to an
+     * automatic source recomputes at once.
+     *
+     * See D750, D755.
      */
     setShareSource: method(SetShareSourceInputSchema, z.object({ success: z.literal(true) }), {
       kind: 'mutation',
@@ -1603,19 +1619,21 @@ export const pipelineOrchestratorCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Cluster detection defaults (D1104) — PLAN. What a camera follows for
-     * `detectionStreamProfile` / `detectionFps` when the operator pinned
-     * nothing on it: the rule-v1 recommendation (judged on the weakest node that
-     * serves cameras; an unmeasured dimension is null), the cluster default
-     * stored now, and the cameras that pin either field themselves (count +
-     * ids; the apply never touches them). Writes nothing; never automatic.
+     * Cluster detection defaults — PLAN. What a camera follows for `detectionStreamProfile` /
+     * `detectionFps` when the operator pinned nothing on it: the rule-v1 recommendation (judged on
+     * the weakest node that serves cameras; an unmeasured dimension is null), the cluster default
+     * stored now, and the cameras that pin either field themselves (count + ids; the apply never
+     * touches them). Writes nothing; never automatic.
+     *
+     * See D1104.
      */
     planDetectionDefaults: method(z.object({}), DetectionDefaultsPlanSchema, { auth: 'admin' }),
     /**
-     * Cluster detection defaults (D1104) — APPLY the plan the operator
-     * confirmed. Recomputes the plan and answers `stale` (with the fresh plan)
-     * when its hash is not `planHash`. Writes the CLUSTER default only — never a
-     * camera's own setting. A null recommended dimension is left as stored.
+     * Cluster detection defaults — APPLY the plan the operator confirmed. Recomputes the plan and
+     * answers `stale` (with the fresh plan) when its hash is not `planHash`. Writes the CLUSTER
+     * default only — never a camera's own setting. A null recommended dimension is left as stored.
+     *
+     * See D1104.
      */
     applyDetectionDefaults: method(
       DetectionDefaultsApplyInputSchema,
@@ -1623,9 +1641,10 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Cluster detection defaults (D1104) — set or clear the stored default by
-     * hand. A field left out is cleared (the code constant applies again).
-     * Never touches a camera's own setting.
+     * Cluster detection defaults — set or clear the stored default by hand. A field left out is
+     * cleared (the code constant applies again). Never touches a camera's own setting.
+     *
+     * See D1104.
      */
     setClusterDetectionDefaults: method(
       ClusterDetectionDefaultsSchema,
@@ -1655,12 +1674,13 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Where this camera's first-level detections come from: this node's own
-     * root step (`pipeline`), the camera's onboard detector alone (`onboard`),
-     * or no root detector (`none`). A camera runs at most one root detector
-     * (D507), so there is no "both". Read from the camera's stored
-     * `detectionSources` — the one authority; `explicit` is false while the
-     * operator has never picked and the default stands.
+     * Where this camera's first-level detections come from: this node's own root step (`pipeline`),
+     * the camera's onboard detector alone (`onboard`), or no root detector (`none`). A camera runs
+     * at most one root detector, so there is no "both". Read from the camera's stored
+     * `detectionSources` — the one authority; `explicit` is false while the operator has never
+     * picked and the default stands.
+     *
+     * See D507.
      */
     getCameraDetectionSource: method(
       z.object({ deviceId: z.number() }),
@@ -1686,13 +1706,13 @@ export const pipelineOrchestratorCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Write or clear one step's CAMERA-WIDE settings (D754) — the
-     * camera-semantic fields this camera overrides on every accelerator it
-     * runs on. `settings` is the whole field-level bag for that step (only the
-     * overridden keys); `null` or `{}` clears it. Merged at dispatch over the
-     * node base, key by key. REFUSES a model-scoped key — a model id, a model
-     * binding or a `minConfidence*` floor (D927): those belong to the
-     * accelerator that runs the model.
+     * Write or clear one step's CAMERA-WIDE settings — the camera-semantic fields this camera
+     * overrides on every accelerator it runs on. `settings` is the whole field-level bag for that
+     * step (only the overridden keys); `null` or `{}` clears it. Merged at dispatch over the node
+     * base, key by key. REFUSES a model-scoped key — a model id, a model binding or a
+     * `minConfidence*` floor: those belong to the accelerator that runs the model.
+     *
+     * See D754, D927.
      */
     setCameraStepSettings: method(
       z.object({
@@ -1802,12 +1822,13 @@ export const pipelineOrchestratorCapability = {
     ),
 
     /**
-     * Attach sensors to a camera, or detach them with `config: null` (D672
-     * configuration, G5/D676). Written to the orchestrator's per-device store
-     * under the same key `applyDeviceSettingsPatch` writes, and announced as a
-     * settings change so the camera-sensors bridge refreshes. Refused by name
-     * — nothing written — for a device that cannot be read, does not exist,
-     * is not a camera, or names itself as its own sensor.
+     * Attach sensors to a camera, or detach them with `config: null`. Written to the orchestrator's
+     * per-device store under the same key `applyDeviceSettingsPatch` writes, and announced as a
+     * settings change so the camera-sensors bridge refreshes. Refused by name — nothing written —
+     * for a device that cannot be read, does not exist, is not a camera, or names itself as its own
+     * sensor.
+     *
+     * See D672, D676.
      */
     setCameraSensors: method(SetCameraSensorsInputSchema, z.object({ success: z.literal(true) }), {
       kind: 'mutation',

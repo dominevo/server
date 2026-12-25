@@ -234,7 +234,11 @@ export const petFeederCapability = {
         },
       ],
     }),
-    /** Call the pet with the recorded prompt (D3). */
+    /**
+     * Call the pet with the recorded prompt.
+     *
+     * See D3.
+     */
     callPet: method(z.object({ deviceId: z.number().int().nonnegative() }), z.void(), {
       kind: 'mutation',
       auth: 'protected',
@@ -247,7 +251,7 @@ export const petFeederCapability = {
         },
       ],
     }),
-    /** Play a stored sound by id (D3 / D4H / D4SH). */
+    /** Play a stored sound by id, on the feeders that have a speaker. */
     playSound: method(
       z.object({
         deviceId: z.number().int().nonnegative(),

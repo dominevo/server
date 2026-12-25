@@ -281,7 +281,11 @@ export const netReachCapability = {
       NetReachListResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** Offer one file's bytes over SFTP as a one-shot peer-bytes ticket (D613). */
+    /**
+     * Offer one file's bytes over SFTP as a one-shot peer-bytes ticket.
+     *
+     * See D613.
+     */
     sftpOfferFile: method(
       z.object({
         target: NetReachSshTargetSchema,
@@ -361,8 +365,10 @@ export const netReachCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * Write a new file from the body behind a peer-bytes ticket minted on THIS
-     * node's host (D613). Refused `exists` when the path is taken.
+     * Write a new file from the body behind a peer-bytes ticket minted on THIS node's host. Refused
+     * `exists` when the path is taken.
+     *
+     * See D613.
      */
     sftpWriteFromTicket: method(
       z.object({
@@ -408,7 +414,11 @@ export const netReachCapability = {
       NetReachDoneResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** Offer one file's bytes as a one-shot peer-bytes ticket (D613). */
+    /**
+     * Offer one file's bytes as a one-shot peer-bytes ticket.
+     *
+     * See D613.
+     */
     shareOfferFile: method(
       z.object({ route: NetShareRouteSchema, path: z.string() }),
       NetReachOfferResultSchema,

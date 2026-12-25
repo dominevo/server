@@ -384,9 +384,10 @@ export const recordingCapability = {
       { kind: 'query', auth: 'protected' },
     ),
     /**
-     * What this (camera, source) can actually DO — asked before anything is
-     * drawn. See {@link RecordingSourceOptionsSchema}; a constant the surface
-     * keeps instead is the second authority D612 exists to end.
+     * What this (camera, source) can actually DO — asked before anything is drawn. See {@link
+     * RecordingSourceOptionsSchema}. Always ask: never keep these options as constants.
+     *
+     * See D612.
      */
     getPlaybackOptions: method(
       z.object({ deviceId: z.number(), provider: z.string().min(1) }),

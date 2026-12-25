@@ -187,9 +187,10 @@ export const storageCapability = {
       z.array(StorageLocationDeclarationSchema).readonly(),
     ),
     /**
-     * How far each draining location has got (D386). A pure READ of what the
-     * last pressure sweep computed — it starts no work, and a location that is
-     * not draining simply does not appear.
+     * How far each draining location has got. A pure READ of what the last pressure sweep computed
+     * — it starts no work, and a location that is not draining simply does not appear.
+     *
+     * See D386.
      */
     listDrainProgress: method(z.void(), z.array(StorageDrainProgressSchema).readonly()),
   },

@@ -109,14 +109,14 @@ export const customModelRegistryCapability = {
       auth: 'admin',
     }),
     /**
-     * Register a model whose files arrive as ONE bundle tar (D806): the tar
-     * is taken over `ctx.peerBytes`, checked against `bundle.sha256` and
-     * every row of `files`, unpacked into the hub's flat modelsDir (directory
-     * formats included), each format's `.revision` record written, the rows
-     * upserted under the operator's name, the hub marked available and —
-     * when asked — engine formats converted and the model distributed. A
-     * model id already registered by another source is refused, never
-     * overwritten.
+     * Register a model whose files arrive as ONE bundle tar: the tar is taken over `ctx.peerBytes`,
+     * checked against `bundle.sha256` and every row of `files`, unpacked into the hub's flat
+     * modelsDir (directory formats included), each format's `.revision` record written, the rows
+     * upserted under the operator's name, the hub marked available and — when asked — engine
+     * formats converted and the model distributed. A model id already registered by another source
+     * is refused, never overwritten.
+     *
+     * See D806.
      */
     importModelBundle: method(ImportModelBundleInputSchema, ImportModelBundleResultSchema, {
       kind: 'mutation',

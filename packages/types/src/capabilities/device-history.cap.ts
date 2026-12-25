@@ -480,7 +480,11 @@ export const deviceHistoryCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Per-device opt-out. This addon IS the authority: the switch stores nothing elsewhere (D62). */
+    /**
+     * Per-device opt-out. This addon IS the authority: the switch stores nothing elsewhere.
+     *
+     * See D62.
+     */
     getDeviceEnabled: method(
       z.object({ deviceId: z.number().int() }),
       z.object({ enabled: z.boolean() }),
@@ -498,10 +502,11 @@ export const deviceHistoryCapability = {
     }),
 
     /**
-     * Device series no longer linked to a device (D917): the device is absent
-     * from the listings, or the key is declared by no capability. REPORTED,
-     * never purged by this judgement; each entry counts its rows per tier
-     * (a primary-key range per series). Ordered by device, key, scope.
+     * Device series no longer linked to a device: the device is absent from the listings, or the
+     * key is declared by no capability. REPORTED, never purged by this judgement; each entry counts
+     * its rows per tier (a primary-key range per series). Ordered by device, key, scope.
+     *
+     * See D917.
      */
     listOrphanSeries: method(z.object({}), OrphanListSchema, { auth: 'admin' }),
 

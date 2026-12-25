@@ -164,21 +164,23 @@ export const audioAnalyzerCapability = {
       timeoutMs: 30_000,
     }),
     /**
-     * Start pulling this camera's audio from the broker, in THIS process.
-     * Returns as soon as the attachment exists — the first
-     * `subscribeAudioChunks` retries with backoff behind it, because the
-     * broker for a camStream may not be registered yet (that tolerance moved
-     * with the poller, D461). Replaces any live attachment for the device.
+     * Start pulling this camera's audio from the broker, in THIS process. Returns as soon as the
+     * attachment exists — the first `subscribeAudioChunks` retries with backoff behind it, because
+     * the broker for a camStream may not be registered yet. Replaces any live attachment for the
+     * device.
+     *
+     * See D461.
      */
     attachDevice: method(AudioAttachDeviceInputSchema, AudioAttachDeviceResultSchema, {
       kind: 'mutation',
     }),
 
     /**
-     * Stop pulling this camera's audio and release the broker subscription.
-     * Idempotent. A detach that never arrives is the one failure mode this
-     * split adds, which is why `AudioChunkPlane` reaps a subscription nobody
-     * drains rather than trusting it (D461).
+     * Stop pulling this camera's audio and release the broker subscription. Idempotent. A detach
+     * that never arrives is the one failure mode this split adds, which is why `AudioChunkPlane`
+     * reaps a subscription nobody drains rather than trusting it.
+     *
+     * See D461.
      */
     detachDevice: method(z.object({ deviceId: z.number() }), AudioDetachDeviceResultSchema, {
       kind: 'mutation',

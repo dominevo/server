@@ -118,9 +118,10 @@ export const artifactsCapability = {
       },
     ),
     /**
-     * Take the body another addon offered over `ctx.peerBytes` (D613) and store it staged. The
-     * ticket is a one-shot bearer for a body on this host: a ticket minted on another node is
-     * refused by name.
+     * Take the body another addon offered over `ctx.peerBytes` and store it staged. The ticket is a
+     * one-shot bearer for a body on this host: a ticket minted on another node is refused by name.
+     *
+     * See D613.
      */
     importTicket: method(
       z.object({
@@ -143,8 +144,10 @@ export const artifactsCapability = {
       { kind: 'mutation', auth: 'admin', timeoutMs: 30_000 },
     ),
     /**
-     * Hand an ADDON one stored body as a peer-bytes ticket (D613): the bytes never travel on a cap
-     * method and no path is revealed. A ticket is same-host and one-shot. Unknown id: `unknown`.
+     * Hand an ADDON one stored body as a peer-bytes ticket: the bytes never travel on a cap method
+     * and no path is revealed. A ticket is same-host and one-shot. Unknown id: `unknown`.
+     *
+     * See D613.
      */
     openRead: method(
       z.object({ id: z.string().min(1).max(64) }),

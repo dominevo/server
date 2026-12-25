@@ -120,10 +120,11 @@ export const keychainCapability = {
       auth: 'admin',
     }),
     /**
-     * Delete every value scoped `device/<deviceId>`, whatever its owner (D864).
-     * Reserved to `device-manager`, on the device-removed path: a driver's
-     * device-scoped secret is not anybody's once the device is gone. Answers the
-     * refs removed (never values).
+     * Delete every value scoped `device/<deviceId>`, whatever its owner. Reserved to
+     * `device-manager`, on the device-removed path: a driver's device-scoped secret is not
+     * anybody's once the device is gone. Answers the refs removed (never values).
+     *
+     * See D864.
      */
     deleteDeviceScope: method(
       z.object({ deviceId: z.number().int() }),

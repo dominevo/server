@@ -360,8 +360,10 @@ export const integrationInstancesCapability = {
     }),
     /**
      * Switch ONE instance on or off, for every role; a missing record is created from the addon's
-     * initial body. A row control, not a form field: `updateInstance.values` is the
-     * form patch (D62, D996). An off instance keeps its record and secrets and does no work.
+     * initial body. A row control, not a form field: `updateInstance.values` is the form patch. An
+     * off instance keeps its record and secrets and does no work.
+     *
+     * See D62, D996.
      */
     setInstanceEnabled: method(
       z.object({ id: IntegrationInstanceIdSchema, enabled: z.boolean() }),
@@ -370,8 +372,10 @@ export const integrationInstancesCapability = {
     ),
     /**
      * Delete the record and its keychain refs together. For an instance that brings devices the hub
-     * also removes the integration's devices (their tombstones, D865), the registry row, and emits
-     * `IntegrationDeleted`; a fixed builtin and an instance a link names are refused first.
+     * also removes the integration's devices (and leaves their tombstones), the registry row, and
+     * emits `IntegrationDeleted`; a fixed builtin and an instance a link names are refused first.
+     *
+     * See D865.
      */
     deleteInstance: method(
       z.object({ id: IntegrationInstanceIdSchema }),

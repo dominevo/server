@@ -949,16 +949,16 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * Repair a pair a migration left with CROSSED secrets (it ran before the
-     * keychain followed the config, D339): each device's config carries
-     * markers naming the OTHER device's keychain scope, so removing the
-     * leftover device would delete the migrated camera's password. Brings
-     * every such value under the number whose config holds it, through staged
-     * copies (stage, point both configs at the stage, write the end refs,
-     * point at them, delete the stage), so a crash at any step is re-run to the
-     * right end state. A pair crossed on one side only is repaired field by
-     * field. Idempotent; `apply: false` (the default) is a dry run that
-     * reports counts only. Refs only, never values.
+     * Repair a pair a migration left with CROSSED secrets (it ran before the keychain followed the
+     * config): each device's config carries markers naming the OTHER device's keychain scope, so
+     * removing the leftover device would delete the migrated camera's password. Brings every such
+     * value under the number whose config holds it, through staged copies (stage, point both
+     * configs at the stage, write the end refs, point at them, delete the stage), so a crash at any
+     * step is re-run to the right end state. A pair crossed on one side only is repaired field by
+     * field. Idempotent; `apply: false` (the default) is a dry run that reports counts only. Refs
+     * only, never values.
+     *
+     * See D339.
      */
     repairMigrationSecrets: method(
       z.object({
@@ -1042,10 +1042,13 @@ export const deviceManagerCapability = {
       },
     ),
 
-    /** Set the device's template alias (D1021). The refusal is a typed reason in
-     *  the answer, never a thrown string: `empty | too-long | grammar | reserved |
-     *  taken` (`takenBy` names the device that owns it). Idempotent for the
-     *  device's own current alias. */
+    /**
+     * Set the device's template alias. The refusal is a typed reason in the answer, never a thrown
+     * string: `empty | too-long | grammar | reserved | taken` (`takenBy` names the device that owns
+     * it). Idempotent for the device's own current alias.
+     *
+     * See D1021.
+     */
     setAlias: method(
       z.object({ deviceId: z.number(), alias: z.string() }),
       z.discriminatedUnion('ok', [
@@ -1060,13 +1063,13 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * Render device value templates (D1021). The ONE door every consumer uses:
-     * an action step, a scheduler point, a notification rule, a generated
-     * automation block. Admin-only (an in-process block carries the mesh
-     * principal): it reads device state by alias, so a non-admin never calls it
-     * directly. `allowedDeviceIds` is the set the END caller was proven to see;
-     * a template naming another device answers `out-of-scope`. Answers are
-     * index-aligned with `templates`.
+     * Render device value templates. The ONE door every consumer uses: an action step, a scheduler
+     * point, a notification rule, a generated automation block. Admin-only (an in-process block
+     * carries the mesh principal): it reads device state by alias, so a non-admin never calls it
+     * directly. `allowedDeviceIds` is the set the END caller was proven to see; a template naming
+     * another device answers `out-of-scope`. Answers are index-aligned with `templates`.
+     *
+     * See D1021.
      */
     renderDeviceTemplates: method(
       z.object({
@@ -1132,10 +1135,13 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Replace the operator tags of one device (D1054). The list is normalised
-     *  on write (trimmed, deduplicated case-insensitively); `[]` clears them.
-     *  Tags are not inherited: unlike `setLocation`, nothing cascades to
-     *  descendants. */
+    /**
+     * Replace the operator tags of one device. The list is normalised on write (trimmed,
+     * deduplicated case-insensitively); `[]` clears them. Tags are not inherited: unlike
+     * `setLocation`, nothing cascades to descendants.
+     *
+     * See D1054.
+     */
     setTags: method(
       z.object({
         deviceId: z.number(),
@@ -1355,17 +1361,20 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Declare the device's identifiers (D1059) — the typed, normalised keys
-     *  (`mac`, `serial`, `machine-uuid`, `vendor-uid`, `hostname`, `ip`) a later
-     *  step matches across integrations. Each kind is REPLACED by what this call
-     *  says (absent = read and found absent, removed) EXCEPT the kinds listed in
-     *  `unread` — the reads that FAILED this time — which keep their stored value.
-     *  An unchanged value keeps its first `readAt`; a call that changes nothing
-     *  writes and emits nothing. `null` clears every read kind. Accepted only from the provider that OWNS the device: the
-     *  caller stamp the transport sets (`callerAddonId`) must equal the row's
-     *  `addonId`, so an operator session — which carries no stamp — is refused.
-     *  Build the value with `normaliseIdentifiers` (`@dominevo/types`); a device
-     *  calls it through `BaseDevice.declareIdentifiers`. */
+    /**
+     * Declare the device's identifiers — the typed, normalised keys (`mac`, `serial`,
+     * `machine-uuid`, `vendor-uid`, `hostname`, `ip`) a later step matches across integrations.
+     * Each kind is REPLACED by what this call says (absent = read and found absent, removed) EXCEPT
+     * the kinds listed in `unread` — the reads that FAILED this time — which keep their stored
+     * value. An unchanged value keeps its first `readAt`; a call that changes nothing writes and
+     * emits nothing. `null` clears every read kind. Accepted only from the provider that OWNS the
+     * device: the caller stamp the transport sets (`callerAddonId`) must equal the row's `addonId`,
+     * so an operator session — which carries no stamp — is refused. Build the value with
+     * `normaliseIdentifiers` (`@dominevo/types`); a device calls it through
+     * `BaseDevice.declareIdentifiers`.
+     *
+     * See D1059.
+     */
     setIdentifiers: method(
       z.object({
         deviceId: z.number(),
@@ -1390,11 +1399,14 @@ export const deviceManagerCapability = {
       auth: 'admin',
     }),
 
-    /** Declare the identity of the device at the FAR END of this device's
-     *  physical link (D1063 amending D1059) — a PoE port's wired client: its MAC,
-     *  its IP. Same owner check, normalisation and merge as `setIdentifiers`
-     *  (`unread` keeps the stored value), its own column. It never makes the two
-     *  devices the same device: it feeds directional identity links only. */
+    /**
+     * Declare the identity of the device at the FAR END of this device's physical link — a PoE
+     * port's wired client: its MAC, its IP. Same owner check, normalisation and merge as
+     * `setIdentifiers` (`unread` keeps the stored value), its own column. It never makes the two
+     * devices the same device: it feeds directional identity links only.
+     *
+     * See D1063, D1059.
+     */
     setAttachedIdentifiers: method(
       z.object({
         deviceId: z.number(),
@@ -1406,10 +1418,13 @@ export const deviceManagerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
 
-    /** Identity links (D1063): `proposed`, `linked` and `dismissed` relations
-     *  between devices of different integrations, decided from their declared
-     *  identifiers. With `deviceId`, only the links naming that device.
-     *  `not-loaded` until the links have been read — never an empty list. */
+    /**
+     * Identity links: `proposed`, `linked` and `dismissed` relations between devices of different
+     * integrations, decided from their declared identifiers. With `deviceId`, only the links naming
+     * that device. `not-loaded` until the links have been read — never an empty list.
+     *
+     * See D1063.
+     */
     listIdentityLinks: method(
       z.object({ deviceId: z.number().int().optional() }),
       IdentityLinksReadSchema,
@@ -1454,9 +1469,12 @@ export const deviceManagerCapability = {
       auth: 'admin',
     }),
 
-    /** Create the room named `name`, or return the one that has it (trimmed,
-     *  case-insensitive): the "type a new name in the picker" flow is one call
-     *  (D1089). A new room gets a random id. */
+    /**
+     * Create the room named `name`, or return the one that has it (trimmed, case-insensitive): the
+     * "type a new name in the picker" flow is one call. A new room gets a random id.
+     *
+     * See D1089.
+     */
     ensureRoom: method(z.object({ name: RoomNameSchema }), RoomSchema, {
       kind: 'mutation',
       auth: 'admin',
@@ -1882,14 +1900,14 @@ export const deviceManagerCapability = {
     // ── Linked devices (camera ↔ companion-device association) ───────────────
 
     /**
-     * Resolve the devices LINKED to a camera — the single policy authority
-     * both consumers call (viewer devices panel + pipeline-analytics event
-     * kinds/ingest). Device-tree children are ALWAYS included, plus the
-     * operator's persisted pick list (`mode` is always `manual` since D356:
-     * same-location devices are suggested by the picker, never linked on
-     * their own). Excludes the camera itself; deduped. The list is written by
-     * the `linked-devices` extension slot over `_linkedDeviceIds` (see the
-     * module docblock).
+     * Resolve the devices LINKED to a camera — the single policy authority both consumers call
+     * (viewer devices panel + pipeline-analytics event kinds/ingest). Device-tree children are
+     * ALWAYS included, plus the operator's persisted pick list (`mode` is always `manual`:
+     * same-location devices are suggested by the picker, never linked on their own). Excludes the
+     * camera itself; deduped. The list is written by the `linked-devices` extension slot over
+     * `_linkedDeviceIds` (see the module docblock).
+     *
+     * See D356.
      */
     getLinkedDevices: method(
       z.object({ deviceId: z.number() }),
@@ -1990,12 +2008,13 @@ export const deviceManagerCapability = {
     }),
 
     /**
-     * The tombstones of devices deleted at or after `sinceMs` (D865). The
-     * reconcile feed of every `device-removal-hook` implementer: an addon that
-     * was down when a device was deleted asks here at start and periodically.
-     * A tombstone exists only for a DELETE — never for a device that is merely
-     * unregistered, offline or whose provider is restarting. Tombstones older
-     * than `DEVICE_TOMBSTONE_RETENTION_MS` are gone.
+     * The tombstones of devices deleted at or after `sinceMs`. The reconcile feed of every
+     * `device-removal-hook` implementer: an addon that was down when a device was deleted asks here
+     * at start and periodically. A tombstone exists only for a DELETE — never for a device that is
+     * merely unregistered, offline or whose provider is restarting. Tombstones older than
+     * `DEVICE_TOMBSTONE_RETENTION_MS` are gone.
+     *
+     * See D865.
      */
     listDeletedSince: method(
       z.object({ sinceMs: z.number() }),
@@ -2004,12 +2023,13 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * Admin-triggered clean-up of data that belongs to devices deleted BEFORE
-     * tombstones existed (D865). Asks every `device-removal-hook` implementer
-     * which device ids it holds data for, keeps those absent from the device
-     * list — confirmed by TWO reads of the list, skipped if either fails — and
-     * with `confirm: false` only reports the counts per store. `confirm: true`
-     * deletes. Never runs on its own.
+     * Admin-triggered clean-up of data that belongs to devices deleted BEFORE tombstones existed.
+     * Asks every `device-removal-hook` implementer which device ids it holds data for, keeps those
+     * absent from the device list — confirmed by TWO reads of the list, skipped if either fails —
+     * and with `confirm: false` only reports the counts per store. `confirm: true` deletes. Never
+     * runs on its own.
+     *
+     * See D865.
      */
     cleanupDeletedDevicesData: method(
       z.object({ confirm: z.boolean() }),
@@ -2131,8 +2151,9 @@ export const deviceManagerCapability = {
     getAllBindings: method(z.object({}), z.array(DeviceBindingsForDeviceSchema)),
 
     /**
-     * The ids of every device bound to AT LEAST ONE of `capNames` — ids only,
-     * ascending (D636).
+     * The ids of every device bound to AT LEAST ONE of `capNames` — ids only, ascending.
+     *
+     * See D636.
      *
      * The targeted form of "which devices are openings / carry a battery":
      * before it, the alarm's household scan and the battery section's picker
@@ -2153,8 +2174,10 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * Activate (or deactivate) a wrapper addon for a (device, cap) pair — the
-     * per-camera function switch's ONE authority (D62).
+     * Activate (or deactivate) a wrapper addon for a (device, cap) pair — the per-camera function
+     * switch's ONE authority.
+     *
+     * See D62.
      *
      * SINGLETON capabilities only. Persists the binding via ctx.settings;
      * `active: false` clears the wrapper (falling back to native if one is
@@ -2441,8 +2464,10 @@ export const deviceManagerCapability = {
 
     /**
      * The admin UI's refresh: the integration looks again for devices it could offer, and an
-     * instance whose adopt mode is `auto` then adopts what it found (D1090). Not an assistant
-     * tool: an assistant refreshes through `adoptionRefreshCandidates`.
+     * instance whose adopt mode is `auto` then adopts what it found. Not an assistant tool: an
+     * assistant refreshes through `adoptionRefreshCandidates`.
+     *
+     * See D1090.
      */
     adoptionRefresh: method(
       z.object({ addonId: z.string(), integrationId: z.string() }),
@@ -2560,11 +2585,12 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * The adopt mode of an integration instance (D1090): the operator's stored
-     * choice, else the default its provider declares, else `manual`. `stored`
-     * says which — a UI shows "default" until a person has chosen. The
-     * declared default is learned from the instance's refresh answer, so after
-     * a restart it reads `manual` until the first refresh.
+     * The adopt mode of an integration instance: the operator's stored choice, else the default its
+     * provider declares, else `manual`. `stored` says which — a UI shows "default" until a person
+     * has chosen. The declared default is learned from the instance's refresh answer, so after a
+     * restart it reads `manual` until the first refresh.
+     *
+     * See D1090.
      */
     adoptionGetMode: method(
       z.object({ addonId: z.string(), integrationId: z.string() }),

@@ -918,13 +918,14 @@ export const streamBrokerCapability = {
      * with its own stream-broker is asked with a `nodeId` pin.
      */
     /**
-     * The node that holds a camera's source cuts its JPEG picture and OFFERS it
-     * to the hub as a node stream (D1172), so a watch of an agent-owned camera
-     * pulls small frames, never the video. The node acquires the picture first —
-     * a refusal (a sleeping battery camera, no source, the ffmpeg budget) is the
-     * reply, named — and the offer is opened by the hub's own broker through
-     * `ctx.nodeStreams.open`. Frames are length-prefixed JPEGs, the latest only;
-     * a frame the link has not drained is dropped, never queued.
+     * The node that holds a camera's source cuts its JPEG picture and OFFERS it to the hub as a
+     * node stream, so a watch of an agent-owned camera pulls small frames, never the video. The
+     * node acquires the picture first — a refusal (a sleeping battery camera, no source, the ffmpeg
+     * budget) is the reply, named — and the offer is opened by the hub's own broker through
+     * `ctx.nodeStreams.open`. Frames are length-prefixed JPEGs, the latest only; a frame the link
+     * has not drained is dropped, never queued.
+     *
+     * See D1172.
      */
     offerJpegRelay: method(JpegRelayOfferInputSchema, JpegRelayOfferReplySchema, {
       kind: 'mutation',
@@ -932,9 +933,11 @@ export const streamBrokerCapability = {
     }),
     /**
      * The node that holds a camera's source remuxes it to LL-HLS (video copied, parts cut) and
-     * OFFERS the units to the hub as a node stream (D1172), so a camera on an agent is served by
-     * the hub's HLS plane and never answered `remote`. Same shape as `offerJpegRelay`: the
-     * refusal is the reply, named (planning#1359 P4).
+     * OFFERS the units to the hub as a node stream, so a camera on an agent is served by the hub's
+     * HLS plane and never answered `remote`. Same shape as `offerJpegRelay`: the refusal is the
+     * reply, named (planning#1359 P4).
+     *
+     * See D1172.
      */
     offerHlsRelay: method(HlsRelayOfferInputSchema, HlsRelayOfferReplySchema, {
       kind: 'mutation',
@@ -1044,7 +1047,9 @@ export const streamBrokerCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * ── Decoded audio-chunk plane (Phase 5 / D9) ──────────────────────
+     * Subscribe to the decoded audio of a broker, in chunks the caller then pulls.
+     *
+     * See D9.
      *
      * The serialisable replacement for the live-object `IStreamBroker.
      * onDecodedAudioChunk` callback path. Unlike the video frame plane,
@@ -1128,7 +1133,9 @@ export const streamBrokerCapability = {
     /** Whether the RTSP re-stream of one broker is enabled. */
     isRtspEnabled: method(z.object({ brokerId: z.string() }), z.boolean()),
     /**
-     * ── Per-device audio-plane policy (D83) ───────────────────────────
+     * ── Per-device audio-plane policy ───────────────────────────
+     *
+     * See D83.
      *
      * The BROKER-side mute: while `muted`, this node distributes none of
      * the device's audio, on any plane it serves — live (WebRTC / encoded

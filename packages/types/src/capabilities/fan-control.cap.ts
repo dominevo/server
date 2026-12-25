@@ -446,12 +446,13 @@ export const fanControlCapability = {
       },
     ),
     /**
-     * Sets one oscillation axis: its switch, fixed angle and/or sweep bounds.
-     * Fields left out are untouched. A field linked in Customize is forwarded
-     * to its linked source (D1034); otherwise the native provider serves it;
-     * neither → `axis-not-linked`. Ranges are checked against the axis limits
-     * before anything is written; writes run in order and stop at the first
-     * failure, which the result names.
+     * Sets one oscillation axis: its switch, fixed angle and/or sweep bounds. Fields left out are
+     * untouched. A field linked in Customize is forwarded to its linked source; otherwise the
+     * native provider serves it; neither → `axis-not-linked`. Ranges are checked against the axis
+     * limits before anything is written; writes run in order and stop at the first failure, which
+     * the result names.
+     *
+     * See D1034.
      */
     setOscillationAxis: optionalMethod(
       SetOscillationAxisInputSchema,

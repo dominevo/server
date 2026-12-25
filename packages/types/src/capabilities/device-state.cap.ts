@@ -93,10 +93,11 @@ export const deviceStateCapability = {
       z.record(z.string(), z.record(z.string(), z.unknown())),
     ),
     /**
-     * Single cap slice — the EFFECTIVE one: the merge every consumer sees, null
-     * when the slice hasn't been written, the device isn't registered, or a
-     * claim HOLDS the cap (D663). Never the native shadow — that is
-     * `getNativeCapSlice`, admin-only.
+     * Single cap slice — the EFFECTIVE one: the merge every consumer sees, null when the slice
+     * hasn't been written, the device isn't registered, or a claim HOLDS the cap. Never the native
+     * shadow — that is `getNativeCapSlice`, admin-only.
+     *
+     * See D663.
      */
     getCapSlice: method(
       z.object({
@@ -127,7 +128,7 @@ export const deviceStateCapability = {
      * everyone who needs to publish runtime state for a device:
      * device providers (via `BaseDevice.runtimeState.setCapState`
      * which delegates here), system-scope addons (e.g. the orchestrator
-     * writing a camera's effective `motion` slice, D696), and
+     * writing a camera's effective `motion` slice), and
      * direct cap-router callers in tests.
      *
      * Behavior on the hub:
@@ -219,11 +220,12 @@ export const deviceStateCapability = {
       auth: 'admin',
     }),
     /**
-     * The NATIVE slice — what the provider wrote, the shadow under a `replace`
-     * claim — for the owner's derived reads. Admin-only (D224, ruled in the
-     * Task 6 review): the shadow is a second truth beside the merge, and the
-     * event channel already refuses it to everyone but the composer; a
-     * protected read of it would hand out what the events withhold.
+     * The NATIVE slice — what the provider wrote, the shadow under a `replace` claim — for the
+     * owner's derived reads. Admin-only: the shadow is a second truth beside the merge, and the
+     * event channel already refuses it to everyone but the composer; a protected read of it would
+     * hand out what the events withhold.
+     *
+     * See D224.
      */
     getNativeCapSlice: method(
       z.object({ deviceId: z.number(), capName: z.string() }),
