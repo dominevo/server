@@ -52,7 +52,7 @@ describe('the limits an administrator sees', () => {
   it('each person with their limit, and how much they can see under it', async () => {
     const view = mountScreen(limits, { [LIST]: answer(NORA, LIVIA) })
     const nora = await view.findByTestId('media-age-person-nora')
-    expect(nora.textContent).toContain('From age 12')
+    expect(nora.textContent).toContain('Up to age 12')
     expect(nora.textContent).toContain('Sees 41 movies and 1 series')
     const livia = view.getByTestId('media-age-person-livia')
     expect(livia.textContent).toContain('No limit')
@@ -210,7 +210,7 @@ describe('setting a limit', () => {
     fireEvent.click(view.getByTestId('media-age-save'))
     await view.findByText('Could not save the limit')
     expect(view.getByTestId('media-age-option-6').getAttribute('aria-selected')).toBe('true')
-    expect(view.getByTestId('media-age-person-nora').textContent).toContain('From age 12')
+    expect(view.getByTestId('media-age-person-nora').textContent).toContain('Up to age 12')
   })
 
   it('a refusal that arrives after the sheet was closed is still told', async () => {
@@ -269,14 +269,14 @@ describe('what the person is told', () => {
 
   it('their limit, that titles are hidden, and nothing to change it with', async () => {
     const view = mountScreen(mine, { [MINE]: { maxAge: 12, showUnrated: false } })
-    await view.findByText(/From age 12/)
+    await view.findByText(/Up to age 12/)
     expect(view.container.textContent).toContain('without a rating')
     expect(view.container.querySelectorAll('button')).toHaveLength(0)
   })
 
   it('with the switch on, titles without a rating are not said to be hidden', async () => {
     const view = mountScreen(mine, { [MINE]: { maxAge: 12, showUnrated: true } })
-    await view.findByText(/From age 12/)
+    await view.findByText(/Up to age 12/)
     expect(view.container.textContent).not.toContain('without a rating')
   })
 

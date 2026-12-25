@@ -99,13 +99,15 @@ export function agePatch(person: PersonAge, draft: AgeDraft): AgePatch | null {
   return Object.keys(patch).length === 0 ? null : patch
 }
 
-/** "For everyone", "From age 12". */
+/** A title's rating, also in the filter: "For everyone", "From age 12". */
 export function ageLabel(t: Translate, step: MediaAgeStep): string {
   return step === 0 ? t('media.age.everyone') : t('media.age.from', { age: step })
 }
 
+/** A person's limit, the highest rating they see: "Only titles for everyone", "Up to age 12". */
 export function limitLabel(t: Translate, maxAge: MediaAgeStep | null): string {
-  return maxAge === null ? t('media.age.none') : ageLabel(t, maxAge)
+  if (maxAge === null) return t('media.age.none')
+  return maxAge === 0 ? t('media.age.onlyEveryone') : t('media.age.upTo', { age: maxAge })
 }
 
 /** "41 movies and 3 series". */
@@ -143,7 +145,7 @@ export function hiddenLine(t: Translate, mine: MyAge): string | null {
   switch (mine.kind) {
     case 'limited':
       return t(mine.showUnrated ? 'media.age.hidden' : 'media.age.hiddenUnrated', {
-        limit: ageLabel(t, mine.maxAge),
+        limit: limitLabel(t, mine.maxAge),
       })
     case 'unreadable':
       return t('media.age.mineUnreadable')

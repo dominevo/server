@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { translatorFor } from '../i18n/index.js'
 import {
+  ageLabel,
   agePatch,
   draftOf,
+  hiddenLine,
   isUnreadableLimit,
+  limitLabel,
   parseAgeLimits,
   parseMyAgeLimit,
   parsePersonAge,
   type PersonAge,
 } from '../media-age.js'
+import { activeFilters } from '../media-browse-labels.js'
+import { DEFAULT_CHOICE } from '../media-browse.js'
 
 const person = (over: Partial<PersonAge> = {}): PersonAge => ({
   userId: 'u1',
@@ -87,5 +93,33 @@ describe('what a save sends', () => {
       maxAge: 12,
       showUnrated: false,
     })
+  })
+})
+
+describe('a limit and a rating', () => {
+  const words = (language: 'it' | 'en') => {
+    const t = translatorFor(language)
+    return {
+      ratings: [ageLabel(t, 0), ageLabel(t, 12)],
+      limits: [limitLabel(t, null), limitLabel(t, 0), limitLabel(t, 12)],
+      own: hiddenLine(t, { kind: 'limited', maxAge: 12, showUnrated: true }),
+      ownLowest: hiddenLine(t, { kind: 'limited', maxAge: 0, showUnrated: true }),
+      filter: activeFilters(t, { ...DEFAULT_CHOICE, ages: [0, 12] }).map((on) => on.label),
+    }
+  }
+
+  it('are never said with the same words: a limit is the highest age, a rating the lowest', () => {
+    const it = words('it')
+    expect(it.ratings).toEqual(['Per tutti', 'Da 12 anni'])
+    expect(it.filter).toEqual(it.ratings)
+    expect(it.limits).toEqual(['Nessun limite', 'Solo titoli per tutti', 'Fino a 12 anni'])
+    expect(it.own).toContain('“Fino a 12 anni”')
+    expect(it.ownLowest).toContain('“Solo titoli per tutti”')
+    const en = words('en')
+    expect(en.ratings).toEqual(['For everyone', 'From age 12'])
+    expect(en.filter).toEqual(en.ratings)
+    expect(en.limits).toEqual(['No limit', 'Only titles for everyone', 'Up to age 12'])
+    expect(en.own).toContain('“Up to age 12”')
+    expect(en.ownLowest).toContain('“Only titles for everyone”')
   })
 })

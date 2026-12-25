@@ -105,6 +105,8 @@ export const IT: MediaCatalog = {
     'media.age.everyone': 'Per tutti',
     'media.age.from': 'Da {{age}} anni',
     'media.age.none': 'Nessun limite',
+    'media.age.onlyEveryone': 'Solo titoli per tutti',
+    'media.age.upTo': 'Fino a {{age}} anni',
     'media.age.counts': '{{movies}} e {{series}}',
     'media.age.movies_one': '{{count}} film',
     'media.age.movies_other': '{{count}} film',
