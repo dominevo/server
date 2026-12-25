@@ -47,6 +47,7 @@ interface SearchInput {
   readonly ids?: readonly number[]
   readonly types?: readonly string[]
   readonly text?: string
+  readonly requires?: object
 }
 
 const device = (id: number, name: string, type: string, location: string) => ({
@@ -74,8 +75,23 @@ const DEVICES = [
   device(123, 'Kitchen television', 'media-player', 'Kitchen'),
 ]
 
-function search({ ids, types }: SearchInput) {
-  const items = DEVICES.filter(
+/** What the picker of a reading finds: a plug with one, a meter with two. */
+const watts = (id: number, name: string, location: string, reading: string) => ({
+  ...device(id, name, 'switch', location),
+  values: [
+    { cap: 'power-meter', path: 'power', label: 'Power', reading, unit: 'W', quantity: 'power' },
+  ],
+})
+const READINGS = [
+  watts(161, 'Oven', 'Kitchen', '900'),
+  watts(162, 'Washing machine', 'Hall', '340'),
+  watts(163, 'Dishwasher', 'Kitchen', '520'),
+  watts(164, 'Boiler', 'Hall', '80'),
+]
+const ALL_DEVICES = [...DEVICES, ...READINGS]
+
+function search({ ids, types, requires }: SearchInput) {
+  const items = (requires === undefined ? ALL_DEVICES : READINGS).filter(
     ({ id, type }) => (ids?.includes(id) ?? true) && (types?.includes(type) ?? true),
   )
   return {
@@ -83,11 +99,11 @@ function search({ ids, types }: SearchInput) {
     nextCursor: null,
     total: items.length,
     compatibleTotal: items.length,
-    fleetTotal: DEVICES.length,
+    fleetTotal: ALL_DEVICES.length,
     hiddenIncompatible: 0,
     facets: { locations: [], integrations: [], types: [] },
     suggested: [],
-    missingIds: (ids ?? []).filter((id) => !DEVICES.some((one) => one.id === id)),
+    missingIds: (ids ?? []).filter((id) => !ALL_DEVICES.some((one) => one.id === id)),
   }
 }
 

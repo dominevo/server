@@ -1,5 +1,5 @@
 /** The core widgets this version draws, and what each accepts. */
-import { CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
+import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
 import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
@@ -8,6 +8,7 @@ import { AutoListWidget } from './AutoListWidget'
 import { CameraEventsWidget } from './CameraEventsWidget'
 import { CameraWidget } from './CameraWidget'
 import { ClockWidget } from './ClockWidget'
+import { ComputedValueWidget } from './ComputedValueWidget'
 import { DeviceCardWidget } from './DeviceCardWidget'
 import { DeviceTileWidget } from './DeviceTileWidget'
 import { MediaPlayerWidget } from './MediaPlayerWidget'
@@ -35,11 +36,7 @@ const TITLE = { title: z.string().max(120).optional() }
 
 const size = (w: number, h: number): GridSize => ({ w, h })
 
-/** A computed value is kept as it came until this page draws it. */
-export const DrawnWidgetIdSchema = CoreWidgetIdSchema.exclude(['computed-value'])
-export type DrawnWidgetId = z.infer<typeof DrawnWidgetIdSchema>
-
-export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>> = {
+export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
     devices: 'one',
@@ -120,6 +117,16 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
       empty: z.string(),
     }),
   },
+  'computed-value': {
+    component: ComputedValueWidget,
+    devices: 'none',
+    named: true,
+    icon: 'widget',
+    sizes: [size(2, 1), size(3, 1), size(4, 1)],
+    defaultSize: size(2, 1),
+    // Judged as a whole where it is read, with what is wrong with it.
+    configSchema: z.looseObject(TITLE),
+  },
   agenda: {
     component: AgendaWidget,
     devices: 'none',
@@ -152,7 +159,7 @@ export const CORE_WIDGETS: Readonly<Record<DrawnWidgetId, CoreWidgetDefinition>>
 /** `null` for a widget this version does not draw: from an addon, or from a newer hub. */
 export function coreWidgetOf(widget: DashboardWidget): CoreWidgetDefinition | null {
   if (widget.source !== 'core') return null
-  const id = DrawnWidgetIdSchema.safeParse(widget.widgetId)
+  const id = CoreWidgetIdSchema.safeParse(widget.widgetId)
   if (!id.success) return null
   return CORE_WIDGETS[id.data]
 }

@@ -14,7 +14,7 @@ import { useTileCommands } from './use-tile-commands'
 
 const PADDING_PX = 24
 
-const UNKNOWN_ICON = 'border border-dashed border-foreground-subtle text-foreground-subtle'
+export const UNKNOWN_ICON = 'border border-dashed border-foreground-subtle text-foreground-subtle'
 
 export interface MissingTileProps {
   readonly icon?: LucideIcon

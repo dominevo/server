@@ -380,6 +380,8 @@ export const ResolvedWidgetSchema = z.discriminatedUnion('kind', [
     value: z.number().nullable(),
     /** `''` = none. */
     unit: z.string(),
+    /** The one its thresholds are kept in; `''` = none, or no reading says what it measures. */
+    baseUnit: z.string(),
     /** `null` = as many as the number needs. */
     decimals: z.number().int().nullable(),
     tone: ComputedToneSchema,

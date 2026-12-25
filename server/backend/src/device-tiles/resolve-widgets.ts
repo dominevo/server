@@ -173,7 +173,7 @@ function resolveCount(
   const result = computeCount(countsOf(members))
   const tone = toneOf(result.value, spec.thresholds)
   return {
-    widget: { kind: 'value', widgetId, ...result, unit: '', decimals: 0, tone },
+    widget: { kind: 'value', widgetId, ...result, unit: '', baseUnit: '', decimals: 0, tone },
     watch: idsOf(members),
   }
 }
@@ -269,19 +269,30 @@ function shownValue(
   const base = computeValue(spec, reads, now)
   const tone = toneOf(base.value, spec.thresholds)
   if (spec.op === 'formula') {
-    return { ...base, unit: spec.unit ?? '', decimals: spec.decimals ?? null, tone }
+    const unit = spec.unit ?? ''
+    return { ...base, unit, baseUnit: unit, decimals: spec.decimals ?? null, tone }
   }
   const quantities = new Set(reads.filter((r) => r.display !== null).map((r) => r.quantity))
   if (quantities.size > 1) {
-    return { ...base, value: null, reason: 'mixed', unit: '', decimals: null, tone: 'normal' }
+    const none = { unit: '', baseUnit: '', decimals: null, tone: 'normal' as const }
+    return { ...base, value: null, reason: 'mixed', ...none }
   }
   const [quantity] = quantities
-  const unit = sharedUnit(reads)
+  const baseUnit = (quantity && baseUnitOf(quantity)) ?? ''
+  const usual = sharedUnit(reads)
+  const unit = spec.unit !== undefined && canConvertUnit(baseUnit, spec.unit) ? spec.unit : usual
   // Each member first, then the result: a difference of temperatures has no offset of its own.
-  const shown = reads.map(converted(quantity && baseUnitOf(quantity), unit))
+  const shown = reads.map(converted(baseUnit, unit))
   const precisions = reads.flatMap(({ display }) => display?.precision ?? [])
-  const auto = precisions.length === 0 ? null : Math.max(...precisions)
-  return { ...computeValue(spec, shown, now), unit, decimals: spec.decimals ?? auto, tone }
+  // The household's decimals are for the household's unit: 1840 W is not 2 kW.
+  const auto = precisions.length === 0 || unit !== usual ? null : Math.max(...precisions)
+  return {
+    ...computeValue(spec, shown, now),
+    unit,
+    baseUnit,
+    decimals: spec.decimals ?? auto,
+    tone,
+  }
 }
 
 async function resolveInputs(

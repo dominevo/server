@@ -15,7 +15,7 @@ import { PageTilesContext } from '../data/page-tiles'
 import { AutoListBody } from '../widgets/AutoListWidget'
 import { ruleName } from '../widgets/rule-texts'
 import { ControlsHidden, PictureOnly } from '../widgets/TileCard'
-import { type Config, draftRuleOf, sortOf, withRule } from './auto-draft'
+import { type Config, draftRuleOf, ruleProblemKey, sortOf, withRule } from './auto-draft'
 import { PreviewBox } from './PreviewBox'
 import { RuleFields } from './RuleFields'
 import { type AutoPreview, useAutoPreview } from './use-auto-preview'
@@ -91,14 +91,7 @@ export function AutoListFields(props: AutoFieldsProps): ReactNode {
       {read.ok ? (
         <ListPreview rule={rule} preview={preview} />
       ) : (
-        <ErrorBox
-          variant="warning"
-          message={t(
-            rule.rooms?.ids.length === 0
-              ? 'dashboards.auto.edit.noRoom'
-              : 'dashboards.auto.edit.badRange',
-          )}
-        />
+        <ErrorBox variant="warning" message={t(ruleProblemKey(rule))} />
       )}
       {isAdmin ? (
         <RuleFields rule={rule} onChange={(next) => onChange(withRule(config, next))} />

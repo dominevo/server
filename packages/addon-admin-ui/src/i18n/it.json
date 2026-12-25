@@ -16303,7 +16303,8 @@
       "note": "Nota",
       "camera-events": "Ultimi eventi",
       "device-card": "Scheda del dispositivo",
-      "auto-list": "Elenco automatico"
+      "auto-list": "Elenco automatico",
+      "computed-value": "Valore calcolato"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16462,6 +16463,10 @@
         "auto-list": {
           "title": "Elenco automatico",
           "description": "I dispositivi che adesso rispettano una regola, come le luci rimaste accese"
+        },
+        "computed-value": {
+          "title": "Valore calcolato",
+          "description": "Un numero da più dispositivi: una somma, una media, quanti sono accesi"
         }
       },
       "settings": {
@@ -16701,12 +16706,10 @@
       "allClear": "Nessun allarme",
       "none": "Nessuno adesso",
       "noDevice": "Non hai dispositivi di questo tipo qui",
-      "noneButUnread": "Nessuno trovato, {{count}} su {{total}} non leggibili",
       "checked_one": "{{count}} controllato",
       "checked_other": "{{count}} controllati",
       "more_one": "un altro ({{count}})",
       "more_other": "altri {{count}}",
-      "unread": "{{count}} su {{total}} non leggibili",
       "hubNeedsUpdate": "L'hub va aggiornato per mostrarlo",
       "notUnderstood": "Questa versione non sa leggere questa regola",
       "edit": {
@@ -16755,6 +16758,63 @@
           "hide": "Nascondere il widget"
         },
         "badRange": "Il primo numero deve essere il più basso"
+      },
+      "unread_one": "{{count}} su {{total}} non leggibile",
+      "unread_other": "{{count}} su {{total}} non leggibili",
+      "noneButUnread_one": "Nessuno trovato, {{count}} su {{total}} non leggibile",
+      "noneButUnread_other": "Nessuno trovato, {{count}} su {{total}} non leggibili"
+    },
+    "value": {
+      "op": {
+        "sum": "Somma",
+        "mean": "Media",
+        "median": "Mediana",
+        "min": "Minimo",
+        "max": "Massimo",
+        "difference": "Differenza",
+        "count": "Quanti"
+      },
+      "of": {
+        "sum": "Somma di {{total}}",
+        "mean": "Media di {{total}}",
+        "median": "Mediana di {{total}}",
+        "min": "Minimo di {{total}}",
+        "max": "Massimo di {{total}}",
+        "difference": "Differenza"
+      },
+      "partial": "{{op}}, {{used}} su {{total}}",
+      "outOf": "su {{total}}",
+      "countUnread_one": "{{count}} non leggibile",
+      "countUnread_other": "{{count}} non leggibili",
+      "none": {
+        "unread_one": "Non disponibile: {{count}} lettura su {{total}} non si può leggere",
+        "unread_other": "Non disponibile: {{count}} letture su {{total}} non si possono leggere",
+        "formula": "Non disponibile: la formula non dà un numero",
+        "mixed": "Non disponibile: le letture non misurano la stessa cosa"
+      },
+      "edit": {
+        "op": "Calcolo",
+        "readings": "Letture",
+        "firstLess": "La prima meno la seconda.",
+        "noReading": "Scegli almeno una lettura",
+        "twoReadings": "Scegli esattamente due letture",
+        "sameThreshold": "Due colori partono dallo stesso numero",
+        "unit": "Unità",
+        "decimals": "Decimali",
+        "automatic": "Automatico",
+        "colours": "Colori",
+        "lastReached": "Vale l'ultima soglia raggiunta.",
+        "whenRead": "Si possono scegliere quando una lettura risponde.",
+        "from": "Da",
+        "tone": {
+          "normal": "Normale",
+          "warning": "Attenzione",
+          "danger": "Allarme"
+        },
+        "colour": "Colore",
+        "addThreshold": "Aggiungi una soglia",
+        "removeThreshold": "Togli questa soglia",
+        "adminOnly": "Solo un amministratore può cambiare da che cosa si calcola."
       }
     }
   }
