@@ -53,10 +53,20 @@ export interface SceneProps {
   readonly scene: HeroModel['scene']['id']
   readonly state: string
   readonly level?: HeroSceneParams['level']
+  readonly tone?: HeroSceneParams['tone']
+}
+
+/** Scenes whose "on" does not say what the device does: the model's tone does (planning#1422). */
+const MODEL_TONED_SCENES: ReadonlySet<HeroModel['scene']['id']> = new Set(['heat-pump', 'heater'])
+
+/** The tone the model gives a scene that moves; a scene at rest or in fault keeps its own. */
+function toneOf(model: HeroModel): Pick<SceneProps, 'tone'> {
+  const moving = model.state === 'on' || model.state === 'running'
+  return moving && MODEL_TONED_SCENES.has(model.scene.id) ? { tone: model.look.tone } : {}
 }
 
 export function sceneOf(model: HeroModel): SceneProps {
-  const base = { scene: model.scene.id, state: sceneStateOf(model) }
+  const base = { scene: model.scene.id, state: sceneStateOf(model), ...toneOf(model) }
   return model.scene.level === null ? base : { ...base, level: model.scene.level }
 }
 

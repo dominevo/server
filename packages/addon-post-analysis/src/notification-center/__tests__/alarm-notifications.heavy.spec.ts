@@ -21,6 +21,7 @@ import {
   type AlarmArmMode,
   DeviceType,
   NcRuleInputSchema,
+  NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
   type ObjectEvent,
   type SensorEvent,
 } from '@dominevo/types'
@@ -234,7 +235,7 @@ async function makeIntrusionRule(
         deviceState: { deviceId: PANEL_ID, states: ['armed_away'] },
       },
       targets: targetIds.map((targetId) => ({ targetId })),
-      media: { attach: 'best', gif: true },
+      media: { gif: true },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })
@@ -297,33 +298,8 @@ function triggered(source?: NcRuleFireRef): NcAlarmTransition {
   }
 }
 
-describe('the zone overlay names only the zone(s) this event triggered', () => {
-  it('a rule on two zones, a subject in one: the row freezes that one to draw (prod 101)', async () => {
-    const h = await makeHarness()
-    await h.center.buildProvider().createRule({
-      caller: { userId: 'admin', isAdmin: true },
-      rule: NcRuleInputSchema.parse({
-        name: 'Animale su Aiuola o Uscio',
-        delivery: 'immediate',
-        conditions: { classes: ['person'], zones: { ids: ['zone-aiuola', 'zone-uscio'] } },
-        targets: [{ targetId: 'tgt-phone' }],
-        media: { image: 'scene-boxes', showTriggerZone: true },
-        throttle: { cooldownSec: 0, scope: 'rule-device' },
-      }),
-    })
-    h.center.onObjectEventPersisted(objectEvent({ zones: ['zone-uscio'] }))
-    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
-    const row = h.rows()[0]
-    expect(row?.payload.mediaShowTriggerZone).toBe(true)
-    // The still ladder keeps reading every zone the rule names…
-    expect(row?.payload.triggerZoneIds).toEqual(['zone-aiuola', 'zone-uscio'])
-    // …the picture outlines only the one the subject was in.
-    expect(row?.payload.matchedZoneIds).toEqual(['zone-uscio'])
-  })
-})
-
 describe('the COMBINED alarm notification', () => {
-  it('keeps the SOURCE rule’s zones: the PLACE filter and the zone overlay survive the alarm (D897)', async () => {
+  it('keeps the SOURCE rule’s zones: the PLACE filter survives the alarm (D897)', async () => {
     const h = await makeHarness()
     const { rule } = await h.center.buildProvider().createRule({
       caller: { userId: 'admin', isAdmin: true },
@@ -336,7 +312,7 @@ describe('the COMBINED alarm notification', () => {
           deviceState: { deviceId: PANEL_ID, states: ['armed_away'] },
         },
         targets: [{ targetId: 'tgt-phone' }],
-        media: { image: 'scene-boxes', showTriggerZone: true, showSubjectPath: true },
+        media: { image: 'crop' },
         throttle: { cooldownSec: 0, scope: 'rule-device' },
       }),
     })
@@ -349,14 +325,10 @@ describe('the COMBINED alarm notification', () => {
     })
     const row = h.rows()[0]
     expect(row?.payload.subject.systemEvent?.alarmSource?.ruleId).toBe(rule.id)
-    expect(row?.payload.mediaImage).toBe('scene-boxes')
+    expect(row?.payload.mediaImage).toBe('crop')
     // The system rule that says "the alarm went off" has no zone; the rule whose
     // pictures the row carries does — and those are the zones frozen.
     expect(row?.payload.triggerZoneIds).toEqual(['zone-uscio'])
-    expect(row?.payload.matchedZoneIds).toEqual(['zone-uscio'])
-    expect(row?.payload.mediaShowTriggerZone).toBe(true)
-    // D903: the subject-path flag is frozen beside it.
-    expect(row?.payload.mediaShowSubjectPath).toBe(true)
   })
 
   it('delivers ONE row carrying the alarm words and the rule’s media', async () => {
@@ -406,6 +378,8 @@ describe('the COMBINED alarm notification', () => {
     expect(row?.payload.subject.systemEvent?.alarmSource?.className).toBe('person')
     // …and the triggering rule's MEDIA POLICY and owners.
     expect(row?.payload.media).toBe('best')
+    // Neither rule stores a picture choice: the SOURCE rule's default is what ships.
+    expect(row?.payload.mediaImage).toBe('clean')
     expect(row?.payload.mediaGif).toBe(true)
     expect(row?.payload.subject.trackId).toBe('trk-1')
     expect(row?.payload.subject.eventId).toBe(String(ALARM_EV.default))
@@ -471,14 +445,18 @@ describe('the COMBINED alarm notification', () => {
 
   it('a MANUAL trigger is a plain alarm — no rule, no picture', async () => {
     const h = await makeHarness()
-    await makeAlarmRule(h.center)
+    const alarmRuleId = await makeAlarmRule(h.center)
     publish(h.center, triggered())
     await vi.waitFor(() => {
       expect(h.rows()).toHaveLength(1)
     })
     const row = h.rows()[0]
     expect(row?.payload.subject.systemEvent?.bodyKey).toBe('system.alarm-triggered.body')
+    // The rule stores no picture choice, and the default (D1249) does not give a system event one.
+    const { rule } = await h.center.buildProvider().getRule({ ruleId: alarmRuleId })
+    expect(rule?.media).not.toHaveProperty('image')
     expect(row?.payload.media).toBe('none')
+    expect(row?.payload).not.toHaveProperty('mediaImage')
     expect(row?.payload.subject.trackId).toBeUndefined()
     expect(row?.payload.subject.systemEvent?.alarmSource).toBeUndefined()
     // Addressed to the panel itself, since nothing else was involved.
@@ -1353,5 +1331,124 @@ describe('the sensor rides the attribution', () => {
       expect(rows[0]?.payload.subject.trackId).toBe(MOSAIC)
       expect(rows[0]?.deviceId).toBe(CAMERA_ID)
     })
+  })
+})
+
+describe('what an alarm row DRAWS (planning#1550)', () => {
+  const ARMING: NcAlarmTransition = {
+    kind: 'alarm-arming',
+    state: 'arming',
+    previous: 'disarmed',
+    mode: 'away',
+    seconds: 30,
+    at: 3_000,
+  }
+
+  async function gateAway(center: NotificationCenter, devices: readonly number[]): Promise<void> {
+    await center.buildProvider().createRule({
+      caller: { userId: 'admin', isAdmin: true },
+      rule: NcRuleInputSchema.parse({
+        name: 'gate away',
+        delivery: 'immediate',
+        conditions: {
+          deviceState: { deviceId: PANEL_ID, states: ['armed_away'] },
+          devices: [...devices],
+        },
+        targets: [{ targetId: 'tgt-phone' }],
+      }),
+    })
+  }
+
+  it('an arming row carries its lists beside the full text it always had', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arming'])
+    await gateAway(h.center, [CAMERA_ID])
+    publish(h.center, ARMING)
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content?.data.collections['active.items']).toMatchObject([
+      { name: { v: 'Cancello' } },
+    ])
+    expect(payload?.subject.systemEvent?.textParams).toMatchObject({ names: '• Cancello' })
+  })
+
+  it('a refused arm carries what is open', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
+    const blocking = [{ deviceId: 5, name: 'Window', state: 'open', controllable: false }]
+    h.center.alarmArmGuard().announceRefusal({
+      refusal: {
+        id: 'refusal:1',
+        mode: 'home',
+        blockingIds: [5],
+        blocking,
+        at: 4_000,
+        panelChangedAt: 0,
+      },
+      blocking,
+      state: 'disarmed',
+      at: 4_000,
+    })
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    expect(h.rows()[0]?.payload.content?.data.collections['open.items']).toMatchObject([
+      { name: { v: 'Window' } },
+    ])
+  })
+
+  it('a triggered row carries the incident beside its picture', async () => {
+    const h = await makeHarness()
+    await makeIntrusionRule(h.center)
+    await makeAlarmRule(h.center)
+    h.center.onObjectEventPersisted(objectEvent())
+    await vi.waitFor(() => expect(h.claimed).toHaveLength(1))
+    publish(h.center, triggered(h.claimed[0] ?? undefined))
+    await vi.waitFor(() =>
+      expect(h.rows()[0]?.payload.subject.systemEvent?.kind).toBe('alarm-triggered'),
+    )
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content?.data.collections['incident.items']).toMatchObject([
+      { name: { v: 'Cancello' } },
+    ])
+    expect(payload?.media).toBe('best')
+  })
+
+  it('a list over the row limit is a heading and a count, beside the full text', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arming'])
+    const count = NOTIFICATION_CONTENT_PAGED_MAX_ROWS + 1
+    await gateAway(
+      h.center,
+      Array.from({ length: count }, (_, i) => 5_000 + i),
+    )
+    publish(h.center, ARMING)
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content?.data.records['active']).toMatchObject({ count: { v: `${count}` } })
+    expect(payload?.content?.data.collections).toEqual({})
+    expect(payload?.subject.systemEvent?.textParams?.['devices']).toBe(String(count))
+  })
+
+  it('a content the judge refuses costs the drawing, never the message or its text', async () => {
+    const h = await makeHarness()
+    await makeAlarmRule(h.center, ['tgt-phone'], ['alarm-arm-refused'])
+    const name = 'W'.repeat(70_000)
+    const blocking = [{ deviceId: 5, name, state: 'open', controllable: false }]
+    h.center.alarmArmGuard().announceRefusal({
+      refusal: {
+        id: 'refusal:2',
+        mode: 'home',
+        blockingIds: [5],
+        blocking,
+        at: 4_000,
+        panelChangedAt: 0,
+      },
+      blocking,
+      state: 'disarmed',
+      at: 4_000,
+    })
+    await vi.waitFor(() => expect(h.rows()).toHaveLength(1))
+    const payload = h.rows()[0]?.payload
+    expect(payload?.content).toBeUndefined()
+    expect(payload?.subject.systemEvent?.textParams?.['names']).toBe(`• ${name}`)
   })
 })

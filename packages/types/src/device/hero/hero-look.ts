@@ -92,9 +92,9 @@ const SWITCH_LOOK = lookOf({
 /** A heater heats: warm air rises while it draws, nothing moves when it is off. */
 const HEATER_LOOK = lookOf({
   icon: 'flame',
-  on: ['warning', 'heat-rise', 'rise'],
+  on: ['heat', 'heat-rise', 'rise'],
   off: MUTED,
-  running: ['warning', 'heat-rise', 'rise'],
+  running: ['heat', 'heat-rise', 'rise'],
   idle: INFO,
   standby: MUTED,
 })
@@ -423,7 +423,7 @@ const HEAT_PUMP_LOOK = lookOf({
 
 /** What a climate device draws while it is on, by mode: warm air rises, cold falls, drops dry, the fan spins. */
 export const HERO_MODE_LOOK: Readonly<Record<HeroSceneMode, StateLook | null>> = {
-  heat: look('flame', 'warning', 'heat-rise', 'rise'),
+  heat: look('flame', 'heat', 'heat-rise', 'rise'),
   cool: look('snowflake', 'info', 'cool-fall', 'fall'),
   dry: look('droplets', 'info', 'water', 'wave'),
   fan: look('fan', 'primary', 'plain', 'spin'),

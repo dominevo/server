@@ -1,13 +1,14 @@
 /**
  * calendar-notify-model — what the Notifications page prints, and the one change each of its controls sends to the hub
- * (`calendarNotifications.setMine`). Pure: the clock, the language and the texts are parameters.
+ * (`calendar-notify-hub`). Pure: the clock, the language and the texts are parameters.
  *
  * Nothing here is a default of the app: a calendar followed for the first time starts from the reminders the hub
- * suggests, and a change names only the field it touches (`followed` is merged by calendar id on the hub).
+ * suggests, and a change names only the field it touches (`followed` names the calendars it changes).
  */
 import { addDays, startOfDay } from './calendar-dates.js'
 import { clockLabel, shortDayTitle } from './calendar-format.js'
 import type {
+  AppRuleKnownTarget,
   CalendarAllDayTime,
   CalendarMute,
   CalendarNotificationDestination,
@@ -196,22 +197,53 @@ export function mutePatch(choice: MuteChoice, nowMs: number): CalendarNotificati
   }
 }
 
-/** Where reminders go, as the page shows it. */
-export interface DestinationsShown {
-  /** Every device of the person: only when the saved choice says so, by being empty. */
-  readonly all: boolean
-  /** The saved choice, whether the hub still offers each device or not. */
-  readonly chosen: readonly string[]
-  /** The saved devices the hub does not offer now: shown as unavailable, kept until the person removes them. */
-  readonly unavailable: readonly string[]
+/**
+ * What is known of a chosen device: `on` it receives, `off` its notifications are switched off, `gone` it does not exist
+ * any more, `unread` nothing, and then nothing is claimed.
+ */
+export type DestinationState = 'on' | 'off' | 'gone' | 'unread'
+
+export interface ChosenDestination {
+  readonly id: string
+  /** `null` when no answer names it. */
+  readonly label: string | null
+  readonly state: DestinationState
 }
 
-export function destinationsShown(destinationIds: readonly string[], options: readonly CalendarNotificationDestination[]): DestinationsShown {
-  return {
-    all: destinationIds.length === 0,
-    chosen: destinationIds,
-    unavailable: destinationIds.filter((id) => !options.some((option) => option.id === id)),
+/**
+ * The saved choice, in its order. `known` is what the hub says of the chosen devices, and one it leaves out is gone; `null`
+ * is no word about any of them. `options` only lends a name: a device an administrator gave is not offered, and still receives.
+ */
+export function destinationsShown(
+  destinationIds: readonly string[],
+  known: readonly AppRuleKnownTarget[] | null,
+  options: readonly CalendarNotificationDestination[] | null,
+): readonly ChosenDestination[] {
+  return destinationIds.map((id) => {
+    if (known === null) return { id, label: options?.find((option) => option.id === id)?.label ?? null, state: 'unread' }
+    const device = known.find((entry) => entry.id === id)
+    return device === undefined ? { id, label: null, state: 'gone' } : { id, label: device.label, state: device.enabled ? 'on' : 'off' }
+  })
+}
+
+/** Why reminders that are switched on still reach nobody; `all-unavailable` = every chosen device is switched off or gone, `no-device` = none is left and there is nothing to choose from either, `none-chosen-none-listed` = none chosen, and the devices to choose from could not be read. */
+export type NothingSent = 'none-chosen' | 'none-chosen-none-listed' | 'all-unavailable' | 'no-device'
+
+/** Said only when it is certain: none chosen, or a word of the hub about each chosen device and none of them receives. */
+export function nothingSentOf(
+  settings: MyCalendarNotifications,
+  known: readonly AppRuleKnownTarget[] | null,
+  options: readonly CalendarNotificationDestination[] | null,
+): NothingSent | null {
+  if (!settings.remindersEnabled) return null
+  const noneToChoose = options !== null && options.length === 0
+  if (settings.destinationIds.length === 0) {
+    if (options === null) return 'none-chosen-none-listed'
+    return noneToChoose ? 'no-device' : 'none-chosen'
   }
+  const states = destinationsShown(settings.destinationIds, known, options).map((device) => device.state)
+  if (states.some((state) => state === 'on' || state === 'unread')) return null
+  return noneToChoose && !states.includes('off') ? 'no-device' : 'all-unavailable'
 }
 
 /** The same choice, whatever the order it was ticked in. */
@@ -221,18 +253,16 @@ export function sameIds(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The change the destinations sheet sends: what the person ticked and unticked since it `opened`, applied to the choice
- * the hub holds now. Empty means "all" to the hub, so it is sent only when the person chose that; where the two cannot be
- * put together (one of them is "all", or nothing would be left) the person's own choice goes as they see it.
+ * the hub holds now.
  */
 export function destinationsPatch(
   settings: MyCalendarNotifications,
   opened: readonly string[],
   chosen: readonly string[],
 ): CalendarNotificationsPatch | null {
-  if (sameIds(opened, chosen)) return null
   const held = settings.destinationIds
-  const merged = [...held.filter((id) => chosen.includes(id) || !opened.includes(id)), ...chosen.filter((id) => !opened.includes(id) && !held.includes(id))]
-  const apart = held.length === 0 || opened.length === 0 || chosen.length === 0 || merged.length === 0
-  const destinationIds = apart ? [...chosen] : merged
+  const kept = held.filter((id) => chosen.includes(id) || !opened.includes(id))
+  const added = chosen.filter((id) => !opened.includes(id) && !held.includes(id))
+  const destinationIds = [...kept, ...added]
   return sameIds(held, destinationIds) ? null : { destinationIds }
 }

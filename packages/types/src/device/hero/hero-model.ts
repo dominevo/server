@@ -34,7 +34,7 @@ import { HeroMeasurementSchema, HeroMeasurementsSchema } from './hero-measuremen
 import { HeroSceneSchema } from './hero-scene.js'
 import { HeroTextSchema, type HeroText } from './hero-text.js'
 import { heroPhrase, type HeroPhrase } from './hero-draft.js'
-import { TileKindSchema } from '../tile/tile-vocabulary.js'
+import { TileHeatActivitySchema, TileKindSchema } from '../tile/tile-vocabulary.js'
 
 /** The rows a layout may carry. Each is built from the caps the device is bound to. */
 export const HERO_ROW_IDS = [
@@ -562,7 +562,14 @@ export const HeroModelSchema = z.object({
    * Absent = the hero state is enough, or the device has no such reading. When present the
    * hero's tone and animation are the tile's (`TILE_LOOK`): the scene card and a tile agree.
    */
-  tileState: z.object({ kind: TileKindSchema, state: z.string() }).optional(),
+  tileState: z
+    .object({
+      kind: TileKindSchema,
+      state: z.string(),
+      /** What a water heater or a heat pump that is on is doing; it decides the tone, never the state word. Absent = nothing says so. */
+      activity: TileHeatActivitySchema.optional(),
+    })
+    .optional(),
   /** What a thermostat or a water heater measures and aims for, as numbers; absent for every other kind (a heat pump and a vehicle included), and for an unanswered or an offline device. */
   thermal: HeroThermalSchema.optional(),
   look: StateLookSchema,

@@ -5,6 +5,7 @@ import {
   EMPTY_DRAFT,
   withAdded,
   withEnabled,
+  withoutLanded,
   withParams,
   withRemoval,
   workingInstances,
@@ -21,7 +22,7 @@ const STORED: TemplateInstance = {
   enabled: true,
   templateId: 'builtin:linked-trigger',
   values: linkedTriggerActionValues(PARAMS),
-  updatedAt: 0,
+  updatedAt: 1,
 }
 
 describe('trigger draft', () => {
@@ -42,11 +43,42 @@ describe('trigger draft', () => {
 
   it('a removal that empties the automation deletes it; an added one just disappears', () => {
     const del = withRemoval(EMPTY_DRAFT, STORED, { kind: 'delete' })
-    expect(draftOps([STORED], del)).toEqual([{ kind: 'delete', blockId: 'a' }])
+    expect(draftOps([STORED], del)).toEqual([
+      { kind: 'delete', blockId: 'a', expectedUpdatedAt: 1 },
+    ])
     expect(workingInstances([STORED], del)).toEqual([])
     const added = withAdded(EMPTY_DRAFT, { ...STORED, name: 'N' })
     const created = workingInstances([], added)[0] ?? STORED
     expect(draftOps([], added).map((o) => o.kind)).toEqual(['create'])
     expect(draftOps([], withRemoval(added, created, { kind: 'delete' }))).toEqual([])
+  })
+
+  it('every write names the stamp its draft was made from, whatever was read since', () => {
+    const newer: TemplateInstance = { ...STORED, updatedAt: 2 }
+    const edited = withParams(EMPTY_DRAFT, STORED, {
+      ...PARAMS,
+      action: { actionId: 'switch.off' },
+    })
+    const d = withEnabled(edited, workingInstances([newer], edited)[0] ?? newer, false)
+    expect(draftOps([newer], d)).toMatchObject([
+      { kind: 'update', instance: { updatedAt: 1 } },
+      { kind: 'enable', expectedUpdatedAt: 1 },
+    ])
+    const removed = withRemoval(d, workingInstances([newer], d)[0] ?? newer, { kind: 'delete' })
+    expect(draftOps([newer], removed)).toEqual([
+      { kind: 'delete', blockId: 'a', expectedUpdatedAt: 1 },
+    ])
+  })
+
+  it('a change that landed moves the rest of that block’s draft to the stamp it returned', () => {
+    const d = withEnabled(
+      withParams(EMPTY_DRAFT, STORED, PARAMS),
+      { ...STORED, values: linkedTriggerActionValues(PARAMS) },
+      false,
+    )
+    const rest = withoutLanded(d, [{ op: { kind: 'update', instance: STORED }, updatedAt: 5 }])
+    expect(draftOps([{ ...STORED, updatedAt: 5 }], rest)).toEqual([
+      { kind: 'enable', blockId: 'a', enabled: false, expectedUpdatedAt: 5 },
+    ])
   })
 })

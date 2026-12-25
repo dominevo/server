@@ -720,3 +720,42 @@ keeps its own 90-day kind). `audit` is a hub singleton owned by local-auth: `lis
 source and names a source that did not answer in `unanswered`. It keeps no copy.
 A source is added with a provider and a manifest line; an action writes its row where it
 happens, a failed or skipped action included.
+
+## Dashboards and who may open them (D1241)
+
+`local-auth` provides the `dashboards` cap, next to the grants that share a dashboard
+(`packages/system/src/builtins/local-auth/dashboards/`). A dashboard is one record: owner, revision
+and the document. Sharing is the `sharing` cap with the kind `dashboard`, the one kind whose grants
+carry a `level` (`view` or `edit`); a second grant to the same person replaces it. Only the owner or
+an administrator shares or deletes.
+
+- **Answers, not errors.** An invalid document, a refused device and a stale revision are answers
+  of `create`, `update` and `duplicate`. The input schema does not judge the document, so the page
+  can show why a save failed. A dashboard the caller may not open is `not-found`.
+- **Devices.** Only a device whose use rose is judged, on the saver's own reach. The backend
+  publishes that question to `local-auth` at start (`server/backend/src/auth/person-device-reach.ts`),
+  answered by `authorize`. The answer is one of three: seen, hidden, not known. Not known means the
+  hub's mirror does not hold the device yet (a start, a device just added). Then `create`, `update`
+  and `duplicate` throw `system.dashboards-not-ready` and write nothing. A device that no longer
+  exists is hidden once a read confirmed it (`server/backend/src/core/addon/confirmed-absence.ts`),
+  and not known until then. A copy leaves out only a device that is hidden for sure. An
+  administrator sees every device.
+- **Cleanup.** Deleting a dashboard drops its grants, deleting a user deletes their dashboards
+  (`countForUser` says how many first), and a boot sweep takes what a half-failed delete left. The
+  sweep deletes a dashboard only when its owner is missing from two separate reads of the user
+  list, and never on an empty list. A removed device leaves every dashboard, with the widgets that
+  have no other device.
+- **Limits.** One person owns at most 50 dashboards (`DASHBOARDS_PER_OWNER`); `create` and
+  `duplicate` then answer `refused` / `invalid` with a message. A document over 256 KB, or with more
+  entries than a dashboard can hold, is refused before it is read in detail.
+- **Lists come from memory.** `list`, `countForUser` and the removal of a device use the index of
+  headings, grants and devices, and open no document that does not name the device. Until the index
+  is whole they throw `system.dashboards-not-ready`, never an empty list.
+- **No device access yet.** A shared dashboard shows its document and opens no device. The index
+  that will answer it is kept in memory, and `authorize` does not read it.
+- **Administrators only, for now.** `dashboards` is an app feature, and the app that declares it
+  ships later. Until then `authorize` refuses every dashboards method to a person who is not an
+  administrator.
+- **`dashboards.changed`** carries an id and a revision. It is a hint to read again. It reaches the
+  owner, the people the dashboard is shared with and the administrators, whatever devices they see;
+  after a revoke or a delete, the people who could open it before. It has no title.

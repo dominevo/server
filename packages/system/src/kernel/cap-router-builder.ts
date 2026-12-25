@@ -433,9 +433,12 @@ function extractCallerIdentity(ctx: unknown): CapCaller | null {
   if (typeof id !== 'string' || id.length === 0 || typeof isAdmin !== 'boolean') return null
   if (isAdmin || !('interactive' in user) || user.interactive !== true) {
     const binding = 'deviceBinding' in user ? user.deviceBinding : undefined
-    return typeof binding === 'number'
-      ? { userId: id, isAdmin, deviceBinding: binding }
-      : { userId: id, isAdmin }
+    return {
+      userId: id,
+      isAdmin,
+      ...(typeof binding === 'number' ? { deviceBinding: binding } : {}),
+      ...(isShareView(user) ? { shareView: true } : {}),
+    }
   }
   const items = grantItemsOfUser(user)
   return {
@@ -443,6 +446,15 @@ function extractCallerIdentity(ctx: unknown): CapCaller | null {
     isAdmin,
     features: items === null ? [] : [...effectiveFeaturesOfItems(items)],
   }
+}
+
+/** Whether the principal is a live-view share link: it carries the `share-view` scope of its token. */
+function isShareView(user: object): boolean {
+  if (!('scopes' in user) || !Array.isArray(user.scopes)) return false
+  return user.scopes.some(
+    (scope: unknown) =>
+      scope !== null && typeof scope === 'object' && 'type' in scope && scope.type === 'share-view',
+  )
 }
 
 /**

@@ -296,6 +296,7 @@ describe('HomeComHeatPumpDevice', () => {
         {
           id: 'dhw1',
           kind: 'dhw',
+          cooling: false,
           currentTemp: null,
           targetTemp: null,
           operationMode: null,

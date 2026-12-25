@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue knows the new fields of a personal device report
+## [0.1.83] - 2026-12-25
+
+### Changed
+
+- API catalogue: the media library's absent episodes, watched state and shelf lists
+
+## [0.1.82] - 2026-12-25
+
+### Changed
+
+- The rule list tool also shows the rules the add-ons offer.
+- The rule list tool counts the app rules it could not read instead of failing on them
+- The rule list tool says when the targets of an app rule are not shown to the caller
+- The rule list tool says that zero targets means nothing is sent
+
+## [0.1.81] - 2026-12-25
+
+### Changed
+
+- A detection rule created through the questionnaire ships the clean scene, not a crop.
+
+## [0.1.80] - 2026-12-24
+
+### Changed
+
+- The API catalogue no longer lists the retired "Ask me to confirm detections" rule option
+- The API catalogue knows the call that lists what a person may choose for their own device tile
+- The CLI knows the dashboards methods
 
 ## [0.1.79] - 2026-12-24
 

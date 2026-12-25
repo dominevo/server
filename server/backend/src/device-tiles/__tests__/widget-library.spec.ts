@@ -77,6 +77,7 @@ async function setup() {
       deviceManager: () => null,
       actions: () => null,
       heroLayout: () => null,
+      addonNames: () => new Map(),
       clusterMetrics: {
         nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
         pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),

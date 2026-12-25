@@ -88,6 +88,7 @@ async function setup(users: DirectoryUser[], talk: TalkWorld = {}, now: () => nu
     getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
+    isPersistedDeviceAbsent: () => false,
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) => (name === 'user-management' ? userManagement : undefined),

@@ -210,12 +210,6 @@ export const NotificationActionSchema = z.object({
    */
   destructive: z.boolean().optional(),
   /**
-   * `true` on a Correct / Wrong answer to a detection (planning#1499): an app that can draw the
-   * review bar hides these and answers through the review exchange; every other surface keeps them.
-   * Absent on every other action.
-   */
-  verdict: z.boolean().optional(),
-  /**
    * How the tap should REACH the url.
    *
    * `navigate` (absent, and every button authored before this field) opens it:

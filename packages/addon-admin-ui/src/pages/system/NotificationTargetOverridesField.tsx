@@ -1,5 +1,5 @@
 /**
- * The per-target settings of the summary, timelapse and calendar-events
+ * The per-target settings of the summary, timelapse and energy-summary
  * editors (#487, D1032): the SAME panel the notification rule editor shows
  * (`NotificationRuleTargetSettings`), fed from what an editor already holds —
  * the picker's target options — plus the notifier catalog it reads itself.
@@ -26,7 +26,7 @@ export interface NotificationTargetOverridesFieldProps {
   /** The rule's own priority — what a target without an override inherits. */
   readonly rulePriority: number
   readonly onChange: (next: NcTargetOverrides) => void
-  /** The template catalog family, when this kind has one (calendar events has none). */
+  /** The template catalog family, when this kind has one (an energy summary has none). */
   readonly templateFamily?: 'summary' | 'timelapse'
 }
 

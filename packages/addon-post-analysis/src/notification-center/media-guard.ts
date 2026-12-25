@@ -1,14 +1,7 @@
 /**
- * The hub's half of D897: a rule's picture is ONE mode (`media.image`) plus
- * `showTriggerZone`, and both are judged against the rule they are saved on.
- *
- *  - `showTriggerZone` draws the zone that FIRED the rule. A rule whose trigger
- *    is not a zone (no `zones` condition, no occupancy zone) has nothing to
- *    draw, so the flag is refused rather than stored as a knob that does
- *    nothing.
- *  - `image` must be a mode the rule's kind can honour
- *    (`imageModesForKind`): a sound owns no region of the frame, so it is never
- *    offered `crop`.
+ * The hub's half of a rule's picture choice (D897, D1249): `media.image` must be
+ * a mode the rule's kind can honour (`imageModesForKind`). A sound owns no region
+ * of the frame, so it is never offered `crop`.
  *
  * The predicate is `ncMediaPolicyError` (`@dominevo/types`), read by the admin
  * editor too. It runs on both save routes — the cap provider
@@ -17,7 +10,7 @@
  *
  * Only media the CALLER sent is judged: a create's `media`, an update's
  * `media`, against the MERGED delivery and conditions. A stored rule is never
- * judged on load — `normalizeNcMediaPolicy` drops a flag it cannot draw there,
+ * judged on load — `normalizeNcMediaPolicy` maps a mode it cannot honour there,
  * because a refusal at load would cost the rule its notifications.
  *
  * Not in Zod for the reason `rule-family-guard.ts` gives: a refine would also

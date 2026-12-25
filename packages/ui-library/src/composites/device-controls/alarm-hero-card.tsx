@@ -374,7 +374,10 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
         data-testid="alarm-inline-unknown"
         title={unknownStateLabel(t)}
       >
-        <span className="hidden shrink-0 text-xs text-foreground-muted sm:inline">
+        <span
+          data-row-fold="phone"
+          className="hidden shrink-0 text-xs text-foreground-muted sm:inline"
+        >
           {unknownStateLabel(t)}
         </span>
         <AlarmSegments
@@ -402,7 +405,7 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
         )}
       >
         <AlarmGlyph icon={config.icon} sizeClass="h-3 w-3" />
-        {alarmStateLabel(display.state, t)}
+        <span data-row-fold="">{alarmStateLabel(display.state, t)}</span>
       </span>
       <Select
         aria-label={t('uiLibrary.alarmHeroCard.alarmMode', 'Alarm mode')}
@@ -416,7 +419,7 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
           else handleArm(next as AlarmArmMode)
         }}
         className={cn(
-          'min-w-0 shrink rounded-md border border-border bg-surface-subtle px-1.5 py-0.5 text-xs text-foreground-muted',
+          'min-w-0 shrink rounded-md border border-border bg-surface-subtle py-0.5 pl-1.5 pr-6 text-xs text-foreground-muted',
           busy && 'cursor-not-allowed opacity-40',
         )}
       >

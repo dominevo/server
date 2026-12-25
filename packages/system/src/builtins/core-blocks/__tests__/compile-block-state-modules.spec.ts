@@ -97,6 +97,7 @@ describe('block shared state modules', () => {
 
   /** Module-level singletons that are safe to hold a copy of, and why. */
   const NOT_SHARED: Readonly<Record<string, string>> = {
+    'capabilities/notification-rules.cap.ts': 'constant table of retired picture names, never written',
     'catalogs/audio-classmap.ts': 'lookup table filled at load from constants',
     'catalogs/event-taxonomy.ts': 'table filled at load by the module itself',
     'composition/helpers/catalog.ts': 'lookup table filled at load from constants',

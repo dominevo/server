@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 /**
  * The reminders of one event: what the form shows (the event's own list, or the person's own for that calendar), what
- * a change sends to the hub, and the way into the Notifications page.
+ * a change sends to the hub.
  */
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isFormDirty, newEventState, personalReminders, stateFromEvent, toDraft, toUpdateDraft, type EventFormState } from '../calendar-form-model.js'
-import { CalendarNotifyProvider } from '../calendar-notify-context.js'
 import type { CalendarEntry, CalendarEvent, MyCalendarNotifications } from '../calendar-types.js'
 import { EventFormSheet } from '../EventFormSheet.js'
-import { NotifyEntryRow } from '../NotifyEntryRow.js'
-import { HubError, host, resetHost } from './host-stubs/fake-host.js'
+import { resetHost } from './host-stubs/fake-host.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock('react-native-safe-area-context', async () => (await import('./host-stubs/fake-host.js')).safeArea)
@@ -159,41 +157,5 @@ describe('the reminders in the event form', () => {
     expect(view.getByTestId('calendar-form-allday-reminder').getAttribute('aria-checked')).toBe('false')
     fireEvent.click(view.getByTestId('calendar-form-save'))
     expect(saved.map((state) => state.allDayReminder)).toEqual([false])
-  })
-})
-
-describe('the Notifications row above the calendars', () => {
-  const entry = (): ReturnType<typeof render> => render(createElement(CalendarNotifyProvider, null, createElement(NotifyEntryRow, { onPress: () => host.navigated.push('Notifications') })))
-
-  it('is drawn on a hub that has calendar notifications, and opens the page', async () => {
-    host.hub['calendarNotifications.getMine'] = { settings: { remindersEnabled: true, followed: {}, allDayTime: { daysBefore: 0, minuteOfDay: 480 }, mute: null, destinationIds: [] }, destinationOptions: [], suggestedReminders: [] }
-    const view = entry()
-    fireEvent.click(await view.findByTestId('calendar-notify-entry'))
-    expect(host.navigated).toEqual(['Notifications'])
-  })
-
-  it('is not drawn on a hub without them', async () => {
-    const view = entry()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(view.queryByTestId('calendar-notify-entry')).toBeNull()
-  })
-
-  it('is not drawn on an older hub, which refuses the read as an unknown procedure', async () => {
-    const read = vi.fn(() => {
-      throw new HubError('NOT_FOUND', 'any words')
-    })
-    host.hub['calendarNotifications.getMine'] = read
-    const view = entry()
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(read).toHaveBeenCalled()
-    expect(view.queryByTestId('calendar-notify-entry')).toBeNull()
-  })
-
-  it('stays, so the page can say what failed, when reading them failed', async () => {
-    host.hub['calendarNotifications.getMine'] = () => {
-      throw new Error('offline')
-    }
-    const view = entry()
-    await view.findByTestId('calendar-notify-entry')
   })
 })

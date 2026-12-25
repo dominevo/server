@@ -30,6 +30,14 @@ const MOVIE_ANSWER = {
     crew: [{ id: 9339, name: 'Lana', job: 'Director', profile_path: '/l.jpg' }],
   },
   release_dates: { results: [{ iso_3166_1: 'IT', release_dates: [{ certification: 'T' }] }] },
+  videos: {
+    results: [
+      { site: 'YouTube', type: 'Clip', key: 'clip0000001', official: true, iso_639_1: 'it' },
+      { site: 'Vimeo', type: 'Trailer', key: '123456', official: true, iso_639_1: 'it' },
+      { site: 'YouTube', type: 'Trailer', key: 'english0001', official: true, iso_639_1: 'en' },
+      { site: 'YouTube', type: 'Trailer', key: 'italian0001', official: false, iso_639_1: 'it' },
+    ],
+  },
 }
 const SHOW_ANSWER = {
   id: 100,
@@ -115,6 +123,7 @@ describe('item details: fetched with the match, stored with the item, served as 
       writers: [],
       cast: [],
       guestStars: [],
+      trailerUrl: null,
     })
     expect(await store.getItemDetails('ann', 'arr-movies:m:404')).toBeNull()
   })
@@ -141,7 +150,63 @@ describe('item details: fetched with the match, stored with the item, served as 
       ],
     })
     expect(JSON.stringify(details)).not.toContain('tmdb.org')
-    expect(JSON.stringify(details)).not.toContain('https://')
+    expect(JSON.stringify({ ...details, trailerUrl: null })).not.toContain('https://')
+  })
+
+  it('names the trailer of a movie as the web page of the source, in the asked language first, from the same request', async () => {
+    await scan()
+    expect((await store.getItemDetails('ann', MOVIE))?.trailerUrl).toBe(
+      'https://www.youtube.com/watch?v=italian0001',
+    )
+    expect((await store.getItemDetails('ann', SERIES))?.trailerUrl).toBeNull()
+    expect(calls.filter((path) => path === '/3/movie/77')).toHaveLength(1)
+  })
+
+  it('a movie match cached before trailers were kept is asked again once; one without a trailer is not', async () => {
+    const cache = new MatchCache(() => 0)
+    const item = newItem({
+      id: 'arr-movies:m:7',
+      kind: 'movie',
+      title: 'Gamma',
+      sourceId: 'arr-movies',
+      topLevel: true,
+      tmdbId: 77,
+    })
+    const run = () =>
+      enrichItems([item], ['arr', 'tmdb'], {
+        reader: { list: async () => new Map(), nfo: async () => null },
+        providers: [createTmdbProvider({ fetch: fetchTmdb, token: 'tok', language: 'en' })],
+        cache,
+        logger,
+        language: 'en',
+      })
+    const old = {
+      providerId: 'tmdb',
+      remoteId: '77',
+      title: 'Gamma',
+      year: 2019,
+      overview: 'Plot.',
+      tvdbId: null,
+      tmdbId: 77,
+      imdbId: null,
+      poster: null,
+      fanart: null,
+      translations: {},
+      details: EMPTY_DETAILS,
+    }
+    const key = 'tmdb@en:lookup:movie:::77'
+    cache.putMatch(key, { found: true, match: old })
+    const [first] = await run()
+    expect(calls).toEqual(['/3/movie/77'])
+    expect(first?.details?.trailer).toBe('english0001')
+    await run()
+    expect(calls).toEqual(['/3/movie/77'])
+    cache.putMatch(key, {
+      found: true,
+      match: { ...old, details: { ...EMPTY_DETAILS, trailer: null } },
+    })
+    await run()
+    expect(calls).toEqual(['/3/movie/77'])
   })
 
   it('gives a series its rating and an episode its guest stars from the season answer already fetched', async () => {

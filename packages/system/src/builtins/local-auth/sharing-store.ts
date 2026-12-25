@@ -13,6 +13,7 @@ import {
   type RecordKindHandle,
   type RecordRow,
   type ShareGrant,
+  type ShareLevel,
   type ShareResource,
   type ShareResourceKind,
   userError,
@@ -50,6 +51,25 @@ function toGrant(body: SharingGrantBody): ShareGrant {
     userId: body.userId,
     grantedBy: body.grantedBy,
     grantedAt: body.grantedAt,
+    ...(body.level !== undefined ? { level: body.level } : {}),
+  }
+}
+
+/** The one kind whose grants have a level. */
+function assertLevel(kind: ShareResourceKind, level: ShareLevel | undefined): void {
+  if (kind === 'dashboard' && level === undefined) {
+    throw userError(
+      'system.sharing-level-required',
+      undefined,
+      'Choose whether the person can only view the dashboard or also edit it',
+    )
+  }
+  if (kind !== 'dashboard' && level !== undefined) {
+    throw userError(
+      'system.sharing-level-refused',
+      undefined,
+      'Sharing this kind of resource has no levels',
+    )
   }
 }
 
@@ -106,6 +126,23 @@ export class SharingStore {
     return rows.map((r) => r.data.resourceId).toSorted()
   }
 
+  /** Every grant of one kind, for an index built over all of them. */
+  async grantsOfKind(kind: ShareResourceKind): Promise<readonly ShareGrant[]> {
+    return (await this.scan({ kind })).map((r) => toGrant(r.data))
+  }
+
+  /** The grant one user holds on a resource, or `null`. */
+  async grantOf(resource: ShareResource, userId: string): Promise<ShareGrant | null> {
+    const row = await this.kind.get(sharingGrantRecordId(resource.kind, resource.id, userId))
+    return row === null ? null : toGrant(row.data)
+  }
+
+  /** Every grant of a resource that is gone. Returns how many. */
+  async wipeResource(resource: ShareResource): Promise<number> {
+    const rows = await this.scan({ kind: resource.kind, resourceId: resource.id })
+    return rows.length === 0 ? 0 : this.kind.deleteMany(rows.map((r) => r.id))
+  }
+
   // ── the cap surface ───────────────────────────────────────────────
 
   async listGrants(caller: SharingCaller, resource: ShareResource): Promise<readonly ShareGrant[]> {
@@ -115,9 +152,22 @@ export class SharingStore {
 
   async grant(
     caller: SharingCaller,
-    input: { readonly resource: ShareResource; readonly userId: string },
+    input: {
+      readonly resource: ShareResource
+      readonly userId: string
+      readonly level?: ShareLevel
+    },
   ): Promise<ShareGrant> {
     const owner = await this.assertMayManage(caller, input.resource)
+    assertLevel(input.resource.kind, input.level)
+    if (input.resource.kind === 'dashboard' && owner === null) {
+      // Every dashboard has an owner: none means there is no such dashboard (or it cannot be read).
+      throw userError(
+        'system.sharing-dashboard-not-found',
+        undefined,
+        'This dashboard does not exist',
+      )
+    }
     if (input.userId === caller.userId || input.userId === owner) {
       throw userError(
         'system.sharing-self',
@@ -134,16 +184,17 @@ export class SharingStore {
     }
     const id = sharingGrantRecordId(input.resource.kind, input.resource.id, input.userId)
     const existing = await this.kind.get(id)
-    if (existing !== null) return toGrant(existing.data)
+    if (existing !== null && existing.data.level === input.level) return toGrant(existing.data)
     const body: SharingGrantBody = {
       kind: input.resource.kind,
       resourceId: input.resource.id,
       userId: input.userId,
       grantedBy: caller.userId,
       grantedAt: this.now(),
+      ...(input.level !== undefined ? { level: input.level } : {}),
     }
     // `ifRev` 0 = "must not exist": a racing second grant fails instead of overwriting.
-    await this.kind.put({ id, data: body }, { ifRev: 0 })
+    await this.kind.put({ id, data: body }, { ifRev: existing?.rev ?? 0 })
     return toGrant(body)
   }
 

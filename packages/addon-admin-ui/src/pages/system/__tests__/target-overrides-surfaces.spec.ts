@@ -1,11 +1,11 @@
 /**
  * #487 / D1032 — the per-target panel is ONE component for the rule, summary,
- * timelapse and calendar-events editors. What each kind offers is an explicit
+ * timelapse and energy-summary editors. What each kind offers is an explicit
  * list, decided from what the server honours for that kind:
  *  - an event rule produces pictures and buttons: every field;
  *  - a summary produces one mosaic image and no buttons;
  *  - a timelapse produces a still/GIF preview and a clip, no buttons;
- *  - a calendar digest produces text only.
+ *  - an energy summary produces text only.
  */
 import type { NcTargetAttachment } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -41,17 +41,8 @@ describe('field lists per kind', () => {
     expect(surfaceShows('device-report', 'body')).toBe(true)
   })
 
-  it('a calendar digest is text only: no picture, no buttons', () => {
-    expect(surfaceShows('calendar-events', 'attachments')).toBe(false)
-    expect(surfaceShows('calendar-events', 'actions')).toBe(false)
-    expect(surfaceShows('calendar-events', 'title')).toBe(true)
-    expect(surfaceShows('calendar-events', 'body')).toBe(true)
-    expect(surfaceShows('calendar-events', 'priority')).toBe(true)
-  })
-
   it('names every kind explicitly', () => {
     expect(Object.keys(TARGET_SETTINGS_SURFACES).toSorted()).toEqual([
-      'calendar-events',
       'device-report',
       'rule',
       'summary',
@@ -79,8 +70,8 @@ describe('picture kinds per kind: only what the rule actually produces', () => {
     expect(surfaceAttachmentKinds('timelapse', ['none', 'image'])).toEqual(['none', 'image'])
   })
 
-  it('a calendar digest has none', () => {
-    expect(surfaceAttachmentKinds('calendar-events', declared)).toEqual([])
+  it('an energy summary has none', () => {
+    expect(surfaceAttachmentKinds('device-report', declared)).toEqual([])
   })
 })
 

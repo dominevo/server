@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-25
+
+### Changed
+
+- Plugin kit types cover host API 30: what the hub knows of the destinations a notification rule names
+
+## [0.1.15] - 2026-12-25
+
+### Changed
+
+- Host API 29 typings: KIT_MAX_APP_SECTIONS (26), the assistant useKitAi (27), useKitKeepKeys (28) and the notification rules of the apps, AppRulesPage, RuleForm and useAppRules (29), plus the new Row props, speech availabilityDetail and the required heat colours.
+
 ## [0.1.14] - 2026-12-23
 
 ### Added

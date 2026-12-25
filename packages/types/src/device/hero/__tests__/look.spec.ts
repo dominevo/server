@@ -42,7 +42,12 @@ describe('resolveHeroLook', () => {
   it('a heater heats while on and is still when off', () => {
     const on = resolveHeroLook(DeviceRole.SwitchHeater, DeviceType.Switch, 'on')
     const off = resolveHeroLook(DeviceRole.SwitchHeater, DeviceType.Switch, 'off')
-    expect(on).toMatchObject({ icon: 'flame', background: 'heat-rise', animation: 'rise' })
+    expect(on).toMatchObject({
+      icon: 'flame',
+      tone: 'heat',
+      background: 'heat-rise',
+      animation: 'rise',
+    })
     expect(off).toMatchObject({ background: 'plain', animation: 'none' })
   })
 

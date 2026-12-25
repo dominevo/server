@@ -10,8 +10,8 @@
  * whose load-balanced discovery wait has no deadline — the call hangs
  * forever (this was the `export-alexa` `redetectHubUrl` hang).
  *
- * `buildCoreCapService` walks the appRouter, picks the core namespaces,
- * and wraps each query/mutation as a `$core-caps.<kebab-cap>.<method>`
+ * `buildCoreCapService` walks the appRouter, picks the core namespaces and the
+ * few single procedures bridged by path (`BRIDGED_CORE_PATHS`), and wraps each query/mutation as a `$core-caps.<kebab-cap>.<method>`
  * Moleculer action invoked through a trusted-mesh tRPC caller. With the
  * service mounted on the hub node, `brokerTransportLink` resolves and
  * routes the call exactly like any addon-provided cap.
@@ -21,6 +21,7 @@ import {
   type CoreCapAction,
   type CoreCapCallOrigin,
   createCoreCapService,
+  type DeviceScopeLookup,
 } from '@dominevo/server/system'
 import type { IScopedLogger } from '@dominevo/types'
 import { Errors, type ServiceSchema } from 'moleculer'
@@ -45,7 +46,8 @@ import type { AppRouter } from './trpc.router.js'
  * Excluded on purpose:
  *  - `auth` — issuing service / scoped tokens over the trusted mesh
  *    would let any forked addon mint admin credentials. Addons must
- *    not perform authentication operations; this stays hub-local.
+ *    not perform authentication operations; the namespace stays hub-local.
+ *    Its one read an addon needs is bridged by path: {@link BRIDGED_CORE_PATHS}.
  *  - `repl` — `repl.execute` runs code in the hub process (`vm` is no
  *    boundary). The admin UI's REPL reaches it over HTTP tRPC as an admin
  *    session; nothing calls it over the mesh, and a mesh caller must never
@@ -66,6 +68,25 @@ const CORE_NAMESPACES: ReadonlySet<string> = new Set<string>([
   'eventBusProxy',
   'addonSettingsRaw',
 ])
+
+/**
+ * Single procedures bridged out of a namespace that is NOT in {@link CORE_NAMESPACES} (D1247).
+ *
+ * `auth.usersWhoSeeDevice` answers "which of these users may see this device" and nothing else: it
+ * mints nothing, writes nothing and returns only ids the caller already sent. The notification
+ * centre, the review pages and the personal devices decide who may be told about a camera with it.
+ *
+ * Every other procedure of such a namespace stays unreachable, a new one included. Another node
+ * may not call these paths either, directly or through `$hub-cap-fwd`
+ * ({@link remoteForwardRefusal}). Add a path only for a read that is safe in the hands of ANY
+ * addon: the caller is an admin principal, so the procedure's own tier protects nothing here.
+ */
+export const BRIDGED_CORE_PATHS: ReadonlySet<string> = new Set<string>(['auth.usersWhoSeeDevice'])
+
+/** Namespaces that expose only the procedures named in {@link BRIDGED_CORE_PATHS}. */
+const PATH_ONLY_NAMESPACES: ReadonlySet<string> = new Set(
+  [...BRIDGED_CORE_PATHS].map((path) => path.slice(0, path.indexOf('.'))),
+)
 
 /**
  * Bridged namespaces another NODE may not call (D802) — only the hub's own
@@ -176,24 +197,63 @@ function toKebab(name: string): string {
 /**
  * Every hub-core cap NAME as it can arrive on the wire — both the appRouter
  * namespace (`streamProbe`) and its kebab form (`stream-probe`, the cap
- * definition `name`). {@link isCoreServiceCapName} checks membership.
+ * definition `name`). {@link isCoreServiceCall} checks membership.
  */
 const CORE_CAP_NAMES: ReadonlySet<string> = new Set<string>([
   ...CORE_NAMESPACES,
   ...[...CORE_NAMESPACES].map(toKebab),
 ])
 
+/** The appRouter path a cap call names, whichever form the cap name arrived in. */
+function corePathOf(capName: string, method: string): string {
+  return `${capNameToNamespace(capName)}.${method}`
+}
+
 /**
- * True when `capName` is a hub-core `$`-service cap (served by `$core-caps` /
- * the hand-written core routers, NOT by any addon provider). The `onUnownedCall`
- * handler uses this as the SINGLE discriminant for its broker fallback: a
- * resolver miss on a core cap is legitimately routed via the broker; a miss on
- * anything else means an addon provider is not registered yet. Derived from the
- * already-maintained {@link CORE_NAMESPACES} — a new addon cap is covered with
- * zero changes here.
+ * True when `$core-caps` serves this call: a hub-core cap (the hand-written core
+ * routers and the server-provided caps, NOT any addon provider) or one of the
+ * {@link BRIDGED_CORE_PATHS}. The `onUnownedCall` handler uses this as the
+ * discriminant for its broker fallback: a resolver miss on a core call is
+ * legitimately routed via the broker; a miss on anything else means an addon
+ * provider is not registered yet. Derived from the sets the bridge itself is
+ * built from — a new addon cap is covered with zero changes here.
  */
-export function isCoreServiceCapName(capName: string): boolean {
-  return CORE_CAP_NAMES.has(capName)
+export function isCoreServiceCall(capName: string, method: string): boolean {
+  return CORE_CAP_NAMES.has(capName) || BRIDGED_CORE_PATHS.has(corePathOf(capName, method))
+}
+
+/**
+ * Why a call into a namespace bridged by path only can never be served, or `null` when the bridge
+ * has no opinion. No provider will ever register for it, so the caller is told at once instead of
+ * after the provider-not-registered-yet retry.
+ */
+export function coreCallRefusal(capName: string, method: string): string | null {
+  if (!PATH_ONLY_NAMESPACES.has(capNameToNamespace(capName))) return null
+  const path = corePathOf(capName, method)
+  return BRIDGED_CORE_PATHS.has(path)
+    ? null
+    : `"${path}" is not callable from an addon (the hub bridges only ${[...BRIDGED_CORE_PATHS].join(', ')})`
+}
+
+/**
+ * The refusal of a {@link BRIDGED_CORE_PATHS} call another node sent through `$hub-cap-fwd`, or
+ * `null`. The forward re-issues the call from the hub's own broker, so by the time it reaches
+ * `$core-caps` its origin reads as the hub and the per-node check there cannot see the agent.
+ */
+export function remoteForwardRefusal(
+  capName: string,
+  method: string,
+  senderNodeId: string | null,
+): Error | null {
+  const path = corePathOf(capName, method)
+  if (!BRIDGED_CORE_PATHS.has(path)) return null
+  const sender = senderNodeId ?? 'unknown'
+  observeRemotePrivilegeRefused(sender, path)
+  return new Errors.MoleculerClientError(
+    `"${path}" is not callable from another node (caller "${sender}")`,
+    403,
+    CORE_CAP_REMOTE_FORBIDDEN_TYPE,
+  )
 }
 
 /** A tRPC procedure node — distinguished from a router by `_def.procedure`. */
@@ -295,6 +355,12 @@ function resolveInvoker(caller: unknown, path: string): ProcedureInvoker | null 
 /** Options of {@link buildCoreCapService}. */
 export interface CoreCapServiceBuildOptions {
   /**
+   * The device facts a grant is judged against (parent camera, area, owner) — the same mirror an
+   * HTTP request gets. Required: without it `auth.usersWhoSeeDevice` still answers, and wrongly
+   * (an accessory, an area grant and an owned device are all misjudged).
+   */
+  readonly deviceScopeLookup: DeviceScopeLookup
+  /**
    * The hub's own Moleculer node id. A call whose origin is another node runs
    * under the principal `node:<id>` and may not reach
    * {@link REMOTE_DENIED_NAMESPACES} or paths outside
@@ -312,8 +378,8 @@ export interface CoreCapServiceBuildOptions {
 
 /**
  * Build the `$core-caps` Moleculer service schema from the hub
- * appRouter. Query + mutation procedures in {@link CORE_NAMESPACES} are
- * exposed; subscriptions are skipped (the broker transport is
+ * appRouter. Query + mutation procedures in {@link CORE_NAMESPACES}, plus the
+ * {@link BRIDGED_CORE_PATHS}, are exposed; subscriptions are skipped (the broker transport is
  * request/reply only).
  *
  * Each call runs under a principal naming its origin (D802): `mesh` for the
@@ -322,14 +388,14 @@ export interface CoreCapServiceBuildOptions {
 export function buildCoreCapService(
   appRouter: AppRouter,
   census: HttpRequestCensus = getHttpRequestCensus(),
-  options: CoreCapServiceBuildOptions = {},
+  options?: CoreCapServiceBuildOptions,
 ): ServiceSchema {
   const callerFactory = createCallerFactory(appRouter)
   const callers = new Map<string, unknown>()
   const callerFor = (principal: string): unknown => {
     let caller = callers.get(principal)
     if (caller === undefined) {
-      caller = callerFactory(createMeshTrpcContext(principal))
+      caller = callerFactory(createMeshTrpcContext(principal, options?.deviceScopeLookup))
       callers.set(principal, caller)
     }
     return caller
@@ -343,7 +409,7 @@ export function buildCoreCapService(
     const dot = path.indexOf('.')
     if (dot < 0) continue
     const namespace = path.slice(0, dot)
-    if (!CORE_NAMESPACES.has(namespace)) continue
+    if (!CORE_NAMESPACES.has(namespace) && !BRIDGED_CORE_PATHS.has(path)) continue
     if (type === 'subscription') continue
     if (resolveInvoker(callerFor('mesh'), path) === null) continue
 
@@ -352,7 +418,7 @@ export function buildCoreCapService(
       actionName: `${toKebab(namespace)}.${method}`,
       invoke: async (input, origin) => {
         countMeshCall(census, path, origin)
-        const remoteNode = remoteOrigin(origin, options.ownNodeId)
+        const remoteNode = remoteOrigin(origin, options?.ownNodeId)
         if (remoteNode !== null && REMOTE_DENIED_NAMESPACES.has(namespace)) {
           throw new Errors.MoleculerClientError(
             `"${path}" is not callable from another node (caller "${remoteNode}")`,
@@ -363,7 +429,7 @@ export function buildCoreCapService(
         if (remoteNode !== null) {
           if (REMOTE_PRIVILEGE_LOG_ONLY) {
             observeRemotePrivilege(remoteNode, path)
-          } else if (path === REMOTE_UPDATE_PACKAGE_PATH && options.remoteUpdateGrant) {
+          } else if (path === REMOTE_UPDATE_PACKAGE_PATH && options?.remoteUpdateGrant) {
             const decision = await authorizeRemoteUpdatePackage(
               remoteNode,
               input,

@@ -10,28 +10,16 @@
 import { z } from 'zod'
 import { heroPhrase } from '../hero/hero-draft.js'
 import type { Phrase } from '../../i18n/phrase.js'
+import {
+  TILE_SECONDARY_MAX,
+  TileChoiceSchema,
+  tileChoiceKeyField,
+  type TileChoice,
+} from './tile-choice-shape.js'
 import { TileTextSchema, type TileText } from './tile-schema.js'
 import type { TileActionId, TileSecondaryType, TileValueActionId } from './tile-vocabulary.js'
 
-/** The most secondary controls a tile carries. */
-export const TILE_SECONDARY_MAX = 2
-
-const keyField = z.string().min(1).max(80)
-
-/** The stored choice. A field that is absent is automatic; `secondaryControls: []` is "none". */
-export interface TileChoice {
-  /** A value key: `measurement:<quantity>`, `control:<value action>` or `side:<phrase key>`. */
-  readonly primaryValue?: string
-  /** A control id of the toggle kind: the head of a {@link TILE_TOGGLE_GROUPS} group. */
-  readonly primaryControl?: string
-  /** Value action ids (steppers and modes), in order, at most {@link TILE_SECONDARY_MAX}. */
-  readonly secondaryControls?: readonly string[]
-}
-export const TileChoiceSchema: z.ZodType<TileChoice> = z.object({
-  primaryValue: keyField.optional(),
-  primaryControl: keyField.optional(),
-  secondaryControls: z.array(keyField).max(TILE_SECONDARY_MAX).optional(),
-})
+export { TILE_SECONDARY_MAX, TileChoiceSchema, type TileChoice }
 
 /** A change to the stored choice: a field given replaces it, `null` resets it to automatic. */
 export interface TileChoicePatch {
@@ -40,9 +28,9 @@ export interface TileChoicePatch {
   readonly secondaryControls?: readonly string[] | null
 }
 export const TileChoicePatchSchema: z.ZodType<TileChoicePatch> = z.object({
-  primaryValue: keyField.nullable().optional(),
-  primaryControl: keyField.nullable().optional(),
-  secondaryControls: z.array(keyField).max(TILE_SECONDARY_MAX).nullable().optional(),
+  primaryValue: tileChoiceKeyField.nullable().optional(),
+  primaryControl: tileChoiceKeyField.nullable().optional(),
+  secondaryControls: z.array(tileChoiceKeyField).max(TILE_SECONDARY_MAX).nullable().optional(),
 })
 
 /** The stored choice after a patch; `null` when nothing is chosen any more. */
@@ -63,6 +51,48 @@ export function applyTileChoicePatch(
   if (control !== undefined && control !== null) next.primaryControl = control
   if (secondary !== undefined && secondary !== null) next.secondaryControls = [...secondary]
   return Object.keys(next).length === 0 ? null : next
+}
+
+/** What a choice is judged against: the values and the controls the device offers now. */
+export interface TileChoiceCandidates {
+  readonly values: readonly { readonly key: string }[]
+  readonly controls: readonly { readonly id: string; readonly slots: readonly TileChoiceSlot[] }[]
+}
+
+/**
+ * The choice that applies when a person sends their OWN one (planning#1543): field by field, theirs
+ * when the device offers it now, else the stored one (which itself falls back to automatic at render).
+ * `secondaryControls` keeps its valid keys in order; `[]` is a choice ("none"), while a list with no
+ * valid key is no choice. `null` = nothing is chosen: automatic.
+ */
+export function mergeOwnTileChoice(
+  own: TileChoice,
+  stored: TileChoice | null,
+  offered: TileChoiceCandidates,
+): TileChoice | null {
+  const takes = (id: string, slot: TileChoiceSlot): boolean =>
+    offered.controls.some((c) => c.id === id && c.slots.includes(slot))
+  const value = offered.values.some((v) => v.key === own.primaryValue)
+    ? own.primaryValue
+    : undefined
+  const control =
+    own.primaryControl !== undefined && takes(own.primaryControl, 'primary')
+      ? own.primaryControl
+      : undefined
+  // A key sent twice is one control, at its first place.
+  const valid =
+    own.secondaryControls === undefined
+      ? undefined
+      : [...new Set(own.secondaryControls)].filter((id) => takes(id, 'secondary'))
+  const secondary =
+    valid === undefined || (valid.length === 0 && own.secondaryControls?.length !== 0)
+      ? undefined
+      : valid
+  return applyTileChoicePatch(stored, {
+    ...(value === undefined ? {} : { primaryValue: value }),
+    ...(control === undefined ? {} : { primaryControl: control }),
+    ...(secondary === undefined ? {} : { secondaryControls: secondary }),
+  })
 }
 
 /** The value key of a measurement. */
@@ -187,6 +217,26 @@ export interface TileChoiceOptionsOf<T> {
 export type TileChoiceOptions = TileChoiceOptionsOf<TileText>
 export type TileChoiceOptionsDraft = TileChoiceOptionsOf<Phrase>
 
+/** One device command a control sends: what a caller must be allowed to run to use it. */
+export interface TileControlCall {
+  readonly cap: string
+  readonly method: string
+}
+
+/**
+ * The commands the device offers now behind one control (planning#1543): `unlock` on a lock that is
+ * locked, every arm action of an alarm. The hub judges a caller's level on it; it never leaves the hub.
+ */
+export interface TileControlCalls {
+  readonly id: string
+  readonly calls: readonly TileControlCall[]
+}
+
+/** What the hero answers the hub about a choice: the picker's options and the commands behind each control. */
+export type HeroTileChoiceOptions = TileChoiceOptions & {
+  readonly controlCalls: readonly TileControlCalls[]
+}
+
 const ValueSchema = z.object({
   key: z.string(),
   label: TileTextSchema,
@@ -210,3 +260,14 @@ export const TileChoiceOptionsSchema: z.ZodType<TileChoiceOptions> = z.object({
     secondaryControls: z.array(z.string()),
   }),
 })
+export const HeroTileChoiceOptionsSchema: z.ZodType<HeroTileChoiceOptions> =
+  TileChoiceOptionsSchema.and(
+    z.object({
+      controlCalls: z.array(
+        z.object({
+          id: z.string(),
+          calls: z.array(z.object({ cap: z.string(), method: z.string() })),
+        }),
+      ),
+    }),
+  )

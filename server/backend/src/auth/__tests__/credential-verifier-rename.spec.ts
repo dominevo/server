@@ -48,6 +48,7 @@ async function setup() {
     getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
+    isPersistedDeviceAbsent: () => false,
     getPersistedDeviceList: () => [],
     getCapabilityRegistry: () => ({
       getSingleton: (name: string) => (name === 'user-management' ? provider : undefined),

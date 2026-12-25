@@ -21,6 +21,7 @@
  * issue a request, and says so nowhere.
  */
 
+import { CommandOutcomeUnknownError, HubNotConnectedError } from '@dominevo/sdk'
 import type { ServerPackageStatus, ServerUpdateActionResult } from '@dominevo/types'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -103,6 +104,13 @@ async function clickUpdate(): Promise<void> {
   })
 }
 
+async function clickRestart(): Promise<void> {
+  const button = screen.getByRole('button', { name: /^Restart/i })
+  await act(async () => {
+    fireEvent.click(button)
+  })
+}
+
 describe('NodeServerManagementSection — the node answer reaches the screen', () => {
   beforeEach(() => {
     applySpy.mockReset()
@@ -180,6 +188,34 @@ describe('NodeServerManagementSection — the node answer reaches the screen', (
     const outcome = screen.getByRole('status')
     expect(outcome.textContent).toMatch(/could not be confirmed|unknown/i)
     expect(outcome.textContent).toContain('Request is timed out')
+  })
+
+  it.each([
+    ['update', applySpy, clickUpdate],
+    ['restart', restartSpy, clickRestart],
+  ])('says the %s was not sent when it never left the page', async (_action, spy, click) => {
+    spy.mockRejectedValue(new HubNotConnectedError())
+    render(<NodeServerManagementSection node={HUB} />)
+
+    await click()
+
+    const outcome = screen.getByRole('status')
+    expect(outcome.textContent).toMatch(/was not sent/i)
+    expect(outcome.textContent).not.toMatch(/could not be confirmed|may be restarting/i)
+  })
+
+  it.each([
+    ['update', applySpy, clickUpdate],
+    ['restart', restartSpy, clickRestart],
+  ])('still reports the %s as unknown when it was sent', async (_action, spy, click) => {
+    spy.mockRejectedValue(new CommandOutcomeUnknownError())
+    render(<NodeServerManagementSection node={HUB} />)
+
+    await click()
+
+    const outcome = screen.getByRole('status')
+    expect(outcome.textContent).toMatch(/could not be confirmed/i)
+    expect(outcome.textContent).not.toMatch(/was not sent/i)
   })
 
   it('never claims a restart the node did not report', async () => {

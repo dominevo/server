@@ -127,7 +127,7 @@ async function makeHarness(options: HarnessOptions = {}): Promise<Harness> {
         systemEvent: { kinds: ['addon-update-available', 'server-update-available'] },
       },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       // The button is what this file tests. The system-event hold is not.
       groupWithinSec: 0,
       throttle: { cooldownSec: 0, scope: 'rule' },

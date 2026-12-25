@@ -215,3 +215,51 @@ describe('SharingStore', () => {
     await store.grant(ADMIN, { resource: DEVICE, userId: 'bob' })
   })
 })
+
+describe('SharingStore: the level of a dashboard grant', () => {
+  const BOARD = { kind: 'dashboard', id: 'board0001' } as const
+  const boards = () =>
+    world({}, { resolvers: { dashboard: async (id) => (id === BOARD.id ? 'alice' : null) } })
+
+  it('is required for a dashboard and refused for the other kinds', async () => {
+    const store = await boards()
+    expect(await codeOf(store.grant(ALICE, { resource: BOARD, userId: 'bob' }))).toBe(
+      'system.sharing-level-required',
+    )
+    const devices = await world()
+    expect(
+      await codeOf(devices.grant(ALICE, { resource: DEVICE, userId: 'bob', level: 'view' })),
+    ).toBe('system.sharing-level-refused')
+    expect(await devices.grantsFor('device', '7')).toEqual([])
+  })
+
+  it('a second grant replaces the level and keeps one grant', async () => {
+    const store = await boards()
+    await store.grant(ALICE, { resource: BOARD, userId: 'bob', level: 'edit' })
+    expect(
+      await store.grant(ALICE, { resource: BOARD, userId: 'bob', level: 'view' }),
+    ).toMatchObject({ level: 'view' })
+    expect((await store.grantsFor('dashboard', BOARD.id)).map((g) => g.level)).toEqual(['view'])
+  })
+
+  it('only the owner or an administrator changes it, never somebody it is shared with', async () => {
+    const store = await boards()
+    await store.grant(ALICE, { resource: BOARD, userId: 'bob', level: 'edit' })
+    expect(
+      await codeOf(store.grant(BOB, { resource: BOARD, userId: 'carol', level: 'view' })),
+    ).toBe('system.sharing-not-owner')
+  })
+
+  it('a dashboard that does not exist cannot be shared, not even by an administrator', async () => {
+    const store = await boards()
+    expect(
+      await codeOf(
+        store.grant(ADMIN, {
+          resource: { kind: 'dashboard', id: 'nosuch001' },
+          userId: 'bob',
+          level: 'view',
+        }),
+      ),
+    ).toBe('system.sharing-dashboard-not-found')
+  })
+})

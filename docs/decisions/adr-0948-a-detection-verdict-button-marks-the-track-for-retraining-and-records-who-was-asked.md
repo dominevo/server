@@ -1,17 +1,17 @@
 ---
 id: D948
 title: "A detection notification can ask 'was this right?': the button marks the track for retraining, records who was ASKED, and a channel with no buttons gets links that confirm before they claim"
-status: accepted
+status: superseded
 date: 2026-10-27
 supersedes:
 applies-to:
-  - packages/addon-post-analysis/src/notification-center/detection-verdict-buttons.ts
-  - packages/addon-post-analysis/src/notification-center/detection-verdict-ledger.ts
-  - packages/addon-post-analysis/src/notification-center/action-token.ts
-  - packages/addon-post-analysis/src/notification-center/action-plane.ts
-  - packages/addon-post-analysis/src/notification-center/granted-actions.ts
-  - packages/types/src/capabilities/notification-rules.cap.ts
 ---
+
+> **Superseded by [D1229](adr-1229-a-notification-with-debug-tools-carries-a-review-set-the-app-answers-box-by-box-and-the-hub-keeps-the-frozen-frame.md)
+> on 2026-12-24 (planning#1499).** The rule option, the Correct / Wrong buttons, the body links and
+> the grant are removed: the review bar of a target with Debug tools asks the question box by box.
+> What stays from this record: the mark is the Library's own and is applied first, the ledger row
+> per track, and the survivor of a fused track. Rows the buttons wrote are kept.
 
 ## Context
 

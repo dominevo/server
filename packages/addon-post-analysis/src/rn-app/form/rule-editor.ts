@@ -23,6 +23,8 @@ import {
   conditionVisibleForKind,
   DeviceType,
   droppedConditionsForKind,
+  NC_CLIP_POST_ROLL_DEFAULT_SEC,
+  NC_CLIP_PRE_ROLL_DEFAULT_SEC,
   NC_GROUPING_DEFAULT_SEC,
   NC_GROUPING_MAX_SEC,
   NC_GROUPING_MIN_SEC,
@@ -35,13 +37,7 @@ import type { NcDroppedCondition, NcRuleKind } from '@dominevo/types'
 import { addonEventKindsMissing, pruneSystemEventForFamily } from './system-event-family.js'
 import { reconcileOccupancyClasses } from './occupancy-condition.js'
 import { linkedCamerasApplies } from './rule-field-choices.js'
-import {
-  NC_MEDIA_IMAGE_MODES,
-  normalizeMediaPolicy,
-  resolveNcMediaImage,
-  subjectPathDrawable,
-  triggerZoneDrawable,
-} from './rule-media-image.js'
+import { NC_MEDIA_IMAGE_MODES, resolveNcMediaImage } from './rule-media-image.js'
 import {
   actionsToForm,
   formToActions,
@@ -103,11 +99,9 @@ export interface NcRuleFormState {
   /** Preserved per-target passthrough params — carried verbatim, not authored. */
   readonly targetParams: NcTargetParamsMap
   readonly priority: number
-  /** The WHOLE media policy — the picture mode (D897), the trigger-zone
-   *  outline, gif/clip and their roll seconds, and the footage profile. A
-   *  stored rule is read through `normalizeMediaPolicy` (the legacy
-   *  attach/frame/zoneCrop triple folded into `image`); an absent `image` is
-   *  the kind's default (`resolveNcMediaImage`). Every other field is
+  /** The WHOLE media policy — the picture mode (D897), gif/clip and
+   *  their roll seconds, and the footage profile. An absent `image` is the
+   *  default, the clean scene (`resolveNcMediaImage`). Every other field is
    *  absent-means-default, and the editor only writes one the operator moved. */
   readonly media: NcMediaPolicy
   readonly templateTitle: string
@@ -155,12 +149,6 @@ export interface NcRuleFormState {
   readonly snoozeOptions: readonly number[] | undefined
   /** May a non-admin snooze this rule for everyone. Absent and `false` agree. */
   readonly snoozeAllowGlobal: boolean
-  /**
-   * Ask the recipient to confirm the detection (`askVerdict`). `undefined` =
-   * never authored (absent on the wire); `false` is sent once a rule had it on,
-   * so the hub's merge turns it off. Sent only where {@link verdictApplies}.
-   */
-  readonly askVerdict: boolean | undefined
   /**
    * The window of an "Immediate, grouped" rule, in seconds (D692); `undefined` is
    * plain Immediate. Meaningful only while the rule is an `immediate` DETECTION
@@ -212,7 +200,6 @@ export function emptyRuleForm(): NcRuleFormState {
     replacesSilenceSec: undefined,
     snoozeOptions: undefined,
     snoozeAllowGlobal: false,
-    askVerdict: undefined,
     // Plain Immediate: grouping is a deliberate choice on the trigger.
     groupingSec: undefined,
     groupWithinSec: undefined,
@@ -236,7 +223,7 @@ export function inputToForm(rule: NcRule): NcRuleFormState {
     targetIds: rule.targets.map((target) => target.targetId),
     targetParams,
     priority: rule.priority,
-    media: normalizeMediaPolicy(rule.media, rule),
+    media: rule.media,
     templateTitle: rule.template?.title ?? '',
     templateBody: rule.template?.body ?? '',
     ...splitRuleScopes(rule.conditions),
@@ -249,7 +236,6 @@ export function inputToForm(rule: NcRule): NcRuleFormState {
     replacesSilenceSec: rule.replaces?.silenceSec,
     snoozeOptions: rule.snoozeOptions,
     snoozeAllowGlobal: rule.snoozeAllowGlobal === true,
-    askVerdict: rule.askVerdict,
     groupingSec: rule.groupingSec,
     groupWithinSec: rule.groupWithinSec,
     confirm: confirmToForm(rule.confirm),
@@ -399,21 +385,6 @@ export interface NcDeliveryChoiceOption {
  * leftover `groupingSec` on a track-end or sound rule is not a choice, and is
  * never sent.
  */
-/**
- * Does the rule report a track, so there is a detection to ask about? A mirror
- * of the admin's `verdictApplies` (`rule-form-state.ts`): a flag left on the
- * form by a trigger the operator moved away from must not reach the hub.
- */
-export function verdictApplies(form: Pick<NcRuleFormState, 'delivery'>): boolean {
-  return (
-    form.delivery === 'immediate' ||
-    form.delivery === 'track-end' ||
-    // A package row has a track (or the parcel's stationary entry): the hub
-    // offers the mark on a delivery and refuses it on a pick-up at mint.
-    form.delivery === 'package-event'
-  )
-}
-
 export function deliveryChoiceOf(form: NcRuleFormState): NcDeliveryChoice {
   return groupingIsSent(form) ? 'immediate-grouped' : form.delivery
 }
@@ -767,10 +738,8 @@ export function formToInput(form: NcRuleFormState, options: FormToInputOptions =
     targets,
     // ONE picture mode (D897), judged against the rule it is saved on: the
     // kind decides which modes exist (a sound is never a crop, a system event
-    // has no picture) and the SAVED conditions decide whether a trigger zone
-    // can be drawn. The hub refuses anything else, so nothing else is written —
-    // the legacy attach/frame/zoneCrop triple included.
-    media: pruneMediaPolicy(form.media, { kind, conditions }),
+    // has no picture). The hub refuses anything else, so nothing else is written.
+    media: pruneMediaPolicy(form.media, kind),
     throttle: {
       cooldownSec: form.cooldownSec,
       scope: options.preserve?.throttle.scope ?? 'rule-device',
@@ -794,9 +763,6 @@ export function formToInput(form: NcRuleFormState, options: FormToInputOptions =
               : {}),
           },
         }
-      : {}),
-    ...(form.askVerdict !== undefined && verdictApplies(form)
-      ? { askVerdict: form.askVerdict }
       : {}),
     ...(groupingIsSent(form) && form.groupingSec !== undefined
       ? { groupingSec: form.groupingSec }
@@ -948,7 +914,7 @@ export function parseMediaImage(value: string): NcMediaImage | undefined {
 //
 // `image` is always written (the hub derives it from the kind otherwise, and
 // the admin UI writes it too). Every other field is optional and absent
-// carries a meaning: `gif`/`clip`/`showTriggerZone` absent = off, the roll
+// carries a meaning: `gif`/`clip` absent = off, the roll
 // seconds absent = the hub's defaults, `profile` absent = the cheapest assigned
 // profile. The editor authors the default as absence — never `gif: false` —
 // so a rule whose media the operator did not touch serializes as it arrived.
@@ -961,45 +927,26 @@ export function parseMediaProfile(value: string): NcCamProfile | undefined {
   return value === 'high' || value === 'mid' || value === 'low' ? value : undefined
 }
 
-/** Roll defaults the hub applies when the field is absent (cap docblock). */
-export const NC_CLIP_PRE_ROLL_DEFAULT_SEC = 3
-export const NC_CLIP_POST_ROLL_DEFAULT_SEC = 7
 /** Bounds the cap enforces on both roll fields. */
 export const NC_CLIP_ROLL_MIN_SEC = 0
 export const NC_CLIP_ROLL_MAX_SEC = 30
 /** Absent `clipSpeed` on the cap means 2×. */
 export const NC_CLIP_SPEED_DEFAULT = 2
 
-/** What the save judges a media policy against: the rule's kind and its SAVED conditions. */
-export interface NcMediaPruneSubject {
-  readonly kind: NcRuleKind
-  readonly conditions: NcConditions
-}
-
 /**
  * The media policy as it is SAVED: the picture mode resolved for the kind,
- * `showTriggerZone` only where a zone can be drawn, and every other field
- * dropped when it equals its absent-means-default. Without the pruning the
- * editor would stamp `gif: false` and `clipPreRollSec: 3` onto every rule it
+ * and every other field dropped when it equals its absent-means-default. Without the pruning the
+ * editor would stamp `gif: false` and the hub's own roll seconds onto every rule it
  * ever saved, turning "unset" into "explicitly the default".
  */
-export function pruneMediaPolicy(
-  media: NcMediaPolicy,
-  subject: NcMediaPruneSubject,
-): NcMediaPolicy {
+export function pruneMediaPolicy(media: NcMediaPolicy, kind: NcRuleKind): NcMediaPolicy {
   // A kind whose subject freezes no frame has no picture: every media control
   // on it is a knob that does nothing.
-  if (!ruleKindSpec(subject.kind).carriesMedia) return { image: 'none' }
-  const image = resolveNcMediaImage(media, subject.kind)
+  if (!ruleKindSpec(kind).carriesMedia) return { image: 'none' }
+  const image = resolveNcMediaImage(media, kind)
   const cutsFootage = media.gif === true || media.clip === true
   return {
     image,
-    ...(media.showTriggerZone === true && triggerZoneDrawable(image, subject.conditions)
-      ? { showTriggerZone: true }
-      : {}),
-    ...(media.showSubjectPath === true && subjectPathDrawable(image, subject.kind)
-      ? { showSubjectPath: true }
-      : {}),
     ...(media.gif === true ? { gif: true } : {}),
     ...(media.clip === true ? { clip: true } : {}),
     ...(cutsFootage &&
@@ -1018,11 +965,11 @@ export function pruneMediaPolicy(
       : {}),
     // How a SENSOR rule shows its linked cameras (ADR 0632). Only a sensor
     // has linked cameras to compose, and only a picture can be one.
-    ...(linkedCamerasApplies(subject.kind) && image !== 'none' && media.linkedCameras !== undefined
+    ...(linkedCamerasApplies(kind) && image !== 'none' && media.linkedCameras !== undefined
       ? { linkedCameras: media.linkedCameras }
       : {}),
     // Absent = wake (the hub's default); only the opt-out is ever written.
-    ...(linkedCamerasApplies(subject.kind) && image !== 'none' && media.wakeSleepingCamera === false
+    ...(linkedCamerasApplies(kind) && image !== 'none' && media.wakeSleepingCamera === false
       ? { wakeSleepingCamera: false }
       : {}),
   }

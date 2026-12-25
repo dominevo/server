@@ -1,15 +1,10 @@
 /**
- * D897 on the save path: the hub refuses a picture setting a rule cannot
- * honour, and every rule it stores — created, updated, or loaded from a row
- * written before D897 — carries the ONE mode, with the legacy triple folded.
- *
- * The load case is a MARKED fixture: the stored legacy row carries gif, clip,
- * rolls and a profile with distinctive values, and the test asserts each one
- * survived the projection, not just that `image` appeared.
+ * The picture choice on the save path (D897, D1249): the hub refuses a mode a rule cannot honour,
+ * and takes what an app older than D1249 sends without failing its save.
  */
 import type { InMemoryRecords } from '@dominevo/types'
-import { makeNcRecords } from './support/nc-test-deps.js'
-import { NcRuleInputSchema } from '@dominevo/types'
+import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
+import { NcRuleInputSchema, NcRulePatchSchema } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   makeLogRecorder,
@@ -20,18 +15,14 @@ import { guardPatchMedia, guardRuleMedia, NcMediaPolicyRefusal } from '../media-
 import { resolvePruneWindows } from '../prune-windows.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 
-const ZONE_CONDITIONS = { classes: ['person'], zones: { ids: ['zone-uscio'] } }
+const SOUND = { audio: { labels: ['dog_bark'], hitPercent: 60, samplingSeconds: 10 } }
 
 describe('guardRuleMedia / guardPatchMedia', () => {
-  it('refuses showTriggerZone on a rule whose trigger is not a zone — and says so', () => {
+  it('refuses a crop on a sound rule, and says so', () => {
     const rec = makeLogRecorder()
     expect(() =>
       guardRuleMedia(
-        {
-          delivery: 'immediate',
-          conditions: { classes: ['person'] },
-          media: { image: 'scene-boxes', showTriggerZone: true },
-        },
+        { delivery: 'immediate', conditions: SOUND, media: { image: 'crop' } },
         { logger: rec.logger, by: 'admin' },
       ),
     ).toThrow(NcMediaPolicyRefusal)
@@ -40,35 +31,29 @@ describe('guardRuleMedia / guardPatchMedia', () => {
     )
   })
 
-  it('accepts it on a zone rule', () => {
+  it('accepts it on a detection rule', () => {
     const rec = makeLogRecorder()
     guardRuleMedia(
-      {
-        delivery: 'immediate',
-        conditions: ZONE_CONDITIONS,
-        media: { image: 'clean', showTriggerZone: true },
-      },
+      { delivery: 'immediate', conditions: { classes: ['person'] }, media: { image: 'crop' } },
       { logger: rec.logger, by: 'admin' },
     )
     expect(rec.entries).toHaveLength(0)
   })
 
-  it('judges a patch on the MERGED rule: dropping the zones while keeping the flag is refused', () => {
+  it('judges a patch on the MERGED rule, and only when it sends media', () => {
     const rec = makeLogRecorder()
-    const existing = { delivery: 'immediate' as const, conditions: ZONE_CONDITIONS }
-    expect(() =>
-      guardPatchMedia(
-        existing,
-        { conditions: { classes: ['person'] }, media: { image: 'clean', showTriggerZone: true } },
-        { logger: rec.logger, by: 'admin', ruleId: 'r1' },
-      ),
-    ).toThrow(NcMediaPolicyRefusal)
-    // A patch that does not send media is never judged.
+    const existing = { delivery: 'immediate' as const, conditions: SOUND }
+    const ctx = { logger: rec.logger, by: 'admin', ruleId: 'r1' }
+    expect(() => guardPatchMedia(existing, { media: { image: 'crop' } }, ctx)).toThrow(
+      NcMediaPolicyRefusal,
+    )
     guardPatchMedia(
       existing,
-      { conditions: { classes: ['person'] } },
-      { logger: rec.logger, by: 'admin' },
+      { conditions: { classes: ['person'] }, media: { image: 'crop' } },
+      ctx,
     )
+    guardPatchMedia(existing, { conditions: SOUND }, ctx)
+    expect(rec.entries).toHaveLength(1)
   })
 })
 
@@ -77,11 +62,8 @@ afterEach(async () => {
   for (const c of centers.splice(0)) await c.stop()
 })
 
-async function makeCenter(
-  seed?: (world: InMemoryRecords) => void,
-): Promise<{ center: NotificationCenter; world: InMemoryRecords }> {
+async function makeCenter(): Promise<{ center: NotificationCenter; world: InMemoryRecords }> {
   const world = makeNcRecords()
-  seed?.(world)
   const center = new NotificationCenter({
     deviceSettings: makeFakeDeviceSettings(),
     records: world.records,
@@ -107,116 +89,56 @@ async function makeCenter(
 
 const caller = { userId: 'admin', isAdmin: true }
 
-describe('the rule store keeps ONE picture mode', () => {
-  it('createRule refuses showTriggerZone on a zone-less rule (wired on the cap route)', async () => {
+const PERSON = {
+  name: 'Person',
+  delivery: 'immediate',
+  conditions: { classes: ['person'], zones: { ids: ['zone-a'] } },
+  targets: [{ targetId: 'tgt-1' }],
+}
+
+describe('the picture choice on the cap route', () => {
+  it('createRule refuses a crop on a sound rule', async () => {
     const { center } = await makeCenter()
     await expect(
       center.buildProvider().createRule({
         caller,
-        rule: NcRuleInputSchema.parse({
-          name: 'Persona',
-          delivery: 'immediate',
-          conditions: { classes: ['person'] },
-          targets: [{ targetId: 'tgt-1' }],
-          media: { image: 'clean', showTriggerZone: true },
-        }),
+        rule: NcRuleInputSchema.parse({ ...PERSON, conditions: SOUND, media: { image: 'crop' } }),
       }),
-    ).rejects.toThrow(/showTriggerZone needs a rule triggered by a zone/)
+    ).rejects.toThrow(NcMediaPolicyRefusal)
   })
 
-  it('stores showSubjectPath on a detection rule and refuses it on a sound rule (D903)', async () => {
-    const { center } = await makeCenter()
+  it('an older app saves, and reads back the clean picture with every other field it sent', async () => {
+    const { center, world } = await makeCenter()
+    const older = {
+      image: 'scene-boxes',
+      showTriggerZone: true,
+      showSubjectPath: true,
+      gif: true,
+      clipPreRollSec: 7,
+    }
     const { rule } = await center.buildProvider().createRule({
       caller,
-      rule: NcRuleInputSchema.parse({
-        name: 'Persona',
-        delivery: 'immediate',
-        conditions: { classes: ['person'] },
-        targets: [{ targetId: 'tgt-1' }],
-        media: { image: 'crop', showSubjectPath: true },
-      }),
+      rule: NcRuleInputSchema.parse({ ...PERSON, media: older }),
     })
-    expect(rule.media).toEqual({ image: 'crop', showSubjectPath: true })
-    await expect(
-      center.buildProvider().createRule({
-        caller,
-        rule: NcRuleInputSchema.parse({
-          name: 'Abbaio',
-          delivery: 'immediate',
-          conditions: { audio: { labels: ['dog_bark'], hitPercent: 60, samplingSeconds: 10 } },
-          targets: [{ targetId: 'tgt-1' }],
-          media: { image: 'clean', showSubjectPath: true },
-        }),
-      }),
-    ).rejects.toThrow(/showSubjectPath needs a rule whose subject is a tracked object/)
-  })
+    const clean = { image: 'clean', gif: true, clipPreRollSec: 7 }
+    expect(rule.media).toEqual(clean)
+    expect(ncTable(world, 'rules').get(rule.id)?.['media']).toEqual(clean)
 
-  it('an editor that still sends the legacy triple is folded on save — the stored rule has only `image`', async () => {
-    const { center } = await makeCenter()
-    const { rule } = await center.buildProvider().createRule({
-      caller,
-      rule: NcRuleInputSchema.parse({
-        name: 'Persona su Uscio',
-        delivery: 'immediate',
-        conditions: ZONE_CONDITIONS,
-        targets: [{ targetId: 'tgt-1' }],
-        media: { attach: 'best', zoneCrop: true, gif: true },
-      }),
-    })
-    expect(rule.media).toEqual({ image: 'clean', showTriggerZone: true, gif: true })
     const { rule: updated } = await center.buildProvider().updateRule({
       caller,
       ruleId: rule.id,
-      patch: { media: { attach: 'best', frame: 'boxed' } },
+      patch: NcRulePatchSchema.parse({ media: { image: 'scene-boxes', showTriggerZone: true } }),
     })
-    expect(updated.media).toEqual({ image: 'scene-boxes' })
+    expect(updated.media).toEqual({ image: 'clean' })
   })
 
-  it('a row stored BEFORE D897 loads with its picture mapped and every other field kept (marked fixture)', async () => {
-    const { center } = await makeCenter((world) => {
-      world.seed('rules', {
-        id: 'legacy-1',
-        data: {
-          name: 'Animale su Aiuola',
-          enabled: true,
-          delivery: 'immediate',
-          conditions: { classes: ['animal'], zones: { ids: ['zone-aiuola'] } },
-          targets: [{ targetId: 'tgt-1' }],
-          media: {
-            attach: 'best',
-            frame: 'boxed',
-            zoneCrop: true,
-            gif: true,
-            clip: true,
-            clipPreRollSec: 7,
-            clipPostRollSec: 11,
-            clipSpeed: 3,
-            profile: 'mid',
-          },
-          throttle: { cooldownSec: 45, scope: 'rule-device' },
-          priority: 4,
-          createdBy: 'admin',
-          createdAt: 1,
-          updatedAt: 1,
-          disabledTargetIds: [],
-        },
-      })
+  it('a choice nobody made stays absent on the stored rule', async () => {
+    const { center, world } = await makeCenter()
+    const { rule } = await center.buildProvider().createRule({
+      caller,
+      rule: NcRuleInputSchema.parse({ ...PERSON, media: { gif: true } }),
     })
-    const { rule } = await center.buildProvider().getRule({ ruleId: 'legacy-1' })
-    // zoneCrop wins over the boxed frame (it forced the clean ladder) and, on a
-    // zone rule, becomes the drawn zone.
-    expect(rule?.media).toEqual({
-      image: 'clean',
-      showTriggerZone: true,
-      gif: true,
-      clip: true,
-      clipPreRollSec: 7,
-      clipPostRollSec: 11,
-      clipSpeed: 3,
-      profile: 'mid',
-    })
-    // The rest of the rule is untouched by the projection.
-    expect(rule?.throttle.cooldownSec).toBe(45)
-    expect(rule?.priority).toBe(4)
+    expect(rule.media).toEqual({ gif: true })
+    expect(ncTable(world, 'rules').get(rule.id)?.['media']).toEqual({ gif: true })
   })
 })

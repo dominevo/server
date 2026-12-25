@@ -155,12 +155,13 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.rules.overrideAttachment': 'Picture',
   'app.rules.overrideDebugTools': 'Debug tools',
   'app.rules.overrideDebugToolsApp':
-    'Boxes and zones on the picture, with the answers to give in the notification.',
-  'app.rules.overrideDebugToolsOther':
-    'A picture with boxes and zones, with no answers in the notification.',
+    "Boxes, zones and the subject's path on the picture, with the answers to give in the notification.",
+  'app.rules.overrideDebugToolsSecond':
+    "A second picture, after the rule's own, with the boxes, the zones and the subject's path.",
+  'app.rules.overrideDebugToolsInstead':
+    "A picture with the boxes, the zones and the subject's path, in place of the rule's own.",
   'app.rules.overrideDebugToolsGroup':
-    'A picture with boxes and zones. People who receive it in the app can also give the answers.',
-  'app.rules.overrideDebugToolsPrecedence': 'It takes precedence over the picture chosen above.',
+    'In the app: boxes, zones and path, with the answers to give. On the other notifiers: a picture with them drawn.',
   'app.rules.attachment.none': 'None',
   'app.rules.attachment.image': 'Image',
   'app.rules.attachment.clip': 'Clip',
@@ -392,12 +393,13 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.rules.overrideAttachment': 'Immagine',
   'app.rules.overrideDebugTools': 'Strumenti di debug',
   'app.rules.overrideDebugToolsApp':
-    "Riquadri e zone sull'immagine, con le risposte da dare nella notifica.",
-  'app.rules.overrideDebugToolsOther':
-    "Un'immagine con riquadri e zone, senza risposte nella notifica.",
+    "Riquadri, zone e percorso del soggetto sull'immagine, con le risposte da dare nella notifica.",
+  'app.rules.overrideDebugToolsSecond':
+    'Una seconda immagine, dopo quella della regola, con i riquadri, le zone e il percorso del soggetto.',
+  'app.rules.overrideDebugToolsInstead':
+    "Un'immagine con i riquadri, le zone e il percorso del soggetto, al posto di quella della regola.",
   'app.rules.overrideDebugToolsGroup':
-    "Un'immagine con riquadri e zone. Chi la riceve nell'app può anche dare le risposte.",
-  'app.rules.overrideDebugToolsPrecedence': "Ha la precedenza sull'immagine scelta sopra.",
+    "Nell'app: riquadri, zone e percorso, con le risposte da dare. Sugli altri notificatori: un'immagine con tutto disegnato sopra.",
   'app.rules.attachment.none': 'Nessuna',
   'app.rules.attachment.image': 'Immagine',
   'app.rules.attachment.clip': 'Clip',

@@ -134,6 +134,7 @@ describe('the frozen content in the review-set store (planning#1502)', () => {
       height: 10,
       tracks: [],
       zones: [],
+      trail: [],
       now: clock,
     }).row
     await store.ensure(review, Buffer.from('jpeg'))
@@ -164,6 +165,7 @@ describe('the frozen content in the review-set store (planning#1502)', () => {
       height: 10,
       tracks: [],
       zones: [],
+      trail: [],
       now: clock,
     }).row
 

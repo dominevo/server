@@ -1,6 +1,6 @@
 /**
- * Backend twin of the system fixture: a real FeaturePolicy over the generated FEATURE_CATALOG with two installed
- * apps (`viewer`, `media`), published to the process slot the way local-auth
+ * Backend twin of the system fixture: a real FeaturePolicy over the generated FEATURE_CATALOG with three
+ * installed apps (`viewer`, `media`, `dashboards`), published to the process slot the way local-auth
  * does. A spec calls `installPolicy()` in `beforeEach` and `removePolicy()`
  * in `afterEach`.
  */
@@ -25,6 +25,7 @@ function app(id: string): AppDeclaration {
 const APPS: Readonly<Record<string, readonly AppDeclaration[]>> = {
   'viewer-addon': [app('viewer')],
   'media-addon': [app('media')],
+  'dashboards-addon': [app('dashboards')],
 }
 
 function silentLogger(): IScopedLogger {

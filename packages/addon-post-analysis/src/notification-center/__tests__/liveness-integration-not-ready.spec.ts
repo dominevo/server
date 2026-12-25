@@ -79,7 +79,7 @@ async function startCenter(world: InMemoryRecords): Promise<NotificationCenter> 
         systemEvent: { kinds: ['device-online', 'device-offline'] },
       },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

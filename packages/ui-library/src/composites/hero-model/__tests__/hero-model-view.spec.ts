@@ -8,6 +8,7 @@ import {
   sceneStateOf,
   uncoveredCaps,
 } from '../hero-model-view'
+import { resolveSceneVisual } from '../../hero-scene'
 import { buildModel, MEDIA_SLICE, PLUG_SLICES, WASHER_SLICES } from './fixtures'
 
 describe('hero model -> scene props', () => {
@@ -30,6 +31,46 @@ describe('hero model -> scene props', () => {
     })
     expect(model.scene.mode).toBe('playing')
     expect(sceneOf(model).state).toBe('playing')
+  })
+
+  it('a heat pump and a water heater take the tone of what they do, not of the scene', () => {
+    const water = (over: Record<string, unknown>) =>
+      buildModel('water-heater', ['water-heater'], {
+        'water-heater': {
+          currentTemp: 40,
+          targetTemp: 55,
+          operationMode: 'eco',
+          availableModes: ['off', 'eco'],
+          away: false,
+          minTemp: 30,
+          maxTemp: 70,
+          lastChangedAt: 1,
+          ...over,
+        },
+      })
+    const toneOf = (model: ReturnType<typeof buildModel>) => resolveSceneVisual(sceneOf(model)).tone
+    expect(toneOf(water({}))).toBe('heat')
+    expect(toneOf(water({ currentTemp: 55 }))).toBe('primary')
+    expect(toneOf(water({ operationMode: 'off' }))).toBe('subtle')
+
+    const pump = buildModel('heat-pump', ['heat-pump-status'], {
+      'heat-pump-status': {
+        circuits: [],
+        system: { silent: null, away: null, additionalHeater: null, holiday: null },
+        power: { thermalW: null, electricalW: null, compressorPct: 40 },
+        temperatures: { supply: null, return: null, outdoor: null },
+        energy: { thermalKwh: null, electricalKwh: null },
+        waterPressureBar: null,
+        starts: null,
+        workingTime: null,
+        heatDemand: null,
+        heatSourceType: null,
+        compressorRunning: null,
+        hourAverage: null,
+        lastFetchedAt: 1,
+      },
+    })
+    expect(toneOf(pump)).toBe('primary')
   })
 
   it('carries a level only when the model has one', () => {

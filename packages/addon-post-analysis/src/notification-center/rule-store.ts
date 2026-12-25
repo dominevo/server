@@ -64,6 +64,7 @@ import { staleIdsDropped, storedTags } from './rule-tags.js'
 import { ncRecordKinds, type RuleBody } from './record-kinds.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
 import { withoutLegacyActions } from './rule-legacy-actions.js'
+import { storedMediaPatch } from './rule-media-conversion.js'
 
 /**
  * @durable class=config owner=pipeline-analytics
@@ -127,14 +128,14 @@ function parseStoredRule(
   }
   if (projection.kind === 'projected') onProjection?.(id, projection)
   if (groupingRepair.kind === 'repaired') onGroupingRepair?.(id, groupingRepair)
-  const media = withNormalizedMedia(parsed.data)
+  const media = withNormalizedMedia(withConvertedMedia(parsed.data, raw['media']))
   const widened = withSystemEventClasses(media)
   if (widened !== media) onClassWidening?.(id, media, widened)
   return { ok: true, rule: withSystemEventModes(widened) }
 }
 
 /**
- * D906: what a rule is stored as — its media policy folded (D897) and, on an
+ * D906: what a rule is stored as — its media policy normalised (D897) and, on an
  * INSTANT system rule, every paired class it touches completed with both
  * edges. Applied on every WRITE; the load applies the same through
  * {@link parseStoredRule}, which also says once that it widened a rule.
@@ -165,11 +166,17 @@ export interface NcSkippedRuleRow {
 const SKIPPED_ROWS_NAMED_MAX = 10
 
 /**
- * D897: the rule with its media policy in the stored shape — `image` set, the
- * legacy `attach` / `frame` / `zoneCrop` folded into it. Applied on LOAD (a read
- * projection: a rule nobody saved since keeps its row as written) and on every
- * WRITE, so the first save of a rule converges its row and an editor that still
- * sends the legacy triple is folded on the way in.
+ * D1249: the picture choice a raw stored `media` meant, on the parsed rule. The parse already
+ * dropped the retired keys; only what they meant is left to apply.
+ */
+function withConvertedMedia(rule: NcRule, rawMedia: unknown): NcRule {
+  const image = storedMediaPatch(rawMedia, rule)?.image
+  return image === undefined ? rule : { ...rule, media: { ...rule.media, image } }
+}
+
+/**
+ * The rule with a picture mode its kind can honour (`normalizeNcMediaPolicy`), on LOAD and on every
+ * WRITE. An absent choice stays absent.
  */
 function withNormalizedMedia(rule: NcRule): NcRule {
   return { ...rule, media: normalizeNcMediaPolicy(rule.media, rule) }
@@ -437,6 +444,45 @@ export class NcRuleStore {
       })
     }
     this.pendingProjections.clear()
+  }
+
+  /**
+   * Write back, once, the stored rules that still name a retired picture choice (D1249,
+   * `rule-media-conversion.ts`). The patch touches `media` alone and is refused when the row moved
+   * since it was read, so an edit made meanwhile wins. A row that cannot be written keeps its old
+   * body: it reads right on every load, and the next boot tries again. Never throws.
+   */
+  async convertStoredMedia(): Promise<void> {
+    let converted = 0
+    try {
+      const { records } = await this.kind.query({ limit: LOAD_LIMIT })
+      for (const row of records) {
+        const parsed = parseStoredRule(row.id, row.data)
+        // A row the load skipped is named there; its body is left as it is.
+        if (!parsed.ok) continue
+        const patch = storedMediaPatch(row.data['media'], parsed.rule)
+        if (patch === null) continue
+        try {
+          await this.kind.patch(row.id, { media: patch }, { ifRev: row.rev })
+          converted += 1
+        } catch (err) {
+          this.logger.warn(
+            'stored rule picture choice not converted — it is read right meanwhile',
+            {
+              meta: { ruleId: row.id, error: String(err) },
+            },
+          )
+        }
+      }
+    } catch (err) {
+      this.logger.warn('stored rule picture choices not converted — the rules could not be read', {
+        meta: { error: String(err) },
+      })
+    }
+    if (converted === 0) return
+    this.logger.info('stored rules converted to the clean picture choices', {
+      meta: { rules: converted },
+    })
   }
 
   /**

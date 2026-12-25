@@ -23,7 +23,16 @@ export const HERO_STATES = [
 ] as const
 export type HeroState = (typeof HERO_STATES)[number]
 
-export const HERO_TONES = ['success', 'warning', 'danger', 'primary', 'info', 'muted'] as const
+/** `primary` is a device that is on; `heat` is one that is heating (planning#1422). */
+export const HERO_TONES = [
+  'success',
+  'warning',
+  'danger',
+  'primary',
+  'heat',
+  'info',
+  'muted',
+] as const
 export type HeroTone = (typeof HERO_TONES)[number]
 
 export const HERO_ANIMATIONS = [

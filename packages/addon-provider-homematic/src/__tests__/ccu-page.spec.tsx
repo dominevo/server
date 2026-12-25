@@ -358,6 +358,8 @@ describe('HomematicCcuPage heating', () => {
     expect(await screen.findByText('Bedroom')).toBeTruthy()
     expect(screen.getAllByText('Radiator').length).toBeGreaterThan(0)
     expect(screen.getByText('19.5 °C')).toBeTruthy()
+    // Heating now has the product's heating colour, not a warning's (planning#1422).
+    expect(screen.getAllByText('Heating').some((e) => e.className.includes('text-heat'))).toBe(true)
     for (const table of screen.getAllByRole('table')) expectOneTableFrame(table)
   })
 

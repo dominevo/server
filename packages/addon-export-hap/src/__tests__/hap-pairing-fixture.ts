@@ -28,6 +28,11 @@ export interface LogLine {
   readonly tags: LogTags
 }
 
+interface LogExtras {
+  readonly tags?: LogTags
+  readonly meta?: Record<string, unknown>
+}
+
 /** A real `IScopedLogger` that records what it was asked to log. */
 export class RecordingLogger implements IScopedLogger {
   constructor(
@@ -35,20 +40,20 @@ export class RecordingLogger implements IScopedLogger {
     private readonly tags: LogTags = {},
   ) {}
 
-  private record(level: string, message: string, extras?: { meta?: Record<string, unknown> }) {
-    this.lines.push({ level, message, meta: extras?.meta, tags: this.tags })
+  private record(level: string, message: string, extras?: LogExtras) {
+    this.lines.push({ level, message, meta: extras?.meta, tags: { ...this.tags, ...extras?.tags } })
   }
 
-  debug(message: string, extras?: { meta?: Record<string, unknown> }): void {
+  debug(message: string, extras?: LogExtras): void {
     this.record('debug', message, extras)
   }
-  info(message: string, extras?: { meta?: Record<string, unknown> }): void {
+  info(message: string, extras?: LogExtras): void {
     this.record('info', message, extras)
   }
-  warn(message: string, extras?: { meta?: Record<string, unknown> }): void {
+  warn(message: string, extras?: LogExtras): void {
     this.record('warn', message, extras)
   }
-  error(message: string, extras?: { meta?: Record<string, unknown> }): void {
+  error(message: string, extras?: LogExtras): void {
     this.record('error', message, extras)
   }
   child(): IScopedLogger {

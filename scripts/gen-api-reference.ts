@@ -249,12 +249,23 @@ function typeExpr(schema: ZSchema, depth: number): string {
       const inner = d.innerType ? refOrInline(d.innerType, depth) : 'unknown'
       return `${inner} = ${safeDefault(d.defaultValue)}`
     }
+    case 'pipe': {
+      // `z.preprocess` has its shape in `out`; `.transform()` has a bare transform there, and its
+      // shape in `in`.
+      const shape = d.out?.def?.type === 'transform' ? d.in : d.out
+      return shape ? refOrInline(shape, depth) : 'unknown'
+    }
     case 'readonly': {
       return d.innerType ? refOrInline(d.innerType, depth) : 'unknown'
     }
     case 'union': {
       const opts = (d.options ?? []).map((o) => refOrInline(o, depth))
       return opts.join(' | ') || 'union'
+    }
+    case 'pipe': {
+      // `z.preprocess` maps first and then checks: what it accepts is its second half.
+      const accepted = d.in?.def?.type === 'transform' ? d.out : d.in
+      return accepted ? refOrInline(accepted, depth) : 'unknown'
     }
     case 'record': {
       const k = d.keyType ? typeExpr(d.keyType, depth) : 'string'

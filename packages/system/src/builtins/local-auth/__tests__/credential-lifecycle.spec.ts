@@ -34,10 +34,12 @@ describe('local-auth — credential lifecycle', () => {
   let providersList: ReadonlyArray<{ capability: { name: string }; provider: unknown }> = []
   let store: ReturnType<typeof makeStore>
   let recordsFixture: LocalAuthRecordsFixture
+  let removeRulesOf: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-auth-life-'))
     store = makeStore()
+    removeRulesOf = vi.fn(async () => ({ unavailable: [] }))
     const logger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -58,7 +60,7 @@ describe('local-auth — credential lifecycle', () => {
         readAddonStore: vi.fn(async () => ({})),
         writeAddonStore: vi.fn(async () => undefined),
       },
-      api: { settingsStore: store },
+      api: { settingsStore: store, appRules: { removeUser: { mutate: removeRulesOf } } },
       secrets: { ...fakeSecrets(), forOwner: () => fakeSecrets() },
     } as unknown as AddonContext
     addon = new LocalAuthAddon()
@@ -135,6 +137,14 @@ describe('local-auth — credential lifecycle', () => {
     const left = await kind.query({ order: 'id', limit: 100 })
     expect(left.records.map((r) => r.data.userId)).toEqual([carol.id])
     expect(await prefs.get(alice.id)).toEqual([])
+  })
+
+  it('deleting a user drops the notification rules addons keep for it, and an addon that fails does not stop the deletion', async () => {
+    const { alice, a } = await aliceWithSessions()
+    removeRulesOf.mockRejectedValueOnce(new Error('down'))
+    await um.deleteUser({ id: alice.id })
+    expect(removeRulesOf).toHaveBeenCalledWith({ userId: alice.id })
+    expect(internal.sessions.check(a).state).toBe('revoked')
   })
 
   it("an admin's password reset ends every session of that user", async () => {

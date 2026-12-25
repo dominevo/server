@@ -47,6 +47,7 @@ const prefs = (value: unknown): void => void host.stored.set('prefs', JSON.strin
 const within = (screen: typeof CalendarScreen): ReactNode =>
   createElement(CalendarPrefsProvider, null, createElement(screen))
 const mountScreen = (): ReturnType<typeof render> => render(within(CalendarScreen))
+const mountAgenda = (): ReturnType<typeof render> => render(createElement(CalendarPrefsProvider, null, createElement(CalendarScreen, { mode: 'agenda' })))
 const mountList = (): ReturnType<typeof render> => render(within(CalendarsScreen))
 const LINE = 'calendar-blocked-line'
 
@@ -130,7 +131,6 @@ describe('the line under the nav row', () => {
     hub([cal('a', 'Family', { readBlocked: DOWN })])
     for (const next of [
       withView(CALENDAR_PREFS_DEFAULTS, 'week'),
-      withView(CALENDAR_PREFS_DEFAULTS, 'agenda'),
       withView(CALENDAR_PREFS_DEFAULTS, 'day'),
       withMonthMode(CALENDAR_PREFS_DEFAULTS, 'expanded'),
       CALENDAR_PREFS_DEFAULTS,
@@ -156,12 +156,11 @@ describe('the line under the nav row', () => {
     await waitFor(() => expect(view.queryByTestId('calendar-loading')).toBeNull())
     expect(view.queryByTestId(LINE)).toBeNull()
   })
-  it('opens the Calendars page on the phone', async () => {
+  it('is a button on the phone, and is there in the Agenda too', async () => {
     hub([cal('a', 'Family', { readBlocked: DOWN })])
-    const view = mountScreen()
-    fireEvent.click(await view.findByTestId(LINE))
-    expect(host.navigated).toEqual(['Calendars'])
-    expect(view.getByTestId(LINE).getAttribute('role')).toBe('button')
+    expect((await mountScreen().findByTestId(LINE)).getAttribute('role')).toBe('button')
+    cleanup()
+    expect((await mountAgenda().findByTestId(LINE)).getAttribute('role')).toBe('button')
   })
   it('is plain text on the wide layout, where the list is beside it', async () => {
     setHost({ wide: true })
@@ -178,8 +177,7 @@ describe('an empty view is not "nothing" when a shown calendar is blocked', () =
   const BODY = ENGLISH['v2.calendarApp.emptyBlocked.body'] ?? ''
   it('says so in the agenda', async () => {
     hub([cal('a', 'Family', { readBlocked: DOWN })])
-    prefs(withView(CALENDAR_PREFS_DEFAULTS, 'agenda'))
-    expect((await mountScreen().findByTestId('calendar-empty-agenda')).textContent).toContain(BODY)
+    expect((await mountAgenda().findByTestId('calendar-empty-agenda')).textContent).toContain(BODY)
   })
   it('says so in the month day list', async () => {
     hub([cal('a', 'Family', { readBlocked: DOWN })])
@@ -199,8 +197,8 @@ describe('an empty view is not "nothing" when a shown calendar is blocked', () =
   })
   it('keeps the plain empty texts when nothing shown is blocked', async () => {
     hub([cal('a', 'Family'), cal('b', 'Work', { readBlocked: DOWN })])
-    prefs(withHidden(withView(CALENDAR_PREFS_DEFAULTS, 'agenda'), 'b', true))
-    const view = mountScreen()
+    prefs(withHidden(CALENDAR_PREFS_DEFAULTS, 'b', true))
+    const view = mountAgenda()
     expect((await view.findByTestId('calendar-empty-agenda')).textContent).toContain(
       ENGLISH['v2.calendarApp.emptyAgenda.body'],
     )

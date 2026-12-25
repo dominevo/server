@@ -41,7 +41,26 @@ export function nextReconnectAction(
     return { kind: 'exhausted', attempts: attempt }
   }
   const base = Math.min(RECONNECT_POLICY.maxDelayMs, RECONNECT_POLICY.baseDelayMs * 2 ** attempt)
-  // ±20% jitter so a grid of players doesn't stampede the broker in unison.
-  const delayMs = Math.round(base * (0.8 + random() * 0.4))
-  return { kind: 'retry', delayMs }
+  return { kind: 'retry', delayMs: withJitter(base, random) }
+}
+
+/**
+ * The wait after an attempt that never left this client because the hub was
+ * not connected. It says nothing about the stream, so it has no attempt number
+ * and is never `exhausted`: a player outlives a hub outage of any length. The
+ * wait is only a fallback, the returning hub socket ends it. When the socket
+ * came back just before the refusal (`socketUp`), nothing is left to end it, so
+ * the wait is the short one.
+ */
+export function hubAwayReconnectAction(
+  socketUp: boolean,
+  random: () => number = Math.random,
+): ReconnectAction {
+  const wait = socketUp ? RECONNECT_POLICY.baseDelayMs : RECONNECT_POLICY.maxDelayMs
+  return { kind: 'retry', delayMs: withJitter(wait, random) }
+}
+
+/** ±20% jitter so a grid of players doesn't stampede the broker in unison. */
+function withJitter(delayMs: number, random: () => number): number {
+  return Math.round(delayMs * (0.8 + random() * 0.4))
 }

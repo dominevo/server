@@ -204,6 +204,14 @@ its absence fails only the app that asked, never the others. Two ways to depend 
   inside a function body), so the failure is a rejected promise the app can catch and degrade from.
   The right choice for an optional feature (orientation on a player).
 
+**A default import of a host module can become the whole module.** `import X from '<id>'` and
+`(await import('<id>')).default` compile to `__toESM(require('<id>')).default`. esbuild takes the module's
+own default only when the module says `__esModule` and the importing package is not `"type": "module"`;
+in a `"type": "module"` package it follows Node and hands over the whole module, so `X.getItem` is
+undefined on the phone while every spec over the source, with its stand-in modules, stays green. The specs
+that show it run the built bundle: `plugin-bundle-host-modules.spec.ts` of the media app evaluates both
+bundles as the viewer does and waits for the storage to be read and written.
+
 Web is a first-class target: `index.web.js` is the same source, and the web viewer provides all
 thirteen ids (the volume manager as a stub), with `react-native` mapped to react-native-web.
 
@@ -220,7 +228,7 @@ numbers. Exports, grouped:
 | Hub addresses and media | `useHubUrl()`, `useAuthHeaders()`, `useKitMediaOrigin()`; an addon's own data-plane route is `useHubUrl()('/addon/<id>/<prefix>/<path>')` with `useAuthHeaders()` |
 | Identity and language | `useKitIsAdmin()`, `useKitLanguage()`, `useT()` (the viewer's catalog first, your fallback text second) |
 | Theme | `useKitTheme()`: `colors`, `spacing`, `radius`, `typography`; no hex values in an app |
-| App structure (API 4) | `AppSections` (1 to 4 sections plus the Settings entry), `useAppSectionsHidden`, `useAppSectionsSettingsAction` |
+| App structure (API 4, 26) | `AppSections` (1 to 5 sections, `KIT_MAX_APP_SECTIONS`; 1 to 4 on a host before API 26; the bar has a Settings entry with two to four), `useAppSectionsHidden`, `useAppSectionsSettingsAction` (Settings as a toolbar action, with one section or five) |
 | Bottom bar inset (API 8, 13) | `useKitBottomInset()` (points the floating bar covers; 0 without a bar), `kitScrollBottomPadding(base, inset)` for a list; `KitScreenScroll` (API 13), a ScrollView that adds the inset itself |
 | Toolbar and shell bar | `ScreenToolbar`, `useKitShellHeader` (deprecated), `useKitShellImmersive`, `useKitShellTopInset`, `useHostBack`, `useNonRestorableRoute` |
 | Lists and tables | `DataList`, `DataListRow` (API 4: columns, groups, row controls, menus), `EmptyState`, `SkeletonBox`, `MenuRow` |
@@ -228,9 +236,12 @@ numbers. Exports, grouped:
 | Dialogs and feedback | `useConfirm`, `useNotice`, `haptics`, `Icon`, `logger` |
 | Devices | `DeviceControls`, `DeviceEvents` |
 | Platform | `kitOrientation` (guarded lock/unlock) |
+| Assistant (API 27) | `useKitAi()`: availability, consent, `generate`, `structured`, `stream`, `translate`, `chat`; an app reads where the text goes (`reach`), never an engine. Every requirement is `not-supported` while the viewer does not offer its Assistant page |
+| Desktop keys (API 28) | `useKitKeepKeys(keys, active)`, `KIT_KEEPABLE_KEYS`: keeps Ctrl plus a letter from the desktop window's menu while the surface has the keyboard |
+| Notification rules of the apps (API 29; what the hub knows of their destinations, API 30) | `AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`; `absent` (a hub without app rules) is not an empty list, and `useAppRules` with scope `'all'` behind a `RuleForm` needs `ownerUserId` |
 
 An app guards an export that arrived after its declared `hostApi` with
-`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except the API 5 to 8 rows (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
+`typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except what is marked with a later API (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).
 
 Net tools keeps `hostApi: 5` and picks its multi-host shell at runtime: `supportsMultiHost(kit)`
 (`packages/addon-net-tools/src/rn-app/net-gate.ts`) feature-detects the host API 9 pieces
@@ -322,7 +333,8 @@ runs that source. There is no second copy. Why each step exists:
   backwards compatible raises `HOST_API`; an addition that an old bundle does not need does not.
 - **Declare the lowest number that contains what you use.** The admin surfaces (`StatusPill`,
   `StatTile`, `KeyValueCard`, `SegmentedTabs`, `LogView`, `JobProgress`, `SecretField`, `FormSheet`)
-  need 5; `AppSections`, the toolbar's two-action
+  need 5; a fifth section in `AppSections` needs 26 (an app that also runs on an older host hands over
+  at most `KIT_MAX_APP_SECTIONS ?? 4`); `AppSections`, the toolbar's two-action
   rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the three lazy modules, `DataList`,
   `DeviceControls`, `SettingsSchemaForm` and `useKitIsAdmin` need 2. A bundle that declares higher
   than it needs locks out viewers it would have worked on.
@@ -344,7 +356,8 @@ runs that source. There is no second copy. Why each step exists:
 4. The app imports only host ids, relative files and pure-JS dependencies; `react-native` and the
    viewer-kit types come from an ambient declaration (`packages/addon-net-tools/src/rn-app/host-modules-ambient.ts`
    is the full one, the example has the small one).
-5. At most four sections plus Settings; every section has an icon and starts with `ScreenToolbar`;
+5. At most five sections (four on a host before API 26); with five, Settings is not in the bar but the
+   toolbar action of `useAppSectionsSettingsAction`; every section has an icon and starts with `ScreenToolbar`;
    lists are `DataList` / `DataListRow`; a pushed screen hides the selector and answers Back.
 6. Colours, spacing and text sizes come from `useKitTheme()`; no hex, no fixed palette.
 7. A hub read that failed is an error state with Retry; not-yet-known is a skeleton; empty is an
@@ -381,15 +394,26 @@ targets and icons are those of the builtin `native` declarations.
   (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
   leave an invisible one swallowing touches on iOS.
 - **Calendar's Notifications pages** (`NotificationsScreen.tsx`, `NotifyCalendarScreen.tsx`,
-  `calendar-notify-context.tsx`, `calendar-notify-model.ts`). Each person's own settings, read once
-  per app through `calendar-notifications.getMine` and shared by the two pages, the entry row above
+  `calendar-notify-context.tsx`, `calendar-notify-model.ts`, `calendar-notify-hub.ts`). Each person's own
+  settings are the calendars' `reminders` rule, read once per app through `app-rules` (`list` for the rule,
+  `listSources` for the devices that may be chosen) and shared by the two pages, the entry row above
   the calendars and the event form. Only what the hub confirmed is drawn, held in one place that reads
   and changes both write. A change is a function of the newest answer, run when its turn in the queue
   comes, so two quick taps on one calendar never undo each other; a failed change says so and the hub
   is read again before the next one goes. Opening either page reads the hub again behind the values
-  shown. A saved device the hub no longer offers is shown as unavailable and kept until the person
-  removes it: only an empty choice reads "All". A calendar followed for the first time takes the answer's
-  `suggestedReminders` (the app holds no default), a calendar switched off keeps its list, and an
+  shown. A change is saved on the revision it was built on; when somebody saved in between, it is made
+  again on the newer rule. The page reads each chosen device in the rule's `knownTargets`
+  ([addon-rules.md](addon-rules.md), "At the door"), which every saved change answers again: one that is switched off is
+  marked "Notifications switched off", one that is gone is shown as unavailable and kept until the person removes it,
+  and a device an administrator gave has its name although the person is not offered it. In the picker a device not
+  chosen yet is marked by `enabled` of its option. An empty choice reads "None chosen" and nobody is told. While
+  reminders are on and none is chosen, or every chosen device is known to be switched off or gone, a warning above
+  the settings says that no reminder is sent; it opens the picker when there is something to pick or remove. Without
+  `knownTargets` nothing is known about any chosen device: no warning, and the row and a device without a name say that
+  it cannot be checked right now. A chosen device that is missing from `targetOptions` is not called gone for that: the
+  options may be incomplete. None chosen still warns, also with `targetOptions: null`.
+  A calendar followed for the first time takes the
+  `suggestedReminders` of the rule kind's defaults (the app holds no default), a calendar switched off keeps its list, and an
   answer that has not come is a placeholder, never "off". A hub that refuses the read as an
   unknown procedure (`NOT_FOUND`, `calendar-hub-errors.ts`) has no such feature and draws no entry row;
   any other failure is said, with Retry. The event form sends an event's own `reminders` / `allDayReminder` only when they changed

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1645 shared schemas.**
+**1675 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -594,6 +594,78 @@ Enum: `"deviceNotEligible" \| "appleIntelligenceNotEnabled" \| "modelNotReady" \
 
 Enum: `"admin" \| "user"`
 
+### `AppRuleChangeResultSchema`
+
+- `{ status: "saved"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "done" }`
+- `{ status: "invalid"; issues: RuleIssueSchema[] }`
+- `{ status: "conflict"; rule: { id: string; kindId: string; name: string; enabled: boolean; ownerUserId: string \| null; config: Record<string, unknown>; rev: number; targets: RuleTargetsSchema; summary?: string; readOnly?: boolean; lastSentAt?: number; createdAt: number; updatedAt: number; knownTargets?: AppRuleKnownTargetSchema[] } }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
+
+### `AppRuleKnownTargetSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `enabled`: `boolean`
+
+### `AppRuleListSchema`
+
+- `rules`: `AppRuleSchema[]`
+- `sources`: `AppRuleSourceStatusSchema[]`
+
+### `AppRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targets`: `AppRuleTargetsSchema`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `knownTargets?`: `AppRuleKnownTargetSchema[]`
+- `addonId`: `string`
+- `ownerName?`: `string`
+
+### `AppRuleSourceSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
+- `kinds`: `RuleKindSchema[]`
+
+### `AppRuleSourcesSchema`
+
+- `sources`: `AppRuleSourceSchema[]`
+- `targetOptions`: `AppRuleTargetOptionSchema[] \| null`
+
+### `AppRuleSourceStatusSchema`
+
+- `addonId`: `string`
+- `status`: `"ok" \| "partial" \| "unavailable"`
+- `skipped?`: `number`
+- `skippedIds?`: `string[]`
+
+### `AppRuleTargetOptionSchema`
+
+- `id`: `string`
+- `label`: `string`
+- `kindId?`: `string`
+- `enabled?`: `boolean`
+
+### `AppRuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
+- `{ kind: "not-shown" }`
+
 ### `ArchiveEntrySchema`
 
 - `path`: `string`
@@ -1144,11 +1216,6 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 - `id?`: `string`
 - `data`: `Record<string, unknown>`
 
-### `CalendarAllDayTimeSchema`
-
-- `daysBefore`: `number`
-- `minuteOfDay`: `number`
-
 ### `CalendarCreateEventInputSchema`
 
 - `calendarId`: `string`
@@ -1158,6 +1225,23 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 - `calendarId`: `string`
 - `eventId`: `string`
+
+### `CalendarDigestAdoptInputSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string`
+- `config`: `Record<string, unknown>`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+- `generatedAt?`: `number`
+- `settled?`: `{ windowEndMs: number; targetIds: string[] }`
+
+### `CalendarDigestAdoptOutputSchema`
+
+- `status`: `"adopted" \| "already" \| "refused"`
+- `reason?`: `string`
 
 ### `CalendarEntrySchema`
 
@@ -1282,41 +1366,6 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 - `{ ok: true; event?: CalendarEventSchema; leftInSource?: CalendarMoveFollowUpSchema; changesNotSaved?: CalendarMoveFollowUpSchema }`
 - `{ ok: false; reason: CalendarMoveRefusalReasonSchema; detail?: string; losses?: CalendarMoveLossSchema[]; outcomeUnknown?: true }`
 
-### `CalendarNotificationDestinationSchema`
-
-- `id`: `string`
-- `label`: `string`
-- `kind`: `string`
-
-### `CalendarNotificationsAnswerSchema`
-
-- `settings`: `MyCalendarNotificationsSchema`
-- `destinationOptions`: `CalendarNotificationDestinationSchema[]`
-- `suggestedReminders`: `CalendarReminderSchema[]`
-
-### `CalendarNotificationsPatchSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-
-### `CalendarNotificationsRuleSchema`
-
-- `userId`: `string`
-- `userName`: `string`
-- `settings`: `MyCalendarNotificationsSchema`
-
-### `CalendarNotificationsSetForInputSchema`
-
-- `remindersEnabled?`: `boolean`
-- `followed?`: `Record<string, FollowedCalendarSchema \| null>`
-- `allDayTime?`: `CalendarAllDayTimeSchema`
-- `mute?`: `{ untilMs: number \| null } \| null`
-- `destinationIds?`: `string[]`
-- `userId`: `string`
-
 ### `CalendarPreferenceEntrySchema`
 
 - `visible?`: `boolean`
@@ -1412,7 +1461,7 @@ Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unava
 ### `CameraControlEntrySchema`
 
 - `{ kind: "action"; actionId: string; name: string; needsInput: boolean; notification?: CameraControlNotificationSchema }`
-- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; tone?: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; thermal?: { current: number \| null; target: number \| null; targetRange: { low: number; high: number } \| null; unit: "°C" \| "°F" }; confirm: boolean; guarded: boolean; notification?: CameraControlNotificationSchema }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; tone?: "success" \| "warning" \| "danger" \| "primary" \| "heat" \| "info" \| "muted"; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; thermal?: { current: number \| null; target: number \| null; targetRange: { low: number; high: number } \| null; unit: "°C" \| "°F" }; confirm: boolean; guarded: boolean; notification?: CameraControlNotificationSchema }`
 
 ### `CameraControlFamilySchema`
 
@@ -2175,7 +2224,7 @@ Enum: `"numeric" \| "select" \| "text" \| "datetime"`
 ### `CoreBlockSourceSchema`
 
 - `{ kind: "code" }`
-- `{ kind: "recipe"; recipe: { when: { kind: "all"; children: self[] } \| { kind: "any"; children: self[] } \| { kind: "not"; child: self } \| { kind: "device-becomes"; id?: string; deviceId: number; cap: string; fieldPath: string; becomes?: string \| number \| boolean; operator?: "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"; value?: number \| string \| boolean \| number[]; for?: {…}; edge?: boolean; forMs?: number; debounceMs?: number; principal?: {…} } \| { kind: "device-event"; id?: string; category: string; deviceId?: number } \| { kind: "device-fired"; id?: string; deviceId: number; eventIds?: string[]; sourceIds?: string[]; kinds?: EventVocabularyKindSchema[]; match?: {…}[] } \| { kind: "device-fault-raised"; id?: string; deviceId: number; codes: string[] } \| { kind: "schedule"; id?: string; at?: {…} \| {…} \| {…} \| {…}; days?: ("mon" \| "tue" \| "wed" \| "thu" \| "fri" \| "sat" \| "sun")[]; cron?: string } \| { kind: "manual"; id?: string } \| { kind: "interval"; id?: string; minutes: number } \| { kind: "detection"; id?: string; subjects: ({…} \| {…} \| {…} \| {…} \| {…})[]; deviceIds: number[]; zones?: string[]; minScore?: number } \| { kind: "stationary"; id?: string; deviceIds: number[]; subjects?: ({…} \| {…} \| {…} \| {…} \| {…})[]; zones?: string[]; phase: "appeared" \| "departed" } \| { kind: "audio"; id?: string; deviceId?: number; labels?: string[]; minScore?: number; loudDbfs?: number } \| { kind: "device-is"; deviceId: number; cap: string; fieldPath: string; operator: "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| "lte" \| "contains" \| "in"; value: string \| number \| boolean \| (string \| number)[] \| {…}; unit?: string; for?: {…} } \| { kind: "device-fault-is"; deviceId: number; codes: string[] } \| { kind: "stationary-present"; deviceId: number; subjects?: ({…} \| {…} \| {…} \| {…} \| {…})[]; zones?: string[]; minCount?: number } \| { kind: "expression"; expr: string; bindings: Record<string, {…} \| {…} \| {…}>; for?: {…} } \| { between?: {…}; days?: ("mon" \| "tue" \| "wed" \| "thu" \| "fri" \| "sat" \| "sun")[]; preset?: "day" \| "night"; modes?: {…}; kind: "time-is" } \| { kind: "triggered-by"; leafIds: string[] }; actions: ({ kind: "wait"; enabled?: boolean; seconds: number \| {…}; unit?: "seconds" \| "minutes" \| "hours"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[] } \| { kind: "command"; enabled?: boolean; target: {…} \| {…} \| {…}; actionId: string; args?: Record<string, unknown>; argUnits?: Record<string, string>; onFor?: {…}; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[]; continueOnError?: true } \| { kind: "stop"; enabled?: boolean; reason: string; outcome: "ok" \| "failed"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "set"; enabled?: boolean; vars: Record<string, string \| number \| boolean>; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "choose"; enabled?: boolean; branches: {…}[]; else?: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "wait-until"; enabled?: boolean; when: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; timeoutS: number \| {…}; onTimeout: "continue" \| "stop" } \| { kind: "parallel"; enabled?: boolean; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "repeat"; enabled?: boolean; loop: {…} \| {…} \| {…} \| {…}; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "action"; enabled?: boolean; actionId: string; variables?: Record<string, string \| number \| boolean>; continueOnError?: true } \| { kind: "notify"; enabled?: boolean; targetId: string; title?: string; body: string; buttons?: {…}[]; continueOnError?: true } \| { kind: "probe"; enabled?: boolean; host: string; port: number \| {…}; timeoutSeconds: number \| {…}; expect?: "reachable" \| "unreachable"; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "http-request"; enabled?: boolean; method: "GET" \| "POST" \| "PUT" \| "PATCH" \| "DELETE"; url: string; headers?: Record<string, string>; body?: string; timeoutSeconds: number \| {…}; expect?: {…}; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "code"; enabled?: boolean; code: string })[]; runMode?: { mode: "single" } \| { mode: "restart" } \| { mode: "queued"; max: number } \| { mode: "parallel"; max: number } \| { mode: "cooldown"; minutes: number }; keepTraces?: number; template?: { templateId: string; values: Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[] \| (Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[] \| (Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[]>)[]>)[]>; codeHash?: string; problems?: {…}[] } } \| pipe }`
+- `{ kind: "recipe"; recipe: { when: { kind: "all"; children: self[] } \| { kind: "any"; children: self[] } \| { kind: "not"; child: self } \| { kind: "device-becomes"; id?: string; deviceId: number; cap: string; fieldPath: string; becomes?: string \| number \| boolean; operator?: "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"; value?: number \| string \| boolean \| number[]; for?: {…}; edge?: boolean; forMs?: number; debounceMs?: number; principal?: {…} } \| { kind: "device-event"; id?: string; category: string; deviceId?: number } \| { kind: "device-fired"; id?: string; deviceId: number; eventIds?: string[]; sourceIds?: string[]; kinds?: EventVocabularyKindSchema[]; match?: {…}[] } \| { kind: "device-fault-raised"; id?: string; deviceId: number; codes: string[] } \| { kind: "schedule"; id?: string; at?: {…} \| {…} \| {…} \| {…}; days?: ("mon" \| "tue" \| "wed" \| "thu" \| "fri" \| "sat" \| "sun")[]; cron?: string } \| { kind: "manual"; id?: string } \| { kind: "interval"; id?: string; minutes: number } \| { kind: "detection"; id?: string; subjects: ({…} \| {…} \| {…} \| {…} \| {…})[]; deviceIds: number[]; zones?: string[]; minScore?: number } \| { kind: "stationary"; id?: string; deviceIds: number[]; subjects?: ({…} \| {…} \| {…} \| {…} \| {…})[]; zones?: string[]; phase: "appeared" \| "departed" } \| { kind: "audio"; id?: string; deviceId?: number; labels?: string[]; minScore?: number; loudDbfs?: number } \| { kind: "device-is"; deviceId: number; cap: string; fieldPath: string; operator: "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| "lte" \| "contains" \| "in"; value: string \| number \| boolean \| (string \| number)[] \| {…}; unit?: string; for?: {…} } \| { kind: "device-fault-is"; deviceId: number; codes: string[] } \| { kind: "stationary-present"; deviceId: number; subjects?: ({…} \| {…} \| {…} \| {…} \| {…})[]; zones?: string[]; minCount?: number } \| { kind: "expression"; expr: string; bindings: Record<string, {…} \| {…} \| {…}>; for?: {…} } \| { between?: {…}; days?: ("mon" \| "tue" \| "wed" \| "thu" \| "fri" \| "sat" \| "sun")[]; preset?: "day" \| "night"; modes?: {…}; kind: "time-is" } \| { kind: "triggered-by"; leafIds: string[] }; actions: ({ kind: "wait"; enabled?: boolean; seconds: number \| {…}; unit?: "seconds" \| "minutes" \| "hours"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[] } \| { kind: "command"; enabled?: boolean; target: {…} \| {…} \| {…}; actionId: string; args?: Record<string, unknown>; argUnits?: Record<string, string>; onFor?: {…}; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[]; continueOnError?: true } \| { kind: "stop"; enabled?: boolean; reason: string; outcome: "ok" \| "failed"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "set"; enabled?: boolean; vars: Record<string, string \| number \| boolean>; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "choose"; enabled?: boolean; branches: {…}[]; else?: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "wait-until"; enabled?: boolean; when: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; timeoutS: number \| {…}; onTimeout: "continue" \| "stop" } \| { kind: "parallel"; enabled?: boolean; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "repeat"; enabled?: boolean; loop: {…} \| {…} \| {…} \| {…}; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "action"; enabled?: boolean; actionId: string; variables?: Record<string, string \| number \| boolean>; continueOnError?: true } \| { kind: "notify"; enabled?: boolean; targetId: string; title?: string; body: string; buttons?: {…}[]; continueOnError?: true } \| { kind: "probe"; enabled?: boolean; host: string; port: number \| {…}; timeoutSeconds: number \| {…}; expect?: "reachable" \| "unreachable"; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "http-request"; enabled?: boolean; method: "GET" \| "POST" \| "PUT" \| "PATCH" \| "DELETE"; url: string; headers?: Record<string, string>; body?: string; timeoutSeconds: number \| {…}; expect?: {…}; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "code"; enabled?: boolean; code: string })[]; runMode?: { mode: "single" } \| { mode: "restart" } \| { mode: "queued"; max: number } \| { mode: "parallel"; max: number } \| { mode: "cooldown"; minutes: number }; keepTraces?: number; template?: { templateId: string; values: Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[] \| (Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[] \| (Record<string, number \| string \| boolean \| number[] \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| (Record<string, unknown>)[]>)[]>)[]>; codeHash?: string; problems?: {…}[] } } \| { triggers: ({ kind: "device-state"; deviceId: number; cap: string; fieldPath: string; becomes?: string \| number \| boolean; edge?: boolean; forMs?: number; debounceMs?: number } \| { kind: "device-event"; category: string; deviceId?: number } \| { kind: "schedule"; cron: string } \| { kind: "manual" } \| { kind: "detection"; classes: string[]; deviceIds: number[]; zones?: string[]; minScore?: number } \| { kind: "stationary"; deviceIds: number[]; classes?: string[]; zones?: string[]; phase: "appeared" \| "departed" } \| { kind: "interval"; minutes: number })[]; conditions?: { kind: "all"; children: self[] } \| { kind: "any"; children: self[] } \| { kind: "not"; child: self } \| { kind: "condition"; deviceId: number; cap: string; fieldPath: string; operator: "eq" \| "ne" \| "gt" \| "gte" \| "lt" \| "lte" \| "contains" \| "in"; value: string \| number \| boolean \| (string \| number)[] \| {…}; unit?: string } \| { kind: "expression"; expr: string; bindings: Record<string, {…} \| {…} \| {…}> } \| { kind: "stationary-present"; deviceId: number; classes?: string[]; zones?: string[] }; actions: ({ kind: "wait"; enabled?: boolean; seconds: number \| {…}; unit?: "seconds" \| "minutes" \| "hours"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[] } \| { kind: "command"; enabled?: boolean; target: {…} \| {…} \| {…}; actionId: string; args?: Record<string, unknown>; argUnits?: Record<string, string>; onFor?: {…}; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; else?: ({…} \| {…})[]; continueOnError?: true } \| { kind: "stop"; enabled?: boolean; reason: string; outcome: "ok" \| "failed"; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "set"; enabled?: boolean; vars: Record<string, string \| number \| boolean>; if?: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} } \| { kind: "choose"; enabled?: boolean; branches: {…}[]; else?: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "wait-until"; enabled?: boolean; when: {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…}; timeoutS: number \| {…}; onTimeout: "continue" \| "stop" } \| { kind: "parallel"; enabled?: boolean; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "repeat"; enabled?: boolean; loop: {…} \| {…} \| {…} \| {…}; steps: ({…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…} \| {…})[] } \| { kind: "action"; enabled?: boolean; actionId: string; variables?: Record<string, string \| number \| boolean>; continueOnError?: true } \| { kind: "notify"; enabled?: boolean; targetId: string; title?: string; body: string; buttons?: {…}[]; continueOnError?: true } \| { kind: "probe"; enabled?: boolean; host: string; port: number \| {…}; timeoutSeconds: number \| {…}; expect?: "reachable" \| "unreachable"; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "http-request"; enabled?: boolean; method: "GET" \| "POST" \| "PUT" \| "PATCH" \| "DELETE"; url: string; headers?: Record<string, string>; body?: string; timeoutSeconds: number \| {…}; expect?: {…}; retryUntilSeconds?: number \| {…}; saveAs?: string; continueOnError?: true } \| { kind: "code"; enabled?: boolean; code: string })[]; runMode?: { mode: "single" } \| { mode: "restart" } \| { mode: "queued"; max: number } \| { mode: "parallel"; max: number } \| { mode: "cooldown"; minutes: number }; keepTraces?: number } }`
 - `{ kind: "composition"; composition: { target: { kind: "new"; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; role?: "siren" \| "floodlight" \| "spotlight" \| "pir-sensor" \| "chime" \| "autotrack" \| "nightvision" \| "privacy-mask" \| "doorbell" \| "cover-blind" \| "cover-shutter" \| "cover-awning" \| "cover-curtain" \| "cover-garage" \| "cover-gate" \| "cover-door" \| "cover-window" \| "binary-helper" \| "outlet" \| "switch-heater" \| "switch-fan" \| "switch-light" \| "poe-port" \| "climate-ac" \| "climate-thermostat" \| "climate-floor" \| "climate-radiator" \| "climate-heater" \| "climate-heat-pump-circuit" \| "climate-vehicle" \| "lock-vehicle" \| "media-player-tv" \| "motion-sensor" \| "contact-sensor" \| "leak-sensor" \| "smoke-sensor" \| "co-sensor" \| "gas-sensor" \| "tamper-sensor" \| "vibration-sensor" \| "connectivity-sensor" \| "sound-sensor" \| "binary-sensor" \| "temperature-sensor" \| "humidity-sensor" \| "ambient-light-sensor" \| "pressure-sensor" \| "wind-sensor" \| "rain-sensor" \| "uv-sensor" \| "solar-radiation-sensor" \| "soil-moisture-sensor" \| "power-sensor" \| "energy-sensor" \| "voltage-sensor" \| "current-sensor" \| "air-quality-sensor" \| "ambient-monitor" \| "battery-sensor" \| "numeric-sensor" \| "enum-sensor" \| "datetime-sensor" \| "generic-sensor" \| "numeric-control" \| "select-control" \| "text-control" \| "datetime-control" \| "mobile-push-notifier" \| "messaging-notifier" \| "email-notifier" \| "generic-notifier" \| "ir-transmitter" \| "vm" \| "app-container" \| "lxc" \| "app" \| "host" \| "ups" \| "phone" \| "tablet" \| "e-reader" \| "watch" \| "other" } \| { kind: "existing"; device: {…} }; features: ({ kind: "fields"; cap: string; enabled?: boolean; offFields?: string[]; customizeKind?: "power-source" \| "lock-door-sensor" \| "follow-switch"; fields: Record<string, {…} \| {…} \| {…} \| {…} \| {…}>; items?: Record<string, {…}>; commands?: Record<string, {…} \| {…} \| {…}>; contributedBy?: {…} } \| { kind: "passthrough"; cap: string; enabled?: boolean; source: {…} } \| { kind: "capLink"; cap: string; linkId: string; enabled?: boolean; source: {…} })[]; helper?: { kind: "input"; variant: "toggle"; initial: boolean } \| { kind: "input"; variant: "number"; min: number; max: number; step: number; unit?: string; initial?: number } \| { kind: "input"; variant: "select"; options: string[]; initial: string } \| { kind: "input"; variant: "text"; maxLength?: number; initial?: string } \| { kind: "input"; variant: "datetime"; mode: "date" \| "time" \| "datetime"; initial?: string } \| { kind: "grid"; fps: number; publishedProfiles: ("high" \| "mid" \| "low")[]; cells: {…}[] } \| { kind: "crop"; source: {…}; rect: {…}; aspect: "16:9" \| "4:3" \| "1:1" \| "free"; fps: number; publishedProfiles: ("high" \| "mid" \| "low")[] } \| { kind: "terminal"; terminalId: string } \| { kind: "group"; templateId: "temperature" \| "humidity" \| "pressure" \| "illuminance" \| "power" \| "energy" \| "battery" \| "numeric" \| "motion" \| "contact" \| "leak" \| "smoke" \| "occupancy" \| "binary" \| "switch" \| "light" \| "fan" \| "cover" \| "valve" \| "lock" \| "media-player" \| "climate"; aggregate: "mean" \| "median" \| "min" \| "max" \| "sum" \| "any" \| "all"; members: {…}[]; active?: "at-least-one" \| "all" } \| { kind: "statistic"; stat: "min" \| "max" \| "mean" \| "sum" \| "count" \| "change"; window: {…} \| {…}; source: {…} } \| { kind: "integral"; reset: "never" \| "daily" \| "weekly" \| "monthly"; output: "energy" \| "meter"; source: {…} } \| { kind: "threshold"; source: {…}; high: number; low: number; onForMs: number; offForMs: number } \| { kind: "arithmetic"; op: "sum" \| "difference" \| "ratio"; inputs: {…}[] } \| { kind: "expression"; expr: string; inputs: {…}[]; output: "number" \| "boolean" } \| { kind: "derivative"; window: {…}; per: "second" \| "minute" \| "hour"; source: {…} } } }`
 
 ### `CoreBlockStatusSchema`
@@ -2218,7 +2267,7 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `isAdmin?`: `boolean = false`
 - `allowedProviders?`: `undefined`
 - `allowedDevices?`: `undefined`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| { type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]`
 
 ### `CustomActionInputSchema`
 
@@ -2229,7 +2278,79 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 ### `CustomModelDescriptorSchema`
 
 - `stepId`: `string`
-- `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: pipe; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
+- `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: { weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
+
+### `DashboardAccessSchema`
+
+Enum: `"owner" \| "edit" \| "view"`
+
+### `DashboardCreateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `DashboardRefusedSchema`
+
+### `DashboardDeleteResultSchema`
+
+- `{ status: "deleted" }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: "not-allowed" }`
+
+### `DashboardDuplicateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: "invalid"; message: string }`
+
+### `DashboardGetResultSchema`
+
+- `{ status: "ok"; dashboard: DashboardSchema }`
+- `{ status: "not-found" }`
+
+### `DashboardPageSummarySchema`
+
+- `id`: `string`
+- `title`: `string`
+- `icon?`: `string`
+
+### `DashboardRefusedSchema`
+
+- `{ status: "refused"; code: "not-allowed" }`
+- `{ status: "refused"; code: "invalid"; message: string }`
+- `{ status: "refused"; code: "device-not-visible"; deviceIds: number[] }`
+- `{ status: "refused"; code: "device-not-allowed"; deviceIds: number[] }`
+
+### `DashboardSchema`
+
+- `id`: `string`
+- `ownerUserId`: `string`
+- `access`: `DashboardAccessSchema`
+- `revision`: `number`
+- `updatedAt`: `number`
+- `updatedBy`: `string`
+- `content`: `{ title: string; icon?: string; pages: ({ id: string; title: string; icon?: string; sections: ({ id: string; title: string; icon?: string; locationId?: string; widgets: {…}[] })[]; layouts: { phone?: {…}; tablet?: {…}; desktop?: {…} } })[] }`
+
+### `DashboardSummarySchema`
+
+- `id`: `string`
+- `title`: `string`
+- `icon?`: `string`
+- `ownerUserId`: `string`
+- `access`: `DashboardAccessSchema`
+- `revision`: `number`
+- `updatedAt`: `number`
+- `pages`: `DashboardPageSummarySchema[]`
+
+### `DashboardUpdateResultSchema`
+
+- `{ status: "saved"; dashboard: DashboardSchema }`
+- `{ status: "conflict"; current: DashboardSchema }`
+- `{ status: "not-found" }`
+- `DashboardRefusedSchema`
+
+### `DashboardUserCountSchema`
+
+- `total`: `number`
+- `shared`: `number`
 
 ### `DatabaseSnapshotRequestSchema`
 
@@ -2608,7 +2729,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -2626,7 +2747,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceRepointedReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -2783,12 +2904,12 @@ Enum: `"open" \| "closed"`
 
 ### `DeviceTilesBatchResultSchema`
 
-- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number } \| null)[]; revision: string }`
+- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "heat" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number } \| null)[]; revision: string }`
 - `{ unchanged: true }`
 
 ### `DeviceTilesResultSchema`
 
-- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number })[]; revision: string }`
+- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "heat" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number })[]; revision: string }`
 - `{ unchanged: true }`
 
 ### `DeviceTokenMintInputSchema`
@@ -3869,11 +3990,6 @@ Enum: `"replace" \| "add"`
 - `seriesFolder`: `string`
 - `existing`: `boolean`
 
-### `FollowedCalendarSchema`
-
-- `enabled`: `boolean`
-- `reminders`: `CalendarReminderSchema[]`
-
 ### `FollowedMovieSchema`
 
 - `kind`: `"movie"`
@@ -4433,7 +4549,7 @@ Enum: `"0" \| "90" \| "180" \| "270"`
 
 - `addonId`: `string`
 - `stepId`: `string`
-- `entries`: `({ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: pipe; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } })[]`
+- `entries`: `({ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: { weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } })[]`
 - `bundle`: `{ ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null }; bytes: number; sha256: string }`
 - `files`: `ModelBundleFileSchema[]`
 - `distribute`: `boolean`
@@ -4975,6 +5091,17 @@ Enum: `"manual"`
 ### `ListFaultTypesInputSchema`
 
 - `deviceId`: `number`
+
+### `ListRuleKindsInputSchema`
+
+- `locale?`: `"en" \| "it"`
+- `ownerUserId?`: `string`
+
+### `ListSourceRulesInputSchema`
+
+- `kindId?`: `string`
+- `ownerUserId?`: `string \| null`
+- `locale?`: `"en" \| "it"`
 
 ### `LiveViewerCountSchema`
 
@@ -5611,6 +5738,19 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 
 Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
+### `MediaAbsentEpisodeSchema`
+
+- `seasonNumber`: `number`
+- `episodeNumber`: `number`
+- `title`: `string \| null`
+- `airDate`: `string`
+- `state`: `"missing" \| "upcoming"`
+
+### `MediaAbsentEpisodesSchema`
+
+- `episodes`: `MediaAbsentEpisodeSchema[]`
+- `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
+
 ### `MediaBrowseFacetsSchema`
 
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
@@ -5642,6 +5782,10 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 ### `MediaBrowseSectionSchema`
 
 Enum: `"series" \| "movies" \| "videos" \| "titles"`
+
+### `MediaBrowseShelfSchema`
+
+Enum: `"continue" \| "recent"`
 
 ### `MediaBrowseSortBySchema`
 
@@ -5694,6 +5838,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `seriesTitle`: `string \| null`
 
 ### `MediaEpisodeSummarySchema`
@@ -5713,6 +5858,7 @@ Enum: `"title" \| "added" \| "year" \| "watched"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 
 ### `MediaFileInfoSchema`
@@ -5757,6 +5903,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `overview`: `string \| null`
 - `ids`: `{ tvdb: number \| null; tmdb: number \| null; imdb: string \| null }`
 - `fanartPath`: `string \| null`
@@ -5778,6 +5925,7 @@ Enum: `"off" \| "button" \| "auto"`
 - `writers`: `MediaPersonSchema[]`
 - `cast`: `MediaCastMemberSchema[]`
 - `guestStars`: `MediaCastMemberSchema[]`
+- `trailerUrl?`: `string \| null`
 
 ### `MediaItemKindSchema`
 
@@ -5805,6 +5953,7 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 
 ### `MediaMarkersSchema`
 
@@ -5933,6 +6082,7 @@ Enum: `"reported" \| "assumed"`
 - `playable`: `boolean`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
+- `watchState?`: `MediaWatchStateSchema`
 - `reason`: `MediaRecentReasonSchema`
 - `newEpisodeCount`: `number \| null`
 - `targetEpisode`: `MediaRecentTargetSchema \| null`
@@ -6080,7 +6230,7 @@ Enum: `"off" \| "on" \| "not-offered" \| "unreachable"`
 - `targetNodeId`: `string`
 - `modelId`: `string`
 - `format`: `"onnx" \| "coreml" \| "openvino" \| "tflite" \| "pt" \| "gguf"`
-- `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: pipe; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
+- `entry`: `{ id: string; name: string; description: string; formats: { onnx?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; coreml?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; openvino?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; tflite?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; pt?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean }; gguf?: { url: string; sizeMB: number; isDirectory?: boolean; files?: string[]; runtimes?: "python"[]; revision?: string; lastResort?: boolean } }; inputSize: { width: number; height: number }; inputChannels?: number; labels: ({ id: string; name: string; category?: string; description?: string; icon?: string })[]; inputLayout?: "nchw" \| "nhwc"; inputNormalization?: "zero-one" \| "imagenet" \| "none" \| "scrfd"; outputProbabilities?: boolean; preprocessMode?: "letterbox" \| "resize"; postprocessor?: <custom>; defaultConfidence?: number; defaultClassFloors?: Record<string, number>; gpuInferencePrecision?: "f32" \| "f16"; suppliedLabelFloors?: Record<string, number>; faceAlignment?: boolean; extraFiles?: ({ url: string; filename: string; sizeMB: number })[]; legacy?: boolean; metrics?: { map50?: number; p95LatencyMs?: Record<string, number> }; license?: { weights: string; code?: string; data?: { name: string; terms: string; url?: string }; upstream?: { name: string; url: string }; url?: string; attribution?: string; modifications?: string; hosting?: "dominevo-hf" \| "third-party" \| "built-in"; nonCommercial?: boolean }; group?: { family: string; tier: string; precision?: "fp32" \| "int8"; optimization?: "standard" \| "test"; resolution?: number }; provider?: "dominevo" \| "frigate" \| "scrypted" \| "custom"; classMap?: { mapping: Record<string, "person" \| "vehicle" \| "animal" \| "package">; preserveOriginal: boolean }; suppliesSteps?: ({ kind: "label"; stepId: "animal-classifier" \| "vehicle-classifier" \| "package-detection"; labelToEffect: Record<string, string>; uncovered: string[] } \| { kind: "crop"; stepId: "plate-detection" \| "face-detection"; rootLabels: string[]; parentMacro: "vehicle" \| "person"; childClass: "plate" \| "face"; rootInputPx?: number } \| { kind: "mask"; stepId: "segmentation" })[]; clip?: { textModelId: string; embeddingDim: number; vectorIndex: string; tokenizerFile: string; contextLength: number; padId: number; searchMinScore: number } }`
 
 ### `ModelDistributeResultSchema`
 
@@ -6236,14 +6386,6 @@ Array of `MotionSourceEnum`
 - `{ mode: "off" }`
 - `{ mode: "forever" }`
 - `{ mode: "until"; until: number }`
-
-### `MyCalendarNotificationsSchema`
-
-- `remindersEnabled`: `boolean`
-- `followed`: `Record<string, FollowedCalendarSchema>`
-- `allDayTime`: `CalendarAllDayTimeSchema`
-- `mute`: `{ untilMs: number \| null } \| null`
-- `destinationIds`: `string[]`
 
 ### `NativeCropBboxSchema`
 
@@ -6719,22 +6861,13 @@ Enum: `"webrtc" \| "hls"`
 - `name?`: `string`
 - `ref?`: `{ deviceId: number; userRef: string }`
 
-### `NcMediaFrameSchema`
-
-Enum: `"cropped" \| "full" \| "boxed"`
-
 ### `NcMediaImageSchema`
 
-Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
+Enum: `"clean" \| "crop" \| "none"`
 
 ### `NcMediaPolicySchema`
 
 - `image?`: `NcMediaImageSchema`
-- `showTriggerZone?`: `boolean`
-- `showSubjectPath?`: `boolean`
-- `attach?`: `"best" \| "best-matching" \| "keyFrame" \| "none"`
-- `frame?`: `NcMediaFrameSchema`
-- `zoneCrop?`: `boolean`
 - `gif?`: `boolean`
 - `clip?`: `boolean`
 - `audio?`: `boolean`
@@ -6869,7 +7002,6 @@ Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAl
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -6922,7 +7054,6 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -6951,7 +7082,6 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `confirm?`: `NcConfirmSchema`
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
-- `askVerdict?`: `boolean`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7788,7 +7918,6 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `url?`: `string`
 - `icon?`: `NotificationActionIconSchema`
 - `destructive?`: `boolean`
-- `verdict?`: `boolean`
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
@@ -8003,7 +8132,7 @@ Enum: `"image" \| "gif" \| "video" \| "audio"`
 
 - `integrationId`: `string`
 - `displayName`: `string`
-- `requestedScopes`: `pipe[]`
+- `requestedScopes`: `({ type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]`
 - `allowedRedirectPrefixes`: `string[]`
 - `allowedPrivateHostPaths?`: `string[]`
 - `requiresPkce?`: `boolean`
@@ -8199,6 +8328,11 @@ Enum: `"top-left" \| "top-center" \| "top-right" \| "middle-left" \| "middle-cen
 - `id`: `string`
 - `text`: `string`
 - `position`: `OsdVirtualAnchorEnum`
+
+### `OwnTileChoiceEntrySchema`
+
+- `deviceId`: `number`
+- `choice`: `{ primaryValue?: string; primaryControl?: string; secondaryControls?: string[] }`
 
 ### `PackageInstallationSchema`
 
@@ -9834,16 +9968,6 @@ Enum: `"none" \| "staging" \| "trained"`
 - `trackId`: `string`
 - `at?`: `number`
 
-### `RetrainVerdictSubjectSchema`
-
-- `trackId`: `string`
-- `className`: `string`
-- `label?`: `string`
-- `bbox?`: `{ x: number; y: number; w: number; h: number }`
-- `verdict`: `RetrainVerdictValueSchema`
-- `suggestedClass?`: `string`
-- `at?`: `number`
-
 ### `RetrainVerdictValueSchema`
 
 Enum: `"correct" \| "wrong" \| "wrong-label" \| "box-off"`
@@ -9899,6 +10023,42 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `codec?`: `string`
 - `resolution?`: `{ width: number; height: number }`
 
+### `RuleChangeResultSchema`
+
+- `{ status: "saved"; rule: SourceRuleSchema }`
+- `{ status: "done" }`
+- `{ status: "invalid"; issues: RuleIssueSchema[] }`
+- `{ status: "conflict"; rule: SourceRuleSchema }`
+- `{ status: "not-found" }`
+- `{ status: "refused"; code: string; message: string; deviceIds?: number[] }`
+
+### `RuleIssueSchema`
+
+- `path`: `string`
+- `message`: `string`
+
+### `RuleKindSchema`
+
+- `kindId`: `string`
+- `label`: `string`
+- `description?`: `string`
+- `icon`: `string`
+- `level`: `"personal" \| "admin"`
+- `houseRules?`: `"admin" \| "readable"`
+- `cardinality`: `"many" \| "one-per-person"`
+- `feature?`: `string`
+- `form`: `<custom>`
+- `defaults`: `Record<string, unknown>`
+- `deviceFields?`: `string[]`
+- `targetFields?`: `string[]`
+- `canTest`: `boolean`
+- `canCreate`: `boolean`
+
+### `RuleTargetsSchema`
+
+- `{ kind: "own-devices" }`
+- `{ kind: "ids"; ids: string[] }`
+
 ### `RunnerBootCheckSchema`
 
 - `checkedAtMs`: `number`
@@ -9925,7 +10085,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `audioStreamPick?`: `AudioStreamPickSchema`
 - `motionSources?`: `MotionSourcesSchema = ["analyzer"]`
 - `sessionTrigger?`: `SessionTriggerSchema`
-- `detectionSources?`: `pipe = ["pipeline"]`
+- `detectionSources?`: `DetectionSourceSchema[] = ["pipeline"]`
 - `pipelineEnabled?`: `boolean = true`
 - `steps?`: `({ addonId: string; modelId?: string; enabled?: boolean = true; children?: self[]; settings?: Record<string, unknown>; jumpDeviceKey?: string })[]`
 - `audio?`: `{ modelId?: string; enabled: boolean } \| null`
@@ -9993,6 +10153,29 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `source`: `"native" \| "assigned"`
 - `phase`: `string \| null`
 - `lastFetchedAt`: `number \| null`
+
+### `SaveAppRuleInputSchema`
+
+- `addonId`: `string`
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId?`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
+
+### `SaveSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `id?`: `string`
+- `ifRev?`: `number`
+- `ownerUserId`: `string \| null`
+- `name`: `string`
+- `enabled`: `boolean`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
 
 ### `SceneCheckSchema`
 
@@ -10322,10 +10505,15 @@ Enum: `"idle" \| "checking" \| "staging" \| "pending-restart" \| "awaiting-confi
 - `userId`: `string`
 - `grantedBy`: `string`
 - `grantedAt`: `number`
+- `level?`: `ShareLevelSchema`
+
+### `ShareLevelSchema`
+
+Enum: `"view" \| "edit"`
 
 ### `ShareResourceKindSchema`
 
-Enum: `"device" \| "notification-target"`
+Enum: `"device" \| "notification-target" \| "dashboard"`
 
 ### `ShareResourceSchema`
 
@@ -10418,6 +10606,27 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `base64`: `string`
 - `contentType`: `string`
 
+### `SourceRuleListSchema`
+
+- `rules`: `SourceRuleSchema[]`
+- `unreadable?`: `UnreadableSourceRuleSchema[]`
+
+### `SourceRuleSchema`
+
+- `id`: `string`
+- `kindId`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `rev`: `number`
+- `targets`: `RuleTargetsSchema`
+- `summary?`: `string`
+- `readOnly?`: `boolean`
+- `lastSentAt?`: `number`
+- `createdAt`: `number`
+- `updatedAt`: `number`
+
 ### `SsoBridgeClaimsSchema`
 
 - `userId`: `string`
@@ -10427,7 +10636,7 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `email?`: `string`
 - `displayName?`: `string`
 - `hubUrl?`: `string`
-- `scopes?`: `pipe[]`
+- `scopes?`: `({ type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]`
 - `redirectUri?`: `string`
 - `integrationId?`: `string`
 - `instanceId?`: `string`
@@ -10953,6 +11162,13 @@ Enum: `"jwt-signing-key"`
 
 Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
 
+### `TestSourceRuleInputSchema`
+
+- `kindId`: `string`
+- `ownerUserId`: `string \| null`
+- `config`: `Record<string, unknown>`
+- `locale?`: `"en" \| "it"`
+
 ### `TileContainerSchema`
 
 - `id`: `number`
@@ -10972,7 +11188,7 @@ Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-valu
 
 ### `TileRunResultSchema`
 
-- `{ status: "ok"; tile: { v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number } \| null; pending: boolean }`
+- `{ status: "ok"; tile: { v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "humidifier" \| "water-heater" \| "appliance" \| "pet-feeder" \| "pet-fountain" \| "vehicle" \| "energy" \| "weather" \| "presence" \| "group" \| "heat-pump" \| "gateway" \| "workload" \| "update" \| "notifier" \| "event-emitter" \| "image" \| "control" \| "generic"; role: string; shape: "square" \| "wide"; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "heat" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic" \| "sensor-binary.tamper" \| "sensor-binary.vibration" \| "sensor-binary.connectivity" \| "sensor-binary.sound" \| "sensor-binary.binary" \| "sensor-measurement.ambient" \| "sensor-measurement.humidity" \| "sensor-measurement.pressure" \| "sensor-measurement.illuminance" \| "sensor-measurement.wind" \| "sensor-measurement.rain" \| "sensor-measurement.uv" \| "sensor-measurement.solar-radiation" \| "sensor-measurement.soil-moisture" \| "sensor-measurement.power" \| "sensor-measurement.energy" \| "sensor-measurement.voltage" \| "sensor-measurement.current" \| "sensor-measurement.battery" \| "sensor-measurement.numeric" \| "sensor-measurement.enum" \| "sensor-measurement.timestamp" \| "sensor-measurement.air-quality" \| "humidifier.humidifier" \| "water-heater.water-heater" \| "appliance.washer" \| "appliance.dryer" \| "appliance.dishwasher" \| "pet-feeder.feeder" \| "pet-fountain.fountain" \| "vehicle.vehicle" \| "energy.system" \| "weather.station" \| "weather.forecast" \| "presence.person" \| "presence.phone" \| "group.group" \| "heat-pump.heat-pump" \| "gateway.gateway" \| "workload.workload" \| "update.update" \| "notifier.notifier" \| "event-emitter.event-emitter" \| "image.image" \| "control.number" \| "control.select" \| "control.text" \| "control.date-time"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" } \| null; primaryGated: boolean; accent?: "lighting" \| "power" \| "climate" \| "water" \| "access" \| "cover" \| "secured" \| "exposed" \| "safety" \| "media" \| "robot" \| "pet" \| "sensor" \| "system" \| "neutral"; lit?: boolean; primaryToggle?: true; pair?: ({ id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| "garage-close" \| "siren" \| null; needsInput: boolean; local: boolean; opposite?: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "sound" \| "feed" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" })[]; rowActions?: ({ id: string; keep?: true; parts: ({…} \| {…} \| {…} \| {…})[] })[]; oscillation?: { on: boolean \| null; horizontal?: {…}; vertical?: {…} }; secondary: ({ type: "level"; value: number \| null; step: number; unit?: "%" } \| { type: "speed"; value: number \| null; steps: number \| null; unit?: "%" } \| { type: "position"; value: number \| null; canStop: boolean; openValue?: number; closedValue?: number } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; thermal?: { current: number \| null; target: number \| null; targetRange: {…} \| null; unit: "°C" \| "°F" }; guarded: boolean; talk: boolean; remote?: true; notification?: { shown: boolean; byDefault: boolean }; activity?: { running: true; endsAt: number; progress?: number }; choiceFrom?: number; at: number } \| null; pending: boolean }`
 - `{ status: "refused"; reason: TileRunRefusalSchema }`
 
 ### `TileSectionsSchema`
@@ -10981,6 +11197,14 @@ Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-valu
 - `devices`: `number[]`
 - `locations`: `TileLocationSchema[]`
 - `containers`: `TileContainerSchema[]`
+- `sources?`: `TileSourceSchema[]`
+- `childLocations?`: `TileLocationSchema[]`
+
+### `TileSourceSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `deviceIds`: `number[]`
 
 ### `TimedRunOptionsSchema`
 
@@ -11447,6 +11671,12 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `packageName`: `string`
 - `results`: `UninstallNodeResultSchema[]`
 
+### `UnreadableSourceRuleSchema`
+
+- `id`: `string`
+- `kindId?`: `string`
+- `ownerUserId?`: `string \| null`
+
 ### `UnreleasedClaimSchema`
 
 - `deviceId`: `number`
@@ -11482,14 +11712,14 @@ Enum: `"uninstalled" \| "not-installed" \| "refused" \| "failed" \| "pending-rec
 - `isAdmin?`: `boolean`
 - `allowedProviders?`: `undefined`
 - `allowedDevices?`: `undefined`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[]`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| { type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[]`
 
 ### `UserSummarySchema`
 
 - `id`: `string`
 - `username`: `string`
 - `isAdmin?`: `boolean = false`
-- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| pipe)[] = []`
+- `scopes?`: `({ type: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } \| { type: "category"; target: "device" \| "system"; access: ("view" \| "create" \| "delete")[] } \| { type: "capability"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "addon"; target: string; access: ("view" \| "create" \| "delete")[] } \| { type: "device"; selector: { kind: "all" } \| { kind: "ids"; ids: number[] } \| { kind: "types"; types: ("camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload")[] } \| { kind: "areas"; areas: string[] } \| { kind: "locations"; locations: string[] }; access: ("view" \| "create" \| "delete")[]; includeLinked?: boolean })[] = []`
 - `totpEnabled?`: `boolean = false`
 - `hasPassword?`: `boolean = true`
 - `email?`: `string \| null = null`
@@ -11734,9 +11964,9 @@ Enum: `"not-supported" \| "budget-exhausted" \| "in-progress" \| "too-soon" \| "
 
 ### `webrtcClientHintsSchema`
 
-- `viewportWidth?`: `pipe`
-- `viewportHeight?`: `pipe`
-- `devicePixelRatio?`: `pipe`
+- `viewportWidth?`: `number?`
+- `viewportHeight?`: `number?`
+- `devicePixelRatio?`: `number?`
 - `downlinkMbps?`: `number`
 - `prefersTier?`: `string`
 - `intent?`: `"live" \| "clip"`

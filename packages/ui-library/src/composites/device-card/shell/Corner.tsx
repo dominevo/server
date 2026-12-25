@@ -61,6 +61,7 @@ export function Corner({ place, className, children, testId }: CornerProps): Rea
 
 const TONE_TEXT: Readonly<Record<CardTone, string>> = {
   primary: 'text-primary-text',
+  heat: 'text-heat',
   info: 'text-info',
   warning: 'text-warning',
   success: 'text-success',

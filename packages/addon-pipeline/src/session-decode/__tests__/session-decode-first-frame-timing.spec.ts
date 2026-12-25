@@ -15,7 +15,7 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { ForkedChildLike } from '../session-decode-coordinator.js'
-import { startSessionDecodePump, type FirstFrameTiming } from '../session-decode-pump.js'
+import { type FirstFrameTiming, startSessionDecodePump } from '../session-decode-pump.js'
 import type { VideoFrameSource } from '../video-frame-generator.js'
 import type { WorkerReply, WorkerRequest } from '../worker-protocol.js'
 import { testLease } from './test-lease-knobs.js'
@@ -174,10 +174,11 @@ describe('session-decode pump — first-frame timing report', () => {
       firstDecodeMs: 310,
       streamInfoProbed: false,
       decodeBackend: 'vaapi',
+      scalePath: 'scale_vaapi',
     })
     fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 4, height: 4, format: 'rgb' })
     await flush()
-    expect(seen[0]?.dial?.decodeBackend).toBe('vaapi')
+    expect(seen[0]?.dial).toMatchObject({ decodeBackend: 'vaapi', scalePath: 'scale_vaapi' })
   })
 
   it('reports nothing when the session ends before a first frame ever lands', async () => {

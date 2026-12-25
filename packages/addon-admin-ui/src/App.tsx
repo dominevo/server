@@ -1,5 +1,6 @@
 import {
   applyFleetQueryDefaults,
+  COMMAND_MUTATION_DEFAULTS,
   ConfirmDialogProvider,
   type CustomFieldRendererMap,
   type CustomFieldRendererProps,
@@ -162,6 +163,7 @@ const queryClient = new QueryClient({
       retry: false,
       refetchOnWindowFocus: false,
     },
+    mutations: COMMAND_MUTATION_DEFAULTS,
   },
 })
 // …except the fleet list, which every surface reads and which those two

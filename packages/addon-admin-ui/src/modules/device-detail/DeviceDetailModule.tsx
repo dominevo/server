@@ -1,4 +1,5 @@
 import {
+  COMMAND_MUTATION_DEFAULTS,
   ConfirmDialogProvider,
   ConnectedCameraCard,
   ConnectedDeviceCard,
@@ -39,7 +40,13 @@ import type { DeviceDetailModuleProps } from './types'
 /** One cache per mounted module when the host does not lend its own. */
 function useOwnQueryClient(lent: QueryClient | undefined): QueryClient {
   const [own] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5_000 } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, staleTime: 5_000 },
+          mutations: COMMAND_MUTATION_DEFAULTS,
+        },
+      }),
   )
   return lent ?? own
 }

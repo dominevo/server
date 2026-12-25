@@ -556,7 +556,10 @@
             "name": "calendars-read"
           },
           {
-            "name": "calendar-notifications"
+            "name": "notification-source"
+          },
+          {
+            "name": "calendar-digest-adoption"
           },
           {
             "name": "calendar-source"
@@ -609,6 +612,21 @@
         "capabilities": [
           {
             "name": "addon-pages"
+          }
+        ]
+      },
+      {
+        "id": "app-rules",
+        "category": "system",
+        "name": "App Rules",
+        "icon": "assets/app-rules/icon.svg",
+        "color": "#4f46e5",
+        "description": "The one place to read and change the notification rules every add-on offers (`notification-source`), with one set of access checks.",
+        "entry": "./dist/builtins/app-rules/index.js",
+        "protected": true,
+        "capabilities": [
+          {
+            "name": "app-rules"
           }
         ]
       },
@@ -681,6 +699,12 @@
           },
           {
             "name": "sharing"
+          },
+          {
+            "name": "dashboards"
+          },
+          {
+            "name": "device-removal-hook"
           },
           {
             "name": "device-credentials"

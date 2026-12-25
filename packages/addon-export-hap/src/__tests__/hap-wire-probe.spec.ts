@@ -7,6 +7,7 @@ import {
   Accessory,
   Characteristic,
   CharacteristicWarningType,
+  type HAPConnection,
   Service,
 } from '@homebridge/hap-nodejs'
 import type { IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
@@ -90,7 +91,7 @@ describe('hap wire probe', () => {
     expect(accessory.listenerCount('characteristic-warning')).toBe(0)
   })
 
-  it('logs a controller write to a television control, tagged with the device', () => {
+  it('logs a controller write to a television control, and not the state we push', async () => {
     const lines: Line[] = []
     const accessory = new Accessory('Salotto', 'a3c9c3c0-0000-4000-8000-000000000077')
     const tv = accessory.addService(Service.Television, 'Salotto', 'television')
@@ -101,7 +102,14 @@ describe('hap wire probe', () => {
     })
     buildHapWireProbe(bctx, accessory)
 
-    tv.getCharacteristic(Characteristic.RemoteKey).updateValue(Characteristic.RemoteKey.ARROW_UP)
+    // The accessory's own state, by both of the calls that set one.
+    tv.updateCharacteristic(Characteristic.Active, 1)
+    tv.setCharacteristic(Characteristic.ActiveIdentifier, 3)
+    expect(lines).toEqual([])
+
+    await tv
+      .getCharacteristic(Characteristic.RemoteKey)
+      .handleSetRequest(Characteristic.RemoteKey.ARROW_UP, boundaryFake<HAPConnection>({}))
 
     const line = lines.find((l) => l.msg.includes('wrote a television control'))
     expect(line?.tags).toEqual({ deviceId: 77 })

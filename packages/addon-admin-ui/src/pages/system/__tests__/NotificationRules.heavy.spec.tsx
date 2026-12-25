@@ -6,24 +6,35 @@
  * enabled toggle + delete-confirm wiring, and that the create modal builds a
  * valid `NcRuleInput` (empty conditions, selected targets).
  */
-import { selectOption, selectOptionValues, selectShowing } from '@dominevo/ui-library/testing'
+
+import type { System } from '@dominevo/sdk'
 import type {
+  AppRule,
+  AppRuleList,
+  AppRuleSources,
   NcConditionDescriptor,
   NcRule,
   NcRuleLastRuns,
   NcSnooze,
+  RuleChangeResult,
   Target,
 } from '@dominevo/types'
 import { NC_AUDIO_DB_OFFERED, NC_CONDITION_CATALOG } from '@dominevo/types'
-import type { System } from '@dominevo/sdk'
-import { ConfirmDialogProvider, SystemProvider } from '@dominevo/ui-library'
+import {
+  ConfirmDialogProvider,
+  type LocalToast,
+  subscribeToasts,
+  SystemProvider,
+} from '@dominevo/ui-library'
+import { selectOption, selectOptionValues, selectShowing } from '@dominevo/ui-library/testing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { TemplateHubTrpc } from '../../../test-setup/device-template-hub'
-import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { TemplateHubTrpc } from '../../../test-setup/device-template-hub'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
+import type { DeliveryKindRef } from '../rule-form-delivery'
 import {
   type FleetListInput,
   type FleetListOptions,
@@ -32,17 +43,58 @@ import {
   fleetListResult,
 } from './fleet-read-spy'
 import { templateCatalogAnswer } from './template-catalog.fixture'
-import type { DeliveryKindRef } from '../rule-form-delivery'
 
 let mockRules: NcRule[] = []
 let mockTargets: Target[] = []
 /** The kind catalog (#483): `[]` = no kind described, nothing narrowed. */
 let mockKinds: readonly DeliveryKindRef[] = []
 
+const NO_APP_RULES: AppRuleList = { rules: [], sources: [{ addonId: 'calendars', status: 'ok' }] }
+const APP_RULE_SOURCES: AppRuleSources = {
+  sources: [
+    {
+      addonId: 'calendars',
+      status: 'ok',
+      kinds: [
+        {
+          kindId: 'digest',
+          label: 'Calendar digest',
+          icon: 'calendar',
+          level: 'personal',
+          cardinality: 'many',
+          form: { sections: [] },
+          defaults: {},
+          canTest: false,
+          canCreate: true,
+        },
+      ],
+    },
+  ],
+  targetOptions: [{ id: 't1', label: 'Alerts' }],
+}
+const DIGEST_RULE: AppRule = {
+  id: 'cal_1',
+  addonId: 'calendars',
+  kindId: 'digest',
+  name: 'Week ahead',
+  enabled: true,
+  ownerUserId: 'u1',
+  ownerName: 'Anna',
+  config: {},
+  rev: 1,
+  targets: { kind: 'ids', ids: ['t1'] },
+  summary: 'At 07:00, next 7 days',
+  createdAt: 1,
+  updatedAt: 1,
+}
+
 const mockListRules = vi.fn(
   (): Promise<{ rules: readonly NcRule[] }> => Promise.resolve({ rules: mockRules }),
 )
 const mockSetEnabled = vi.fn((_i: unknown) => Promise.resolve({ success: true as const }))
+const mockAppRuleDelete = vi.fn((_i: unknown) =>
+  Promise.resolve<RuleChangeResult>({ status: 'done' }),
+)
 const mockDelete = vi.fn((_i: unknown) => Promise.resolve({ success: true as const }))
 const mockCreate = vi.fn((i: { rule: unknown }) =>
   Promise.resolve({ rule: { ...(i.rule as object), id: 'new' } }),
@@ -92,6 +144,8 @@ const mockCustom = vi.fn((input: unknown): Promise<unknown> => {
   }
   return Promise.resolve({ kind: 'none', reason: 'nothing' })
 })
+/** The rules of the apps. Swapped per test. */
+let mockAppRulesList: () => Promise<AppRuleList> = () => Promise.resolve(NO_APP_RULES)
 const mockListAll = vi.fn(() => Promise.resolve([]))
 /** Which device ids carry the asked caps — the Devices tab's compatibility
  *  filter (operator ruling, 2026-10-01). Swapped per test. */
@@ -184,8 +238,6 @@ vi.mock('@dominevo/ui-library', async () => {
       isLoading: false,
       isError: false,
     }),
-    // The calendar-events editor lists calendars through a tRPC React hook.
-    useCalendarsListCalendars: () => ({ data: [], isPending: false, isError: false }),
     useSystem: () => ({
       trpcClient: {
         zones: { listZones: { query: () => Promise.resolve([]) } },
@@ -213,6 +265,11 @@ vi.mock('@dominevo/ui-library', async () => {
         nodes: {
           topology: { query: mockTopology },
           directory: { query: mockDirectory },
+        },
+        appRules: {
+          list: { query: () => mockAppRulesList() },
+          listSources: { query: () => Promise.resolve(APP_RULE_SOURCES) },
+          delete: { mutate: mockAppRuleDelete },
         },
         addons: {
           listPackages: { query: mockListPackages },
@@ -335,7 +392,7 @@ function rule(overrides: Partial<NcRule> = {}): NcRule {
     delivery: 'track-end',
     conditions: {},
     targets: [{ targetId: 't1' }],
-    media: { attach: 'best' },
+    media: { image: 'crop' },
     throttle: { cooldownSec: 60, scope: 'rule-device' },
     priority: 3,
     createdBy: 'admin',
@@ -370,10 +427,12 @@ function resetHarness(): void {
   mockTargets = []
   mockKinds = []
   mockBridgeAnswers = {}
+  mockAppRulesList = () => Promise.resolve(NO_APP_RULES)
   mockListRules.mockClear()
   mockCustom.mockClear()
   mockSetEnabled.mockClear()
   mockDelete.mockClear()
+  mockAppRuleDelete.mockClear()
   mockCreate.mockClear()
   mockUpdate.mockClear()
   mockCatalog.mockClear()
@@ -534,7 +593,7 @@ function liveSystemRule(): NcRule {
       },
     },
     targets: [{ targetId: 't1' }],
-    media: { attach: 'none' },
+    media: { image: 'none' },
     throttle: { cooldownSec: 600, scope: 'rule-device' },
   })
 }
@@ -711,7 +770,7 @@ function mixedRule(): NcRule {
     name: 'Old catch-all',
     delivery: 'system-event',
     conditions: { systemEvent: { kinds: ['device-offline', 'node-offline'] } },
-    media: { attach: 'none' },
+    media: { image: 'none' },
   })
 }
 
@@ -735,7 +794,7 @@ describe('D637 — family sections and the rules to recreate', () => {
         name: 'Cameras down',
         delivery: 'system-event',
         conditions: { systemEvent: { kinds: ['device-offline'] } },
-        media: { attach: 'none' },
+        media: { image: 'none' },
       }),
       liveSystemRule(),
     ]
@@ -1342,20 +1401,6 @@ describe('the linked-cameras option on a sensor rule', () => {
     expect(arg.patch.media.linkedCameras).toBe('each')
   })
 
-  it("a sensor rule with a STORED attach:'none' still offers it — the server attaches one snapshot anyway (M3)", async () => {
-    mockRules = [
-      rule({ name: 'Porta front door', delivery: 'device-event', media: { attach: 'none' } }),
-    ]
-    mockTargets = [target('t1', 'Alerts')]
-    renderPage()
-    await waitFor(() => expect(screen.getByText('Porta front door')).toBeTruthy())
-    openRuleRow('Porta front door')
-    await waitFor(() => expect(screen.getByText('Edit Porta front door')).toBeTruthy())
-    fireEvent.click(screen.getByRole('tab', { name: 'Notification' }))
-
-    expect(await screen.findByTestId('rule-media-linked-cameras')).toBeTruthy()
-  })
-
   it('a detection rule does not offer it', async () => {
     mockRules = [rule({ name: 'Vialetto' })]
     mockTargets = [target('t1', 'Alerts')]
@@ -1385,12 +1430,11 @@ describe('ONE picture selector for every kind that carries media (D897)', () => 
   }
 
   it('a SENSOR rule gets the selector, the footage controls and the linked-cameras picker', async () => {
-    mockRules = [rule({ name: 'Porta front door', delivery: 'device-event' })]
+    mockRules = [rule({ name: 'Porta front door', delivery: 'device-event', media: {} })]
     mockTargets = [target('t1', 'Alerts')]
     await openNotificationTab('Porta front door')
     const select = await screen.findByTestId('rule-media-image')
-    expect(optionValues(select)).toEqual(['scene-boxes', 'crop', 'clean', 'none'])
-    // A sensor rule stored before D897 shipped one clean snapshot: that is what it reads as.
+    expect(optionValues(select)).toEqual(['clean', 'crop', 'none'])
     expect((select as HTMLSelectElement).value).toBe('clean')
     expect(screen.getByText('Attach a GIF around the event')).toBeTruthy()
     expect(screen.getByTestId('rule-media-linked-cameras')).toBeTruthy()
@@ -1398,64 +1442,28 @@ describe('ONE picture selector for every kind that carries media (D897)', () => 
     expect(screen.queryByText('Image frame')).toBeNull()
   })
 
-  it('offers the trigger-zone flag on a ZONE rule, saves it, and hides it on a crop', async () => {
+  it('a detection rule that stores no choice reads as the clean scene, and no drawing is offered', async () => {
     mockRules = [
       rule({
         name: 'Uscio',
         delivery: 'immediate',
         conditions: { classes: ['person'], zones: { ids: ['zone-uscio'] } },
-        media: { image: 'scene-boxes' },
+        media: {},
       }),
     ]
     mockTargets = [target('t1', 'Alerts')]
     await openNotificationTab('Uscio')
-    expect(await screen.findByTestId('rule-media-show-trigger-zone')).toBeTruthy()
-    selectOption(screen.getByTestId('rule-media-image'), 'crop')
-    expect(screen.queryByTestId('rule-media-show-trigger-zone')).toBeNull()
-    selectOption(screen.getByTestId('rule-media-image'), 'scene-boxes')
-    fireEvent.click(screen.getByTestId('rule-media-show-trigger-zone'))
+    const select = await screen.findByTestId('rule-media-image')
+    expect((select as HTMLSelectElement).value).toBe('clean')
+    expect(screen.queryByText('Draw the zone that triggered the rule')).toBeNull()
+    expect(screen.queryByText("Show the subject's path")).toBeNull()
+    selectOption(select, 'crop')
     fireEvent.click(screen.getByText('Save changes'))
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
     const arg = mockUpdate.mock.calls[0]![0] as { patch: NcRule }
-    expect(arg.patch.media).toMatchObject({ image: 'scene-boxes', showTriggerZone: true })
-  })
-
-  it('a rule whose trigger is not a zone is never offered the flag', async () => {
-    mockRules = [rule({ name: 'Vialetto', delivery: 'immediate', media: { image: 'clean' } })]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    expect(await screen.findByTestId('rule-media-image')).toBeTruthy()
-    expect(screen.queryByTestId('rule-media-show-trigger-zone')).toBeNull()
-  })
-
-  it('offers the subject-path flag (OFF by default) on a crop too, saves it, and hides it with no picture (D903)', async () => {
-    mockRules = [rule({ name: 'Vialetto', delivery: 'immediate', media: { image: 'crop' } })]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    const flag = (await screen.findByTestId('rule-media-show-subject-path')) as HTMLInputElement
-    expect(flag.checked).toBe(false)
-    selectOption(screen.getByTestId('rule-media-image'), 'none')
-    expect(screen.queryByTestId('rule-media-show-subject-path')).toBeNull()
-    selectOption(screen.getByTestId('rule-media-image'), 'crop')
-    fireEvent.click(screen.getByTestId('rule-media-show-subject-path'))
-    fireEvent.click(screen.getByText('Save changes'))
-    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1))
-    const arg = mockUpdate.mock.calls[0]![0] as { patch: NcRule }
-    expect(arg.patch.media).toMatchObject({ image: 'crop', showSubjectPath: true })
-  })
-
-  it('a stored subject-path flag loads checked', async () => {
-    mockRules = [
-      rule({
-        name: 'Vialetto',
-        delivery: 'immediate',
-        media: { image: 'scene-boxes', showSubjectPath: true },
-      }),
-    ]
-    mockTargets = [target('t1', 'Alerts')]
-    await openNotificationTab('Vialetto')
-    const flag = (await screen.findByTestId('rule-media-show-subject-path')) as HTMLInputElement
-    expect(flag.checked).toBe(true)
+    expect(arg.patch.media.image).toBe('crop')
+    expect(arg.patch.media).not.toHaveProperty('showTriggerZone')
+    expect(arg.patch.media).not.toHaveProperty('showSubjectPath')
   })
 })
 
@@ -1876,20 +1884,6 @@ const SUMMARY_ROW = {
   readOnly: false,
 }
 
-const CALENDAR_ROW = {
-  id: 'cal_1',
-  name: 'Week ahead',
-  enabled: true,
-  schedule: {
-    timezone: 'Europe/Rome',
-    windows: [{ days: [1, 2, 3, 4, 5], startMinute: 420, endMinute: 421 }],
-  },
-  horizonDays: 7,
-  deliverEmpty: false,
-  targets: [{ targetId: 't1' }],
-  priority: 3,
-}
-
 const DEVICE_REPORT_ROW = {
   id: 'dr_1',
   name: 'House energy',
@@ -1910,9 +1904,10 @@ function answerProducers(): void {
   mockBridgeAnswers = {
     'nc.listSummaryRules': { rules: [SUMMARY_ROW] },
     'nc.listTimelapseRules': { rules: [] },
-    'nc.listCalendarEventsRules': { rules: [CALENDAR_ROW] },
+    'nc.listCalendarEventsRules': { rules: [] },
     'nc.listDeviceReportRules': { rules: [DEVICE_REPORT_ROW] },
   }
+  mockAppRulesList = () => Promise.resolve({ ...NO_APP_RULES, rules: [DIGEST_RULE] })
 }
 
 describe('the unified Rules table', () => {
@@ -1931,7 +1926,8 @@ describe('the unified Rules table', () => {
 
     expect(screen.getByTestId('rule-type-r1').textContent).toBe('Detection')
     expect(screen.getByTestId('rule-type-sum_1').textContent).toBe('Summary')
-    expect(screen.getByTestId('rule-type-cal_1').textContent).toBe('Calendar events')
+    expect(screen.getByTestId('rule-type-calendars:cal_1').textContent).toBe('Calendar digest')
+    expect(screen.getByText('At 07:00, next 7 days')).toBeTruthy()
     expect(screen.getByTestId('rule-type-dr_1').textContent).toBe('Energy summary')
     // Name · Type · When — one header row for every family.
     expect(screen.getByRole('columnheader', { name: 'Type' })).toBeTruthy()
@@ -1944,11 +1940,11 @@ describe('the unified Rules table', () => {
     renderPage()
     await waitFor(() => expect(screen.getByText('Overnight sweep')).toBeTruthy())
 
-    // 1 event + 1 summary + 1 calendar-events + 1 energy summary.
+    // 1 event + 1 summary + 1 app rule + 1 energy summary.
     expect(screen.getByRole('tab', { name: /All rules/ }).textContent).toContain('4')
     expect(screen.getByRole('tab', { name: /Summaries/ }).textContent).toContain('1')
     expect(screen.getByRole('tab', { name: /Timelapses/ }).textContent).toContain('0')
-    expect(screen.getByRole('tab', { name: /Calendar events/ }).textContent).toContain('1')
+    expect(screen.getByRole('tab', { name: /^Apps/ }).textContent).toContain('1')
     expect(screen.getByRole('tab', { name: /Energy summary/ }).textContent).toContain('1')
   })
 
@@ -1965,12 +1961,12 @@ describe('the unified Rules table', () => {
     expect(screen.getByRole('columnheader', { name: 'Keeps' })).toBeTruthy()
   })
 
-  it('New rule → Calendar events opens its editor in place, staying on All', async () => {
+  it('New rule → From an app opens its editor in place, staying on All', async () => {
     answerProducers()
     renderPage()
-    await openNewRuleTypeFromAll('calendar-events')
+    await openNewRuleTypeFromAll('source')
 
-    await waitFor(() => expect(screen.getByTestId('calendar-events-name')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('source-rule-name')).toBeTruthy())
     expect(screen.getByRole('tab', { name: /All rules/ }).getAttribute('aria-selected')).toBe(
       'true',
     )
@@ -2022,9 +2018,9 @@ describe('the unified Rules table', () => {
 
     // A cell that is NOT the name button: the click must reach the ROW handler,
     // which routes by family (the name button opens through its own handler).
-    fireEvent.click(screen.getByTestId('rule-type-cal_1'))
+    fireEvent.click(screen.getByTestId('rule-type-calendars:cal_1'))
 
-    await waitFor(() => expect(screen.getByTestId('calendar-events-name')).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('source-rule-name')).toBeTruthy())
     expect(screen.queryByText('Edit Front door')).toBeNull()
   })
 
@@ -2038,7 +2034,7 @@ describe('the unified Rules table', () => {
     fireEvent.click(screen.getByTestId('rule-type-r1'))
 
     await waitFor(() => expect(screen.getByText('Edit Front door')).toBeTruthy())
-    expect(screen.queryByTestId('calendar-events-name')).toBeNull()
+    expect(screen.queryByTestId('source-rule-name')).toBeNull()
   })
 
   it('a hub without the producer actions leaves the event rules on All untouched', async () => {
@@ -2095,9 +2091,10 @@ describe('the All rules view — tags across kinds, one kind failing (#577)', ()
     answerProducers()
     mockBridgeAnswers = {
       ...mockBridgeAnswers,
-      // An answer the build cannot read: not "no calendar rules".
-      'nc.listCalendarEventsRules': { kind: 'none', reason: 'down' },
+      'nc.listCalendarEventsRules': { rules: [] },
     }
+    mockAppRulesList = () =>
+      Promise.resolve({ rules: [], sources: [{ addonId: 'calendars', status: 'unavailable' }] })
     mockRules = [rule()]
     renderPage()
 
@@ -2105,10 +2102,163 @@ describe('the All rules view — tags across kinds, one kind failing (#577)', ()
     expect(screen.getByText('Front door')).toBeTruthy()
     expect(screen.queryByText('Week ahead')).toBeNull()
     await waitFor(() =>
-      expect(screen.getByText('Calendar-events rules are not available on this hub')).toBeTruthy(),
+      expect(screen.getByText('These apps did not answer: calendars.')).toBeTruthy(),
     )
     expect(screen.queryByText('Summary rules are not available on this hub')).toBeNull()
     expect(screen.queryByText('No rules yet.')).toBeNull()
+  })
+})
+
+describe('the rules of the apps on the Rules page', () => {
+  beforeEach(resetHarness)
+
+  it('an app read in part names what is left out, and its other rules stay', async () => {
+    answerProducers()
+    mockAppRulesList = () =>
+      Promise.resolve({
+        rules: [DIGEST_RULE],
+        sources: [{ addonId: 'calendars', status: 'partial', skipped: 1, skippedIds: ['cal_9'] }],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() =>
+      expect(screen.getByText('calendars: 1 entry cannot be read: cal_9')).toBeTruthy(),
+    )
+    expect(screen.getByText('Week ahead')).toBeTruthy()
+  })
+
+  it('says where a rule sends and when it last did', async () => {
+    answerProducers()
+    mockTargets = [target('t1', 'Alerts')]
+    mockAppRulesList = () =>
+      Promise.resolve({
+        ...NO_APP_RULES,
+        rules: [
+          { ...DIGEST_RULE, lastSentAt: Date.now() - 2 * 3_600_000 },
+          { ...DIGEST_RULE, id: 'cal_2', name: 'Mine', targets: { kind: 'own-devices' } },
+          { ...DIGEST_RULE, id: 'cal_3', name: 'Nobody', targets: { kind: 'ids', ids: [] } },
+          {
+            ...DIGEST_RULE,
+            id: 'cal_5',
+            name: 'Off',
+            enabled: false,
+            targets: { kind: 'ids', ids: [] },
+          },
+          { ...DIGEST_RULE, id: 'cal_4', name: 'House', targets: { kind: 'not-shown' } },
+        ],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() =>
+      expect(screen.getByTestId('source-rule-last-cal_1').textContent).toMatch(/2 ?h.* ago/),
+    )
+    expect(screen.getByTestId('source-rule-last-cal_2').textContent).toBe('Not recorded')
+    expect(screen.getByText('Alerts')).toBeTruthy()
+    expect(screen.getByText('Own devices')).toBeTruthy()
+    expect(screen.getByText('Not shown')).toBeTruthy()
+    // Only the rule that is ON and sends nowhere is warned about; "own devices" is not nobody.
+    const warned = screen.getAllByText('No destination, nothing is sent')
+    expect(warned).toHaveLength(1)
+    expect(warned[0]?.closest('tr')?.textContent).toContain('Nobody')
+    expect(screen.getAllByText('None')).toHaveLength(2)
+  })
+
+  it('warns about a rule whose every destination is off or gone, and claims nothing it does not know', async () => {
+    answerProducers()
+    const on = { id: 't1', label: 'Alerts', enabled: true }
+    const off = { id: 't2', label: 'Hall tablet', enabled: false }
+    const rule = (id: string, ids: string[], knownTargets?: AppRule['knownTargets']): AppRule => ({
+      ...DIGEST_RULE,
+      id,
+      name: id,
+      targets: { kind: 'ids', ids },
+      ...(knownTargets !== undefined ? { knownTargets } : {}),
+    })
+    mockAppRulesList = () =>
+      Promise.resolve({
+        ...NO_APP_RULES,
+        rules: [
+          rule('all-off', ['t2'], [off]),
+          rule('all-gone', ['t9'], []),
+          rule('off-and-gone', ['t2', 't9'], [off]),
+          rule('one-on', ['t1', 't2'], [on, off]),
+          rule('not-known', ['t2']),
+          { ...rule('switched-off', ['t2'], [off]), enabled: false },
+        ],
+      })
+    renderPage()
+    await openSection(/^Apps/)
+    const warned = await screen.findAllByText('Every destination is off or gone, nothing is sent')
+    const rows = warned.map((badge) => badge.closest('tr')?.textContent ?? '')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toContain('all-gone')
+    expect(rows[1]).toContain('all-off')
+    expect(rows[1]).toContain('Hall tablet')
+    expect(rows[2]).toContain('off-and-gone')
+    expect(screen.queryByText('No destination, nothing is sent')).toBeNull()
+  })
+
+  it('an unreadable app rule list is an error, never "no rules"', async () => {
+    answerProducers()
+    mockAppRulesList = () => Promise.reject(new Error('the hub is busy'))
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() => expect(screen.getByText('the hub is busy')).toBeTruthy())
+    expect(screen.queryByText(/No app rules yet/)).toBeNull()
+  })
+
+  it('a calendar digest that did not move is listed once, with its reason and no editor', async () => {
+    answerProducers()
+    const left = {
+      name: 'Old digest',
+      enabled: true,
+      schedule: DEVICE_REPORT_ROW.schedule,
+      targets: [{ targetId: 't1' }],
+      readOnly: true,
+    }
+    mockBridgeAnswers = {
+      ...mockBridgeAnswers,
+      'nc.listCalendarEventsRules': {
+        rules: [
+          { ...left, id: 'old_1', notMoved: 'its owner no longer exists' },
+          // Already in the calendars: the app's row is the one shown.
+          { ...left, id: 'cal_1', notMoved: null },
+        ],
+      },
+    }
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() => expect(screen.getByText('Old digest')).toBeTruthy())
+    expect(screen.getAllByText('Old digest')).toHaveLength(1)
+    expect(screen.getByText(/its owner no longer exists/)).toBeTruthy()
+    expect(screen.queryByTestId('source-rule-edit-old_1')).toBeNull()
+    expect(screen.getByTestId('source-rule-delete-old_1')).toBeTruthy()
+  })
+
+  it('deletes a rule through its app, and a refusal stays on the row', async () => {
+    answerProducers()
+    mockAppRuleDelete.mockResolvedValueOnce({ status: 'refused', code: 'busy', message: 'not now' })
+    const toasts: LocalToast[] = []
+    const unsubscribe = subscribeToasts((toast) => toasts.push(toast))
+    renderPage()
+    await openSection(/^Apps/)
+    await waitFor(() => expect(screen.getByText('Week ahead')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('Delete Week ahead'))
+    const dialog = await screen.findByRole('dialog')
+    expect(mockAppRuleDelete).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() =>
+      expect(mockAppRuleDelete).toHaveBeenCalledWith({
+        addonId: 'calendars',
+        id: 'cal_1',
+        locale: 'en',
+      }),
+    )
+    await waitFor(() => expect(screen.getByTitle(/not now/).textContent).toContain('Week ahead'))
+    expect(toasts.map(({ title, message }) => ({ title, message }))).toEqual([
+      { title: 'Could not delete Week ahead', message: 'not now' },
+    ])
+    unsubscribe()
   })
 })
 
@@ -2209,7 +2359,7 @@ describe('the Debug tools switch follows the rule kind (planning#1499)', () => {
     await openPanel('Offline devices', {
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['device-offline'] } },
-      media: { attach: 'none' },
+      media: { image: 'none' },
     })
     expect(screen.queryByTestId('rule-target-t1-debug-tools')).toBeNull()
   })
@@ -2223,7 +2373,7 @@ describe('the Debug tools switch follows the rule kind (planning#1499)', () => {
     await openPanel('Alarm bell', {
       delivery: 'system-event',
       conditions: { systemEvent: { kinds: ['alarm-triggered'] } },
-      media: { attach: 'none' },
+      media: { image: 'none' },
     })
     expect(screen.getByTestId('rule-target-t1-debug-tools')).toBeTruthy()
   })

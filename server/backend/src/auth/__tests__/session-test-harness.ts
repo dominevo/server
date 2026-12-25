@@ -218,6 +218,7 @@ export function sessionHarness(users: HarnessUser[], settings: Record<string, un
     getPersistedAreas: () => [],
     getPersistedOwner: () => null,
     getPersistedGrantees: () => [],
+    isPersistedDeviceAbsent: () => false,
   }
   return {
     auth,

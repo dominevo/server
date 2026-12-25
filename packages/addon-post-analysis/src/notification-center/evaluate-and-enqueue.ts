@@ -43,7 +43,13 @@ import { NcSceneStateCache } from './scene-state-cache.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcStillShelf } from './still-shelf.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
-import type { IScopedLogger, NcRule, NcRuleTarget, TimeSite } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  JudgedNotificationContent,
+  NcRule,
+  NcRuleTarget,
+  TimeSite,
+} from '@dominevo/types'
 import {
   instantKindsOf,
   isSystemDelivery,
@@ -64,6 +70,8 @@ export interface NcBuildEntriesExtras {
   readonly cooldowns?: readonly NcCooldownStamp[]
   /** D706: an alarm rule's push during an intrusion — titled with these locations. */
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
+  /** The judged content the event came with (planning#1550). */
+  readonly content?: JudgedNotificationContent
 }
 /**
  * D692: the in-process outcome of a grouped admission (the tester report and the specs
@@ -578,7 +586,10 @@ export async function evaluateAndEnqueue(
       // The same `(key, now)` pair the line below writes into the map — so a
       // rollback releases EXACTLY this window and no other.
       { key, at: now },
-      alarmIntrusion !== undefined ? { alarmIntrusion } : undefined,
+      {
+        ...(alarmIntrusion !== undefined ? { alarmIntrusion } : {}),
+        ...(event.content !== undefined ? { content: event.content } : {}),
+      },
     )
     const entries = host.groupWindow.hold(rule, built)
     const enqueued = await host.outbox.enqueue(entries)

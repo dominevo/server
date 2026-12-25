@@ -11,6 +11,7 @@ import { CalendarNotifyProvider } from '../calendar-notify-context.js'
 import { CalendarPrefsProvider } from '../calendar-prefs-context.js'
 import { CalendarScreen } from '../CalendarScreen.js'
 import { host, resetHost, setHost } from './host-stubs/fake-host.js'
+import { rulesOfHub } from './host-stubs/fake-rules.js'
 
 vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).reactNative)
 vi.mock(
@@ -528,13 +529,12 @@ describe('a repeating event', () => {
 })
 
 describe('back to everyone their own reminder, and another calendar, in one Save', () => {
-  const answersOf = (settings: object): object => ({ settings: { remindersEnabled: true, followed: {}, allDayTime: { daysBefore: 0, minuteOfDay: 480 }, mute: null, destinationIds: [], ...settings }, destinationOptions: [], suggestedReminders: [] })
   const mountWithNotify = (): View => render(createElement(CalendarPrefsProvider, null, createElement(CalendarNotifyProvider, null, createElement(CalendarScreen))))
 
   it('is refused before anything is sent, and says what to do', async () => {
     useHub({
       event: { ...dentist, reminders: [{ minutesBefore: 15 }] },
-      extra: { 'calendarsEdit.moveEvent': recording({ ok: true }), 'calendarNotifications.getMine': answersOf({}) },
+      extra: { 'calendarsEdit.moveEvent': recording({ ok: true }), ...rulesOfHub() },
     })
     const view = mountWithNotify()
     await openEdit(view)
@@ -551,7 +551,7 @@ describe('back to everyone their own reminder, and another calendar, in one Save
 
   it('the form knows from the notification settings that the reminders are muted', async () => {
     useHub({
-      extra: { 'calendarNotifications.getMine': answersOf({ mute: { untilMs: null }, followed: { 'hub:family': { enabled: true, reminders: [{ minutesBefore: 60 }] } } }) },
+      extra: { ...rulesOfHub({ mute: { untilMs: null }, followed: { 'hub:family': { enabled: true, reminders: [{ minutesBefore: 60 }] } } }) },
     })
     const view = mountWithNotify()
     await openEdit(view)

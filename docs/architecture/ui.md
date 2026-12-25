@@ -376,6 +376,29 @@ capability schemas as `import type` — `scripts/check-cap-status-type-imports.t
 fails the build on a value import, because that would pull a Zod schema into the
 client bundle.
 
+### A command does not wait for a hub that is not connected
+
+A query asked while the hub socket is down waits and is answered later. A command must not: "unlock"
+would run whenever the hub returned. The SDK (`packages/sdk/src/command-delivery.ts`) writes a
+mutation to the socket within 5 s or rejects it for good
+([D1248](../decisions/adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md)):
+
+| Error | Guard | Meaning | What the UI may offer |
+| --- | --- | --- | --- |
+| `HubNotConnectedError` | `isHubNotConnectedError` | never sent, will not run | try again |
+| `CommandOutcomeUnknownError` | `isCommandOutcomeUnknownError` | sent, the connection dropped before the answer: it may have run, or may still run | check the state first |
+
+The second case is not only a formality. When the network drops silently the socket looks open for up
+to about 16 s, and a command written in that time can reach the hub when the path heals. D1248 records
+this as an open gap.
+
+A bounded retry loop around a mutation must not count a `HubNotConnectedError`: an outage would use up
+its attempts in minutes. `CameraStreamPlayer` leaves its budget alone and reconnects on the SDK's
+`connected` event.
+
+React Query has its own offline queue for mutations, so every `QueryClient` that carries hub commands
+takes `COMMAND_MUTATION_DEFAULTS` from `@dominevo/ui-library` as `defaultOptions.mutations`.
+
 ### An unanswered query is not an empty answer
 
 A panel gated on a component being installed has THREE things to say and a
@@ -980,13 +1003,18 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   stamp say why they are not needed.
 - **The collection sections of the Customize table share ONE registry
   (planning#1132).** `table/collection-sections.ts` holds a descriptor per kind
-  (linked actions, devices, cameras, triggers, providers, used by): `appliesTo`
+  (linked actions, devices, cameras, triggers, controls, providers, used by):
+  `appliesTo`
   decides which device types get it, `advanced` collapses it behind the table's
   advanced toggle (providers). `shownLines` is the one show rule (listed when it
   has entries or can add), `SectionHeaderActions` is the one Add on the header
   line, and an empty body is only "None". `useCollections` calls every kind's
   hook for every device, with `enabled` false where `appliesTo` says no. A new
   collection kind is a descriptor, not a table variant.
+  "Triggered by" and "Controls" are the two ends of a linked trigger, both from
+  `useDeviceLinks` (`triggers/`): one draft, one dialog, and each automation
+  written by one of the two sections
+  ([D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

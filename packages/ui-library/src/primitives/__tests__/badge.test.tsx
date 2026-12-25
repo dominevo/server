@@ -16,6 +16,7 @@ describe('Badge', () => {
     ['warning', 'bg-warning-fill', 'text-warning-on'],
     ['danger', 'bg-danger-fill', 'text-danger-on'],
     ['info', 'bg-info-fill', 'text-info-on'],
+    ['heat', 'bg-heat-fill', 'text-heat-on'],
     ['primary', 'bg-primary-fill', 'text-primary-on'],
     ['neutral', 'bg-neutral-fill', 'text-neutral-on'],
   ] as const)('fill %s uses its fill + on tokens', (variant, bg, fg) => {

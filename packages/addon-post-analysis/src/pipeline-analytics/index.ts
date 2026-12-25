@@ -2003,6 +2003,7 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-actions'),
         run: (grant) => center.runGrantedAction(grant),
         deviceName: (deviceId) => center.deviceNameOf(deviceId),
+        texts: center.textCatalog,
       })
       const served =
         (await this.ctx.dataPlane?.serve({
@@ -4081,6 +4082,7 @@ export default class PipelineAnalyticsAddon
       },
       calendarEvents: {
         store: center.calendarEventsStore,
+        notMoved: (rule) => center.calendarEventsNotMoved(rule),
       },
       deviceReports: {
         store: center.deviceReportStore,
@@ -5102,7 +5104,6 @@ export default class PipelineAnalyticsAddon
     collectionId: string
     deviceId: number
     epochMs: number
-    verdictSubject?: RetrainVerdictSubject
   }): Promise<AddRetrainFrameFromRecordingResult> {
     return this.requireRetrainCollections().addFrameFromRecording(input)
   }

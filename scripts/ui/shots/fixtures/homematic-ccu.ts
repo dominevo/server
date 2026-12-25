@@ -344,6 +344,8 @@ export const ACTIONS: Readonly<Record<string, unknown>> = {
       },
     ],
     groupsError: null,
+    groupCandidates: [],
+    newGroupCandidates: [],
     thermostats: [
       {
         device: '0001D3C99C1234',

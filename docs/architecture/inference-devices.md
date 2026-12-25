@@ -347,7 +347,10 @@ Compilation, not inference, was the thread holder. Measured on the hub
 the largest in the container, 3× ffmpeg — with the start times clustering exactly
 on compile timestamps, 23 threads per compile on a 20-core box, never retired.
 `COMPILATION_NUM_THREADS=4` bounds it (`DOMINEVO_OV_COMPILATION_THREADS`, `0`
-disables). Four rather than one because the cold-compile storm is where frames
+disables; a value set there applies to every device). **The Intel GPU gets one**
+(D1245, interim): kernel compilation shares the driver with the video decoders of
+the node. The price is a slower first load of each model there, by an estimated
+factor of up to four, until the compiled-model cache has it. Elsewhere four rather than one because the cold-compile storm is where frames
 pile up, and it costs nothing at inference time: `INFERENCE_NUM_THREADS` is
 deliberately left at OpenVINO's default, because the CPU device is this pool's
 guaranteed fallback floor and capping its inference threads trades latency on

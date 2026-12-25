@@ -96,7 +96,7 @@ async function withPickupRule(world: InMemoryRecords): Promise<void> {
       delivery: 'package-event',
       targets: [{ targetId: 'tgt-1' }],
       conditions: { packagePhase: 'picked-up' },
-      media: { attach: 'best-matching', gif: true },
+      media: { image: 'crop', gif: true },
     }),
     caller: CALLER,
   })

@@ -24,6 +24,7 @@ const badgeVariants = cva(
         warning: 'bg-warning/15 text-warning',
         danger: 'bg-danger/15 text-danger',
         info: 'bg-info/15 text-info',
+        heat: 'bg-heat/15 text-heat',
         primary: 'bg-primary/15 text-primary-text',
         neutral: 'bg-surface-hover text-foreground-muted',
       },
@@ -77,6 +78,11 @@ const badgeVariants = cva(
         class: 'bg-info-fill text-info-on',
       },
       {
+        variant: 'heat',
+        styleVariant: 'fill',
+        class: 'bg-heat-fill text-heat-on',
+      },
+      {
         variant: 'primary',
         styleVariant: 'fill',
         class: 'bg-primary-fill text-primary-on',
@@ -98,6 +104,7 @@ export type BadgeVariant =
   | 'warning'
   | 'danger'
   | 'info'
+  | 'heat'
   | 'primary'
   | 'neutral'
 export type BadgeStyle = 'solid' | 'fill' | 'outline'

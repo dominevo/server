@@ -29,6 +29,13 @@ export interface NcTargetRead {
   readonly unreadable: readonly NcUnreadableHolder[]
 }
 
+/** Whether one notification to this kind can carry two pictures or more. */
+function takesSeveralImages(kind: NcKindBudgets | undefined): boolean {
+  if (kind === undefined) return false
+  const { mediaTypes, max } = kind.caps.attachments
+  return mediaTypes.includes('image') && max >= 2
+}
+
 /** Every readable target as the dispatcher sees it, with the budgets its KIND declares. */
 export async function readNcTargets(
   source: InstanceSource,
@@ -60,6 +67,10 @@ export async function readNcTargets(
         : {}),
       ...(declared?.caps.attachments.mediaTypes.includes('controls-grant') === true
         ? { controlsGrant: true as const }
+        : {}),
+      // A group's own descriptor is no evidence: what it can show is each member's kind.
+      ...(kind.id !== NOTIFIER_GROUP_KIND && takesSeveralImages(declared)
+        ? { severalImages: true as const }
         : {}),
       // A group's members, so a live view is minted per member (planning#1259).
       ...(kind.id === NOTIFIER_GROUP_KIND

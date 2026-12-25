@@ -148,12 +148,12 @@ export const ncRecordKinds = defineRecordKinds({
     schema: CalendarEventsRuleBodySchema,
     class: 'config',
     writeTrigger:
-      'an operator creates or edits a calendar-events rule, or the producer stamps a delivered window via markGenerated',
+      'the producer stamps a delivered window via markGenerated, or the rule is handed to the calendars builtin (frozen, released, moved); no rule is created here any more',
     device: 'none',
     at: 'none',
     indexes: [{ name: 'enabled', fields: ['enabled'] }],
     retention: {
-      none: 'a row goes only when the operator deletes the rule; bounded by the rule set a human is willing to author',
+      none: 'a row goes only when the operator deletes the rule; no new row is written since planning#1452, so the set only shrinks',
     },
   },
 

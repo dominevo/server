@@ -1,17 +1,11 @@
 /**
- * D1054 in the producer editors: summaries, timelapses and calendar-events rules
+ * D1054 in the producer editors: summaries and timelapses
  * carry `tags` like an event rule. The form reads them back, a create sends them
  * only when there are some, and a patch sends them only when they CHANGED — a
  * save that echoed stale tags would undo a rename made elsewhere (the `tags`
  * cap rewrites every owner while an editor is open).
  */
 import { describe, expect, it } from 'vitest'
-import {
-  buildCalendarEventsCreateInput,
-  buildCalendarEventsPatch,
-  calendarEventsRuleToForm,
-  parseCalendarEventsRules,
-} from '../notification-calendar-events.helpers'
 import {
   buildSummaryCreateInput,
   buildSummaryPatch,
@@ -69,18 +63,6 @@ const TIMELAPSE_WIRE = {
   tags: ['Garden'],
 }
 
-const CALENDAR_WIRE = {
-  id: 'cal_1',
-  name: 'Week ahead',
-  enabled: true,
-  schedule: SCHEDULE,
-  horizonDays: 7,
-  deliverEmpty: false,
-  targets: [{ targetId: 't1' }],
-  priority: 3,
-  tags: ['Garden'],
-}
-
 function summaryRule() {
   const rule = parseSummaryRules({ rules: [SUMMARY_WIRE] })?.[0]
   if (rule === undefined || !isEditableSummaryRule(rule)) throw new Error('fixture must parse')
@@ -89,12 +71,6 @@ function summaryRule() {
 
 function timelapseRule() {
   const rule = parseTimelapseRules({ rules: [TIMELAPSE_WIRE] })?.[0]
-  if (rule === undefined) throw new Error('fixture must parse')
-  return rule
-}
-
-function calendarRule() {
-  const rule = parseCalendarEventsRules({ rules: [CALENDAR_WIRE] })?.[0]
   if (rule === undefined) throw new Error('fixture must parse')
   return rule
 }
@@ -133,16 +109,5 @@ describe('timelapse rule tags in the editor', () => {
     expect(buildTimelapsePatch({ ...form, name: 'Renamed' }, rule)).not.toHaveProperty('tags')
     expect(buildTimelapsePatch({ ...form, tags: [] }, rule).tags).toEqual([])
     expect(buildTimelapseCreateInput({ ...form, tags: [] })).not.toHaveProperty('tags')
-  })
-})
-
-describe('calendar-events rule tags in the editor', () => {
-  it('round-trips, sends nothing when unchanged and the new list when renamed', () => {
-    const rule = calendarRule()
-    const form = calendarEventsRuleToForm(rule)
-    expect(form.tags).toEqual(['Garden'])
-    expect(buildCalendarEventsPatch({ ...form, name: 'Renamed' }, rule)).not.toHaveProperty('tags')
-    expect(buildCalendarEventsPatch({ ...form, tags: ['Yard'] }, rule)['tags']).toEqual(['Yard'])
-    expect(buildCalendarEventsCreateInput({ ...form, tags: [] })).not.toHaveProperty('tags')
   })
 })

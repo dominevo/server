@@ -100,6 +100,7 @@ function build(world: World, timings: Partial<MirrorTimings> = {}) {
     getPersistedLocation: (id: number) => mirror.locationOf(id),
     getPersistedOwner: (id: number) => mirror.ownerOf(id),
     getPersistedGrantees: (id: number) => mirror.granteesOf(id),
+    isPersistedDeviceAbsent: (id: number) => mirror.isConfirmedAbsent(id),
     getPersistedAreaId: (id: number) => mirror.areaIdOf(id),
     getPersistedAreas: () => mirror.areas(),
   } as unknown as AddonRegistryService
@@ -116,6 +117,18 @@ const fakeAuth = {
 const GRANT_ON_HOUSE: readonly TokenScope[] = [
   { type: 'device', selector: { kind: 'areas', areas: ['house'] }, access: ['view'] },
 ]
+
+it('the lookup tells a device that is confirmed gone from one that is not known (planning#765)', async () => {
+  const { mirror, registry } = build({ deviceArea: null, tree: [] })
+  const { deviceScopeLookup: devices } = await createTrpcContext(emptyReq, fakeAuth, registry)
+  const GONE = 404
+  await mirror.refreshAll()
+  expect(devices?.isConfirmedAbsent?.(GONE)).toBe(false)
+  mirror.onDeviceEvent({ deviceId: GONE })
+  await vi.waitFor(() => expect(devices?.isConfirmedAbsent?.(GONE)).toBe(true))
+  // Refused before and after alike: no access rule reads it.
+  expect(devices?.getOwner?.(GONE)).toBeUndefined()
+})
 
 async function admits(registry: AddonRegistryService): Promise<boolean> {
   const ctx = await createTrpcContext(emptyReq, fakeAuth, registry)
@@ -226,6 +239,7 @@ describe('an areas grant on a parent area, through the real lookup builder (plan
       getPersistedLocation: () => null,
       getPersistedOwner: () => undefined,
       getPersistedGrantees: () => [],
+      isPersistedDeviceAbsent: () => false,
       getPersistedAreaId: (id: number) => mirror.areaIdOf(id),
       getPersistedAreas: () => mirror.areas(),
     } as unknown as AddonRegistryService

@@ -390,7 +390,7 @@ export interface TrackCloserDeps {
    */
   readonly isKnownParked?: (track: ParkedProbeTrack) => boolean
   /**
-   * #315: a track whose notification still has live buttons is not discarded
+   * #315: a track whose notification can still be answered is not discarded
    * (see `TrackStore.expireStale`). Optional: absent = never held.
    */
   readonly holdsDeliveredNotification?: (deviceId: number, trackId: string) => Promise<boolean>

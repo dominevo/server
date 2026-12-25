@@ -249,7 +249,7 @@ function freeRule(overrides: Record<string, unknown> = {}): NcRuleInput {
         sustainSeconds: 0,
       },
     },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 0, scope: 'rule-device' },
     ...overrides,
   })
@@ -270,7 +270,7 @@ function occupancyRule(overrides: Record<string, unknown> = {}): NcRuleInput {
         sustainSeconds: 0,
       },
     },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 0, scope: 'rule-device' },
     ...overrides,
   })
@@ -565,7 +565,7 @@ describe('an occupancy notification carries the counted object’s picture', () 
         delivery: 'device-event',
         targets: [{ targetId: 'zentik' }],
         conditions: { devices: [CAMERA], sensorKinds: ['doorbell'] },
-        media: { attach: 'best' },
+        media: {},
       }),
     ])
     const press: SensorEvent = {
@@ -704,7 +704,7 @@ describe('an occupancy edge that owns nobody falls back to a photograph of the c
   })
 
   it('a rule that wants no still photographs nothing', async () => {
-    h = await boot(new Map(), [freeRule({ media: { attach: 'none' } })], camera)
+    h = await boot(new Map(), [freeRule({ media: { image: 'none' } })], camera)
 
     h.center.observeOccupancy(CAMERA, snapshot([]))
     h.center.observeOccupancy(CAMERA, snapshot(['trk-a']))

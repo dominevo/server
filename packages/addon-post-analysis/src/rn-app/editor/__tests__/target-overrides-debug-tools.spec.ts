@@ -65,30 +65,19 @@ describe('the Debug tools switch in a notifier block', () => {
     expect(html).toContain('data-label="Debug tools"')
   })
 
-  it('words the app notifier by its answers, and adds precedence only when on', () => {
-    const off = render([{ id: 'a', name: 'Phone', debugTools: 'app' }], {})
-    expect(off).toContain(`data-desc="${APP_EN['app.rules.overrideDebugToolsApp']}"`)
-    const on = render([{ id: 'a', name: 'Phone', debugTools: 'app' }], { a: { debugTools: true } })
+  it.each([
+    ['app', 'app.rules.overrideDebugToolsApp'],
+    ['second', 'app.rules.overrideDebugToolsSecond'],
+    ['instead', 'app.rules.overrideDebugToolsInstead'],
+    ['group', 'app.rules.overrideDebugToolsGroup'],
+  ] as const)('words a %s notifier by what it receives, the same on and off', (offer, key) => {
+    const target = { id: 'a', name: 'Notifier', debugTools: offer }
+    const off = render([target], {})
+    const on = render([target], { a: { debugTools: true } })
+    const words = (APP_EN[key] ?? '').replaceAll("'", '&#x27;')
+    expect(words).not.toBe('')
+    for (const html of [off, on]) expect(html).toContain(words)
     expect(on).toContain('data-on="true"')
-    expect(on).toContain(
-      'Boxes and zones on the picture, with the answers to give in the notification. It takes precedence over the picture chosen above.',
-    )
-  })
-
-  it('words any other notifier as one picture with no answers', () => {
-    const off = render([{ id: 'a', name: 'Mail', debugTools: 'other' }], {})
-    expect(off).toContain('data-desc="A picture with boxes and zones, with no answers in the notification."')
-    const on = render([{ id: 'a', name: 'Mail', debugTools: 'other' }], { a: { debugTools: true } })
-    expect(on).toContain('with no answers in the notification. It takes precedence over the picture chosen above.')
-  })
-
-  it('words a group by the picture plus the answers its app members can give', () => {
-    const off = render([{ id: 'g', name: 'Family', debugTools: 'group' }], {})
-    expect(off).toContain(
-      'data-desc="A picture with boxes and zones. People who receive it in the app can also give the answers."',
-    )
-    const on = render([{ id: 'g', name: 'Family', debugTools: 'group' }], { g: { debugTools: true } })
-    expect(on).toContain('can also give the answers. It takes precedence over the picture chosen above.')
   })
 
   it('is absent where the hub would not honour it', () => {
@@ -108,7 +97,7 @@ describe('the Debug tools switch in a notifier block', () => {
     render(
       [
         { id: 'a', name: 'Phone', debugTools: 'app' },
-        { id: 'b', name: 'Mail', debugTools: 'other' },
+        { id: 'b', name: 'Mail', debugTools: 'second' },
       ],
       { a: { debugTools: true }, b: { debugTools: true, attachment: 'clip' } },
       onChange,
@@ -116,22 +105,19 @@ describe('the Debug tools switch in a notifier block', () => {
     toggles[0]?.onValueChange(false)
     expect(onChange).toHaveBeenLastCalledWith({ b: { debugTools: true, attachment: 'clip' } })
     toggles[1]?.onValueChange(false)
-    expect(onChange).toHaveBeenLastCalledWith({ a: { debugTools: true }, b: { attachment: 'clip' } })
+    expect(onChange).toHaveBeenLastCalledWith({
+      a: { debugTools: true },
+      b: { attachment: 'clip' },
+    })
   })
 
   it('is spelled in Italian too', () => {
     expect(APP_IT['app.rules.overrideDebugTools']).toBe('Strumenti di debug')
-    expect(APP_IT['app.rules.overrideDebugToolsApp']).toBe(
-      "Riquadri e zone sull'immagine, con le risposte da dare nella notifica.",
+    expect(APP_IT['app.rules.overrideDebugToolsSecond']).toBe(
+      'Una seconda immagine, dopo quella della regola, con i riquadri, le zone e il percorso del soggetto.',
     )
-    expect(APP_IT['app.rules.overrideDebugToolsOther']).toBe(
-      "Un'immagine con riquadri e zone, senza risposte nella notifica.",
-    )
-    expect(APP_IT['app.rules.overrideDebugToolsGroup']).toBe(
-      "Un'immagine con riquadri e zone. Chi la riceve nell'app può anche dare le risposte.",
-    )
-    expect(APP_IT['app.rules.overrideDebugToolsPrecedence']).toBe(
-      "Ha la precedenza sull'immagine scelta sopra.",
+    expect(APP_IT['app.rules.overrideDebugToolsInstead']).toBe(
+      "Un'immagine con i riquadri, le zone e il percorso del soggetto, al posto di quella della regola.",
     )
   })
 })

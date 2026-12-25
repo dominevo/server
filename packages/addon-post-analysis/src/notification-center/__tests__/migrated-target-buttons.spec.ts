@@ -1,13 +1,12 @@
 /**
- * A formerly global target now has an admin owner (planning#946): the owner-only buttons (verdict,
- * add-on update) are minted for it like for any owned target, and are still refused for a target
+ * A formerly global target now has an admin owner (planning#946): the owner-only add-on
+ * update button is minted for it like for any owned target, and is still refused for a target
  * nobody owns. The target is read the way the dispatcher reads it, from the record body the
  * ownership migration wrote.
  */
 import { instanceApiOverTargets, listNotificationTargets, type Target } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { addonUpdateButtonRefusal } from '../addon-update-buttons.js'
-import { verdictButtonRefusal } from '../detection-verdict-buttons.js'
 
 function target(id: string, config: Record<string, unknown>): Target {
   return { id, name: id, kind: 'ntfy', addonId: 'notifiers', enabled: true, config }
@@ -23,11 +22,8 @@ async function ownerOf(id: string): Promise<string | undefined> {
 }
 
 describe('buttons on a formerly global target', () => {
-  it('a migrated (admin-owned) target gets the verdict and add-on update buttons', async () => {
+  it('a migrated (admin-owned) target gets the add-on update button', async () => {
     const ownerUserId = await ownerOf('migrated')
-    expect(
-      verdictButtonRefusal({ askVerdict: true, trackId: 't1', className: 'person', ownerUserId }),
-    ).toBeNull()
     expect(
       addonUpdateButtonRefusal(
         { kind: 'addon-update-available', packageNames: ['x'], nodeId: 'hub' },
@@ -36,10 +32,13 @@ describe('buttons on a formerly global target', () => {
     ).toBeNull()
   })
 
-  it('an ownerless target is still refused them', async () => {
+  it('an ownerless target is still refused it', async () => {
     const ownerUserId = await ownerOf('legacy')
-    expect(verdictButtonRefusal({ askVerdict: true, trackId: 't1', ownerUserId })).toBe(
-      'unowned-target',
-    )
+    expect(
+      addonUpdateButtonRefusal(
+        { kind: 'addon-update-available', packageNames: ['x'], nodeId: 'hub' },
+        { ownerUserId },
+      ),
+    ).toBe('unowned-target')
   })
 })

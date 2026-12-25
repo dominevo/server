@@ -2,8 +2,8 @@
  * "Used by" for the automations that name a device: the trigger, a condition
  * or an action target of a stored recipe. Read from the recipe literal every
  * block already carries, so no server call is added. A linked trigger is the
- * storage of a Customize link and is already a "Trigger" line of the table
- * (`triggerEntries`): it is left out here, and so is a composition block.
+ * storage of a Customize link and is already a row of the "Triggered by" or
+ * "Controls" section: it is left out here, and so is a composition block.
  * Nothing here is removable: an automation is edited in its own editor.
  *
  * What is found: the device named by id in a trigger or condition leaf, in a

@@ -205,7 +205,7 @@ describe('a climate device in auto is amber whatever it is doing (planning#1422)
   })
 
   it('every other mode keeps its tone', () => {
-    expect(look({ mode: 'heat' })).toEqual({ state: 'heat', tone: 'primary', lit: true })
+    expect(look({ mode: 'heat' })).toEqual({ state: 'heat', tone: 'heat', lit: true })
     expect(look({ mode: 'heat', action: 'idle' })).toEqual({
       state: 'idle',
       tone: 'muted',

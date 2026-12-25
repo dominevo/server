@@ -19,12 +19,13 @@
  * Pure module — no tRPC machinery — so the spec exercises it directly (same
  * pattern as `scope-access.ts` / `share-view-access.ts`).
  */
-import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
+import { authorize, isDashboardEventFor, METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import type { CredentialScope, DeviceMetaLike, UserScope } from '@dominevo/types'
 import { z } from 'zod'
 import {
   AddonPageInfoSchema,
   capabilityScopesOf,
+  EventCategory,
   resolveViewableDeviceIds,
   grantItemsOf,
   grantsAllDevices,
@@ -205,14 +206,35 @@ function decisionScopes(user: EventPrincipal): readonly UserScope[] {
   return capabilityScopesOf(scopes)
 }
 
+/** The event as this filter reads it: `id` and `category` pick out a dashboard hint. */
+export interface PrincipalFilterableEvent extends ShareFilterableEvent {
+  readonly id?: string
+  readonly category?: string
+}
+
+/** The method that opens a dashboard: who may not call it hears of none. */
+const DASHBOARD_READ = 'dashboards.get'
+
+function mayReadDashboards(user: EventPrincipal, lookup: DeviceScopeLookup | undefined): boolean {
+  const raw = user.scopes ?? []
+  return authorize(
+    {
+      subjectId: user.id ?? '',
+      scopes: user.interactive === true ? personSessionScopes(raw) : raw,
+      isAdmin: false,
+      interactive: user.interactive === true,
+    },
+    { kind: 'procedure', path: DASHBOARD_READ, input: {}, lookup },
+  ).ok
+}
+
 /**
- * Build the event-stream predicate for a NON-share principal (F0.5).
+ * Build the event-stream predicate for a NON-share principal (F0.5). `null` = an admin, who sees
+ * the whole firehose.
  *
- * Returns `null` when the principal sees the whole firehose — an admin, or a
- * broad `category`-view operator (see {@link isBroadEventViewer}). Otherwise a
- * predicate that keeps only events attributable to a device the principal may
- * view; an event with NO device identity is DROPPED (fail closed — "probably in
- * scope" is not a security argument).
+ * A `dashboards.changed` hint is for the people who may open that dashboard, or could before the
+ * change, WHATEVER devices they see (planning#765): `local-auth` notes them under the event's id.
+ * Everything else is decided by {@link deviceEventVisibility}.
  *
  * Share-view principals are NOT handled here — they keep their own,
  * stricter `liveEventInShareScope` filter, applied by the routers first.
@@ -220,8 +242,26 @@ function decisionScopes(user: EventPrincipal): readonly UserScope[] {
 export function scopedEventVisibility(
   user: EventPrincipal,
   lookup?: DeviceScopeLookup,
-): ((evt: ShareFilterableEvent) => boolean) | null {
+): ((evt: PrincipalFilterableEvent) => boolean) | null {
   if (user.isAdmin) return null
+  const byDevice = deviceEventVisibility(user, lookup)
+  return (evt) => {
+    if (evt.category !== EventCategory.DashboardsChanged) return byDevice === null || byDevice(evt)
+    if (evt.id === undefined || user.id === undefined) return false
+    return isDashboardEventFor(evt.id, user.id) && mayReadDashboards(user, lookup)
+  }
+}
+
+/**
+ * `null` when the principal sees the events of every device — a broad `category`-view operator
+ * (see {@link isBroadEventViewer}). Otherwise a predicate that keeps only events attributable to a
+ * device the principal may view; an event with NO device identity is DROPPED (fail closed —
+ * "probably in scope" is not a security argument).
+ */
+function deviceEventVisibility(
+  user: EventPrincipal,
+  lookup: DeviceScopeLookup | undefined,
+): ((evt: ShareFilterableEvent) => boolean) | null {
   const scopes = decisionScopes(user)
   // An owned device's events reach only its owner, admins and grantees, even a
   // broad viewer (planning#946); an event with no device identity is not ownable.

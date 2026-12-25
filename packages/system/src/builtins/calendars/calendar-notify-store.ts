@@ -23,6 +23,14 @@ const PAGE = 200
 export interface StoredCalendarRule {
   readonly userId: string
   readonly settings: MyCalendarNotifications
+  /** When it was last changed, in epoch ms, always later than the time before; 0 = never saved. */
+  readonly rev: number
+}
+
+/** `conflict`: the rule changed since `ifRev` and nothing was stored; `rule` is what is stored. */
+export interface CalendarRuleChange {
+  readonly status: 'saved' | 'conflict'
+  readonly rule: StoredCalendarRule
 }
 
 export interface StoredCalendarRules {
@@ -39,17 +47,16 @@ export class CalendarRuleUnreadableError extends Error {
   }
 }
 
+/** The settings, with any key a later version stored beside them. */
 function settingsOf(body: CalendarNotifyUserBody): MyCalendarNotifications {
-  return {
-    remindersEnabled: body.remindersEnabled,
-    followed: body.followed,
-    allDayTime: body.allDayTime,
-    mute: body.mute,
-    destinationIds: body.destinationIds,
-  }
+  const { ownerUserId: _owner, updatedAt: _rev, ...settings } = body
+  return settings
 }
 
 export class CalendarNotifyStore {
+  /** One change at a time: a change reads the row it writes over. */
+  private queue: Promise<unknown> = Promise.resolve()
+
   constructor(private readonly kind: RecordKindHandle<CalendarNotifyUserBody>) {}
 
   static of(records: Pick<RecordsAccess, 'kind'>): CalendarNotifyStore {
@@ -57,21 +64,56 @@ export class CalendarNotifyStore {
   }
 
   /** The person's rule; the defaults when they never saved one. Throws when the row is unreadable. */
-  async load(userId: string): Promise<MyCalendarNotifications> {
+  async read(userId: string): Promise<StoredCalendarRule> {
     const row = await this.kind.get(userId)
-    if (row === null) return defaultCalendarNotifications()
+    if (row === null) return { userId, settings: defaultCalendarNotifications(), rev: 0 }
     const parsed = CalendarNotifyUserBodySchema.safeParse(row.data)
     if (!parsed.success) throw new CalendarRuleUnreadableError(userId)
-    return settingsOf(parsed.data)
+    return { userId, settings: settingsOf(parsed.data), rev: parsed.data.updatedAt }
+  }
+
+  async load(userId: string): Promise<MyCalendarNotifications> {
+    return (await this.read(userId)).settings
   }
 
   async save(userId: string, settings: MyCalendarNotifications, nowMs: number): Promise<void> {
-    const body = CalendarNotifyUserBodySchema.parse({
-      ...settings,
-      ownerUserId: userId,
-      updatedAt: nowMs,
+    await this.change(userId, undefined, () => settings, nowMs)
+  }
+
+  /** Changes a person's rule, only when it is still at `ifRev` if one is given. */
+  change(
+    userId: string,
+    ifRev: number | undefined,
+    next: (current: MyCalendarNotifications) => MyCalendarNotifications,
+    nowMs: number,
+  ): Promise<CalendarRuleChange> {
+    return this.locked(async () => {
+      const current = await this.read(userId)
+      if (ifRev !== undefined && ifRev !== current.rev) return { status: 'conflict', rule: current }
+      const body = CalendarNotifyUserBodySchema.parse({
+        ...next(current.settings),
+        ownerUserId: userId,
+        updatedAt: Math.max(nowMs, current.rev + 1),
+      })
+      await this.kind.put({ id: userId, data: body })
+      return {
+        status: 'saved',
+        rule: { userId, settings: settingsOf(body), rev: body.updatedAt },
+      }
     })
-    await this.kind.put({ id: userId, data: body })
+  }
+
+  /** Forgets a person's rule: they are back to one never saved. */
+  remove(userId: string): Promise<void> {
+    return this.locked(async () => {
+      await this.kind.delete(userId)
+    })
+  }
+
+  private locked<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(work, work)
+    this.queue = run.catch(() => undefined)
+    return run
   }
 
   /** Every saved rule. A failed read throws; a row that is not a rule is named, never dropped. */
@@ -87,8 +129,13 @@ export class CalendarNotifyStore {
       })
       for (const row of page.records) {
         const parsed = CalendarNotifyUserBodySchema.safeParse(row.data)
-        if (parsed.success) rules.push({ userId: row.id, settings: settingsOf(parsed.data) })
-        else unreadable.push(row.id)
+        if (parsed.success) {
+          rules.push({
+            userId: row.id,
+            settings: settingsOf(parsed.data),
+            rev: parsed.data.updatedAt,
+          })
+        } else unreadable.push(row.id)
       }
       cursor = page.nextCursor ?? undefined
     } while (cursor !== undefined)

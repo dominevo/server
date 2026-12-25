@@ -15,6 +15,7 @@ type EnqueueBatch = Parameters<NcOutbox['enqueue']>[0]
 
 const WINDOW_END = Date.UTC(2026, 9, 5, 16, 5) // 18:05 Europe/Berlin (CEST)
 const NOW = WINDOW_END + 60_000
+const ALLOWED = async () => [{ id: 'u', isAdmin: false, access: 'allowed' as const }]
 
 function rule(over: Partial<NcCalendarEventsRule> = {}): NcCalendarEventsRule {
   return {
@@ -62,6 +63,7 @@ describe('NcCalendarEventsProducer', () => {
           },
         ],
       },
+      people: ALLOWED,
       texts: new NcTextCatalog({ language: 'it' }),
       logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never,
       now: () => NOW,
@@ -108,6 +110,7 @@ describe('NcCalendarEventsProducer', () => {
           },
         ],
       },
+      people: ALLOWED,
       texts: new NcTextCatalog({ language: 'it' }),
       logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never,
       now: () => NOW,
@@ -149,6 +152,7 @@ describe('NcCalendarEventsProducer', () => {
           ]
         },
       },
+      people: ALLOWED,
       texts: new NcTextCatalog({ language: 'it' }),
       logger: { info: vi.fn(), warn, debug: vi.fn(), error: vi.fn() } as never,
       now: () => NOW,
@@ -186,6 +190,7 @@ describe('NcCalendarEventsProducer', () => {
         } as unknown as NcCalendarEventsStore,
         outbox: { enqueue } as unknown as NcOutbox,
         calendars: { listCalendars: async () => calendars, listEvents },
+        people: ALLOWED,
         texts: new NcTextCatalog({ language: 'it' }),
         logger: { info: vi.fn(), warn, debug: vi.fn(), error: vi.fn() } as never,
         now: () => NOW,
@@ -233,6 +238,7 @@ describe('NcCalendarEventsProducer', () => {
           listCalendars: async () => (down ? blocked : calendars),
           listEvents: t.listEvents,
         },
+        people: ALLOWED,
         texts: new NcTextCatalog({ language: 'it' }),
         logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as never,
         now: () => NOW,
@@ -276,6 +282,7 @@ describe('NcCalendarEventsProducer', () => {
             },
           ],
         },
+        people: ALLOWED,
         texts: new NcTextCatalog({ language: 'it' }),
         logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error } as never,
         now: () => NOW,

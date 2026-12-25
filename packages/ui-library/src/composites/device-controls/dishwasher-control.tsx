@@ -217,7 +217,7 @@ function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
         title={unknownStateLabel(t)}
         className="inline-flex items-center gap-1.5 max-w-full"
       >
-        <span className="hidden text-xs text-foreground-muted sm:inline">
+        <span data-row-fold="phone" className="hidden text-xs text-foreground-muted sm:inline">
           {unknownStateLabel(t)}
         </span>
         <DishwasherIconButton

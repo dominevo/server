@@ -1,22 +1,7 @@
 /** `water-heater` → the water-heater card. Pure. */
-import type { WaterHeaterStatus } from '@dominevo/types'
+import { WATER_HEATER_OFF_MODE, type WaterHeaterStatus } from '@dominevo/types'
 import type { UiTextFn } from '../../../contexts/ui-text'
-import type { WaterHeaterActivity, WaterHeaterModeOption } from '../scenes/water-heater/model'
-
-/** The mode that switches the heater off (the cap's power convention). */
-export const WATER_HEATER_OFF_MODE = 'off'
-
-/**
- * Off when its mode is off (or unknown), away when away is on, heating while
- * the water is under the target, otherwise at temperature.
- */
-export function waterHeaterActivityOf(status: WaterHeaterStatus): WaterHeaterActivity {
-  if (status.operationMode === null || status.operationMode === WATER_HEATER_OFF_MODE) return 'off'
-  if (status.away === true) return 'away'
-  const { currentTemp, targetTemp } = status
-  if (currentTemp !== null && targetTemp !== null && currentTemp < targetTemp) return 'heat'
-  return 'idle'
-}
+import type { WaterHeaterModeOption } from '../scenes/water-heater/model'
 
 /** The words of a mode the device names; one not listed is drawn as the device wrote it. */
 export function waterHeaterModeLabel(mode: string, t: UiTextFn): string {

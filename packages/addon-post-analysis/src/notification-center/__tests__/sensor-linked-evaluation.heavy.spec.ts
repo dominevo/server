@@ -53,7 +53,7 @@ function sensorRule(overrides: Record<string, unknown> = {}): NcRuleInput {
     delivery: 'device-event',
     targets: [{ targetId: 'zentik' }],
     conditions: { devices: [SENSOR] },
-    media: { attach: 'best' },
+    media: {},
     throttle: { cooldownSec: 10, scope: 'rule-device' },
     ...overrides,
   })
@@ -179,7 +179,7 @@ describe('the wake flag follows the rules that could fire (D998)', () => {
   })
 
   it('wakeSleepingCamera:false on the only rule that fires → no force', async () => {
-    h = await boot(sensorRule({ media: { attach: 'best', wakeSleepingCamera: false } }), {
+    h = await boot(sensorRule({ media: { wakeSleepingCamera: false } }), {
       sleeping: true,
     })
     h.center.beginLinkedStills(linkedRequest([101], NOW, []))
@@ -188,7 +188,7 @@ describe('the wake flag follows the rules that could fire (D998)', () => {
   })
 
   it('one opted-out rule does not veto another rule that did not opt out', async () => {
-    h = await boot(sensorRule({ media: { attach: 'best', wakeSleepingCamera: false } }), {
+    h = await boot(sensorRule({ media: { wakeSleepingCamera: false } }), {
       sleeping: true,
     })
     await h.center
@@ -242,7 +242,7 @@ describe('one sensor-level evaluation carries the linked stills', () => {
   })
 
   it('media.linkedCameras each → the primary camera owner plus the others as extra stills', async () => {
-    h = await boot(sensorRule({ media: { attach: 'best', linkedCameras: 'each' } }))
+    h = await boot(sensorRule({ media: { linkedCameras: 'each' } }))
     const stills = h.center.beginLinkedStills(linkedRequest(LINKED, NOW, []))
     h.center.onSensorEvent({
       event: sensorEvent(),
@@ -357,13 +357,10 @@ describe('one sensor-level evaluation carries the linked stills', () => {
     })
   })
 
-  // A sensor rule's STORED media choice is ignored — it always attaches one
-  // snapshot (operator ruling 2026-10-01, `effectiveMediaPolicyForRule`). A
-  // stored `attach: 'none'` (authored before the ruling, or by an old viewer)
-  // must not stop the capture, or the delivery asks an owner that was never
-  // made and goes out text-only (fix round 1, M3).
-  it("a sensor rule with a STORED attach:'none' still captures, and ships ONE image", async () => {
-    h = await boot(sensorRule({ media: { attach: 'none' } }))
+  // A rule that stores no picture choice ships the default, the clean scene (D1249): the capture must
+  // start, or the delivery asks an owner that was never made and goes out text-only.
+  it('a sensor rule that stores NO picture choice still captures, and ships ONE image', async () => {
+    h = await boot(sensorRule({ media: {} }))
     const stills = h.center.beginLinkedStills(linkedRequest(LINKED, NOW, []))
     expect(stills).toBeDefined()
     h.center.onSensorEvent({
@@ -435,8 +432,8 @@ describe('one sensor-level evaluation carries the linked stills', () => {
     expect(h.log.entries.some((l) => l.message.includes('no marker track'))).toBe(false)
   })
 
-  it("…and with a STORED attach:'none' it still says so — the gate reads the EFFECTIVE policy", async () => {
-    h = await boot(sensorRule({ media: { attach: 'none' } }), {
+  it('…and with NO stored choice it still says so — the gate reads the EFFECTIVE policy', async () => {
+    h = await boot(sensorRule({ media: {} }), {
       snapshotWired: false,
     })
     h.center.onSensorEvent({

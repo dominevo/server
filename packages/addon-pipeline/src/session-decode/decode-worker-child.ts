@@ -81,6 +81,15 @@ import { PreRollBurst, planPreRollWithinHold } from './pre-roll-burst.js'
 import { PreRollSettleTracker, type PreRollSettleOutcome } from './pre-roll-hold-ledger.js'
 import { OutboundSendTracker } from './bounded-exit.js'
 import { NativeDisposer } from './native-disposer.js'
+import { DecodeErrorCounter, isGpuFaultEvidence } from './decode-error-counter.js'
+import {
+  GPU_REBUILD_DELAYS_MS,
+  type FilterFailure,
+  type GpuFault,
+  type GpuRecoveryStep,
+  GpuSessionRecovery,
+} from './gpu-session-recovery.js'
+import { FatalLineLimiter, listenToLibavErrors } from './libav-error-tap.js'
 import { inputCloseAfterLoop, releaseFrameAfterStop } from './decode-loop-policy.js'
 import { openPullDemuxer } from './pull-demuxer-open.js'
 import { SpsParseEpisode } from './sps-parse-episode.js'
@@ -176,10 +185,10 @@ function toLeasedRgbNavFrame(frame: NavFrame): LeasedNavFrame {
 const FILTER_THREADS = 1
 
 /**
- * Codec threads on the SOFTWARE decode fallback.
+ * Codec threads when there is no hardware decoder.
  *
  * Not 1: without hardware a 4K stream genuinely is a parallel job, and this
- * path is what runs when VAAPI is unavailable in the runner. Four is enough to
+ * path is what runs when the node offers no backend. Four is enough to
  * keep up at the rates this fleet decodes at while staying two orders below the
  * per-core default that made the worker the largest variable thread holder in
  * the container.
@@ -390,9 +399,9 @@ const LEASE_DOWNLOAD_COOLDOWN_MAX_MS = 600_000
  * ## Cost
  * A retained RGB24 frame is ~2x the RAM of YUV420P (3 vs 1.5 bytes/px — ~6.2 vs
  * ~3.1 MB per 1080p frame). Retention stays DEMAND-GATED by {@link leaseGate},
- * so cameras nothing is cropping retain nothing regardless of this flag. The
- * software-DEGRADE path is left on YUV420P (its full frame + crop both use the
- * CPU-sws default, so there is no mismatch to fix there).
+ * so cameras nothing is cropping retain nothing regardless of this flag. A
+ * session that decodes into system memory is left on YUV420P (its full frame +
+ * crop both use the CPU-sws default, so there is no mismatch to fix there).
  */
 
 /**
@@ -629,6 +638,25 @@ function backendToHwDeviceConst(
   }
 }
 
+/** Why the first surface did not pass the probe, and how far it got. */
+interface ProbeFailure {
+  readonly where: FilterFailure
+  readonly reason: string
+}
+
+/** A graph is configured by its first picture: a failure before that never touched the GPU's work. */
+function filterFailureOf(filter: NavFilterApi | null): FilterFailure {
+  return filter?.isFilterInitialized === true ? 'picture' : 'configuration'
+}
+
+const DEFAULT_SURFACE_FORMAT = 'nv12'
+
+/** The software format under a GPU surface, by its libav name; 8-bit when the surface does not say. */
+function surfaceFormatName(nav: NodeAvModule, frame: NavFrame): string {
+  const format = frame.hwFramesCtx?.swFormat
+  return (format === undefined ? null : nav.avGetPixFmtName(format)) ?? DEFAULT_SURFACE_FORMAT
+}
+
 /**
  * Build the libav filtergraph description for the GPU crop+scale path.
  *
@@ -637,14 +665,18 @@ function backendToHwDeviceConst(
  * GPU, then `hwdownload` pulls only the small detection-sized surface into
  * system memory + a cheap pixel-convert. This is byte-for-byte the chain the
  * ffmpeg decoder already ships (`addon-decoder-ffmpeg/src/ffmpeg-args.ts`
- * `buildVideoFilter`): `scale_<be>=w=W:h=H,hwdownload,format=nv12,format=<pixel>`.
+ * `buildVideoFilter`): `scale_<be>=w=W:h=H,hwdownload,format=<surface format>,format=<pixel>`.
  *
  * Sub-region crop — contract-supported but unused on the hot path: the generic
  * `crop` filter offsets plane POINTERS, which corrupts opaque VAAPI/QSV
  * surfaces, so there is no safe GPU crop for those. A real crop is therefore
- * done on the CPU AFTER `hwdownload` (`hwdownload,format=nv12,crop=…,scale=…`).
+ * done on the CPU AFTER `hwdownload` (`hwdownload,format=<surface format>,crop=…,scale=…`).
  * It is correct and never crashes; it just forgoes the GPU win for that rare
  * call — exactly the safety/behaviour trade-off the task calls for.
+ *
+ * `downloadFormat` is the software format under the surface (`nv12` for 8 bits,
+ * `p010le` for 10): `hwdownload` accepts no other, and the graph fails to
+ * configure when another one is named.
  */
 function buildGpuFilterDescription(
   scaleFilter: string,
@@ -653,6 +685,7 @@ function buildGpuFilterDescription(
   fullFrame: boolean,
   pixel: 'rgb24' | 'gray',
   color: ResolvedSourceColor,
+  downloadFormat: string,
 ): string {
   // The YUV→RGB/gray convert runs on the CPU after `hwdownload` (an opaque HW
   // surface can't be pixel-converted on-device). Historically that convert was
@@ -664,10 +697,10 @@ function buildGpuFilterDescription(
   // output, so every GOP converts identically regardless of its tags.
   const convert = `scale=${colorConvertFilterOptions(color)}`
   if (fullFrame) {
-    return `${scaleFilter}=w=${target.width}:h=${target.height},hwdownload,format=nv12,${convert},format=${pixel}`
+    return `${scaleFilter}=w=${target.width}:h=${target.height},hwdownload,format=${downloadFormat},${convert},format=${pixel}`
   }
   return (
-    `hwdownload,format=nv12,` +
+    `hwdownload,format=${downloadFormat},` +
     `crop=${region.width}:${region.height}:${region.left}:${region.top},` +
     `scale=${target.width}:${target.height}:${colorConvertFilterOptions(color)},format=${pixel}`
   )
@@ -750,19 +783,41 @@ export class DecodeWorkerChild {
   /** libav GPU scale filter for the resolved hwaccel backend, or null when GPU filtering isn't available. */
   private gpuScaleFilter: string | null = null
   /**
-   * GPU crop+scale path decision — picked ONCE per session.
-   * - `software`: the decoder downloads every frame to YUV420P system memory and
-   *   `toBuffer` uses the CPU {@link scaler}. This is the original, leak-safe
-   *   behaviour; the default until a HW device + `scale_<be>` filter is found.
-   * - `undecided`: a HW device + GPU scale filter are available; the decoder
-   *   emits GPU surfaces and the FIRST HW frame is probed through the GPU
-   *   filtergraph — success ⇒ `hardware`, any failure ⇒ `software` (re-dial).
-   * - `hardware`: the decoder emits GPU surfaces and `toBuffer` runs the GPU
-   *   crop+scale, downloading only the tiny detection-sized result.
+   * Where decoded pictures live, per device context.
+   * - `gpu-unproven`: the decoder emits GPU surfaces, and the FIRST one is
+   *   probed through the scale filter: it passes ⇒ `gpu`, the filter does not
+   *   configure ⇒ `system`, the picture does not pass ⇒ a GPU fault.
+   * - `gpu`: `toBuffer` crops and scales on the GPU and downloads only the tiny
+   *   detection-sized result.
+   * - `system`: every picture comes out as YUV420P in system memory and
+   *   `toBuffer` uses the CPU {@link scaler}. For a backend with no scale filter,
+   *   or one whose filter does not configure (the hardware still decodes), for a node with no hardware decoder, and for
+   *   a stream the hardware cannot decode. Never the answer to a GPU error
+   *   (D1207, D1245).
    */
-  private hwFilterDecision: 'undecided' | 'hardware' | 'software' = 'software'
-  /** Skip the re-dial backoff when the re-dial is specifically to switch to software. */
-  private redialAsSoftware = false
+  private frameMode: 'gpu-unproven' | 'gpu' | 'system' = 'system'
+  /**
+   * The software format under this dial's surfaces. Read from the FIRST one only:
+   * the binding's frames-context wrapper is a native object, and one per picture
+   * would leave the surface pool's lifetime to the garbage collector.
+   */
+  private surfaceFormat = DEFAULT_SURFACE_FORMAT
+  private surfaceFormatRead = false
+  /** The decoder gave at least one GPU surface in this worker's life. */
+  private hadGpuSurface = false
+  private readonly gpuRecovery = new GpuSessionRecovery()
+  /** What the decode loop must do about a GPU fault once the dial is closed. */
+  private gpuStep: GpuRecoveryStep | null = null
+  /**
+   * The dial ended to start again another way, and not for a GPU fault:
+   * `full-download` keeps the hardware and drops the scale filter;
+   * `no-hardware` is for a stream the hardware cannot decode.
+   */
+  private redialAs: 'full-download' | 'no-hardware' | null = null
+  /** The cold-start split of the running dial, until {@link publishFrame} sends it. */
+  private pendingDialTiming: Omit<WorkerDialTiming, 'decodeBackend' | 'scalePath'> | null = null
+  private readonly fatalLines = new FatalLineLimiter()
+  private readonly decodeErrors = new DecodeErrorCounter()
   /**
    * Cached GPU crop+scale filtergraph + the geometry/format key it was built
    * for — the HW analogue of {@link scaler}/{@link scalerKey}. Rebuilt (old
@@ -900,7 +955,7 @@ export class DecodeWorkerChild {
   private hwBackend: HwAccelBackend | null = null
   /**
    * DEDICATED full-frame GPU→system download filtergraph
-   * (`scale_<be>=iw:ih,hwdownload,format=nv12,format=yuv420p`) used ONLY to
+   * (`scale_<be>=iw:ih,hwdownload,format=<surface format>,format=yuv420p`) used ONLY to
    * materialize a HW surface into a leasable software frame at NATIVE
    * resolution (no scale). Kept separate from the detection/native-crop filters
    * (different geometry). Same dispose discipline: closed on every re-dial
@@ -1095,7 +1150,7 @@ export class DecodeWorkerChild {
       return
     }
     // Exiting: no request may start native work inside the exit window — a
-    // `toBuffer` reaching `degradeToSoftware`, a crop rebuilding a filter.
+    // `toBuffer` reaching `failGpu`, a crop rebuilding a filter.
     // Each is answered as a refusal so the parent's waiter settles (D652).
     if (this.exiting) {
       this.refuseWhileExiting(message)
@@ -1269,6 +1324,7 @@ export class DecodeWorkerChild {
     const skipped = this.framesSkipped + this.frames.droppedCount
     const rssMb = Math.round(process.memoryUsage().rss / 1048576)
     const ageS = Math.round((now - this.startedAt) / 1000)
+    const errors = this.decodeErrors.totals
     this.emitStderr(
       `session-decode metrics {framesDecoded:${this.framesDecoded}, framesSkipped:${skipped}, ` +
         `deliveredFps:${deliveredFps}, nativeCropHits:${this.nativeCropHits}, ` +
@@ -1332,6 +1388,13 @@ export class DecodeWorkerChild {
         `sceneEvicted:${this.sceneStore.evictedCount}, ` +
         `sceneMb:${Math.round(this.sceneStore.totalBytes / 1048576)}, ` +
         `sceneFrames:${this.sceneStore.frameCount}, ` +
+        // libav's own complaints, which are never written (`libav-error-tap.ts`).
+        // `missingRefs` above zero is a stream that reaches this worker with
+        // pictures missing: look for a drop before it, not at the GPU.
+        `missingRefs:${errors.missingRef}, corruptPictures:${errors.corrupt}, ` +
+        `hardwareErrors:${errors.hardware}, otherErrors:${errors.other}, ` +
+        `gpuFilterFailures:${this.gpuRecovery.filterFailuresTotal}, ` +
+        `gpuRebuilds:${this.gpuRecovery.rebuilds}, ` +
         `rssMb:${rssMb}, ageS:${ageS}}` +
         `${final ? ' (final)' : ''}\n`,
     )
@@ -1474,9 +1537,8 @@ export class DecodeWorkerChild {
     try {
       // Dispatch purely on the retained frame's residency: a GPU surface goes
       // through the GPU crop+scale filtergraph (small download); a software
-      // frame uses the CPU YUV420P scaler. This stays correct even if the
-      // session has just degraded to software mid-flight (a lingering HW frame
-      // still routes to the GPU path; new frames arrive as YUV420P).
+      // frame uses the CPU YUV420P scaler. This stays correct across a change of
+      // `frameMode`: a picture kept from before it still goes its own way.
       const jpeg = opts?.format === 'jpeg'
       const rawOpts: FrameImageOptions | undefined = jpeg ? { ...opts, format: 'rgb' } : opts
       const bytes = frame.isHwFrame()
@@ -1507,9 +1569,8 @@ export class DecodeWorkerChild {
    * frame from the reserved slot (the latest, most common case) or the
    * retention ring (an older frame detection has since moved past). A miss
    * (frame aged out) or ANY crop error replies `nativeCropMiss` so the caller
-   * falls back to today's detection-frame crop — it NEVER degrades the
-   * detection session (unlike {@link hwScaleToBuffer}, which flips the whole
-   * session to software on a GPU-filter error).
+   * falls back to today's detection-frame crop — it NEVER counts as a GPU fault
+   * of the detection session (unlike {@link hwScaleToBuffer}).
    */
   private handleNativeCrop(
     requestId: number,
@@ -2216,7 +2277,7 @@ export class DecodeWorkerChild {
    * Build-once / reuse the full-frame GPU→system download filtergraph.
    *
    * - `color === null` (flag OFF): YUV420P download, byte-for-byte the historical
-   *   `scale=w=iw:h=ih,hwdownload,format=nv12,format=yuv420p` + `${srcW}x${srcH}` key.
+   *   `scale=w=iw:h=ih,hwdownload,format=<surface format>,format=yuv420p` + `${srcW}x${srcH}` key.
    * - `color !== null` (flag ON): pinned-color RGB24 download; the resolved color
    *   is folded into the cache key so a mid-session colorspace/range change
    *   rebuilds the graph instead of reusing one pinned to the old color.
@@ -2228,7 +2289,8 @@ export class DecodeWorkerChild {
     srcH: number,
     color: ResolvedSourceColor | null,
   ): NavFilterApi {
-    const key = leaseDownloadFilterKey(srcW, srcH, color)
+    const downloadFormat = this.surfaceFormat
+    const key = leaseDownloadFilterKey(srcW, srcH, color, downloadFormat)
     const cached = this.nativeLeaseDownloadFilter
     if (cached && key === this.nativeLeaseDownloadFilterKey) {
       this.leaseDownloadFilterUses++
@@ -2241,7 +2303,7 @@ export class DecodeWorkerChild {
     this.native.run('nativeLeaseDownloadFilter', () => this.nativeLeaseDownloadFilter?.close())
     this.nativeLeaseDownloadFilter = null
     this.nativeLeaseDownloadFilterKey = ''
-    const description = buildLeaseDownloadDescription(scaleFilter, color)
+    const description = buildLeaseDownloadDescription(scaleFilter, color, downloadFormat)
     const filter = nav.FilterAPI.create(description, {
       hardware: this.hwContext,
       threads: FILTER_THREADS,
@@ -2415,7 +2477,7 @@ export class DecodeWorkerChild {
 
   /**
    * Hardware native crop — run the retained GPU surface through a DEDICATED
-   * crop filtergraph (`hwdownload,format=nv12,crop=…,scale=…,format=rgb24`) and
+   * crop filtergraph (`hwdownload,format=<surface format>,crop=…,scale=…,format=rgb24`) and
    * pack the small result. Mirrors {@link hwScaleToBuffer} but uses its OWN
    * cached filter and, on error, throws WITHOUT degrading the session.
    */
@@ -2487,8 +2549,9 @@ export class DecodeWorkerChild {
     if (!nav || !scaleFilter || !this.hwContext) {
       throw new Error('decode-worker-child: native GPU crop requested without a HW context')
     }
+    const downloadFormat = this.surfaceFormat
     // Color key folded in — a colorspace/range change must rebuild the graph.
-    const key = `${region.left},${region.top},${region.width},${region.height}->${target.width}x${target.height}:${sourceColorKey(color)}`
+    const key = `${region.left},${region.top},${region.width},${region.height}->${target.width}x${target.height}:${downloadFormat}:${sourceColorKey(color)}`
     const cached = this.nativeCropHwFilter
     if (cached && key === this.nativeCropHwFilterKey) return cached
     this.native.run('nativeCropHwFilter', () => this.nativeCropHwFilter?.close())
@@ -2501,6 +2564,7 @@ export class DecodeWorkerChild {
       false,
       'rgb24',
       color,
+      downloadFormat,
     )
     const filter = nav.FilterAPI.create(description, {
       hardware: this.hwContext,
@@ -2521,8 +2585,15 @@ export class DecodeWorkerChild {
     if (this.stopped) return
     this.nav = nav
     this.consts = C
-    // Silence per-missed-ref HEVC ERROR spam (mirrors the push/pull decoder).
-    nav.Log.setLevel(C.AV_LOG_FATAL)
+    // ERROR lines are counted and not written, because a damaged HEVC stream logs
+    // per slice; the metrics line reports them. FATAL ones are written, limited.
+    listenToLibavErrors(nav.Log, C, {
+      onError: (message) => this.noteLibavError(message),
+      onFatal: (message) => {
+        const line = this.fatalLines.offer(message, Date.now())
+        if (line !== null) this.emitStderr(`decode-worker-child: libav fatal: ${line}\n`, 'error')
+      },
+    })
     const hwContextStartedAt = Date.now()
     await this.ensureHwContext(nav, C)
     this.hwContextMs = Date.now() - hwContextStartedAt
@@ -2546,12 +2617,82 @@ export class DecodeWorkerChild {
         }
       }
       if (this.stopped) break
-      // A re-dial requested specifically to switch to the software path skips
-      // the backoff so first-frame latency isn't paid twice for the fallback.
-      const skipBackoff = this.redialAsSoftware
-      this.redialAsSoftware = false
-      if (!skipBackoff) await this.sleep(REDIAL_MS)
+      if (this.gpuStep !== null) {
+        if (!(await this.recoverGpu(nav, C, this.gpuStep))) break
+        continue
+      }
+      if (this.redialAs !== null) {
+        if (this.redialAs === 'no-hardware') this.releaseHwContext()
+        this.redialAs = null
+        continue
+      }
+      await this.sleep(REDIAL_MS)
     }
+  }
+
+  /**
+   * Carry out one step of {@link gpuRecovery}, with the dial already closed:
+   * drop the device context, wait, make a new one. False when it is over.
+   *
+   * Nothing here touches another camera: this process decodes one, and the
+   * device context is its own.
+   */
+  private async recoverGpu(
+    nav: NodeAvModule,
+    C: NodeAvConstants,
+    first: GpuRecoveryStep,
+  ): Promise<boolean> {
+    let step = first
+    this.redialAs = null
+    while (step.kind === 'rebuild') {
+      this.gpuStep = null
+      this.releaseHwContext()
+      await this.sleep(step.delayMs)
+      if (this.stopped) return false
+      await this.ensureHwContext(nav, C)
+      if (this.hwContext !== null) return true
+      step = this.gpuRecovery.noteFault(Date.now())
+      this.reportGpuFault('no-device', 'no backend accepted a new device context', step)
+    }
+    this.giveUpOnHardware(step.rebuilds)
+    return false
+  }
+
+  /** Free the device context, and every picture that still points at it. */
+  private releaseHwContext(): void {
+    this.native.run('frames', () => this.frames.free())
+    this.native.run('hwContext', () => this.hwContext?.[Symbol.dispose]?.())
+    this.hwContext = null
+    this.hwBackend = null
+    this.gpuScaleFilter = null
+    this.frameMode = 'system'
+  }
+
+  /**
+   * The end of a session whose GPU did not come back. The parent is told what
+   * happened BEFORE the pull ends, so it can count this as a decode failure of
+   * the node (`node-decode-failed`, D1207).
+   */
+  private giveUpOnHardware(rebuilds: number): void {
+    this.gpuStep = null
+    this.releaseHwContext()
+    this.ended = true
+    this.send({ kind: 'hardwareFailed', rebuilds })
+    if (this.pendingPull) {
+      this.pendingPull = false
+      this.send({ kind: 'ended' })
+    }
+  }
+
+  /**
+   * One ERROR line of libav. Every one is counted; a run of those that speak of
+   * the GPU itself, with no picture between them, is a GPU fault.
+   */
+  private noteLibavError(message: string): void {
+    this.decodeErrors.note(message)
+    if (!isGpuFaultEvidence(message)) return
+    if (this.hwContext === null || this.gpuStep !== null) return
+    if (this.gpuRecovery.noteHardwareError()) this.failGpu('decoder-errors', message)
   }
 
   /**
@@ -2559,17 +2700,14 @@ export class DecodeWorkerChild {
    * and pump `demuxer.packets → decoder.frames → consumeDecodedFrame` until the
    * stream ends, errors, or teardown aborts it.
    *
-   * Two decoder shapes, selected by {@link hwFilterDecision} (picked once per
-   * session):
-   * - HW path (`undecided`/`hardware`): NO `rescale` — the decoder keeps frames
-   *   as GPU surfaces so `toBuffer` can crop+scale them on the GPU and download
-   *   only the small detection-sized result.
-   * - Software path (`software`): `rescale.pixelFormat: YUV420P` forces a
-   *   full-res GPU→system download so the CPU ROI scaler reads plain planes.
-   *   This is the ORIGINAL contract — keeping decoded frames on the GPU leaked
-   *   the VAAPI surface pool on every re-dial (see `nodeav-decoder-session.ts`);
-   *   the HW path avoids that leak by closing its filtergraph + freeing every
-   *   surface on every re-dial/teardown (see {@link closeInput}/{@link teardown}).
+   * Two decoder shapes, selected by {@link frameMode}:
+   * - `gpu-unproven` / `gpu`: NO `rescale` — the decoder keeps pictures as GPU
+   *   surfaces so `toBuffer` can crop+scale them on the GPU and download only
+   *   the small detection-sized result. The surface pool is not leaked because
+   *   the filtergraph is closed and every surface freed on every re-dial
+   *   (see {@link closeInput}).
+   * - `system`: `rescale.pixelFormat: YUV420P` puts every picture in system
+   *   memory so the CPU ROI scaler reads plain planes.
    *
    * Same demuxer options + `exitOnError: false` bad-frame tolerance throughout.
    */
@@ -2584,6 +2722,8 @@ export class DecodeWorkerChild {
     this.dialSeq++
     this.leaseDownloadFailuresThisDial = 0
     this.leaseDownloadRebuildCap.resetForDial()
+    this.pendingDialTiming = null
+    this.surfaceFormatRead = false
     this.abortController = new AbortController()
     // The stream-info probe is skipped when the opened input already describes
     // its video stream — which the broker's own restream always does, because
@@ -2610,11 +2750,11 @@ export class DecodeWorkerChild {
       throw new Error('decode-worker-child: pull input has no video stream')
     }
 
-    const wantHwFrames = this.hwContext !== null && this.hwFilterDecision !== 'software'
+    const wantHwFrames = this.hwContext !== null && this.frameMode !== 'system'
     const decoderStartedAt = Date.now()
     const decoder = await nav.Decoder.create(videoStream, {
       ...(this.hwContext ? { hardware: this.hwContext } : {}),
-      // HW path keeps GPU surfaces (no rescale); software path forces YUV420P.
+      // GPU modes keep surfaces (no rescale); `system` asks for YUV420P.
       ...(wantHwFrames ? {} : { rescale: { pixelFormat: C.AV_PIX_FMT_YUV420P } }),
       // ── Codec threads, bounded ─────────────────────────────────────────
       //
@@ -2629,10 +2769,10 @@ export class DecodeWorkerChild {
       // a subject tile on camera 107. The refusals arrive as
       // `glib: Error creating thread`, never as "out of pids".
       //
-      // One under hardware, where the GPU does the work. On the software
-      // fallback a 4K stream really is a parallel job, so it keeps a few — but
-      // a few, not one per core.
-      context: { threadCount: wantHwFrames ? 1 : SOFTWARE_DECODE_THREADS },
+      // One whenever a device context exists: the GPU does the work, also when
+      // its pictures are downloaded whole. With none, a 4K stream really is a
+      // parallel job, so it keeps a few — but a few, not one per core.
+      context: { threadCount: this.hwContext !== null ? 1 : SOFTWARE_DECODE_THREADS },
       exitOnError: false,
     })
     const decoderCreateMs = Date.now() - decoderStartedAt
@@ -2655,82 +2795,135 @@ export class DecodeWorkerChild {
         break
       }
       if (!frame) continue // exitOnError:false skips bad frames as null — keep decoding.
-      // Reported from HERE — before the GPU-filter probe and before publishing —
-      // so `firstDecodeMs` is libav's cost and not this worker's own work. It
-      // rides ahead of the `frame` reply this frame will produce, which is what
-      // lets the pump attach it to the first-frame line.
-      this.reportDialTiming({
+      // Measured HERE — before the GPU-filter probe and before publishing — so
+      // `firstDecodeMs` is libav's cost and not this worker's own work. SENT by
+      // `publishFrame`, when the probe has said how this dial scales.
+      this.pendingDialTiming ??= {
         hwContextMs: this.hwContextMs,
         demuxerOpenMs: opened.demuxerOpenMs,
         decoderCreateMs,
         firstDecodeMs: Date.now() - decodeStartedAt,
         streamInfoProbed: opened.streamInfoProbed,
-        decodeBackend: this.hwBackend ?? 'software',
-      })
+      }
       this.consumeDecodedFrame(frame)
-      // The GPU-filter probe (or a runtime degrade) asked to re-dial as
-      // software — break so the loop rebuilds the decoder with YUV420P rescale.
-      if (this.redialAsSoftware) break
+      // The dial is over: a GPU fault, or another way to decode this stream.
+      if (this.gpuStep !== null || this.redialAs !== null) break
     }
   }
 
   /**
-   * Send the cold-start split ONCE — for the dial that produced the first
-   * decoded frame of this worker's life.
+   * Send the cold-start split ONCE — for the dial that published the first
+   * frame of this worker's life. It goes ahead of the `frame` reply, which is
+   * what lets the pump attach it to the first-frame line. A dial given up before
+   * that (a filter that does not configure, a stream the hardware cannot decode)
+   * is not the one reported, so the backend and the scale path are the real ones.
    *
    * Not sent on later dials on purpose: a re-dial's numbers are a different
-   * question (a degrade-to-software rebuild, a reconnect), and letting them
+   * question (a rebuilt GPU session, a reconnect), and letting them
    * overwrite the cold start would make the one line the operator reads mean
    * two different things depending on what happened afterwards.
    */
-  private reportDialTiming(timing: WorkerDialTiming): void {
-    if (this.dialTimingSent) return
+  private reportDialTiming(): void {
+    if (this.dialTimingSent || this.pendingDialTiming === null) return
     this.dialTimingSent = true
-    this.send({ kind: 'dialTiming', ...timing })
+    this.send({
+      kind: 'dialTiming',
+      ...this.pendingDialTiming,
+      decodeBackend: this.hwBackend ?? 'software',
+      scalePath: this.frameMode === 'gpu' ? (this.gpuScaleFilter ?? 'cpu') : 'cpu',
+    })
   }
 
   /**
-   * Route a decoded frame according to the session's {@link hwFilterDecision}.
-   * On the software path a frame is published straight to the latest-wins slot;
-   * on the HW path the FIRST GPU surface is probed through the GPU filtergraph
-   * to commit (or fall back) the path, then GPU surfaces are published for
-   * `toBuffer` to crop+scale on the GPU. Publishing itself (drop-older, the
+   * Route a decoded picture according to {@link frameMode}. `system`: straight
+   * to the latest-wins slot. GPU modes: the FIRST surface of a device context is
+   * probed through the scale filter, then surfaces are published for `toBuffer`
+   * to crop and scale on the GPU. Publishing itself (drop-older, the
    * `minIntervalMs` throttle, resolving a pending `pull`) is `FrameSlot`'s job.
    */
   private consumeDecodedFrame(frame: NavFrame): void {
     this.framesDecoded++
-    if (this.hwFilterDecision === 'software') {
-      // Software session: the decoder downloads every frame to YUV420P. A stray
-      // HW frame (a failed GPU→system download) can't be read by the CPU scaler
-      // — drop it (the original defensive guard) and count it as skipped.
+    if (this.frameMode === 'system') {
+      // A stray GPU surface (a failed download) can't be read by the CPU scaler
+      // — drop it and count it as skipped.
       if (frame.isHwFrame()) {
         this.framesSkipped++
         frame.free()
         return
       }
+      this.gpuRecovery.noteDecodedPicture()
       this.publishFrame(frame)
       return
     }
-    // `undecided` or `hardware`: the decoder is emitting GPU surfaces.
     if (!frame.isHwFrame()) {
-      // Decoder produced software frames despite the HW request (an internal
-      // software fallback) — re-dial into the normalised YUV420P software path.
       this.framesSkipped++
       frame.free()
-      this.degradeToSoftware()
+      this.leaveGpuModes()
       return
     }
-    if (this.hwFilterDecision === 'undecided') {
-      if (!this.probeHwFilter(frame)) {
+    this.hadGpuSurface = true
+    if (!this.surfaceFormatRead && this.nav) {
+      this.surfaceFormatRead = true
+      this.surfaceFormat = surfaceFormatName(this.nav, frame)
+    }
+    this.gpuRecovery.noteDecodedPicture()
+    if (this.frameMode === 'gpu-unproven') {
+      const failure = this.probeHwFilter(frame)
+      if (failure !== null) {
         this.framesSkipped++
         frame.free()
-        this.degradeToSoftware()
+        if (failure.where === 'picture') this.failGpu('filter-probe', failure.reason)
+        else this.useFullDownload(failure.reason)
         return
       }
-      this.hwFilterDecision = 'hardware'
+      this.frameMode = 'gpu'
       this.emitStderr(`decode-worker-child: GPU crop+scale path active (${this.gpuScaleFilter})\n`)
     }
     this.publishFrame(frame)
+  }
+
+  /**
+   * libav gave a picture in system memory although a surface was asked for: it
+   * is decoding on the CPU by itself. After the GPU has worked in this session
+   * that is a GPU fault. From the first picture on, it is a stream the hardware
+   * cannot decode (a profile, a chroma format): the next dial asks for no
+   * hardware, which is what libav was already doing, and says so.
+   */
+  private leaveGpuModes(): void {
+    if (this.hadGpuSurface) {
+      this.failGpu('left-the-gpu', 'the decoder returned a picture in system memory')
+      return
+    }
+    this.emitStderr(
+      `decode-worker-child: ${this.hwBackend ?? 'hardware'} cannot decode this stream — ` +
+        'libav decodes it on the CPU\n',
+      'warn',
+    )
+    this.redialAs = 'no-hardware'
+    this.closeHwFilter()
+    this.abortController?.abort()
+  }
+
+  /**
+   * The scale filter cannot be configured on this stream or with this driver,
+   * and no picture failed on the GPU: decode on the same device, download every
+   * picture whole and scale on the CPU, as for a backend with no scale filter.
+   * A new device context tries the filter again. A late read of a surface from
+   * before the switch fails here too, and must not end the dial that replaced it.
+   */
+  private useFullDownload(reason: string): void {
+    if (this.frameMode === 'system') return
+    if (this.gpuStep !== null || this.redialAs !== null || this.stopped) return
+    this.emitStderr(
+      `decode-worker-child: ${this.gpuScaleFilter ?? 'the scale filter'} cannot be configured — ` +
+        `the GPU decodes and every picture is downloaded whole: ${reason}\n`,
+      'warn',
+    )
+    this.redialAs = 'full-download'
+    this.frameMode = 'system'
+    this.gpuScaleFilter = null
+    this.closeHwFilter()
+    this.abortController?.abort()
   }
 
   /**
@@ -2755,6 +2948,7 @@ export class DecodeWorkerChild {
    * "one frame per 333 ms of footage" means what it says.
    */
   private publishFrame(frame: NavFrame): void {
+    this.reportDialTiming()
     const now = Date.now()
     const mediaWall = this.mediaWallClockOfFrame(frame, now)
     const verdict = this.offerToPreRollBurst(mediaWall, now)
@@ -2796,7 +2990,7 @@ export class DecodeWorkerChild {
   private mediaWallClockOfFrame(frame: NavFrame, now: number): number {
     const ptsMs = this.frameMediaPtsMs(frame)
     if (ptsMs === null) return now
-    // Same dial ⇒ same anchor. A NEW dial (warm re-attach, GPU degrade,
+    // Same dial ⇒ same anchor. A NEW dial (warm re-attach, GPU rebuild,
     // reconnect) restarts the pts epoch and gets a fresh anchor on ITS first
     // frame — measured 2026-09-09: an anchor kept across a re-dial dated every
     // later frame 268 s in the past for the rest of the session.
@@ -2960,53 +3154,64 @@ export class DecodeWorkerChild {
 
   /**
    * One-shot GPU-filter capability probe on the FIRST decoded HW frame: build a
-   * no-op `scale_<be>=iw:ih,hwdownload,format=nv12` graph and push the frame
+   * no-op `scale_<be>=iw:ih,hwdownload,format=<surface format>` graph and push the frame
    * through it. A frame out ⇒ the driver supports GPU crop+scale for this
-   * session; any throw / empty output ⇒ fall back to software. The probe graph
+   * session (null); any throw / empty output ⇒ the reason it does not, and whether
+   * the graph had been configured by then ({@link FilterFailure}). The probe graph
    * and its output frames are freed here regardless of outcome, so no surface
    * leaks out of the probe. The input `frame` keeps its own ref (buffersrc only
    * ref'd it) and is published by the caller on success.
    */
-  private probeHwFilter(frame: NavFrame): boolean {
+  private probeHwFilter(frame: NavFrame): ProbeFailure | null {
     const nav = this.nav
     const scaleFilter = this.gpuScaleFilter
-    if (!nav || !scaleFilter || !this.hwContext) return false
+    if (!nav || !scaleFilter || !this.hwContext) {
+      return { where: 'configuration', reason: 'no device context' }
+    }
     let filter: NavFilterApi | null = null
     try {
-      filter = nav.FilterAPI.create(`${scaleFilter}=w=iw:h=ih,hwdownload,format=nv12`, {
-        threads: FILTER_THREADS,
-        hardware: this.hwContext,
-      })
+      filter = nav.FilterAPI.create(
+        `${scaleFilter}=w=iw:h=ih,hwdownload,format=${this.surfaceFormat}`,
+        { threads: FILTER_THREADS, hardware: this.hwContext },
+      )
       const outputs = filter.processAllSync(frame)
       const ok = outputs.length > 0
       for (const out of outputs) out.free()
-      return ok
+      return ok ? null : { where: 'picture', reason: 'the scale filter returned no picture' }
     } catch (err) {
-      this.emitStderr(
-        `decode-worker-child: GPU filter probe failed — using software decode: ${errMessage(err)}\n`,
-      )
-      return false
+      return { where: filterFailureOf(filter), reason: errMessage(err) }
     } finally {
       this.native.run('hwFilterProbe', () => filter?.close())
     }
   }
 
   /**
-   * Abandon the GPU filter path for the rest of the session: close the
-   * filtergraph (freeing its GPU surface pool), mark the decision `software`,
-   * and abort the current HW dial so the decode loop re-dials with a YUV420P
-   * rescale. Called from the probe path AND from a runtime `toBuffer` GPU-filter
-   * failure, so a surprising driver/format error never leaves the session
-   * silently producing no usable frames. Idempotent.
+   * A GPU fault: end this dial and let the loop start again on a NEW device
+   * context, or give up ({@link recoverGpu}). The first fault of a dial decides;
+   * the errors that follow it are the same fault. Refused once the worker is
+   * stopping, except for the native door, which refuses by itself.
    */
-  private degradeToSoftware(): void {
-    if (this.hwFilterDecision === 'software') return
-    this.hwFilterDecision = 'software'
-    this.redialAsSoftware = true
+  private failGpu(fault: GpuFault, detail: string): void {
+    this.closeHwFilter()
+    if (this.gpuStep !== null || this.stopped) return
+    this.gpuStep = this.gpuRecovery.noteFault(Date.now())
+    this.reportGpuFault(fault, detail, this.gpuStep)
+    this.abortController?.abort()
+  }
+
+  private reportGpuFault(fault: GpuFault, detail: string, step: GpuRecoveryStep): void {
+    const next =
+      step.kind === 'rebuild'
+        ? `new device context in ${String(step.delayMs)}ms (attempt ${String(step.attempt)} of ` +
+          `${String(GPU_REBUILD_DELAYS_MS.length)})`
+        : `giving up after ${String(step.rebuilds)} new device contexts`
+    this.emitStderr(`decode-worker-child: GPU fault (${fault}): ${detail} — ${next}\n`, 'warn')
+  }
+
+  private closeHwFilter(): void {
     this.native.run('hwFilter', () => this.hwFilter?.close())
     this.hwFilter = null
     this.hwFilterKey = ''
-    this.abortController?.abort()
   }
 
   private toFrameReply(reply: FrameSlotReply): WorkerReply {
@@ -3175,39 +3380,54 @@ export class DecodeWorkerChild {
    * GPU crop+scale `toBuffer`: run the retained GPU surface through the cached
    * GPU filtergraph (`scale_<be>→hwdownload→format` for the full-frame case),
    * pulling ONLY the small detection-sized result into system memory, then pack
-   * it into the tightly-packed output buffer. On any GPU-filter failure,
-   * {@link degradeToSoftware} flips the whole session to the CPU path (via a
-   * re-dial) and this call rethrows so the pump drops just this one frame.
+   * it into the tightly-packed output buffer.
+   *
+   * A failure loses THIS picture and closes the filter, which the next picture
+   * builds again: right after a dial libav may renew its surface pool under the
+   * graph, and that is not a GPU fault. A run of failures is ({@link failGpu}),
+   * unless none got past the configuration ({@link useFullDownload}).
    *
    * Surface lifecycle: the input GPU surface is owned by {@link frames} (freed
    * by the slot lifecycle) — `processAllSync` only ref's it. Every OUTPUT frame
    * the filtergraph returns is freed here in the `finally`.
    */
   private hwScaleToBuffer(frame: NavFrame, opts: FrameImageOptions | undefined): Uint8Array {
+    const region = resolveCropRegion(frame.width, frame.height, opts?.crop)
+    const target = resolveResizeTarget(region.width, region.height, opts?.resize)
+    const requestedFormat = opts?.format ?? this.sessionFormat
+    const format = requestedFormat === 'gray' ? 'gray' : 'rgb'
+    const channels = format === 'gray' ? 1 : 3
+    const color = this.resolveFrameColor(frame)
+    this.logColorProvenance(
+      isFullFrameRegion(region, frame.width, frame.height) ? 'hw-fullframe' : 'hw-crop',
+      color,
+    )
+    let filter: NavFilterApi | null = null
     try {
-      const region = resolveCropRegion(frame.width, frame.height, opts?.crop)
-      const target = resolveResizeTarget(region.width, region.height, opts?.resize)
-      const requestedFormat = opts?.format ?? this.sessionFormat
-      const format = requestedFormat === 'gray' ? 'gray' : 'rgb'
-      const channels = format === 'gray' ? 1 : 3
-      const color = this.resolveFrameColor(frame)
-      this.logColorProvenance(
-        isFullFrameRegion(region, frame.width, frame.height) ? 'hw-fullframe' : 'hw-crop',
-        color,
-      )
-      const filter = this.ensureHwFilter(region, target, frame.width, frame.height, format, color)
+      filter = this.ensureHwFilter(region, target, frame.width, frame.height, format, color)
       const outputs = filter.processAllSync(frame)
       const first = outputs[0]
       if (!first) throw new Error('GPU filtergraph produced no frame')
       try {
         const plane = first.data?.[0]
         if (!plane) throw new Error('GPU filtergraph frame missing packed plane data')
-        return packSinglePlane(plane, first.linesize[0] ?? 0, target.width, target.height, channels)
+        const packed = packSinglePlane(
+          plane,
+          first.linesize[0] ?? 0,
+          target.width,
+          target.height,
+          channels,
+        )
+        this.gpuRecovery.noteFilterSuccess()
+        return packed
       } finally {
         for (const out of outputs) out.free()
       }
     } catch (err) {
-      this.degradeToSoftware()
+      const verdict = this.gpuRecovery.noteFilterFailure(filterFailureOf(filter))
+      this.closeHwFilter()
+      if (verdict === 'gpu-fault') this.failGpu('filter', errMessage(err))
+      if (verdict === 'unusable') this.useFullDownload(errMessage(err))
       throw err instanceof Error ? err : new Error(errMessage(err))
     }
   }
@@ -3233,10 +3453,11 @@ export class DecodeWorkerChild {
       throw new Error('decode-worker-child: GPU filter requested without a HW context')
     }
     const fullFrame = isFullFrameRegion(region, srcW, srcH)
+    const downloadFormat = this.surfaceFormat
     const pixel = pixelFilterName(format)
     // The color key MUST be part of the cache key: a mid-session colorspace/range
     // change must rebuild the pinned-conversion graph, not reuse the old one.
-    const key = `${region.left},${region.top},${region.width},${region.height}->${target.width}x${target.height}:${pixel}:${sourceColorKey(color)}`
+    const key = `${region.left},${region.top},${region.width},${region.height}->${target.width}x${target.height}:${pixel}:${downloadFormat}:${sourceColorKey(color)}`
     const cached = this.hwFilter
     if (cached && key === this.hwFilterKey) return cached
 
@@ -3251,6 +3472,7 @@ export class DecodeWorkerChild {
       fullFrame,
       pixel,
       color,
+      downloadFormat,
     )
     const filter = nav.FilterAPI.create(description, {
       hardware: this.hwContext,
@@ -3262,20 +3484,25 @@ export class DecodeWorkerChild {
   }
 
   /**
-   * Resolve the HW context ONCE (reused across every re-dial, freed in
-   * `teardown`). Tries the platform's ordered candidate list; the first
-   * `HardwareContext.create` that succeeds wins; every failure falls through
-   * to software decode (`hardware` omitted from `Decoder.create`). When a GPU
-   * device is found, the session becomes a GPU crop+scale CANDIDATE
-   * (`hwFilterDecision = 'undecided'`) only if a `scale_<be>` filter exists for
-   * that backend — otherwise it stays on the software path.
+   * Make the device context: at start, and again after a GPU fault. It is reused
+   * across ordinary re-dials. Tries the platform's ordered candidate list; the
+   * first `HardwareContext.create` that succeeds wins. At start, a node where
+   * none does decodes in software, as its resolver already said; after a fault
+   * that is a failed attempt ({@link recoverGpu}).
    */
   private async ensureHwContext(nav: NodeAvModule, C: NodeAvConstants): Promise<void> {
     // Only what the node's resolver offers: a node whose libva cannot
     // initialise the driver offers no vaapi/qsv, and that was already logged
     // ONCE at resolve time — trying it here again cost a failure per session.
     const candidates = sessionDecodeCandidates(process.platform, this.hwaccelOffer)
-    if (candidates.length === 0) return
+    if (candidates.length === 0) {
+      this.emitStderr(
+        `decode-worker-child: this node offers no hardware decoder for ${process.platform} — ` +
+          'decoding in software\n',
+        'info',
+      )
+      return
+    }
     for (const backend of candidates) {
       const deviceType = backendToHwDeviceConst(backend, C)
       if (deviceType === null) continue
@@ -3289,9 +3516,10 @@ export class DecodeWorkerChild {
       this.hwContext = hw
       this.hwBackend = backend
       this.gpuScaleFilter = gpuScaleFilterForBackend(backend)
-      this.hwFilterDecision = this.gpuScaleFilter !== null ? 'undecided' : 'software'
+      this.frameMode = this.gpuScaleFilter !== null ? 'gpu-unproven' : 'system'
       return
     }
+    if (this.gpuRecovery.rebuilds > 0) return
     this.emitStderr('decode-worker-child: no hwaccel backend available — using software decode\n')
   }
 
@@ -3307,8 +3535,8 @@ export class DecodeWorkerChild {
 
   /**
    * Dispose the CURRENT dial's demuxer + decoder (the HW *device* context is
-   * reused across dials). The GPU filtergraph is closed FIRST: it references the
-   * decoder's per-dial `hw_frames_ctx` AND owns the `scale_<be>` OUTPUT surface
+   * reused across dials, {@link releaseHwContext} apart). The GPU filtergraph is
+   * closed FIRST: it references the decoder's per-dial `hw_frames_ctx` AND owns the `scale_<be>` OUTPUT surface
    * pool, so freeing it before the decoder is what stops re-dials from
    * accumulating VAAPI surfaces (the exact prior leak). It is rebuilt lazily on
    * the next dial's first `toBuffer`.
@@ -3347,9 +3575,7 @@ export class DecodeWorkerChild {
     this.native.run('nativeCropHwFilter', () => this.nativeCropHwFilter?.close())
     this.nativeCropHwFilter = null
     this.nativeCropHwFilterKey = ''
-    this.native.run('hwFilter', () => this.hwFilter?.close())
-    this.hwFilter = null
-    this.hwFilterKey = ''
+    this.closeHwFilter()
     this.native.run('decoder', () => this.decoder?.[Symbol.dispose]?.())
     this.decoder = null
     this.native.run('demuxer', () => this.demuxer?.[Symbol.dispose]?.())

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-24
+
+### Changed
+
+- A slow client of a camera's restream now loses whole pictures instead of being cut in the middle of one, and restarts on a picture it can decode; the drop line names the client
+- After a GPU error the video decoder starts again on a new GPU session, up to three times, and then reports the node as failing to decode, instead of going on with the broken one; missing and corrupt pictures are counted in the decode metrics line
+- Detection models compile on one thread on Intel GPUs, to leave the GPU to video decoding: the first load of each model is slower
+- 10-bit HEVC cameras are now scaled on the GPU instead of being downloaded whole, and the 'detection first frame' log line says which hardware decodes the camera (or 'software') and where the picture is scaled
+
 ## [0.1.33] - 2026-12-24
 
 ### Changed

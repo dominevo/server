@@ -3,7 +3,11 @@
  * viewer. Its read methods are gated on the `calendars.view` feature (planning#921), so the app is
  * offered only to a user who holds it (an administrator always does).
  */
-import { CALENDARS_VIEW_FEATURE, type AppDeclaration, type IAppSourceProvider } from '@dominevo/types'
+import {
+  CALENDARS_VIEW_FEATURE,
+  type AppDeclaration,
+  type IAppSourceProvider,
+} from '@dominevo/types'
 
 export const CALENDAR_APP_ID = 'calendar'
 

@@ -254,14 +254,13 @@ describe('NotificationCenter', () => {
       await h.center.buildProvider().createRule({
         rule: makeRuleInput({
           conditions: { classes: ['person'], identities: ['john'] },
-          media: { attach: 'best-matching' },
+          media: { image: 'crop' },
         }),
         caller: CALLER,
       })
       h.center.onObjectEventPersisted(makeEvent({ label: 'John' }))
       await waitForOutbox(h.world, 1)
       const payload = outboxPayload(h.world, outboxIds(h.world)[0]!)
-      // D897: a pre-D897 `best-matching` rule renders the subject crop.
       expect(payload.mediaImage).toBe('crop')
       expect(payload.matchedOn).toEqual(['classes', 'identities'])
     })

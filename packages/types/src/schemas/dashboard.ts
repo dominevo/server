@@ -1,0 +1,452 @@
+/**
+ * The dashboard document (planning#765): what a person builds, what the hub stores, and which
+ * devices it reaches. Pure zod, no I/O: the web app and the hub judge a document with the same rule.
+ *
+ * Page and hub can be of different versions, so what this one does not know (a key, a core widget) is
+ * kept as it came, never stripped and never refused.
+ */
+import { z } from 'zod'
+import { placementProblems } from './dashboard-placement.js'
+import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
+import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from './json-carried.js'
+
+/**
+ * A loose schema typed as the plain one: parsing keeps unknown keys, while the type names only the
+ * known ones, so a misspelled property does not compile.
+ */
+type KeepsUnknown<Shape extends z.ZodType> = z.ZodType<z.output<Shape>, z.input<Shape>>
+
+export const DashboardBreakpointSchema = z.enum(['phone', 'tablet', 'desktop'])
+export type DashboardBreakpoint = z.infer<typeof DashboardBreakpointSchema>
+
+export const DASHBOARD_COLUMNS: Readonly<Record<DashboardBreakpoint, number>> = {
+  phone: 4,
+  tablet: 8,
+  desktop: 12,
+}
+
+export const DASHBOARD_BOUNDS = {
+  pages: 20,
+  sectionsPerPage: 40,
+  /** Over every page of the dashboard. */
+  widgets: 300,
+  devicesPerWidget: 32,
+  /** UTF-8 bytes of the serialized content. */
+  bytes: 256 * 1024,
+  /** Characters, for the dashboard, a page and a section alike. */
+  titleLength: 120,
+  iconLength: 64,
+  locationIdLength: 128,
+  widgetIdLength: 128,
+  /** Height of one widget. */
+  itemRows: 200,
+  /** The last row a widget may reach in its section, or a section may start at on its page. */
+  gridRows: 10_000,
+} as const
+
+/** How many dashboards one person can own. */
+export const DASHBOARDS_PER_OWNER = 50
+
+/** How much of what is not an id a message repeats. */
+const SHOWN_ID_LENGTH = 40
+
+/** Client-made, unique in the whole document: pages, sections and widgets share one namespace. */
+export const DashboardIdSchema = z.string().regex(DASHBOARD_ID_PATTERN, {
+  error: (issue) =>
+    `"${String(issue.input).slice(0, SHOWN_ID_LENGTH)}" is not a dashboard id (8 to 24 of a-z and 0-9)`,
+})
+
+// ── Grid ────────────────────────────────────────────────────────────────────
+
+const isCell = (value: number, min: number, max = Number.MAX_SAFE_INTEGER): boolean =>
+  Number.isSafeInteger(value) && value >= min && value <= max
+
+const GridItemShape = z.object({
+  id: DashboardIdSchema,
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
+})
+
+/** `id` is the id of the widget placed here. */
+export const GridItemSchema: KeepsUnknown<typeof GridItemShape> = GridItemShape.loose().superRefine(
+  (item, ctx) => {
+    const refuse = (message: string): void =>
+      ctx.addIssue({ code: 'custom', message: `widget "${item.id}" ${message}` })
+    if (!(isCell(item.x, 0) && isCell(item.y, 0) && isCell(item.w, 1) && isCell(item.h, 1))) {
+      refuse('is not on whole grid cells')
+      return
+    }
+    const { itemRows, gridRows } = DASHBOARD_BOUNDS
+    if (item.h > itemRows) refuse(`is over ${itemRows} rows tall`)
+    if (item.y + item.h > gridRows) refuse(`goes past row ${gridRows}`)
+  },
+)
+export type GridItem = z.infer<typeof GridItemSchema>
+
+const SectionPosShape = z.object({
+  id: DashboardIdSchema,
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  widgets: z.array(GridItemSchema),
+})
+
+/** `id` is the id of the section. No height: a section is as tall as its content. */
+export const SectionPosSchema: KeepsUnknown<typeof SectionPosShape> =
+  SectionPosShape.loose().superRefine((pos, ctx) => {
+    if (isCell(pos.x, 0) && isCell(pos.y, 0, DASHBOARD_BOUNDS.gridRows) && isCell(pos.w, 1)) return
+    ctx.addIssue({
+      code: 'custom',
+      message: `section "${pos.id}" is not on whole grid cells up to row ${DASHBOARD_BOUNDS.gridRows}`,
+    })
+  })
+export type SectionPos = z.infer<typeof SectionPosSchema>
+
+const PageLayoutShape = z.object({ sections: z.array(SectionPosSchema) })
+
+export const PageLayoutSchema: KeepsUnknown<typeof PageLayoutShape> = PageLayoutShape.loose()
+export type PageLayout = z.infer<typeof PageLayoutSchema>
+
+// ── Text ────────────────────────────────────────────────────────────────────
+
+interface LabelledText {
+  readonly title: string
+  readonly icon?: string | undefined
+  readonly locationId?: string | undefined
+}
+
+function textProblems(text: LabelledText): readonly string[] {
+  const { titleLength, iconLength, locationIdLength } = DASHBOARD_BOUNDS
+  const problems: string[] = []
+  if (text.title.length > titleLength) problems.push(`has a title over ${titleLength} characters`)
+  if ((text.icon ?? '').length > iconLength) {
+    problems.push(`has an icon over ${iconLength} characters`)
+  }
+  if ((text.locationId ?? '').length > locationIdLength) {
+    problems.push(`has a locationId over ${locationIdLength} characters`)
+  }
+  return problems
+}
+
+// ── Widgets ─────────────────────────────────────────────────────────────────
+
+/** The core widgets this version draws; a document may name others. */
+export const CoreWidgetIdSchema = z.enum([
+  'device-tile',
+  'camera',
+  'sensor-chart',
+  'scene-button',
+  'media-player',
+])
+export type CoreWidgetId = z.infer<typeof CoreWidgetIdSchema>
+
+export const DashboardWidgetSourceSchema = z.enum(['core', 'addon', 'system'])
+export type DashboardWidgetSource = z.infer<typeof DashboardWidgetSourceSchema>
+
+const CORE_WIDGET_ID = /^[a-z][a-z0-9-]{0,63}$/
+
+function widgetIdProblem(source: DashboardWidgetSource, widgetId: string): string | null {
+  const { widgetIdLength } = DASHBOARD_BOUNDS
+  if (widgetId.length > widgetIdLength) return `has a widgetId over ${widgetIdLength} characters`
+  if (source === 'core' && !CORE_WIDGET_ID.test(widgetId)) {
+    return `has "${widgetId}", which is not a core widget id`
+  }
+  if (source === 'addon') {
+    const [addonId = '', ...stableId] = widgetId.split('/')
+    if (addonId.trim() === '' || stableId.join('/').trim() === '') {
+      return `has "${widgetId}", which is not <addonId>/<stableId>`
+    }
+  }
+  return null
+}
+
+function deviceProblems(devices: readonly number[]): readonly string[] {
+  const { devicesPerWidget } = DASHBOARD_BOUNDS
+  if (devices.length > devicesPerWidget) return [`has over ${devicesPerWidget} devices`]
+  const problems: string[] = []
+  const invalid = devices.find((device) => !isCell(device, 0))
+  if (invalid !== undefined) problems.push(`names ${invalid}, which is not a device id`)
+  const seen = new Set<number>()
+  for (const device of devices) {
+    if (seen.has(device)) {
+      problems.push(`names device ${device} more than once`)
+      break
+    }
+    seen.add(device)
+  }
+  return problems
+}
+
+const DashboardWidgetShape = z.object({
+  id: DashboardIdSchema,
+  source: DashboardWidgetSourceSchema,
+  /** A core widget id for `core`, `<addonId>/<stableId>` for `addon`. */
+  widgetId: z.string(),
+  /** The only place a device id may appear: access is derived from here, never from `config`. */
+  devices: z.array(z.number()),
+  config: z.record(z.string(), z.unknown()),
+})
+
+export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
+  DashboardWidgetShape.loose().superRefine((widget, ctx) => {
+    const refuse = (message: string): void =>
+      ctx.addIssue({ code: 'custom', message: `widget "${widget.id}" ${message}` })
+    const badId = widgetIdProblem(widget.source, widget.widgetId)
+    if (badId !== null) refuse(badId)
+    for (const problem of deviceProblems(widget.devices)) refuse(problem)
+    if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
+  })
+export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
+
+const DashboardSectionShape = z.object({
+  id: DashboardIdSchema,
+  title: z.string(),
+  icon: z.string().optional(),
+  /** Where the section came from; a record of origin, never a live link. */
+  locationId: z.string().optional(),
+  widgets: z.array(DashboardWidgetSchema),
+})
+
+export const DashboardSectionSchema: KeepsUnknown<typeof DashboardSectionShape> =
+  DashboardSectionShape.loose().superRefine((section, ctx) => {
+    for (const problem of textProblems(section)) {
+      ctx.addIssue({ code: 'custom', message: `section "${section.id}" ${problem}` })
+    }
+  })
+export type DashboardSection = z.infer<typeof DashboardSectionSchema>
+
+// ── Page ────────────────────────────────────────────────────────────────────
+
+function layoutProblems(
+  layout: PageLayout,
+  sections: readonly DashboardSection[],
+  columns: number,
+): readonly string[] {
+  const byId = new Map(sections.map((section) => [section.id, section]))
+  const problems = [
+    ...placementProblems(
+      layout.sections.map((pos) => pos.id),
+      sections.map((section) => section.id),
+      'section',
+    ),
+  ]
+  for (const pos of layout.sections) {
+    if (pos.x + pos.w > columns) problems.push(`section "${pos.id}" goes past column ${columns}`)
+    for (const item of pos.widgets) {
+      if (item.x + item.w > pos.w) {
+        problems.push(`widget "${item.id}" goes past column ${pos.w} of section "${pos.id}"`)
+      }
+    }
+    const section = byId.get(pos.id)
+    if (!section) continue
+    problems.push(
+      ...placementProblems(
+        pos.widgets.map((item) => item.id),
+        section.widgets.map((widget) => widget.id),
+        'widget',
+      ).map((problem) => `section "${pos.id}": ${problem}`),
+    )
+  }
+  return problems
+}
+
+const PageLayoutsShape = z.object({
+  phone: PageLayoutSchema.optional(),
+  tablet: PageLayoutSchema.optional(),
+  desktop: PageLayoutSchema.optional(),
+})
+
+const PageLayoutsSchema: KeepsUnknown<typeof PageLayoutsShape> = PageLayoutsShape.loose()
+
+const DashboardPageShape = z.object({
+  id: DashboardIdSchema,
+  title: z.string(),
+  icon: z.string().optional(),
+  sections: z.array(DashboardSectionSchema),
+  /** Only the breakpoints a person edited; the client derives the others. */
+  layouts: PageLayoutsSchema,
+})
+
+export const DashboardPageSchema: KeepsUnknown<typeof DashboardPageShape> =
+  DashboardPageShape.loose().superRefine((page, ctx) => {
+    const refuse = (message: string): void =>
+      ctx.addIssue({ code: 'custom', message: `page "${page.id}": ${message}` })
+    for (const problem of textProblems(page)) refuse(problem)
+    const extra = page.sections[DASHBOARD_BOUNDS.sectionsPerPage]
+    if (extra) {
+      refuse(`section "${extra.id}" is over the ${DASHBOARD_BOUNDS.sectionsPerPage} of a page`)
+    }
+    let stored = 0
+    for (const breakpoint of DashboardBreakpointSchema.options) {
+      const layout = page.layouts[breakpoint]
+      if (!layout) continue
+      stored += 1
+      for (const problem of layoutProblems(layout, page.sections, DASHBOARD_COLUMNS[breakpoint])) {
+        refuse(`${breakpoint} layout: ${problem}`)
+      }
+    }
+    if (stored === 0) refuse('needs at least one layout')
+  })
+export type DashboardPage = z.infer<typeof DashboardPageSchema>
+
+// ── Document ────────────────────────────────────────────────────────────────
+
+function widgetsOf(pages: readonly DashboardPage[]): readonly DashboardWidget[] {
+  return pages.flatMap((page) => page.sections.flatMap((section) => section.widgets))
+}
+
+function repeatedIds(pages: readonly DashboardPage[]): ReadonlySet<string> {
+  const ids = pages.flatMap((page) => [
+    page.id,
+    ...page.sections.flatMap((section) => [section.id, ...section.widgets.map((w) => w.id)]),
+  ])
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) repeated.add(id)
+    seen.add(id)
+  }
+  return repeated
+}
+
+function heaviestPageId(pages: readonly DashboardPage[]): string {
+  const weighed = pages.map((page) => ({ id: page.id, bytes: jsonBytes(page) ?? 0 }))
+  return weighed.reduce((top, next) => (next.bytes > top.bytes ? next : top), { id: '', bytes: 0 })
+    .id
+}
+
+const DashboardContentShape = z.object({
+  title: z.string(),
+  icon: z.string().optional(),
+  pages: z.array(DashboardPageSchema),
+})
+
+const JudgedContentSchema: KeepsUnknown<typeof DashboardContentShape> =
+  DashboardContentShape.loose().superRefine((content, ctx) => {
+    const refuse = (message: string): void => ctx.addIssue({ code: 'custom', message })
+    const { pages } = content
+    for (const problem of textProblems(content)) refuse(`the dashboard ${problem}`)
+    if (pages.length === 0) refuse('a dashboard needs at least one page')
+    const extraPage = pages[DASHBOARD_BOUNDS.pages]
+    if (extraPage) {
+      refuse(`page "${extraPage.id}" is over the ${DASHBOARD_BOUNDS.pages} of a dashboard`)
+    }
+    const extraWidget = widgetsOf(pages)[DASHBOARD_BOUNDS.widgets]
+    if (extraWidget) {
+      refuse(`widget "${extraWidget.id}" is over the ${DASHBOARD_BOUNDS.widgets} of a dashboard`)
+    }
+    for (const id of repeatedIds(pages)) refuse(`"${id}" is used more than once in the dashboard`)
+    const bytes = jsonBytes(content)
+    // A key this version does not know can hold anything; only `config` was looked into above.
+    if (bytes === null) {
+      const page = pages.find((candidate) => jsonBytes(candidate) === null)
+      refuse(page ? `page "${page.id}" is not JSON` : 'the dashboard is not JSON')
+    } else if (bytes > DASHBOARD_BOUNDS.bytes) {
+      refuse(
+        `the dashboard is ${bytes} bytes, over ${DASHBOARD_BOUNDS.bytes}; its heaviest page is "${heaviestPageId(pages)}"`,
+      )
+    }
+  })
+
+/** What a legal document can hold: pages, sections and widgets, and their places in each layout. */
+const MOST_ENTRIES: number = (() => {
+  const { pages, sectionsPerPage, widgets } = DASHBOARD_BOUNDS
+  const placed = pages * sectionsPerPage + widgets
+  return pages + placed * (1 + DashboardBreakpointSchema.options.length)
+})()
+const MOST_DEVICES: number = DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget
+
+/** A key that is written takes four bytes or more, so only members left out can reach this. */
+const WEIGHT_LIMIT: JsonWeightLimit = {
+  bytes: DASHBOARD_BOUNDS.bytes,
+  keys: DASHBOARD_BOUNDS.bytes / 4,
+}
+
+/**
+ * What stops a document before anything walks it, or `null`. What arrives can be a hundred times
+ * the largest legal document, and one problem for each of its entries is more than a parser can
+ * hand on. Nothing stopped here could have passed `JudgedContentSchema`, which judges the exact
+ * size and names the entry that is one too many.
+ */
+function oversize(content: unknown): string | null {
+  const { bytes, pages } = DASHBOARD_BOUNDS
+  const { over } = jsonWeightUpTo(content, WEIGHT_LIMIT)
+  if (over === 'keys') return 'the dashboard has more keys than one can hold'
+  if (over === 'foreign') return 'the dashboard is not JSON'
+  if (over === 'bytes') {
+    const heaviest = heaviestRawPageId(content, pages, WEIGHT_LIMIT)
+    const named = heaviest === null ? '' : `; its heaviest page is "${heaviest}"`
+    return `the dashboard is over ${bytes} bytes${named}`
+  }
+  const { entries, devices } = countRaw(content, DashboardBreakpointSchema.options)
+  if (entries <= MOST_ENTRIES && devices <= MOST_DEVICES) return null
+  return 'the dashboard has more pages, sections, widgets, places or devices than one can hold'
+}
+
+export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> = z
+  .custom<z.input<typeof DashboardContentShape>>()
+  .superRefine((content, ctx) => {
+    const message = oversize(content)
+    if (message !== null) ctx.addIssue({ code: 'custom', message })
+  })
+  .pipe(JudgedContentSchema)
+export type DashboardContent = z.infer<typeof DashboardContentSchema>
+
+// ── Device access ───────────────────────────────────────────────────────────
+
+export type DashboardAccessLevel = 'view' | 'command'
+
+/** What a widget opens on its devices for the people the dashboard is shared with. */
+export const CORE_WIDGET_ACCESS: Readonly<Record<CoreWidgetId, DashboardAccessLevel>> = {
+  'device-tile': 'command',
+  'scene-button': 'command',
+  'media-player': 'command',
+  camera: 'view',
+  'sensor-chart': 'view',
+}
+
+export interface DashboardDeviceUse {
+  readonly level: DashboardAccessLevel
+  /** A camera widget names it: snapshots and live view open too. */
+  readonly camera: boolean
+  /** A chart names it: its recent series opens too. */
+  readonly chart: boolean
+}
+
+const VIEW_ONLY: DashboardDeviceUse = { level: 'view', camera: false, chart: false }
+
+/** Addon, system and unknown core widgets state no access here, so they open the least. */
+function useOf(widget: DashboardWidget): DashboardDeviceUse {
+  if (widget.source !== 'core') return VIEW_ONLY
+  const core = CoreWidgetIdSchema.safeParse(widget.widgetId)
+  if (!core.success) return VIEW_ONLY
+  return {
+    level: CORE_WIDGET_ACCESS[core.data],
+    camera: core.data === 'camera',
+    chart: core.data === 'sensor-chart',
+  }
+}
+
+function joinUses(a: DashboardDeviceUse, b: DashboardDeviceUse): DashboardDeviceUse {
+  return {
+    level: a.level === 'command' ? a.level : b.level,
+    camera: a.camera || b.camera,
+    chart: a.chart || b.chart,
+  }
+}
+
+/** Every device the dashboard names, with the most any of its widgets opens on it. */
+export function devicesOfDashboard(
+  content: DashboardContent,
+): ReadonlyMap<number, DashboardDeviceUse> {
+  const uses = new Map<number, DashboardDeviceUse>()
+  for (const widget of widgetsOf(content.pages)) {
+    const use = useOf(widget)
+    for (const device of widget.devices) {
+      uses.set(device, joinUses(uses.get(device) ?? VIEW_ONLY, use))
+    }
+  }
+  return uses
+}

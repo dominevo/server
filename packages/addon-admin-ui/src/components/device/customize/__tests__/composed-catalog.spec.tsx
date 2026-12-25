@@ -146,24 +146,20 @@ vi.mock('../../../fan-presets/FanPresetsExtensionCard', () => ({
   FanPresetsExtensionCard: () => <div data-testid="config-card-fan-presets" />,
 }))
 
-// The "Triggered by" rows read their own data and have their own spec.
-vi.mock('../triggers/useTriggeredBy', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../triggers/useTriggeredBy')>()
-  return {
-    ...actual,
-    useTriggeredBy: (): import('../triggers/useTriggeredBy').TriggeredByState => ({
-      lines: [],
-      canAdd: false,
-      busy: false,
-      maxOnForSeconds: 60,
-      openAdd: () => undefined,
-      openEdit: () => undefined,
-      actionLabelOf: (action) => action.actionId,
-      setEnabled: () => undefined,
-      unlink: () => undefined,
-      dialog: null,
-    }),
+// The "Triggered by" and "Controls" rows read their own data and have their own specs.
+vi.mock('../triggers/useDeviceLinks', () => {
+  const side: import('../triggers/link-lines').LinkSideState = {
+    lines: [],
+    canAdd: false,
+    busy: false,
+    openAdd: () => undefined,
+    openEdit: () => undefined,
+    actionLabelOf: (row) => row.action.actionId,
+    setEnabled: () => undefined,
+    unlink: () => undefined,
+    dialog: null,
   }
+  return { useDeviceLinks: () => ({ triggeredBy: side, controls: side }) }
 })
 
 const { ComposedCustomizeBody } = await import('../ComposedCustomizeBody')

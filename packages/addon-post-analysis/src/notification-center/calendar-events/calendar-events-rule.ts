@@ -3,8 +3,12 @@
  *
  * Same ownership model as Summaries/Timelapses: lives in the addon (not
  * `@dominevo/types`) so a field is live on the next post-analysis deploy.
- * Rides no `NcDelivery` member; reaches the outside world through
- * `nc.*CalendarEvents*` bridge actions.
+ * Rides no `NcDelivery` member.
+ *
+ * These rules are LEAVING (planning#1452): the calendars builtin offers them through
+ * `notification-source`, and nothing creates or edits one here any more. What is left is the
+ * hand-over, and the sending of a rule that cannot be handed over; `nc.listCalendarEventsRules`
+ * shows those with the reason and `nc.deleteCalendarEventsRule` deletes one.
  *
  * Calendar selection mirrors detection classes: `calendars` = Only,
  * `calendarsExclude` = Except, both empty = All.
@@ -63,31 +67,28 @@ export const NcCalendarEventsRuleInputSchema = z.object({
 })
 export type NcCalendarEventsRuleInput = z.infer<typeof NcCalendarEventsRuleInputSchema>
 
-export const NcCalendarEventsRulePatchSchema = z.object({
-  name: NameField.optional(),
-  enabled: z.boolean().optional(),
-  schedule: NcScheduleSchema.optional(),
-  calendars: CalendarIdsField.nullable().optional(),
-  calendarsExclude: CalendarIdsField.nullable().optional(),
-  horizonDays: HorizonDaysField.optional(),
-  deliverEmpty: z.boolean().optional(),
-  targets: TargetsField.optional(),
-  template: NcCalendarEventsTemplateSchema.nullable().optional(),
-  priority: PriorityField.optional(),
-  /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
-  /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */
-  tags: TagsFieldSchema.optional(),
-  /** The ids of those tags, index-aligned with `tags` (D1089). */
-  tagIds: TagIdsFieldSchema.optional(),
-  targetOverrides: NcTargetOverridesSchema.optional(),
+/**
+ * Where the one-release hand-over to the calendars builtin stands (planning#1452). `frozen`: the
+ * rule is being handed over, and NOBODY sends it from here, whatever happens to the hub meanwhile;
+ * what was already sent is noted with it. `moved`: the calendars side has it. A moved row stays
+ * for one release and is shown nowhere.
+ */
+const NcCalendarEventsHandoverSchema = z.object({
+  state: z.enum(['frozen', 'moved']),
+  at: z.number(),
+  /** The end of the last schedule window this side is done with, read from the outbox too. */
+  generatedAt: z.number().optional(),
+  /** A window queued for some of the targets only. */
+  settled: z.object({ windowEndMs: z.number(), targetIds: z.array(z.string()) }).optional(),
 })
-export type NcCalendarEventsRulePatch = z.infer<typeof NcCalendarEventsRulePatchSchema>
+export type NcCalendarEventsHandover = z.infer<typeof NcCalendarEventsHandoverSchema>
 
 export const NcCalendarEventsRuleSchema = NcCalendarEventsRuleInputSchema.extend({
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the schedule window end that was last delivered. */
   generatedAt: z.number().optional(),
+  handover: NcCalendarEventsHandoverSchema.optional(),
   createdBy: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),

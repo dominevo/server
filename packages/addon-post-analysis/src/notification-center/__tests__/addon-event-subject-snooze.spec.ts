@@ -126,7 +126,7 @@ async function makeHarness(snoozeKey: string | undefined, owned = true) {
         systemEvent: { kinds: ['addon-event'], addonEventKinds: [KIND_ID] },
       },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       groupWithinSec: 0,
       throttle: { cooldownSec: 0, scope: 'rule' },
       snoozeOptions: [180, 1440],

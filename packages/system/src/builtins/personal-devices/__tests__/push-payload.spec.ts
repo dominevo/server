@@ -453,7 +453,7 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey).bdy).toBe('Movimento 🚪')
   })
 
-  it('an oversized push keeps the review exchange until the very last step, and keeps its verdict marks (planning#1499)', async () => {
+  it('an oversized push keeps the review exchange until the very last step (planning#1499)', async () => {
     const attachments = Array.from({ length: 40 }, (_, i) => ({
       mediaType: 'image' as const,
       url: `https://hub.test/media/${i}/${'x'.repeat(60)}.jpg`,
@@ -463,14 +463,14 @@ describe('buildRelayPush', () => {
       body: 'b'.repeat(20_000),
       attachments,
       review: 'review/dlv_abc',
-      actions: [{ id: 'v', label: 'Wrong', url: 'https://hub.test/a/code1', verdict: true }],
+      actions: [{ id: 'v', label: 'Open gate', url: 'https://hub.test/a/code1' }],
     })
     const steps = shrinkingSteps(full)
     expect(steps.length).toBeGreaterThan(3)
     const last = steps[steps.length - 1]
     for (const entry of steps.slice(0, -1)) expect(entry.plain.review).toBe('review/dlv_abc')
     expect(last?.plain.review).toBeUndefined()
-    expect(steps[0]?.plain.act).toEqual([expect.objectContaining({ c: 'code1', verdict: true })])
+    expect(steps[0]?.plain.act).toEqual([expect.objectContaining({ c: 'code1' })])
     const built = await buildRelayPush({
       notification: full,
       publicKeyJwk: key.jwk,

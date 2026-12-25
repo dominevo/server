@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-25
+
+### Changed
+
+- Files: downloading a file from a machine the hub reaches itself works again; it used to wait and end with a timeout
+- Files: copying or moving files from a machine the hub reaches itself to another machine starts again instead of waiting for ever
+- Files: closing the page while a file is still being opened frees the connection to the machine
+- While the hub is away, a terminal opened from a page that is not served by the hub reconnects, or offers Reconnect when it had not opened yet, instead of saying the page has no permission
+
+## [0.1.17] - 2026-12-24
+
+### Changed
+
+- The folder icon in the files list is easier to see in the light theme
+
 ## [0.1.16] - 2026-12-24
 
 ### Changed

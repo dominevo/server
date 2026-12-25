@@ -33,8 +33,10 @@ import type {
   PasskeySummary,
 } from '@dominevo/types'
 import type { BackendAppRouter } from './backend-router.js'
+import { CommandDelivery, DEFAULT_COMMAND_SEND_LIMIT_MS } from './command-delivery.js'
 import type { BackendConnectionState } from './types.js'
 import { jwtExpiresAt } from './session-keeper.js'
+import { ReconnectPace } from './ws-reconnect-delay.js'
 
 /**
  * Second-factor kinds reported by `auth.login`. Kept in the SDK (not
@@ -70,10 +72,19 @@ export interface SystemConfig {
   readonly useWebSocket?: boolean
   /** Optional per-event connection-state callback. */
   readonly onConnectionChange?: (state: BackendConnectionState) => void
-  /** Initial WS reconnect delay in ms (default 2000, capped via maxRetryDelayMs). */
+  /**
+   * Base of the WS reconnect delays in ms (default 2000, capped via
+   * maxRetryDelayMs). The first five attempts wait 45% of it, then it doubles.
+   */
   readonly retryDelayMs?: number
   /** Max WS reconnect delay in ms (default 30_000). */
   readonly maxRetryDelayMs?: number
+  /**
+   * How long a command (a mutation) may wait for the WebSocket before it is
+   * dropped and rejected with `HubNotConnectedError` (default 5000 ms). It does
+   * not limit how long the hub takes to answer a command it received.
+   */
+  readonly commandSendLimitMs?: number
   /**
    * The client's current UI language (e.g. `'it'`), read on EVERY request so a
    * language switch applies without a reconnect. Sent as the `x-dominevo-lang`
@@ -194,6 +205,7 @@ export class System {
   private readonly useWs: boolean
   private readonly baseRetryMs: number
   private readonly maxRetryMs: number
+  private readonly commandSendLimitMs: number
   private readonly onConnectionChange: ((state: BackendConnectionState) => void) | undefined
 
   private token: string | undefined
@@ -266,6 +278,7 @@ export class System {
     this.onConnectionChange = config.onConnectionChange
     this.baseRetryMs = config.retryDelayMs ?? WS_RECONNECT_RETRY_DELAY_MS
     this.maxRetryMs = config.maxRetryDelayMs ?? WS_RECONNECT_MAX_RETRY_DELAY_MS
+    this.commandSendLimitMs = config.commandSendLimitMs ?? DEFAULT_COMMAND_SEND_LIMIT_MS
 
     this._trpcClient = this.buildTrpcClient()
     this._systemProxy = createSystemProxy(this._trpcClient as AddonApi)
@@ -1187,11 +1200,13 @@ export class System {
 
     if (this.useWs) {
       const wsUrl = this._serverUrl.replace(/^http/, 'ws') + '/trpc'
-      const baseRetryMs = this.baseRetryMs
-      const maxRetryMs = this.maxRetryMs
+      const pace = new ReconnectPace(this.baseRetryMs, this.maxRetryMs)
       const epoch = this._wsEpoch
+      // One per socket client: a rebuilt client starts with no command to replay.
+      const commands = new CommandDelivery(this.commandSendLimitMs)
       this._wsClient = createWSClient({
         url: wsUrl,
+        experimental_encoder: commands.encoder,
         connectionParams: async () => {
           const token = await this.handshakeToken()
           if (epoch === this._wsEpoch) this._wsHandshake = { token }
@@ -1201,19 +1216,20 @@ export class System {
             ...(lang ? { lang } : {}),
           }
         },
-        retryDelayMs: (attemptIndex: number) =>
-          Math.min(baseRetryMs * Math.pow(2, attemptIndex), maxRetryMs),
+        retryDelayMs: (attemptIndex: number) => pace.delayMs(attemptIndex),
         keepAlive: {
           enabled: true,
           intervalMs: WS_KEEP_ALIVE_INTERVAL_MS,
           pongTimeoutMs: WS_KEEP_ALIVE_PONG_TIMEOUT_MS,
         },
         onOpen: () => {
+          pace.opened()
           if (epoch !== this._wsEpoch) return
           this._connectionVersion += 1
           this.emitConnectionEvent('connected')
         },
         onClose: (cause) => {
+          pace.closed()
           if (epoch !== this._wsEpoch) return
           // The hub refused this socket's credential: the next handshake must
           // not carry the same token (it refreshes over HTTP first).
@@ -1237,7 +1253,7 @@ export class System {
               headers: anonymousHeaders,
               transformer: superjson,
             }),
-            false: wsLink({ client: this._wsClient, transformer: superjson }),
+            false: [commands.link, wsLink({ client: this._wsClient, transformer: superjson })],
           }),
         ],
       })

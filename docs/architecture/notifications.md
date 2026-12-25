@@ -35,6 +35,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-selection.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-window.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-producer.ts
+  - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-handover.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-producer.ts
   - packages/addon-post-analysis/src/notification-center/device-report/device-report-read.ts
   - packages/addon-post-analysis/src/notification-center/timelapse/pacing-check.ts
@@ -288,7 +289,8 @@ text-only. Both no-picture states are named, per camera:
 **Superseded by D897 (2026-10-21):** a sensor rule has the same picture selector
 and the same render stage as a detection rule again, and its stored gif / clip are
 honoured; a rule stored before D897 maps to the clean scene it actually shipped.
-The history below is kept for the owner resolution it describes.
+The history below is kept for the owner resolution it describes. Since D1249 the modes are
+`clean`, `crop` and `none`.
 
 **Changed 2026-10-01 (operator ruling): the media CHOICE is gone, the owner is
 not.** Before this, a sensor subject's `trackId` fed the SAME best/keyFrame
@@ -953,7 +955,7 @@ mirror the two keys strips them on save. Until the viewer carries them keep-only
 
 What both editors must keep true (operator review, 2026-10-01):
 
-- **Tags on every kind.** Event, summary, timelapse, calendar-events and device-report rules
+- **Tags on every kind the centre owns.** Event, summary, timelapse and device-report rules
   carry optional, admin-only `tags` ([D1054](../decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md));
   every Rules area, All included, filters and groups them through
   `TaggedDataTable`, and a kind whose list failed shows an error, never "no rules".
@@ -1848,7 +1850,7 @@ and the external group post call it.
 | A rule-authored or sender-supplied click URL | `{url, icon: 'external-link'}` (wins over everything) |
 | A detection (a device with a camera id) | `{app: 'viewer', target: 'camera:<deviceId>@<epochMs>', icon: 'camera'}` |
 | A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
-| A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
+| A calendar reminder or digest | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}`, given by the calendars builtin in its raise |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
 | A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, saved on the post before the push and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
@@ -3321,15 +3323,18 @@ are what a phone notification should be.
 
 | Field | Meaning |
 | --- | --- |
-| `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md)): `scene-boxes` · `crop` · `clean` · `none`; absent = the kind's default (a crop for a detection, the clean scene for a sensor or a sound) |
+| `image` | the picture ([D897](../decisions/adr-0897-a-notification-picture-is-one-mode-rendered-once-from-the-clean-frame.md), [D1249](../decisions/adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md)): `clean` · `crop` · `none`; absent = `clean`, whatever the kind. A sound has no `crop`; a system event ships no picture at all, an alarm its source rule's |
 | `wakeSleepingCamera` | sensor rules only: may the rule wake a sleeping battery camera for its linked still ([D998](../decisions/adr-0998-a-notification-that-needs-a-sleeping-battery-camera-wakes-it-once-by-the-rules-leave-and-waits-bounded.md)); absent = yes, `false` opts out |
-| `showTriggerZone` | outline the zone that FIRED the rule on a scene picture; refused on a rule whose trigger is not a zone |
-| `showSubjectPath` | draw the subject's path on the picture, every mode a crop included ([D903](../decisions/adr-0903-the-subject-path-is-one-geometry-in-dominevo-types.md)); refused on a rule whose subject is not a tracked object (a sound); dropped with `image: 'none'`; absent = off |
 | `gif` / `clip` | also attach a GIF / MP4 around the event |
-| `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654); the viewer editor still keeps its own 3 / 7 until its follow-up imports these. The schema declares NO Zod default, so a rule that never chose follows the hub's |
+| `clipPreRollSec` / `clipPostRollSec` | the window; absent = **4 s / 6 s**, `NC_CLIP_PRE_ROLL_DEFAULT_SEC` / `NC_CLIP_POST_ROLL_DEFAULT_SEC` in `@dominevo/types` — ONE owner, resolved by the NC at dispatch and by the clip-ring retention ask (D654), and shown by the phone's rule editor, which stores an equal value as absent. The schema declares NO Zod default, so a rule that never chose follows the hub's |
 | `profile` | stream profile the footage is cut from; absent = the cheapest |
 
 ### One picture, one stage, rendered from the clean frame (D897, 2026-10-21)
+
+**Since [D1249](../decisions/adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) (2026-12-24) nothing is drawn on a rule's picture.** A rule chooses `clean`, `crop` or
+`none`. The `scene-boxes` mode, the zone overlay and the path below are options of the outbox ROW
+(`NcRowImage`, `mediaShowTriggerZone`, `mediaShowSubjectPath`) that only the debug still sets
+(`dispatcher.ts#debugStillRow`), plus rows queued before the upgrade.
 
 `attach` × `frame` × `zoneCrop` are gone as authority. They picked a STORED kind
 (`best` ended in the boxed `firstFrame`), so one rule shipped a crop on one event
@@ -3355,7 +3360,7 @@ camera's extra still, a mosaic tile — goes through `notificationImage`
      frame's timestamp (`getSubjectTrail`, and `getTracksAt` for the others —
      `tracks-at-instant.ts`), never the track envelope;
    - `crop` — the subject's box at that instant, padded, cut out of the frame;
-   - `clean` — nothing drawn; `showTriggerZone` adds the firing zone to a scene.
+   - `clean` — nothing drawn.
 3. A mode that cannot be honoured ships `clean` and says so ONCE per record:
    `notification picture shipped without the mode the rule asked for`,
    `tags: { deviceId }`, `reason` = `no-subject-box` · `no-tracks-at-instant` ·
@@ -3365,13 +3370,9 @@ camera's extra still, a mosaic tile — goes through `notificationImage`
 **Which zone and which boxes (2026-10-22).** Rule "Animale su Aiuola o Uscio"
 on camera 101 drew BOTH its zones and TWO boxes on one dog (event 634451).
 
-- The overlay draws only the zone(s) THIS event triggered:
-  `NcOutboxPayload.matchedZoneIds`, frozen at enqueue by
-  `matchedTriggerZoneIds` (`notification-center/index.ts`) as the rule's zone
-  ids intersected with what the condition saw (membership plus the crossed
-  zone; on a combined alarm row, the source match's frozen zones; an occupancy
-  rule's own zone). `triggerZoneIds` keeps every rule zone, because the PLACE
-  filter needs them. A row that asked for the overlay and froze no
+- The overlay draws the zones in `NcOutboxPayload.matchedZoneIds`: every zone of
+  the camera on a debug still, the zones that fired on a row queued before D1249.
+  `triggerZoneIds` keeps every rule zone, because the PLACE filter needs them. A row that asked for the overlay and froze no
   `matchedZoneIds` (written before the field) draws NO zone, never all of
   them, and says so once: `trigger zone not drawn — the row never froze which
   zone fired`, `tags: { deviceId }`.
@@ -3401,8 +3402,8 @@ rendered picture, `notification picture captions laid out`, carries `placed` /
 `dropped` and `tags: { deviceId }`. A `crop` draws no boxes, so it carries no
 captions.
 
-**The subject's path (D903, 2026-10-22).** `showSubjectPath` freezes
-`mediaShowSubjectPath` on the row; the stage then reads the subject's trail once
+**The subject's path (D903, 2026-10-22).** The debug still sets
+`mediaShowSubjectPath` on its row; the stage then reads the subject's trail once
 (the same `getSubjectTrail` that gives the box), keeps the points up to the
 source frame's instant, and draws a polyline in the subject colour
 (`NC_IMAGE_SUBJECT_COLOR`, the subject box's stroke width) under the boxes. On a
@@ -3422,14 +3423,16 @@ minutes: N targets and every retry ship the same bytes from one render. A SENSOR
 rule uses the same selector and the same stage; its source is the linked
 camera's photograph and `scene-boxes` draws whatever tracks that camera saw at
 that instant. The combined ALARM row freezes the SOURCE rule's zones, so its
-PLACE filter and zone overlay survive the alarm.
+PLACE filter survives the alarm.
 
-Stored rules map on load and on save (`normalizeNcMediaPolicy`): best /
-best-matching / default → `crop`; `full`, `keyFrame` → `clean`; `boxed` →
-`scene-boxes`; `zoneCrop` → `clean` + `showTriggerZone` on a zone rule; a sensor
-rule from before D897 → `clean`. An outbox row from before D897 is read through
-the same mapping. The legacy fields remain accepted as deprecated input until the
-viewer editor writes `image`.
+Stored rules are converted once, at boot, by the rule store (`convertStoredMedia`,
+`rule-media-conversion.ts`): `scene-boxes` becomes `clean`, the two drawing flags and the pre-D897
+triple are removed, a crop and an absent choice are left alone. The write is a merge patch of `media`,
+so nothing else on the rule changes, and one info line says how many rules it touched
+(`stored rules converted to the clean picture choices`). A row whose write failed is read right
+meanwhile and is tried again at the next boot. An older app that still sends `scene-boxes` or a flag
+saves without an error: the schema maps it to `clean` and drops the flag. An outbox row from
+before D897 is read through `payloadImageMode`.
 
 ### The still is about the MOMENT first, then the PLACE, then the KIND ([D225](../decisions/adr-0225-an-immediate-notifications-still-is-about-the-trigger-instant.md), [D223](../decisions/adr-0223-a-notification-still-is-about-the-zone-that-fired-the-rule.md), 2026-08-21)
 
@@ -4093,38 +4096,39 @@ Both tokens are one-shot and live the `run-action` window (15 min). A tap on
 each could run the action twice; that is accepted, because each one needs a
 human: an unlocked phone, or a submitted confirm page.
 
-### "Was this right?" is a button too, and a link where there are no buttons
+### "Was this right?" is answered on the correction bar, and no longer by a button
 
-A rule with **Ask me to confirm detections** (`askVerdict`, off by default,
-admin rule editor) puts **Correct** / **Wrong** on its detection notifications
+Until planning#1499 a rule could ask to confirm its detections and its notifications carried
+**Correct** / **Wrong** buttons
 ([D948](../decisions/adr-0948-a-detection-verdict-button-marks-the-track-for-retraining-and-records-who-was-asked.md)).
-A tap writes the Library's own retrain mark (`setTrackFlags({ markForTrain })`)
-through the `detection-verdict` grant (24 h) and records, per track, the verdict,
-the optional class named, WHO WAS ASKED (the token's frozen addressee, never the
-tapper) and when (`detection-verdicts` ledger). A retrain refusal (`trained`,
-`budget`, `unknown-track`) is shown by name and records nothing.
+The rule option, the buttons, their grant and the links in the body are gone: the question is asked
+by the correction bar of a target with Debug tools on (see
+[the correction bar](#the-correction-bar-a-review-set-answered-box-by-box-planning1499-d1229)).
 
-The mark alone leaves the track invisible: both retrain screens read the
-copied-frames corpus. So after the mark the tap copies a frame
-(`selectRetrainFrames`): the stored row the notification's picture was built
-from (the grant freezes its `sourceMedia` at mint, taken from the row the
-dispatcher handed the image stage), else the track's best whole frame. A copy
-that cannot be taken is logged with the camera and never fails the tap. A track
-an L2 fusion absorbed is resolved to its survivor first, and the mark, the copy
-and the ledger row all land on the survivor. The `retrain-verdict-frames`
-migration backfills the staged tracks that carry a verdict and no frame.
+- A stored rule that still has the retired key (`askVerdict`) loads and works, and an older app that
+  still sends it on save is not refused: the rule schema drops the key.
+- A tap on a Correct / Wrong button delivered before the update changes nothing. Grants live in the
+  RAM of the process that minted them, so the link is signed correctly and known to nobody: the
+  action plane answers "This button is no longer available." (after its 24 h, "This link is not
+  valid."). These fixed answers come from the text catalog (`button.tap.*`), in the hub's language,
+  for every kind of button.
+- What the buttons wrote is kept. The `detection-verdicts` ledger holds one row per track (verdict,
+  the class named if any, whom the notification was addressed to, when); the review bar writes the
+  same ledger, and the retrain frames and staging worklist show both. `wrong-label` is only found on
+  rows the buttons wrote. The Frames editor opens the box as confirmed (correct), a pending
+  reclassification (wrong plus a class), or flagged (wrong, wrong label, box off); the operator
+  saves to confirm, nothing is exported on its own.
 
-A `package-event` rule may ask too (planning#1480), on a DELIVERY only: a pick-up
-judges a departure and mints no button (logged `package-pick-up`, with the
-camera). A parcel gets Correct / Wrong and nothing else, never the person /
-vehicle / animal choices. The id the row names is the parcel's source track or its
-stationary entry; an entry id (or a track gone at tap time) is answered
-`unknown-track`, so the recording fallback lands the frame with class `package`.
-On a parcel **Wrong means there is no package in that spot**. It is a review
-input, not a label: the frame arrives in the Library as a draft `package` box
-flagged `wrong-class` (`retrain-verdict-review.ts`, `applyVerdictToDraft`), and
-nothing is saved until the operator accepts or removes it. A person always
-confirms; no wrong mark trains a negative on its own.
+An answer writes the Library's own retrain mark (`setTrackFlags({ markForTrain })`) first. A refusal
+of it other than `unknown-track` records nothing. A track an L2 fusion absorbed is resolved to its
+survivor first. A track is not discarded while a notification about it can still be answered (24 h).
+
+On a parcel **Wrong means there is no package in that spot**. It is a review input, not a label: the
+frame arrives in the Library as a draft `package` box flagged `wrong-class`
+(`retrain-verdict-review.ts`, `applyVerdictToDraft`), and nothing is saved until the operator accepts
+or removes it. A person always confirms; no wrong mark trains a negative on its own.
+
+### The picture of a parcel delivery
 
 The picture of a delivery is the stored frame NEAREST the moment the parcel was
 settled (the row's `timestamp`), across the track and the stationary entry, not
@@ -4133,12 +4137,12 @@ row's own box is drawn only when that frame lies within
 `NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after the
 delivery. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
 at the row's own instant, the moment the delivery was confirmed and the parcel at
-rest, and the row's box is drawn on that; it asks only for a `scene-boxes` or
-`crop` rule, once per delivery whatever the targets. The delivery has ONE deadline,
+rest, and the row's box is drawn on that; it asks only for a
+`crop` rule or a debug still, once per delivery whatever the targets. The delivery has ONE deadline,
 `NC_STILL_WAIT_MS`, shared by the cut and the still poll and measured on elapsed
 time: a miss is not remembered, so each poll asks again until the deadline is
 spent, a cut in flight is shared, and after the deadline no new cut starts. A
-rule that attaches nothing (`attach: none`) asks no ring frame and holds no ring.
+rule that attaches nothing (`image: none`) asks no ring frame and holds no ring.
 Such a rule holds the ring for `NC_PARCEL_RING_ASK_SEC`
 (11 s: the dispatch margin plus the cut's half window) even with no gif, since
 the row is dated at the confirm and the dwell is already behind it. A ring that
@@ -4147,37 +4151,6 @@ box, and the branch logs `parcel ring frame not available` with the camera and
 the reason, then `parcel box not drawn` with the distance. A crop draws no box; for
 a delivery it is now cut around the parcel when the frame is near, and is the
 whole scene when it is not.
-
-A Correct / Wrong tap on a ring-frame picture trains on the frame the operator
-judged: the grant carries `sourceMedia.eventInstant`, so the tap lands the
-recording frame of `eventAtMs` with the frozen box (the same path as a gone
-track), never the track's best frame, whose moment the box does not fit. When the
-recording has no frame there, the verdict is kept, no frame is stored, and
-`detection verdict kept without a frame` says so with the camera.
-
-A subject that carries a label (a dog, a postman) also gets **Wrong label, class
-OK** (`detection-verdict-wrong-label`, verdict `wrong-label`), third after Correct
-and Wrong. The grant freezes the subject at mint time (class, label, and its box
-normalised `[0,1]` against the full detection frame, the space the event's box is
-already in). When the track is gone at tap time, the recording-frame fallback
-stores the still with that subject as its own `verdict` proposal (never an
-annotation row: a "wrong" answer must not teach a wrong class), so the retrain
-page draws it as the subject box and the neighbours stay secondary. The retrain
-frames and staging worklist carry the answer (`verdict`), and the Frames editor
-opens the box as confirmed (correct), a pending reclassification (wrong plus a
-class), or flagged (wrong, wrong label); the operator saves to confirm, nothing
-is exported on its own.
-
-Buttons by notifier kind, from the kind's own `caps.actions`:
-
-| notifier | buttons | what the operator sees |
-| --- | --- | --- |
-| ntfy (3) | Correct, Wrong | buttons |
-| Telegram (3) | Correct, Wrong | inline buttons |
-| Zentik (4), webhook (99) | Correct, Wrong, Wrong label (labelled subjects), up to two "Wrong: it is X" | buttons |
-| email, Pushover, Gotify, WhatsApp, Discord (0) | none | the same two choices as links in the body; a GET shows a confirm page and only its POST claims the token, so a link preview cannot spend it |
-
-A destination nobody owns, or a row with no track, gets none and says why at INFO.
 
 ### "Update these" is a button, and it never says which version
 
@@ -4995,6 +4968,34 @@ could not fail the host's enum; it was deleted (D630, alarm revamp Task 8) once
 `@dominevo/server` 1.2.379 — `@dominevo/types` 1.2.249, which carries every
 alarm kind — was installed on every node.
 
+### What an alarm message draws (planning#1550, [D1246](../decisions/adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md))
+
+`alarm/alarm-content.ts` builds a judged content for the alarm's own rows, from the transition and
+the coverage its text is composed from. The text itself is unchanged, everywhere.
+
+| Message | Drawn |
+| --- | --- |
+| `alarm-arm-refused` | Open, with each state (6 a page) |
+| `alarm-arming`, `alarm-armed` | Skipped with the reason, then Active (4 a page each, 6 when only one is there) |
+| `alarm-pending`, `alarm-triggered` | what set it off and when, then the followers (6 a page) |
+| disarmed, re-armed, one sensor, check failed, a trigger pressed by hand | nothing |
+
+A coverage with no finite list is a sentence, never a zero: all devices, all other devices, no rule
+uses the mode, the rules exclude all they name, none active. An empty section is left out. A section
+of more than 200 rows is its heading and count, without rows, and the warn line `alarm content list
+left out`; the other section stays.
+
+What set it off and the followers are one list, "Triggered by N": one row per device, at its first
+time. At `NC_ALARM_INCIDENT_MAX_FOLLOWERS` (15) followers the count reads "N+".
+
+Followers are collected during the entry delay and frozen on the `alarm-triggered` row, a new row
+with a content of its own; the `alarm-pending` row names only what started it. A match after the
+alarm went off joins nothing (D705), so no drawing is ever refreshed. The words are the hub's
+language when the row is made. A rule's own push during an incident (D706) has no content.
+
+A drawing the judge refuses, or a build that throws, is the warn line `alarm content refused: the
+message goes with title and full text` tagged with the panel; the row goes out without it.
+
 ### An arm is refused by openings, and armed around only by name ([D630](../decisions/adr-0630-an-arm-is-refused-by-openings-armed-around-only-by-name.md), 2026-09-24)
 
 D137's refusal knew only contacts, and its bypass was a second press inside
@@ -5309,10 +5310,8 @@ state-word transition.
   device or by action, the trigger device as a target of its own). The runner
   resolves `actionId` through the action index (`vocabCall`); a save that names
   a device not offering the action is refused (`assertStepsOffered`).
-- **Calendar-events rules.** HA `calendar-source` plus a hub aggregator feed
-  scheduled windows into NC (`calendar-events/*`); a rule can fire on calendar
-  membership the same way a digest fires on a closed window — separate from
-  detection triggers.
+- **Calendar digests** were a rule kind of the centre; they belong to the calendars now, see
+  "The rules of the apps" below.
 - **Alarm named profiles + secure-on-arm.** Profiles snapshot a mode's
   membership / delays for seasonal swaps (`createAlarmProfile` family).
   Controllable openings default to **secure on arm** (close/lock when that
@@ -5637,7 +5636,7 @@ a device binding `energy-system`: produced, exported, imported, house, heat
 pump, battery charged/discharged and the current state of charge.
 
 - Producer, store, read, body and delivery sit in `notification-center/device-report/`,
-  cloned from calendar-events. Hub-only: the `deviceReports` port is
+  in the shape of the other window producers. Hub-only: the `deviceReports` port is
   `device-history` through `ctx.api`.
 - Totals and the house balance are `@dominevo/types` `energy-balance.ts`, the
   card's own derivation. Tier: 5 m up to 48 h, else 1 h. The store reads from
@@ -5817,22 +5816,30 @@ whole, which is why the six methods are a cap of their own. Every call names a `
   refused `unavailable`; a group skips its DND members and is `unavailable` only when every member
   is skipped. Every refusal and skip is logged with `tags: { deviceId }`.
 
-The verdict freezes a box only when it was measured at the event instant
-(`subject.bboxAtEventInstant`, set by the object-event and package-event builders).
-A track-end subject's `bbox` is the track's envelope, the union of its whole walk,
-so it freezes none: the recording frame is stored with its subject and opens in the
-training screen without an own box, the neighbours still drawn. Delivery images and
-zone conditions keep reading `subject.bbox` unchanged.
-
 ## The correction bar: a review set answered box by box (planning#1499, D1229)
 
 A target override with `debugTools: true` (admin-ui: the "Debug tools" switch on a picture-capable
 target) makes an app notification carry `review: "review/<dlv>"`. The dispatcher freezes a review set
 AFTER the confirm gate (a suppressed row writes nothing) and before the send: the clean frame, the
-boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised) and the zones.
+boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised), the zones, and
+`path`: the subject's trail up to the frame, ending at its box, at most 64 points, absent with fewer than two.
 One set per `recordId | deviceId | subjectTrackId`; the row is written first (not ready), then the frame, then the row is marked ready, so a crash leaves a row
-the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A flagged row that is not one still gets the one-still
-rule, and a group member's mosaic uses the primary subject's frame.
+the sweep and the device removal delete by (a reader sees only a ready set); 24 h TTL, cap 500, hourly sweep, removed with the device. A grouped row's
+set uses the primary subject's frame.
+
+A flagged target that is NOT an app gets the debug still (`debug-still.ts`): that frame with every box,
+every zone of the camera and the path burnt in. Its place comes from the target kind's descriptor
+(`NcTargetRef.severalImages`: `attachments.mediaTypes` has `image` and `max` is 2 or more):
+
+| The kind takes | First picture | Second picture | The rule's gif, clip, sound |
+| --- | --- | --- | --- |
+| several pictures | the rule's own | the debug still | kept |
+| one picture, or unknown | the debug still | none | replaced by the still |
+
+A rule with no picture sends the still alone. In a group the place is chosen per member, from the
+member's own kind, through `memberAttachments`; app members get the rule's media and the bar. A still
+that cannot be drawn beside the rule's picture is left out (`notification goes without its debug still`,
+with the reason) and the rest goes. Buttons are the same either way.
 
 The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GET review/<dlv>/frame`
 (`image/jpeg`, `private, no-store`), and answers with `POST review/<dlv>` (16 KB cap, 1..64 answers).
@@ -5847,21 +5854,18 @@ One function answers: `answerBox` (`review-answers.ts`), under the set's commit 
 `correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
 FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects answered on one instant
 are one frame carrying `verdictSubjects[]`), records the verdict ledger row and stamps the box answered.
-The verdict BUTTON of the same notification goes through it too (`answerForGrant`) when a set exists.
 On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
-never pre-confirmed. A push keeps `review` through every shrink step but the last, and the verdict
-buttons carry `verdict: true`.
-In a group send the app members get the rule's own media (resolved once per row, no button minted for
-it) and the index registers the codes of the notification that was sent; `review` reaches only a member
-the hub registered a delivery for.
+never pre-confirmed. A push keeps `review` through every shrink step but the last.
+In a group send the app members get the rule's own media, the group's; `review` reaches only an app
+member the hub registered a delivery for.
 
 ## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
 
 A notification may carry a content: a small tree and the values it shows, drawn by the phone
 when the notification is expanded. The row's field takes only what the judge answered
-(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). The one producer is
-the send door: `raise` takes an optional `content`, judged once (see "A notification that asks"
-below). The shape is `NotificationContentSchema` in `@dominevo/types`
+(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). Two producers
+write it: the send door (`raise` takes an optional `content`, judged once, see "A notification that
+asks" below) and the alarm for its own messages (see "What an alarm message draws"). The shape is `NotificationContentSchema` in `@dominevo/types`
 (`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
 `list` (`divided: true` draws a line between items), `spacer`, `divider`, `text`, `icon`, `swatch`,
 and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v }` under
@@ -5878,6 +5882,20 @@ controls, image, link), `needs-source` (value, sparkline, device-tile, gauge, ti
 the card), `reserved-head` (`design`), `unknown-field-type`, `bad-field`, `tree-too-large` (depth
 8, 64 nodes, list limit 16, 7 columns), `bad-shape` and `too-large` (64 KB of JSON).
 
+**A list that turns pages** (`paged: true` on a `list`, [D1246](../decisions/adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md)).
+`limit` is then the rows of one page, and every row is in the frozen content: turning a page calls
+nothing. The pager and its words belong to the phone. `minRenderer` does not move, because a build
+that does not know the key still draws something true: `limit - 1` rows and the `overflow` node in
+the last slot, bound to `$.moreText` (9 rows at limit 4: 3 rows and "+6"). The judge refuses, as
+`bad-shape` with the path, a paged list on a horizontal axis, with columns, inside another list's
+item, whose rows exceed `limit` with no `overflow`, or whose item root has a `showIf` (a pager
+counts drawn rows); more than `NOTIFICATION_CONTENT_PAGED_MAX_ROWS` (200) rows is `too-large`.
+Several paged lists in one content are fine. A page also has to fit the notification's height: 16
+one-line rows, or 10 or more two-line rows, do not fit on the phone, which then draws the list
+without pages and with the `overflow` text. Use up to 6 rows a page, or 4 and 4 for two lists; the
+judge still accepts a `limit` up to 16. The widget tree has no such word and drops it. The
+case both sides read is `schemas/notification-content-paged-vectors.json`.
+
 The dispatcher only FREEZES the content when the notification is made (`content-freeze.ts`), once
 per row, when an app delivery is about to register; it does not judge the tree, so a retry never
 judges again, and a target that is not an app freezes nothing. The row is read back from the
@@ -5889,8 +5907,10 @@ rewritten by a retry. The two kinds keep separate caps (`CONTENT_SET_MAX`, `REVI
 each): neither pushes the other out, a not-ready row is never trimmed, and the over-the-cap line
 counts one kind. A node without the content blob store does not delete a content row (the line
 `notification content not removed: this node has no content store`). A content not kept
-(`no-store`, `write-failed`, `no-delivery-index`) is the warn line `notification content refused:
+(`no-store`, `write-failed`, `timeout`, `no-delivery-index`) is the warn line `notification content refused:
 the push goes with title and text`, tagged with the device, and the push carries no `content`.
+`timeout` is `NC_CONTENT_FREEZE_TIMEOUT_MS` (3 s) over the whole write, so slow storage never holds
+a push; a set kept later is named by no delivery and goes with the sweep.
 
 The push carries `content: "content/<dlv>"`, sealed, kept through every shrink step but the last;
 a group member gets it only with a delivery of its own. `GET content/<dlv>` (`content-plane.ts`,
@@ -6023,7 +6043,7 @@ such a notification: the outbox row is of kind `addon-raise`, `deviceId` 0, `rul
 | Question | Answer |
 | --- | --- |
 | Who raised | the transport's `callerAddonId` (`raise/provider.ts`, `stampOf`); unstamped is `refused: caller-required` |
-| For whom | `{ kind: 'target', targetId }`, or `{ kind: 'user', userId }`: that person's own enabled targets, one row and one answer each; none is `refused: no-target` (`raise/recipients.ts`). While a holder of targets did not answer, the targets that were read are queued and the person gets one more answer, `failed`, because more of theirs may exist |
+| For whom | `{ kind: 'target', targetId }`, or `{ kind: 'user', userId }`: that person's PERSONAL DEVICES, the enabled targets they own of the kind `DOMINEVO_APP_TARGET_KIND` (the app on a phone or tablet), one row and one answer each. A group, a speaker, an e-mail or a messaging target they own is reached only when it is named by id. None is `refused: no-target`, logged, and nothing is sent (`raise/recipients.ts`, planning#1574). While a holder of targets did not answer, the targets that were read are queued and the person gets one more answer, `failed`, because more of theirs may exist |
 | Which words | the `translations` entry in the hub's language, else `title` / `body`; frozen on `payload.raise` and sent verbatim (`NcDispatcher.buildRaised`), a `{{placeholder}}` is text |
 | When | held until `notBefore` (at most 24 h ahead, `too-early`); not sent after `notAfter` (default: due + 24 h), checked before each attempt and on each retry (`too-late`) |
 | Same key again | `duplicate`, the first words stand; a cancelled key that never left may be raised again. The store is asked on every raise (`NcOutbox.raiseRow`), so a key sent before the 7 days the outbox reloads at boot is still a duplicate for as long as its row is kept |
@@ -6058,3 +6078,50 @@ Snooze and the target's own off switch apply to a raised row like any other. The
 behind a raised row, so nobody can opt one target out of one addon's notifications today. A
 late, cancelled or source-less row stays in admin history with its frozen words and its reason
 (`too-late`, `cancelled-by-source`, `source-unavailable`) and writes no inbox row.
+
+## The rules of the apps: `notification-source` and `app-rules` ([D1244](../decisions/adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md), planning#1504)
+
+Which addon does what, and who may see a rule: [addon-rules.md](addon-rules.md). The centre only
+delivers what such a rule raises.
+
+- **Admin UI.** The Rules page has ONE family `source`, the area "Apps" (`use-source-rules.tsx`):
+  list, switch, delete and editor for every kind of every addon, with no code per addon. The
+  editor (`NotificationSourceRuleEditor.tsx`) draws the kind's form with the schema form. Target
+  choices come from `app-rules.listSources`; `null` there means "could not be read" and keeps what
+  is chosen. A field type the form does not know is named as not supported and left out of the
+  save, so the stored value stays. An app that did not answer is named above the list, never "no
+  rules", and so is one that answered in part, with the ids it could not read.
+  A rule that is on and has no destination says so next to its name: nothing is sent.
+  So does one whose every destination is switched off or gone, once that is known (`knownTargets`,
+  [addon-rules.md](addon-rules.md)).
+  "Last sent" is the rule's `lastSentAt`. A save answered `conflict` keeps the person's changes over the new version.
+- **Not offered on these rules:** tags, a text template and per-target settings.
+- **An app may draw its own page** over the same methods.
+- **MCP.** The rule list tool answers them as kind `app`.
+
+### The calendar digests moved to the calendars (planning#1452)
+
+For ONE release the centre still holds the old rows, only to hand them over
+(`calendar-events-handover.ts`): freeze the rule with what was already sent, ask
+`calendar-digest-adoption.adopt`, mark it moved. A frozen rule is sent by nobody here until an
+ANSWER comes; no answer is asked again, and a rule already taken answers `already`. So neither a
+crash nor either order of update repeats a window, and a window that closes meanwhile is sent by
+whoever holds the rule, within 36 hours.
+
+- A rule the calendars cannot carry whole (own text, tags, settings of a single target, a schedule
+  by season or holiday, hub-wide wording for digests, too many targets, an owner who is gone) stays
+  here, is still sent from here, and is listed in the admin UI with the reason. It can be deleted,
+  not edited.
+- What is sent from here follows the calendars' owner rule (`calendarAccessOf`): nothing goes out
+  for an owner who is deleted, disabled or may no longer see the calendars. The rule is kept and the
+  window is closed, with one line in the log. While the users cannot be read, the window stays owed.
+- `nc.listCalendarEventsRules` and `nc.deleteCalendarEventsRule` remain for those rows; there is
+  no way to create one here. The old rows, the producer, these actions and
+  `calendar-digest-adoption` are deleted together one release later.
+- A digest is never sent empty because a calendar could not be read: the calendars builtin tries
+  again for ten minutes, then sends what it could read and logs what is missing; with nothing read
+  it goes on trying.
+- A destination whose addon is installed and not running gets its digest when the addon runs again,
+  until a newer digest is due or 36 hours have passed; then the log names who missed it and why. The
+  other destinations are not made to wait and get it once. The mute of the calendar reminders stops
+  no digest.

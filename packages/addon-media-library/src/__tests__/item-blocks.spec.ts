@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createItemBlockHandlers } from '../item-blocks.js'
+import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
@@ -74,7 +75,7 @@ describe('item blocks over the real SQLite store', () => {
     await store.setWatchlisted('ann', SERIES, true)
     await store.setWatchlisted('ann', MOVIE, true)
     await store.setItemBlocks(SERIES, ['ann'])
-    const list = await store.listWatchlist('ann')
+    const list = await new LibraryBrowser(store).listWatchlist('ann', {})
     expect(ids(list.items)).toEqual([MOVIE])
     expect(list.total).toBe(1)
   })

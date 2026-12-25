@@ -175,10 +175,8 @@ export interface NcRuleKindSpec {
   /**
    * Does anything about this kind's subject describe a REGION of the frame?
    *
-   * `false` removes the two controls that cut one — the zone crop and the image
-   * frame — because neither has an input. A sound was not boxed and carries no
-   * zone condition to crop to, so `frame: 'cropped'` resolves nothing and
-   * `zoneCrop` has no ids to use. Same argument as `excluded`, applied to the
+   * `false` removes the picture mode that cuts one, `image: 'crop'`, because it
+   * has no input: a sound was not boxed. Same argument as `excluded`, applied to the
    * media policy instead of the conditions: a knob that decides nothing is
    * worse than a missing one, because the operator sets it and believes they
    * have asked for something.
@@ -1001,7 +999,6 @@ export type NcRuleEditorCommonField =
   | 'replacesSilenceSec'
   | 'snoozeOptions'
   | 'snoozeAllowGlobal'
-  | 'askVerdict'
 
 export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
   Record<NcRuleEditorCommonField, NcRuleEditorSectionKey>
@@ -1029,7 +1026,6 @@ export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
   replacesRuleIds: 'advanced',
   replacesWaitSec: 'advanced',
   replacesSilenceSec: 'advanced',
-  askVerdict: 'advanced',
 }
 
 export interface NcRuleEditorSection {

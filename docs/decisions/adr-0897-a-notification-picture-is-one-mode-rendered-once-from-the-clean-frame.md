@@ -77,3 +77,9 @@ projection, marked fixture), `notification-image.spec.ts` (sampled pixels of
 every mode, subject vs other styles, captions, memo, fallback reasons) and
 `dispatcher-notification-image.spec.ts` (every mode starts from the clean frame,
 a sensor renders from its linked camera, one render for three targets).
+
+## Amendment — 2026-12-24
+
+[D1249](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md): a rule's modes are `clean`, `crop` and `none`, with `clean` as the default of every kind.
+`scene-boxes` and `showTriggerZone` are no longer rule choices, only what the debug still draws, and the
+legacy triple is gone from the schema. One stage, one clean source frame and the memo stand.

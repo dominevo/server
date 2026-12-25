@@ -16,9 +16,8 @@ import { MAX_WRITE_BUFFER, type RtpPacket } from '../rtsp/rtsp-types.js'
  * safety net so a marker-less camera, or a lost marker, never leaves the
  * socket corked across I/O.
  *
- * Backpressure is untouched: `writableLength` counts corked bytes too, so the
- * `MAX_WRITE_BUFFER` gate, the drop-until-keyframe latch and the
- * `MAX_MISSED_KEYFRAMES` close (D447) judge exactly what they judged before.
+ * `writableLength` counts corked bytes too, so the backlog the picture gate
+ * judges (D1245) includes the picture in progress.
  */
 
 interface CorkCountingSocket {
@@ -110,6 +109,21 @@ function packet(marker: boolean): RtpPacket {
   return { data, marker }
 }
 
+interface SliceShape {
+  readonly first: boolean
+  readonly marker: boolean
+  readonly idr?: boolean
+}
+
+/** One H.264 slice of picture `picture`. */
+function slice(picture: number, { first, marker, idr = false }: SliceShape): RtpPacket {
+  const { data } = packet(marker)
+  data.writeUInt32BE(picture * 6_000, 4)
+  data[12] = idr ? 0x65 : 0x41
+  data[13] = first ? 0x9a : 0x1a
+  return { data, marker }
+}
+
 /** Let the session's nextTick safety net run. */
 const tick = (): Promise<void> => new Promise((r) => process.nextTick(r))
 
@@ -165,17 +179,17 @@ describe('RtspSession corks once per access unit', () => {
     expect(mock.uncorks()).toBe(2)
   })
 
-  it('backpressure mid-picture still drops and latches, and the socket is not left corked', async () => {
+  it('a client over the threshold gets the end of its picture, and the cork is released', async () => {
     const mock = createCorkCountingSocket()
     const session = playing(mock)
-    expect(session.sendRtp(packet(false), false, true)).toBe('written')
+    expect(session.sendRtp(slice(1, { first: true, marker: false }))).toBe('written')
     mock.setBacklogged(true)
-    expect(session.sendRtp(packet(false))).toBe('dropped-backlog')
-    expect(session.sendRtp(packet(true))).toBe('dropped-latched')
+    // The picture in progress is finished; the cut waits for the next one.
+    expect(session.sendRtp(slice(1, { first: false, marker: true }))).toBe('written')
+    expect(session.sendRtp(slice(2, { first: true, marker: true }))).toBe('dropped-backlog')
     mock.setBacklogged(false)
-    // Latched until the next keyframe AU start.
-    expect(session.sendRtp(packet(false), false, false)).toBe('dropped-latched')
-    expect(session.sendRtp(packet(true), false, true)).toBe('written')
+    expect(session.sendRtp(slice(3, { first: true, marker: true }))).toBe('dropped-latched')
+    expect(session.sendRtp(slice(4, { first: true, marker: true, idr: true }))).toBe('written')
     await tick()
     expect(mock.uncorks()).toBe(mock.corks())
   })

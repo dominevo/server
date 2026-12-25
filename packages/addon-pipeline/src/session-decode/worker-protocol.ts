@@ -76,6 +76,11 @@ export interface WorkerDialTiming {
    * that predates the field — unknown, which is not `software`.
    */
   readonly decodeBackend?: string
+  /**
+   * Where pictures are cropped and scaled: the GPU scale filter (`scale_vaapi`,
+   * …), or `cpu` when each one is downloaded whole or decoded in software.
+   */
+  readonly scalePath?: string
 }
 
 /**
@@ -312,6 +317,12 @@ export type WorkerReply =
    * (planning#1424). Unsolicited and settle-free.
    */
   | { readonly kind: 'sourceData' }
+  /**
+   * The GPU failed and did not come back after `rebuilds` new device contexts
+   * (D1245). Sent once, before the `ended` that answers the pull: the parent
+   * counts it as a decode failure of the node.
+   */
+  | { readonly kind: 'hardwareFailed'; readonly rebuilds: number }
   | { readonly kind: 'error'; readonly message: string; readonly frameId?: number }
   /**
    * Sent ONCE, unsolicited, when the worker has booted and tried to load its
@@ -492,6 +503,8 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
     case 'ended':
     case 'sourceData':
       return true
+    case 'hardwareFailed':
+      return isFiniteNumber(value.rebuilds)
     case 'ready':
       return typeof value.warm === 'boolean'
     case 'error':
@@ -530,7 +543,8 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
         isFiniteNumber(value.decoderCreateMs) &&
         isFiniteNumber(value.firstDecodeMs) &&
         typeof value.streamInfoProbed === 'boolean' &&
-        (value.decodeBackend === undefined || typeof value.decodeBackend === 'string')
+        (value.decodeBackend === undefined || typeof value.decodeBackend === 'string') &&
+        (value.scalePath === undefined || typeof value.scalePath === 'string')
       )
     default:
       return false

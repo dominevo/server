@@ -1,6 +1,6 @@
 /**
  * Device-report (energy summary) rule editor — create/edit dialog with the same
- * tabbed chrome as the calendar-events editor (planning#1138).
+ * tabbed chrome as the other producer editors (planning#1138).
  */
 
 import {

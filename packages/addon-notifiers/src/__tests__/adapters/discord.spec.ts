@@ -263,6 +263,29 @@ describe('discord byte-attachment uploads', () => {
     expect(embed(multipartPayload(plan)).image).toEqual({ url: 'attachment://shot.png' })
   })
 
+  it('shows every image in order, one embed each, and never the first twice for one name', () => {
+    const image = (n: number) => ({
+      mediaType: 'image' as const,
+      bytes: new Uint8Array([n]),
+      name: 'shot.jpg',
+      mime: 'image/jpeg',
+    })
+    const plan = planFor(notif({ body: 'b', attachments: [image(1), image(2)] }))
+    const files = multipartParts(plan).flatMap((p) => (p.kind === 'file' ? [p.filename] : []))
+    expect(new Set(files).size).toBe(2)
+    expect(multipartPayload(plan).embeds?.map((e) => e.image?.url)).toEqual(
+      files.map((f) => `attachment://${f}`),
+    )
+  })
+
+  it('shows every image that is only a link', () => {
+    const urls = ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg']
+    const plan = planFor(
+      notif({ body: 'b', attachments: urls.map((url) => ({ mediaType: 'image' as const, url })) }),
+    )
+    expect(jsonPayload(plan).embeds?.map((e) => e.image?.url)).toEqual(urls)
+  })
+
   it('stays on the JSON path when no attachment carries bytes', () => {
     const plan = planFor(
       notif({

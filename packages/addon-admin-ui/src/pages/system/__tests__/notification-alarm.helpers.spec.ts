@@ -105,10 +105,10 @@ describe('coverageSummary', () => {
     )
   })
 
-  it('is not flagged empty when rules exist but name no device', () => {
+  it('says no device is active when the rules exclude every device they name', () => {
     const row = coverage({ ruleCount: 1, deviceIds: [] })
     expect(coverageIsEmpty(row)).toBe(false)
-    expect(coverageSummary(row, NAME_OF)).toMatch(/no device restriction/i)
+    expect(coverageSummary(row, NAME_OF)).toMatch(/no active device/i)
   })
 })
 

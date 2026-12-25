@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- An artifact handed over by another addon is read to its end instead of waiting for ever
+- A notification group hands each member its own list of pictures, and only app members the correction bar.
+- The calendar reminder settings report a switched off device, a list of devices that could not be read in full, and a shared device an administrator chose for the person
+- A calendar reminder with no chosen destination, or none left that can be used, is not sent to anybody: choose where to receive reminders in the Calendar app
+- A person's own choice of what a device tile shows is applied over the stored one; the tile picker names the real automatic value of a device with several measurements
+- Dashboards are stored on the hub: create, edit, copy, delete and share them with view or edit rights, with every device checked against the person who saves
+- Dashboards: a copy or a save fails instead of dropping widgets while devices are still loading, the cleanup of dashboards without an owner needs two reads of the user list, one person can own 50, and lists open no whole document
+- Sharing a dashboard is no longer reported as failed when only the message to open pages could not be sent.
+- App notifications no longer carry the mark of the retired Correct / Wrong buttons
 - The notification-answers capability is known to the hub (routing, caller stamp, API explorer and catalogue)
 - A device keeps a feature (PTZ, audio, reboot ...) while its capability is only not registered yet at hub start, after a provider restart or an agent reconnect. A provider that stops, restarts or crashes no longer costs a device a feature. A feature is removed 30 seconds after a provider running on the hub withdrew the capability, if that provider is still connected and the capability is still absent; when the operator switches off a capability only an add-on wrapper provided, once the device's connected provider is known not to serve it itself; or when the capability it depends on was removed. Not covered: a capability withdrawn by a provider on an agent, a switch-off on a device hosted by an agent or composed from others, or a capability that disappears across a provider restart, keeps its feature.
 - The app push carries a button that has a code and no link (a choice of a raised notification) as that code
@@ -281,6 +290,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - The stays of a phone are saved with their address for a year, also when the phone delivers its trail hours late; an address that could not be found is tried again. To do so the hub now sends the position of every finished stay of every user's phone, tablet or watch to the configured address search service without being asked (by default the public OpenStreetMap Nominatim); clear the address search URL to stop it
 - When a phone passes to another user the name of its last Wi-Fi is cleared with its position, also when the phone's clock runs a few minutes ahead
+- Add-ons can offer their own notification rules: each person sees and changes only their own, administrators see all
+- Calendar digests and event reminders are now notification rules of the calendars: a digest is sent by the calendars at the same time, to the same destinations, and waits up to 10 minutes when a calendar cannot be read instead of leaving its events out
+- A person who may read a house rule of an add-on no longer sees which phones it sends to, in the rule or in its form
+- A calendar reminder rule with no device chosen is shown as sending to nobody, no longer to all of the person's devices
+- A rule of an add-on says which of its destinations are switched off or gone, only to a person who may see all of them
 
 ### Removed
 
@@ -325,6 +339,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device that passes to another user no longer shows the new owner where it was before: its stays, its movement, its position history and the history of the places it was in start at the change for everyone but administrators, and the position a phone shows now is emptied until it reports for its new owner. Changes of owner made before this version have no date, so nothing is hidden for them
 - Two records of one phone are merged only when they belong to the same user now, and a merge interrupted by a restart no longer lists the same stay twice
 - Removing a phone deletes its saved stays also when its push registration cannot be revoked at that moment
+- A reminder or a calendar digest for a destination whose add-on is installed but not running waits for it instead of being lost: a reminder until it is 15 minutes late, a digest until the next one is due or for 36 hours. The other destinations get theirs at once, and the log names who missed it and why
+- A destination is no longer called gone while the add-on it belongs to is installed but not running
+- A person who is no longer an administrator can change, mute and switch off a rule that names another person's destination; only a destination that is added is checked
+- A form for a notification rule keeps offering the destinations that can be read while an add-on that holds others is switched off or broken; one that cannot be checked says so, it is not called not allowed
 
 ## [1.2.537] - 2026-11-01
 

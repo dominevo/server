@@ -27,11 +27,11 @@ import type { IScopedLogger } from '@dominevo/types'
 import {
   type NcActionClaimFailure,
   type NcActionGrant,
-  type NcDetectionVerdictGrant,
   NcActionRefusedError,
   NcActionTokenRegistry,
   verifyActionSignature,
 } from './action-token.js'
+import { NcTextCatalog } from './text-catalog.js'
 
 /** Run what the grant authorises. Throwing means it failed. */
 export type NcRunActionRunner = (grant: NcActionGrant) => Promise<void>
@@ -43,6 +43,8 @@ export interface NcActionPlaneDeps {
   readonly run: NcRunActionRunner
   /** A device's name when it is known; the confirm page falls back to the id. */
   readonly deviceName?: (deviceId: number) => string | undefined
+  /** The notification texts, in the hub's language; absent = the bundled English. */
+  readonly texts?: Pick<NcTextCatalog, 'text'>
   readonly now?: () => number
 }
 
@@ -86,15 +88,6 @@ function describeGrant(grant: NcActionGrant): string {
       return `Fault ${grant.faultCode} confirmed on the device`
     case 'device-command':
       return `Command ${grant.vocabActionId} sent to the device`
-    case 'detection-verdict':
-      if (grant.verdict === 'wrong-label')
-        return 'Marked label wrong, class right — kept for retraining'
-      if (grant.verdict === 'box-off') return 'Marked box imprecise — kept for retraining'
-      return grant.verdict === 'correct'
-        ? 'Marked correct — kept for retraining'
-        : grant.suggestedClass === undefined
-          ? 'Marked wrong — kept for retraining'
-          : `Marked wrong, it was a ${grant.suggestedClass} — kept for retraining`
   }
 }
 
@@ -154,41 +147,24 @@ function grantMeta(grant: NcActionGrant): Readonly<Record<string, unknown>> {
       return { ...common, faultCode: grant.faultCode }
     case 'device-command':
       return { ...common, vocabActionId: grant.vocabActionId }
-    case 'detection-verdict':
-      return {
-        ...common,
-        ruleId: grant.ruleId,
-        rule: grant.ruleName,
-        userId: grant.userId,
-        trackId: grant.trackId,
-        verdict: grant.verdict,
-        suggestedClass: grant.suggestedClass ?? null,
-      }
   }
 }
 
-/** What the human standing in front of the page is told. */
-const FAILURE_COPY: Record<NcActionClaimFailure, string> = {
-  unknown: 'This button is no longer available.',
-  expired: 'This button has expired. Open Dominevo to do it there.',
-  'already-used': 'Already done — this button had been used.',
+/**
+ * What the human standing in front of the page is told. The registry lives in RAM, so a button of a
+ * notification delivered before the last restart — whatever it did, a retired family included — is
+ * `unknown` here: it is answered in the hub's language and changes nothing.
+ */
+const FAILURE_KEY: Readonly<Record<NcActionClaimFailure, string>> = {
+  unknown: 'button.tap.unknown',
+  expired: 'button.tap.expired',
+  'already-used': 'button.tap.already-used',
 }
 
-/** The question a link-only channel lands on, answered by a POST form. */
+/** The question a confirm button lands on, answered by a POST form. */
 function confirmPage(url: URL, what: string): string {
   const action = `${url.pathname}?exp=${encodeURIComponent(url.searchParams.get('exp') ?? '')}&amp;sig=${encodeURIComponent(url.searchParams.get('sig') ?? '')}&amp;confirm=1`
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#eee}main{max-width:24rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:0 0 1rem}button{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;background:#3b82f6;color:#fff}</style><main><h1>Confirm</h1><p>${what}</p><form method="post" action="${action}"><button type="submit">Confirm</button></form></main>`
-}
-
-/** What a detection-verdict confirm page asks. */
-function verdictQuestion(grant: NcDetectionVerdictGrant): string {
-  if (grant.verdict === 'wrong-label')
-    return 'Mark the label of this detection as wrong (the class is right)?'
-  if (grant.verdict === 'box-off') return 'Mark the box of this detection as imprecise?'
-  if (grant.verdict === 'correct') return 'Mark this detection as correct?'
-  return grant.suggestedClass === undefined
-    ? 'Mark this detection as wrong?'
-    : `Mark this detection as wrong, it was a ${grant.suggestedClass}?`
 }
 
 function escapeHtml(text: string): string {
@@ -202,14 +178,16 @@ function escapeHtml(text: string): string {
 function page(title: string, detail: string): string {
   // Self-contained and tiny: it renders inside whatever in-app browser ntfy or
   // a push relay opens, which cannot be assumed to fetch anything else.
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#eee}main{max-width:24rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:0 0 .5rem}p{margin:0;color:#aaa}</style><main><h1>${title}</h1><p>${detail}</p></main>`
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#eee}main{max-width:24rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:0 0 .5rem}p{margin:0;color:#aaa}</style><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(detail)}</p></main>`
 }
 
 export class NcActionPlane {
   private readonly now: () => number
+  private readonly texts: Pick<NcTextCatalog, 'text'>
 
   constructor(private readonly deps: NcActionPlaneDeps) {
     this.now = deps.now ?? ((): number => Date.now())
+    this.texts = deps.texts ?? new NcTextCatalog()
   }
 
   handler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -236,24 +214,18 @@ export class NcActionPlane {
       this.deps.logger.warn('nc action callback refused — bad or expired signature', {
         meta: { id },
       })
-      this.reply(res, background, 404, 'Not found', 'This link is not valid.')
+      this.reply(
+        res,
+        background,
+        404,
+        this.texts.text({ key: 'button.tap.notFound' }),
+        this.texts.text({ key: 'button.tap.invalid' }),
+      )
       return
     }
 
-    // A link-only channel's URL sits in the message BODY, where a preview bot
-    // or a mail scanner will open it with a GET. Such a GET only SHOWS the
-    // question; the confirming POST (`confirm=1`) is what claims the token.
     const peeked = this.deps.registry.peek(id)
     if (!posted) {
-      if (peeked.ok && peeked.grant.kind === 'detection-verdict' && peeked.grant.viaLink === true) {
-        this.sendBody(
-          res,
-          200,
-          'text/html; charset=utf-8',
-          confirmPage(url, verdictQuestion(peeked.grant)),
-        )
-        return
-      }
       // A confirm button: the tap only SHOWS the question, naming the button.
       // A background-only grant (the direct unlock URL) is shown the same page
       // on a GET: it never runs on one.
@@ -302,7 +274,13 @@ export class NcActionPlane {
       })
       // 200, not an error status: this is a human-readable outcome page, and an
       // in-app browser that renders 4xx as its own error screen would hide it.
-      this.reply(res, background, 200, 'Nothing to do', FAILURE_COPY[claim.reason])
+      this.reply(
+        res,
+        background,
+        200,
+        this.texts.text({ key: 'button.tap.nothing' }),
+        this.texts.text({ key: FAILURE_KEY[claim.reason] }),
+      )
       return
     }
 

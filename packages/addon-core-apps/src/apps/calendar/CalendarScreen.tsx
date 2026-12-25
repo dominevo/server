@@ -1,19 +1,18 @@
 /**
- * CalendarScreen — the Calendar app: a month / week / agenda / day view over the hub's calendars, an event sheet, and
- * (with `calendars.edit`) a form to create, change and delete events. What the hub has not answered is never drawn as
- * an empty calendar (`CalendarBody`).
+ * CalendarScreen — the two sections of the bottom bar that show events (planning#1575): the Calendar (a month / week /
+ * day view over the hub's calendars) and the Agenda (the list of the days ahead, from today). Both own the event sheet
+ * and, with `calendars.edit`, the form to create, change and delete events. What the hub has not answered is never
+ * drawn as an empty calendar (`CalendarBody`).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { ScreenToolbar, useConfirm, useKitTheme, type KitHeaderAction } from '@dominevo/viewer-kit'
-import { useNavigation } from '@react-navigation/native'
-import { useDateLocale, useKitWideDetailLayout } from './kit-parts.js'
+import { ScreenToolbar, useConfirm, useKitTheme, useNotice, type KitHeaderAction } from '@dominevo/viewer-kit'
+import { useDateLocale, useKitBottomInset, useKitWideDetailLayout } from './kit-parts.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
 import { CalendarBlockedLine } from './CalendarBlockedLine.js'
 import { CalendarBody } from './CalendarBody.js'
 import { CalendarNavBar } from './CalendarNavBar.js'
 import { CalendarsList } from './CalendarsList.js'
-import { NotifyEntryRow } from './NotifyEntryRow.js'
 import { DayEventsSheet } from './DayEventsSheet.js'
 import { EventDetailSheet, type ReadOnlyReason } from './EventDetailSheet.js'
 import { isSeries, moveTargets as moveTargetsOf } from './calendar-move-model.js'
@@ -22,13 +21,17 @@ import { blockedNotice } from './calendar-blocked.js'
 import { answerOf, combineAnswers, type AnswerState } from './calendar-answers.js'
 import { startOfDay } from './calendar-dates.js'
 import { canWrite, newEventState, writableCalendars } from './calendar-form-model.js'
-import { fetchWindow, stepAnchor, visibleRange } from './calendar-nav.js'
+import { useCalendarDay } from './calendar-day-context.js'
+import { agendaRange, fetchWindow, stepAnchor, visibleRange } from './calendar-nav.js'
 import { useCalendarNotify } from './calendar-notify-context.js'
 import { reminderPauseOf } from './calendar-notify-model.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
+import { useCalendarSections } from './calendar-sections-context.js'
 import { sheetForDay, sheetForEvent, sheetForNew } from './calendar-sheet-state.js'
-import type { CalendarEntry, CalendarView } from './calendar-types.js'
+import { eventLocalSpan } from './calendar-layout.js'
+import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-types.js'
 import { useCalendarColors } from './use-calendar-colors.js'
+import { useAgendaMore } from './use-agenda-more.js'
 import { useCalendarEvents, useCalendars, useEditFeature, useEventWriters, useShownEvents } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { useCalendarWrites } from './use-calendar-writes.js'
@@ -38,34 +41,47 @@ import { useSheetRequests } from './use-sheet-requests.js'
 const NOW_TICK_MS = 60_000
 const PANEL_WIDTH = 272
 
-/** The routes of the app's own stack this screen leads to. */
+/** The routes of the app's own stack a section leads to. */
 export interface CalendarNavigation {
-  readonly navigate: (route: 'Calendars' | 'Notifications' | 'NotifyCalendar') => void
+  readonly navigate: (route: 'NotifyCalendar') => void
   readonly goBack: () => void
 }
 
-export function CalendarScreen(): React.JSX.Element {
+/** Which of the two sections this screen draws. */
+export type CalendarScreenMode = 'calendar' | 'agenda'
+
+export interface CalendarScreenProps {
+  readonly mode?: CalendarScreenMode
+}
+
+export function CalendarScreen({ mode = 'calendar' }: CalendarScreenProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
-  const navigation = useNavigation<CalendarNavigation>()
+  const sections = useCalendarSections()
+  const bottomInset = useKitBottomInset()
+  const agenda = mode === 'agenda'
   const locale = useDateLocale()
   const wide = useKitWideDetailLayout()
   const confirm = useConfirm()
+  const tell = useNotice()
   const { prefs, setView, setMonthMode } = useCalendarPrefs()
   const view = prefs.view
   const edit = useEditFeature()
   const notify = useCalendarNotify()
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [anchorMs, setAnchorMs] = useState(() => startOfDay(Date.now()))
-  const [selectedMs, setSelectedMs] = useState(() => startOfDay(Date.now()))
+  const { anchorMs, selectedMs, setAnchorMs, setSelectedMs, landingApplied } = useCalendarDay()
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), NOW_TICK_MS)
     return () => clearInterval(timer)
   }, [])
   const todayMs = startOfDay(nowMs)
-  const range = useMemo(() => visibleRange(view, anchorMs), [view, anchorMs])
+  const firstRange = useMemo(() => (agenda ? agendaRange(todayMs) : visibleRange(view, anchorMs)), [agenda, todayMs, view, anchorMs])
   const calendarsRead = useCalendars()
-  const eventsRead = useCalendarEvents(useMemo(() => fetchWindow(range), [range]))
+  const firstRead = useCalendarEvents(useMemo(() => fetchWindow(firstRange), [firstRange]))
+  // The Agenda grows past its first window as the person reaches the end of its list.
+  const reading = useAgendaMore(agenda, todayMs, firstRead)
+  const range = agenda ? reading.range : firstRange
+  const eventsRead = agenda ? reading.eventsRead : firstRead
   const writers = useEventWriters(eventsRead.refetch)
   const calendars = useMemo(() => calendarsRead.data ?? [], [calendarsRead.data])
   const events = useShownEvents(eventsRead.data, prefs)
@@ -99,14 +115,37 @@ export function CalendarScreen(): React.JSX.Element {
       setAnchorMs(dayMs)
       setSelectedMs(dayMs)
     },
-    [supersede],
+    [supersede, setAnchorMs, setSelectedMs],
   )
-  useLandingTarget({ events: eventsRead.data, answers, goTo, requestEvent })
+  // A link is answered by the section that is showing, through the sheet's own rules: a write in flight is waited for
+  // and typed input is asked about before anything is closed. A day belongs to the Calendar, so the Agenda hands over.
+  const { open: openSection } = sections
+  const { requestLeave } = sheets
+  const onTargetDay = useCallback(
+    (dayMs: number): void =>
+      requestLeave(() => {
+        goTo(dayMs)
+        if (agenda) openSection('calendar')
+      }),
+    [requestLeave, goTo, agenda, openSection],
+  )
+  // The Agenda opens the event where it is; the Calendar also shows the event's day.
+  const onTargetEvent = useCallback(
+    (event: CalendarEvent): void => {
+      if (!agenda) goTo(startOfDay(eventLocalSpan(event).startMs))
+      requestEvent(event)
+    },
+    [agenda, goTo, requestEvent],
+  )
+  const onTargetMissing = useCallback((): void => tell({ title: t('v2.calendarApp.target.missing.title'), message: t('v2.calendarApp.target.missing.body') }), [tell, t])
+  useLandingTarget({ events: eventsRead.data, answers, todayMs, onDay: onTargetDay, onEvent: onTargetEvent, onMissing: onTargetMissing, applied: landingApplied })
   const changeView = (next: CalendarView): void => {
     supersede()
     setView(next)
   }
-  const openNew = (): void => requestSheet(sheetForNew(newEventState(selectedMs, nowMs, writable[0]?.id ?? null)))
+  // The Agenda has no selected day: a new event there starts from today.
+  const newDayMs = agenda ? todayMs : selectedMs
+  const openNew = (): void => requestSheet(sheetForNew(newEventState(newDayMs, nowMs, writable[0]?.id ?? null)))
 
   const subject = sheet.kind === 'detail' ? sheet.event : sheet.kind === 'form' ? sheet.editing : null
   const subjectCalendar = subject === null ? undefined : calendars.find((calendar) => calendar.id === subject.calendarId)
@@ -122,25 +161,31 @@ export function CalendarScreen(): React.JSX.Element {
   )
   const readOnlyReason = readOnlyReasonOf(answers, edit.granted, subjectCalendar, mayUpdate)
 
-  const actions: readonly KitHeaderAction[] = [
-    ...(wide ? [] : [{ id: 'calendars', icon: 'list', label: t('v2.calendarApp.calendars'), onPress: () => navigation.navigate('Calendars') }]),
-    ...(writable.length > 0 && !wide ? [{ id: 'new', icon: 'plus', label: t('v2.calendarApp.newEvent'), onPress: openNew }] : []),
-  ]
+  // The wide Calendar keeps "New event" in its navigation bar; the Agenda has no such bar, so it keeps it here on every width.
+  const actions: readonly KitHeaderAction[] =
+    writable.length > 0 && (agenda || !wide) ? [{ id: 'new', icon: 'plus', label: t('v2.calendarApp.newEvent'), onPress: openNew }] : []
+  const showPanel = wide && !agenda
+  // The line leads to where the calendars are listed: the Calendars section on a phone, the panel of the Calendar on a
+  // wide window. On the wide Calendar the panel is beside the line, so it is plain text.
+  const blockedLinePress = !wide ? () => sections.open('calendars') : agenda ? () => sections.open('calendar') : undefined
+  // The grids (week, day, the wide month, the expanded phone month) do not clear the bottom bar themselves; the two
+  // lists (the agenda and the compact phone month, both a `KitScreenScroll`) do.
+  const padsBody = !agenda && (view !== 'month' || wide || prefs.monthMode === 'expanded')
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenToolbar title={t('v2.calendarApp.title')} actions={actions} />
+      <ScreenToolbar title={t(agenda ? 'v2.calendarApp.view.agenda' : 'v2.calendarApp.title')} actions={actions} />
       <View style={styles.split}>
-        {wide && calendarsRead.data !== undefined && calendarsRead.data.length > 0 ? (
+        {showPanel && calendarsRead.data !== undefined && calendarsRead.data.length > 0 ? (
           <View style={[styles.panel, { borderRightColor: colors.border }]} testID="calendar-panel">
-            <ScrollView contentContainerStyle={styles.panelContent}>
-              <NotifyEntryRow onPress={() => navigation.navigate('Notifications')} />
+            <ScrollView contentContainerStyle={[styles.panelContent, { paddingBottom: SPACING.xl + bottomInset }]} testID="calendar-panel-scroll">
               <Text style={[styles.panelLabel, { color: colors.foregroundSubtle }]}>{t('v2.calendarApp.hubCalendars')}</Text>
               <CalendarsList calendars={calendarsRead.data} />
             </ScrollView>
           </View>
         ) : null}
         <View style={styles.main}>
+          {agenda ? null : (
           <CalendarNavBar
             wide={wide}
             view={view}
@@ -157,11 +202,12 @@ export function CalendarScreen(): React.JSX.Element {
             }}
             onNew={openNew}
           />
-          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={wide ? undefined : () => navigation.navigate('Calendars')} />}
-          <View style={styles.body}>
+          )}
+          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={blockedLinePress} />}
+          <View style={[styles.body, agenda ? styles.agendaBody : null, padsBody ? { paddingBottom: bottomInset } : null]} testID="calendar-body">
             <CalendarBody
               wide={wide}
-              view={view}
+              view={agenda ? 'agenda' : view}
               monthMode={prefs.monthMode}
               range={range}
               anchorMs={anchorMs}
@@ -171,6 +217,7 @@ export function CalendarScreen(): React.JSX.Element {
               locale={locale}
               calendarsRead={calendarsRead}
               eventsRead={eventsRead}
+              agendaMore={agenda ? reading.more : undefined}
               events={events}
               blocked={notice !== null}
               colorOf={colorOf}
@@ -200,7 +247,7 @@ export function CalendarScreen(): React.JSX.Element {
       />
       <EventFormSheet
         visible={sheet.kind === 'form'}
-        initial={sheet.kind === 'form' ? sheet.initial : newEventState(selectedMs, nowMs, null)}
+        initial={sheet.kind === 'form' ? sheet.initial : newEventState(newDayMs, nowMs, null)}
         editing={sheet.kind === 'form' && sheet.editing !== null}
         calendars={calendars}
         moveTargets={moveTargets}
@@ -243,4 +290,5 @@ const styles = StyleSheet.create({
   panelContent: { padding: SPACING.xl, gap: SPACING.lg },
   panelLabel: { fontSize: TYPOGRAPHY.size.xs, fontWeight: TYPOGRAPHY.weight.bold, textTransform: 'uppercase' },
   body: { flex: 1 },
+  agendaBody: { paddingTop: SPACING.lg },
 })

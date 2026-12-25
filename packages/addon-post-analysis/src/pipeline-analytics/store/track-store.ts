@@ -1407,10 +1407,10 @@ export class TrackStore {
        */
       readonly onDiscard?: (track: Track) => void
       /**
-       * #315: does a notification about this track still have live buttons?
+       * #315: can a notification about this track still be answered?
        * Asked only of a track about to be DISCARDED. True keeps the track
        * exactly as a non-discardable one (row persisted, media kept) so the
-       * verdict tap finds it; once the buttons have expired the next sweep
+       * answer finds it; once the review set has expired the next sweep
        * discards it as before. Absent = never held.
        */
       readonly holdsDeliveredNotification?: (deviceId: number, trackId: string) => Promise<boolean>
@@ -1563,7 +1563,7 @@ export class TrackStore {
         heldByNotification = await opts.holdsDeliveredNotification(t.deviceId, trackId)
         if (heldByNotification) {
           this.logger.info(
-            'track kept on expiry — its notification still has live buttons, a verdict tap needs it',
+            'track kept on expiry — its notification can still be answered on the review bar',
             {
               tags: { deviceId: t.deviceId },
               meta: {

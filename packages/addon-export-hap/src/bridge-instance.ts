@@ -59,6 +59,12 @@ export class BridgeInstance {
    * observation; cleared when confirmed, cancelled, or the accessory is detached.
    */
   readonly deferredRemovals = new Map<string, DeferredShapeRemoval>()
+  /** Devices whose accessory was built and could not be published, by device id. */
+  readonly publishFailed = new Set<string>()
+  /** The network it was started on; `null` until its start is complete. */
+  startedOn: { readonly bind: string | undefined } | null = null
+  /** Set when the runtime is taken down: nothing may be published on it any more. */
+  stopped = false
   actionExports: ActionExports | null = null
   /** Last advertised export fingerprints (the reconcile cache) of a NON-default bridge; the default one persists its own. */
   readonly syncState = new Map<number, ExportTargetEntry>()

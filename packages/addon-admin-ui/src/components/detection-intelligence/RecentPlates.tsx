@@ -160,7 +160,7 @@ function PlateCard({
         {/* Corrected badge */}
         {plate.corrected && (
           <span
-            className="absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-bl-md bg-primary/80 px-1 py-0.5 text-caption font-semibold uppercase tracking-wide text-white"
+            className="absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-bl-md bg-primary/80 px-1 py-0.5 text-caption font-semibold uppercase tracking-wide text-primary-foreground"
             title={t('detectionIntelligence.recentPlates.manuallyCorrected', 'Manually corrected')}
           >
             <BadgeCheck className="h-3 w-3" /> {t('detectionIntelligence.recentPlates.fixed')}

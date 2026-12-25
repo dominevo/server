@@ -16,12 +16,16 @@ import { startOfDay, weekDays } from './calendar-dates.js'
 import type { DayRange } from './calendar-nav.js'
 import type { MonthMode } from './calendar-prefs.js'
 import type { CalendarEntry, CalendarEvent, CalendarView } from './calendar-types.js'
+import type { AgendaMore } from './use-agenda-more.js'
 import type { HubRead } from './use-calendar-data.js'
 import { useCalendarText } from './use-calendar-text.js'
 
+/** What the body draws: one of the Calendar section's views, or the Agenda section's list. */
+export type CalendarBodyView = CalendarView | 'agenda'
+
 export interface CalendarBodyProps {
   readonly wide: boolean
-  readonly view: CalendarView
+  readonly view: CalendarBodyView
   readonly monthMode: MonthMode
   readonly range: DayRange
   readonly anchorMs: number
@@ -35,6 +39,8 @@ export interface CalendarBodyProps {
   readonly events: readonly CalendarEvent[]
   /** A calendar that is shown cannot be read: the views say "could be read", never "nothing". */
   readonly blocked: boolean
+  /** The Agenda's reading past its first window; only the Agenda section passes it. */
+  readonly agendaMore?: AgendaMore
   readonly colorOf: (calendarId: string) => string
   readonly onSelectDay: (dayMs: number) => void
   readonly onOpenDay: (dayMs: number) => void
@@ -43,7 +49,7 @@ export interface CalendarBodyProps {
 
 export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
   const t = useCalendarText()
-  const { wide, view, monthMode, range, anchorMs, selectedMs, todayMs, nowMs, locale, calendarsRead, eventsRead, events, blocked, colorOf, onSelectDay, onOpenDay, onOpenEvent } = props
+  const { wide, view, monthMode, range, anchorMs, selectedMs, todayMs, nowMs, locale, calendarsRead, eventsRead, events, blocked, agendaMore, colorOf, onSelectDay, onOpenDay, onOpenEvent } = props
   if (calendarsRead.isError || (eventsRead.isError && eventsRead.data === undefined)) {
     return (
       <ErrorState
@@ -66,6 +72,9 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
   if (calendarsRead.data.length === 0) {
     return <EmptyState icon="calendar" title={t('v2.calendarApp.noCalendars.title')} body={t('v2.calendarApp.noCalendars.body')} />
   }
+  if (view === 'agenda') {
+    return <AgendaView fromDayMs={range.firstDayMs} toDayMs={range.endDayMs} todayMs={todayMs} events={events} blocked={blocked} more={agendaMore} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
+  }
   if (view === 'month' && wide) {
     return (
       <View style={styles.gridWide}>
@@ -78,9 +87,6 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
   }
   if (view === 'month') {
     return <MonthView anchorMs={anchorMs} selectedMs={selectedMs} todayMs={todayMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onSelectDay={onSelectDay} onOpenEvent={onOpenEvent} />
-  }
-  if (view === 'agenda') {
-    return <AgendaView fromDayMs={range.firstDayMs} toDayMs={range.endDayMs} todayMs={todayMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
   }
   return <TimeGridView days={view === 'week' ? weekDays(anchorMs) : [startOfDay(anchorMs)]} todayMs={todayMs} nowMs={nowMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
 }

@@ -49,13 +49,11 @@ import {
   type NotificationOpen,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
-import type { NcVerdictSourceMedia } from './action-token.js'
-import { attachmentRecords, shippedFile, type NcShippedFile } from './attachment-records.js'
+import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
 import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
+import { type DebugStillPlace, debugStillPlace, isUndrawn, placeDebugStill } from './debug-still.js'
 import { deliverableNotification } from './deliverable-fields.js'
-import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
@@ -63,6 +61,7 @@ import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
+import { WithinMsTimeout, withinMs } from './within-ms.js'
 import { contentPathOf } from './content-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
@@ -123,7 +122,10 @@ import {
   selfDatingKindOf,
 } from './media-anchor.js'
 import {
+  type NcImageFallbackReason,
+  type NcImageSource,
   NcNotificationImageStage,
+  type NcRenderedImage,
   type NcTrackAtInstant,
   parcelFrameInBound,
   payloadImageMode,
@@ -173,7 +175,6 @@ import type {
 import {
   cleanSourcePreference,
   isAnnotatedSceneKind,
-  type NcPackagePhase,
   type NcRuleFireRef,
   type NcSensorDwellFact,
   type NcSystemEventSubject,
@@ -293,6 +294,8 @@ export interface NcTargetRef {
   readonly liveGrant?: boolean
   /** The KIND declares the `controls-grant` attachment (the linked devices). Absent = no. */
   readonly controlsGrant?: boolean
+  /** The KIND takes two pictures or more in one notification. Absent = no, or unknown; never set on a group. */
+  readonly severalImages?: boolean
   /**
    * A group's members, by target id (`group` kind only). A live view through a group is minted
    * per member, for that member's owner (planning#1259); absent = not a group.
@@ -335,6 +338,8 @@ export interface NcBuiltNotification {
   readonly liveOmitted?: NcLiveOmittedReason
   /** The clean frame of a `debugTools` row's picture, for the review set frozen at send (planning#1499). */
   readonly reviewSource?: NcReviewSource
+  /** The debug still to place on the finished notification; absent = none asked, or none rendered. */
+  readonly debugStill?: NcNotificationAttachment
   /** The SAME notification with the model's sentence placed in its body. `''`
    *  reproduces the body byte-for-byte. */
   readonly withAiText: (aiText: string) => NcNotificationInput
@@ -471,24 +476,38 @@ export interface NcResolvedAttachment {
   readonly mime: string
   readonly name: string
   /**
-   * The stored row the still was rendered from. Bookkeeping for the verdict
-   * buttons only: `resolveAttachments` lifts it onto
-   * {@link NcResolvedAttachments.stillSource} and it never leaves with the
-   * attachment.
+   * The clean frame the still was rendered from, only on a flagged row:
+   * `resolveAttachments` lifts it onto the result and it never leaves with the attachment.
    */
-  readonly sourceMedia?: NcVerdictSourceMedia
-  /** The clean frame the still was rendered from; lifted like {@link sourceMedia}, only on a flagged row. */
-  readonly reviewSource?: NcReviewSource
+  readonly reviewSource?: NcImageSource
+  /** Why the still shows something other than its row's mode. */
+  readonly fallback?: NcImageFallbackReason
 }
 
 /** Everything `resolveAttachments` produced: what ships, and a grouped row's tiles. */
 interface NcResolvedAttachments {
   readonly attachments: readonly NcResolvedAttachment[]
   readonly grouped: NcGroupedTileSet | null
-  /** The stored row the SHIPPED still was built from; absent for a mosaic or no still. */
-  readonly stillSource?: NcVerdictSourceMedia
+  /** The rule asked for a picture, so the bounded wait for one was already spent. */
+  readonly stillWaited: boolean
   /** The clean frame of the SHIPPED still, for a `debugTools` row. */
-  readonly reviewSource?: NcReviewSource
+  readonly reviewSource?: NcImageSource
+}
+
+/** Who gets the debug still of a flagged send, and where it goes. */
+interface NcDebugStillPlan {
+  /** The row the still is rendered from. */
+  readonly row: NcOutboxEntry
+  /** One target's place, or each member's of a group. */
+  readonly place: DebugStillPlace | ReadonlyMap<string, DebugStillPlace>
+}
+
+/** The debug still, published, beside a picture the rule already sends. */
+interface NcDebugStill {
+  readonly attachment: NcNotificationAttachment
+  readonly artifactIds: readonly string[]
+  readonly attachmentRecords: readonly NcHistoryAttachment[]
+  readonly source?: NcImageSource
 }
 
 /** A grouped row's picture (null: nothing landed) and the stills it was composed from. */
@@ -838,7 +857,7 @@ export interface NcDispatcherDeps {
   ) => Promise<readonly NcSubjectTrailPoint[]>
   /**
    * Every track visible on a camera at an instant (± `toleranceMs`), each with
-   * its NORMALISED trail box at that instant — what a `scene-boxes` picture
+   * its NORMALISED trail box at that instant — what the debug still
    * draws thin around its subject (D897). Best-effort: absent or throwing, the
    * picture carries the subject's box alone.
    */
@@ -1007,26 +1026,6 @@ export interface NcMintButtonsInput {
   readonly ownerUserId?: string
   /** The subject's class, when it has one. */
   readonly className?: string
-  /** The track a detection notification reports (the verdict buttons' subject). */
-  readonly trackId?: string
-  /** A package row's phase: the verdict is offered on a delivery, never on a pick-up. */
-  readonly packagePhase?: NcPackagePhase
-  /** The subject's display label (a name, a plate, a sub-class), when it has one. */
-  readonly label?: string
-  /** The subject's box, normalised against the full detection frame. */
-  readonly bbox?: BboxRect
-  /** The instant the notification reports (`subject.timestamp`). */
-  readonly eventAtMs?: number
-  /** The record the notification is about (a verdict button freezes it: it names the review set). */
-  readonly recordId?: string
-  /** The stored frame this notification's picture was built from (verdict buttons freeze it). */
-  readonly sourceMedia?: NcVerdictSourceMedia
-  /**
-   * How many buttons this target's KIND can carry (`TargetKindCaps.actions`).
-   * `0` = none: the verdict choices travel as links in the body instead.
-   * Absent = the kind catalog did not answer, which is UNKNOWN.
-   */
-  readonly maxActions?: number
   /**
    * The system event this notification reports, FROZEN — the row's own
    * `subject.systemEvent`, handed over whole and joined with nothing.
@@ -1091,29 +1090,6 @@ const DEFAULT_TARGET_CACHE_TTL_MS = 60_000
  * slow or hung read of another addon.
  */
 export const NC_CONTROLS_PRESENCE_TIMEOUT_MS = 1_500
-
-class ControlsPresenceTimeout extends Error {
-  constructor(ms: number) {
-    super(`controls presence read exceeded ${ms} ms`)
-  }
-}
-
-/** Resolve with `work`, or reject with a timeout once `ms` elapsed. The timer never outlives either. */
-function withinMs<T>(work: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new ControlsPresenceTimeout(ms)), ms)
-    work.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (err: unknown) => {
-        clearTimeout(timer)
-        reject(err)
-      },
-    )
-  })
-}
 
 /**
  * A grouped tile is not started with less than this left of the pass budget (or a quarter of
@@ -1461,9 +1437,20 @@ export class NcDispatcher {
       this.releaseCooldown(entry)
       return { ok: true }
     }
-    // A flagged row to a notifier that is not the app ships ONE boxed still (planning#1499).
-    const buildRow = await this.oneStillRow(entry, target)
-    const built = await this.buildNotification(buildRow, target, cycleFacts)
+    // A flagged row to a notifier that is not the app also ships the debug still: in place of the
+    // rule's picture for a kind that takes one, second for a kind that takes several (planning#1499).
+    const debug = await this.debugStillPlan(entry, target)
+    // A grouped row's picture is a mosaic, whose tiles carry no drawing: its still is rendered beside.
+    const instead =
+      debug?.place === 'instead' &&
+      groupedTileMembers(readOutboxGroup(entry.payload.group)) === null
+    const buildRow = instead ? debug.row : entry
+    const built = await this.buildNotification(
+      buildRow,
+      target,
+      cycleFacts,
+      debug === null || instead ? undefined : debug.row,
+    )
     const artifactIds = built.artifactIds
     // AI CONFIRM — the last gate, and the only one that runs on the finished
     // notification: it judges the image this send is about to carry.
@@ -1502,13 +1489,17 @@ export class NcDispatcher {
       buildRow.payload.targetSettings,
       target.kind,
     )
-    const notification = deliverable.notification
+    // Placed after the target's own choices: they narrow the rule's media, never the debug tool.
+    const notification = withDebugStill(
+      deliverable.notification,
+      built.debugStill,
+      debug?.place ?? null,
+    )
     try {
       // The app delivery registers first: its opaque reference is what the push names the
       // delivery by, so it is read after the registration and never invented here.
       // Frozen at most once per send, by the first app recipient that registers.
       let frozen: Promise<string | undefined> | undefined
-      let memberMedia: Promise<NcNotificationInput> | undefined
       // The content is judged and frozen at most once per send, by the first app recipient too.
       let frozenContent: Promise<string | undefined> | undefined
       const named = await this.byDeliveryId(
@@ -1516,22 +1507,6 @@ export class NcDispatcher {
         target,
         notification,
         () => (frozen ??= this.reviewSetOf(entry, built)),
-        buildRow === entry
-          ? undefined
-          : () =>
-              (memberMedia ??= (async () => {
-                // The group's app members get what the rule asked for, not the flagged still: its
-                // media only, resolved once per row, with no button minted (the buttons sent are the
-                // group notification's, and those are the codes the index registers).
-                const normal = await this.buildNotification(entry, target, cycleFacts, false)
-                const { memberAttachments: _live, ...media } = deliverableNotification(
-                  normal.notification,
-                  target.fields,
-                  entry.payload.targetSettings,
-                  target.kind,
-                ).notification
-                return media
-              })()),
         () => (frozenContent ??= this.contentOf(entry)),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
@@ -2510,7 +2485,11 @@ export class NcDispatcher {
     if (hasLinked !== undefined) {
       let linked = true
       try {
-        linked = await withinMs(hasLinked(entry.deviceId), NC_CONTROLS_PRESENCE_TIMEOUT_MS)
+        linked = await withinMs(
+          hasLinked(entry.deviceId),
+          NC_CONTROLS_PRESENCE_TIMEOUT_MS,
+          'controls presence read',
+        )
       } catch (err) {
         // Unknown, never "none" (D49): the reference rides, and the miss is named.
         this.deps.logger.warn('controls presence unreadable — the reference rides', {
@@ -2518,7 +2497,7 @@ export class NcDispatcher {
           meta: {
             ruleId: entry.ruleId,
             targetId: target.id,
-            reason: err instanceof ControlsPresenceTimeout ? 'timeout' : 'read-failed',
+            reason: err instanceof WithinMsTimeout ? 'timeout' : 'read-failed',
             error: String(err),
           },
         })
@@ -2662,21 +2641,49 @@ export class NcDispatcher {
   }
 
   /**
-   * An app delivery names its media by delivery id (planning#1285 S3): see `app-delivery.ts`.
-   * A group does it per member: each app member is registered with its OWN owner and handed the
-   * list that names the media by path (live reference included); a member of another kind keeps
-   * the group's attachments.
+   * Who gets the debug still of a flagged send. Null: the row is not flagged, or every recipient is
+   * an app (the app draws its own bar over the rule's media).
    */
+  private async debugStillPlan(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): Promise<NcDebugStillPlan | null> {
+    if (entry.payload.targetSettings?.debugTools !== true) return null
+    if (target.memberIds === undefined) {
+      const place = debugStillPlace(target)
+      return place === null ? null : { row: await this.debugStillRow(entry, target), place }
+    }
+    const places = new Map<string, DebugStillPlace>()
+    for (const memberId of target.memberIds) {
+      let member: NcTargetRef | null = null
+      try {
+        member = await this.resolveTarget(memberId)
+      } catch (err) {
+        this.deps.logger.info('debug still left out: the member could not be read', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            groupId: target.id,
+            targetId: memberId,
+            error: String(err),
+          },
+        })
+        continue
+      }
+      if (member === null || !member.enabled) continue
+      const place = debugStillPlace(member)
+      if (place !== null) places.set(member.id, place)
+    }
+    return places.size === 0
+      ? null
+      : { row: await this.debugStillRow(entry, target), place: places }
+  }
+
   /**
-   * The row a flagged send is BUILT from. The app draws its own bar over the rule's media, so it
-   * keeps the row; any other target gets one scene still with every box and every zone of the
-   * camera, ahead of the rule's picture mode, gif, clip and the target's own attachment choice.
-   * Its group's app members are served the rule's media separately (`byDeliveryId`).
+   * The row the debug still is rendered from: the scene with every box, every zone of the camera
+   * and the subject's path, and no gif, clip or attachment choice of the target.
    */
-  private async oneStillRow(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcOutboxEntry> {
-    const settings = entry.payload.targetSettings
-    if (settings?.debugTools !== true) return entry
-    if (target.liveGrant === true && target.memberIds === undefined) return entry
+  private async debugStillRow(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcOutboxEntry> {
     let zoneIds: readonly string[] = []
     try {
       zoneIds = (await this.deps.getZones?.(entry.deviceId))?.map((z) => z.id) ?? []
@@ -2686,7 +2693,7 @@ export class NcDispatcher {
         meta: { ruleId: entry.ruleId, targetId: target.id, error: String(err) },
       })
     }
-    const { attachment: _beaten, ...flagOnly } = settings
+    const { attachment: _beaten, ...flagOnly } = entry.payload.targetSettings ?? {}
     return {
       ...entry,
       payload: {
@@ -2694,6 +2701,7 @@ export class NcDispatcher {
         media: entry.payload.media === 'none' ? 'best' : entry.payload.media,
         mediaImage: 'scene-boxes',
         mediaShowTriggerZone: true,
+        mediaShowSubjectPath: true,
         matchedZoneIds: [...zoneIds],
         mediaGif: false,
         mediaClip: false,
@@ -2701,6 +2709,75 @@ export class NcDispatcher {
         targetSettings: flagOnly,
       },
     }
+  }
+
+  /**
+   * The debug still of a send that also carries the rule's own media, published like it. Rendered
+   * from the SAME frame as the rule's picture when there is one, so both show one instant. Null when
+   * it could not be drawn: the notification goes with what the rule asked for, and a line says why.
+   */
+  private async debugStillBeside(
+    row: NcOutboxEntry,
+    target: NcTargetRef,
+    resolved: NcResolvedAttachments,
+  ): Promise<NcDebugStill | null> {
+    const without = (reason: string): null => {
+      this.deps.logger.info('notification goes without its debug still', {
+        tags: { deviceId: row.deviceId },
+        meta: { ruleId: row.ruleId, targetId: target.id, eventId: row.recordId, reason },
+      })
+      return null
+    }
+    let still: NcResolvedAttachment | null
+    try {
+      still = await this.renderDebugStill(row, resolved)
+    } catch (err) {
+      return without(String(err))
+    }
+    if (still === null) return without('no-frame')
+    const rulePicture = resolved.attachments.some((a) => a.mediaType === 'image')
+    if (rulePicture && isUndrawn(still.fallback)) return without(still.fallback ?? 'undrawn')
+    const published = await this.withArtifactUrls(row, target, [
+      {
+        mediaType: still.mediaType,
+        bytes: still.bytes,
+        mime: still.mime,
+        // Never the rule picture's name: an upload that repeats one shows the first twice.
+        name: 'debug.jpg',
+      },
+    ])
+    const attachment = published.attachments[0]
+    if (attachment === undefined) return without('not-published')
+    return {
+      attachment,
+      artifactIds: published.artifactIds,
+      attachmentRecords: published.attachmentRecords,
+      ...(still.reviewSource !== undefined ? { source: still.reviewSource } : {}),
+    }
+  }
+
+  private async renderDebugStill(
+    row: NcOutboxEntry,
+    resolved: NcResolvedAttachments,
+  ): Promise<NcResolvedAttachment | null> {
+    const source = resolved.reviewSource
+    // A delivered parcel has its own frame search (the clip ring), which only a drawn mode asks for.
+    if (source !== undefined && !isDeliveredParcel(row.payload.subject)) {
+      const image = await this.imageStage.notificationImage({
+        entry: row,
+        source,
+        camera: primaryImageCamera(row.payload),
+        withSubject: true,
+        locale: this.texts.language,
+      })
+      return image === null ? null : stillOf(image, source)
+    }
+    const startedAt = this.now()
+    const first = await this.resolveAttachment(row, canStillGainMedia(row) ? 'trigger-only' : 'any')
+    if (first !== null) return first
+    // A rule with a picture already spent the wait; one without never looked.
+    if (resolved.stillWaited) return this.resolveAttachment(row, 'any')
+    return (await this.waitForStill(row, startedAt)).still
   }
 
   /**
@@ -2719,6 +2796,9 @@ export class NcDispatcher {
         ...(this.deps.reviewSets !== undefined ? { reviewSets: this.deps.reviewSets } : {}),
         ...(this.deps.getTracksAt !== undefined ? { getTracksAt: this.deps.getTracksAt } : {}),
         ...(this.deps.getZones !== undefined ? { getZones: this.deps.getZones } : {}),
+        ...(this.deps.getSubjectTrail !== undefined
+          ? { getSubjectTrail: this.deps.getSubjectTrail }
+          : {}),
         now: this.now,
       },
       {
@@ -2741,12 +2821,17 @@ export class NcDispatcher {
     ).then((id) => id ?? undefined)
   }
 
+  /**
+   * An app delivery names its media by delivery id (planning#1285 S3): see `app-delivery.ts`.
+   * A group does it per member: each app member is registered with its OWN owner and handed the
+   * list that names the media by path (live reference included); a member of another kind keeps
+   * the group's attachments, or the list with its debug still.
+   */
   private async byDeliveryId(
     entry: NcOutboxEntry,
     target: NcTargetRef,
     notification: NcNotificationInput,
     reviewSetOf: () => Promise<string | undefined>,
-    memberMedia?: () => Promise<NcNotificationInput>,
     contentOf: () => Promise<string | undefined> = () => Promise.resolve(undefined),
   ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
@@ -2773,7 +2858,7 @@ export class NcDispatcher {
     if (target.memberIds !== undefined) {
       const { memberAttachments: live, ...groupNotification } = notification
       const memberAttachments: Record<string, readonly NcNotificationAttachment[]> = {
-        ...(live ?? {}),
+        ...live,
       }
       for (const memberId of target.memberIds) {
         let member: NcTargetRef | null = null
@@ -2799,16 +2884,7 @@ export class NcDispatcher {
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
           ...askingContentField(entry, await contentOf()),
-          notification:
-            memberMedia === undefined
-              ? groupNotification
-              : {
-                  ...(await memberMedia()),
-                  // The buttons are the ones this send carries, not the rebuilt notification's.
-                  ...(groupNotification.actions === undefined
-                    ? {}
-                    : { actions: groupNotification.actions }),
-                },
+          notification: groupNotification,
           index,
           onLeftOut: leftOut(member.id),
         })
@@ -2842,7 +2918,6 @@ export class NcDispatcher {
   private async mintActions(
     entry: NcOutboxEntry,
     target: NcTargetRef,
-    sourceMedia?: NcVerdictSourceMedia,
   ): Promise<readonly NotificationAction[]> {
     if (this.deps.buildActions === undefined) return []
     try {
@@ -2855,25 +2930,6 @@ export class NcDispatcher {
         ...(entry.payload.subject.className !== undefined
           ? { className: entry.payload.subject.className }
           : {}),
-        ...(entry.payload.subject.trackId !== undefined
-          ? { trackId: entry.payload.subject.trackId }
-          : {}),
-        ...(entry.payload.subject.packagePhase !== undefined
-          ? { packagePhase: entry.payload.subject.packagePhase }
-          : {}),
-        ...(entry.payload.subject.label !== undefined
-          ? { label: entry.payload.subject.label }
-          : {}),
-        // Frozen for the verdict only when measured at the event instant: a
-        // track's envelope would box the whole walk on the recording frame.
-        ...(entry.payload.subject.bbox !== undefined &&
-        entry.payload.subject.bboxAtEventInstant === true
-          ? { bbox: entry.payload.subject.bbox }
-          : {}),
-        eventAtMs: entry.payload.subject.timestamp,
-        recordId: entry.recordId,
-        ...(sourceMedia !== undefined ? { sourceMedia } : {}),
-        ...(target.maxActions !== undefined ? { maxActions: target.maxActions } : {}),
         ...(entry.payload.subject.systemEvent !== undefined
           ? { systemEvent: entry.payload.subject.systemEvent }
           : {}),
@@ -3150,8 +3206,8 @@ export class NcDispatcher {
     authored: NcOutboxEntry,
     target: NcTargetRef,
     cycleFacts: NcApplianceCycleFacts,
-    /** False: only the media is wanted, so no button grant is minted for a notification never sent. */
-    mintButtons = true,
+    /** The row of a debug still wanted BESIDE this notification's own media. */
+    debugRow?: NcOutboxEntry,
   ): Promise<NcBuiltNotification> {
     // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
     const raise = raiseOf(authored)
@@ -3162,6 +3218,9 @@ export class NcDispatcher {
     this.warnCycleSummaryDropped(entry)
     const resolved = await this.resolveAttachments(entry)
     const resolvedMedia = await this.withArtifactUrls(entry, target, resolved.attachments)
+    const debugStill =
+      debugRow === undefined ? null : await this.debugStillBeside(debugRow, target, resolved)
+    const reviewSource = resolved.reviewSource ?? debugStill?.source
     const live = await this.liveGrantAttachment(entry, target)
     // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
@@ -3210,15 +3269,9 @@ export class NcDispatcher {
     // one person tapping cannot leave another person's button already spent.
     // Best-effort — a mint that fails costs the buttons, never the
     // notification about the event.
-    const minted = mintButtons ? await this.mintActions(entry, target, resolved.stillSource) : []
-    // A kind with NO button budget cannot show the verdict choices as buttons
-    // (the degrade engine would drop them whole), so they travel as links in
-    // the body instead. Every other button on such a kind is dropped as before.
+    const minted = await this.mintActions(entry, target)
     const linkOnly = target.maxActions === 0
-    const verdictLinks = linkOnly ? verdictLinkLines(minted) : ''
-    const actions = linkOnly
-      ? minted.filter((a) => !isVerdictAction(a) && a.id !== ALERT_OPEN_BUTTON_ID)
-      : minted
+    const actions = linkOnly ? minted.filter((a) => a.id !== ALERT_OPEN_BUTTON_ID) : minted
     // A target with NO buttons cannot show the alert's open-link as one, so the
     // tap itself opens it — unless the rule authored its own `clickUrl`, which
     // always wins. The alert's action replaces the default admin tap: it is
@@ -3264,10 +3317,8 @@ export class NcDispatcher {
         meta: { ruleId: entry.ruleId, link: linkWithoutQuery(linkOffered) },
       })
     }
-    const withLinks = (text: string): string =>
-      verdictLinks === '' ? text : `${text}\n\n${verdictLinks}`
     const notification: NcNotificationInput = {
-      body: withLinks(body),
+      body,
       title,
       priority: clampPriority(
         paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
@@ -3302,16 +3353,20 @@ export class NcDispatcher {
     }
     return {
       notification,
-      artifactIds: resolvedMedia.artifactIds,
-      attachmentRecords: resolvedMedia.attachmentRecords,
+      artifactIds: [...resolvedMedia.artifactIds, ...(debugStill?.artifactIds ?? [])],
+      attachmentRecords: [
+        ...resolvedMedia.attachmentRecords,
+        ...(debugStill?.attachmentRecords ?? []),
+      ],
+      ...(debugStill !== null ? { debugStill: debugStill.attachment } : {}),
       deviceName,
       grouped: resolved.grouped,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
-      ...(resolved.reviewSource !== undefined ? { reviewSource: resolved.reviewSource } : {}),
+      ...(reviewSource !== undefined ? { reviewSource } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
-      withAiText: (aiText) => ({ ...notification, body: withLinks(renderBody(aiText)) }),
+      withAiText: (aiText) => ({ ...notification, body: renderBody(aiText) }),
     }
   }
 
@@ -3481,7 +3536,6 @@ export class NcDispatcher {
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
-      sourceMedia?: NcVerdictSourceMedia
     }>,
   ): Promise<{
     readonly attachments: Array<{
@@ -3495,12 +3549,11 @@ export class NcDispatcher {
     readonly attachmentRecords: readonly NcHistoryAttachment[]
   }> {
     const index = this.deps.indexArtifact
-    const className = entry.payload.subject.className
     if (index === undefined) {
       return {
         attachments: [...attachments],
         artifactIds: [],
-        attachmentRecords: attachmentRecords(attachments.map(shippedFile), className),
+        attachmentRecords: attachmentRecords(attachments),
       }
     }
     const out: Array<{
@@ -3546,17 +3599,17 @@ export class NcDispatcher {
           meta: { ruleId: entry.ruleId, targetId: target.id, kind },
         })
         out.push({ ...att })
-        shipped.push(shippedFile(att))
+        shipped.push({ mediaType: att.mediaType })
         continue
       }
       artifactIds.push(pub.artifactId)
       out.push({ ...att, artifactId: pub.artifactId })
-      shipped.push({ ...shippedFile(att), artifactId: pub.artifactId })
+      shipped.push({ mediaType: att.mediaType, artifactId: pub.artifactId })
     }
     return {
       attachments: out,
       artifactIds,
-      attachmentRecords: attachmentRecords(shipped, className),
+      attachmentRecords: attachmentRecords(shipped),
     }
   }
 
@@ -3713,8 +3766,8 @@ export class NcDispatcher {
     const extras = await this.linkedExtraStills(entry)
     if (still !== null) {
       // Rendered by the image stage already (D897) — a mosaic is composed of
-      // stage-rendered tiles. The source row is bookkeeping for the verdict
-      // buttons: it is lifted off, never shipped.
+      // stage-rendered tiles. The clean frame is bookkeeping for the review
+      // set: it is lifted off, never shipped.
       out.push({
         mediaType: still.mediaType,
         bytes: still.bytes,
@@ -3778,7 +3831,7 @@ export class NcDispatcher {
     return {
       attachments: out,
       grouped,
-      ...(still?.sourceMedia !== undefined ? { stillSource: still.sourceMedia } : {}),
+      stillWaited: entry.payload.media !== 'none',
       ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
     }
   }
@@ -4941,14 +4994,7 @@ export class NcDispatcher {
     entry: NcOutboxEntry,
     freshness: NcStillFreshness = 'any',
     deadlineAt?: number,
-  ): Promise<{
-    mediaType: 'image'
-    bytes: Uint8Array<ArrayBuffer>
-    mime: string
-    name: string
-    sourceMedia: NcVerdictSourceMedia
-    reviewSource?: NcReviewSource
-  } | null> {
+  ): Promise<NcResolvedAttachment | null> {
     if (entry.payload.media === 'none') return null
     const subject = entry.payload.subject
     // D476: `subject.eventId` is always an OBJECT event id — see the note on
@@ -4998,39 +5044,24 @@ export class NcDispatcher {
         for (const file of shortlist) {
           const bytes = decodeStillBytes(file.base64)
           if (bytes === null) continue
+          const source: NcImageSource = {
+            bytes,
+            kind: file.kind,
+            timestamp: file.timestamp,
+            annotated: isAnnotatedSceneKind(file.kind),
+          }
           const image = await this.imageStage.notificationImage({
             entry,
-            source: {
-              bytes,
-              kind: file.kind,
-              timestamp: file.timestamp,
-              annotated: isAnnotatedSceneKind(file.kind),
-            },
+            source,
             camera: primaryImageCamera(entry.payload),
             withSubject: true,
             locale: this.texts.language,
           })
           if (image === null) return null
-          return {
-            mediaType: 'image',
-            bytes: image.bytes,
-            mime: 'image/jpeg',
-            name: image.name,
-            sourceMedia: {
-              mediaId: file.mediaId,
-              kind: file.kind,
-              ...(file.mediaId < 0 && parcelPool !== null ? { eventInstant: true } : {}),
-            },
-            ...(entry.payload.targetSettings?.debugTools === true
-              ? {
-                  reviewSource: {
-                    bytes,
-                    timestamp: file.timestamp,
-                    annotated: isAnnotatedSceneKind(file.kind),
-                  },
-                }
-              : {}),
-          }
+          return stillOf(
+            image,
+            entry.payload.targetSettings?.debugTools === true ? source : undefined,
+          )
         }
       } catch (err) {
         this.deps.logger.debug('attachment media read failed', {
@@ -5039,6 +5070,38 @@ export class NcDispatcher {
       }
     }
     return null
+  }
+}
+
+/** The attachment of a rendered still, with the clean frame it came from when the row needs it. */
+function stillOf(image: NcRenderedImage, source: NcImageSource | undefined): NcResolvedAttachment {
+  return {
+    mediaType: 'image',
+    bytes: image.bytes,
+    mime: 'image/jpeg',
+    name: image.name,
+    ...(image.reason !== undefined ? { fallback: image.reason } : {}),
+    ...(source !== undefined ? { reviewSource: source } : {}),
+  }
+}
+
+/** The finished notification with the debug still placed: on it, or on each member that gets one. */
+function withDebugStill(
+  notification: NcNotificationInput,
+  still: NcNotificationAttachment | undefined,
+  place: NcDebugStillPlan['place'] | null,
+): NcNotificationInput {
+  if (still === undefined || place === null) return notification
+  const own = notification.attachments ?? []
+  if (typeof place === 'string') {
+    return { ...notification, attachments: [...placeDebugStill(own, still, place)] }
+  }
+  const members = Object.fromEntries(
+    [...place].map(([id, where]) => [id, placeDebugStill(own, still, where)] as const),
+  )
+  return {
+    ...notification,
+    memberAttachments: { ...notification.memberAttachments, ...members },
   }
 }
 

@@ -4,7 +4,7 @@
   "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.label": "Rigenera il codice di configurazione",
   "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.description": "Crea un nuovo codice di configurazione e scollega ogni controller da questo bridge: ogni iPhone, iPad e Apple TV deve aggiungerlo di nuovo. Il bridge e i suoi dispositivi esportati restano.",
   "exportHapAddon.interfaceNameField.interfaceName.label": "Interfaccia di rete",
-  "exportHapAddon.interfaceNameField.interfaceName.description": "Facoltativo. Limita l'annuncio mDNS e il bind HAP all'interfaccia di questo nodo (ad es. \"en0\"). Lascia vuoto per annunciare su tutte le interfacce.",
+  "exportHapAddon.interfaceNameField.interfaceName.description": "Facoltativo. Annuncia HomeKit solo su questa interfaccia di rete dell'hub (ad es. \"eth0\"). Lascia vuoto per la scelta automatica: la rete dell'indirizzo interno dell'hub (Sistema → Rete) quando è certa, altrimenti tutte le reti. Scrivi :: per annunciare su tutte le reti.",
   "exportHapAddon.nodeSettings.s_export-hap-node.title": "Esportazione HomeKit",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.title": "Esportazione HomeKit",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.label": "Conserva le clip HomeKit per (giorni)",

@@ -17,7 +17,7 @@
       "name": "primary-foreground",
       "viewerKey": "primaryForeground",
       "dark": "#0c0a09",
-      "light": "#ffffff"
+      "light": "#0c0a09"
     },
     {
       "name": "primary-text",
@@ -116,6 +116,12 @@
       "light": "#1d4ed8"
     },
     {
+      "name": "heat",
+      "viewerKey": "heat",
+      "dark": "#f06ac0",
+      "light": "#c01a78"
+    },
+    {
       "name": "scrim",
       "viewerKey": "scrim",
       "dark": "#00000099",
@@ -166,6 +172,18 @@
     {
       "name": "info-on",
       "viewerKey": "infoOn",
+      "dark": "#0c0a09",
+      "light": "#ffffff"
+    },
+    {
+      "name": "heat-fill",
+      "viewerKey": "heatFill",
+      "dark": "#f06ac0",
+      "light": "#c01a78"
+    },
+    {
+      "name": "heat-on",
+      "viewerKey": "heatOn",
       "dark": "#0c0a09",
       "light": "#ffffff"
     },
@@ -221,13 +239,13 @@
       "name": "primary-fill",
       "viewerKey": "primaryFill",
       "dark": "#f59e42",
-      "light": "#c2410c"
+      "light": "#e67e22"
     },
     {
       "name": "primary-on",
       "viewerKey": "primaryOn",
       "dark": "#0c0a09",
-      "light": "#ffffff"
+      "light": "#0c0a09"
     },
     {
       "name": "neutral-fill",
@@ -4175,6 +4193,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/shell/column-items.tsx",
       "summary": "One short reading in a side column."
+    },
+    {
+      "name": "COMMAND_MUTATION_DEFAULTS",
+      "kind": "constant",
+      "area": "lib",
+      "file": "packages/ui-library/src/lib/command-mutation-defaults.ts",
+      "summary": "How React Query treats a COMMAND (a mutation) while the hub is unreachable."
     },
     {
       "name": "CommandSlider",
@@ -11692,18 +11717,18 @@
       ]
     },
     {
+      "name": "heaterToneOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/heater/model.ts",
+      "summary": "A heater that is on is heating; off or not known it is muted."
+    },
+    {
       "name": "HEATMAP_SCRUB_EMIT_MS",
       "kind": "constant",
       "area": "playback",
       "file": "packages/ui-library/src/playback/scrub-throttle.ts",
       "summary": "The heatmap strip's interval: ~30 samples a second."
-    },
-    {
-      "name": "heatPumpActivityOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/heat-pump-model.ts",
-      "summary": "What the pump is doing: idle when the compressor status the gateway reports (else the modulation, else the electrical draw) says it is not running; otherwise the kind of the active circuit. The cap reports no defrost,…"
     },
     {
       "name": "HeatPumpCard",
@@ -11772,10 +11797,10 @@
           "doc": "0..100; null when the gateway does not report it (the fan stands still)."
         },
         {
-          "name": "cold",
-          "type": "boolean",
+          "name": "tone",
+          "type": "CardTone",
           "optional": false,
-          "doc": "The fan's colour: heat (primary) or cold (info: cooling, defrost)."
+          "doc": "The turning fan's colour: the tone of what the pump does."
         },
         {
           "name": "className",
@@ -11798,6 +11823,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/heat-pump-model.ts",
       "summary": "Only the modes the gateway declares, in the fixed order silent, away, additional heater, holiday."
+    },
+    {
+      "name": "heatPumpToneOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/heat-pump/model.ts",
+      "summary": ""
     },
     {
       "name": "heatPumpValueLabel",
@@ -15212,13 +15244,6 @@
           "doc": "Width of the drawer panel. Default: 'w-64'"
         }
       ]
-    },
-    {
-      "name": "MODE_COLOR",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-controls/climate-panel.tsx",
-      "summary": "Exhaustive colour map — one entry per HvacMode. Build will fail if a mode is added to the enum and not reflected here (Record<HvacMode, ...> + `satisfies` means TypeScript enforces full coverage)."
     },
     {
       "name": "ModelHero",
@@ -20951,7 +20976,7 @@
         },
         {
           "name": "quantity",
-          "type": "HeroMeasurementReading[\"quantity\"]",
+          "type": "HeroMeasurementReading['quantity']",
           "optional": false,
           "doc": ""
         },
@@ -21897,7 +21922,7 @@
         },
         {
           "name": "token",
-          "type": "| ChartSeriesToken | Extract<ChartChromeToken, 'primary' | 'info' | 'success' | 'warning' ",
+          "type": "| ChartSeriesToken | Extract< ChartChromeToken, 'primary' | 'heat' | 'info' | 'success' | ",
           "optional": true,
           "doc": "Line colour token. Default `chart-series-a`."
         },
@@ -26300,20 +26325,6 @@
       "summary": "Recursive walker — visits every leaf field reachable from a section, descending into `'group'` (carries `fields`) and `'sub-tabs'` (carries `tabs[].fields`). The hydrated value variants share the same shape as the sch…"
     },
     {
-      "name": "WATER_HEATER_OFF_MODE",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/water-heater-model.ts",
-      "summary": "The mode that switches the heater off (the cap's power convention)."
-    },
-    {
-      "name": "waterHeaterActivityOf",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/connected/water-heater-model.ts",
-      "summary": "Off when its mode is off (or unknown), away when away is on, heating while the water is under the target, otherwise at temperature."
-    },
-    {
       "name": "WaterHeaterCard",
       "kind": "component",
       "area": "composites",
@@ -26393,6 +26404,13 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/scenes/water-heater/WaterHeaterCard.tsx",
+      "summary": "\"At temperature\" is said only when both temperatures are known; otherwise the heater is just on."
+    },
+    {
+      "name": "waterHeaterToneOf",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/water-heater/model.ts",
       "summary": ""
     },
     {

@@ -136,7 +136,7 @@ describe('climateToneOf: a device in auto is amber whatever it is doing (plannin
   })
 
   it('every other mode keeps the tone of its activity', () => {
-    expect(climateToneOf(modelOf({ mode: 'heat', action: 'heating' }))).toBe('primary')
+    expect(climateToneOf(modelOf({ mode: 'heat', action: 'heating' }))).toBe('heat')
     expect(climateToneOf(modelOf({ mode: 'heat', action: 'idle' }))).toBe('muted')
     expect(climateToneOf(modelOf({ mode: 'cool', action: 'cooling' }))).toBe('info')
     expect(climateToneOf(modelOf({ mode: 'dry', action: 'drying' }))).toBe('muted')

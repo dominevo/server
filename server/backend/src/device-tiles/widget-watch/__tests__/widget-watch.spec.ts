@@ -10,6 +10,7 @@ import type {
   PersonalDeviceReloadWidgetsResult,
   ReadValueItem,
   ReadValueResult,
+  TileChoice,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { tileFingerprint, valueFingerprint } from '../fingerprint.js'
@@ -149,11 +150,17 @@ const logger = (): IScopedLogger & { lines: LogLine[] } => {
   ) as unknown as IScopedLogger & { lines: LogLine[] }
 }
 
+const NO_CHOICE: ReadonlyMap<number, TileChoice> = new Map()
+
 interface World {
   /** What each device reads now. */
   tiles: Map<number, DeviceTile | null>
   values: Map<number, ReadValueResult>
-  reads: { caller: CapCaller; ids: readonly number[] }[]
+  reads: {
+    caller: CapCaller
+    ids: readonly number[]
+    choices: ReadonlyMap<number, TileChoice>
+  }[]
   valueReads: number
   failTiles: boolean
   reloads: number[]
@@ -183,8 +190,8 @@ function setup(over: { limits?: ReloadBudgetLimits } = {}) {
     reloadAnswer: { status: 'sent' },
   }
   const reader: WidgetReader = {
-    tiles: async (c, ids) => {
-      world.reads.push({ caller: c, ids })
+    tiles: async (c, ids, _locale, choices) => {
+      world.reads.push({ caller: c, ids, choices })
       if (world.failTiles) throw new Error('hero is down')
       return ids.map((id) => world.tiles.get(id) ?? null)
     },
@@ -211,7 +218,7 @@ function setup(over: { limits?: ReloadBudgetLimits } = {}) {
   watch.start()
   /** The phone's widgets read the light and the thermostat reading. */
   const phoneReads = (who: CapCaller = caller(PHONE)): void => {
-    watch.recordTiles(who, 'en', [LIGHT], [world.tiles.get(LIGHT) ?? null])
+    watch.recordTiles(who, 'en', [LIGHT], [world.tiles.get(LIGHT) ?? null], NO_CHOICE)
     const item: ReadValueItem = { deviceId: THERMO, cap: 'temperature-sensor', path: 'temperature' }
     watch.recordValues(who, [item], [world.values.get(THERMO) ?? reading(null)])
   }
@@ -220,7 +227,7 @@ function setup(over: { limits?: ReloadBudgetLimits } = {}) {
   }
   /** The phone's widgets also read the chatty switch. */
   const readsSwitch = (): void => {
-    watch.recordTiles(caller(PHONE), 'en', [SWITCH], [world.tiles.get(SWITCH) ?? null])
+    watch.recordTiles(caller(PHONE), 'en', [SWITCH], [world.tiles.get(SWITCH) ?? null], NO_CHOICE)
   }
   const flipSwitch = (on: boolean): void => {
     world.tiles.set(SWITCH, tileOf(SWITCH, { state: on ? 'on' : 'off' }))
@@ -256,6 +263,25 @@ describe('fingerprints: discrete facts only', () => {
 })
 
 describe('what is recorded', () => {
+  it('a tile read with the own choice of the person is re-read with it, and is no change (planning#1543)', async () => {
+    const s = setup()
+    const choice: TileChoice = { primaryControl: 'lock' }
+    const drawn = tileOf(LIGHT, { state: 'on' })
+    s.watch.recordTiles(
+      caller(PHONE),
+      'en',
+      [LIGHT, SWITCH],
+      [drawn, null],
+      new Map([[LIGHT, choice]]),
+    )
+    s.world.tiles.set(LIGHT, drawn)
+    s.bus.changed(LIGHT)
+    s.bus.changed(SWITCH)
+    await s.clock.advance(5_000)
+    expect(s.world.reads.map((r) => r.choices)).toEqual([new Map([[LIGHT, choice]])])
+    expect(s.world.reloads).toEqual([])
+  })
+
   it('a caller with no deviceBinding is never recorded', async () => {
     const s = setup()
     s.phoneReads(caller(undefined))
@@ -617,6 +643,7 @@ describe('bounds and shutdown', () => {
       'en',
       ids,
       ids.map((id) => s.world.tiles.get(id) ?? null),
+      NO_CHOICE,
     )
     // Entries past the bound are dropped, the rest are watched.
     s.world.tiles.set(1_299, tileOf(1_299, { state: 'on' }))

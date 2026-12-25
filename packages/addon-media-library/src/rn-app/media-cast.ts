@@ -105,12 +105,15 @@ export type CastStart =
   | { readonly ok: true; readonly session: CastSession }
   | { readonly ok: false; readonly reason: string }
 
-/** The answer of `start`; no readable answer is the reason `unanswered`. */
+/** `start` got no readable answer. A code, never shown: `castRefusalKey` gives the sentence. */
+export const CAST_UNANSWERED: CastStart = { ok: false, reason: 'unanswered' }
+
+/** The answer of `start`; no readable answer is {@link CAST_UNANSWERED}. */
 export function parseCastStart(raw: unknown): CastStart {
-  if (!isWire(raw)) return { ok: false, reason: 'unanswered' }
+  if (!isWire(raw)) return CAST_UNANSWERED
   if (raw.ok === true) {
     const session = parseCastSession(raw.session)
-    return session === null ? { ok: false, reason: 'unanswered' } : { ok: true, session }
+    return session === null ? CAST_UNANSWERED : { ok: true, session }
   }
   return { ok: false, reason: str(raw.reason) ?? 'unanswered' }
 }

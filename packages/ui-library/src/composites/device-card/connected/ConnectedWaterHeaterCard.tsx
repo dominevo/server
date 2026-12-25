@@ -1,3 +1,4 @@
+import { WATER_HEATER_OFF_MODE, waterHeaterActivityOf } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useTrpcClient } from '../../../contexts/system-context'
 import { useUiText } from '../../../contexts/ui-text'
@@ -10,8 +11,6 @@ import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import {
-  WATER_HEATER_OFF_MODE,
-  waterHeaterActivityOf,
   waterHeaterModeLabel,
   waterHeaterModeOptions,
   waterHeaterOnMode,

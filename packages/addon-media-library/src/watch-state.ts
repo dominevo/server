@@ -38,20 +38,32 @@ export function watchStateOf(watched: number, started: number, total: number): M
   return watched > 0 || started > 0 ? 'inProgress' : 'unwatched'
 }
 
-function titleWatch(marks: readonly (MarkRow | undefined)[]): TitleWatch {
+/**
+ * The state of a title from the marks of what is watched under it (`ids`). `counted` are the ones a
+ * person can finish: an episode without a file keeps no series from being watched.
+ */
+function titleWatch(
+  marks: ReadonlyMap<string, MarkRow>,
+  ids: readonly string[],
+  counted: readonly string[],
+): TitleWatch {
   let watched = 0
   let started = 0
   let last: number | null = null
-  for (const mark of marks) {
+  for (const id of ids) {
+    const mark = marks.get(id)
     if (mark === undefined) continue
     if (mark.watched) watched += 1
     else if (mark.positionMs > 0) started += 1
     else continue
     if (last === null || mark.updatedAt > last) last = mark.updatedAt
   }
-  return last === null
-    ? UNWATCHED
-    : { state: watchStateOf(watched, started, marks.length), lastWatchedAt: last }
+  if (last === null) return UNWATCHED
+  const finished = counted.length > 0 && counted.every((id) => marks.get(id)?.watched === true)
+  return {
+    state: finished ? 'watched' : watchStateOf(watched, started, ids.length),
+    lastWatchedAt: last,
+  }
 }
 
 export type TitleWatchMap = ReadonlyMap<string, TitleWatch>
@@ -75,8 +87,8 @@ export async function readTitleWatch(
   for (const title of index.titles) {
     const watch =
       title.childIds.length === 0
-        ? titleWatch([marks.get(title.id)])
-        : titleWatch(title.childIds.map((id) => marks.get(id)))
+        ? titleWatch(marks, [title.id], [title.id])
+        : titleWatch(marks, title.childIds, title.playableChildIds)
     if (watch !== UNWATCHED) out.set(title.id, watch)
   }
   return out
@@ -106,11 +118,7 @@ export class WatchStates {
   async of(userId: string, index: LibraryIndex): Promise<TitleWatchMap> {
     const progressVersion = this.db.versions.of(PROGRESS)
     const held = this.held.get(userId)
-    if (
-      held !== undefined &&
-      held.progressVersion === progressVersion &&
-      held.index === index
-    ) {
+    if (held !== undefined && held.progressVersion === progressVersion && held.index === index) {
       // Read again: it moves to the young end.
       this.held.delete(userId)
       this.held.set(userId, held)

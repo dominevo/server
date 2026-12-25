@@ -36,7 +36,7 @@ import { RowActiveSwitch } from './table/RowActiveSwitch'
 import { ScalarSourceCell } from './table/ScalarRowParts'
 import { TriggerButtons, TriggerItem } from './triggers/TriggerRowCells'
 import { TriggerDialog } from './triggers/TriggerDialog'
-import { useTriggeredBy } from './triggers/useTriggeredBy'
+import { useDeviceLinks } from './triggers/useDeviceLinks'
 import { useConfirmRemove } from './use-confirm-remove'
 
 const COMPOSITION_STAMP = {
@@ -251,9 +251,10 @@ export const CUSTOMIZE_REGISTRY: CustomizeRegistry = {
       remove: CONFIRM_REMOVE,
       enabled: { present: { control: TriggerButtons } },
     },
-    linkedSide: USED_BY,
-    // `useTriggeredBy` sends the stamp it read and chains the one each write returns.
-    stamp: { present: { field: 'expectedUpdatedAt', plan: useTriggeredBy } },
+    // The source device lists the link under "Controls", through the same row (D1251).
+    linkedSide: { present: { view: TriggerItem } },
+    // `useDeviceLinks` sends the stamp it read and chains the one each write returns.
+    stamp: { present: { field: 'expectedUpdatedAt', plan: useDeviceLinks } },
   },
   provider: {
     kind: 'provider',

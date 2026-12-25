@@ -10,22 +10,26 @@
  */
 import { MediaPlayerRefusal, playerRefusal } from './MediaPlayerRefusal.js'
 import { useCastSheet } from './use-cast-sheet.js'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Video, { type OnLoadData, type OnProgressData, type VideoRef } from 'react-native-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SPACING } from './media-tokens.js'
 import {
   episodeCode,
   isFinished,
-  resumePositionMs,
+  playerTitles,
+  startPositionMs,
   SEEK_STEP_MS,
   seekTarget,
 } from './media-progress.js'
-import { failedLoadPosition, resolveLoadSeek } from './media-player-reload.js'
+import {
+  failedLoadPosition,
+  needsSeek,
+  resolveLoadSeek,
+  sourceStartMs,
+} from './media-player-reload.js'
 import { usePlaybackPrefs } from './use-playback-prefs.js'
-import { bindBackgroundFlush } from './media-background-flush.js'
-import { createProgressReporter } from './media-progress-reporter.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
 import {
   audioSelection,
@@ -57,6 +61,10 @@ import { useMediaDevice } from './use-media-device.js'
 import { CONTROLS_HIDE_MS, usePlayerControls } from './use-player-controls.js'
 import { usePlayerSleep } from './use-player-sleep.js'
 import { usePlayerSource } from './use-player-source.js'
+import { usePlayerProgress } from './use-player-progress.js'
+import { usePlayerLeave } from './use-player-leave.js'
+import { usePlayerWait } from './use-player-wait.js'
+import { MediaPlayerWaiting } from './MediaPlayerWaiting.js'
 import { usePlayerTracks } from './use-player-tracks.js'
 import { externalSelection } from './media-subtitles.js'
 import { useTrickplay } from './use-trickplay.js'
@@ -83,13 +91,12 @@ import {
   useProgress,
   useRefreshMedia,
 } from './use-media.js'
-import { haptics, kitOrientation, logger, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
+import { haptics, logger, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
+import { useMediaNotice } from './use-media-notice.js'
 import type { MediaItemDetail } from './media-model.js'
 import { useMediaImmersive, useMediaNav } from './use-media-nav.js'
 
-/** The shortest side from which a screen is a tablet, which keeps its free rotation after the player. */
-const TABLET_MIN_SIDE = 768
 /** A finger that keeps moving keeps the controls up; it is counted at most this often. */
 const TOUCH_MOVE_THROTTLE_MS = 300
 
@@ -114,6 +121,12 @@ export function MediaPlayerScreen({
   const urls = useMediaUrls()
   const item = useItem(itemId)
   const saved = useProgress(itemId)
+  // "From the beginning", chosen here because the saved position could not be read: for this title only.
+  const [startOverId, setStartOverId] = useState<string | null>(null)
+  const askedStartMs = startOverId === itemId ? 0 : startAtMs
+  // Until the hub says where the title was left nothing plays: a picture at zero would write its
+  // own position over the saved one.
+  const positionKnown = askedStartMs !== null || saved.data !== undefined
   const parent = useItem(item.data?.seriesId ?? null)
   const next = useNextEpisode(item.data ?? null)
   // The person's preferences (the hub's, or this device's until it answers); the subtitle size is the device's.
@@ -127,15 +140,19 @@ export function MediaPlayerScreen({
   const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
   const introSkip = playbackPrefs.introSkip
   const confirm = useConfirm()
+  const notice = useMediaNotice()
   const writer = useMediaProgressWriter()
   const refresh = useRefreshMedia()
 
   const videoRef = useRef<VideoRef | null>(null)
   const [paused, setPaused] = useState(false)
-  const [positionMs, setPositionMs] = useState(0)
-  const [durationMs, setDurationMs] = useState(0)
+  const progress = usePlayerProgress(itemId, writer)
+  const { positionMs, durationMs, latest, flush, sentTo, reached } = progress
   const [ended, setEnded] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // The picture was given up: the player reported an error, or the file did not come in time.
+  const [gaveUp, setGaveUp] = useState<'failed' | 'too-long' | null>(null)
+  // A TV took the title: this player lets the file go and never comes back to it.
+  const [sentToTv, setSentToTv] = useState(false)
   // The person asked to try a file this kind of device is listed as never playing.
   const [tryAnyway, setTryAnyway] = useState(false)
   const controls = usePlayerControls({ playing: !paused && !ended })
@@ -155,11 +172,13 @@ export function MediaPlayerScreen({
   if (autoplayed.current === null) autoplayed.current = enterPlayer()
   const endHandled = useRef(false)
   const loadedFor = useRef<string | null>(null)
-  const latest = useRef({ positionMs: 0, durationMs: 0 })
+  /** Where the title is once it was loaded here; `null` before: its start is then the first load's to say. */
+  const reachedMs = (): number | null =>
+    loadedFor.current === itemId ? latest.current.positionMs : null
   const tracks = usePlayerTracks({
     itemId,
     seriesId: item.data === undefined ? undefined : (item.data?.seriesId ?? null),
-    positionMs: () => latest.current.positionMs,
+    positionMs: reachedMs,
   })
   const { audioTracks, textTracks, audio, text, externalId, delayMs, reloadAt } = tracks
 
@@ -167,70 +186,29 @@ export function MediaPlayerScreen({
     void hydratePrefs()
   }, [hydratePrefs])
 
-  // Free rotation while playing; leaving restores the portrait lock on a phone only
-  // (the lock is app-wide — the same rule as the camera wall).
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const screenMinSide = Math.min(windowWidth, windowHeight)
   // A computer: one bottom row, the keyboard, full screen. A touched browser keeps the touch player.
   const device = useMediaDevice()
   const wide = device.computer
-  useEffect(() => {
-    if (Platform.OS === 'web') return
-    void kitOrientation.unlock()
-    return () => {
-      if (screenMinSide < TABLET_MIN_SIDE) void kitOrientation.lockPortrait()
-    }
-  }, [screenMinSide])
 
-  const reporter = useMemo(
-    () =>
-      createProgressReporter({
-        itemId,
-        now: Date.now,
-        write: (sample) => {
-          void writer.write(sample)
-        },
-      }),
-    [itemId, writer],
-  )
-  // Where a TV would start: where the picture is once it runs, else where it is about to start.
-  // Not known while the saved position has not answered - never zero in its place.
+  // Where a TV would start; not known, and never zero instead, until the saved position answered.
   const castPositionMs =
     durationMs > 0
-      ? positionMs
-      : (startAtMs ??
-        (saved.isSuccess
-          ? resumePositionMs(saved.data ?? null, item.data?.durationMs ?? null)
-          : null))
+      ? progress.handOverMs
+      : startPositionMs(askedStartMs, saved.data, item.data?.durationMs ?? null)
   // A TV took the title: this device stops its own picture and the remote takes the player's place.
   const cast = useCastSheet({
     replace: true,
-    positionMs: castPositionMs,
+    position: castPositionMs === null ? null : { itemId, positionMs: castPositionMs },
     onStarted: () => {
-      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      flush()
       setPaused(true)
+      setSentToTv(true)
     },
   })
 
-  // Exit always writes where the person got to.
-  useEffect(
-    () => () => {
-      reporter.flush(latest.current.positionMs, latest.current.durationMs)
-      refresh()
-    },
-    [reporter, refresh],
-  )
-
-  // Leaving the foreground never runs the cleanup above: write the position now.
-  useEffect(
-    () =>
-      bindBackgroundFlush({
-        appState: AppState,
-        document: Platform.OS === 'web' && typeof document !== 'undefined' ? document : null,
-        flush: () => reporter.flush(latest.current.positionMs, latest.current.durationMs),
-      }),
-    [reporter],
-  )
+  usePlayerLeave({ flush, refresh, screenMinSide })
 
   // Any touch ends the streak of autoplayed episodes and keeps the controls up a while longer.
   const keepControls = controls.keep
@@ -254,7 +232,7 @@ export function MediaPlayerScreen({
     itemId,
     positionMs,
     onDue: () => {
-      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      flush()
       setPaused(true)
       showControls()
     },
@@ -273,25 +251,63 @@ export function MediaPlayerScreen({
     itemId,
     playPath: detail?.playPath ?? null,
     urls,
-    waiting: saved.isPending,
+    waiting: !positionKnown || sentToTv,
+    startAt: () =>
+      sourceStartMs({
+        reloadAt: reloadAt.current,
+        reachedMs: reachedMs(),
+        durationMs: detail?.durationMs ?? null,
+        resumeAt: (length) => startPositionMs(askedStartMs, saved.data, length),
+      }),
     externalSub,
     delayMs,
+  })
+
+  const file = detail?.file ?? null
+  const verdict = judgePlayability(file, Platform.OS)
+  const loadFailed =
+    item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
+  // Why there is no picture to control, if so: only leaving is a key's to do then.
+  const refusal = playerRefusal({
+    supported: playback.supported,
+    loadFailed,
+    failed: gaveUp === 'failed',
+    tooLong: gaveUp === 'too-long',
+    verdict,
+    tryAnyway,
+    positionFailed: !positionKnown && saved.isError,
+  })
+
+  const giveUp = (why: 'failed' | 'too-long'): void => {
+    // Retry comes back to where the picture was, not to the start.
+    reloadAt.current = failedLoadPosition(reloadAt.current, reachedMs())
+    flush()
+    setGaveUp(why)
+    playback.failed()
+  }
+  const wait = usePlayerWait({
+    itemId,
+    source: refusal === null ? playback.source : null,
+    running: !paused && !ended,
+    positionMs: () => latest.current.positionMs,
+    onOpened: progress.newSource,
+    onExceeded: () => giveUp('too-long'),
   })
 
   const handOverSleep = sleeper.handOver
   const goNext = useCallback(
     (auto: boolean): void => {
       if (nextEpisode === null) return
-      reporter.flush(latest.current.positionMs, latest.current.durationMs)
+      flush()
       // Leaving in the credits counts as watched; the end of the file already marked it.
-      if (!ended && isFinished(latest.current.positionMs, latest.current.durationMs))
-        void writer.markWatched(itemId, true)
+      const { positionMs: at, durationMs: length, arrived } = latest.current
+      if (!ended && arrived && isFinished(at, length)) void writer.markWatched(itemId, true)
       if (auto) noteAutoplayHandoff()
       // "Stop in 30 minutes" was not about this episode: the next one runs under it too.
       handOverSleep(nextEpisode.id)
       nav.replace(playPath(nextEpisode.id))
     },
-    [nextEpisode, ended, itemId, reporter, nav, writer, handOverSleep],
+    [nextEpisode, ended, itemId, flush, nav, writer, handOverSleep],
   )
 
   // The end of the file opens the next episode, unless the person closed the card or "Still watching?" asks first.
@@ -338,30 +354,52 @@ export function MediaPlayerScreen({
     sleep,
   ])
 
-  const seekTo = useCallback((ms: number): void => {
-    videoRef.current?.seek(ms / 1000)
-    latest.current = { ...latest.current, positionMs: ms }
-    setPositionMs(ms)
-  }, [])
+  const { picture } = wait
+  const seekTo = useCallback(
+    (ms: number, byPerson = true): void => {
+      // Before the file loaded there is nowhere to jump: the player would do it after its own start.
+      if (!picture.isLoaded()) return
+      videoRef.current?.seek(ms / 1000)
+      picture.sought(ms)
+      sentTo(ms, byPerson)
+    },
+    [picture, sentTo],
+  )
 
   const { onAudioTracks, onTextTracks } = tracks
+  const { loaded: lengthKnown, startsAt, finished } = progress
+  const givenStartMs = playback.source?.startPosition ?? 0
   const onLoad = useCallback(
     (data: OnLoadData): void => {
       const duration = Math.round(data.duration * 1000)
-      setDurationMs(duration)
-      latest.current = { ...latest.current, durationMs: duration }
+      const start = startPositionMs(askedStartMs, saved.data, duration)
+      // No source is given before the start is known; without a duration nothing is reported either.
+      if (start === null) return
+      picture.loaded()
+      lengthKnown(duration)
       onAudioTracks(data)
       onTextTracks(data)
-      const load = resolveLoadSeek(
-        reloadAt.current,
-        loadedFor.current === itemId,
-        startAtMs ?? resumePositionMs(saved.data ?? null, duration),
-      )
+      const load = resolveLoadSeek(reloadAt.current, loadedFor.current === itemId, start)
       if (load.consumeReload) reloadAt.current = null
       if (load.markLoaded) loadedFor.current = itemId
-      if (load.seekMs !== null) seekTo(load.seekMs)
+      const wanted = load.seekMs ?? (load.markLoaded ? 0 : null)
+      if (wanted === null) return
+      if (needsSeek(wanted, givenStartMs)) videoRef.current?.seek(wanted / 1000)
+      picture.startsAt(wanted)
+      startsAt(wanted)
     },
-    [itemId, saved.data, seekTo, startAtMs, onAudioTracks, onTextTracks, reloadAt],
+    [
+      itemId,
+      saved.data,
+      picture,
+      startsAt,
+      lengthKnown,
+      givenStartMs,
+      askedStartMs,
+      onAudioTracks,
+      onTextTracks,
+      reloadAt,
+    ],
   )
 
   // A progress event of a paused player (a seek) is a position, not a playback.
@@ -370,38 +408,40 @@ export function MediaPlayerScreen({
   const onProgress = useCallback(
     (data: OnProgressData): void => {
       const pos = Math.round(data.currentTime * 1000)
-      latest.current = { ...latest.current, positionMs: pos }
-      setPositionMs(pos)
-      reporter.tick(pos, latest.current.durationMs, running.current)
+      // Where the player still is on its way to where it was asked to be is not the picture's place.
+      const at = picture.moved(pos)
+      if (at === null || !reached(pos, running.current, at)) return
+      logger.warn('media', 'playback did not resume', { itemId, positionMs: pos })
+      notice({ title: t('media.player.notResumed') })
     },
-    [reporter],
+    [picture, reached, itemId, notice, t],
   )
 
   const onEnd = useCallback((): void => {
     setEnded(true)
     showControls()
-    reporter.flush(latest.current.durationMs, latest.current.durationMs)
-    void writer.markWatched(itemId, true)
-  }, [itemId, reporter, writer, showControls])
+    // A file that ended without having run was not watched.
+    if (latest.current.arrived) finished()
+  }, [latest, finished, showControls])
 
   // Inside the intro: nothing, the button, or one jump by itself (the device's setting).
   const introNow = introAction({
     mode: introSkip,
     positionMs,
-    intro,
+    // Not before the file loaded: the position is not the start yet, and nothing can be jumped in.
+    intro: durationMs > 0 ? intro : null,
     autoSkipped: introAutoSkipped.current,
   })
   useEffect(() => {
     if (introNow !== 'skip' || intro === null) return
     introAutoSkipped.current = true
-    seekTo(intro.endSec * 1000)
+    seekTo(intro.endSec * 1000, false)
   }, [introNow, intro, seekTo])
 
   // "Skip credits" on a film: it is over, as if the file had ended.
   const finish = (): void => {
     haptics.tap()
-    reporter.flush(latest.current.durationMs, latest.current.durationMs)
-    void writer.markWatched(itemId, true)
+    finished()
     nav.back()
   }
 
@@ -414,7 +454,7 @@ export function MediaPlayerScreen({
       setPaused(false)
       return
     }
-    if (!paused) reporter.flush(latest.current.positionMs, latest.current.durationMs)
+    if (!paused) flush()
     setPaused(!paused)
   }
 
@@ -427,19 +467,6 @@ export function MediaPlayerScreen({
     haptics.tap()
     nav.back()
   }
-
-  const file = detail?.file ?? null
-  const verdict = judgePlayability(file, Platform.OS)
-  const loadFailed =
-    item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
-  // Why there is no picture to control, if so: only leaving is a key's to do then.
-  const refusal = playerRefusal({
-    supported: playback.supported,
-    loadFailed,
-    failed,
-    verdict,
-    tryAnyway,
-  })
 
   const onKey = (action: PlayerKeyAction): void => {
     if (refusal !== null) {
@@ -505,9 +532,21 @@ export function MediaPlayerScreen({
   const openCast = (): void => cast.open({ itemId, title: detail?.title ?? '' })
   if (refusal !== null) {
     const retry = (): void => {
-      setFailed(false)
+      if (!positionKnown) void saved.refetch()
+      if (refusal === 'position-unknown') return
+      setGaveUp(null)
       void item.refetch()
       playback.remint()
+    }
+    // Nothing of the way so far counts: neither the place a Retry would go to nor the one held.
+    const startOver = (): void => {
+      setStartOverId(itemId)
+      if (refusal === 'position-unknown') return
+      reloadAt.current = null
+      loadedFor.current = null
+      progress.startOver()
+      playback.rebuild()
+      retry()
     }
     return (
       <>
@@ -526,6 +565,7 @@ export function MediaPlayerScreen({
           onCast={cast.offered && detail !== undefined && detail !== null ? openCast : null}
           onRetry={retry}
           onTryAnyway={() => setTryAnyway(true)}
+          onStartOver={startOver}
           onClose={close}
         />
         {cast.sheet}
@@ -533,6 +573,8 @@ export function MediaPlayerScreen({
     )
   }
 
+  // Waiting in front of a black page, the way out stays in sight.
+  const controlsShown = controls.shown || wait.waiting
   const skipBy = (deltaMs: number): void => {
     haptics.tap()
     seekTo(seekTarget(latest.current.positionMs, deltaMs, latest.current.durationMs))
@@ -578,12 +620,7 @@ export function MediaPlayerScreen({
       form={wide ? 'row' : 'centre'}
     />
   )
-  const subtitle =
-    detail === null
-      ? ''
-      : detail.kind === 'episode'
-        ? `${episodeCode(detail)} · ${detail.title}`
-        : (detail.year?.toString() ?? '')
+  const { title, subtitle } = playerTitles(detail, parent.data?.title ?? null)
   return (
     <View
       style={[styles.page, { backgroundColor: colors.mediaBlack }]}
@@ -613,16 +650,14 @@ export function MediaPlayerScreen({
           progressUpdateInterval={500}
           onLoad={onLoad}
           onProgress={onProgress}
+          onBuffer={wait.onBuffer}
           onEnd={onEnd}
           onError={(e: unknown) => {
             logger.warn('media', 'playback failed', {
               itemId,
               error: String(e),
             })
-            // Retry comes back to where the picture was, not to the start.
-            reloadAt.current = failedLoadPosition(reloadAt.current, latest.current.positionMs)
-            setFailed(true)
-            playback.failed()
+            giveUp('failed')
           }}
         />
       ) : null}
@@ -640,15 +675,11 @@ export function MediaPlayerScreen({
         <UnlockLayer top={insets.top + SPACING.md} onUnlock={() => setLocked(false)} />
       ) : null}
 
-      {controls.shown && !locked ? (
+      {controlsShown && !locked ? (
         <MediaPlayerOverlay
           computer={wide}
           insets={insets}
-          title={
-            detail?.kind === 'episode'
-              ? (parent.data?.title ?? detail.title)
-              : (detail?.title ?? '')
-          }
+          title={title}
           subtitle={subtitle}
           resolution={resolutionLabel(file)}
           onClose={close}
@@ -680,9 +711,11 @@ export function MediaPlayerScreen({
         />
       ) : null}
 
+      <MediaPlayerWaiting visible={wait.waiting} />
+
       <MediaPlayerPrompts
         insets={insets}
-        controlsShown={controls.shown}
+        controlsShown={controlsShown}
         next={
           nextEpisode !== null &&
           !locked &&

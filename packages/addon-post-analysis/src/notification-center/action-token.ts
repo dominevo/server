@@ -29,8 +29,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import type { AlarmArmMode, MediaFileKind } from '@dominevo/types'
-import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
+import type { AlarmArmMode } from '@dominevo/types'
 import { ARM_ANYWAY_TTL_MS } from './alarm/alarm-arm-guard.js'
 
 /** What every grant carries, whatever it does. */
@@ -246,91 +245,6 @@ export interface NcDeviceCommandGrant extends NcActionGrantBase {
 }
 
 /**
- * "This detection was right / wrong": mark ONE track for retraining (#243).
- *
- * The grant freezes WHICH track (the one the notification reported), the
- * verdict, and — only on a "Wrong, it is a <class>" button — the class the
- * operator named. `userId` is the person the notification was addressed to,
- * frozen at MINT time: a tap identifies nobody (D47), so "who" is the owner of
- * the delivery, exactly as it is for a snooze. The worst a forwarded
- * notification buys is one more mark on a track its recipient was already
- * shown, bounded by the retrain staging budget.
- *
- * `viaLink` is set on the fallback for a channel with NO buttons: the URL sits
- * in the message body, where a link preview or a mail scanner will open it, so
- * a GET renders a confirm page and only the confirming POST claims the token.
- */
-export interface NcDetectionVerdictGrant extends NcActionGrantBase {
-  readonly kind: 'detection-verdict'
-  /** `wrong-label`: the macro class was right, the label / sub-label was not. `box-off`: the
-   *  object and class were right, the box was imprecise (answered on the review bar only, never a button). */
-  readonly verdict: NcVerdictValue
-  readonly trackId: string
-  readonly ruleId: string
-  readonly ruleName: string
-  /** Whose notification this was. Never the tapper's — see the docblock. */
-  readonly userId: string
-  /** The class the operator said it really was. Only with `wrong`. */
-  readonly suggestedClass?: string
-  /** The instant the notification reported, frozen at mint: where the
-   *  recording fallback looks once the track itself is gone. */
-  readonly eventAtMs?: number
-  /**
-   * The stored frame the notification's picture was built from, FROZEN at mint
-   * (the row `getMediaForOwner` handed the image stage). A tap copies exactly
-   * that frame into the retrain corpus, so what the operator judged on screen
-   * is what the corpus holds. Optional: a token minted before this field
-   * existed, or a notification without a still, falls back to the track's best
-   * frame at tap time.
-   */
-  readonly sourceMedia?: NcVerdictSourceMedia
-  /**
-   * The subject the notification reported, FROZEN at mint from the row that
-   * triggered it. The track may be gone by the time of the tap (a short-lived
-   * moving track is deleted within seconds); the recording still the verdict
-   * then lands is annotated from this, not from whatever tracks happen to
-   * neighbour the instant. The grant lives in the registry (the URL carries
-   * only its id), so this adds nothing to the link or to the signed bytes.
-   */
-  readonly subject?: NcVerdictSubject
-  readonly viaLink?: boolean
-  /**
-   * The record the notification was about, frozen at mint: with the device and the track it names
-   * the review set (planning#1499), so a tap is judged against what the review bar already
-   * answered. Absent on a token minted before the set existed.
-   */
-  readonly recordId?: string
-}
-
-/** The stored media row a notification's picture came from: its id and kind. */
-export interface NcVerdictSourceMedia {
-  readonly mediaId: number
-  readonly kind: MediaFileKind
-  /**
-   * The picture was a ring frame cut at the row's own instant (a parcel
-   * delivery), never a stored row: the tap lands the recording frame of that
-   * instant, because the track's best frame is another moment.
-   */
-  readonly eventInstant?: true
-}
-
-/** The verdict a button records. */
-export type NcVerdictValue = 'correct' | 'wrong' | 'wrong-label' | 'box-off'
-
-/**
- * What a verdict grant knows about the notified subject. `bbox` is
- * NORMALISED `[0,1]` against the full detection frame — the same space the
- * retrain annotations use, so any still of the camera reads the same numbers.
- */
-export interface NcVerdictSubject {
-  /** The detector class as notified (`dog`, `person`). */
-  readonly className: string
-  /** The display label (a recognised name, a plate, a sub-class). */
-  readonly label?: string
-  readonly bbox?: BboxRect
-}
-
-/**
  * What one button is allowed to do, fixed at mint time.
  *
  * A DISCRIMINATED UNION rather than an optional-field bag: the plane switches
@@ -348,7 +262,6 @@ export type NcActionGrant =
   | NcAlertInvokeGrant
   | NcDeviceFaultAckGrant
   | NcDeviceCommandGrant
-  | NcDetectionVerdictGrant
 
 /** Why a claim did not produce a grant. Each is a DIFFERENT thing to tell a
  *  human standing in front of the page, which is the point of separating them. */
@@ -422,9 +335,6 @@ const DEFAULT_ACTION_TTL_MS = 15 * 60_000
  */
 const SNOOZE_ACTION_TTL_MS = 60 * 60_000
 
-/** How long a Correct / Wrong button stays live: one day. */
-const VERDICT_ACTION_TTL_MS = 24 * 60 * 60_000
-
 /**
  * How long a DISARM button stays live: five minutes.
  *
@@ -447,7 +357,6 @@ export type NcActionTtlSubject =
   | { readonly kind: 'alert-invoke' }
   | { readonly kind: 'device-fault-ack' }
   | { readonly kind: 'device-command' }
-  | { readonly kind: 'detection-verdict' }
 
 /**
  * The TTL a button of this kind gets.
@@ -499,12 +408,6 @@ export function actionTtlMs(subject: NcActionTtlSubject): number {
     // reads it later turns the climate off from the app.
     case 'device-command':
       return DEFAULT_ACTION_TTL_MS
-    // A day. The blast radius is the smallest in this file (one more
-    // retraining mark on a track the recipient was shown, bounded by the
-    // staging budget), and the moment it is wanted is when the operator reads
-    // the notification, which is routinely hours after it arrived.
-    case 'detection-verdict':
-      return VERDICT_ACTION_TTL_MS
   }
 }
 
@@ -544,8 +447,8 @@ export class NcActionTokenRegistry {
   }
 
   /**
-   * Read the grant without spending it. ONLY the confirm page of a link-only
-   * channel may call this: it exists so a link preview that opens the URL
+   * Read the grant without spending it. ONLY the confirm page may
+   * call this: it exists so a link preview that opens the URL
    * cannot spend the token, and it never runs anything.
    */
   peek(id: string): NcActionClaim {

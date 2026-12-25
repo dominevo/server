@@ -10,11 +10,9 @@ import type { InMemoryRecords } from '@dominevo/types'
 import { TimelapseRuleInputSchema, TimelapseRulePatchSchema } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import {
-  NcCalendarEventsRuleInputSchema,
-  NcCalendarEventsRulePatchSchema,
-} from '../calendar-events/calendar-events-rule.js'
+import { NcCalendarEventsRuleInputSchema } from '../calendar-events/calendar-events-rule.js'
 import { NcCalendarEventsStore } from '../calendar-events/calendar-events-store.js'
+import { ncRecordKinds } from '../record-kinds.js'
 import { NcSummaryRuleInputSchema, NcSummaryRulePatchSchema } from '../summary/summary-rule.js'
 import { NcSummaryStore } from '../summary/summary-store.js'
 import { TimelapseStore } from '../timelapse/timelapse-store.js'
@@ -58,7 +56,6 @@ describe('producer rule schemas never materialise tags', () => {
   it('a patch that does not name tags parses without the key', () => {
     expect(NcSummaryRulePatchSchema.parse({ enabled: false })).not.toHaveProperty('tags')
     expect(TimelapseRulePatchSchema.parse({ enabled: false })).not.toHaveProperty('tags')
-    expect(NcCalendarEventsRulePatchSchema.parse({ enabled: false })).not.toHaveProperty('tags')
   })
 
   it('a create input that does not name tags parses without the key', () => {
@@ -140,24 +137,24 @@ describe('TimelapseStore — tags (D1054)', () => {
 })
 
 describe('NcCalendarEventsStore — tags (D1054)', () => {
-  it('create normalises; a partial patch keeps them; setTags rewrites only them', async () => {
+  it('setTags normalises and rewrites only the tags; a delivered window keeps them', async () => {
     const world = makeNcRecords()
-    const store = NcCalendarEventsStore.of(
-      world.records,
-      makeSilentLogger(),
-      () => 1_000,
-      () => 'cal-1',
-    )
-    const created = await store.create(calendarInput({ tags: ['garden', 'Garden '] }), 'admin')
-    expect(created.tags).toEqual(['garden'])
-    expect(await store.update('cal-1', { enabled: false })).toMatchObject({
-      tags: ['garden'],
-      horizonDays: 3,
+    const rule = { ...calendarInput(), createdBy: 'admin', createdAt: 5, updatedAt: 5 }
+    await world.records.kind(ncRecordKinds['calendar-events-rules']).put({
+      id: 'cal-1',
+      data: rule,
     })
-    expect(await store.setTags('cal-1', ['Yard'])).toMatchObject({
+    const store = NcCalendarEventsStore.of(world.records, makeSilentLogger(), () => 1_000)
+    await store.load()
+    expect(await store.setTags('cal-1', ['garden', 'Garden '])).toMatchObject({
       name: 'tomorrow',
       horizonDays: 3,
-      tags: ['Yard'],
+      tags: ['garden'],
+    })
+    expect(await store.markGenerated('cal-1', 70)).toMatchObject({
+      tags: ['garden'],
+      generatedAt: 70,
+      horizonDays: 3,
     })
   })
 })

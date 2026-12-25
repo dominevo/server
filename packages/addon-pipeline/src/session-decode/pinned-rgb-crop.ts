@@ -31,8 +31,8 @@
 
 import {
   colorConvertFilterOptions,
-  sourceColorKey,
   type ResolvedSourceColor,
+  sourceColorKey,
 } from './color-conversion.js'
 import { type NativeCropSourceFormat, nativeCropSourceTag } from './planar-crop-source.js'
 
@@ -40,23 +40,25 @@ import { type NativeCropSourceFormat, nativeCropSourceTag } from './planar-crop-
  * The full-frame GPU→system download filtergraph description.
  *
  * - `color === null` (flag OFF / legacy): download to YUV420P, NO color convert
- *   — byte-for-byte the historical `scale=w=iw:h=ih,hwdownload,format=nv12,format=yuv420p`.
+ *   — `scale=w=iw:h=ih,hwdownload,format=<downloadFormat>,format=yuv420p`.
  * - `color !== null` (flag ON): pin the SAME resolved src matrix/range + full-
  *   range RGB output the full-frame path pins, converting to rgb24 in one pass.
+ * - `downloadFormat`: the surface's own software format; `hwdownload` takes no other.
  */
 export function buildLeaseDownloadDescription(
   scaleFilter: string,
   color: ResolvedSourceColor | null,
+  downloadFormat: string,
 ): string {
   if (color) {
-    return `${scaleFilter}=w=iw:h=ih,hwdownload,format=nv12,scale=${colorConvertFilterOptions(color)},format=rgb24`
+    return `${scaleFilter}=w=iw:h=ih,hwdownload,format=${downloadFormat},scale=${colorConvertFilterOptions(color)},format=rgb24`
   }
-  return `${scaleFilter}=w=iw:h=ih,hwdownload,format=nv12,format=yuv420p`
+  return `${scaleFilter}=w=iw:h=ih,hwdownload,format=${downloadFormat},format=yuv420p`
 }
 
 /**
- * Cache key for the lease-download filtergraph. Flag OFF returns the historical
- * `${srcW}x${srcH}` key byte-for-byte; flag ON folds the resolved color in so a
+ * Cache key for the lease-download filtergraph: size, download format, and with
+ * the flag ON the color, which folds the resolved color in so a
  * mid-session colorspace/range change rebuilds the pinned-convert graph instead
  * of reusing one pinned to the old color.
  */
@@ -64,8 +66,10 @@ export function leaseDownloadFilterKey(
   srcW: number,
   srcH: number,
   color: ResolvedSourceColor | null,
+  downloadFormat: string,
 ): string {
-  return color ? `${srcW}x${srcH}:rgb:${sourceColorKey(color)}` : `${srcW}x${srcH}`
+  const base = `${srcW}x${srcH}:${downloadFormat}`
+  return color ? `${base}:rgb:${sourceColorKey(color)}` : base
 }
 
 /**

@@ -30,6 +30,8 @@ import {
   deviceTileThermal,
   kebabToCamel,
   resolveDeviceIconKey,
+  waterHeaterHeatOf,
+  WaterHeaterStatusSchema,
   type CameraControlDeviceEntry,
   type CameraControlEntry,
   type CameraControlRefusal,
@@ -155,6 +157,10 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       caps: device.caps,
       slices: statuses,
     })
+    const water =
+      view.family === 'water-heater'
+        ? WaterHeaterStatusSchema.safeParse(statuses['water-heater'])
+        : null
     return {
       kind: 'device',
       deviceId: device.linked.deviceId,
@@ -170,6 +176,7 @@ export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraC
       tone: cameraControlToneOf({
         family: view.family,
         state: view.state.known ? view.state.value : null,
+        activity: water?.success === true ? waterHeaterHeatOf(water.data) : undefined,
       }),
       control: view.control,
       ...(thermal === undefined ? {} : { thermal }),

@@ -8,11 +8,12 @@
  * non-app case keeps a content nobody can open.
  */
 import { judgeNotificationContent, type JudgedNotificationContent } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type LogLine,
   makeRecordingLogger,
 } from '../../pipeline-analytics/__tests__/boot-analytics.js'
+import { NC_CONTENT_FREEZE_TIMEOUT_MS } from '../content-freeze.js'
 import type { ContentSetRow } from '../content-set.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
@@ -68,7 +69,7 @@ function entry(content?: JudgedNotificationContent): NcOutboxEntry {
 function harness(
   target: NcTargetRef = app,
   members: readonly NcTargetRef[] = [],
-  over: { failWrite?: boolean; noIndex?: boolean } = {},
+  over: { failWrite?: boolean; noIndex?: boolean; storeWait?: Promise<void> } = {},
 ) {
   const sends: NcSendInput[] = []
   const kept: Array<{ row: ContentSetRow; json: string }> = []
@@ -87,6 +88,7 @@ function harness(
     contents: {
       ensureContent: async (row, bytes) => {
         if (over.failWrite === true) throw new Error('disk full')
+        if (over.storeWait !== undefined) await over.storeWait
         kept.push({ row, json: bytes.toString('utf8') })
         return { ...row, ready: true }
       },
@@ -190,6 +192,96 @@ describe('the content of a notification at send (planning#1502)', () => {
     for (const user of ['u-ann', 'u-bob']) {
       const found = h.index.lookup(ref, user)
       expect(found.ok && found.record.contentId, user).toBe(h.kept[0]?.row.id)
+    }
+  })
+})
+
+describe('a slow store never holds the push (planning#1550)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Lets the send run up to the bound, and checks it had not gone out before. */
+  async function sendAtTheBound(h: ReturnType<typeof harness>): Promise<void> {
+    const sending = h.dispatcher.deliver(entry(judged()))
+    await vi.advanceTimersByTimeAsync(NC_CONTENT_FREEZE_TIMEOUT_MS - 1)
+    expect(h.sends).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(h.sends).toHaveLength(1)
+    await sending
+  }
+
+  function expectSentWithout(h: ReturnType<typeof harness>): void {
+    expect(h.sends).toHaveLength(1)
+    expect(h.sends[0]?.notification.title).toBe('Reminder')
+    expect(h.sends[0]?.notification.content).toBeUndefined()
+    const found = h.index.lookup(h.index.refOf(entry().id) ?? '', 'u-ann')
+    expect(found.ok && found.record.contentId).toBeUndefined()
+    expect(
+      h.logs
+        .filter((l) => l.message.startsWith('notification content refused'))
+        .map((l) => l.extras),
+    ).toEqual([
+      {
+        tags: { deviceId: 0 },
+        meta: expect.objectContaining({ reason: 'timeout', ruleId: 'rule-1' }),
+      },
+    ])
+  }
+
+  it('is a few seconds at most', () => {
+    expect(NC_CONTENT_FREEZE_TIMEOUT_MS).toBeLessThanOrEqual(5_000)
+  })
+
+  it('a store that never answers: the push goes at the bound, without the content', async () => {
+    vi.useFakeTimers()
+    const h = harness(app, [], { storeWait: new Promise<void>(() => undefined) })
+    await sendAtTheBound(h)
+    expectSentWithout(h)
+  })
+
+  it('a group waits once for all its app members, not once each', async () => {
+    vi.useFakeTimers()
+    const members = ['m-1', 'm-2'].map((id) => ({ ...app, id }))
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'groups',
+      name: 'group',
+      kind: 'group',
+      enabled: true,
+      memberIds: ['m-1', 'm-2'],
+    }
+    const h = harness(group, members, { storeWait: new Promise<void>(() => undefined) })
+    await sendAtTheBound(h)
+  })
+
+  it.each([
+    ['finishes', (settle: { ok: () => void }) => settle.ok()],
+    ['fails', (settle: { fail: () => void }) => settle.fail()],
+  ] as const)('a store that %s late changes nothing that was sent', async (_name, late) => {
+    vi.useFakeTimers()
+    const unhandled: unknown[] = []
+    const onUnhandled = (err: unknown): void => {
+      unhandled.push(err)
+    }
+    process.on('unhandledRejection', onUnhandled)
+    try {
+      let ok = (): void => undefined
+      let fail = (): void => undefined
+      const storeWait = new Promise<void>((resolve, reject) => {
+        ok = () => resolve()
+        fail = () => reject(new Error('disk gone'))
+      })
+      const h = harness(app, [], { storeWait })
+      await sendAtTheBound(h)
+      late({ ok, fail })
+      vi.useRealTimers()
+      // A rejection nobody handles is reported after the microtasks: one real turn is enough.
+      await new Promise<void>((resolve) => setTimeout(resolve, 5))
+      expect(unhandled).toEqual([])
+      expectSentWithout(h)
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
     }
   })
 })

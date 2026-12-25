@@ -4,7 +4,7 @@
 
 # Decisions
 
-1203 architecture decision records. One file per decision, never
+1213 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -926,7 +926,7 @@ that rots.
 | D945 | [An addon is published when its built output changes, not when a library it bundles changes](adr-0945-an-addon-is-published-when-its-built-output-changes.md) | ✅ accepted | 2026-10-26 |
 | D946 | [A device is named by one function, and the stored name is not that string](adr-0946-one-device-name.md) | ✅ accepted | 2026-10-26 |
 | D947 | [Echo speech uses one long-lived alexapy worker](adr-0947-echo-speech-uses-a-long-lived-alexapy-worker.md) | ↩︎ superseded | 2026-10-27 |
-| D948 | [A detection notification can ask 'was this right?': the button marks the track for retraining, records who was ASKED, and a channel with no buttons gets links that confirm before they claim](adr-0948-a-detection-verdict-button-marks-the-track-for-retraining-and-records-who-was-asked.md) | ✅ accepted | 2026-10-27 |
+| D948 | [A detection notification can ask 'was this right?': the button marks the track for retraining, records who was ASKED, and a channel with no buttons gets links that confirm before they claim](adr-0948-a-detection-verdict-button-marks-the-track-for-retraining-and-records-who-was-asked.md) | ↩︎ superseded | 2026-10-27 |
 | D949 | [Echo speech signs in as an import broker, never with a login of its own](adr-0949-echo-speech-signs-in-as-an-import-broker.md) | 💭 proposed (supersedes D947) | 2026-10-27 |
 | D950 | [A broker is created, edited and signed in through one dialog, and a kind declares its own sign-in](adr-0950-a-broker-is-created-edited-and-signed-in-through-one-dialog-a-kind-declares-its-sign-in.md) | ✅ accepted | 2026-10-27 |
 | D951 | [Power and energy are a feature of the electrical device, not a sensor beside it](adr-0951-power-and-energy-are-a-feature-of-the-electrical-device-not-a-sensor-beside-it.md) | ✅ accepted | 2026-10-27 |
@@ -1205,7 +1205,7 @@ that rots.
 | D1225 | [A notification live view may play as low-latency HLS from one shared remux, with the WebRTC embed as the fallback](adr-1225-a-notification-live-view-may-play-as-low-latency-hls-from-one-shared-remux-with-webrtc-as-the-fallback.md) | ✅ accepted | 2026-12-23 |
 | D1227 | [The hub computes a fan's oscillation controls, and a command names the intent, never the angle](adr-1227.md) | ✅ accepted | 2026-12-23 |
 | D1228 | [Moving a calendar event copies before it deletes, and asks about losses before writing](adr-1228-moving-a-calendar-event-copies-before-it-deletes-and-asks-about-losses-before-writing.md) | ✅ accepted | 2026-12-23 |
-| D1229 | [A notification with debug tools carries a REVIEW SET (a frozen clean frame, its boxes and zones) that the app answers box by box through the hub; an answer is the same verdict as the button's](adr-1229-a-notification-with-debug-tools-carries-a-review-set-the-app-answers-box-by-box-and-the-hub-keeps-the-frozen-frame.md) | ✅ accepted | 2026-12-23 |
+| D1229 | [A notification with debug tools carries a REVIEW SET (a frozen clean frame, its boxes and zones) that the app answers box by box through the hub; an answer is the same verdict as the button's](adr-1229-a-notification-with-debug-tools-carries-a-review-set-the-app-answers-box-by-box-and-the-hub-keeps-the-frozen-frame.md) | ✅ accepted (supersedes D948) | 2026-12-23 |
 | D1230 | [An installed addon raises its own notification through ONE door (`notification-send`): the caller is the transport's stamp, the row is keyed by the addon's occurrence key, and its words are frozen and sent verbatim](adr-1230-an-addon-raises-its-own-notification-through-one-door-keyed-by-its-own-occurrence-key.md) | ✅ accepted | 2026-12-23 |
 | D1231 | [A notification carries its own CONTENT (a tree and its values), validated and frozen when it is made, and served to the person it was addressed to from the store the review sets live in](adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md) | ✅ accepted | 2026-12-23 |
 | D1232 | [A device is built from a metadata and config read that ANSWERED, and a reload reads before it tears down](adr-1232-a-device-is-built-from-a-metadata-and-config-read-that-answered-and-a-reload-reads-before-it-tears-down.md) | ✅ accepted | 2026-12-23 |
@@ -1217,7 +1217,17 @@ that rots.
 | D1238 | [A stored device feature is added on presence and removed only on a retraction](adr-1238-a-stored-device-feature-is-added-on-presence-and-removed-only-on-a-retraction.md) | ✅ accepted | 2026-12-24 |
 | D1239 | [A button on a raised notification is a choice id judged against the row, never a grant; the first choice of a person stands and is handed over like an answer](adr-1239-a-button-on-a-raised-notification-is-a-choice-id-judged-against-the-row-never-a-grant.md) | ✅ accepted | 2026-12-24 |
 | D1240 | [A person's token may carry a cap whose admin methods are all mounted behind the admin gate, and stored device credentials follow the rule at boot](adr-1240-a-persons-token-may-carry-a-cap-whose-admin-methods-are-mounted-behind-the-admin-gate.md) | ✅ accepted | 2026-12-24 |
+| D1241 | [A dashboard save is judged on the own reach of the person who saves it](adr-1241-a-dashboard-save-is-judged-on-the-reach-of-the-person-who-saves.md) | ✅ accepted | 2026-12-24 |
+| D1242 | [A person's own tile choice is kept by the app, travels with the read, and never opens a control](adr-1242.md) | ✅ accepted | 2026-12-24 |
+| D1243 | [A blank HomeKit interface is the network of the hub's internal address, not every network](adr-1243-a-blank-homekit-interface-is-the-hub-internal-network.md) | ✅ accepted | 2026-12-24 |
+| D1244 | [An addon offers its notification rules through one capability, and people reach them through one door that decides access](adr-1244-an-addon-offers-its-notification-rules-through-one-capability-and-people-reach-them-through-one-door.md) | ✅ accepted | 2026-12-24 |
+| D1245 | [A restream is cut only between pictures, and a GPU error in a decode worker gets a new device context or ends the session](adr-1245-a-restream-is-cut-between-pictures-and-a-gpu-error-gets-a-new-device-context.md) | ✅ accepted | 2026-12-24 |
+| D1246 | [An alarm message draws its lists in the notification's content, a list may turn pages, and a refused drawing never costs the message](adr-1246-an-alarm-message-draws-its-lists-and-a-refused-drawing-never-costs-the-message.md) | ✅ accepted | 2026-12-24 |
+| D1247 | [One read of auth is bridged to the hub's own runners by path, and the namespace stays closed](adr-1247-one-read-of-auth-is-bridged-to-the-hubs-own-runners-by-path-and-the-namespace-stays-closed.md) | ✅ accepted | 2026-12-24 |
+| D1248 | [A command is sent within a limit or never, and is written to the hub at most once](adr-1248-a-command-is-sent-within-a-limit-or-never-and-is-written-to-the-hub-at-most-once.md) | ✅ accepted | 2026-12-24 |
+| D1249 | [A rule's picture is the clean frame, a crop or nothing, and only the debug tools draw on one](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md) | ✅ accepted | 2026-12-24 |
 | D1250 | [A closed stay of a personal device is saved with its address, and recomputed from the last one](adr-1250-a-closed-stay-is-saved-with-its-address-and-recomputed-from-the-last-one.md) | ✅ accepted | 2026-12-24 |
+| D1251 | [A linked trigger is edited from both ends, by one hook, and one side writes each automation](adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md) | ✅ accepted | 2026-12-24 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

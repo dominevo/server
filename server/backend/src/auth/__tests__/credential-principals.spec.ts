@@ -134,6 +134,7 @@ const registry = {
   getPersistedAreas: () => [],
   getPersistedOwner: () => null,
   getPersistedGrantees: () => [],
+  isPersistedDeviceAbsent: () => false,
   getPersistedDeviceList: () => [],
   getCapabilityRegistry: () => ({
     getSingleton: (name: string) => (name === 'user-management' ? userManagement : undefined),

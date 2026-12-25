@@ -149,11 +149,24 @@ export function parseChoice(raw: string | null): BrowseChoice {
   }
 }
 
+/** The shelf of the home whose full list this is: the hub cuts it with the shelf's own rule. */
+export type BrowseShelf = 'continue' | 'recent'
+
+/** What narrows a browse without being a choice of the person. A hub that knows neither ignores both. */
+export interface BrowseScope {
+  readonly shelf?: BrowseShelf
+  /** Leave out the titles that have no file to play. */
+  readonly playable?: boolean
+}
+
 export interface BrowseAsk {
   readonly section: MediaBrowseSection
   readonly choice: BrowseChoice
   readonly personId: number | null
   readonly cursor: string | null
+  readonly scope?: BrowseScope
+  /** How many titles to ask for; a list's page unless said. */
+  readonly limit?: number
 }
 
 /** The input of `mediaLibrary.browse`: only what was chosen is sent. */
@@ -167,7 +180,8 @@ export function browseInput(ask: BrowseAsk): Record<string, unknown> {
   }
   return {
     section: ask.section,
-    limit: BROWSE_PAGE_SIZE,
+    ...ask.scope,
+    limit: ask.limit ?? BROWSE_PAGE_SIZE,
     sort: { by: choice.sort.by, direction: choice.sort.direction },
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
     ...(ask.cursor !== null ? { cursor: ask.cursor } : {}),

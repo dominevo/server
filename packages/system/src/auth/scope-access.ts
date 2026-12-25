@@ -89,6 +89,11 @@ export interface DeviceScopeLookup {
   getOwner?: (deviceId: number) => string | null | undefined
   /** The users an OWNED device is shared with (the `sharing` grants). */
   getGrantees?: (deviceId: number) => readonly string[]
+  /**
+   * Whether a read confirmed that the device does not exist. No access rule reads it: a device that
+   * is gone is refused exactly as one that is not known. It only tells a person's own answer apart.
+   */
+  isConfirmedAbsent?: (deviceId: number) => boolean
 }
 
 /**

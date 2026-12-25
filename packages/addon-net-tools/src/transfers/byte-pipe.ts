@@ -213,6 +213,8 @@ function pump(
         detail: 'the source closed before its end',
       }),
     )
+    // The body arrives paused, and a `data` listener does not start a paused stream.
+    source.resume()
   })
 }
 

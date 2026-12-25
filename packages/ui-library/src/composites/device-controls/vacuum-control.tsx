@@ -126,7 +126,7 @@ export function VacuumInlineControl({ trpc, deviceId }: DeviceControlProps): Rea
         <Home className="h-3.5 w-3.5" />
       </VacuumIconButton>
       {slice?.batteryLevel != null && (
-        <span className="ml-1">
+        <span className="ml-1" data-row-fold="">
           <BatteryBadge level={slice.batteryLevel} />
         </span>
       )}

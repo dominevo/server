@@ -43,5 +43,7 @@ export function readCapped(stream: Readable, onOverflow: OverflowMode): Promise<
     stream.on('end', () => settle(() => resolve(Buffer.concat(chunks))))
     stream.on('error', (err: Error) => settle(() => reject(err)))
     stream.on('close', () => settle(() => reject(new Error('the body closed before it ended'))))
+    // A peer-bytes body arrives paused, and a `data` listener does not start a paused stream.
+    stream.resume()
   })
 }

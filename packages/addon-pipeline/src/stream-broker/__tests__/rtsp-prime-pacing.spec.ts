@@ -117,11 +117,13 @@ function createMockLogger(): IScopedLogger {
 }
 
 /** Build a minimal RTP packet carrying the given 90 kHz timestamp. */
-function rtpWithTimestamp(ts: number): Buffer {
+function rtpWithTimestamp(ts: number, keyframe = false): Buffer {
   const pkt = Buffer.alloc(20)
   pkt[0] = 0x80
   pkt[1] = 0x60 // PT=96, marker=0
   pkt.writeUInt32BE(ts >>> 0, 4)
+  // One H.264 slice, the first of its picture: IDR or P.
+  pkt.set(keyframe ? [0x65, 0x88] : [0x41, 0x9a], 12)
   return pkt
 }
 
@@ -321,7 +323,7 @@ describe('RTSP join burst — bound', () => {
     )
 
     // The next live keyframe AU start unlatches it — first frame = the live edge.
-    restreamer.pushRtpPassthrough(rtpWithTimestamp(2996 * 90 + 6000), true, false)
+    restreamer.pushRtpPassthrough(rtpWithTimestamp(2996 * 90 + 6000, true), true, false)
     vi.advanceTimersByTime(1000)
     expect(writtenTimestamps(viewer.written)).toEqual([2996 * 90 + 6000])
   })
@@ -422,7 +424,7 @@ describe('RTSP join burst — backpressure', () => {
     viewer.setWritableLength(MAX_WRITE_BUFFER + 1)
     for (let i = 0; i < MAX_MISSED_KEYFRAMES; i++) {
       // A keyframe AU start needs the previous GOP's latch closed by a delta.
-      restreamer.pushRtpPassthrough(rtpWithTimestamp(20 * 90 + 6000 + i * 6000), true, false)
+      restreamer.pushRtpPassthrough(rtpWithTimestamp(20 * 90 + 6000 + i * 6000, true), true, false)
       restreamer.pushRtpPassthrough(rtpWithTimestamp(20 * 90 + 9000 + i * 6000), false, false)
     }
 

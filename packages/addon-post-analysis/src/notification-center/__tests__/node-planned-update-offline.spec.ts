@@ -77,7 +77,7 @@ async function startCenter(world: InMemoryRecords, withRule = true): Promise<Not
       conditions: { systemEvent: { kinds: ['node-offline', 'node-online'] } },
       systemEventDelivery: { mode: 'instant' },
       targets: [{ targetId: 'target-1' }],
-      media: { attach: 'none' },
+      media: { image: 'none' },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
     }),
   })

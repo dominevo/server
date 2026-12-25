@@ -16,6 +16,7 @@ import {
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { bindForeground, isForeground, type ForegroundSources } from '../media-foreground.js'
 import { progressRereadMs } from '../use-media.js'
+import { loadDeviceId } from '../use-playback-device.js'
 import { answerIsFresh, useTitleProgress } from '../use-title-progress.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
 import { mountScreen } from './mount.js'
@@ -43,8 +44,11 @@ const pass = async (ms: number): Promise<void> => {
   })
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetFakeHost()
+  // The note needs this device's id, read once through a dynamic import: real loading, which no fake
+  // clock moves. Read here, it is an answered promise by the time a page asks.
+  await loadDeviceId()
   vi.useFakeTimers()
 })
 afterEach(() => {
@@ -191,6 +195,8 @@ describe('the position on a title page', () => {
     await pass(PROGRESS_CLAIM_LIFETIME_MS - PROGRESS_REREAD_INTERVAL_MS)
     expect(result.current.fresh).toBe(false)
     expect(result.current.data?.positionMs).toBe(playing.positionMs)
+    // still shown, but no longer a place a TV may be told to start from
+    expect(result.current.current).toBeUndefined()
   })
 })
 
@@ -225,6 +231,23 @@ describe('"Playing on <device>" on the title page', () => {
       'Paused on Living room tablet',
     )
     expect(view.queryByText('Continue here')).toBeNull()
+  })
+
+  it('nor is that old answer where a TV is told to start: the page resumes, the sheet asks again', async () => {
+    const view = mountScreen(createElement(MediaMovieScreen, { movieId: 'm1' }), {
+      'mediaLibrary.getItem': movie,
+      'mediaLibrary.getProgress': playing,
+      'mediaCast.listTargets': [
+        { deviceId: 1, name: 'Living room TV', state: 'idle', busy: false, sessionId: null },
+      ],
+    })
+    await pass(0)
+    fakeHost.hub['mediaLibrary.getProgress'] = refuse
+    await pass(PROGRESS_CLAIM_LIFETIME_MS)
+    act(() => fakeHost.header?.actions?.find((a) => a.id === 'media-movie-cast')?.onPress())
+    await pass(0)
+    expect(view.getByTestId('media-cast-position-unknown')).toBeTruthy()
+    expect(view.getByText(/^Resume at/)).toBeTruthy()
   })
 
   it('follows the hub: the other device stopped, and the next read says so', async () => {

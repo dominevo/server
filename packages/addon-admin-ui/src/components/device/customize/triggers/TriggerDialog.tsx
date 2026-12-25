@@ -1,79 +1,85 @@
 /**
- * The one dialog "Triggered by" opens, to add a link and to edit one, in two sections.
+ * The one dialog a link opens from either end, to add it and to edit it, in two sections.
  * Source: the device through `SourceSelector kind="device"`, the conditions of that
  * source (its events and parts, a camera's classes, or what a camera hears) and when the link may run (the
- * automation editor's own condition tree). Action: what the device of the page does,
- * one of its own actions with its args, held on for a time only for `switch.on`. It owns
- * a local draft and hands the result to the section on Save; it writes nothing.
+ * automation editor's own condition tree). Action: what the commanded device does,
+ * one of its own actions with its args, held on for a time only for `switch.on`. The page's
+ * device is fixed on its own side: commanded under "Triggered by", the source under
+ * "Controls" (D1251). It owns a local draft and hands the result to the section on Save; it
+ * writes nothing.
  */
 import type {
-  ActionTarget,
-  AutomationCommandStep,
   AutomationWhen,
+  DeviceInfo,
   TemplateActionValue,
+  TemplateInstance,
 } from '@dominevo/types'
 import {
   Button,
+  DeviceName,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Switch,
   InfoHint,
   ViewSwitch,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ActionEditor } from '../../../../pages/build/templates/TemplateActionPicker'
-import {
-  type AutomationDevice,
-  useAutomationDevices,
-} from '../../../../pages/build/automation/automation-data'
-import {
-  ConditionEditor,
-  EMPTY_CONDITION,
-  guardProblem,
-  isEmptyCondition,
-} from '../../../../pages/build/automation/ConditionEditor'
 import { AudioMatchFields } from '../../../../pages/build/automation/AudioMatchFields'
 import {
   type AudioMatch,
   audioMatchProblem,
   DEFAULT_AUDIO_MATCH,
 } from '../../../../pages/build/automation/audio-match-model'
+import { useAutomationDevices } from '../../../../pages/build/automation/automation-data'
+import {
+  ConditionEditor,
+  EMPTY_CONDITION,
+  guardProblem,
+  isEmptyCondition,
+} from '../../../../pages/build/automation/ConditionEditor'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
-import { OnForField } from './OnForField'
-import { ClassFields, FiredFields } from './TriggerConditionFields'
+import { LinkActionSection } from './LinkActionSection'
+import type { LinkSide } from './link-sides'
 import {
-  canHold,
-  DEFAULT_ON_FOR_SECONDS,
   type DetectionClass,
   defaultKindOf,
   dialogMissing,
   eventsNeed,
   FIRED_LIST_MAX,
-  savedFired,
   type FiredPick,
   replacesFilter,
+  savedFired,
   type TriggerConditions,
   type TriggerFilter,
   type TriggerSourceKind,
 } from './linked-triggers-model'
+import { ClassFields, FiredFields } from './TriggerConditionFields'
+import { type LinkTargetDevice, useLinkAction } from './use-link-action'
+
+export type { LinkTargetDevice } from './use-link-action'
 
 /** What an edit starts from: the stored source and its conditions. */
 export interface TriggerDialogInitial {
+  /** The automation the edited row belongs to. */
+  readonly instance: TemplateInstance
   readonly deviceId: number
+  /** The device the stored link commands. */
+  readonly targetDeviceId: number
+  /** The other devices that fire the same link: they share its action and condition. */
+  readonly otherSources: number
   readonly kind: TriggerSourceKind
   readonly filter: TriggerFilter
   readonly pick: FiredPick
   readonly classes: readonly DetectionClass[]
   /** The stored condition tree, as the editor shows it; null: always active. */
   readonly condition: AutomationWhen | null
-  /** The stored action of the page's device, and its hold; null: plain. */
+  /** The stored action of the commanded device, and its hold; null: plain. */
   readonly action: TemplateActionValue
   readonly onForSeconds: number | null
 }
@@ -84,6 +90,7 @@ export interface TriggerDialogInitial {
  */
 export interface TriggerDialogResult extends TriggerConditions {
   readonly deviceId: number
+  readonly targetDeviceId: number
   readonly kind: TriggerSourceKind
   readonly action: TemplateActionValue
   /** Held on for this long; null: not held. Only ever set on an action that can be held. */
@@ -92,20 +99,20 @@ export interface TriggerDialogResult extends TriggerConditions {
 
 export interface TriggerDialogProps {
   readonly title: string
-  /** The devices that may be the source; on an edit it includes the current one. */
+  /** Which end of the link the page's device is. */
+  readonly side: LinkSide
+  readonly device: DeviceInfo
+  /** The devices that may be at the other end; on an edit it includes the current one. */
   readonly candidates: Known<readonly AssignmentCandidate[]>
   /** Every kind of source the device is; empty while unanswered. */
   readonly kindsOf: (deviceId: number) => readonly TriggerSourceKind[]
-  /** The device of the page, as the action picker's target list. */
-  readonly targetDevices: readonly AutomationDevice[]
-  /** The action a new link starts with for a source kind; null when the device offers none. */
-  readonly defaultActionFor: (kind: TriggerSourceKind) => TemplateActionValue | null
-  /** The most the device may be held on for. */
-  readonly maxOnForSeconds: number
+  /** The commanded device; null while the fleet has not answered with it. */
+  readonly targetOf: (deviceId: number) => LinkTargetDevice | null
   /** Null: a new trigger. */
   readonly initial: TriggerDialogInitial | null
   readonly busy: boolean
-  readonly onSave: (result: TriggerDialogResult) => void
+  /** `opened`: the automation as it was when the dialog opened, which the edit applies to; null: a new link. */
+  readonly onSave: (result: TriggerDialogResult, opened: TemplateInstance | null) => void
   readonly onClose: () => void
 }
 
@@ -116,19 +123,21 @@ const DEFAULT_CLASSES: readonly DetectionClass[] = ['person']
 
 export function TriggerDialog({
   title,
+  side,
+  device,
   candidates,
   kindsOf,
-  targetDevices,
-  defaultActionFor,
-  maxOnForSeconds,
+  targetOf,
   initial,
   busy,
   onSave,
   onClose,
 }: TriggerDialogProps): ReactNode {
   const { t } = useTranslation()
+  // Held from the first render: a refetch under the open dialog must not give the edit a newer stamp.
+  const [opened] = useState<TemplateInstance | null>(initial?.instance ?? null)
   const [picked, setPicked] = useState<readonly number[]>(
-    initial === null ? [] : [initial.deviceId],
+    initial !== null ? [initial.deviceId] : side === 'source' ? [device.id] : [],
   )
   const [fired, setFired] = useState<FiredPick | null>(null)
   const [eventsTouched, setEventsTouched] = useState(false)
@@ -136,10 +145,6 @@ export function TriggerDialog({
   const [classes, setClasses] = useState<readonly DetectionClass[] | null>(null)
   const [audio, setAudio] = useState<AudioMatch | null>(null)
   const [condition, setCondition] = useState<AutomationWhen>(initial?.condition ?? EMPTY_CONDITION)
-  const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>(
-    undefined,
-  )
-  const [holdPicked, setHoldPicked] = useState<number | null | undefined>(undefined)
   const devices = useAutomationDevices()
   const [eventsDeclared, setEventsDeclared] = useState<readonly string[] | null>(null)
   const conditionBroken = guardProblem(condition) !== null
@@ -181,30 +186,13 @@ export function TriggerDialog({
   const eventsTooMany = need === 'tooMany'
   const firedSaved = savedFired({ fired, eventsTouched, chips: eventsDeclared })
 
-  // The action starts from the stored one, or the device's default for this kind of source.
-  const action =
-    actionPicked !== undefined
-      ? actionPicked
-      : initial !== null
-        ? initial.action
-        : kind === null
-          ? null
-          : defaultActionFor(kind)
-  const holdable = action !== null && canHold(action.actionId)
-  const hold =
-    holdPicked !== undefined
-      ? holdPicked
-      : initial !== null
-        ? initial.onForSeconds
-        : kind !== null && kind !== 'emitter'
-          ? DEFAULT_ON_FOR_SECONDS
-          : null
-  const target: ActionTarget = {
-    kind: 'devices',
-    ids: targetDevices.map((d) => d.id),
-  }
-  const pickedStep: AutomationCommandStep | undefined =
-    action === null ? undefined : { kind: 'command', target, ...action }
+  const link = useLinkAction({
+    fixedTargetId: side === 'target' ? device.id : null,
+    stored: initial,
+    targetOf,
+    kind,
+  })
+  const { targetId, action } = link
   const missing = dialogMissing({
     deviceId,
     kind,
@@ -212,6 +200,7 @@ export function TriggerDialog({
     eventsLoading,
     eventsTooMany,
     audioEmpty,
+    targetMissing: targetId === null,
     action,
     conditionBroken,
   })
@@ -241,13 +230,22 @@ export function TriggerDialog({
             <h3 id="trigger-source-title" className="text-sm font-medium text-foreground">
               {t('customize.triggers.sourceSection')}
             </h3>
-            <SourceSelector
-              kind="device"
-              enabled
-              candidates={candidates}
-              value={deviceId}
-              onChange={(id) => pick(id === null ? [] : [id])}
-            />
+            {side === 'source' ? (
+              <DeviceName
+                device={device}
+                form="full"
+                className="text-sm text-foreground"
+                testId="control-own-source"
+              />
+            ) : (
+              <SourceSelector
+                kind="device"
+                enabled
+                candidates={candidates}
+                value={deviceId}
+                onChange={(id) => pick(id === null ? [] : [id])}
+              />
+            )}
             {deviceId !== null && (
               <div className="flex flex-col gap-3" data-testid="trigger-conditions">
                 {kind !== null && (
@@ -319,58 +317,12 @@ export function TriggerDialog({
               </div>
             )}
           </section>
-          <section
-            className="flex min-w-0 flex-col gap-3"
-            aria-labelledby="trigger-action-title"
-            data-testid="trigger-action"
-          >
-            <h3 id="trigger-action-title" className="text-sm font-medium text-foreground">
-              {t('customize.triggers.actionSection')}
-            </h3>
-            <p className="text-xs text-foreground-subtle">{t('customize.triggers.actionIntro')}</p>
-            <ActionEditor
-              target={target}
-              value={pickedStep}
-              devices={targetDevices}
-              disabled={busy}
-              testId="trigger-action-select"
-              onChange={(next) => {
-                if (next === undefined) {
-                  setActionPicked(null)
-                  return
-                }
-                const { actionId, args, argUnits } = next
-                setActionPicked({
-                  actionId,
-                  ...(args === undefined ? {} : { args }),
-                  ...(argUnits === undefined ? {} : { argUnits }),
-                })
-              }}
-            />
-            {holdable && (
-              <label className="flex items-center gap-2 text-xs text-foreground-muted">
-                <Switch
-                  aria-label={t('customize.triggers.holdOff')}
-                  checked={hold !== null}
-                  disabled={busy}
-                  data-testid="trigger-hold"
-                  onCheckedChange={(next) => setHoldPicked(next ? DEFAULT_ON_FOR_SECONDS : null)}
-                />
-                {t('customize.triggers.holdOff')}
-              </label>
-            )}
-            {holdable && hold !== null && (
-              <OnForField
-                seconds={hold}
-                label={t('customize.triggers.holdOff')}
-                hint={t('customize.triggers.onForHint')}
-                disabled={busy}
-                testId="trigger-on-for"
-                maxSeconds={maxOnForSeconds}
-                onChange={setHoldPicked}
-              />
-            )}
-          </section>
+          <LinkActionSection
+            draft={link}
+            targets={side === 'source' ? candidates : null}
+            otherSources={initial?.otherSources ?? 0}
+            busy={busy}
+          />
         </DialogBody>
         <DialogFooter>
           {missing.length > 0 && (
@@ -389,17 +341,21 @@ export function TriggerDialog({
             type="button"
             disabled={busy || missing.length > 0}
             onClick={() => {
-              if (deviceId === null || kind === null || action === null) return
-              onSave({
-                deviceId,
-                kind,
-                fired: firedSaved,
-                classes,
-                audio,
-                condition: isEmptyCondition(condition) ? undefined : condition,
-                action,
-                onForSeconds: holdable ? hold : null,
-              })
+              if (deviceId === null || targetId === null || kind === null || action === null) return
+              onSave(
+                {
+                  deviceId,
+                  targetDeviceId: targetId,
+                  kind,
+                  fired: firedSaved,
+                  classes,
+                  audio,
+                  condition: isEmptyCondition(condition) ? undefined : condition,
+                  action,
+                  onForSeconds: link.holdable ? link.hold : null,
+                },
+                opened,
+              )
             }}
           >
             {t('common.save')}

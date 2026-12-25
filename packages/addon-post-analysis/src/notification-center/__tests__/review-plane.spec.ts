@@ -5,8 +5,8 @@
  * Disarm: skip the camera-access check -> the 403 cases fail; put the track id in the JSON -> the
  * "no track id" case fails; answer a box without the set lock -> review-answers.spec fails.
  */
+import { readFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_USER_ID_HEADER,
@@ -71,7 +71,9 @@ async function call(
 ): Promise<Reply> {
   server = createServer((req, res) => void handler(req, res))
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok))
-  const port = (server?.address() as AddressInfo).port
+  const address = server.address()
+  if (address === null || typeof address === 'string') throw new Error('no port')
+  const { port } = address
   const headers: Record<string, string> =
     userId === null ? {} : { [CALLER_USER_ID_HEADER]: userId, [CALLER_DEVICE_BINDING_HEADER]: '7' }
   return new Promise((ok, fail) => {
@@ -103,6 +105,8 @@ async function setup(
     withSet?: boolean
     cameraDeviceId?: number
     unloaded?: boolean
+    /** [ms from the frame, box x, box y] of the subject. */
+    trail?: ReadonlyArray<readonly [number, number, number]>
   } = {},
 ) {
   world = makeNcRecords()
@@ -140,6 +144,10 @@ async function setup(
         ],
       },
     ],
+    trail: (over.trail ?? []).map(([dt, x, y]) => ({
+      timestamp: T0 - 5_000 + dt,
+      bbox: { x, y, w: 0.1, h: 0.35 },
+    })),
     now: T0,
   }).row
   await sets.ensure(built, FRAME)
@@ -195,6 +203,28 @@ async function setup(
 }
 
 describe('GET review/<dlv>', () => {
+  it('carries the frozen path of the subject, and answers exactly the shared fixture', async () => {
+    const h = await setup({
+      trail: [
+        [-3000, 0.75, 0.31],
+        [-2000, 0.6123456, 0.28],
+        [-1000, 0.5, 0.24],
+      ],
+    })
+    const reply = await call(h.handler, `/${h.ref}`, 'ann')
+    // The delivery reference is random: the fixture holds a fixed one.
+    const body: unknown = JSON.parse(reply.raw.toString('utf8').replaceAll(h.ref, 'dlv_fixture'))
+    const fixture: unknown = JSON.parse(
+      readFileSync(new URL('./fixtures/review-set-with-path.json', import.meta.url), 'utf8'),
+    )
+    expect(body).toEqual(fixture)
+  })
+
+  it('has no path key when the subject left no trail', async () => {
+    const h = await setup()
+    expect((await call(h.handler, `/${h.ref}`, 'ann')).body).not.toHaveProperty('path')
+  })
+
   it('lists the boxes with their answers, in fractions, and leaks no track id', async () => {
     const h = await setup()
     const reply = await call(h.handler, `/${h.ref}`, 'ann')

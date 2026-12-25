@@ -1,7 +1,7 @@
 /**
  * NotificationsScreen — the person's own calendar notifications: whether event reminders arrive, when the reminder of
- * an all-day event arrives, on which devices, a mute, and the calendars they follow. Opened from the "Notifications"
- * row above the list of calendars; a calendar's row opens that calendar's own page (`NotifyCalendarScreen`).
+ * an all-day event arrives, on which devices, a mute, and the calendars they follow. The "Notifications"
+ * section of the bottom bar; a calendar's row opens that calendar's own page (`NotifyCalendarScreen`).
  *
  * Every value on the page is the hub's confirmed one (`calendar-notify-context`). An answer that has not come draws
  * placeholders, a failed read says so and offers to try again, and a failed change is said in a line at the top.
@@ -12,10 +12,11 @@ import { EmptyState, KitScreenScroll, ScreenToolbar, Section, SkeletonBox, Toggl
 import { useNavigation } from '@react-navigation/native'
 import { ActionSheet, ErrorState, Row, Selector, useDateLocale } from './kit-parts.js'
 import { AllDayTimeSheet } from './AllDayTimeSheet.js'
+import { CalendarNoticeLine } from './CalendarNoticeLine.js'
 import type { CalendarNavigation } from './CalendarScreen.js'
 import { NotifyCalendarsCard } from './NotifyCalendarsCard.js'
 import { useCalendarNotifyPage, type CalendarNotify } from './calendar-notify-context.js'
-import { allDayTimePatch, allDayTimeText, destinationsPatch, destinationsShown, muteChoices, mutePatch, muteText, sameIds, type MuteChoice } from './calendar-notify-model.js'
+import { allDayTimePatch, allDayTimeText, destinationsPatch, destinationsShown, muteChoices, mutePatch, muteText, nothingSentOf, sameIds, type MuteChoice, type NothingSent } from './calendar-notify-model.js'
 import type { CalendarNotificationsAnswer } from './calendar-types.js'
 import { CONTROL, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './tokens.js'
 import { useCalendarText } from './use-calendar-text.js'
@@ -30,6 +31,13 @@ const MUTE_CHOICE_KEYS: Readonly<Record<MuteChoice, string>> = {
   open: 'v2.calendarApp.notify.mute.choice.open',
 }
 
+const NOTHING_SENT_KEYS: Readonly<Record<NothingSent, string>> = {
+  'none-chosen': 'v2.calendarApp.notify.nothingSent.noneChosen',
+  'none-chosen-none-listed': 'v2.calendarApp.notify.nothingSent.noneChosenNoneListed',
+  'all-unavailable': 'v2.calendarApp.notify.nothingSent.allUnavailable',
+  'no-device': 'v2.calendarApp.notify.nothingSent.noDevice',
+}
+
 export function NotificationsScreen(): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
@@ -37,7 +45,7 @@ export function NotificationsScreen(): React.JSX.Element {
   const notify = useCalendarNotifyPage()
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScreenToolbar title={t('v2.calendarApp.notify.title')} onBack={() => navigation.goBack()} />
+      <ScreenToolbar title={t('v2.calendarApp.notify.title')} />
       {notify.answer !== null ? (
         <KitScreenScroll contentContainerStyle={styles.content}>
           <View style={styles.column}>
@@ -86,25 +94,50 @@ interface NotifyCardProps {
   readonly answer: CalendarNotificationsAnswer
 }
 
+/** One device in the picker; `detail` says that it is switched off. */
+interface DestinationRow {
+  readonly value: string
+  readonly label: string
+  readonly detail?: string
+}
+
 type Picking = 'allDay' | 'destinations' | 'mute' | null
 
 function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Element {
   const t = useCalendarText()
+  const { colors } = useKitTheme()
   const locale = useDateLocale()
   const [picking, setPicking] = useState<Picking>(null)
   const [openedDestinations, setOpenedDestinations] = useState<readonly string[]>([])
   const [stagedDestinations, setStagedDestinations] = useState<readonly string[]>([])
-  const { settings, destinationOptions } = answer
+  const { settings, destinationOptions, knownDestinations } = answer
+  const destinationRow = (value: string, label: string, off: boolean): DestinationRow => ({ value, label, ...(off ? { detail: t('v2.calendarApp.notify.destinations.off') } : {}) })
   const nowMs = Date.now()
-  const destinations = destinationsShown(settings.destinationIds, destinationOptions)
-  const hasDestinations = destinationOptions.length > 0
-  // A saved device the hub no longer offers can still be removed, so the row opens for it too.
-  const canPickDestinations = hasDestinations || !destinations.all
-  const everyDestination = stagedDestinations.length === 0
+  const destinations = destinationsShown(settings.destinationIds, knownDestinations, destinationOptions)
+  const hasDestinations = destinationOptions !== null && destinationOptions.length > 0
+  // A saved device that is not offered can still be removed, so the row opens for it too.
+  const canPickDestinations = hasDestinations || destinations.length > 0
+  const nothingSent = nothingSentOf(settings, knownDestinations, destinationOptions)
+  const hasChosenDevice = destinations.some((device) => device.state === 'on' || device.state === 'off')
+  const uncertain = destinations.some((device) => device.state === 'unread') || (destinationOptions === null && !hasChosenDevice)
+  const answeredHint = hasDestinations || hasChosenDevice ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none'
+  const destinationsHint = uncertain ? 'v2.calendarApp.notify.destinations.partial' : answeredHint
+  const offered = destinationOptions ?? []
   const destinationRows = [
-    ...destinationOptions.map((option) => ({ value: option.id, label: option.label, detail: everyDestination ? t('v2.calendarApp.notify.destinations.included') : undefined })),
-    ...destinations.unavailable.map((id) => ({ value: id, label: t('v2.calendarApp.notify.destinations.unavailable') })),
+    ...offered.map((option) => {
+      const state = destinations.find((device) => device.id === option.id)?.state
+      // What the hub says of the saved choice is the newer word; a device not chosen yet has only its option.
+      return destinationRow(option.id, option.label, state === 'on' ? false : state === 'off' || option.enabled === false)
+    }),
+    ...destinations
+      .filter((device) => !offered.some((option) => option.id === device.id))
+      .map((device) => destinationRow(device.id, device.label ?? t(device.state === 'gone' ? 'v2.calendarApp.notify.destinations.unavailable' : 'v2.calendarApp.notify.destinations.unread'), device.state === 'off')),
   ]
+  const openDestinations = (): void => {
+    setOpenedDestinations(settings.destinationIds)
+    setStagedDestinations(settings.destinationIds)
+    setPicking('destinations')
+  }
   const closeDestinations = (): void => {
     setPicking(null)
     // Closed as it opened: nothing to send, so no control waits either.
@@ -113,6 +146,15 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
   }
   return (
     <>
+      {nothingSent === null ? null : (
+        <CalendarNoticeLine
+          tone={colors.warning}
+          text={t(NOTHING_SENT_KEYS[nothingSent])}
+          onPress={canPickDestinations ? openDestinations : undefined}
+          card
+          testID="calendar-notify-nothing-sent"
+        />
+      )}
       {/* save-discard: the person's own notification switches act at once, one hub write per change, as on the phone's own settings; the page shows only what the hub confirmed */}
       <Section>
         <ToggleRow
@@ -131,17 +173,9 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         />
         <Row
           label={t('v2.calendarApp.notify.destinations.label')}
-          description={t(hasDestinations ? 'v2.calendarApp.notify.destinations.hint' : 'v2.calendarApp.notify.destinations.none')}
-          value={canPickDestinations ? (destinations.all ? t('v2.calendarApp.notify.destinations.all') : String(destinations.chosen.length)) : undefined}
-          onPress={
-            canPickDestinations
-              ? () => {
-                  setOpenedDestinations(destinations.chosen)
-                  setStagedDestinations(destinations.chosen)
-                  setPicking('destinations')
-                }
-              : undefined
-          }
+          description={t(destinationsHint)}
+          value={canPickDestinations ? (destinations.length === 0 ? t('v2.calendarApp.notify.destinations.empty') : String(destinations.length)) : undefined}
+          onPress={canPickDestinations ? openDestinations : undefined}
           testID="calendar-notify-destinations"
         />
         <Row
@@ -169,11 +203,10 @@ function NotifySettingsCard({ notify, answer }: NotifyCardProps): React.JSX.Elem
         options={destinationRows}
         value={stagedDestinations}
         onChange={setStagedDestinations}
-        emptyMeans="all"
+        emptyMeans="none"
         trigger="none"
         open={picking === 'destinations'}
         onOpenChange={(open) => (open ? setPicking('destinations') : closeDestinations())}
-        labelOverrides={{ all: t('v2.calendarApp.notify.destinations.all') }}
         testID="calendar-notify-destinations-sheet"
       />
       <ActionSheet

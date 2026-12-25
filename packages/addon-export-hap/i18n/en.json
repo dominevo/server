@@ -4,7 +4,7 @@
   "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.label": "Regenerate setup code",
   "exportHapAddon.bridgeForm.s_bridge.__regenerate-bridge.description": "Creates a new setup code and unpairs every controller from this bridge: each iPhone, iPad and Apple TV must add it again. The bridge and its exported devices stay.",
   "exportHapAddon.interfaceNameField.interfaceName.label": "Network interface",
-  "exportHapAddon.interfaceNameField.interfaceName.description": "Optional. Restrict mDNS advertisement and HAP bind to this node's interface (e.g. \"en0\"). Leave blank to advertise on all interfaces.",
+  "exportHapAddon.interfaceNameField.interfaceName.description": "Optional. Announce HomeKit only on this network interface of the hub (e.g. \"eth0\"). Leave blank for automatic: the network of the hub's internal address (System → Network) when it is certain, otherwise every network. Enter :: to announce on every network.",
   "exportHapAddon.nodeSettings.s_export-hap-node.title": "HomeKit Export",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.title": "HomeKit Export",
   "exportHapAddon.deviceDefaults.s_export-hap-defaults.clipRetentionDays.label": "Keep HomeKit clips for (days)",

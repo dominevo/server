@@ -75,7 +75,7 @@ const RULE: NcRule = {
   conditions: {},
   targets: [],
   targetUsers: ['owner', 'root'],
-  media: { attach: 'best' },
+  media: {},
   throttle: { cooldownSec: 60, scope: 'rule-device' },
   priority: 3,
   createdBy: 'test',

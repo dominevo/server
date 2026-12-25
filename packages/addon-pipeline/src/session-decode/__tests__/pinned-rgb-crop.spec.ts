@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { resolveSourceColor, sourceColorKey } from '../color-conversion.js'
 import {
   buildLeaseDownloadDescription,
   leaseDownloadFilterKey,
   nativeCropScalerKey,
+  RGB_CROP_SIMD_SLACK,
   resolveRgbCropSource,
   retainedFrameBytes,
   rgbCropSourceOffset,
-  RGB_CROP_SIMD_SLACK,
 } from '../pinned-rgb-crop.js'
 
 // FFmpeg AVColorSpace / AVColorRange ABI integers (mirror color-conversion's map).
@@ -23,14 +23,14 @@ const SCALE_FILTER = 'scale_vaapi'
 describe('pinnedRgbCrop — lease-download filter DESCRIPTION decision', () => {
   it('flag OFF (color=null) → the historical YUV420P download, byte-for-byte', () => {
     // This is the exact legacy string; asserting it verifies flag-off is unchanged.
-    expect(buildLeaseDownloadDescription(SCALE_FILTER, null)).toBe(
+    expect(buildLeaseDownloadDescription(SCALE_FILTER, null, 'nv12')).toBe(
       'scale_vaapi=w=iw:h=ih,hwdownload,format=nv12,format=yuv420p',
     )
   })
 
   it('flag ON → a single pinned-color GPU download that converges on rgb24', () => {
     const color = resolveSourceColor(SPC_UNSPECIFIED, RANGE_UNSPECIFIED) // cam 102
-    const desc = buildLeaseDownloadDescription(SCALE_FILTER, color)
+    const desc = buildLeaseDownloadDescription(SCALE_FILTER, color, 'nv12')
     // One pinned sws convert, ending in rgb24 — NOT yuv420p.
     expect(desc).toBe(
       'scale_vaapi=w=iw:h=ih,hwdownload,format=nv12,' +
@@ -44,14 +44,14 @@ describe('pinnedRgbCrop — lease-download filter DESCRIPTION decision', () => {
     // full-frame path builds `scale=${colorConvertFilterOptions(color)}` from the
     // identical resolveSourceColor(...) — so the pinned fragment must match.
     const color = resolveSourceColor(SPC_UNSPECIFIED, RANGE_UNSPECIFIED)
-    expect(buildLeaseDownloadDescription(SCALE_FILTER, color)).toContain(
+    expect(buildLeaseDownloadDescription(SCALE_FILTER, color, 'nv12')).toContain(
       'in_color_matrix=bt709:in_range=limited:out_range=full',
     )
   })
 
   it('flag ON reflects a stream that DOES carry color tags (no default applied)', () => {
     const color = resolveSourceColor(SPC_SMPTE170M, RANGE_JPEG) // bt601 / full
-    expect(buildLeaseDownloadDescription(SCALE_FILTER, color)).toContain(
+    expect(buildLeaseDownloadDescription(SCALE_FILTER, color, 'nv12')).toContain(
       'in_color_matrix=bt601:in_range=full:out_range=full',
     )
   })
@@ -59,24 +59,30 @@ describe('pinnedRgbCrop — lease-download filter DESCRIPTION decision', () => {
 
 describe('pinnedRgbCrop — lease-download filter CACHE KEY threading', () => {
   it('flag OFF → the historical geometry-only key, byte-for-byte', () => {
-    expect(leaseDownloadFilterKey(1920, 1080, null)).toBe('1920x1080')
+    expect(leaseDownloadFilterKey(1920, 1080, null, 'nv12')).toBe('1920x1080:nv12')
   })
 
   it('flag ON → the resolved color is folded into the key', () => {
     const color = resolveSourceColor(SPC_BT709, RANGE_MPEG)
-    expect(leaseDownloadFilterKey(1920, 1080, color)).toBe(`1920x1080:rgb:${sourceColorKey(color)}`)
+    expect(leaseDownloadFilterKey(1920, 1080, color, 'nv12')).toBe(
+      `1920x1080:nv12:rgb:${sourceColorKey(color)}`,
+    )
   })
 
   it('flag ON → a colorspace/range TRANSITION changes the key so the graph rebuilds', () => {
     const a = resolveSourceColor(SPC_BT709, RANGE_MPEG) // bt709 / limited
     const b = resolveSourceColor(SPC_SMPTE170M, RANGE_JPEG) // bt601 / full
-    expect(leaseDownloadFilterKey(1920, 1080, a)).not.toBe(leaseDownloadFilterKey(1920, 1080, b))
+    expect(leaseDownloadFilterKey(1920, 1080, a, 'nv12')).not.toBe(
+      leaseDownloadFilterKey(1920, 1080, b, 'nv12'),
+    )
   })
 
   it('flag ON → same color + geometry reuses the same key (cache hit)', () => {
     const a = resolveSourceColor(SPC_UNSPECIFIED, RANGE_UNSPECIFIED)
     const b = resolveSourceColor(SPC_UNSPECIFIED, RANGE_UNSPECIFIED)
-    expect(leaseDownloadFilterKey(1920, 1080, a)).toBe(leaseDownloadFilterKey(1920, 1080, b))
+    expect(leaseDownloadFilterKey(1920, 1080, a, 'nv12')).toBe(
+      leaseDownloadFilterKey(1920, 1080, b, 'nv12'),
+    )
   })
 })
 

@@ -49,3 +49,8 @@ draws a track's path uses it; colour and stroke stay with the renderer.
 Review only — no guard refuses a new path implementation. The shared module is
 pinned by `packages/types/src/geometry/__tests__/subject-path.spec.ts`; the
 admin overlay's spec runs through it.
+
+## Amendment — 2026-12-24
+
+[D1249](adr-1249-a-rules-picture-is-the-clean-frame-a-crop-or-nothing-and-only-the-debug-tools-draw.md): the rule flag `showSubjectPath` is gone. The path is drawn on the debug still and sent as data
+in the review set, both from this one geometry.

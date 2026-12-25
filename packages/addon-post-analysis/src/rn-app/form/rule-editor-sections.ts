@@ -59,7 +59,6 @@ export const NC_VIEWER_SECTION_FIELDS: Readonly<
     'replacesSilenceSec',
     'snoozeOptions',
     'snoozeAllowGlobal',
-    'askVerdict',
     'confirm',
   ],
 }

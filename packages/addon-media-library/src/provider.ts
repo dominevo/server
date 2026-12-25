@@ -84,6 +84,11 @@ export function createMediaLibraryProvider(
       store.listAlbumVideos(caller.userId, albumId, language),
     listEpisodes: ({ seriesId, seasonNumber, language, caller }) =>
       store.listEpisodes(caller.userId, seriesId, seasonNumber, language),
+    // The catalog is the household's; whether the series exists for this person is the browser's answer.
+    listAbsentEpisodes: async ({ seriesId, seasonNumber, caller }) =>
+      (await browser.sees(caller.userId, seriesId))
+        ? follows.absentEpisodes(seriesId, seasonNumber)
+        : null,
     getItem: ({ itemId, language, caller }) => store.getItem(caller.userId, itemId, language),
     getPlaybackLinks: async ({ itemId, caller }) =>
       (await mintPlaybackLinksFor({ store, signer }, caller.userId, itemId))?.links ?? null,
@@ -91,12 +96,14 @@ export function createMediaLibraryProvider(
       store.search(caller.userId, query, limit, language),
     // The person a list is read for is the session's, never a field of the request; the request's
     // own fields are named one by one, so nothing else it carried reaches the list.
-    browse: ({ section, language, limit, cursor, sort, filters, caller }) =>
+    browse: ({ section, language, limit, cursor, sort, filters, shelf, playable, caller }) =>
       browser.browse(caller.userId, {
         section,
         language,
         limit,
         cursor,
+        shelf,
+        playable,
         sort: sort === undefined ? undefined : { by: sort.by, direction: sort.direction },
         filters:
           filters === undefined
@@ -114,7 +121,7 @@ export function createMediaLibraryProvider(
     listRecentlyAdded: ({ limit, language, caller }) =>
       store.listRecentlyAdded(caller.userId, limit, language),
     listWatchlist: ({ limit, offset, language, caller }) =>
-      store.listWatchlist(caller.userId, limit, offset, language),
+      browser.listWatchlist(caller.userId, { limit, offset, language }),
     setWatchlisted: ({ itemId, on, caller }) =>
       audited(
         audit,

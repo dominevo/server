@@ -52,6 +52,19 @@ describe('BridgeHost', () => {
     expect(host.accessory?.category).toBe(Categories.BRIDGE)
   })
 
+  it('a publish that failed leaves nothing behind, so the same accessory can be tried again', async () => {
+    const publish = vi.fn(async (_bridge: Accessory) => {})
+    publish.mockRejectedValueOnce(new Error('no such interface'))
+    const { host } = makeHost(publish)
+    await expect(host.add(accessory('a'))).rejects.toThrow('no such interface')
+    expect(host.size).toBe(0)
+
+    expect(await host.add(accessory('a'))).toBe(true)
+    expect(host.size).toBe(1)
+    // A new bridge: HAP adds a suffix to the name on a first publish, also on one that then fails.
+    expect(publish.mock.calls[1]?.[0]).not.toBe(publish.mock.calls[0]?.[0])
+  })
+
   it('knows what it holds, and lets go', async () => {
     const { host } = makeHost()
     const a = accessory('a')
@@ -67,6 +80,23 @@ describe('BridgeHost', () => {
     await host.add(accessory('a'))
     host.remove(accessory('stranger'))
     expect(host.size).toBe(1)
+  })
+
+  it('holds the accessory itself, not another one built for the same device', async () => {
+    const { host } = makeHost()
+    const a = accessory('a')
+    await host.add(a)
+    const rebuilt = accessory('a')
+    expect(host.holds(rebuilt)).toBe(false)
+    host.remove(rebuilt)
+    expect(host.holds(a)).toBe(true)
+  })
+
+  it('publishes nothing once it was torn down', async () => {
+    const { host, publish } = makeHost()
+    await host.dispose()
+    await host.add(accessory('a'))
+    expect(publish).not.toHaveBeenCalled()
   })
 
   it('REFUSES past the ceiling instead of letting hap-nodejs throw', async () => {

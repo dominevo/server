@@ -3,17 +3,16 @@
  * titles, the resolution badge and its buttons) and the seek bar with the
  * elapsed and remaining clocks.
  */
-import React, { useMemo, useRef, useState } from 'react'
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native'
+import React from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from './media-tokens.js'
 import { formatClock } from './media-progress.js'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 import { PlayerActionButton, type PlayerAction } from './MediaPlayerControls.js'
-import { useLatest } from './use-latest.js'
 import { chapterIndexAt, chapterName, chapterTicks, type PlayerChapter } from './media-chapters.js'
 import { scrubPositionMs } from './media-trickplay.js'
-import { scrubBegin, scrubEnd, scrubMove, type ScrubState } from './media-seek-gesture.js'
+import { useBarScrub } from './use-bar-scrub.js'
 import { PlayerScrubPreview, SCRUB_PREVIEW_WIDTH } from './MediaPlayerScrub.js'
 import type { TrickplayData } from './use-trickplay.js'
 
@@ -102,41 +101,8 @@ export function PlayerSeekBar({
 }: PlayerSeekBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const trackWidth = useRef(0)
-  const scrubRef = useRef<ScrubState | null>(null)
-  const [scrubX, setScrubX] = useState<number | null>(null)
-  const [width, setWidth] = useState(0)
-
-  const begin = useLatest((x: number): void => {
-    const next = scrubBegin(x)
-    scrubRef.current = next
-    setScrubX(next.x)
-    onScrubbing?.(true)
-  })
-  const move = useLatest((dx: number): void => {
-    const next = scrubMove(scrubRef.current, dx)
-    scrubRef.current = next
-    setScrubX(next === null ? null : next.x)
-  })
-  const finish = useLatest((commit: boolean): void => {
-    const target = scrubEnd(scrubRef.current, commit, trackWidth.current, durationMs)
-    scrubRef.current = null
-    setScrubX(null)
-    onScrubbing?.(false)
-    if (target !== null) onSeek(target)
-  })
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: (e) => begin(e.nativeEvent.locationX),
-        onPanResponderMove: (_e, g) => move(g.dx),
-        onPanResponderRelease: () => finish(true),
-        onPanResponderTerminate: () => finish(false),
-      }),
-    [begin, move, finish],
-  )
+  const scrub = useBarScrub({ durationMs, onSeek, onScrubbing })
+  const { x: scrubX, width } = scrub
 
   const scrubMs = scrubX === null ? null : scrubPositionMs(scrubX, width, durationMs)
   const shownMs = scrubMs ?? positionMs
@@ -165,11 +131,8 @@ export function PlayerSeekBar({
           accessibilityRole="adjustable"
           accessibilityLabel={t('media.player.seek')}
           style={styles.trackHit}
-          onLayout={(e) => {
-            trackWidth.current = e.nativeEvent.layout.width
-            setWidth(e.nativeEvent.layout.width)
-          }}
-          {...responder.panHandlers}
+          onLayout={scrub.onLayout}
+          {...scrub.handlers}
         >
           <View
             pointerEvents="none"

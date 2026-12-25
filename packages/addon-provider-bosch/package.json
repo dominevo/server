@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-bosch",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Bosch smart-home device-provider addons for Dominevo — SHC, Home Connect, and HomeCom cloud integrations (scaffold)",
   "keywords": [
     "dominevo",
@@ -142,7 +142,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.205"
+      "server": ">=0.1.211"
     }
   },
   "files": [
