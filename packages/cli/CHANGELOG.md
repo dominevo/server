@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.84] - 2026-12-25
+
 ### Changed
 
 - The API catalogue lists the alarm marker a notification button can carry
 - The API catalogue knows the Net tools calls for file info, reading a part of a file and saving a text
 - The MCP tool descriptions no longer carry internal wording, and the tool that lists the notification rules no longer names a removed rule kind
 - The pairing, Coral and calibration answers of the MCP tools no longer carry internal decision numbers
-
 - The API catalogue knows the new fields of a personal device report
+
 ## [0.1.83] - 2026-12-25
 
 ### Changed

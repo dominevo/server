@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-25
+
 ### Changed
 
 - The state of a TV no longer carries the signed address of the video it plays, which let anybody who sees the TV open it

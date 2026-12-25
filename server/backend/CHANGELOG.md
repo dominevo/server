@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.215] - 2026-12-25
+
 ### Changed
 
 - A node that restarts for an update reports the version it really runs, and an online nobody confirmed after a restart is marked as assumed (#1580)

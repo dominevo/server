@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-25
+
 ### Changed
 
 - A camera counts as reached as soon as it answers a login, so its return after a restart is reported when it is real (#1580)

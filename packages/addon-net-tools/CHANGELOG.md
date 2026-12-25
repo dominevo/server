@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-25
+
 ### Added
 
 - Files: tap a file to open it (text, growing logs, images, video, audio, PDF), share it without leaving a copy on the device, and edit a text of up to 256 KB; it needs an up-to-date viewer app, an older one keeps downloading

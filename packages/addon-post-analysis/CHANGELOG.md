@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.95] - 2026-12-25
+
+### Added
+
+- Alarm notifications tell the app what each alarm button does, so a coming app version can draw its own alarm controls
+- After a change of owner of a phone linked to a camera, the camera's sensor events no longer show the new owner where the former owner was
+
 ### Changed
 
 - An update of the hub and its nodes is one notification, sent when it is over, with the version, the nodes and the addons; a node that fails is announced at once by name (#1580)
@@ -14,11 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A successful update makes no sound between 22:00 and 07:00, and "update available" is no longer sent for what an update is already installing (#1580)
 - After a restart a camera is no longer announced as back online or not recording when nothing about it changed (#1580)
 - Alarm notifications: in the Dominevo app and in notifiers that can ask for the phone's unlock, Disarm, Bypass until disarm and Arm anyway ask for it first; other notifiers and plain arming work as before
-
-### Added
-
-- Alarm notifications tell the app what each alarm button does, so a coming app version can draw its own alarm controls
-- After a change of owner of a phone linked to a camera, the camera's sensor events no longer show the new owner where the former owner was
 
 ## [0.1.94] - 2026-12-25
 
