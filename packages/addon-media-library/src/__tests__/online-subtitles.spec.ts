@@ -55,7 +55,7 @@ describe('online subtitles', () => {
     const quota: { value: OpenSubtitlesQuota | null } = { value: null }
     const { client, searched } = fakeClient(quota)
     const service = createSubtitleService({
-      lookup: (id) => store.subtitleLookup(id),
+      lookup: (userId, id) => store.subtitleLookup(userId, id),
       client,
       store: online,
       configured: async () => true,
@@ -68,7 +68,7 @@ describe('online subtitles', () => {
   it('a fetched subtitle is a sidecar the existing lister returns, and getItem exposes it', async () => {
     const { store, service } = await rig()
     expect(await store.subtitleSidecars('ann', ITEM)).toEqual([])
-    const track = await service.fetch(ITEM, 777, 'en')
+    const track = await service.fetch('ann', ITEM, 777, 'en')
     const listed = await store.subtitleSidecars('ann', ITEM)
     expect(listed.map((sidecar) => sidecar.id)).toEqual([track.id])
     expect(listed[0]).toMatchObject({ language: 'en', format: 'srt' })
@@ -79,7 +79,7 @@ describe('online subtitles', () => {
 
   it('search asks with the ids of the item and the moviehash of its file', async () => {
     const { service, searched } = await rig()
-    await service.search(ITEM, 'en')
+    await service.search('ann', ITEM, 'en')
     expect(searched).toEqual([
       expect.objectContaining({
         kind: 'movie',
@@ -92,7 +92,7 @@ describe('online subtitles', () => {
   it('the quota is unknown before a download and read from its answer after', async () => {
     const { service } = await rig()
     expect(await service.quota()).toEqual({ configured: true, remaining: null, resetAt: null })
-    await service.fetch(ITEM, 1)
+    await service.fetch('ann', ITEM, 1)
     expect(await service.quota()).toEqual({
       configured: true,
       remaining: 19,
@@ -102,7 +102,7 @@ describe('online subtitles', () => {
 
   it('an unknown item is refused before anything is requested', async () => {
     const { service, searched } = await rig()
-    await expect(service.search('nope', 'en')).rejects.toMatchObject({ code: 'not-found' })
+    await expect(service.search('ann', 'nope', 'en')).rejects.toMatchObject({ code: 'not-found' })
     expect(searched).toEqual([])
   })
 
@@ -133,7 +133,7 @@ describe('online subtitles', () => {
     log: ReturnType<typeof wideLogger>,
   ) {
     return createSubtitleService({
-      lookup: (id) => store.subtitleLookup(id),
+      lookup: (userId, id) => store.subtitleLookup(userId, id),
       client,
       store: online,
       configured: async () => true,
@@ -157,7 +157,7 @@ describe('online subtitles', () => {
     const log = wideLogger()
     const { client } = fakeClient({ value: null })
     const service = serviceOver(store, online, client, log)
-    await expect(service.fetch(ITEM, 5, 'en')).rejects.toMatchObject({ code: 'save-failed' })
+    await expect(service.fetch('ann', ITEM, 5, 'en')).rejects.toMatchObject({ code: 'save-failed' })
     expect(log.lines).toContainEqual(
       expect.objectContaining({
         level: 'error',
@@ -178,7 +178,7 @@ describe('online subtitles', () => {
       download: async () => ({ content: 'this is not a subtitle' }),
     }
     await expect(
-      serviceOver(store, online, client, log).fetch(ITEM, 5, 'en'),
+      serviceOver(store, online, client, log).fetch('ann', ITEM, 5, 'en'),
     ).rejects.toMatchObject({ code: 'not-found' })
     expect(log.lines).toContainEqual(
       expect.objectContaining({
@@ -215,7 +215,7 @@ describe('online subtitles', () => {
       configured: async () => true,
       logger: log,
     })
-    await expect(service.fetch('x', 1)).rejects.toMatchObject({ code: 'not-found' })
+    await expect(service.fetch('ann', 'x', 1)).rejects.toMatchObject({ code: 'not-found' })
     expect(downloads).toBe(0)
     expect(log.lines).toContainEqual(
       expect.objectContaining({
@@ -228,7 +228,7 @@ describe('online subtitles', () => {
   it('a hostile language degrades to no language segment and stays inside the store', async () => {
     const { store, service } = await rig()
     for (const hostile of ['../x', 'en/../../etc', 'e n', '']) {
-      const track = await service.fetch(ITEM, 9, hostile)
+      const track = await service.fetch('ann', ITEM, 9, hostile)
       expect(track.language).toBeNull()
     }
     const listed = await store.subtitleSidecars('ann', ITEM)
@@ -250,8 +250,12 @@ describe('online subtitles', () => {
       now: () => 0,
     })
     const service = serviceOver(store, online, client, wideLogger())
-    await expect(service.fetch(ITEM, 1, 'en')).rejects.toMatchObject({ code: 'not-configured' })
-    await expect(service.search(ITEM, 'en')).rejects.toMatchObject({ code: 'not-configured' })
+    await expect(service.fetch('ann', ITEM, 1, 'en')).rejects.toMatchObject({
+      code: 'not-configured',
+    })
+    await expect(service.search('ann', ITEM, 'en')).rejects.toMatchObject({
+      code: 'not-configured',
+    })
     expect(requested).toEqual([])
   })
 

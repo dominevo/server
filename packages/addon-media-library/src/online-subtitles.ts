@@ -71,7 +71,8 @@ export class OnlineSubtitleStore implements OnlineSubtitleSource {
 }
 
 export interface SubtitleServiceDeps {
-  readonly lookup: (itemId: string) => Promise<SubtitleLookup | null>
+  /** What is searched for an item, as this person may see it; `null` is the system itself. */
+  readonly lookup: (userId: string | null, itemId: string) => Promise<SubtitleLookup | null>
   readonly client: OpenSubtitlesClient
   readonly store: OnlineSubtitleStore
   /** Whether the key, username and password are all set. */
@@ -81,8 +82,17 @@ export interface SubtitleServiceDeps {
 }
 
 export interface SubtitleService {
-  search(itemId: string, language: string): Promise<readonly SubtitleSearchResult[]>
-  fetch(itemId: string, fileId: number, language?: string): Promise<ExternalSubtitle>
+  search(
+    userId: string | null,
+    itemId: string,
+    language: string,
+  ): Promise<readonly SubtitleSearchResult[]>
+  fetch(
+    userId: string | null,
+    itemId: string,
+    fileId: number,
+    language?: string,
+  ): Promise<ExternalSubtitle>
   quota(): Promise<{
     readonly configured: boolean
     readonly remaining: number | null
@@ -92,8 +102,8 @@ export interface SubtitleService {
 
 export function createSubtitleService(deps: SubtitleServiceDeps): SubtitleService {
   const hash = deps.hash ?? hashFile
-  const known = async (itemId: string): Promise<SubtitleLookup> => {
-    const found = await deps.lookup(itemId)
+  const known = async (userId: string | null, itemId: string): Promise<SubtitleLookup> => {
+    const found = await deps.lookup(userId, itemId)
     if (found === null) {
       deps.logger.info('subtitle search refused: unknown item', {
         tags: { itemId },
@@ -109,8 +119,8 @@ export function createSubtitleService(deps: SubtitleServiceDeps): SubtitleServic
   })
 
   return {
-    async search(itemId, language) {
-      const item = await known(itemId)
+    async search(userId, itemId, language) {
+      const item = await known(userId, itemId)
       const moviehash = item.filePath === null ? null : await hash(item.filePath)
       try {
         const results = await deps.client.search({ ...item, language, moviehash })
@@ -128,8 +138,8 @@ export function createSubtitleService(deps: SubtitleServiceDeps): SubtitleServic
       }
     },
 
-    async fetch(itemId, fileId, language) {
-      const item = await known(itemId)
+    async fetch(userId, itemId, fileId, language) {
+      const item = await known(userId, itemId)
       // Nothing is spent on an item no player can play: the check is before the download.
       if (item.filePath === null) {
         deps.logger.info('subtitle fetch refused: the item has no file', {

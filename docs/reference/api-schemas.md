@@ -5970,6 +5970,7 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `userId`: `string`
 - `username`: `string`
 - `maxAge`: `0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null`
+- `showUnrated`: `boolean`
 - `unreadable`: `boolean`
 - `sees`: `MediaTitleCountsSchema \| null`
 

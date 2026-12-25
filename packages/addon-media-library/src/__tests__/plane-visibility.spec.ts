@@ -322,11 +322,16 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
 
   it.each(PLANES)('%s: an age limit closes it for that person alone', async (_n, path) => {
     // The scanned titles carry no rating: under a limit none of them is served.
-    await rig.store.ageLimits.set('ann', 18)
+    await rig.store.ageLimits.set('ann', { maxAge: 18 })
     for (const itemId of [MOVIE, EPISODE])
       expect((await rig.get(await path(itemId), person('ann'))).status, itemId).toBe(404)
     expect((await rig.get(await path(MOVIE), person('bob'))).status).toBe(200)
-    await rig.store.ageLimits.set('ann', null)
+    await rig.store.ageLimits.set('ann', { showUnrated: true })
+    for (const itemId of [MOVIE, EPISODE])
+      expect((await rig.get(await path(itemId), person('ann'))).status, itemId).toBe(200)
+    await rig.store.ageLimits.set('ann', { showUnrated: false })
+    expect((await rig.get(await path(MOVIE), person('ann'))).status).toBe(404)
+    await rig.store.ageLimits.set('ann', { maxAge: null })
     expect((await rig.get(await path(MOVIE), person('ann'))).status).toBe(200)
   })
 
@@ -451,7 +456,8 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
   })
 
   describe('a film already being sent', () => {
-    const SIZE = 256 * 1024 * 1024
+    /** Well over what the sockets hold, so a cut shows; small, so a busy machine still reads it all. */
+    const SIZE = 32 * 1024 * 1024
     /** No byte for this long: the addon sends nothing more (the hub's proxy keeps the client waiting). */
     const IDLE_MS = 1_500
     /** Read one chunk, act, then read on: the bytes received, and whether they stopped short of the end. */
@@ -496,7 +502,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     })
 
     it('is cut when that person gets an age limit it does not pass', async () => {
-      const seen = await watch('ann', () => rig.store.ageLimits.set('ann', 6))
+      const seen = await watch('ann', () => rig.store.ageLimits.set('ann', { maxAge: 6 }))
       expect(seen.cut).toBe(true)
     })
 
@@ -563,9 +569,12 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     it('stops once its person gets an age limit the title does not pass', async () => {
       const video = relative((await linksOf('ann', MOVIE))?.video ?? '')
       expect((await rig.get(video, {})).status).toBe(200)
-      await rig.store.ageLimits.set('ann', 6)
+      await rig.store.ageLimits.set('ann', { maxAge: 6 })
       expect((await rig.get(video, {})).status).not.toBe(200)
       expect(await linksOf('ann', MOVIE)).toBeNull()
+      // The switch that shows what has no rating opens the same link again.
+      await rig.store.ageLimits.set('ann', { showUnrated: true })
+      expect((await rig.get(video, {})).status).toBe(200)
     })
 
     it('stops with the next request once the title is hidden from its person, whoever holds it', async () => {

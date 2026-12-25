@@ -311,8 +311,8 @@ export class LibraryStore {
 
   /** What an administrator decided about `userId`. Throws when any of it cannot be read. */
   async ruleFor(userId: string): Promise<PersonRule> {
-    const [hidden, maxAge] = await Promise.all([this.blocks.of(userId), this.ageLimits.of(userId)])
-    return { hidden, maxAge }
+    const [hidden, limit] = await Promise.all([this.blocks.of(userId), this.ageLimits.of(userId)])
+    return { hidden, ...limit }
   }
 
   /** `rows` without what the caller may not see. */
@@ -895,9 +895,15 @@ export class LibraryStore {
     return [...beside, ...online]
   }
 
-  /** What an online subtitle search needs about `itemId`; an episode asks by its series' ids. `null` when the item is unknown. */
-  async subtitleLookup(itemId: string): Promise<SubtitleLookup | null> {
-    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+  /**
+   * What an online subtitle search needs about `itemId`; an episode asks by its series' ids. `null`
+   * when the item is unknown, or `userId` may not see it. The system's own call names no person: `null`.
+   */
+  async subtitleLookup(userId: string | null, itemId: string): Promise<SubtitleLookup | null> {
+    const item =
+      userId === null
+        ? (await this.queryItems({ where: { id: itemId }, limit: 1 }))[0]
+        : await this.visibleItem(userId, itemId)
     if (item === undefined) return null
     if (item.kind === 'album' || item.kind === 'video') {
       // A video has no online identity: an id-less search would only spend the quota.

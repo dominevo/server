@@ -337,8 +337,8 @@ The app never holds the library: it sends the section, the filters, the sort and
   be read never looks empty.
 - **What a person may see** is one rule, `LibraryBrowser.mayShow(userId)`. Both methods, the
   facet counts and the person pages take it with the index (`viewFor`), My list without it
-  (`seenAmong`), so a later rule (an age limit) has one place to land. The user is the caller's; the provider picks named fields from the
-  input and never spreads it.
+  (`seenAmong`). The rule holds the hidden titles, the person's age limit and its switch for what has no
+  rating (D1255). The user is the caller's; the provider picks named fields from the input and never spreads it.
 - **Watched state** (not watched, in progress, watched) is computed from that person's progress
   rows only and cached per person (`WatchStates`); a progress write or a new index drops it.
 - **Filters**: state, genre (series and movies) and decade of release. The counts beside each
@@ -347,7 +347,7 @@ The app never holds the library: it sends the section, the filters, the sort and
   the other filters exclude it: a group never disappears because of another one. `total` is
   what matches, `sectionTotal` what the section
   holds; the app tells "nothing here yet" from "nothing with these filters" by the two.
-  **The age rating filter is not built**: the library has no per-person age limit yet.
+  The age filter (`ages`) reads the same table of ratings as the limit.
 - **Sort**: title, date added, release year, last watched. Titles are ordered with an
   `Intl.Collator` of the asked language, cached per language (`LanguageTexts`).
 - **The cursor** is the sort key plus the id of the last item sent, never an offset, so a page

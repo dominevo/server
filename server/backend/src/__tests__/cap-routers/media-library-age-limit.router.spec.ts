@@ -18,7 +18,14 @@ async function call(
   return { ok: outcome.ok, seen: spy.mock.calls[0]?.[0] }
 }
 
-const PERSON = { userId: 'kid', username: 'Kid', maxAge: 12, unreadable: false, sees: null }
+const PERSON = {
+  userId: 'kid',
+  username: 'Kid',
+  maxAge: 12,
+  showUnrated: false,
+  unreadable: false,
+  sees: null,
+}
 const LIMITS = { people: [PERSON], unrated: { movies: 0, series: 0 } }
 
 describe('media-library age limit: who may read and set it', () => {
@@ -40,19 +47,29 @@ describe('media-library age limit: who may read and set it', () => {
   })
 
   it('an age that is not one of the steps is refused before the provider', async () => {
-    for (const maxAge of [13, -1, 99, '12', undefined]) {
+    for (const maxAge of [13, -1, 99, '12']) {
       const refused = await call('admin', 'setAgeLimit', { userId: 'kid', maxAge }, PERSON)
       expect(refused, String(maxAge)).toEqual({ ok: false, seen: undefined })
     }
   })
 
+  it('one field alone reaches the provider alone; neither, or a switch that is no boolean, is refused', async () => {
+    const one = await call('admin', 'setAgeLimit', { userId: 'kid', showUnrated: true }, PERSON)
+    expect(one.seen).toMatchObject({ userId: 'kid', showUnrated: true })
+    expect(one.seen).not.toHaveProperty('maxAge')
+    for (const input of [{}, { showUnrated: 'yes' }]) {
+      const refused = await call('admin', 'setAgeLimit', { userId: 'kid', ...input }, PERSON)
+      expect(refused, JSON.stringify(input)).toEqual({ ok: false, seen: undefined })
+    }
+  })
+
   it('getAgeLimit is asked for the person of the session, whatever the input says', async () => {
-    const honest = await call('user', 'getAgeLimit', {}, { maxAge: 12 })
+    const honest = await call('user', 'getAgeLimit', {}, { maxAge: 12, showUnrated: false })
     const spoofed = await call(
       'user',
       'getAgeLimit',
       { userId: 'root', caller: { userId: 'root', isAdmin: true } },
-      { maxAge: 12 },
+      { maxAge: 12, showUnrated: false },
     )
     expect(honest.ok).toBe(true)
     expect(honest.seen?.['caller']).toMatchObject({ isAdmin: false })

@@ -33,23 +33,33 @@ shelves, the next episode, the watchlist, casts, media files and playback links 
 - A rating between two steps belongs to the next one up, so a title never passes a limit its rating is above.
 - An episode follows the rating of its series unless it has its own. With its own, that one decides in
   both directions, even when the series itself is out of reach.
-- A title with no rating, or with one the table does not hold, is NOT shown to a person with any limit. An
-  unknown rating is logged once per text.
+- A title with no rating, or with one the table does not hold, is NOT shown to a person with a limit, and
+  neither are home videos and albums, which never have one. An administrator can show all of these to one
+  person with a switch stored with the limit (`showUnrated`, off by default). This is the operator's
+  decision of 25 December 2026. The switch says nothing about a known rating: above the limit it stays
+  hidden. Without a limit the switch has no effect. An unknown rating is logged once per text.
+- Limit and switch are changed together or one at a time. A change of one keeps the other, also when two
+  administrators write at once.
 - A limit that cannot be read answers like hidden titles that cannot be read: an error, 503 on the media
   planes. A stored value that is not a step stops that person alone, until an administrator sets it again.
-- Titles outside the library (`searchElsewhere`) are not offered to a person with a limit: the hub does not
-  know their rating.
+- Titles outside the library (`searchElsewhere`) are not offered to a person with a limit, whatever the
+  switch says: the switch is about what this library holds.
+- Subtitle search and fetch take an item id, so they ask the same rule. A call with no person behind it
+  (the system's own) is not limited.
 
 ## Consequences
 
-- Videos and albums never have a rating, so a person with a limit sees none of them.
-- `listAgeLimits` tells the administrator how many titles have no known age, and how many titles each
-  person can see.
+- With the switch off, a person with a limit sees no home video and no album.
+- `listAgeLimits` tells the administrator how many movies and series have no known age, and how many each
+  person can see with their limit and switch. It does not count home videos.
+- "Now ready" events do not pass through this rule. The notification goes to the targets of its
+  notification rule, and the live event stream to every person with all devices, so both can name a title
+  its reader cannot open.
 - A person with a limit costs one more read of the series when episodes are listed. Nobody else does.
 - An episode above its series' rating still counts in how much of the series is watched.
 
 Rejected: **an unknown rating as "for everyone"**, because the limit would then promise something nobody
-checked. Rejected: **a second filter at the edge of the API**, because the media planes and links do not
+checked; the switch makes it a choice for one person. Rejected: **a second filter at the edge of the API**, because the media planes and links do not
 pass through it and the counts would not agree with the lists.
 
 ## Enforcement

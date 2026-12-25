@@ -1,11 +1,17 @@
 import type { MediaAgeStep } from '@dominevo/types'
 
-/** What an administrator decided about one person. */
-export interface PersonRule {
-  /** The titles hidden from them by hand. */
-  readonly hidden: ReadonlySet<string>
+/** The age limit of one person. */
+export interface AgeLimit {
   /** The highest age they may see; `null` without a limit. */
   readonly maxAge: MediaAgeStep | null
+  /** Under a limit, what has no known age is shown too. Without a limit it changes nothing. */
+  readonly showUnrated: boolean
+}
+
+/** What an administrator decided about one person. */
+export interface PersonRule extends AgeLimit {
+  /** The titles hidden from them by hand. */
+  readonly hidden: ReadonlySet<string>
 }
 
 /** What the rule needs of an item, a title or something under one. */
@@ -18,12 +24,6 @@ export interface JudgedItem {
 }
 
 /**
- * A title whose age nobody knows, for a person with a limit: not shown. The limit is a promise about
- * what they cannot see, and an unknown age is no reason to believe it is kept.
- */
-const UNRATED_PASSES_A_LIMIT = false
-
-/**
  * THE rule of who sees what. Every list, count, search result, shelf, item and media file is cut by
  * it, from the rows (`LibraryStore`) or from the index (`LibraryBrowser`), and by nothing after it.
  */
@@ -31,5 +31,5 @@ export function maySee(rule: PersonRule, item: JudgedItem): boolean {
   if (rule.hidden.has(item.id)) return false
   if (item.parentId !== null && rule.hidden.has(item.parentId)) return false
   if (rule.maxAge === null) return true
-  return item.age === null ? UNRATED_PASSES_A_LIMIT : item.age <= rule.maxAge
+  return item.age === null ? rule.showUnrated : item.age <= rule.maxAge
 }

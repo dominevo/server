@@ -368,7 +368,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
     const subtitles = createSubtitleService({
-      lookup: (itemId) => store.subtitleLookup(itemId),
+      lookup: (userId, itemId) => store.subtitleLookup(userId, itemId),
       client: createOpenSubtitlesClient({
         fetch: httpRemoteFetch,
         credentials: async () => resolveOpenSubtitles(await this.readSettings()),

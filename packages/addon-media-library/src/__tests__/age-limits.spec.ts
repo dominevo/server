@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
   CapCaller,
@@ -14,6 +15,7 @@ import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { createMediaLibraryProvider } from '../provider.js'
 import { AGE_LIMITS, FILES, ITEMS, type ItemRow } from '../rows.js'
+import { createSubtitleService, OnlineSubtitleStore } from '../online-subtitles.js'
 import { ScanController } from '../scan-controller.js'
 import { StreamingSearch } from '../streaming.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
@@ -86,6 +88,22 @@ const LIBRARY: readonly ItemRow[] = [
   episode('e-a1', 's-adult', 1),
   episode('e-a2', 's-adult', 2, { details: rated('TV-Y') }),
 ]
+/** What has no rating of any kind: home videos, an album, a series nobody rated. */
+const UNRATED: readonly ItemRow[] = [
+  itemRow({ id: 'v-home', kind: 'video', title: 'Lantern Party', filePath: '/m/v-home.mkv' }),
+  itemRow({ id: 'a-trips', kind: 'album', title: 'Lantern Trips' }),
+  itemRow({
+    id: 'v-trip',
+    kind: 'video',
+    title: 'Lantern Trip',
+    parentId: 'a-trips',
+    topLevel: false,
+    filePath: '/m/v-trip.mkv',
+  }),
+  itemRow({ id: 's-none', kind: 'series', title: 'Lantern Shed' }),
+  episode('e-n1', 's-none', 1),
+  episode('e-n2', 's-none', 2),
+]
 const SEEN_BY_KID = ['m-all', 'm-ten', 's-kid']
 
 const ids = (rows: readonly { readonly id: string }[]): string[] =>
@@ -97,6 +115,8 @@ describe('an age limit holds wherever the library is read', () => {
   let provider: IMediaLibraryProvider
   let broken: boolean
   let elsewhere: number
+  /** Requests the online subtitle service got. */
+  let asked: string[]
   const clock = { now: 1_000 }
   const logger = recordingLogger()
   const audit = recordingAudit()
@@ -104,35 +124,19 @@ describe('an age limit holds wherever the library is read', () => {
   const limit = (userId: string, maxAge: MediaAgeStep | null) =>
     provider.setAgeLimit({ userId, maxAge, caller: ROOT })
 
-  beforeEach(async () => {
-    real = await openRealDb()
-    logger.lines.length = 0
-    audit.events.length = 0
-    broken = false
-    elsewhere = 0
-    const db: LibraryDb = {
-      ...real.db,
-      query: async (collection, filter, columns) => {
-        if (collection === AGE_LIMITS && broken) throw new Error('store unreachable')
-        return real.db.query(collection, filter, columns)
-      },
-    }
-    store = new LibraryStore(
-      db,
-      logger,
-      () => 'en',
-      () => clock.now,
-    )
-    await store.init()
+  const showUnrated = (userId: string, on: boolean) =>
+    provider.setAgeLimit({ userId, showUnrated: on, caller: ROOT })
+
+  const seed = async (rows: readonly ItemRow[]): Promise<void> => {
     await real.db.upsertMany(
       ITEMS,
       ['id'],
-      LIBRARY.map((row) => asDb({ translations: null, details: null, recentAt: null, ...row })),
+      rows.map((row) => asDb({ translations: null, details: null, recentAt: null, ...row })),
     )
     await real.db.upsertMany(
       FILES,
       ['path'],
-      LIBRARY.flatMap((row) =>
+      rows.flatMap((row) =>
         row.filePath === null
           ? []
           : [
@@ -151,6 +155,30 @@ describe('an age limit holds wherever the library is read', () => {
             ],
       ),
     )
+  }
+
+  beforeEach(async () => {
+    real = await openRealDb()
+    logger.lines.length = 0
+    audit.events.length = 0
+    broken = false
+    elsewhere = 0
+    asked = []
+    const db: LibraryDb = {
+      ...real.db,
+      query: async (collection, filter, columns) => {
+        if (collection === AGE_LIMITS && broken) throw new Error('store unreachable')
+        return real.db.query(collection, filter, columns)
+      },
+    }
+    store = new LibraryStore(
+      db,
+      logger,
+      () => 'en',
+      () => clock.now,
+    )
+    await store.init()
+    await seed(LIBRARY)
     const refused = async (): Promise<never> => {
       throw new Error('not used here')
     }
@@ -172,7 +200,24 @@ describe('an age limit holds wherever the library is read', () => {
       store,
       new ScanController(scanRig(db, logger).deps, async () => ARR_SOURCES, logger),
       streaming,
-      { search: refused, fetch: refused, quota: refused },
+      createSubtitleService({
+        lookup: (userId, itemId) => store.subtitleLookup(userId, itemId),
+        client: {
+          search: async () => {
+            asked.push('search')
+            return []
+          },
+          download: async () => {
+            asked.push('download')
+            return { content: '1\n00:00:01,000 --> 00:00:02,000\nhello\n' }
+          },
+          quota: () => null,
+        },
+        store: new OnlineSubtitleStore(join(real.dir, 'subtitles')),
+        configured: async () => true,
+        logger,
+        hash: async () => null,
+      }),
       new FollowService({
         db,
         logger,
@@ -291,7 +336,11 @@ describe('an age limit holds wherever the library is read', () => {
   })
 
   it('a stored limit that is no limit stops that person alone, until it is set again', async () => {
-    await real.db.upsertMany(AGE_LIMITS, ['userId'], [{ userId: 'kid', maxAge: 13, setAt: 1 }])
+    await real.db.upsertMany(
+      AGE_LIMITS,
+      ['userId'],
+      [{ userId: 'kid', maxAge: 13, showUnrated: false, setAt: 1 }],
+    )
     await expect(provider.listMovies({ caller: KID })).rejects.toThrow('age-limit-unreadable')
     expect((await provider.listMovies({ caller: ANN })).total).toBe(5)
     const kid = (await provider.listAgeLimits({})).people.find((person) => person.userId === 'kid')
@@ -299,9 +348,12 @@ describe('an age limit holds wherever the library is read', () => {
       userId: 'kid',
       username: 'Kid',
       maxAge: null,
+      showUnrated: false,
       unreadable: true,
       sees: null,
     })
+    // The switch alone would leave them with a limit nobody can name.
+    await expect(showUnrated('kid', true)).rejects.toThrow('age-limit-unreadable')
     expect(await limit('kid', 0)).toMatchObject({ maxAge: 0, unreadable: false })
   })
 
@@ -312,6 +364,7 @@ describe('an age limit holds wherever the library is read', () => {
           userId: 'ann',
           username: 'Ann',
           maxAge: null,
+          showUnrated: false,
           unreadable: false,
           sees: { movies: 5, series: 2 },
         },
@@ -319,6 +372,7 @@ describe('an age limit holds wherever the library is read', () => {
           userId: 'kid',
           username: 'Kid',
           maxAge: 12,
+          showUnrated: false,
           unreadable: false,
           sees: { movies: 2, series: 1 },
         },
@@ -326,16 +380,20 @@ describe('an age limit holds wherever the library is read', () => {
           userId: 'root',
           username: 'Root',
           maxAge: null,
+          showUnrated: false,
           unreadable: false,
           sees: { movies: 5, series: 2 },
         },
       ],
       unrated: { movies: 2, series: 0 },
     })
-    expect(await provider.getAgeLimit({ caller: KID })).toEqual({ maxAge: 12 })
+    expect(await provider.getAgeLimit({ caller: KID })).toEqual({ maxAge: 12, showUnrated: false })
     expect(await limit('kid', 0)).toMatchObject({ maxAge: 0, sees: { movies: 1, series: 1 } })
     expect(await limit('kid', null)).toMatchObject({ maxAge: null, sees: { movies: 5, series: 2 } })
-    expect(await provider.getAgeLimit({ caller: KID })).toEqual({ maxAge: null })
+    expect(await provider.getAgeLimit({ caller: KID })).toEqual({
+      maxAge: null,
+      showUnrated: false,
+    })
   })
 
   it('a limit for nobody is refused; each change is in the audit log with who made it', async () => {
@@ -351,6 +409,133 @@ describe('an age limit holds wherever the library is read', () => {
       },
       { action: 'age-limit', subject: { kind: 'user', id: 'ghost' }, outcome: 'failed' },
     ])
+  })
+
+  it('subtitles are not searched nor fetched for a title a person may not see', async () => {
+    for (const itemId of ['m-adult', 'm-none', 'e-a1', 'no-such-title']) {
+      const search = provider.searchSubtitles({ itemId, language: 'en', caller: KID })
+      await expect(search, itemId).rejects.toMatchObject({ code: 'not-found' })
+      const fetch = provider.fetchSubtitle({ itemId, fileId: 1, caller: KID })
+      await expect(fetch, itemId).rejects.toMatchObject({ code: 'not-found' })
+    }
+    expect(asked).toEqual([])
+    await provider.searchSubtitles({ itemId: 'm-ten', language: 'en', caller: KID })
+    await provider.searchSubtitles({ itemId: 'm-adult', language: 'en', caller: ANN })
+    await provider.fetchSubtitle({ itemId: 'm-ten', fileId: 1, caller: KID })
+    expect(asked).toEqual(['search', 'search', 'download'])
+    // Nobody in particular: the system's own call, which carries no person.
+    expect(await store.subtitleLookup(null, 'm-adult')).not.toBeNull()
+  })
+
+  describe('the switch that shows what has no rating, under a limit', () => {
+    beforeEach(() => seed(UNRATED))
+
+    /** Everything the switch decides, in each way it can be asked for. */
+    const seenBy = async (caller: CapCaller) => {
+      const found = await provider.searchLibrary({ query: 'lantern', limit: 60, caller })
+      return {
+        movies: ids((await provider.listMovies({ caller })).items),
+        videos: ids((await provider.listVideos({ caller })).items),
+        inAlbum: ids(await provider.listAlbumVideos({ albumId: 'a-trips', caller })),
+        browsed: (await provider.browse({ section: 'titles', caller })).total,
+        found: ids(found.titles.items),
+        episodes: ids(found.episodes.items),
+        continued: (await provider.listContinue({ caller })).map((entry) => entry.item.id),
+      }
+    }
+    const finishFirstEpisode = () =>
+      store.importProgress(
+        'kid',
+        { itemId: 'e-n1', positionMs: 1_000, durationMs: 1_000, updatedAt: 5, watched: true },
+        false,
+      )
+
+    it('off, none of it is there', async () => {
+      await finishFirstEpisode()
+      expect(await seenBy(KID)).toEqual({
+        movies: ['m-all', 'm-ten'],
+        videos: [],
+        inAlbum: [],
+        browsed: 3,
+        found: SEEN_BY_KID,
+        episodes: ['e-a2', 'e-k1', 'e-k3'],
+        continued: [],
+      })
+    })
+
+    it('on, all of it is there, and what is rated above the limit still is not', async () => {
+      await finishFirstEpisode()
+      await showUnrated('kid', true)
+      expect(await seenBy(KID)).toEqual({
+        movies: ['m-all', 'm-none', 'm-odd', 'm-ten'],
+        videos: ['a-trips', 'v-home'],
+        inAlbum: ['v-trip'],
+        browsed: 6,
+        found: ['a-trips', 'm-all', 'm-none', 'm-odd', 'm-ten', 's-kid', 's-none', 'v-home'],
+        episodes: ['e-a2', 'e-k1', 'e-k3', 'e-n1', 'e-n2'],
+        continued: ['e-n2'],
+      })
+    })
+
+    it('one title, its file and its links follow it', async () => {
+      const open = async (itemId: string) => [
+        (await provider.getItem({ itemId, caller: KID })) !== null,
+        (await store.playableFile('kid', itemId)) !== null,
+        (await provider.getPlaybackLinks({ itemId, caller: KID })) !== null,
+      ]
+      const unrated = ['m-none', 'm-odd', 'v-home', 'v-trip', 'e-n1']
+      for (const itemId of unrated)
+        expect(await open(itemId), itemId).toEqual([false, false, false])
+      await showUnrated('kid', true)
+      for (const itemId of unrated) expect(await open(itemId), itemId).toEqual([true, true, true])
+      for (const itemId of ['m-adult', 'e-a1', 'e-k2'])
+        expect(await open(itemId), itemId).toEqual([false, false, false])
+      await showUnrated('kid', false)
+      expect(await open('m-none')).toEqual([false, false, false])
+    })
+
+    it('the counts follow it, and one field never resets the other', async () => {
+      expect(await showUnrated('kid', true)).toMatchObject({
+        maxAge: 12,
+        showUnrated: true,
+        sees: { movies: 4, series: 2 },
+      })
+      expect(await limit('kid', 0)).toMatchObject({
+        maxAge: 0,
+        showUnrated: true,
+        sees: { movies: 3, series: 2 },
+      })
+      expect(await limit('kid', null)).toMatchObject({ maxAge: null, showUnrated: true })
+      expect(await provider.getAgeLimit({ caller: KID })).toEqual({
+        maxAge: null,
+        showUnrated: true,
+      })
+      expect(await limit('kid', 12)).toMatchObject({ maxAge: 12, showUnrated: true })
+      expect(await showUnrated('kid', false)).toMatchObject({
+        maxAge: 12,
+        showUnrated: false,
+        sees: { movies: 2, series: 1 },
+      })
+    })
+
+    it('without a limit it changes nothing', async () => {
+      const before = await seenBy(ANN)
+      expect(await showUnrated('ann', true)).toMatchObject({ maxAge: null, showUnrated: true })
+      expect(await seenBy(ANN)).toEqual(before)
+    })
+
+    it('two changes made at the same time both stand', async () => {
+      await Promise.all([limit('kid', 16), showUnrated('kid', true)])
+      expect(await provider.getAgeLimit({ caller: KID })).toEqual({ maxAge: 16, showUnrated: true })
+    })
+
+    it('the audit log names the field that was set, and only that one', async () => {
+      await showUnrated('kid', true)
+      expect(audit.events.map((event) => event.detail)).toEqual([
+        { maxAge: 12 },
+        { showUnrated: true },
+      ])
+    })
   })
 
   describe('the age filter of a browsed list', () => {

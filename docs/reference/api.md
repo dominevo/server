@@ -4303,7 +4303,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:825`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:830`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4339,9 +4339,9 @@
 | searchSubtitles | `mediaLibrary.searchSubtitles` | query | protected | `{ itemId: string; language: string }` | `({ id: string; fileId: number; language: string; release: string; hearingImpaired: boolean; downloadCount: number; hashMatch: boolean })[]` |
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
 | subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
-| getAgeLimit | `mediaLibrary.getAgeLimit` | query | protected | `{}` | `{ maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null }` |
+| getAgeLimit | `mediaLibrary.getAgeLimit` | query | protected | `{}` | `{ maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated: boolean }` |
 | listAgeLimits | `mediaLibrary.listAgeLimits` | query | admin | `{}` | `MediaAgeLimitsSchema` |
-| setAgeLimit | `mediaLibrary.setAgeLimit` | mutation | admin | `{ userId: string; maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null }` | `MediaPersonAgeLimitSchema` |
+| setAgeLimit | `mediaLibrary.setAgeLimit` | mutation | admin | `{ userId: string; maxAge?: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated?: boolean }` | `MediaPersonAgeLimitSchema` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | follow | `mediaLibrary.follow` | mutation | admin | `{ kind?: "series" \| "movie"; seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSchema` |
 | lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |

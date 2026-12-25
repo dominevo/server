@@ -78,10 +78,12 @@ export const BlockRowSchema = z.object({
 })
 export type BlockRow = z.infer<typeof BlockRowSchema>
 
-/** The highest age one person may see, as an administrator set it; a person without a row has no limit. */
+/** The age limit of one person, as an administrator set it; a person without a row has none. */
 export const AgeLimitRowSchema = z.object({
   userId: z.string(),
-  maxAge: MediaAgeStepSchema,
+  /** `null`: no limit now, and the row only remembers the switch. */
+  maxAge: MediaAgeStepSchema.nullable(),
+  showUnrated: z.boolean(),
   setAt: z.number().int(),
 })
 
@@ -485,10 +487,15 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   {
-    // Read whole and held in memory: a row per person with a limit, no index beside the key.
+    // Read whole and held in memory: a row per person with a choice, no index beside the key.
     collection: AGE_LIMITS,
     primaryKey: ['userId'],
     withoutRowid: true,
-    columns: [text('userId', true), int('maxAge', true), int('setAt', true)],
+    columns: [
+      text('userId', true),
+      int('maxAge'),
+      { name: 'showUnrated', type: 'BOOLEAN', notNull: true },
+      int('setAt', true),
+    ],
   },
 ]

@@ -794,6 +794,11 @@ export const MediaPersonAgeLimitSchema = z.object({
   username: z.string(),
   /** `null` when they have no limit, and when it is `unreadable`. */
   maxAge: MediaAgeStepSchema.nullable(),
+  /**
+   * Under a limit, titles, home videos and albums whose age is not known are shown too. Off until an
+   * administrator turns it on; it changes nothing for a person without a limit.
+   */
+  showUnrated: z.boolean(),
   /** The stored limit cannot be read: this person is served nothing until it is set again. */
   unreadable: z.boolean(),
   /** What they can see now, titles hidden from them by hand left out; `null` when `unreadable`. */
@@ -804,7 +809,7 @@ export type MediaPersonAgeLimit = z.infer<typeof MediaPersonAgeLimitSchema>
 export const MediaAgeLimitsSchema = z.object({
   /** Every account of the hub, by name. */
   people: z.array(MediaPersonAgeLimitSchema).readonly(),
-  /** Titles of the library whose age is not known: a person with any limit does not see them. */
+  /** Titles of the library whose age is not known: a person with a limit sees them only with `showUnrated`. */
   unrated: MediaTitleCountsSchema,
 })
 export type MediaAgeLimits = z.infer<typeof MediaAgeLimitsSchema>
@@ -1112,19 +1117,34 @@ export const mediaLibraryCapability = {
       caller: 'required',
       systemCaller: true,
     }),
-    /** The highest age the caller may see, `null` without a limit. Only an administrator changes it. */
-    getAgeLimit: method(z.object({}), z.object({ maxAge: MediaAgeStepSchema.nullable() }), {
-      caller: 'required',
-    }),
+    /**
+     * The highest age the caller may see, `null` without a limit, and whether titles whose age is not
+     * known are shown under it. Only an administrator changes either.
+     */
+    getAgeLimit: method(
+      z.object({}),
+      z.object({ maxAge: MediaAgeStepSchema.nullable(), showUnrated: z.boolean() }),
+      { caller: 'required' },
+    ),
     /** The age limit of every person, with how many titles each can see. */
     listAgeLimits: method(z.object({}), MediaAgeLimitsSchema, { auth: 'admin', role: 'admin' }),
     /**
-     * Set the highest age a person may see, or lift it with `null`, and answer how they stand after
-     * it. It holds everywhere the library is read: lists, search, counts, shelves, one title, and the
-     * media files, links already made included. Refused with `unknown-user`.
+     * Set the highest age a person may see (`null` lifts it), whether titles whose age is not known
+     * are shown under it, or both, and answer how they stand after it. A field left out keeps what is
+     * stored, so lifting a limit does not forget the switch. The limit holds everywhere the library is read: lists, search, counts, shelves, one title, and the
+     * media files, links already made included. Refused with `unknown-user`, and with
+     * `age-limit-unreadable` when only the switch is given and the stored limit cannot be read.
      */
     setAgeLimit: method(
-      z.object({ userId: z.string().min(1), maxAge: MediaAgeStepSchema.nullable() }),
+      z
+        .object({
+          userId: z.string().min(1),
+          maxAge: MediaAgeStepSchema.nullable().optional(),
+          showUnrated: z.boolean().optional(),
+        })
+        .refine((input) => input.maxAge !== undefined || input.showUnrated !== undefined, {
+          message: 'give maxAge, showUnrated or both',
+        }),
       MediaPersonAgeLimitSchema,
       // The caller is who the audit log names.
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
