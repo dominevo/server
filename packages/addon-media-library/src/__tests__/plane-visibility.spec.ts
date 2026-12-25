@@ -502,7 +502,9 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     })
 
     it('is cut when that person gets an age limit it does not pass', async () => {
-      const seen = await watch('ann', () => rig.store.ageLimits.set('ann', { maxAge: 6 }))
+      const seen = await watch('ann', async () => {
+        await rig.store.ageLimits.set('ann', { maxAge: 6 })
+      })
       expect(seen.cut).toBe(true)
     })
 

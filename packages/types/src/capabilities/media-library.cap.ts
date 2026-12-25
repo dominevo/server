@@ -801,7 +801,10 @@ export const MediaPersonAgeLimitSchema = z.object({
   showUnrated: z.boolean(),
   /** The stored limit cannot be read: this person is served nothing until it is set again. */
   unreadable: z.boolean(),
-  /** What they can see now, titles hidden from them by hand left out; `null` when `unreadable`. */
+  /**
+   * What they can see now, titles hidden from them by hand left out; `null` when `unreadable`, and when
+   * it could not be counted.
+   */
   sees: MediaTitleCountsSchema.nullable(),
 })
 export type MediaPersonAgeLimit = z.infer<typeof MediaPersonAgeLimitSchema>

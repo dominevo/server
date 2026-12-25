@@ -25,13 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media app: the seek bar of the player and of the TV remote follows the finger without moving the page, a video that does not start says it is loading and offers Retry from the same point after 30 seconds, and a film brought back from a TV opens in a new player where the TV was
 - Media app: a film that loads but does not start no longer loses its saved position, Retry goes back to where it was to start, and the TV remote's bar keeps the place you chose until the TV gets there
 - Media app: a video that cannot resume where you left it now plays from the start, says so and keeps your place instead of stopping after 30 seconds; a video that takes too long also offers From the beginning; a place chosen while paused is kept when you close
-- A title hidden from a person can no longer be opened by them through a saved address: video, subtitles, scrub thumbnails and pictures answer as if it did not exist, and a link already given to a TV stops
+- A title hidden from a person can no longer be opened by them through a saved address: video, subtitles, scrub thumbnails and pictures answer as if it did not exist, and the next requests of a TV that already has a link are refused; a film the TV has already taken whole still plays
 - Hiding a title from a person also stops a film they are already watching, within about ten seconds
 - A link given to a TV stops working when the person it was made for is deleted or disabled
-- A person can have an age limit, set by an administrator: titles above it are out of their lists, search, shelves, files and links
+- The hub can hold an age limit for a person: titles above it are out of their lists, search, shelves, files and links. An administrator sets it through the API (mediaLibrary.setAgeLimit)
 - The library lists can be narrowed by age rating
-- A person with an age limit does not see titles without a rating, home videos and albums, unless an administrator turns that on for them
+- A person with an age limit does not see titles without a rating, home videos and albums, unless an administrator turns that on for them (showUnrated in the same call)
 - Subtitles can no longer be searched or fetched for a title hidden from the person who asks
+- A title hidden from a person stays hidden when its stored row is damaged
 
 ## [0.1.49] - 2026-12-24
 

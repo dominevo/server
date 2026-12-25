@@ -165,7 +165,11 @@ export const MediaPlayerStatusSchema = z.object({
   /** Ms epoch when `position` was read from the device. Null when the driver
    *  does not say; a UI that advances the position while playing counts from it. */
   positionUpdatedAt: z.number().nullable().default(null),
-  /** The id the receiver says it is playing (the `mediaId` of the load). Null when it does not say. */
+  /**
+   * What the receiver says it is playing: the `mediaId` of the load, a web address without its query
+   * and login (`addressWithoutSecrets`), because everybody who sees the device reads this. Null when
+   * it does not say.
+   */
   contentId: z.string().nullable().default(null),
   /** Why an idle receiver went idle, as the receiver says. Null while it is not idle, or when it does not say. */
   idleReason: z.enum(MEDIA_PLAYER_IDLE_REASONS).nullable().default(null),

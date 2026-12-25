@@ -114,4 +114,11 @@ describe('maskUrlCredentials', () => {
     const masked = maskUrlCredentials('/api/auth/sso/finish?bridge=eyJ.abc.def&popup=1')
     expect(masked).toBe('/api/auth/sso/finish?bridge=***&popup=1')
   })
+
+  it('masks the signature of an expiring link (D1254)', () => {
+    const address = 'https://hub.example/addon/media-library/link/file/m7?u=ann&exp=9&sig=SIGN123'
+    const masked = maskUrlCredentials(address)
+    expect(masked).not.toContain('SIGN123')
+    expect(masked).toContain('exp=9')
+  })
 })

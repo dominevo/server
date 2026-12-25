@@ -9,6 +9,7 @@ import {
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CAST_LOAD_GRACE_MS,
   type CastCaller,
   type CastPlayMediaInput,
   type CastReceiverStatus,
@@ -285,6 +286,15 @@ describe('cast sessions', () => {
     expect(await r.manager.list(BOB)).toEqual([])
   })
 
+  it('a receiver that names the file without its signature is still playing this session', async () => {
+    const session = await started(r)
+    r.status = playing(100_000, `${ORIGIN}/addon/media-library/link/file/m7`)
+    await vi.advanceTimersByTimeAsync(CAST_LOAD_GRACE_MS + 4_000)
+    const now = await r.manager.get(ANN, { sessionId: session.sessionId })
+    expect(now?.endedReason).toBeNull()
+    expect(now?.positionMs).toBe(100_000)
+  })
+
   it('a foreign contentId ends it taken-over and nothing is written after', async () => {
     const session = await started(r)
     r.status = playing(100_000)
@@ -381,7 +391,13 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(7_000_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO, idleReason: null }
+    r.status = {
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: ABSOLUTE_VIDEO,
+      idleReason: null,
+    }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'finished',
@@ -453,7 +469,12 @@ describe('cast sessions', () => {
       ],
     }
     expect(
-      await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0, audioTrackIndex: 1 }),
+      await r.manager.start(ANN, {
+        itemId: ITEM,
+        deviceId: DEVICE,
+        positionMs: 0,
+        audioTrackIndex: 1,
+      }),
     ).toEqual({ ok: false, reason: 'audio-track' })
     expect(r.played).toHaveLength(0)
   })
@@ -465,9 +486,9 @@ describe('cast sessions', () => {
       reason: 'receiver-unavailable',
     })
     expect(await r.manager.list(ANN)).toEqual([])
-    expect(
-      r.logs.some((l) => l.message === 'media-cast start refused' && l.level === 'info'),
-    ).toBe(true)
+    expect(r.logs.some((l) => l.message === 'media-cast start refused' && l.level === 'info')).toBe(
+      true,
+    )
   })
 
   it('any other playMedia failure is rethrown and leaves no session', async () => {
@@ -485,7 +506,13 @@ describe('cast sessions', () => {
     expect(r.writes).toHaveLength(0)
     await started(r, BOB, true)
     expect(r.writes).toEqual([
-      { userId: 'ann', itemId: ITEM, positionMs: 100_000, durationMs: 7_200_000, updatedAt: expect.any(Number) },
+      {
+        userId: 'ann',
+        itemId: ITEM,
+        positionMs: 100_000,
+        durationMs: 7_200_000,
+        updatedAt: expect.any(Number),
+      },
     ])
     expect((await r.manager.get(ANN, { sessionId: first.sessionId }))?.endedReason).toBe(
       'taken-over',
@@ -496,7 +523,13 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO, idleReason: null }
+    r.status = {
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: ABSOLUTE_VIDEO,
+      idleReason: null,
+    }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'stopped',

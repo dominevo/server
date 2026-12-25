@@ -36,6 +36,8 @@ const CREDENTIAL_PARAM_PATTERNS: readonly RegExp[] = [
   // The one-shot token of the app sign-in confirmation page (D858).
   /^confirm$/i,
   /^link$/i,
+  // The signature of an expiring link: whoever holds the whole address is let in (D1254).
+  /^sig$/i,
 ]
 
 function isCredentialParam(name: string): boolean {

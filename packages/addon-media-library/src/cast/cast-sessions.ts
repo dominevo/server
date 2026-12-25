@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  addressWithoutSecrets,
   type CastEndReason,
   type CastSession,
   type CastStartResult,
@@ -154,9 +155,20 @@ function sessionState(
   return previous === 'ended' ? 'ended' : 'loading'
 }
 
+/**
+ * Whether the receiver says it plays `link`. A driver publishes the address without its signed query,
+ * so the file is compared and not the person the link was made for; that is kept by the session.
+ */
+function playsLink(status: CastReceiverStatus, link: string): boolean {
+  return (
+    status.contentId !== null &&
+    addressWithoutSecrets(status.contentId) === addressWithoutSecrets(link)
+  )
+}
+
 /** Another item (a foreign contentId) or another app (`on` with no contentId) holds the receiver. */
 function isForeign(status: CastReceiverStatus, link: string): boolean {
-  if (status.contentId !== null) return status.contentId !== link
+  if (status.contentId !== null) return !playsLink(status, link)
   return status.state === 'on'
 }
 
@@ -258,7 +270,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     const status = await readStatus(deviceId)
     if (entry.ended) return
     const now = deps.now()
-    if (status !== null && status.contentId === entry.link) entry.seenOwn = true
+    if (status !== null && playsLink(status, entry.link)) entry.seenOwn = true
     if (!entry.seenOwn && now - session.startedAt >= CAST_LOAD_GRACE_MS) {
       await end(entry, 'load-failed', { write: false })
       return
@@ -409,7 +421,9 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
           subtitles,
           activeSubtitleIndex: subtitles.length === 0 ? null : 0,
           // Only a track somebody asked for (and the delivery check found to be the played one).
-          ...(input.audioTrackIndex === undefined ? {} : { audioTrackIndex: input.audioTrackIndex }),
+          ...(input.audioTrackIndex === undefined
+            ? {}
+            : { audioTrackIndex: input.audioTrackIndex }),
         })
       } catch (error) {
         if (!errorText(error).includes(MEDIA_PLAYER_NOT_CONNECTED_MESSAGE)) throw error
@@ -519,7 +533,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
       const { deviceId } = entry.session
       const fresh = await readStatus(deviceId)
       if (entry.ended) return { ok: false, reason: 'not-found' }
-      if (fresh !== null && fresh.contentId === entry.link && fresh.position !== null)
+      if (fresh !== null && playsLink(fresh, entry.link) && fresh.position !== null)
         entry.session = { ...entry.session, positionMs: fresh.position }
       const positionMs = entry.session.positionMs
       try {

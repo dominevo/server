@@ -94,12 +94,13 @@ export class LibraryBrowser {
   ): Promise<(child: IndexedChild) => boolean> {
     const rule = await this.store.ruleFor(userId)
     const own = rule.maxAge === null ? null : await this.indexes.ownChildAges(index)
-    return (child) =>
-      maySee(rule, {
-        id: child.id,
-        parentId: child.parentId,
-        age: own?.get(child.id) ?? index.titleById.get(child.parentId)?.age ?? null,
-      })
+    return (child) => {
+      // An episode whose series is not in the library leads nowhere: it is not found by anyone.
+      const series = index.titleById.get(child.parentId)
+      if (series === undefined) return false
+      const age = own?.get(child.id) ?? series.age
+      return maySee(rule, { id: child.id, parentId: child.parentId, age })
+    }
   }
 
   /** The whole library as `userId` may see it. */

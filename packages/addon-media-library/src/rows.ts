@@ -74,7 +74,8 @@ export type ItemRow = z.infer<typeof ItemRowSchema>
 export const BlockRowSchema = z.object({
   userId: z.string(),
   itemId: z.string(),
-  blockedAt: z.number().int(),
+  /** Only a record: a row whose time cannot be read still hides its title from its person. */
+  blockedAt: z.number().int().catch(0),
 })
 export type BlockRow = z.infer<typeof BlockRowSchema>
 

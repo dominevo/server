@@ -246,6 +246,7 @@ export { errMsg } from './utils/err-msg.js'
 export { EPISODE_RENOTIFY_MS, EpisodeTracker } from './utils/episode-tracker.js'
 export type { EndedEpisode, EpisodeStep } from './utils/episode-tracker.js'
 export { maskUrlCredentials } from './utils/mask-url.js'
+export { addressWithoutSecrets } from './utils/address-without-secrets.js'
 export { asJsonObject, asString, parseJsonUnknown } from './utils/json-safe.js'
 export { sleep } from './utils/sleep.js'
 // D1058 - whether a switch can be set: the kernel's `switch.toggle` default refuses a report-only switch.

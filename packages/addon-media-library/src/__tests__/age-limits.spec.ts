@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CapCaller,
   IMediaLibraryProvider,
@@ -8,13 +8,13 @@ import type {
   StreamingTitle,
 } from '@dominevo/types'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
-import type { LibraryDb } from '../db.js'
+import type { DbData, LibraryDb } from '../db.js'
 import { FollowService } from '../follow-service.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { createMediaLibraryProvider } from '../provider.js'
-import { AGE_LIMITS, FILES, ITEMS, type ItemRow } from '../rows.js'
+import { AGE_LIMITS, BLOCKS, FILES, ITEMS, type ItemRow } from '../rows.js'
 import { createSubtitleService, OnlineSubtitleStore } from '../online-subtitles.js'
 import { ScanController } from '../scan-controller.js'
 import { StreamingSearch } from '../streaming.js'
@@ -114,6 +114,8 @@ describe('an age limit holds wherever the library is read', () => {
   let store: LibraryStore
   let provider: IMediaLibraryProvider
   let broken: boolean
+  /** What the store gives back for a hidden-title row. */
+  let damage: (row: DbData) => DbData
   let elsewhere: number
   /** Requests the online subtitle service got. */
   let asked: string[]
@@ -162,13 +164,15 @@ describe('an age limit holds wherever the library is read', () => {
     logger.lines.length = 0
     audit.events.length = 0
     broken = false
+    damage = (row) => row
     elsewhere = 0
     asked = []
     const db: LibraryDb = {
       ...real.db,
       query: async (collection, filter, columns) => {
         if (collection === AGE_LIMITS && broken) throw new Error('store unreachable')
-        return real.db.query(collection, filter, columns)
+        const rows = await real.db.query(collection, filter, columns)
+        return collection === BLOCKS ? rows.map(damage) : rows
       },
     }
     store = new LibraryStore(
@@ -409,6 +413,47 @@ describe('an age limit holds wherever the library is read', () => {
       },
       { action: 'age-limit', subject: { kind: 'user', id: 'ghost' }, outcome: 'failed' },
     ])
+  })
+
+  it('a limit that was written stands, in the answer and in the audit log, when the count fails', async () => {
+    const count = vi.spyOn(LibraryBrowser.prototype, 'titlesFor')
+    count.mockRejectedValueOnce(new Error('store unreachable'))
+    expect(await limit('ann', 14)).toEqual({
+      userId: 'ann',
+      username: 'Ann',
+      maxAge: 14,
+      showUnrated: false,
+      unreadable: false,
+      sees: null,
+    })
+    expect(audit.events.at(-1)).toMatchObject({ subject: { id: 'ann' }, outcome: 'ok' })
+    count.mockRestore()
+    expect(await provider.getAgeLimit({ caller: ANN })).toMatchObject({ maxAge: 14 })
+  })
+
+  it('an episode whose series is not in the library is found by nobody', async () => {
+    await seed([episode('e-lost', 's-gone', 1, { title: 'Lantern Lost', details: rated('TV-G') })])
+    for (const caller of [ANN, KID]) {
+      const found = await provider.searchLibrary({ query: 'lantern', limit: 60, caller })
+      expect(ids(found.episodes.items)).not.toContain('e-lost')
+    }
+  })
+
+  it('a hidden-title row that is damaged still hides: that title, or all when it names none', async () => {
+    await store.setItemBlocks('m-all', ['ann'])
+    damage = (row) => ({ ...row, blockedAt: 'x' })
+    clock.now += ACCESS_MAX_AGE_MS
+    expect(ids((await provider.listMovies({ caller: ANN })).items)).not.toContain('m-all')
+    expect(await store.listBlocks()).toHaveLength(1)
+    damage = (row) => ({ ...row, itemId: null })
+    clock.now += ACCESS_MAX_AGE_MS
+    await expect(provider.listMovies({ caller: ANN })).rejects.toThrow('blocks-unreadable')
+    expect((await provider.listMovies({ caller: KID })).total).toBe(2)
+    const people = (await provider.listAgeLimits({})).people
+    expect(people.map((person) => person.sees === null)).toEqual([true, false, false])
+    damage = (row) => ({ ...row, userId: null })
+    clock.now += ACCESS_MAX_AGE_MS
+    await expect(provider.listMovies({ caller: KID })).rejects.toThrow('names no person')
   })
 
   it('subtitles are not searched nor fetched for a title a person may not see', async () => {
