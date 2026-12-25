@@ -18,19 +18,19 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { useCapClient } from '@dominevo/viewer-kit'
-import type { Followed, FollowCalendarItem, Wanted } from '@dominevo/types'
+import type { Followed, FollowCalendarItem, FollowEpisode } from '@dominevo/types'
 import {
   CALENDAR_DAYS,
   parseCalendarItem,
   parseFollowed,
   parseHit,
   parseList,
-  parseWanted,
   refusalOf,
   titleKey,
   type CatalogueHit,
   type TitleKind,
 } from './media-catalogue.js'
+import { parseFollowEpisode } from './media-followed.js'
 import { MEDIA_CAP, MEDIA_KEY } from './use-media.js'
 import { useMediaNotice } from './use-media-notice.js'
 import { useMediaT } from './use-media-t.js'
@@ -43,8 +43,8 @@ const FRESH_MS = 30_000
 
 const CATALOGUE_KEY = [...MEDIA_KEY, 'catalogue'] as const
 const FOLLOWED_KEY = [...CATALOGUE_KEY, 'followed'] as const
-const WANTED_KEY = [...CATALOGUE_KEY, 'wanted'] as const
 const CALENDAR_KEY = [...CATALOGUE_KEY, 'calendar'] as const
+const EPISODES_KEY = [...CATALOGUE_KEY, 'episodes'] as const
 const HITS_KEY = [...CATALOGUE_KEY, 'hits'] as const
 const WRITE_KEY = [...CATALOGUE_KEY, 'write'] as const
 
@@ -75,16 +75,6 @@ export function useFollowed(enabled: boolean): UseQueryResult<readonly Followed[
   })
 }
 
-export function useWantedTitles(enabled: boolean): UseQueryResult<readonly Wanted[]> {
-  const client = useCapClient()
-  return useQuery({
-    queryKey: WANTED_KEY,
-    enabled,
-    staleTime: FRESH_MS,
-    queryFn: async () => parseList(await ask(client, 'wanted', {}), parseWanted),
-  })
-}
-
 export function useFollowCalendar(enabled: boolean): UseQueryResult<readonly FollowCalendarItem[]> {
   const client = useCapClient()
   return useQuery({
@@ -96,6 +86,20 @@ export function useFollowCalendar(enabled: boolean): UseQueryResult<readonly Fol
         await ask(client, 'calendar', { days: CALENDAR_DAYS, includeToday: true }),
         parseCalendarItem,
       ),
+  })
+}
+
+/** Every episode of a followed series, out or not, and whether the library holds it. `null` asks nothing. */
+export function useFollowEpisodes(
+  followId: string | null,
+): UseQueryResult<readonly FollowEpisode[]> {
+  const client = useCapClient()
+  return useQuery({
+    queryKey: [...EPISODES_KEY, followId],
+    enabled: followId !== null,
+    staleTime: FRESH_MS,
+    queryFn: async () =>
+      parseList(await ask(client, 'followEpisodes', { followId }), parseFollowEpisode),
   })
 }
 
@@ -184,10 +188,17 @@ function keepWritten(queryClient: QueryClient, key: string, written: Written): v
     ),
   )
   if (written.what !== 'unfollowed') return
-  for (const list of [WANTED_KEY, CALENDAR_KEY])
-    queryClient.setQueryData<readonly { readonly followId: string }[]>(list, (rows) =>
-      rows?.filter((row) => row.followId !== written.id),
-    )
+  queryClient.setQueryData<readonly FollowCalendarItem[]>(CALENDAR_KEY, (rows) =>
+    rows?.filter((row) => row.followId !== written.id),
+  )
+}
+
+/** What follows a write, if who asked for it is still on screen. */
+export interface WriteThen {
+  /** The hub said so. */
+  readonly onDone: () => void
+  /** It refused, or did not answer: whether it was done is not known. */
+  readonly onFailed: () => void
 }
 
 export interface CatalogueWrites {
@@ -197,7 +208,7 @@ export interface CatalogueWrites {
     title: { readonly kind: TitleKind; readonly tmdbId: number; readonly title: string },
     fromSeason?: number,
   ) => void
-  readonly unfollow: (entry: Followed) => void
+  readonly unfollow: (entry: Followed, then?: WriteThen) => void
 }
 
 export function useCatalogueWrites(): CatalogueWrites {
@@ -226,8 +237,8 @@ export function useCatalogueWrites(): CatalogueWrites {
     // Also after a failure: the hub may have done what it did not manage to say.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FOLLOWED_KEY })
-      void queryClient.invalidateQueries({ queryKey: WANTED_KEY })
       void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
+      void queryClient.invalidateQueries({ queryKey: EPISODES_KEY })
       void queryClient.invalidateQueries({ queryKey: [...MEDIA_KEY, 'absent-episodes'] })
     },
   })
@@ -241,12 +252,13 @@ export function useCatalogueWrites(): CatalogueWrites {
     [writing.join('\n')],
   )
   const start = useCallback(
-    (write: CatalogueWrite): void => {
+    (write: CatalogueWrite, then?: WriteThen): void => {
       const busy = queryClient
         .getMutationCache()
         .findAll({ mutationKey: WRITE_KEY, status: 'pending' })
         .some(({ state }) => isWrite(state.variables) && state.variables.key === write.key)
-      if (!busy) mutate(write)
+      if (!busy)
+        mutate(write, then === undefined ? {} : { onSuccess: then.onDone, onError: then.onFailed })
     },
     [queryClient, mutate],
   )
@@ -262,13 +274,16 @@ export function useCatalogueWrites(): CatalogueWrites {
           title,
           ...(fromSeason === undefined ? {} : { fromSeason }),
         }),
-      unfollow: (entry) =>
-        start({
-          what: 'unfollow',
-          key: titleKey(entry.kind, entry.tmdbId),
-          id: entry.id,
-          title: entry.title,
-        }),
+      unfollow: (entry, then) =>
+        start(
+          {
+            what: 'unfollow',
+            key: titleKey(entry.kind, entry.tmdbId),
+            id: entry.id,
+            title: entry.title,
+          },
+          then,
+        ),
     }),
     [pending, start],
   )

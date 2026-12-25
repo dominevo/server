@@ -24,6 +24,8 @@ export interface MediaCatalogueRowProps {
   /** Something is being written about it: faded, and not pressable. */
   readonly busy?: boolean
   readonly end?: React.ReactNode
+  /** What `end` says, in words: a row that is pressed is read as one, and `end` with it. */
+  readonly endLabel?: string
   readonly onPress?: () => void
   readonly testID?: string
 }
@@ -35,6 +37,7 @@ export function MediaCatalogueRow({
   first = false,
   busy = false,
   end,
+  endLabel,
   onPress,
   testID,
 }: MediaCatalogueRowProps): React.JSX.Element {
@@ -72,7 +75,7 @@ export function MediaCatalogueRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${line}`}
+      accessibilityLabel={[title, line, ...(endLabel === undefined ? [] : [endLabel])].join('. ')}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       testID={testID}

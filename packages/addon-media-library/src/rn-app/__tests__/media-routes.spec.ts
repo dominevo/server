@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  followedPath,
   seriesPath,
   activeMediaSection,
   initialStateFor,
@@ -115,6 +116,24 @@ describe('openPath', () => {
   it('keeps the Movies section active on a movie page', () => {
     expect(activeMediaSection('/movie/m1')).toBe('movies')
   })
+})
+
+describe('the page of a followed title', () => {
+  it('is reached by a link, over Home, with the Catalogue marked', () => {
+    expect(followedPath('movie', 42)).toBe('/catalogue/movie/42')
+    expect(initialStateFor(followedPath('series', 7))).toEqual({
+      index: 1,
+      routes: [HOME, { name: 'Followed', params: { kind: 'series', tmdbId: 7 } }],
+    })
+    expect(linkedSection('/catalogue/series/7')).toBe('catalogue')
+    expect(activeMediaSection('/catalogue/series/7')).toBe('catalogue')
+  })
+  it.each([
+    '/catalogue/album/7',
+    '/catalogue/series/x',
+    '/catalogue/series/',
+    '/catalogue/7',
+  ])('%s is no page', (path) => expect(parseMediaPath(path)).toBeNull())
 })
 
 describe('Videos routes', () => {

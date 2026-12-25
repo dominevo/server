@@ -1,6 +1,6 @@
 /**
- * media-catalogue — the Catalogue section, pure: what the household follows, what is out and not in
- * the library, and what comes out next, read from the hub's answers and put in the words of a row.
+ * media-catalogue — the Catalogue section, pure: what the household follows, how much of it is out and
+ * not in the library, and what comes out next, read from the hub's answers and put in the words of a row.
  *
  * Following is knowing, never downloading: no word here says a file is on its way.
  */
@@ -10,18 +10,18 @@ import type {
   FollowedSeries,
   FollowCalendarItem,
   MovieLookupHit,
-  Wanted,
-  WantedEpisode,
-  WantedMovie,
 } from '@dominevo/types'
 import type { TranslateVars } from './i18n/translate.js'
 import { airLabel } from './media-absent.js'
+import { episodeCode } from './media-progress.js'
 
 type Wire = Readonly<Record<string, unknown>>
 
-const isWire = (v: unknown): v is Wire => typeof v === 'object' && v !== null && !Array.isArray(v)
-const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null)
-const whole = (v: unknown): number | null =>
+export const isWire = (v: unknown): v is Wire =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+export const text = (v: unknown): string | null =>
+  typeof v === 'string' && v.length > 0 ? v : null
+export const whole = (v: unknown): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null
 
 /** How far ahead the calendar looks. */
@@ -75,37 +75,6 @@ export function parseFollowed(raw: unknown): Followed | null {
     airedCount: whole(raw.airedCount) ?? 0,
     ended: typeof raw.ended === 'boolean' ? raw.ended : null,
     nextAirDate: text(raw.nextAirDate),
-  }
-}
-
-export function parseWanted(raw: unknown): Wanted | null {
-  if (!isWire(raw)) return null
-  const followId = text(raw.followId)
-  const tmdbId = whole(raw.tmdbId)
-  if (followId === null || tmdbId === null) return null
-  if (raw.kind === 'movie') {
-    const title = text(raw.title)
-    const releaseDate = text(raw.releaseDate)
-    return title === null || releaseDate === null
-      ? null
-      : { kind: 'movie', followId, tmdbId, title, year: whole(raw.year), releaseDate }
-  }
-  const seriesTitle = text(raw.seriesTitle)
-  const season = whole(raw.season)
-  const episode = whole(raw.episode)
-  const airDate = text(raw.airDate)
-  if (raw.kind !== 'series' || seriesTitle === null || airDate === null) return null
-  if (season === null || episode === null) return null
-  return {
-    kind: 'series',
-    followId,
-    tmdbId,
-    seriesTitle,
-    season,
-    episode,
-    title: text(raw.title),
-    airDate,
-    absolute: whole(raw.absolute),
   }
 }
 
@@ -184,7 +153,7 @@ export interface Clock {
 }
 
 /** A day in words: "today", or the date. */
-function dated(date: string, clock: Clock, todayKey: string, onKey: string): Phrase {
+export function dated(date: string, clock: Clock, todayKey: string, onKey: string): Phrase {
   const label = airLabel(date, clock.now, clock.language)
   return label.today ? { key: todayKey } : { key: onKey, values: { date: label.date } }
 }
@@ -222,13 +191,60 @@ export function weeklyFrom(
   return first
 }
 
+type NextEpisode = Extract<FollowCalendarItem, { readonly kind: 'series' }>
+
+/** The next episode of a followed series that the library does not hold, when the calendar has one. */
+export function nextEpisodeOf(
+  followId: string,
+  calendar: readonly FollowCalendarItem[],
+): NextEpisode | null {
+  return calendar.reduce<NextEpisode | null>((first, item) => {
+    if (item.kind !== 'series' || item.followId !== followId || item.hasFile) return first
+    if (first === null) return item
+    const sooner =
+      item.airDate.localeCompare(first.airDate) ||
+      item.season - first.season ||
+      item.episode - first.episode
+    return sooner < 0 ? item : first
+  }, null)
+}
+
+/** "next: S03E06 Thursday 31 Dec"; today is said so. */
+function nextPhrase(item: NextEpisode, clock: Clock): Phrase {
+  const code = episodeCode({ seasonNumber: item.season, episodeNumber: item.episode })
+  if (item.airDate === dayKey(clock.now))
+    return { key: 'media.catalogue.nextEpisodeCodeToday', values: { code } }
+  return {
+    key: 'media.catalogue.nextEpisode',
+    values: { code, date: weekdayDate(item.airDate, clock) },
+  }
+}
+
+/** "Thursday 31 Dec", the year only when it is not this one. */
+export function weekdayDate(date: string, clock: Clock): string {
+  const at = noonOf(date)
+  return at.toLocaleDateString(clock.language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    ...(farAhead(at, clock) ? { year: 'numeric' } : {}),
+  })
+}
+
+/** Another year, and not just the next weeks of it: "2 Jan" said in December needs none. */
+function farAhead(at: Date, { now }: Clock): boolean {
+  return (
+    at.getFullYear() !== new Date(now).getFullYear() && Math.abs(at.getTime() - now) > 180 * DAY_MS
+  )
+}
+
 function weekday(date: string, language: string): string {
   return noonOf(date).toLocaleDateString(language, { weekday: 'long' })
 }
 
 function seriesLine(
   entry: FollowedSeries,
-  calendar: readonly FollowCalendarItem[],
+  calendar: readonly FollowCalendarItem[] | null,
   clock: Clock,
 ): readonly Phrase[] {
   const seasons = entry.seasonCount ?? 0
@@ -236,9 +252,20 @@ function seriesLine(
   if (seasons > 0) line.push({ key: 'media.catalogue.seasons', values: { count: seasons } })
   if (entry.fromSeason > 1)
     line.push({ key: 'media.catalogue.fromSeason', values: { season: entry.fromSeason } })
+  return [...line, ...seriesNews(entry, calendar, clock)]
+}
+
+/** What comes next of a series, as far as it is known. */
+function seriesNews(
+  entry: FollowedSeries,
+  calendar: readonly FollowCalendarItem[] | null,
+  clock: Clock,
+): readonly Phrase[] {
+  const line: Phrase[] = []
   if (entry.catalogRefreshedAt === null) return line
   if (entry.nextAirDate !== null) {
-    const weekly = weeklyFrom(entry.id, calendar)
+    const weekly = weeklyFrom(entry.id, calendar ?? [])
+    const next = nextEpisodeOf(entry.id, calendar ?? [])
     if ((entry.airedCount ?? 0) === 0)
       line.push(
         dated(
@@ -248,12 +275,15 @@ function seriesLine(
           'media.catalogue.firstEpisodeOn',
         ),
       )
-    else if (weekly !== null)
-      line.push({
-        key: 'media.catalogue.everyWeekday',
-        values: { weekday: weekday(weekly, clock.language) },
-      })
-    else
+    else if (next !== null) {
+      if (weekly !== null)
+        line.push({
+          key: 'media.catalogue.everyWeekday',
+          values: { weekday: weekday(weekly, clock.language) },
+        })
+      line.push(nextPhrase(next, clock))
+    } else if (calendar !== null)
+      // further ahead than the calendar looks: only its date is known
       line.push(
         dated(
           entry.nextAirDate,
@@ -274,10 +304,13 @@ function seriesLine(
 function movieLine(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
   const line: Phrase[] = [{ key: 'media.catalogue.kindMovie' }]
   if (entry.year !== null) line.push({ key: 'media.catalogue.year', values: { year: entry.year } })
-  if (entry.hasFile || entry.catalogRefreshedAt === null) return line
-  if (entry.releaseDate === null) return [...line, { key: 'media.catalogue.noDate' }]
+  return [...line, ...movieNews(entry, clock)]
+}
+
+function movieNews(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
+  if (entry.hasFile || entry.catalogRefreshedAt === null) return []
+  if (entry.releaseDate === null) return [{ key: 'media.catalogue.noDate' }]
   return [
-    ...line,
     dated(
       entry.releaseDate,
       clock,
@@ -287,10 +320,42 @@ function movieLine(entry: FollowedMovie, clock: Clock): readonly Phrase[] {
   ]
 }
 
-/** The line under a followed title. */
+/** Whether what comes next of it is said from the calendar: without the calendar the line leaves it out. */
+export function nextIsInCalendar(entry: Followed): boolean {
+  return (
+    entry.kind === 'series' &&
+    entry.catalogRefreshedAt !== null &&
+    entry.nextAirDate !== null &&
+    (entry.airedCount ?? 0) > 0
+  )
+}
+
+/** The calendar by the title it is of (`followId`), each title's releases in their order. */
+export function calendarByTitle(
+  calendar: readonly FollowCalendarItem[],
+): ReadonlyMap<string, readonly FollowCalendarItem[]> {
+  const titles = new Map<string, FollowCalendarItem[]>()
+  for (const item of calendar) {
+    const own = titles.get(item.followId)
+    if (own === undefined) titles.set(item.followId, [item])
+    else own.push(item)
+  }
+  return titles
+}
+
+/** The part of the line of a title that changes with time: what is out, what comes next. */
+export function followedNews(
+  entry: Followed,
+  calendar: readonly FollowCalendarItem[] | null,
+  clock: Clock,
+): readonly Phrase[] {
+  return entry.kind === 'series' ? seriesNews(entry, calendar, clock) : movieNews(entry, clock)
+}
+
+/** The line under a followed title. `calendar` is `null` while it is not known: no next episode is said. */
 export function followedLine(
   entry: Followed,
-  calendar: readonly FollowCalendarItem[],
+  calendar: readonly FollowCalendarItem[] | null,
   clock: Clock,
 ): readonly Phrase[] {
   return entry.kind === 'series' ? seriesLine(entry, calendar, clock) : movieLine(entry, clock)
@@ -319,6 +384,16 @@ export function followedPill(entry: Followed, now: number): FollowPill {
     : { tone: 'online', key: 'media.catalogue.upToDate' }
 }
 
+/** Whether something of it is out and not in the library: what its pill counts. */
+export function lacksSomething(entry: Followed, now: number): boolean {
+  return followedPill(entry, now).tone === 'degraded'
+}
+
+/** The same moment for the whole of a day: what is said of a title changes only from a day to the next. */
+export function noonToday(now: number): number {
+  return new Date(now).setHours(12, 0, 0, 0)
+}
+
 /** `YYYY-MM-DD` of a moment, here. */
 export function dayKey(ms: number): string {
   const at = new Date(ms)
@@ -327,39 +402,6 @@ export function dayKey(ms: number): string {
 }
 
 const isPast = (date: string, now: number): boolean => date < dayKey(now)
-
-/** When something that is out came out. */
-export function outPhrase(entry: Wanted, clock: Clock): Phrase {
-  return entry.kind === 'movie'
-    ? dated(entry.releaseDate, clock, 'media.catalogue.releasedToday', 'media.catalogue.releasedOn')
-    : dated(entry.airDate, clock, 'media.catalogue.airedToday', 'media.catalogue.airedOn')
-}
-
-export interface WantedSeriesGroup {
-  readonly followId: string
-  readonly title: string
-  readonly episodes: readonly WantedEpisode[]
-}
-export interface WantedGroups {
-  readonly series: readonly WantedSeriesGroup[]
-  readonly movies: readonly WantedMovie[]
-}
-
-/** What is missing, a group for each series and one for the movies; a series' episodes by number. */
-export function wantedGroups(wanted: readonly Wanted[]): WantedGroups {
-  const groups = new Map<string, WantedEpisode[]>()
-  for (const entry of wanted)
-    if (entry.kind === 'series')
-      groups.set(entry.followId, [...(groups.get(entry.followId) ?? []), entry])
-  return {
-    series: [...groups].map(([followId, episodes]) => ({
-      followId,
-      title: episodes[0]?.seriesTitle ?? '',
-      episodes: [...episodes].sort((a, b) => a.season - b.season || a.episode - b.episode),
-    })),
-    movies: wanted.flatMap((entry) => (entry.kind === 'movie' ? [entry] : [])),
-  }
-}
 
 export interface CalendarDay {
   readonly date: string
