@@ -185,7 +185,8 @@ export function orphanDeviceLabel<Id extends SelectionId>(
       return row.name ?? id
     // An account id says nothing to anybody.
     case 'person':
-      if (row.removed) return t('uiLibrary.devicePicker.personRemoved', 'A person who is gone')
+      // Gone, or one this reader is not shown: the list they were given cannot tell which.
+      if (row.removed) return t('uiLibrary.devicePicker.personRemoved', 'A person not in the list')
       return row.name ?? t('uiLibrary.devicePicker.personUnread', 'A person')
     case 'camera':
     case 'device':
