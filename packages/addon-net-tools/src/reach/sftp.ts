@@ -496,6 +496,8 @@ export async function sftpOpenWrite(
   }
   const exists = await pathExists(session.sftp, path)
   if (mode === 'create' && exists !== false) return refuse(exists === true ? taken(path) : exists)
+  // What a replaced file allows, or `undefined` for a new one.
+  let keptMode: number | undefined
   if (mode === 'replace') {
     if (typeof exists === 'object') return refuse(exists)
     if (exists) {
@@ -506,12 +508,19 @@ export async function sftpOpenWrite(
           reason: 'failed',
           detail: `${posix.basename(path)} is a folder`,
         })
+      // Of the file itself: the bits of a link say nothing.
+      const file = await sftpStat(session.sftp, path)
+      if (isStats(file)) keptMode = file.mode & 0o7777
     }
   }
   // A `.part` already there is not ours: never delete a file this run did not create.
   const stale = await pathExists(session.sftp, written)
   if (stale !== false) return refuse(stale === true ? taken(written) : stale)
-  const stream = session.sftp.createWriteStream(written, { flags: 'wx' })
+  // The stream sets its mode on the file as soon as it is open; left out, that is 0666.
+  const stream = session.sftp.createWriteStream(written, {
+    flags: 'wx',
+    ...(keptMode === undefined ? {} : { mode: keptMode }),
+  })
   // The `wx` open is the real test of the name: the look above can lose a race. Waiting for
   // it means a stream is handed out only once its file exists, and a lost race is a refusal
   // here instead of a write that fails later with nothing to say about whose file is there.

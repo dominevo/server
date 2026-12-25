@@ -331,6 +331,19 @@ describe('net-reach writes over a real SSH server', () => {
     expect(server.paths()).not.toContain('/share/a.txt.part')
   })
 
+  it('a replaced file keeps its mode', async () => {
+    server.put({ path: '/share/run.sh', bytes: Buffer.from('old'), mode: 0o750 })
+    const write = async (path: string) =>
+      provider().shareWriteFromTicket({
+        route: { protocol: 'sftp', connection: at() },
+        path,
+        ticket: await ticketOf(Buffer.from('new')),
+        mode: 'replace',
+      })
+    expect(await write('/share/run.sh')).toEqual({ kind: 'written', bytes: 3 })
+    expect(server.nodeAt('/share/run.sh')).toMatchObject({ bytes: Buffer.from('new'), mode: 0o750 })
+  })
+
   it('replace onto a name that does not exist yet just creates it', async () => {
     const ticket = await ticketOf(UPLOAD)
     expect(
