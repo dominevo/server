@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The device status says when an online is only assumed after a restart (#1580)
+- A rule on finished server updates can use the count, nodes and list variables in its text (#1580)
+
 ## [0.1.144] - 2026-12-25
 
 ### Added
@@ -16,11 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
-### Changed
-
-- The device status says when an online is only assumed after a restart (#1580)
-- A rule on finished server updates can use the count, nodes and list variables in its text (#1580)
-
 ## [0.1.143] - 2026-12-25
 
 ### Added
@@ -503,9 +503,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
-### Changed
-### Changed
-
 ## [0.1.97] - 2026-12-16
 
 ### Changed
