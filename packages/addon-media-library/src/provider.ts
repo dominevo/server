@@ -6,6 +6,7 @@ import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
+import type { MediaStreams } from './stream-session.js'
 import type { FollowService, SeesTitle } from './follow-service.js'
 import type { DominevoUserRef } from './plex-users.js'
 import { mintPlaybackLinksFor, type PlaybackLinkSigner } from './playback-link.js'
@@ -70,6 +71,9 @@ export async function audited<T>(
 }
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
+/** The whole library except the streams, which `stream-session.ts` answers. */
+export type CatalogueProvider = Omit<IMediaLibraryProvider, keyof MediaStreams>
+
 export function createMediaLibraryProvider(
   store: LibraryStore,
   scans: ScanController,
@@ -80,7 +84,7 @@ export function createMediaLibraryProvider(
   listUsers: () => Promise<readonly DominevoUserRef[]>,
   audit: AuditWriter = NO_AUDIT,
   browser: LibraryBrowser = new LibraryBrowser(store),
-): IMediaLibraryProvider {
+): CatalogueProvider {
   const ageLimits = createAgeLimitAdmin(store, browser, listUsers)
   // The follow list is the household's, the rule about who sees what is the store's. The addon that
   // looks for files asks without a session: it is served the whole list.
@@ -261,16 +265,23 @@ export function createMediaLibraryProvider(
   }
 }
 
-/** The provider, with every progress write also telling the analysis gate that someone is playing. */
-export function withPlaybackSignal<P extends Pick<IMediaLibraryProvider, 'setProgress'>>(
-  provider: P,
-  onPlayback: () => void,
-): P {
+/** The provider, with every sign that someone is playing also told to the analysis gate. */
+export function withPlaybackSignal<
+  P extends Pick<IMediaLibraryProvider, 'setProgress' | 'openStream' | 'renewStream'>,
+>(provider: P, onPlayback: () => void): P {
   return {
     ...provider,
     setProgress: (input) => {
       onPlayback()
       return provider.setProgress(input)
+    },
+    openStream: (input) => {
+      onPlayback()
+      return provider.openStream(input)
+    },
+    renewStream: (input) => {
+      onPlayback()
+      return provider.renewStream(input)
     },
   }
 }

@@ -44,8 +44,7 @@ const ask = (
   const decision = decideStream({ player, file, quality: 'automatic', ...more })
   if (decision.rung === 'original') return 'original'
   if (decision.rung === 'refused') return `refused ${decision.reason} (${String(decision.cause)})`
-  const sound =
-    decision.audio === null ? 'none' : decision.audio.convert ? 'converted' : 'copied'
+  const sound = decision.audio === null ? 'none' : decision.audio.convert ? 'converted' : 'copied'
   return `copy (${decision.cause}), sound ${sound}`
 }
 
@@ -100,7 +99,8 @@ describe('the ladder, per container, picture and sound', () => {
     ],
     ['mkv', 'av1', 'opus', NEEDS_PICTURE('video-codec'), NEEDS_PICTURE('video-codec')],
     ['mpeg', 'mpeg2video', 'mp2', NEEDS_PICTURE('video-codec'), NEEDS_PICTURE('video-codec')],
-  ])('after a failure of the original: %s %s %s', (container, video, audio, android, web) => {
+  ])('after a failure of the original: %s %s %s', (...row) => {
+    const [container = '', video = '', audio = '', android, web] = row
     const file = film(container, video, audio)
     const failed = { failed: 'original' as const }
     expect([ask('android', file, failed), ask('web', file, failed)]).toEqual([android, web])

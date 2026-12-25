@@ -921,7 +921,10 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
 ])
 export type MediaStreamOpenResult = z.infer<typeof MediaStreamOpenResultSchema>
 
-/** What the converter is told about a film: where it is now, or that this person may not see it. */
+/**
+ * What the converter is told about a film: where it is now, or why it gets nothing. `hidden`: this
+ * person may not see it (or it is unknown). `gone`: they may, and the file is not there.
+ */
 export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('visible'),
@@ -929,7 +932,7 @@ export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
     size: NonNegativeInt,
     mtimeMs: NonNegativeInt,
   }),
-  z.object({ state: z.literal('hidden') }),
+  z.object({ state: z.enum(['hidden', 'gone']) }),
 ])
 export type MediaConversionSource = z.infer<typeof MediaConversionSourceSchema>
 

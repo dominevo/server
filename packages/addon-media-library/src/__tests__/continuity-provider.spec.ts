@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
+import type { CapCaller } from '@dominevo/types'
 import { queryAll } from '../db.js'
 import { FollowService } from '../follow-service.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryStore } from '../library-store.js'
-import { createMediaLibraryProvider } from '../provider.js'
+import { type CatalogueProvider, createMediaLibraryProvider } from '../provider.js'
 import { ScanController } from '../scan-controller.js'
 import { StreamingSearch } from '../streaming.js'
 import { scanLibrary } from '../scanner.js'
@@ -30,7 +30,7 @@ const TABLET = { id: 'tablet-0001', name: 'Living room tablet' }
 
 describe('mediaLibrary continuity through the provider: a person, admins included, has only their own', () => {
   let real: RealDb
-  let provider: IMediaLibraryProvider
+  let provider: CatalogueProvider
   let store: LibraryStore
   let hits: readonly { readonly id: number; readonly name: string }[] = []
   const logger = recordingLogger()

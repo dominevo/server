@@ -1,12 +1,6 @@
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  CapCaller,
-  IMediaLibraryProvider,
-  MediaAgeStep,
-  MediaBrowseFilters,
-  StreamingTitle,
-} from '@dominevo/types'
+import type { CapCaller, MediaAgeStep, MediaBrowseFilters, StreamingTitle } from '@dominevo/types'
 import { createAudienceProvider } from '../audience-provider.js'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
@@ -14,7 +8,7 @@ import { FollowService } from '../follow-service.js'
 import type { ItemDetails } from '../item-details.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
-import { createMediaLibraryProvider } from '../provider.js'
+import { type CatalogueProvider, createMediaLibraryProvider } from '../provider.js'
 import { AGE_LIMITS, BLOCKS, FILES, ITEMS, type ItemRow } from '../rows.js'
 import { createSubtitleService, OnlineSubtitleStore } from '../online-subtitles.js'
 import { ScanController } from '../scan-controller.js'
@@ -113,7 +107,7 @@ const ids = (rows: readonly { readonly id: string }[]): string[] =>
 describe('an age limit holds wherever the library is read', () => {
   let real: RealDb
   let store: LibraryStore
-  let provider: IMediaLibraryProvider
+  let provider: CatalogueProvider
   let broken: boolean
   let elsewhere: number
   /** Requests the online subtitle service got. */

@@ -44,6 +44,8 @@ import { resolveServable } from './servable.js'
 import { AnalysisGate, type AnalysisSettings } from './analysis-gate.js'
 import { createFilePlaneHandler } from './file-plane.js'
 import { createLinkMakers } from './link-makers.js'
+import { readKeyframeIndex } from './keyframe-index.js'
+import { createMediaStreams, fileVersionOf } from './stream-session.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
@@ -576,6 +578,10 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: forPerson(access, subtitleHandler),
     })
+    const accountActive = createLinkMakers(
+      async () => ctx.api.userManagement.listUsers.query(),
+      () => Date.now(),
+    )
     // PUBLIC on purpose: the HMAC in the link is the authority, so a `<video>` that cannot send a
     // credential (cross-origin web, D707) can still play. It delegates to the two handlers above (D1147).
     await ctx.dataPlane?.serve({
@@ -584,10 +590,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       handler: createLinkPlaneHandler({
         secret: linkSecret,
         now: () => Date.now(),
-        makerIsActive: createLinkMakers(
-          async () => ctx.api.userManagement.listUsers.query(),
-          () => Date.now(),
-        ),
+        makerIsActive: accountActive,
         file: fileHandler,
         subtitle: subtitleHandler,
         ...access,
@@ -644,25 +647,41 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       now: () => Date.now(),
     })
     this.castSessions = castSessions
+    const mediaStreams = createMediaStreams({
+      file: (userId, itemId) => store.playableFile(userId, itemId),
+      servable: async (path) => resolveServable(path, await roots()),
+      stat: fileVersionOf,
+      readIndex: readKeyframeIndex,
+      accountActive,
+      transcode: {
+        start: (input) => ctx.api.mediaTranscode.start.mutate(input),
+        renew: (input) => ctx.api.mediaTranscode.renew.mutate(input),
+        close: (input) => ctx.api.mediaTranscode.close.mutate(input),
+      },
+      logger,
+    })
     logger.info('media-library initialized')
     return {
       providers: [
         {
           capability: mediaLibraryCapability,
           provider: withPlaybackSignal(
-            createMediaLibraryProvider(
-              store,
-              scans,
-              streaming,
-              subtitles,
-              follows,
-              {
-                secret: linkSecret,
-                now: () => Date.now(),
-              },
-              async () => ctx.api.userManagement.listUsers.query(),
-              audit,
-            ),
+            {
+              ...createMediaLibraryProvider(
+                store,
+                scans,
+                streaming,
+                subtitles,
+                follows,
+                {
+                  secret: linkSecret,
+                  now: () => Date.now(),
+                },
+                async () => ctx.api.userManagement.listUsers.query(),
+                audit,
+              ),
+              ...mediaStreams,
+            },
             () => gate.notePlayback(),
           ),
         },

@@ -36,7 +36,9 @@ describe('what tells the analysis gate that someone is playing', () => {
     const gate = openAllDayGate()
     expect(gate.backlogVerdict()).toEqual({ open: true })
     const written: string[] = []
-    const base: Pick<IMediaLibraryProvider, 'setProgress'> = {
+    const base: Pick<IMediaLibraryProvider, 'setProgress' | 'openStream' | 'renewStream'> = {
+      openStream: async () => null,
+      renewStream: async () => ({ state: 'running', endReason: null }),
       setProgress: async (input) => {
         written.push(input.itemId)
         return { itemId: input.itemId, positionMs: 1, durationMs: 2, updatedAt: 3, watched: false }
@@ -45,6 +47,23 @@ describe('what tells the analysis gate that someone is playing', () => {
     const wrapped = withPlaybackSignal(base, () => gate.notePlayback())
     await wrapped.setProgress(progressInput)
     expect(written).toEqual(['arr-movies:m:7'])
+    expect(gate.backlogVerdict()).toEqual({ open: false, reason: 'playing' })
+  })
+
+  it.each(['openStream', 'renewStream'] as const)('%s parks the backlog', async (method) => {
+    const gate = openAllDayGate()
+    const base: Pick<IMediaLibraryProvider, 'setProgress' | 'openStream' | 'renewStream'> = {
+      setProgress: async () => {
+        throw new Error('not in this test')
+      },
+      openStream: async () => null,
+      renewStream: async () => ({ state: 'running', endReason: null }),
+    }
+    const wrapped = withPlaybackSignal(base, () => gate.notePlayback())
+    const caller = { userId: 'u', isAdmin: false }
+    if (method === 'openStream')
+      await wrapped.openStream({ itemId: 'm', clientId: 'c', player: 'ios', caller })
+    else await wrapped.renewStream({ streamId: 's', caller })
     expect(gate.backlogVerdict()).toEqual({ open: false, reason: 'playing' })
   })
 
