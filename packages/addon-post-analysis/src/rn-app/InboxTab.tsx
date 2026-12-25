@@ -22,6 +22,7 @@ import { InboxCard, type InboxCardProps } from './InboxCard.js'
 import type { InboxItemProps } from './InboxCardParts.js'
 import { InboxDetailSheet } from './InboxDetail.js'
 import { InboxFilterSheet } from './InboxFilterSheet.js'
+import { InboxMoment } from './InboxMoment.js'
 import { InboxRow } from './InboxRow.js'
 import { InboxSearch } from './InboxSearch.js'
 import { InboxSelectActions, InboxSelectBar } from './InboxSelectBar.js'
@@ -63,7 +64,7 @@ type Row =
   | {
       readonly kind: 'entry'
       readonly entry: InboxEntry
-      /** Where it stands in its day: the compact view draws a day as one block. */
+      /** Where it stands in its day: the compact view draws a day as one block, the timeline as one line. */
       readonly first: boolean
       readonly last: boolean
     }
@@ -352,7 +353,7 @@ export function InboxTab({
               refreshing={false}
               onRefresh={refresh}
               // Pictures load with the cards that mount: about a screen either way, not the default ten.
-              initialNumToRender={layout === 'compact' ? 12 : 3}
+              initialNumToRender={layout === 'compact' ? 12 : layout === 'timeline' ? 4 : 3}
               windowSize={3}
               // A title that turns from bold to regular may lose a line: what is on screen stays where it is.
               maintainVisibleContentPosition={KEEP_PLACE}
@@ -370,17 +371,20 @@ export function InboxTab({
                     view={
                       layout === 'compact'
                         ? { kind: 'compact' }
-                        : {
-                            kind: 'expanded',
-                            source: placeOf(item.entry),
-                            picked: picked.get(item.entry.id),
-                            onPick: (id) => setPicked((m) => new Map([...m, [item.entry.id, id]])),
-                            playing: playing === item.entry.id,
-                            onPlay: (on) =>
-                              setPlaying((id) =>
-                                on ? item.entry.id : id === item.entry.id ? null : id,
-                              ),
-                          }
+                        : layout === 'timeline'
+                          ? { kind: 'timeline', source: placeOf(item.entry) }
+                          : {
+                              kind: 'expanded',
+                              source: placeOf(item.entry),
+                              picked: picked.get(item.entry.id),
+                              onPick: (id) =>
+                                setPicked((m) => new Map([...m, [item.entry.id, id]])),
+                              playing: playing === item.entry.id,
+                              onPlay: (on) =>
+                                setPlaying((id) =>
+                                  on ? item.entry.id : id === item.entry.id ? null : id,
+                                ),
+                            }
                     }
                     item={{
                       entry: item.entry,
@@ -451,6 +455,7 @@ export function InboxTab({
 
 type EntryView =
   | { readonly kind: 'compact' }
+  | { readonly kind: 'timeline'; readonly source: string | null }
   | ({ readonly kind: 'expanded' } & Pick<
       InboxCardProps,
       'source' | 'picked' | 'onPick' | 'playing' | 'onPlay'
@@ -475,6 +480,17 @@ function EntryItem({
       <RowSwipe actions={actions} enabled={!selecting}>
         <InboxRow {...item} first={row.first} last={row.last} actions={actions} />
       </RowSwipe>
+    )
+  }
+  if (view.kind === 'timeline') {
+    return (
+      <InboxMoment
+        {...item}
+        source={view.source}
+        first={row.first}
+        last={row.last}
+        actions={actions}
+      />
     )
   }
   const { kind: _kind, ...media } = view

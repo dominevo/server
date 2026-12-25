@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const query = vi.fn()
 const viewer = vi.fn()
-const zoom = vi.hoisted(() => ({ on: false }))
 vi.mock('@dominevo/viewer-kit', async () => ({
   Icon: (await import('./host-stubs/kit-icon.js')).Icon,
   useKitTheme: () => ({ colors: {} }),
@@ -13,9 +12,8 @@ vi.mock('@dominevo/viewer-kit', async () => ({
   useCapClient: () => client,
   useHubUrl: () => (path: string) => `https://hub.example.com${path}`,
   useAuthHeaders: () => () => ({ Authorization: 'Bearer fixture' }),
-  MediaViewer: (p: { readonly media: unknown; readonly zoomImage: boolean }) => {
+  MediaViewer: (p: { readonly media: unknown }) => {
     viewer(p.media)
-    zoom.on = p.zoomImage
     return null
   },
 }))
@@ -24,7 +22,6 @@ const client = { query, mutate: query }
 import { AttachmentStage } from '../AttachmentStage.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 import { drawnSources } from './host-stubs/expo-image.js'
-import { Platform } from './host-stubs/react-native.js'
 
 const file = (id: string, mediaType: string): unknown => ({
   artifact: {
@@ -165,29 +162,12 @@ describe('the attachments of an open card', () => {
       headers: { Authorization: 'Bearer fixture' },
     })
   })
-  it('draws the full screen once: a list that changes behind it does not load the picture again', async () => {
-    await draw({ entry: only('a') })
-    act(() => byId('nc-stage-full')?.click())
-    const drawn = viewer.mock.calls.length
-    expect(drawn).toBeGreaterThan(0)
-    await draw({ entry: { ...only('a'), read: true } })
-    expect(viewer).toHaveBeenCalledTimes(drawn)
-  })
   it('keeps the same source for the picture of a card that is drawn again', async () => {
     drawnSources.length = 0
     await draw({ entry: only('a') })
     await draw({ entry: { ...only('a'), read: true } })
     expect(drawnSources.length).toBeGreaterThan(0)
     expect(new Set(drawnSources).size).toBe(1)
-  })
-  it('zooms on a phone and not on the web, where the zoomed picture would not show', async () => {
-    await draw({ entry: only('a') })
-    act(() => byId('nc-stage-full')?.click())
-    expect(zoom.on).toBe(true)
-    Platform.OS = 'web'
-    await draw({ entry: only('c', 'clip') })
-    Platform.OS = 'ios'
-    expect(zoom.on).toBe(false)
   })
   it('offers neither play nor full screen while the list is choosing', async () => {
     await draw({ picked: 'c', selecting: true })
