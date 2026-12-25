@@ -28,6 +28,7 @@
  */
 
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 
 export const DEVICE_IDENTIFIER_KEYS = [
   'mac',
@@ -54,7 +55,7 @@ const MACHINE_UUID_PATTERN = /^[0-9a-f][0-9a-f-]{7,}$/
 const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 /** Shared: this module is in every addon runner's closure, so its parts are built once (D28). */
-const ReadAtSchema = z.number().int().nonnegative()
+const ReadAtSchema = NonNegativeInt
 
 function entrySchema<T extends z.ZodType<string>>(value: T) {
   return z
@@ -77,7 +78,7 @@ const IpEntrySchema = entrySchema(z.union([z.ipv4(), z.ipv6()]))
 
 export const DeviceIdentifierEntrySchema = z
   .object({
-    value: z.string().min(1),
+    value: NonEmptyString,
     origin: DeviceIdentifierOriginSchema,
     readAt: ReadAtSchema,
   })

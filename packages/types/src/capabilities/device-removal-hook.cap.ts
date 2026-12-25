@@ -45,6 +45,7 @@
  */
 
 import { z } from 'zod'
+import { NonNegativeInt, PositiveInt } from '../schema-parts.js'
 import { DeviceType } from '../device/device-type.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import {
@@ -56,7 +57,7 @@ import {
 
 /** What a hook is told about the deletion. */
 export const DeviceRemovedInputSchema = z.object({
-  deviceId: z.number().int().positive(),
+  deviceId: PositiveInt,
   /** Epoch ms the device was deleted (the tombstone's `deletedAt`). */
   deletedAt: z.number(),
   /** The addon that owned the device, as device-manager last knew it. */
@@ -67,7 +68,7 @@ export type DeviceRemovedInput = z.infer<typeof DeviceRemovedInputSchema>
 
 /** Rows/files/refs deleted, per store this implementer owns. */
 export const DeviceRemovedResultSchema = z.object({
-  counts: z.record(z.string(), z.number().int().nonnegative()),
+  counts: z.record(z.string(), NonNegativeInt),
 })
 
 export type DeviceRemovedResult = z.infer<typeof DeviceRemovedResultSchema>
@@ -75,9 +76,9 @@ export type DeviceRemovedResult = z.infer<typeof DeviceRemovedResultSchema>
 /** One (store, device) pair an implementer holds data for. */
 export const DeviceDataEntrySchema = z.object({
   store: z.string(),
-  deviceId: z.number().int().positive(),
+  deviceId: PositiveInt,
   /** Rows (or files) held for the device in the store. */
-  count: z.number().int().nonnegative(),
+  count: NonNegativeInt,
 })
 
 export type DeviceDataEntry = z.infer<typeof DeviceDataEntrySchema>
@@ -123,7 +124,7 @@ export const DeviceReferenceSchema = z.object({
 
 export type DeviceReference = z.infer<typeof DeviceReferenceSchema>
 
-export const DeviceUseInputSchema = z.object({ deviceId: z.number().int().positive() })
+export const DeviceUseInputSchema = z.object({ deviceId: PositiveInt })
 
 /** `read: 'failed'` is never an empty list: the references are unknown. */
 export const DeviceUseResultSchema = z.object({
@@ -143,8 +144,8 @@ export const DEVICE_REPOINT_OUTCOMES = [
 ] as const
 
 export const DeviceRepointInputSchema = z.object({
-  fromDeviceId: z.number().int().positive(),
-  toDeviceId: z.number().int().positive(),
+  fromDeviceId: PositiveInt,
+  toDeviceId: PositiveInt,
   /** Reads only: say what would happen, change nothing. */
   dryRun: z.boolean(),
   /**

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import type { StorageLocationMode } from './storage-location-mode.js'
 import { mayWriteToLocation, StorageLocationModeSchema } from './storage-location-mode.js'
 
@@ -52,8 +53,8 @@ export const StorageLocationSchema = z.object({
   // `StorageLocationDeclaration.id`. All built-in ids are valid plain
   // strings, and addon-declared ids are admitted without schema changes.
   type: z.string(),
-  displayName: z.string().min(1),
-  providerId: z.string().min(1),
+  displayName: NonEmptyString,
+  providerId: NonEmptyString,
   config: z.record(z.string(), z.unknown()),
   /**
    * Cluster node this location physically lives on. REQUIRED for node-local
@@ -115,8 +116,8 @@ export const StorageLocationSchema = z.object({
    */
   owned: z
     .object({
-      bytes: z.number().int().nonnegative(),
-      measuredAtMs: z.number().int().nonnegative(),
+      bytes: NonNegativeInt,
+      measuredAtMs: NonNegativeInt,
     })
     .optional(),
   createdAt: z.number(),

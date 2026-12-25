@@ -65,6 +65,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Readable } from 'node:stream'
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 
 /**
  * How long a minted ticket stays takeable.
@@ -103,20 +104,20 @@ export const PEER_BYTES_CHUNK_BYTES = 256 * 1024
 /** The wire shape of {@link PeerBytesTicket} — see the type for what it is. */
 export const PeerBytesTicketSchema = z.object({
   /** `http://127.0.0.1:<port>/<token>`. One `GET` takes it. */
-  url: z.string().min(1),
+  url: NonEmptyString,
   /**
    * The HOST node this URL means something on — the hub or a named agent,
    * never a runner. {@link AddonPeerBytes.open} compares it to its own and
    * refuses `cross-node` by name when they differ, without dialling.
    */
-  hostNodeId: z.string().min(1),
-  expiresAtMs: z.number().int().nonnegative(),
+  hostNodeId: NonEmptyString,
+  expiresAtMs: NonNegativeInt,
   /**
    * What the producer DECLARED the body to be, when it knows — `null` when it
    * does not. Never `0` for unknown (D393): a consumer sizing a bound off this
    * must be able to tell "the producer did not say" from "the body is empty".
    */
-  declaredBytes: z.number().int().nonnegative().nullable(),
+  declaredBytes: NonNegativeInt.nullable(),
 })
 
 /**

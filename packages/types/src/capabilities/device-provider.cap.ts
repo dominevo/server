@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import { DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { DeviceType } from '../device/device-type.js'
 import { SourceInfoSchema } from '../device/source-info.js'
@@ -49,7 +50,7 @@ export const DiscoveryModeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('mdns'),
     /** DNS-SD service type, e.g. `_esphomelib._tcp`. */
-    serviceType: z.string().min(1),
+    serviceType: NonEmptyString,
     /** Regular expression an instance name must match (case-insensitive). */
     instancePattern: z.string().optional(),
   }),
@@ -58,7 +59,7 @@ export const DiscoveryModeSchema = z.discriminatedUnion('kind', [
     /** Probe types (e.g. `dn:NetworkVideoTransmitter`); omitted = any device. */
     types: z.array(z.string()).optional(),
   }),
-  z.object({ kind: z.literal('ssdp'), searchTarget: z.string().min(1) }),
+  z.object({ kind: z.literal('ssdp'), searchTarget: NonEmptyString }),
   z.object({
     kind: z.literal('udp-broadcast'),
     port: z.number().int().min(1).max(65535),
@@ -80,7 +81,7 @@ export const DiscoveryModeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('custom'),
     /** Why the engine cannot do it (an allowlisted exception, e.g. a vendor UDP protocol). */
-    reason: z.string().min(1),
+    reason: NonEmptyString,
   }),
 ])
 export type DiscoveryMode = z.infer<typeof DiscoveryModeSchema>

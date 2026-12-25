@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { readingMeta } from '../units/quantity.js'
@@ -28,9 +29,9 @@ export type NotifierPriority = z.infer<typeof NotifierPrioritySchema>
 
 const NotifierActionSchema = z.object({
   /** Stable id used in the callback when the user taps the button. */
-  id: z.string().min(1),
+  id: NonEmptyString,
   /** User-visible button label. */
-  title: z.string().min(1),
+  title: NonEmptyString,
   /** Optional deep-link URI invoked on tap (rich notifiers only). */
   uri: z.url().optional(),
   /** Optional flag — when true, the action is destructive and the
@@ -63,7 +64,7 @@ export const NotifierStatusSchema = z.object({
   lastError: z.string().nullable(),
   /** Number of deliveries currently buffered server-side (rate-limited
    *  notifiers may queue). 0 when the provider sends synchronously. */
-  queueDepth: z.number().int().nonnegative().meta(readingMeta('count')),
+  queueDepth: NonNegativeInt.meta(readingMeta('count')),
   /** Per-feature capability matrix — authoritative source for the
    *  compose-form field gating. */
   supports: NotifierSupportsSchema,
@@ -72,11 +73,11 @@ export const NotifierStatusSchema = z.object({
 export type NotifierStatus = z.infer<typeof NotifierStatusSchema>
 
 const NotifierSendInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
+  deviceId: NonNegativeInt,
   /** Optional title — many platforms render it bolder than the body. */
   title: z.string().optional(),
   /** Required message body. */
-  body: z.string().min(1),
+  body: NonEmptyString,
   /** Optional image URL or inline data URI (`data:image/...;base64,...`). */
   image: z.string().optional(),
   /** Priority hint — providers without priority support ignore the field. */
@@ -154,8 +155,8 @@ export const notifierCapability = {
     /** Cancel a notification that was sent earlier. */
     cancel: method(
       z.object({
-        deviceId: z.number().int().nonnegative(),
-        notificationId: z.string().min(1),
+        deviceId: NonNegativeInt,
+        notificationId: NonEmptyString,
       }),
       z.void(),
       { kind: 'mutation', auth: 'admin' },

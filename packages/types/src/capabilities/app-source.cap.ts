@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
@@ -10,7 +11,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  */
 
 /** An i18n key with its English fallback, translated by the shell per app bundle. */
-export const AppLabelSchema = z.object({ key: z.string().min(1), fallback: z.string() })
+export const AppLabelSchema = z.object({ key: NonEmptyString, fallback: z.string() })
 export type AppLabel = z.infer<typeof AppLabelSchema>
 
 /** How the shell opens the app. */
@@ -26,13 +27,13 @@ export const AppEntrySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('rn-plugin'),
     /** Asset path of the bundle for iOS and Android, served at `/api/addon-assets/<addonId>/<path>`. */
-    native: z.string().min(1),
+    native: NonEmptyString,
     /** Asset path of the bundle for the web viewer (same source; `react-native` maps to react-native-web). */
-    web: z.string().min(1),
+    web: NonEmptyString,
     /** The host API the bundle was built against; the shell refuses a plugin newer than its own. */
     hostApi: z.number().int().min(1),
     /** Cache key of the bundle on the device: a new value fetches it again. */
-    version: z.string().min(1),
+    version: NonEmptyString,
   }),
 ])
 export type AppEntry = z.infer<typeof AppEntrySchema>
@@ -82,11 +83,11 @@ export type AppNavSection = z.infer<typeof AppNavSectionSchema>
  * to a glyph when the image fails to load.
  */
 export const AppIconSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('glyph'), name: z.string().min(1) }),
+  z.object({ kind: z.literal('glyph'), name: NonEmptyString }),
   z.object({
     kind: z.literal('image'),
-    asset: z.string().min(1),
-    darkAsset: z.string().min(1).optional(),
+    asset: NonEmptyString,
+    darkAsset: NonEmptyString.optional(),
   }),
 ])
 export type AppIcon = z.infer<typeof AppIconSchema>

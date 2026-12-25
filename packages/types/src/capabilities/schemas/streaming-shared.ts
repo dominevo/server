@@ -1,6 +1,7 @@
 /** Shared Zod schemas used across streaming capabilities. */
 
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt, PositiveInt } from '../../schema-parts.js'
 import { readingMeta } from '../../units/quantity.js'
 import type { FrameHandle } from '../../interfaces/frame-handle.js'
 import type { AudioChunkFormat } from '../../audio/audio-chunk-format.js'
@@ -68,14 +69,14 @@ export const CamStreamKindSchema = z.enum([
 export type CamStreamKind = z.infer<typeof CamStreamKindSchema>
 
 export const CamStreamResolutionSchema = z.object({
-  width: z.number().int().positive().meta(readingMeta('none')),
-  height: z.number().int().positive().meta(readingMeta('none')),
+  width: PositiveInt.meta(readingMeta('none')),
+  height: PositiveInt.meta(readingMeta('none')),
 })
 
 export const CameraStreamSchema = z.object({
   /** Stable, provider-assigned id unique within the (deviceId) scope. */
-  camStreamId: z.string().min(1),
-  deviceId: z.number().int().nonnegative(),
+  camStreamId: NonEmptyString,
+  deviceId: NonNegativeInt,
   kind: CamStreamKindSchema,
   /** Required for pull-* kinds. Ignored for push-annexb. */
   url: z.string().optional(),
@@ -115,7 +116,7 @@ export const CameraStreamSchema = z.object({
    * source's cut never lands mid-recording. Declare slightly under what was
    * observed.
    */
-  maxSessionMs: z.number().int().positive().optional(),
+  maxSessionMs: PositiveInt.optional(),
   /**
    * The profile slot the PUBLISHER says this stream is: `low` for a stream
    * whose only sensible role is the low-bandwidth one, `high` for a main
@@ -159,7 +160,7 @@ export const ProfileSlotStatusSchema = z.enum([
 export type ProfileSlotStatus = z.infer<typeof ProfileSlotStatusSchema>
 
 export const ProfileSlotSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
+  deviceId: NonNegativeInt,
   profile: CamProfileSchema,
   /** Broker id the rest of the system addresses: `${deviceId}/${profile}`. */
   brokerId: z.string(),
@@ -286,15 +287,15 @@ export const StreamSourceSchema = z.object({
  */
 export const FrameHandleSchema = z.object({
   shmId: z.string(),
-  slot: z.number().int().nonnegative(),
-  seq: z.number().int().nonnegative(),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
+  slot: NonNegativeInt,
+  seq: NonNegativeInt,
+  width: PositiveInt,
+  height: PositiveInt,
   format: z.enum(['jpeg', 'rgb', 'bgr', 'yuv420', 'gray']),
   pts: z.number(),
-  byteLength: z.number().int().nonnegative(),
+  byteLength: NonNegativeInt,
   nodeId: z.string(),
-  slotCount: z.number().int().positive(),
+  slotCount: PositiveInt,
 })
 
 /**
@@ -343,8 +344,8 @@ void _audioChunkFormatTypeMatchesSchema
 
 export const DecodedAudioChunkSchema = z.object({
   data: z.instanceof(Uint8Array),
-  sampleRate: z.number().int().positive(),
-  channels: z.number().int().positive(),
+  sampleRate: PositiveInt,
+  channels: PositiveInt,
   timestamp: z.number(),
   /**
    * Byte format of `data`. ABSENT MEANS `f32le` — today's bytes, byte for

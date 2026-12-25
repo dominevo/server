@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { CamProfileSchema } from './schemas/streaming-shared.js'
 /**
@@ -95,7 +96,7 @@ export const deviceOpsCapability = {
     runAction: method(
       z.object({
         deviceId: z.number(),
-        action: z.string().min(1),
+        action: NonEmptyString,
         input: z.unknown(),
       }),
       z.unknown(),

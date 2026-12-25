@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonNegativeInt } from '../schema-parts.js'
 import {
   method,
   optionalMethod,
@@ -94,7 +95,7 @@ const LogReadResultSchema = z.object({
   /** Pass as `after` to read what arrived since; null when unknown. */
   nextAfter: z.string().nullable(),
   /** Bytes this slice read (files) or received (remote). Progress, not a promise. */
-  scannedBytes: z.number().int().nonnegative(),
+  scannedBytes: NonNegativeInt,
   /**
    * True when the scan in this direction reached the end of the store.
    * False with fewer than `limit` entries means the budget ran out first —

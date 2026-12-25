@@ -48,6 +48,7 @@
  */
 
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import type { IScopedLogger, LogExtras, LogTags } from '../interfaces/logging.js'
 
 /**
@@ -78,7 +79,7 @@ export const LogChannelDescriptorSchema = z
         'a channel name is dotted lower-kebab, e.g. area.thing',
       ),
     /** One sentence: what the operator will SEE after arming it. */
-    description: z.string().min(1),
+    description: NonEmptyString,
     /** The level its lines are emitted at. Never below `info`. */
     defaultLevel: LogChannelLevelSchema,
     /**
@@ -123,7 +124,7 @@ export type LogChannelDescriptorInput = z.input<typeof LogChannelDescriptorSchem
  * expires by itself, which is the one failure a boolean cannot avoid.
  */
 export const LogChannelWindowSchema = z.object({
-  channel: z.string().min(1),
+  channel: NonEmptyString,
   /** Epoch ms the window closes at. */
   armedUntilMs: z.number(),
   /** `null` = every camera. A non-empty list narrows to those numeric ids. */

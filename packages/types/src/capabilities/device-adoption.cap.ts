@@ -1,15 +1,10 @@
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt, PositiveInt } from '../schema-parts.js'
 import { type DeviceForm, DeviceFormSchema } from '../device/device-forms.js'
 import { DeviceType } from '../device/device-type.js'
 import type { SourceInfo } from '../device/source-info.js'
 import { SourceInfoSchema } from '../device/source-info.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-
-/**
- * One instance for every id, time and count below: each `z.number().int().nonnegative()` holds ~20 KB of heap,
- * and this module is loaded by every addon runner (D28).
- */
-const NonNegativeInt = z.number().int().nonnegative()
 
 /**
  * `device-adoption` — generic discovery + adoption surface,
@@ -166,7 +161,7 @@ export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.l
     /** The forms the device can take once adopted; absent when the provider lists none. */
     forms: z.array(DeviceFormSchema).readonly().optional(),
     /** The key the provider's own rule resolves to for this candidate. */
-    automaticForm: z.string().min(1).optional(),
+    automaticForm: NonEmptyString.optional(),
     /** Present when the candidate is a group at its source: member count, and whether all are here. */
     group: CandidateGroupInfoSchema.optional(),
     /** Identity is the name-derived id at the source: a rename there makes it a new candidate. */
@@ -218,19 +213,19 @@ export const CandidateQueryFilterSchema = z.object({
 })
 
 /** An id is never the empty string: `''` is not "absent", it is a caller bug (planning#1083). */
-const IntegrationIdSchema = z.string().min(1)
+const IntegrationIdSchema = NonEmptyString
 
 /**
  * The top-level `{ addonId }` provider pin every `deviceAdoption.*` call may carry. The router strips it
  * before the provider is called; declaring it here makes an empty pin a 400 at the input boundary instead
  * of a late `provider "" not found`.
  */
-const AddonPinShape = { addonId: z.string().min(1).optional() }
+const AddonPinShape = { addonId: NonEmptyString.optional() }
 
 export const ListCandidatesInputSchema = z.object({
   ...AddonPinShape,
   integrationId: IntegrationIdSchema,
-  page: z.number().int().positive().default(1),
+  page: PositiveInt.default(1),
   // Pagination is client-side in the adoption UI: the modal fetches the whole
   // candidate set in one page and the shared list paginates locally. The cap
   // stays high enough to return every candidate at once. The large case is the
@@ -249,8 +244,8 @@ export const ListCandidatesInputSchema = z.object({
 export const ListCandidatesOutputSchema = z.object({
   candidates: z.array(DiscoveredChildDeviceSchema).readonly(),
   totalCount: NonNegativeInt,
-  page: z.number().int().positive(),
-  pageSize: z.number().int().positive(),
+  page: PositiveInt,
+  pageSize: PositiveInt,
 })
 
 export const GetCandidateInputSchema = z.object({
@@ -336,7 +331,7 @@ export const AdoptionStatusSchema = z.object({
 
 const PerCandidateSchema = z.object({
   /** Override the default display name for this candidate's parent. */
-  name: z.string().min(1).optional(),
+  name: NonEmptyString.optional(),
   /** Pre-hide a subset of entity-children — created (state still flows)
    *  but listed in the parent's `accessories.hiddenChildIds`. */
   hiddenChildIds: z.array(z.string()).optional(),
@@ -345,7 +340,7 @@ const PerCandidateSchema = z.object({
    * Absent = automatic. The core refuses an unknown key before anything is adopted; the
    * provider hands it to `allocateDeviceId` so it is known at the device's FIRST register.
    */
-  form: z.string().min(1).optional(),
+  form: NonEmptyString.optional(),
 })
 export const AdoptInputSchema = z.object({
   ...AddonPinShape,

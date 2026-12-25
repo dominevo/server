@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import {
   method,
   optionalMethod,
@@ -30,7 +31,7 @@ import {
  */
 
 /** Which instance of an export addon a call addresses. Absent on a read = the whole addon. */
-const InstanceIdSchema = z.string().min(1)
+const InstanceIdSchema = NonEmptyString
 const InstancePinSchema = z.object({ instanceId: InstanceIdSchema.optional() })
 
 /** One independent export target of an addon. */
@@ -214,8 +215,8 @@ const ExportEntityKindSchema = z.enum(['device', 'action', 'notifier'])
 
 const ExportEntityRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('device'), deviceId: z.string() }),
-  z.object({ kind: z.literal('action'), actionId: z.string().min(1) }),
-  z.object({ kind: z.literal('notifier'), targetId: z.string().min(1) }),
+  z.object({ kind: z.literal('action'), actionId: NonEmptyString }),
+  z.object({ kind: z.literal('notifier'), targetId: NonEmptyString }),
 ])
 
 const ExposedEntitySchema = z.object({

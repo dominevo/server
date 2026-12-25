@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import {
   type CapabilityDefinition,
@@ -37,7 +38,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 const ConfigSchemaPassthrough = z.custom<ConfigUISchema>()
 
-export const IntegrationInstanceIdSchema = z.string().min(1)
+export const IntegrationInstanceIdSchema = NonEmptyString
 
 export const IntegrationInstanceModeSchema = z.enum(['single', 'multiple'])
 export type IntegrationInstanceMode = z.infer<typeof IntegrationInstanceModeSchema>
@@ -61,33 +62,33 @@ export type IntegrationInstanceRole = z.infer<typeof IntegrationInstanceRoleSche
  */
 export const IntegrationInstanceKindSchema = z.object({
   /** Stable id of the kind, sent back as `createInstance.kind`. */
-  id: z.string().min(1),
-  label: z.string().min(1),
+  id: NonEmptyString,
+  label: NonEmptyString,
   /**
    * The function capability this kind is configured for (`broker`, `smtp-provider`,
    * `device-provider`, ...). A page section is the kinds whose `functionCap` it names (D1013); a
    * provider with more than one section must name it on every kind.
    */
-  functionCap: z.string().min(1),
+  functionCap: NonEmptyString,
   /**
    * For `functionCap: 'broker'`: the registry kind of the broker an instance of this kind is
    * (`matter`, `home-assistant`, ...). A caller that needs a broker of one kind (a link field)
    * finds the instances whose kind names it; absent takes the kind `id`.
    */
-  brokerKind: z.string().min(1).optional(),
+  brokerKind: NonEmptyString.optional(),
   /**
    * Other function caps an instance of this kind also serves (a Google account sends mail, so it
    * serves `smtp-provider` beside being a `broker`). A link to one of these caps lists and accepts
    * the instance; a page section stays the kinds whose `functionCap` it names. Absent means none.
    */
-  alsoServes: z.array(z.string().min(1)).optional(),
+  alsoServes: z.array(NonEmptyString).optional(),
   /**
    * The kind's own icon (a brand mark), hub-relative or a `data:` URI. Absent: the client shows
    * the provider addon's icon.
    */
-  iconUrl: z.string().min(1).optional(),
+  iconUrl: NonEmptyString.optional(),
   /** The media type `iconUrl` serves (`image/svg+xml`, `image/png`); the URL carries no extension. */
-  iconMediaType: z.string().min(1).optional(),
+  iconMediaType: NonEmptyString.optional(),
   /** What instances of this kind are for the Integrations page; absent takes the provider's `role`. */
   role: IntegrationInstanceRoleSchema.optional(),
   /** `testInstance` really probes the remote for this kind; absent takes the provider's `canTest`. */
@@ -97,14 +98,14 @@ export const IntegrationInstanceKindSchema = z.object({
   /** The kind signs in through a server-held interactive session. */
   signIn: z
     .object({
-      basePath: z.string().min(1),
+      basePath: NonEmptyString,
       methods: z.array(z.enum(['device-code', 'proxy'])).optional(),
     })
     .optional(),
   /** Relative hub path to start an interactive account link of an instance of this kind. */
-  connectPath: z.string().min(1).optional(),
+  connectPath: NonEmptyString.optional(),
   /** Relative hub path to disconnect that account. */
-  disconnectPath: z.string().min(1).optional(),
+  disconnectPath: NonEmptyString.optional(),
   /**
    * Parts of the edit dialog the flat form cannot draw (a node picker, a model source), named by a
    * GENERIC widget id the client maps to a component; a client that knows none of them shows none.
@@ -113,7 +114,7 @@ export const IntegrationInstanceKindSchema = z.object({
   widgets: z
     .array(
       z.object({
-        id: z.string().min(1),
+        id: NonEmptyString,
         placement: z.enum(['connection', 'model']),
       }),
     )
@@ -139,9 +140,9 @@ export type IntegrationInstanceDiscovery = z.infer<typeof IntegrationInstanceDis
  * The hub indexes these so the target's delete is refused while a link names it.
  */
 export const IntegrationInstanceLinkSchema = z.object({
-  kind: z.string().min(1),
-  field: z.string().min(1),
-  to: z.object({ cap: z.string().min(1), kind: z.string().min(1).optional() }),
+  kind: NonEmptyString,
+  field: NonEmptyString,
+  to: z.object({ cap: NonEmptyString, kind: NonEmptyString.optional() }),
 })
 export type IntegrationInstanceLink = z.infer<typeof IntegrationInstanceLinkSchema>
 
@@ -222,7 +223,7 @@ export const IntegrationInstanceSchema = z.object({
    */
   enabled: z.boolean().optional(),
   /** The kind of this instance: exactly one of `describe().kinds[].id` (D1013 rule 2). */
-  kind: z.string().min(1),
+  kind: NonEmptyString,
   /**
    * The provider has not read yet which of its kinds this instance is, so `kind` is only the form it
    * shows meanwhile. Nothing may be decided on it: the hub never puts a device under such an
@@ -246,7 +247,7 @@ export type IntegrationInstance = z.infer<typeof IntegrationInstanceSchema>
 
 export const IntegrationInstancePatchSchema = z.object({
   id: IntegrationInstanceIdSchema,
-  name: z.string().min(1).optional(),
+  name: NonEmptyString.optional(),
   /** Omitted / '' / redaction token keeps a secret; `{ $secretClear: true }` clears it. */
   values: z.record(z.string(), z.unknown()),
 })
@@ -284,11 +285,11 @@ export const integrationInstancesCapability = {
       z.object({
         id: IntegrationInstanceIdSchema.nullable(),
         /** The kind of the create form (`id: null`) of a provider with several. */
-        kind: z.string().min(1).optional(),
+        kind: NonEmptyString.optional(),
         /** The wizard mode of the integration type (`getAvailableTypes`); a form may differ per mode. */
         mode: z.enum(['standalone', 'account', 'broker']).optional(),
         /** The discovery candidate the wizard was seeded from (`stableId`), if any. */
-        candidateStableId: z.string().min(1).optional(),
+        candidateStableId: NonEmptyString.optional(),
       }),
       ConfigSchemaPassthrough,
       { auth: 'admin' },
@@ -317,8 +318,8 @@ export const integrationInstancesCapability = {
     createInstance: method(
       z.object({
         id: IntegrationInstanceIdSchema.optional(),
-        name: z.string().min(1),
-        kind: z.string().min(1).optional(),
+        name: NonEmptyString,
+        kind: NonEmptyString.optional(),
         /** Form values written with the record (a link picked in the create dialog). */
         values: z.record(z.string(), z.unknown()).optional(),
         /**
@@ -326,7 +327,7 @@ export const integrationInstancesCapability = {
          * registry row of an instance that brings devices, so discovery stops offering a candidate
          * that already has its integration (D984). Ignored by an instance with no registry row.
          */
-        originStableId: z.string().min(1).optional(),
+        originStableId: NonEmptyString.optional(),
         /**
          * The seed variant: the HUB or an addon states the integration it owns (a fixed builtin's
          * row, a migration's row), not an operator creating one. It brings the registry `info`
@@ -356,7 +357,7 @@ export const integrationInstancesCapability = {
     redirectInstance: optionalMethod(
       z.object({
         values: z.record(z.string(), z.unknown()),
-        kind: z.string().min(1).optional(),
+        kind: NonEmptyString.optional(),
       }),
       IntegrationInstanceRedirectSchema.nullable(),
       {
@@ -402,7 +403,7 @@ export const integrationInstancesCapability = {
         id: IntegrationInstanceIdSchema.nullable(),
         values: z.record(z.string(), z.unknown()),
         /** The kind to test when `id` is null and the provider has several. */
-        kind: z.string().min(1).optional(),
+        kind: NonEmptyString.optional(),
       }),
       TestConnectionResultSchema,
       { kind: 'mutation', auth: 'protected', caller: 'scoped' },

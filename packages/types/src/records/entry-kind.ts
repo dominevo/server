@@ -6,6 +6,7 @@
  * the schema (`.meta({ secret: true })`).
  */
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import type { RecordIndex, DefinedRecordKind } from './record-kind.js'
 import { defineRecordKinds } from './record-kind.js'
 import { DeclarationRefusedError } from './errors.js'
@@ -31,7 +32,7 @@ export interface EntryKindSpec<S extends z.ZodType> {
 export function entryBody<Shape extends z.ZodRawShape>(shape: Shape) {
   // `enabled` is the instance's switch (D1014): absent means on, written only by setInstanceEnabled.
   return z.object({
-    name: z.string().min(1),
+    name: NonEmptyString,
     enabled: z.boolean().optional(),
     ...shape,
   })

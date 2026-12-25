@@ -2290,7 +2290,7 @@
 
 ### `app-source` → `appSource.*`
 
-- **Source:** `packages/types/src/capabilities/app-source.cap.ts:127`
+- **Source:** `packages/types/src/capabilities/app-source.cap.ts:128`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IAppSourceProvider`
@@ -3028,7 +3028,7 @@
 
 ### `device-adoption` → `deviceAdoption.*`
 
-- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:416`
+- **Source:** `packages/types/src/capabilities/device-adoption.cap.ts:417`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** status(poll)
 - **Provider interface:** `IDeviceAdoptionProvider`
@@ -3064,7 +3064,7 @@
 
 ### `device-export` → `deviceExport.*`
 
-- **Source:** `packages/types/src/capabilities/device-export.cap.ts:237`
+- **Source:** `packages/types/src/capabilities/device-export.cap.ts:238`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `device-export`
 - **Archetypes:** status(poll) · exposesDeviceSettings
 - **Provider interface:** `IDeviceExportProvider`
@@ -3280,7 +3280,7 @@
 
 ### `device-ops` → `deviceOps.*`
 
-- **Source:** `packages/types/src/capabilities/device-ops.cap.ts:47`
+- **Source:** `packages/types/src/capabilities/device-ops.cap.ts:48`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceOpsProvider`
@@ -3296,7 +3296,7 @@
 
 ### `device-provider` → `deviceProvider.*`
 
-- **Source:** `packages/types/src/capabilities/device-provider.cap.ts:237`
+- **Source:** `packages/types/src/capabilities/device-provider.cap.ts:238`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceProvider`
@@ -3322,7 +3322,7 @@
 
 ### `device-removal-hook` → `deviceRemovalHook.*`
 
-- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:178`
+- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:179`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IDeviceRemovalHookProvider`
@@ -3894,7 +3894,7 @@
 
 ### `integration-instances` → `integrationInstances.*`
 
-- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:273`
+- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:274`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationInstancesProvider`
@@ -4253,7 +4253,7 @@
 
 ### `log-destination` → `logDestination.*`
 
-- **Source:** `packages/types/src/capabilities/log-destination.cap.ts:132`
+- **Source:** `packages/types/src/capabilities/log-destination.cap.ts:133`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `ILogDestinationProvider`
@@ -4970,7 +4970,7 @@
 
 ### `notifier` → `notifier.*`
 
-- **Source:** `packages/types/src/capabilities/notifier.cap.ts:107`
+- **Source:** `packages/types/src/capabilities/notifier.cap.ts:108`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `notifier`
 - **Archetypes:** status(command-driven) · runtimeState
 - **Provider interface:** `INotifierProvider`
@@ -6113,7 +6113,7 @@
 
 ### `storage-provider` → `storageProvider.*`
 
-- **Source:** `packages/types/src/capabilities/storage-provider.cap.ts:122`
+- **Source:** `packages/types/src/capabilities/storage-provider.cap.ts:123`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** internal
 

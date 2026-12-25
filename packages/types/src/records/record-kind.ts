@@ -10,6 +10,7 @@
  * never a field name (D879).
  */
 import { z } from 'zod'
+import { NonEmptyString, PositiveInt } from '../schema-parts.js'
 import { collectZodSecretPaths } from '../device/zod-secret.js'
 import {
   RECORD_CLASSES,
@@ -41,33 +42,33 @@ export const RecordRetentionSchema = z.union([
   /** The engine sets `expires_at` on write and a scheduled sweep deletes past it. */
   z
     .object({
-      ttlMs: z.number().int().positive(),
+      ttlMs: PositiveInt,
       from: z.enum(['at', 'write']),
     })
     .strict(),
   /** The engine trims the oldest rows on write. */
   z
     .object({
-      maxRows: z.number().int().positive().optional(),
-      maxRowsPerDevice: z.number().int().positive().optional(),
+      maxRows: PositiveInt.optional(),
+      maxRowsPerDevice: PositiveInt.optional(),
     })
     .strict()
     .refine((r) => r.maxRows !== undefined || r.maxRowsPerDevice !== undefined, {
       message: 'name maxRows, maxRowsPerDevice or both',
     }),
   /** The engine does nothing; the owner sweeps with `deleteWhere` on its own clock. */
-  z.object({ owner: z.string().min(1), reason: z.string().min(1) }).strict(),
+  z.object({ owner: NonEmptyString, reason: NonEmptyString }).strict(),
   /** Never pruned; the reason is shown in System -> Data. */
-  z.object({ none: z.string().min(1) }).strict(),
+  z.object({ none: NonEmptyString }).strict(),
 ])
 export type RecordRetention = z.infer<typeof RecordRetentionSchema>
 
 /** The descriptor a generic entries UI reads (D881 "generic entries"). */
 export const EntryDescriptorSchema = z
   .object({
-    title: z.string().min(1),
+    title: NonEmptyString,
     /** The record body field shown as the entry's name. */
-    nameField: z.string().min(1),
+    nameField: NonEmptyString,
     /** JSON Schema of the entry body; `secret: true` marks a password field. */
     fields: z.record(z.string(), z.unknown()),
   })
@@ -77,7 +78,7 @@ export type EntryDescriptor = z.infer<typeof EntryDescriptorSchema>
 const RecordKindDeclarationShape = z.object({
   database: z.enum(RECORD_DATABASES).default('settings'),
   class: z.enum(RECORD_CLASSES),
-  writeTrigger: z.string().min(1),
+  writeTrigger: NonEmptyString,
   device: z.enum(['required', 'optional', 'none']).default('none'),
   at: z.enum(['required', 'none']).default('none'),
   indexes: z.array(RecordIndexSchema).max(RECORD_MAX_INDEXES).default([]),
@@ -90,11 +91,11 @@ const RecordKindDeclarationShape = z.object({
     .max(RECORD_MAX_DATA_BYTES)
     .default(RECORD_DEFAULT_MAX_DATA_BYTES),
   /** Derived from the Zod schema; never written by hand. */
-  secretPaths: z.array(z.string().min(1)).default([]),
+  secretPaths: z.array(NonEmptyString).default([]),
   /** The id key of each array that carries a secret (`{ headers: 'name' }`). */
   secretArrayKeys: z.record(z.string(), z.string()).default({}),
   /** Kinds that must agree through `transact` sit in one file under one family name. */
-  transactFamily: z.string().min(1).optional(),
+  transactFamily: NonEmptyString.optional(),
   entry: EntryDescriptorSchema.optional(),
 })
 

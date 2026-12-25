@@ -15,16 +15,17 @@
  */
 
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 import { CONTAINER_FORM_KEY, type ContainerFoldDeclaration } from './container-primary-child.js'
 import { DeviceType } from './device-type.js'
 
 export const DeviceFormSchema = z.object({
   /** The accessory `childKey` the parent absorbs, or {@link CONTAINER_FORM_KEY}. */
-  key: z.string().min(1),
+  key: NonEmptyString,
   /** The device type the parent becomes in this form. */
   type: z.enum(DeviceType),
   /** What the operator reads. */
-  label: z.string().min(1),
+  label: NonEmptyString,
 })
 export type DeviceForm = z.infer<typeof DeviceFormSchema>
 
@@ -33,7 +34,7 @@ export const DeviceFormsDeclarationSchema = z.object({
   /** The forms that absorb a child. The container form is the core's, never listed here. */
   forms: z.array(DeviceFormSchema).readonly(),
   /** The key the provider's own rule resolves to now: a listed key, or {@link CONTAINER_FORM_KEY}. */
-  automatic: z.string().min(1),
+  automatic: NonEmptyString,
 })
 export type DeviceFormsDeclaration = z.infer<typeof DeviceFormsDeclarationSchema>
 
@@ -55,14 +56,14 @@ export type DeviceForms = z.infer<typeof DeviceFormsSchema>
 
 /** The forms of one device. */
 export const GetDeviceFormsInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
+  deviceId: NonNegativeInt,
 })
 
 /** Change the form of one device; `dryRun` judges it and changes nothing. */
 export const SetDeviceFormInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
+  deviceId: NonNegativeInt,
   /** The form to take: an accessory `childKey` a form lists, or `container`. */
-  key: z.string().min(1),
+  key: NonEmptyString,
   dryRun: z.boolean(),
 })
 

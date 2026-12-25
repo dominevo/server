@@ -15,6 +15,7 @@
  */
 import type { Duplex } from 'node:stream'
 import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
 
 /** A ticket, once minted, is redeemable for this long. */
 export const NODE_STREAM_TICKET_TTL_MS = 15_000
@@ -63,13 +64,13 @@ export type NodeStreamRole = z.infer<typeof NodeStreamRoleSchema>
  * credential: the opener hands it to the hub, which mints the real tickets.
  */
 export const NodeStreamOfferSchema = z.object({
-  offerId: z.string().min(1),
+  offerId: NonEmptyString,
   /** The node the offering addon runs on. An offer always names its node. */
-  nodeId: z.string().min(1),
-  addonId: z.string().min(1),
+  nodeId: NonEmptyString,
+  addonId: NonEmptyString,
   /** What the session is FOR, a kind (`net-terminal`), not free text. */
-  purpose: z.string().min(1),
-  expiresAtMs: z.number().int().nonnegative(),
+  purpose: NonEmptyString,
+  expiresAtMs: NonNegativeInt,
 })
 export type NodeStreamOffer = z.infer<typeof NodeStreamOfferSchema>
 
@@ -79,16 +80,16 @@ export type NodeStreamOffer = z.infer<typeof NodeStreamOfferSchema>
  */
 export const NodeStreamTicketSchema = z.object({
   /** `wss://<hub>/…` — the kernel route. */
-  url: z.string().min(1),
-  token: z.string().min(1),
+  url: NonEmptyString,
+  token: NonEmptyString,
   /**
    * SHA-256 of the leaf certificate(s) the hub listener serves. The dialler
    * checks the peer certificate against this BEFORE any HTTP byte, so no ticket
    * byte is written to an unpinned peer. An empty list would pin nothing.
    */
-  hubCertSha256: z.array(z.string().min(1)).min(1),
-  sessionId: z.string().min(1),
-  expiresAtMs: z.number().int().nonnegative(),
+  hubCertSha256: z.array(NonEmptyString).min(1),
+  sessionId: NonEmptyString,
+  expiresAtMs: NonNegativeInt,
 })
 export type NodeStreamTicket = z.infer<typeof NodeStreamTicketSchema>
 
@@ -100,35 +101,35 @@ export type NodeStreamTicket = z.infer<typeof NodeStreamTicketSchema>
  * ticket — a token that leaks is useless without the key.
  */
 export const NodeStreamDialProofSchema = z.object({
-  sessionId: z.string().min(1),
+  sessionId: NonEmptyString,
   role: NodeStreamRoleSchema,
   /** The leaf fingerprint the dialler actually saw on the TLS socket. */
-  hubCertSha256: z.string().min(1),
-  timestampMs: z.number().int().nonnegative(),
+  hubCertSha256: NonEmptyString,
+  timestampMs: NonNegativeInt,
   /**
    * The dialling node's mesh leaf certificate (PEM). The hub registry records a
    * leaf by FINGERPRINT, not by key, so the leaf travels with the proof: the hub
    * accepts it only when its SHA-256 fingerprint is a recorded, non-revoked leaf
    * of the ticket's node, then verifies the signature with its public key.
    */
-  leafPem: z.string().min(1),
+  leafPem: NonEmptyString,
   /** Base64 signature (ECDSA P-256 / SHA-256, IEEE-P1363) over the canonical encoding of the four fields above. */
-  signature: z.string().min(1),
+  signature: NonEmptyString,
 })
 export type NodeStreamDialProof = z.infer<typeof NodeStreamDialProofSchema>
 
 /** The kernel action `$node-streams.dial` the hub sends to the offering node. */
 export const NodeStreamDialInstructionSchema = z.object({
-  offerId: z.string().min(1),
-  addonId: z.string().min(1),
-  sessionId: z.string().min(1),
+  offerId: NonEmptyString,
+  addonId: NonEmptyString,
+  sessionId: NonEmptyString,
   ticket: NodeStreamTicketSchema,
 })
 export type NodeStreamDialInstruction = z.infer<typeof NodeStreamDialInstructionSchema>
 
 /** What a dialling end presents to the hub route to redeem its ticket. */
 export const NodeStreamRedeemRequestSchema = z.object({
-  token: z.string().min(1),
+  token: NonEmptyString,
   role: NodeStreamRoleSchema,
   proof: NodeStreamDialProofSchema,
 })

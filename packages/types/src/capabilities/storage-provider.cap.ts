@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NonEmptyString } from '../schema-parts.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { StorageLocationSchema } from '../interfaces/storage-location.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
@@ -24,8 +25,8 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 //           is `null`.
 const ProviderInfoSchema = z.discriminatedUnion('shouldSaveDiskSpace', [
   z.object({
-    providerId: z.string().min(1),
-    displayName: z.string().min(1),
+    providerId: NonEmptyString,
+    displayName: NonEmptyString,
     configSchema: z.unknown(),
     /** True = provider serves a node-local volume (filesystem): its locations
      *  bind to a single node and need a node + path. False = reachable from any
@@ -36,8 +37,8 @@ const ProviderInfoSchema = z.discriminatedUnion('shouldSaveDiskSpace', [
     minFreePercent: z.number().min(0).max(100),
   }),
   z.object({
-    providerId: z.string().min(1),
-    displayName: z.string().min(1),
+    providerId: NonEmptyString,
+    displayName: NonEmptyString,
     configSchema: z.unknown(),
     /** True = provider serves a node-local volume (filesystem): its locations
      *  bind to a single node and need a node + path. False = reachable from any

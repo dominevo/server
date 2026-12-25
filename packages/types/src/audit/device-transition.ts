@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PositiveInt } from '../schema-parts.js'
 import { OnBehalfSchema } from './command-origin-claim.js'
 import { DevicePrincipalSchema } from './device-principal.js'
 
@@ -111,7 +112,7 @@ export const DeviceEventFireSchema = z.object({
   at: z.number(),
   /** The last fire of the burst. */
   lastAt: z.number(),
-  count: z.number().int().positive(),
+  count: PositiveInt,
   /** Who the device says caused the event (a lock's user); two principals never share a burst. */
   principal: DevicePrincipalSchema.optional(),
 })
