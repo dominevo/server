@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.150] - 2026-12-25
+
 ### Changed
 
 - One rule for what may be read of a device by naming a field: only what the device offers, and addresses without their credentials

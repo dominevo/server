@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-homematic",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "description": "Homematic / HomematicIP (CCU3 / RaspberryMatic) device-provider addon for Dominevo — wraps the nodehomematic library",
   "keywords": [
     "dominevo",
@@ -86,9 +86,9 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.211",
+      "server": ">=0.1.220",
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.169"
+        "@dominevo/addon-admin-ui": ">=0.1.178"
       }
     }
   },

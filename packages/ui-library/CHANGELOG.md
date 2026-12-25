@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.112] - 2026-12-25
+
+### Added
+
+- The actions menu can show its dots in a row as well as in a column
+
 ### Changed
 
 - The segmented switch can draw its icons alone
@@ -18,10 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person chosen in a list and not in it any more is called "not in the list", because the list cannot tell whether they are gone
 - Enter in the search of a list no longer confirms the whole dialog
 - A choice by area can name its items as areas
-
-### Added
-
-- The actions menu can show its dots in a row as well as in a column
 
 ## [0.1.111] - 2026-12-25
 

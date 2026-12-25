@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.178] - 2026-12-25
+
 ### Changed
 
 - Dashboards: a calculation says when one of its devices was removed, and lets you go on without it

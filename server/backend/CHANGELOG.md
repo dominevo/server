@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.220] - 2026-12-25
+
 ### Changed
 
 - A formula of a dashboard never gets the credentials in an address
