@@ -104,7 +104,13 @@ describe('an update event that names no node or no package', () => {
       now: () => 0,
       nodeName: () => undefined,
       deliver: async () => 'stored',
-      standing: { failed: vi.fn(), nodes: () => [], nodeUpdated: vi.fn(), stepsDone: vi.fn() },
+      standing: {
+        failed: vi.fn(),
+        nodes: () => [],
+        nodeUpdated: vi.fn(),
+        stepsDone: vi.fn(),
+        addonCurrent: vi.fn(),
+      },
       availableIncoming: () => null,
       isNight: () => false,
     })

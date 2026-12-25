@@ -533,6 +533,7 @@
   "summary.line.node-decode-failed": "{{nodeId}} — decodifica video senza frame (da {{since}})",
   "summary.line.addon-crash-loop": "{{nodeId}} — {{addons}} fermati dopo crash ripetuti (da {{since}})",
   "summary.line.update": "{{packageName}} {{currentVersion}} → {{latestVersion}}",
+  "summary.line.update.onNode": "{{nodeName}} — {{packageName}} {{currentVersion}} → {{latestVersion}}",
   "summary.line.update-failed": "Aggiornamento alla {{toVersion}} non riuscito (da {{since}})",
   "summary.line.update-stopped": "Aggiornamento alla {{toVersion}} fermato: {{message}} (da {{since}})",
   "summary.line.wrapper-update": "Contenitore {{currentVersion}} → {{latestVersion}}",

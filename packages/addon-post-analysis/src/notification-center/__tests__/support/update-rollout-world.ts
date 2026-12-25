@@ -58,6 +58,10 @@ export class RolloutWorld {
   readonly sent: SentMessage[] = []
   /** What each node RUNS; a node missing here cannot be read. */
   readonly running = new Map<string, string>()
+  /** The addon versions each node has; what a spec announces as available is installed at 1.0.0. */
+  readonly addons = new Map<string, Map<string, string>>()
+  /** Nodes that do not answer: the route then answers an empty list. */
+  readonly silentNodes = new Set<string>()
   job: ClusterUpdateJob | null = null
   jobReadable = true
   /** The outbox refuses every write; every other record is stored. */
@@ -128,6 +132,8 @@ export class RolloutWorld {
         if (version === undefined) throw new Error('node not reachable')
         return version
       },
+      readInstalledAddons: async (nodeId) =>
+        this.silentNodes.has(nodeId) ? new Map() : new Map(this.addons.get(nodeId)),
       readClusterUpdateJob: async () => {
         if (!this.jobReadable) throw new Error('hub not reachable')
         return this.job
@@ -213,7 +219,15 @@ export class RolloutWorld {
     )
   }
 
+  /** The node has this version now, and nobody says so: what a server update does on an agent. */
+  installAddon(packageName: string, version: string, nodeId: string): void {
+    const addons = this.addons.get(nodeId) ?? new Map<string, string>()
+    addons.set(packageName, version)
+    this.addons.set(nodeId, addons)
+  }
+
   addonUpdated(packageName: string, fromVersion: string, toVersion: string, nodeId: string): void {
+    this.installAddon(packageName, toVersion, nodeId)
     this.emit(
       createEvent(
         'addon.updated',
@@ -229,6 +243,11 @@ export class RolloutWorld {
     latestVersion: string,
     nodeIds: readonly string[],
   ): void {
+    for (const nodeId of target === 'addon' ? nodeIds : []) {
+      if (this.addons.get(nodeId)?.has(packageName) !== true) {
+        this.installAddon(packageName, '1.0.0', nodeId)
+      }
+    }
     this.emit(
       createEvent(
         'update.available',

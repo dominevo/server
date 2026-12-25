@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An addon that a node received with its server update is no longer announced as available, and an available addon in a grouped notification names its node (#1580)
+
 ## [0.1.95] - 2026-12-25
 
 ### Added

@@ -1310,6 +1310,14 @@ its failure stands: one that arrives late on the version it was asked for, its l
 lost, is no longer reported. Only for `unconfirmed` and `other-version`: a node the job
 stopped at may already run the version, so its failure ends on a landing or a later update.
 
+**An available addon is checked on its node before it is said.** An addon that reaches an
+agent with its server update announces no `addon.updated`, so `nodes.getNodeAddons` is
+asked which versions the node has. What it already has is dropped, from the scheduled
+summary too. A node that does not answer (or answers an empty list) decides nothing: the
+list stays held, unsaid, and the node is asked again every 5 min (`ADDONS_ASK_AGAIN_MS`)
+until it does. A newer list of the same node replaces a held one. In a grouped message each
+available addon names its node.
+
 **A message is a row until the outbox has it.** What was decided to be said is stored
 in the same ledger first; `update-rollout-sender.ts` offers it and it is forgotten
 only when the outbox stored the rows. A stop, a throw or a refused write is offered
@@ -1339,6 +1347,7 @@ Logs: `update rollout: node joined`, `update rollout: node failed, announced now
 `update rollout: the job stopped at a step, announced now`,
 `update rollout settled`, `update available held`, `update available not announced`
 (with the reason), `update message not stored yet, kept`, `update message given up`,
+`update available kept: the node did not say which addons it has`,
 `update failure over: the node runs the version it was asked for`,
 `update event ignored: it names no node or no package`.
 

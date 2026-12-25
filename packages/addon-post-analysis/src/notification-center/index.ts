@@ -1301,6 +1301,7 @@ export class NotificationCenter implements NcEventConsumer {
         nodes: () => this.stateSummary.failedUpdateNodes(),
         nodeUpdated: (nodeId) => this.stateSummary.observeNodeUpdated(nodeId),
         stepsDone: () => this.stateSummary.observeUpdateStepsDone(),
+        addonCurrent: (update) => this.stateSummary.observeAddonUpdated(update),
       },
       availableIncoming: (event) =>
         incomingFromSystemEvent(event, this.deviceDirectory.lookup(), undefined, (nodeId) =>
@@ -1309,6 +1310,9 @@ export class NotificationCenter implements NcEventConsumer {
       isNight: (atMs) => isQuietNight(atMs, this.scheduleSiteCache.timeZone()),
       ...(deps.readRunningServerVersion !== undefined
         ? { readRunningVersion: deps.readRunningServerVersion }
+        : {}),
+      ...(deps.readInstalledAddons !== undefined
+        ? { readInstalledAddons: deps.readInstalledAddons }
         : {}),
       ...(deps.readClusterUpdateJob !== undefined
         ? { readUpdateJob: deps.readClusterUpdateJob }

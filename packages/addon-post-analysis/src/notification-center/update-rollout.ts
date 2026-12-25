@@ -37,7 +37,7 @@
  * news; the rest is released.
  */
 import type { ClusterUpdateJob, IScopedLogger, SystemEvent } from '@dominevo/types'
-import { EventCategory, errMsg } from '@dominevo/types'
+import { compareVersions, EventCategory, errMsg } from '@dominevo/types'
 import { DurableGate } from './durable-gate.js'
 import { updatePackages, type NcIncomingEvent } from './event-intake.js'
 import type { AddonUpdateComplete } from './addon-update-complete.js'
@@ -81,6 +81,8 @@ const ROLLOUT_MAX_MS = 3 * 60 * 60_000
 const FAILED_JOB_FRESH_MS = 30 * 60_000
 /** Cadence of the checks, and of the job read. */
 export const ROLLOUT_TICK_MS = 30_000
+/** A node that did not say which addons it has is asked again this often. */
+export const ADDONS_ASK_AGAIN_MS = 5 * 60_000
 /** A version read that hangs (the node is restarting) is given up. */
 const VERSION_READ_BOUND_MS = 10_000
 
@@ -103,6 +105,8 @@ export interface NcUpdateRolloutsDeps {
   readonly isNight: (atMs: number) => boolean
   /** The server version a node RUNS; `null` when it does not know. Throws when it cannot be read. */
   readonly readRunningVersion?: (nodeId: string) => Promise<string | null>
+  /** The addon versions a node reports. A throw or an empty map is no answer. */
+  readonly readInstalledAddons?: (nodeId: string) => Promise<ReadonlyMap<string, string>>
   /** The latest cluster-update job; `null` when there never was one. Throws when unreadable. */
   readonly readUpdateJob?: () => Promise<ClusterUpdateJob | null>
 }
@@ -116,6 +120,8 @@ export interface NcUpdateFailureLedger {
   nodeUpdated(nodeId: string): void
   /** An update went through with no step left behind. */
   stepsDone(): void
+  /** The node already has the addon version that was announced as available. */
+  addonCurrent(update: AddonUpdateComplete): void
 }
 
 /** A restart announcement or a landing, as the intake froze it. */
@@ -132,6 +138,8 @@ export class NcUpdateRollouts {
   private ticking = false
   private jobReadFailed = false
   private standingReadAt = 0
+  /** Nodes that did not say which addons they have: when to ask again. */
+  private readonly addonsAskAt = new Map<string, number>()
   private readonly sender: NcRolloutSender
 
   constructor(private readonly deps: NcUpdateRolloutsDeps) {
@@ -218,6 +226,16 @@ export class NcUpdateRollouts {
   /** An `update.available` of a server or an addon: kept until it is known who installs it. */
   holdAvailable(event: SystemEvent): void {
     this.gate.run(() => {
+      // A list is the full one of its nodes: an older one still held is out of date.
+      const nodes = new Set(updatePackages(event.data).map((pkg) => pkg.nodeId ?? 'hub'))
+      for (const held of this.deps.store.held()) {
+        if (held.data['target'] !== event.data['target']) continue
+        this.keepPackages(
+          held,
+          'a newer list of the node replaced it',
+          (pkg) => !nodes.has(pkg.nodeId ?? 'hub'),
+        )
+      }
       this.deps.store.put({
         type: 'held',
         id: `held:${event.id}`,
@@ -657,6 +675,7 @@ export class NcUpdateRollouts {
       const tooLong = !jobMayRun && now - held.heldAt >= ROLLOUT_MAX_MS
       if (!tooLong && this.rolloutMayTake(held, job)) continue
       await this.dropAlreadyRunning(held)
+      if (!(await this.dropInstalledAddons(held.id))) continue
       const current = this.deps.store.held().find((row) => row.id === held.id)
       if (current === undefined) continue
       const incoming = this.deps.availableIncoming({
@@ -712,6 +731,70 @@ export class NcUpdateRollouts {
       'the node already runs it',
       (pkg) => pkg.packageName !== SERVER_PACKAGE || !current.has(pkg.nodeId ?? 'hub'),
     )
+  }
+
+  /**
+   * An addon that came with a node's server update is announced by nobody, so ask the
+   * node what it has. `false` = it did not say: the list is neither said (it may be
+   * out of date) nor dropped (it may be true), and stays held until the node answers.
+   */
+  private async dropInstalledAddons(heldId: string): Promise<boolean> {
+    const read = this.deps.readInstalledAddons
+    const held = this.deps.store.held().find((row) => row.id === heldId)
+    if (read === undefined || held === undefined || held.data['target'] !== 'addon') return true
+    const packages = updatePackages(held.data)
+    const nodeIds = [...new Set(packages.map((pkg) => pkg.nodeId ?? 'hub'))]
+    const installed = new Map<string, ReadonlyMap<string, string>>()
+    for (const nodeId of nodeIds) {
+      const addons = await this.installedAddons(read, nodeId)
+      if (addons !== null) installed.set(nodeId, addons)
+    }
+    const versionOf = (pkg: (typeof packages)[number]): string | undefined =>
+      installed.get(pkg.nodeId ?? 'hub')?.get(pkg.packageName)
+    const isCurrent = (pkg: (typeof packages)[number]): boolean => {
+      const version = versionOf(pkg)
+      return version !== undefined && compareVersions(version, pkg.latestVersion) >= 0
+    }
+    for (const pkg of packages.filter(isCurrent)) {
+      this.deps.standing.addonCurrent({
+        packageName: pkg.packageName,
+        toVersion: pkg.latestVersion,
+        nodeId: pkg.nodeId ?? 'hub',
+      })
+    }
+    // Read again: a newer list may have replaced this one while the node was asked.
+    const latest = this.deps.store.held().find((row) => row.id === heldId)
+    if (latest === undefined) return true
+    this.keepPackages(latest, 'the node already has it', (pkg) => !isCurrent(pkg))
+    // A node that answers without the package may still be starting; past the bound it is
+    // an addon it has not loaded, and the list stands.
+    const settled = this.deps.now() - held.heldAt >= ROLLOUT_MAX_MS
+    return packages.every(
+      (pkg) => versionOf(pkg) !== undefined || (settled && installed.has(pkg.nodeId ?? 'hub')),
+    )
+  }
+
+  /** `null` = the node did not say. */
+  private async installedAddons(
+    read: (nodeId: string) => Promise<ReadonlyMap<string, string>>,
+    nodeId: string,
+  ): Promise<ReadonlyMap<string, string> | null> {
+    if (this.deps.now() < (this.addonsAskAt.get(nodeId) ?? 0)) return null
+    let reason = 'it reported no addon'
+    try {
+      const addons = await bounded(read(nodeId), VERSION_READ_BOUND_MS)
+      if (addons.size > 0) {
+        this.addonsAskAt.delete(nodeId)
+        return addons
+      }
+    } catch (err: unknown) {
+      reason = errMsg(err)
+    }
+    this.addonsAskAt.set(nodeId, this.deps.now() + ADDONS_ASK_AGAIN_MS)
+    this.deps.logger.info('update available kept: the node did not say which addons it has', {
+      meta: { nodeId, reason },
+    })
+    return null
   }
 
   private keepPackages(
