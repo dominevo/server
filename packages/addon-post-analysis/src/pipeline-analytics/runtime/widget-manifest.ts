@@ -8,7 +8,7 @@
  * <WidgetSlot widgetId="pipeline-analytics/<stableId>" deviceId={…}/> mounts
  * each one.
  */
-import type { IAddonWidgetsSourceProvider } from '@dominevo/types'
+import { DeviceType, type IAddonWidgetsSourceProvider } from '@dominevo/types'
 
 /** The remote-module coordinates shared by every analytics widget. */
 const REMOTE_NAME = 'addon_pipeline_analytics_widgets'
@@ -35,7 +35,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
@@ -59,7 +63,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'mic',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'md' as const,
         allowedSizes: ['sm', 'md', 'lg'] as const,
         defaultColumns: 6,
@@ -83,7 +91,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'users',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
@@ -107,7 +119,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
@@ -131,7 +147,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'eye',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'lg' as const,
         allowedSizes: ['md', 'lg', 'xl'] as const,
         defaultColumns: 12,
@@ -155,7 +175,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'layers',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab', 'dashboard'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'md' as const,
         allowedSizes: ['sm', 'md', 'lg'] as const,
         defaultColumns: 6,
@@ -180,7 +204,11 @@ export function createAnalyticsWidgetsProvider(): IAddonWidgetsSourceProvider {
         icon: 'activity',
         bundle: 'remoteEntry.js',
         hosts: ['device-tab'] as const,
-        requires: { deviceContext: true, integrationContext: false },
+        requires: {
+          deviceContext: true,
+          integrationContext: false,
+          deviceTypes: [DeviceType.Camera],
+        },
         defaultSize: 'xl' as const,
         allowedSizes: ['lg', 'xl'] as const,
         defaultColumns: 12,

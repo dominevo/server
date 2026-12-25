@@ -88,7 +88,8 @@ void _widgetRemoteSchemaCheck
  *                      is the PRIMARY host; `hosts` is the full set the
  *                      picker filters on.
  *  - `requires`      — what the host must have: context validated at mount,
- *                      and `hostApi`, the version of the host it was built for.
+ *                      `hostApi`, the version of the host it was built for,
+ *                      and `deviceTypes`, the kinds of device to offer for it.
  *  - `configSchema`  — the settings of one placed widget; the host draws the
  *                      form and hands the values back as `config`.
  *  - `defaultSize` / `allowedSizes` / `defaultColumns` / `defaultRows`
@@ -143,6 +144,12 @@ const WidgetMetadataSchema = z.object({
      * needs an update.
      */
     hostApi: z.number().int().min(1).optional(),
+    /**
+     * The kinds of device it is for, as `DeviceType` names; absent means every kind. A dashboard
+     * offers only these when a person picks its device, and keeps a widget placed on another. A
+     * name the page does not know is ignored, and when it knows none of them it offers every kind.
+     */
+    deviceTypes: z.array(z.string().min(1)).min(1).readonly().optional(),
   }),
   /**
    * The settings of one placed widget, in the schema every settings form uses.
