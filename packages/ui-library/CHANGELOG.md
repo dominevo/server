@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@dominevo/sdk` 0.1.4 or later is required as the peer version
 - A command started while the hub is known to be unreachable is no longer held and run when the hub returns
 - A live player that connects through the hub's own connection no longer gives up during a long hub outage: it keeps trying, and reconnects as soon as the hub is back. The older direct (WHEP) connection still stops after its 40 attempts
+- Generated hooks for the rules of the apps (app-rules)
 
 ## [0.1.103] - 2026-12-24
 
@@ -28,7 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A heat pump that runs without saying whether it heats or cools shows Running in amber, and the device page picture takes the colour of what the heat pump or heater does
 - Pages can ask what a person may choose for their own device tile
 - Hooks for the dashboards methods
-- Generated hooks for the rules of the apps (app-rules)
 
 ## [0.1.102] - 2026-12-24
 
