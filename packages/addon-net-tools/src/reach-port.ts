@@ -6,20 +6,46 @@ import {
   type NetReachListResult,
   type NetReachProbeResult,
   type NetReachOfferResult,
+  type NetReachReadOfferResult,
+  type NetReachSaveResult,
   type NetReachScanResult,
   type NetReachShellOfferResult,
   type NetReachStreamOfferResult,
   type NetReachSignIn,
+  type NetReachStatResult,
   type NetReachTcpProbeResult,
   type NetShareBackend,
   type NetReachSshTarget,
   type NetReachWrittenResult,
   type NetShareRoute,
+  type NetReadRange,
+  type NetReadTransport,
+  type NetSaveContent,
+  type NetSaveGuard,
   type NetShareWriteMode,
   type PeerBytesTicket,
   isCapMethodAbsent,
   nodePin,
 } from '@dominevo/types'
+
+/** One file to open from a share, whole or in part, over the transport the hub can take from that node. */
+export interface ReadRequest {
+  readonly hostId: string
+  readonly route: NetShareRoute
+  readonly path: string
+  readonly range: NetReadRange | null
+  readonly onlyIfStamp: string | null
+  readonly transport: NetReadTransport
+}
+
+/** One text to save, without its bytes. */
+export interface SaveRequest {
+  readonly hostId: string
+  readonly route: NetShareRoute
+  readonly path: string
+  readonly guard: NetSaveGuard
+  readonly content: NetSaveContent
+}
 
 /**
  * The hub's door to one node's connector. Every method names the node the
@@ -28,6 +54,20 @@ import {
 export interface ReachPort {
   scanSshHostKey(nodeId: string, address: string, port: number): Promise<NetReachScanResult>
   shareList(nodeId: string, route: NetShareRoute, path: string): Promise<NetReachListResult>
+  shareStat(
+    nodeId: string,
+    route: NetShareRoute,
+    path: string,
+    checkWrite: boolean,
+  ): Promise<NetReachStatResult>
+  /** A node that predates ranges offers the whole file and says `ranges: false`. */
+  shareOfferRead(nodeId: string, request: ReadRequest): Promise<NetReachReadOfferResult>
+  shareSaveFromTicket(
+    nodeId: string,
+    request: SaveRequest,
+    ticket: PeerBytesTicket,
+  ): Promise<NetReachSaveResult>
+  shareOfferSaveStream(nodeId: string, request: SaveRequest): Promise<NetReachStreamOfferResult>
   shareOfferFile(nodeId: string, route: NetShareRoute, path: string): Promise<NetReachOfferResult>
   shareMkdir(nodeId: string, route: NetShareRoute, path: string): Promise<NetReachDoneResult>
   shareRename(
@@ -93,6 +133,10 @@ export type NetReachClient = {
     | 'scanSshHostKey'
     | 'sshOfferShell'
     | 'shareList'
+    | 'shareStat'
+    | 'shareOfferRead'
+    | 'shareSaveFromTicket'
+    | 'shareOfferSaveStream'
     | 'shareOfferFile'
     | 'shareMkdir'
     | 'shareRename'
@@ -153,7 +197,62 @@ const SFTP_ONLY: readonly NetShareBackend[] = [
 
 export function createReachPort(api: NetReachClient, logger?: IScopedLogger): ReachPort {
   const pin = nodePin
-  return {
+  /** The whole file from a node that cannot offer a part: said as it is, never as the part asked for. */
+  const wholeFile = async (
+    nodeId: string,
+    { hostId, route, path, transport }: ReadRequest,
+  ): Promise<NetReachReadOfferResult> => {
+    const whole = { kind: 'offered', modifiedAt: null, ranges: false, part: null } as const
+    if (transport === 'ticket') {
+      const file = await port.shareOfferFile(nodeId, route, path)
+      if (file.kind === 'refused') return file
+      const { name, size, ticket } = file
+      return { ...whole, name, size, source: { transport, ticket } }
+    }
+    const file = await port.shareOfferDownloadStream(nodeId, hostId, route, path)
+    if (file.kind === 'refused') return file
+    if (file.size === null)
+      return {
+        kind: 'refused',
+        reason: 'failed',
+        detail: 'the node did not say how big the file is',
+      }
+    return {
+      ...whole,
+      name: file.name,
+      size: file.size,
+      source: { transport, offer: file.offer },
+    }
+  }
+  const port: ReachPort = {
+    shareStat: (nodeId, route, path, checkWrite) =>
+      withFallback(
+        nodeId,
+        'describe a file',
+        () => api.netReach.shareStat.mutate({ route, path, checkWrite }, pin(nodeId)),
+        null,
+      ),
+    shareOfferRead: (nodeId, request) =>
+      withFallback(
+        nodeId,
+        'open a file',
+        () => api.netReach.shareOfferRead.mutate({ ...request }, pin(nodeId)),
+        () => wholeFile(nodeId, request),
+      ),
+    shareSaveFromTicket: (nodeId, request, ticket) =>
+      withFallback(
+        nodeId,
+        'save a text',
+        () => api.netReach.shareSaveFromTicket.mutate({ ...request, ticket }, pin(nodeId)),
+        null,
+      ),
+    shareOfferSaveStream: (nodeId, request) =>
+      withFallback(
+        nodeId,
+        'save a text',
+        () => api.netReach.shareOfferSaveStream.mutate({ ...request }, pin(nodeId)),
+        null,
+      ),
     scanSshHostKey: (nodeId, address, port) =>
       api.netReach.scanSshHostKey.mutate({ address, port }, pin(nodeId)),
     shareList: (nodeId, route, path) =>
@@ -291,4 +390,5 @@ export function createReachPort(api: NetReachClient, logger?: IScopedLogger): Re
       }
     },
   }
+  return port
 }

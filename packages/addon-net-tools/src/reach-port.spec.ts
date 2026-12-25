@@ -39,6 +39,10 @@ function outdatedNode(calls: string[]): NetReachClient {
       shareRemove: missing,
       shareWriteFromTicket: missing,
       shareProbe: missing,
+      shareStat: missing,
+      shareOfferRead: missing,
+      shareSaveFromTicket: missing,
+      shareOfferSaveStream: missing,
       shareOfferDownloadStream: missing,
       shareOfferUploadStream: missing,
       sftpList: {
@@ -116,6 +120,66 @@ describe('reach port against a node that predates the share methods', () => {
     })
     expect(JSON.stringify(result)).toContain('n1')
     expect(calls).toEqual([])
+  })
+
+  const save = {
+    hostId: 'h',
+    route,
+    path: '/f',
+    guard: { mode: 'create' },
+    content: { bytes: 0, sha256: '0'.repeat(64) },
+  } as const
+  const ticket = { url: 'http://127.0.0.1:1/t', hostNodeId: 'n1', expiresAtMs: 1, declaredBytes: 1 }
+  it.each([
+    ['file info', (p: ReturnType<typeof createReachPort>) => p.shareStat('n1', route, '/f', true)],
+    [
+      'a save by ticket',
+      (p: ReturnType<typeof createReachPort>) => p.shareSaveFromTicket('n1', save, ticket),
+    ],
+    [
+      'a save by stream',
+      (p: ReturnType<typeof createReachPort>) => p.shareOfferSaveStream('n1', save),
+    ],
+  ])('refuses %s as node-outdated: there is no older way to do it safely', async (_name, run) => {
+    const result = await run(createReachPort(outdatedNode([])))
+    expect(result).toMatchObject({ kind: 'refused', reason: 'node-outdated' })
+  })
+
+  it.each([
+    'ticket',
+    'node-stream',
+  ] as const)('a range asked of a node without them is the whole file, said to be whole (%s)', async (transport) => {
+    const client = outdatedNode([])
+    const offer = {
+      offerId: 'o',
+      nodeId: 'n1',
+      addonId: 'a',
+      purpose: 'net-files-download',
+      expiresAtMs: 1,
+    }
+    const port = createReachPort({
+      ...client,
+      netReach: {
+        ...client.netReach,
+        shareOfferFile: {
+          mutate: async () => ({ kind: 'offered', name: 'f', size: 9, ticket }),
+        },
+        shareOfferDownloadStream: {
+          mutate: async () => ({ kind: 'offer', name: 'f', size: 9, offer }),
+        },
+      },
+    })
+    const range = { start: 3, end: 5 }
+    const request = { hostId: 'h', route, path: '/f', range, onlyIfStamp: null, transport }
+    expect(await port.shareOfferRead('n1', request)).toEqual({
+      kind: 'offered',
+      name: 'f',
+      size: 9,
+      modifiedAt: null,
+      ranges: false,
+      part: null,
+      source: transport === 'ticket' ? { transport, ticket } : { transport, offer },
+    })
   })
 
   const smbRoute: NetShareRoute = {

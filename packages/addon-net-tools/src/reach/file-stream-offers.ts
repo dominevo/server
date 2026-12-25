@@ -18,6 +18,8 @@ import type {
   NodeStreamOffer,
   NodeStreamSession,
 } from '@dominevo/types'
+import { writtenAnswer } from '../shared/upload-answer.js'
+import { leftoverMarkOf } from './save-part.js'
 import { type ShareBackend, type ShareConnection, shareBackends } from './share-backend.js'
 
 export const NET_FILES_DOWNLOAD_PURPOSE = 'net-files-download'
@@ -184,7 +186,10 @@ export async function offerUploadStream(
   const conn = input.connection
   // The destination first: no stream is minted for a write that cannot happen.
   const dest = await backend.openWrite(conn, input.path, input.mode ?? 'create', (left) =>
-    logger.warn('net-reach: replace left a temporary copy behind', { tags, meta: { path: left } }),
+    logger.warn('net-reach: replace left a temporary copy behind', {
+      tags,
+      meta: { leftover: leftoverMarkOf(left) },
+    }),
   )
   if (dest.kind !== 'stream') {
     logger.warn('net-reach: file upload refused before any stream', {
@@ -252,7 +257,12 @@ async function serveUpload(
   if (outcome.ok && committed?.kind === 'done') {
     dest.close()
     logger.info('net-reach: file upload finished', { tags, meta: { outcome: 'complete', bytes } })
-    wire.end(`${JSON.stringify({ kind: 'written', bytes })}\n`)
+    if (dest.lostAccess !== null)
+      logger.warn('net-reach: a replace took a file away from someone who could read it', {
+        tags,
+        meta: { lostAccess: dest.lostAccess },
+      })
+    wire.end(`${JSON.stringify(writtenAnswer(bytes, dest.lostAccess))}\n`)
     return
   }
   const detail =

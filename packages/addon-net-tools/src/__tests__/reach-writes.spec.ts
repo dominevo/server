@@ -5,7 +5,7 @@ import { REMOVE_TREE_MAX_DEPTH } from '../reach/sftp.js'
 import { scanSshHostKey } from '../reach/ssh-connect.js'
 import { silentLogger } from './hub-fixture.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
-import { type SshFixture, startSshFixture } from './ssh-server-fixture.js'
+import { type SshFixture, type SshFixtureOptions, startSshFixture } from './ssh-server-fixture.js'
 
 const UPLOAD = randomBytes(400_000)
 const OTHER_KEY = `SHA256:${'A'.repeat(43)}`
@@ -329,6 +329,124 @@ describe('net-reach writes over a real SSH server', () => {
     ).toEqual({ kind: 'written', bytes: UPLOAD.length })
     expect(server.bytesAt('/share/a.txt')?.equals(UPLOAD)).toBe(true)
     expect(server.paths()).not.toContain('/share/a.txt.part')
+  })
+
+  it('a replaced file keeps its mode', async () => {
+    server.put({ path: '/share/run.sh', bytes: Buffer.from('old'), mode: 0o750 })
+    const write = async (path: string) =>
+      provider().shareWriteFromTicket({
+        route: { protocol: 'sftp', connection: at() },
+        path,
+        ticket: await ticketOf(Buffer.from('new')),
+        mode: 'replace',
+      })
+    expect(await write('/share/run.sh')).toEqual({ kind: 'written', bytes: 3 })
+    expect(server.nodeAt('/share/run.sh')).toMatchObject({ bytes: Buffer.from('new'), mode: 0o750 })
+  })
+
+  describe('a replaced file and its owner', () => {
+    const PROGRAM = '/share/program'
+    const upload = async (
+      account: { readonly uid: number; readonly gid: number },
+      old: { readonly mode: number; readonly uid: number; readonly gid: number },
+      refuseChmod: SshFixtureOptions['refuseChmod'] = false,
+    ) => {
+      await server.close()
+      server = await startSshFixture([{ path: '/' }, { path: '/share' }], { account, refuseChmod })
+      server.put({ path: PROGRAM, bytes: Buffer.from('old'), ...old })
+      const result = await provider().shareWriteFromTicket({
+        route: { protocol: 'sftp', connection: at() },
+        path: PROGRAM,
+        ticket: await ticketOf(Buffer.from('new')),
+        mode: 'replace',
+      })
+      expect(server.paths()).toEqual(['/', '/share', PROGRAM])
+      return result
+    }
+    const ROOT = { uid: 0, gid: 0 }
+    const PERSON = { uid: 1000, gid: 1000 }
+
+    it.each([
+      { mode: 0o640, uid: 33, gid: 44 },
+      { mode: 0o4755, uid: 1001, gid: 1001 },
+    ])('an administrator account gives it back to its owner, with its mode: %o', async (old) => {
+      expect(await upload(ROOT, old)).toEqual({ kind: 'written', bytes: 3 })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), ...old })
+    })
+
+    it.each([
+      ['4755 of another', { mode: 0o4755, uid: 0, gid: 0 }, 0o755, {}],
+      ['2755 of another', { mode: 0o2755, uid: 0, gid: 0 }, 0o755, {}],
+      ['0644 of another', { mode: 0o644, uid: 33, gid: 44 }, 0o644, {}],
+      ['0600 of its own in a foreign group', { mode: 0o600, uid: 1000, gid: 44 }, 0o600, {}],
+      [
+        '0640 of its own in a foreign group',
+        { mode: 0o640, uid: 1000, gid: 44 },
+        0o640,
+        { lostAccess: 'group' },
+      ],
+      [
+        '0660 of another in its own group',
+        { mode: 0o660, uid: 33, gid: 1000 },
+        0o660,
+        { lostAccess: 'owner' },
+      ],
+      [
+        '0060 of another who could not read it, in its own group',
+        { mode: 0o060, uid: 33, gid: 1000 },
+        0o060,
+        {},
+      ],
+      [
+        '0640 of the administrator, who reads everything',
+        { mode: 0o640, uid: 0, gid: 1000 },
+        0o640,
+        {},
+      ],
+      [
+        '6770 of another in its own group',
+        { mode: 0o6770, uid: 33, gid: 1000 },
+        0o770,
+        { lostAccess: 'owner' },
+      ],
+    ])('an account that cannot keep the owner: %s becomes its own, without set-id bits, and who lost it is told', async (_n, old, mode, told) => {
+      expect(await upload(PERSON, old)).toEqual({ kind: 'written', bytes: 3, ...told })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), mode, ...PERSON })
+    })
+
+    it.each([
+      ['0640 of another, in a group it is not in', { mode: 0o640, uid: 33, gid: 44 }],
+      ['0600 of another, in its own group', { mode: 0o600, uid: 33, gid: 1000 }],
+    ])('is refused, with the reason, where neither owner, group nor everybody could read it: %s', async (_n, old) => {
+      expect(await upload(PERSON, old)).toEqual({
+        kind: 'refused',
+        reason: 'denied',
+        cause: 'owner-not-kept',
+        detail: expect.stringMatching(
+          /belongs to another account.*neither its owner nor its group/,
+        ),
+      })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('old'), ...old })
+    })
+
+    const PLAIN = { mode: 0o644, uid: 1000, gid: 1000 }
+    it('a server that changes a mode only by path keeps it too', async () => {
+      expect(await upload(PERSON, PLAIN, 'by-handle')).toEqual({ kind: 'written', bytes: 3 })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('new'), ...PLAIN })
+    })
+
+    it('a server that changes no mode at all: refused unless the new file already has it', async () => {
+      expect(await upload(PERSON, PLAIN, true)).toEqual({
+        kind: 'refused',
+        reason: 'failed',
+        cause: 'mode-not-kept',
+        detail: expect.stringContaining('the file mode could not be kept'),
+      })
+      expect(server.nodeAt(PROGRAM)).toMatchObject({ bytes: Buffer.from('old'), ...PLAIN })
+      expect(await upload(PERSON, { ...PLAIN, mode: 0o600 }, true)).toMatchObject({
+        kind: 'written',
+      })
+    })
   })
 
   it('replace onto a name that does not exist yet just creates it', async () => {

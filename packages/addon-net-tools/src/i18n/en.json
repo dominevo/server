@@ -217,6 +217,7 @@
     "unreachable": "The host did not answer",
     "signInFailed": "The host refused the sign-in",
     "notFound": "Not found on the host",
+    "denied": "The machine does not let this account do that",
     "notAFile": "This is not a file",
     "exists": "Something with this name already exists there. Nothing was overwritten.",
     "readOnly": "This share is read only",
@@ -229,7 +230,8 @@
     "nodeUnreachable": "The node that reaches this host did not answer",
     "nodeStreams": "This hub cannot open a stream to another node",
     "nodeStreamFailed": "The connection to the node could not be opened",
-    "notApplicable": "Not needed for this protocol"
+    "notApplicable": "Not needed for this protocol",
+    "outcomeUnknown": "It is not known whether the file was saved. Look at it before you save again."
   },
   "connTest": {
     "title": "Connection test",

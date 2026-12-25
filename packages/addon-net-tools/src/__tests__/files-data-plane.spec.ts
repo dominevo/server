@@ -16,21 +16,18 @@ import type {
   DataPlaneHandler,
   CapCaller,
   IScopedLogger,
-  NetFilesOfferResult,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createDownloadHandler,
-  createUploadHandler,
-  serveFilePlanes,
-} from '../hub/files-data-plane.js'
+import { createDownloadHandler } from '../hub/download-plane.js'
+import { createUploadHandler, serveFilePlanes } from '../hub/files-data-plane.js'
 import { CALLER_IS_ADMIN_HEADER, CALLER_USER_ID_HEADER } from '@dominevo/types'
-import type { FilesService, NetFilesUploadResult } from '../hub/files-provider.js'
+import type { FileReadOffer, FilesService, NetFilesUploadResult } from '../hub/files-provider.js'
 import { ALICE, BOB } from './callers.js'
 import { silentLogger } from './hub-fixture.js'
 import { type MemoryShare, memoryShare } from './memory-share-backend.js'
 import { type NodeStreamsPair, nodeStreamsPair } from './node-streams-fixture.js'
-import { offerDownloadStream, offerUploadStream } from '../reach/file-stream-offers.js'
+import { offerUploadStream } from '../reach/file-stream-offers.js'
+import { offerRead } from '../reach/read-offers.js'
 import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
 
 const PAYLOAD = randomBytes(350_000)
@@ -52,7 +49,7 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
   const stored = new Map<string, Buffer>()
   /** How each pull of an upload body ended on the reach side: bytes seen, and the error if cut. */
   const pulls: { bytes: number; error: string | null }[] = []
-  let offerAnswer: NetFilesOfferResult | null = null
+  let offerAnswer: Extract<FileReadOffer, { kind: 'refused' }> | null = null
   let uploadAnswer: NetFilesUploadResult | null = null
   const unused = async () => {
     throw new Error('unused')
@@ -64,7 +61,10 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     cancelTransfer: unused,
     retryFailed: unused,
     dismissTransfer: unused,
-    offerDownloadStream: unused,
+    offerFile: unused,
+    info: unused,
+    saveFromTicket: unused,
+    offerSaveStream: unused,
     offerUploadStream: unused,
     listBrowsable: unused,
     listProtocols: unused,
@@ -75,12 +75,12 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     checkFile: async ({ owner, path }) => {
       owners.push(owner)
       seen.push(`check:${path}`)
-      return offerAnswer === null || offerAnswer.kind !== 'refused' ? { kind: 'file' } : offerAnswer
+      return offerAnswer ?? { kind: 'file' }
     },
     reachNodeOf: async (owner, hostId) =>
       hostId === 'h1' && owner === ALICE.userId ? reachNodeId : null,
-    offerFile: async ({ caller, path }) => {
-      owners.push(caller.userId)
+    offerRead: async ({ owner, path }) => {
+      owners.push(owner)
       seen.push(`offer:${path}`)
       if (offerAnswer !== null) return offerAnswer
       const offer = await bytes.peerBytes.offer({
@@ -97,8 +97,11 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
         kind: 'offered',
         name: 'résumé "final".bin',
         size: PAYLOAD.length,
+        modifiedAt: null,
+        ranges: true,
+        part: null,
         reachNodeId,
-        ticket: offer.ticket,
+        source: { transport: 'ticket', ticket: offer.ticket },
       }
     },
     upload: async ({ owner, path, ticket, replace }) => {
@@ -126,7 +129,7 @@ function fakeFiles(bytes: LoopbackPeerBytes, reachNodeId: string) {
     owners,
     stored,
     pulls,
-    refuseOffer: (answer: NetFilesOfferResult) => {
+    refuseOffer: (answer: Extract<FileReadOffer, { kind: 'refused' }>) => {
       offerAnswer = answer
     },
     refuseUpload: (answer: NetFilesUploadResult) => {
@@ -261,7 +264,10 @@ describe('net-files browser byte path', () => {
     fake.refuseOffer({ kind: 'refused', reason: 'host-key-unknown' })
     const response = await fetch(`${url}/h1/s1?path=a`)
     expect(response.status).toBe(409)
-    expect(await response.json()).toEqual({ reason: 'host-key-unknown' })
+    expect(await response.json()).toEqual({
+      reason: 'host-key-unknown',
+      detail: 'host-key-unknown',
+    })
     expect(bytes.opened()).toBe(0)
   })
 
@@ -406,7 +412,7 @@ describe('net-files browser byte path', () => {
     expect(await refused.json()).toEqual({ reason: 'not-found' })
   })
 
-  it('registers browsing behind a session plus the browse feature, and writing behind admin', async () => {
+  it('registers every plane behind a session plus the feature that opens the tool', async () => {
     const served: AddonDataPlaneServeOptions[] = []
     const dataPlane: AddonDataPlane = {
       serve: async (options) => {
@@ -436,6 +442,7 @@ describe('net-files browser byte path', () => {
     expect(gates).toEqual([
       { prefix: 'download', access: 'authenticated', feature: 'net-tools.use' },
       { prefix: 'upload', access: 'authenticated', feature: 'net-tools.use' },
+      { prefix: 'edit', access: 'authenticated', feature: 'net-tools.use' },
     ])
   })
 
@@ -512,6 +519,9 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
     remove: unused,
     mkdir: unused,
     offerFile: unused,
+    info: unused,
+    saveFromTicket: unused,
+    offerSaveStream: unused,
     upload: unused,
     checkFile: async ({ path }) => {
       const stat = await share.backend.stat(dial, path)
@@ -519,10 +529,10 @@ function remoteFiles(share: MemoryShare, pair: NodeStreamsPair, logger: IScopedL
     },
     reachNodeOf: async (owner, hostId) =>
       hostId === 'h1' && owner === ALICE.userId ? 'node-02' : null,
-    offerDownloadStream: async ({ hostId, path }) => {
-      calls.push(`offer-download:${path}`)
-      const r = await offerDownloadStream(nodeDeps, { hostId, path, connection: dial })
-      return r.kind === 'refused' ? r : { ...r, reachNodeId: 'node-02' }
+    offerRead: async ({ owner: _owner, shareId: _shareId, ...input }) => {
+      calls.push(`offer-download:${input.path}`)
+      const r = await offerRead({ ...nodeDeps, peerBytes: undefined }, { ...input, conn: dial })
+      return r.kind === 'offered' ? { ...r, reachNodeId: 'node-02' } : r
     },
     offerUploadStream: async ({ hostId, path, replace }) => {
       calls.push(`offer-upload:${path}`)
@@ -608,7 +618,7 @@ describe('net-files browser byte path, a host reached from another node', () => 
     const { url, pair, calls } = await mount('download', share)
     const response = await fetch(`${url}/h1/s1?path=%2Fnope.bin`)
     expect(response.status).toBe(404)
-    expect(await response.json()).toEqual({ reason: 'not-found' })
+    expect(await response.json()).toMatchObject({ reason: 'not-found' })
     expect(calls).toEqual(['offer-download:/nope.bin'])
     expect(pair.pending()).toBe(0)
     expect(pair.opened()).toBe(0)

@@ -34,10 +34,14 @@ export const IT: NetCatalog = {
     'net.refusal.unreachable': 'La macchina non risponde',
     'net.refusal.signInFailed': "La macchina ha rifiutato l'accesso",
     'net.refusal.notFound': 'Non trovato',
+    'net.refusal.denied': 'La macchina non lo permette a questo account',
+    'net.refusal.outcomeUnknown':
+      'Non si sa se il file è stato salvato. Controllalo prima di salvare di nuovo.',
     'net.refusal.notAFile': 'Non è un file',
     'net.refusal.exists': 'Esiste già un file con quel nome',
     'net.refusal.readOnly': 'Questa condivisione è in sola lettura',
-    'net.refusal.noByteTransport': 'Il trasferimento di file non è disponibile su questo hub al momento',
+    'net.refusal.noByteTransport':
+      'Il trasferimento di file non è disponibile su questo hub al momento',
     'net.refusal.nodeOffline': 'Il nodo che raggiunge questa macchina è offline',
     'net.refusal.nodeUnreachable': 'Il nodo che raggiunge questa macchina non ha risposto',
     'net.refusal.nodeStreams': 'Questo hub non può aprire un canale verso un altro nodo',
@@ -68,11 +72,13 @@ export const IT: NetCatalog = {
     'net.host.tagsHint': 'Separate da virgole',
     'net.host.sshPort': 'Porta SSH',
     'net.host.badPort': 'Inserisci una porta da 1 a 65535',
-    'net.host.dropsKey': 'Cambiando indirizzo o porta l’impronta confermata viene scartata: andrà confermata di nuovo.',
+    'net.host.dropsKey':
+      'Cambiando indirizzo o porta l’impronta confermata viene scartata: andrà confermata di nuovo.',
     'net.host.offers': 'Cosa risponde',
     'net.host.remove': 'Elimina macchina',
     'net.host.removeTitle': 'Eliminare {{host}}?',
-    'net.host.removeMessage': "Le sue condivisioni e l'impronta confermata vengono eliminate con lei. Il suo accesso resta in Accessi.",
+    'net.host.removeMessage':
+      "Le sue condivisioni e l'impronta confermata vengono eliminate con lei. Il suo accesso resta in Accessi.",
     'net.detail.about': 'Informazioni',
     'net.detail.hostKey': 'Impronta',
     'net.share.add': 'Aggiungi',
@@ -123,19 +129,23 @@ export const IT: NetCatalog = {
     'net.group.count': '{{name}} · {{count}}',
     'net.key.check': 'Verifica impronta',
     'net.key.checkFailed': "Impossibile verificare l'impronta",
-    'net.key.confirmBody': "La macchina ha presentato questa impronta. Confermala se sei tu ad aver scritto l'indirizzo e sei sulla tua rete.",
+    'net.key.confirmBody':
+      "La macchina ha presentato questa impronta. Confermala se sei tu ad aver scritto l'indirizzo e sei sulla tua rete.",
     'net.key.presented': 'Impronta presentata',
     'net.key.presentedNow': 'Presentata ora',
     'net.key.trust': 'Conferma impronta',
     'net.key.trustRefused': "L'impronta non è stata confermata",
     'net.key.changedTitle': "L'impronta della macchina è cambiata",
-    'net.key.changedBody': "La macchina ora presenta un'impronta diversa da quella confermata. Può significare che è stata reinstallata, o che qualcuno la sta impersonando. Dimentica la vecchia impronta solo se ne conosci il motivo.",
+    'net.key.changedBody':
+      "La macchina ora presenta un'impronta diversa da quella confermata. Può significare che è stata reinstallata, o che qualcuno la sta impersonando. Dimentica la vecchia impronta solo se ne conosci il motivo.",
     'net.key.pinned': 'Impronta confermata',
     'net.key.pinnedBody': 'Questa impronta è confermata e corrisponde a quella della macchina.',
-    'net.key.unreachable': 'La macchina non ha risposto, quindi non è stato possibile leggere la sua impronta.',
+    'net.key.unreachable':
+      'La macchina non ha risposto, quindi non è stato possibile leggere la sua impronta.',
     'net.key.forget': 'Dimentica impronta',
     'net.key.forgetTitle': "Dimenticare l'impronta di {{host}}?",
-    'net.key.forgetMessage': "La macchina richiederà una nuova conferma dell'impronta prima di poter essere usata.",
+    'net.key.forgetMessage':
+      "La macchina richiederà una nuova conferma dell'impronta prima di poter essere usata.",
     'net.key.forgetFailed': "Impossibile dimenticare l'impronta",
     'net.identity.new': 'Nuovo accesso',
     'net.identity.add': 'Aggiungi un accesso',
@@ -198,11 +208,13 @@ export const IT: NetCatalog = {
     'net.file.rename': 'Rinomina o sposta',
     'net.file.renameTitle': 'Rinomina {{name}}',
     'net.file.renameLabel': 'Nuovo nome o percorso',
-    'net.file.renameHint': 'Un nome semplice lo rinomina qui; un percorso con / lo sposta dentro la condivisione.',
+    'net.file.renameHint':
+      'Un nome semplice lo rinomina qui; un percorso con / lo sposta dentro la condivisione.',
     'net.file.badName': 'Inserisci un nome o un percorso valido',
     'net.file.removeTitle': 'Eliminare {{name}}?',
     'net.file.removeMessage': 'Il file viene eliminato dalla condivisione.',
-    'net.file.removeFolderMessage': 'La cartella e tutto il suo contenuto vengono eliminati dalla condivisione.',
+    'net.file.removeFolderMessage':
+      'La cartella e tutto il suo contenuto vengono eliminati dalla condivisione.',
     'net.hostbar.terminal': 'Terminale',
     'net.file.noHostShares': 'Nessuna condivisione da sfogliare su questa macchina',
     'net.file.noHostSharesHint': 'Aggiungi una connessione file per sfogliarne qui i file.',
@@ -213,14 +225,18 @@ export const IT: NetCatalog = {
     'net.terminal.closed': 'La connessione si è chiusa',
     'net.terminal.couldNotConnect': "Impossibile aprire il terminale sull'hub",
     'net.terminal.reconnect': 'Riconnetti',
-    'net.terminal.crossOrigin': "Questa pagina non ha ottenuto dall'hub il permesso di aprire il terminale. Verifica di aver effettuato l'accesso a questo hub con accesso a net tools, oppure apri il viewer dell'hub.",
+    'net.terminal.crossOrigin':
+      "Questa pagina non ha ottenuto dall'hub il permesso di aprire il terminale. Verifica di aver effettuato l'accesso a questo hub con accesso a net tools, oppure apri il viewer dell'hub.",
     'net.terminal.noWebView': "Il terminale richiede una versione più recente dell'app",
-    'net.terminal.refusal.tooManyForUser': 'Hai già aperto il massimo di terminali consentito a una persona. Chiudine uno e riprova.',
+    'net.terminal.refusal.tooManyForUser':
+      'Hai già aperto il massimo di terminali consentito a una persona. Chiudine uno e riprova.',
     'net.terminal.refusal.tooMany': "L'hub ha troppi terminali aperti in questo momento",
     'net.terminal.refusal.sshOff': 'SSH è disattivato per questa macchina',
-    'net.terminal.refusal.otherNode': 'Questa macchina è raggiunta da un altro nodo, che non può ancora aprire un terminale',
+    'net.terminal.refusal.otherNode':
+      'Questa macchina è raggiunta da un altro nodo, che non può ancora aprire un terminale',
     'net.terminal.refusal.shellError': 'Il terminale ha avuto un errore',
-    'net.terminal.refusal.protocol': "La connessione del terminale ha inviato qualcosa che l'hub non capisce",
+    'net.terminal.refusal.protocol':
+      "La connessione del terminale ha inviato qualcosa che l'hub non capisce",
     'net.terminal.refusal.tooManyOnHost': 'Questa macchina ha già tutti i terminali aperti',
     'net.terminal.sessionEnded': 'Sessione terminata',
     'net.terminal.sessionNotYours': 'Questa sessione appartiene a un altro utente',
@@ -257,11 +273,13 @@ export const IT: NetCatalog = {
     'net.machines.manage': 'Aggiungi o gestisci macchine',
     'net.machines.pickTitle': 'Scegli una macchina',
     'net.machines.pickHint': 'Il suo terminale, i file e gli strumenti si aprono qui.',
-    'net.panes.noOther': 'Aggiungi una seconda macchina con una cartella condivisa per copiare file tra le due.',
+    'net.panes.noOther':
+      'Aggiungi una seconda macchina con una cartella condivisa per copiare file tra le due.',
     'net.file.copyOther': 'Copia su {{host}}',
     'net.file.moveOther': 'Sposta su {{host}}',
     'net.file.hint.copyOther': 'Nella cartella mostrata dall’altro riquadro',
-    'net.file.hint.moveOther': 'Nella cartella mostrata dall’altro riquadro; lascia questa macchina',
+    'net.file.hint.moveOther':
+      'Nella cartella mostrata dall’altro riquadro; lascia questa macchina',
     'net.shell.beside': 'Affianca',
     'net.shell.single': 'Un solo terminale',
     'net.terminal.font.menu': 'Dimensione del testo',
@@ -276,7 +294,8 @@ export const IT: NetCatalog = {
     'net.elsewhere.shownUnknown': 'In uso su un altro dispositivo',
     'net.elsewhere.held': 'Tenuto dall’hub, su nessuno schermo',
     'net.elsewhere.bring': 'Porta qui',
-    'net.elsewhere.bringHint': 'Lascia l’altro dispositivo: un terminale sta su un dispositivo alla volta.',
+    'net.elsewhere.bringHint':
+      'Lascia l’altro dispositivo: un terminale sta su un dispositivo alla volta.',
     'net.elsewhere.failed': 'Impossibile leggere i terminali aperti',
     'net.clip.move': 'Sposta',
     'net.paste.copy_one': '{{count}} elemento da {{host}}',
@@ -324,9 +343,11 @@ export const IT: NetCatalog = {
     'net.host.terminal': 'Terminale',
     'net.host.saveConnect': 'Salva e connetti',
     'net.host.sshPortHint': 'Usata anche per le connessioni file via SFTP.',
-    'net.host.terminalOff': 'Il Terminale è spento e nascosto nella pagina della macchina. La porta serve ancora le connessioni file.',
+    'net.host.terminalOff':
+      'Il Terminale è spento e nascosto nella pagina della macchina. La porta serve ancora le connessioni file.',
     'net.host.editHost': 'Modifica macchina',
-    'net.host.removeMessageSignIn': "Le sue condivisioni e l'impronta confermata vengono eliminate con lei. L'accesso {{signIn}} resta, salvo che elimini anche quello.",
+    'net.host.removeMessageSignIn':
+      "Le sue condivisioni e l'impronta confermata vengono eliminate con lei. L'accesso {{signIn}} resta, salvo che elimini anche quello.",
     'net.host.alsoRemoveSignIn': "Elimina anche l'accesso {{signIn}}",
     'net.status.title': 'Stato',
     'net.status.ready': 'Pronto',
@@ -358,12 +379,14 @@ export const IT: NetCatalog = {
     'net.file.hint.info': 'Dimensione, data e permessi',
     'net.file.hint.download': 'Salva una copia su questo dispositivo',
     'net.file.hint.copy': 'Poi apri la destinazione e incolla',
-    'net.file.hint.move': "Poi apri la destinazione e incolla; l'originale viene tolto dopo la copia",
+    'net.file.hint.move':
+      "Poi apri la destinazione e incolla; l'originale viene tolto dopo la copia",
     'net.file.hint.rename': 'Cambia il nome, o spostalo dentro questa condivisione',
     'net.file.hint.remove': 'Eliminato dalla macchina. Prima ti viene chiesto',
     'net.file.largeTitle': 'Scaricare {{size}}?',
     'net.file.largeMessage': 'Questo file è grande: lo scaricamento può richiedere tempo.',
-    'net.file.largeMessagePhone': "Questo file è grande. Viene prima salvato nell'app e poi consegnato a te, quindi serve altrettanto spazio libero.",
+    'net.file.largeMessagePhone':
+      "Questo file è grande. Viene prima salvato nell'app e poi consegnato a te, quindi serve altrettanto spazio libero.",
     'net.file.dropHere': 'Rilascia qui per caricare in «{{folder}}»',
     'net.upload.title': 'Caricamenti',
     'net.upload.queued': 'In attesa',
@@ -390,16 +413,24 @@ export const IT: NetCatalog = {
     'net.problem.folder.title': 'La cartella non è stata creata',
     'net.problem.save.title': 'Non è stato salvato',
     'net.problem.connect.title': 'Il collegamento non è riuscito',
-    'net.problem.cause.gone': "Non c'è più: qualcuno l'ha spostato, rinominato o eliminato. Torna alla cartella sopra e aggiorna l'elenco.",
-    'net.problem.cause.interrupted': 'Il collegamento si è interrotto a metà. I tuoi file sono intatti: riprova tra poco.',
-    'net.problem.cause.bridge': 'Il computer che fa da ponte verso questa macchina è spento o scollegato. Accendilo e riprova.',
-    'net.problem.cause.silent': "La macchina non risponde. Controlla che sia accesa e raggiungibile dalla rete dove si trova l'hub.",
-    'net.problem.cause.signIn': "La macchina non ha accettato nome utente o password. Controlla l'accesso nelle impostazioni della macchina.",
+    'net.problem.cause.gone':
+      "Non c'è più: qualcuno l'ha spostato, rinominato o eliminato. Torna alla cartella sopra e aggiorna l'elenco.",
+    'net.problem.cause.interrupted':
+      'Il collegamento si è interrotto a metà. I tuoi file sono intatti: riprova tra poco.',
+    'net.problem.cause.bridge':
+      'Il computer che fa da ponte verso questa macchina è spento o scollegato. Accendilo e riprova.',
+    'net.problem.cause.silent':
+      "La macchina non risponde. Controlla che sia accesa e raggiungibile dalla rete dove si trova l'hub.",
+    'net.problem.cause.signIn':
+      "La macchina non ha accettato nome utente o password. Controlla l'accesso nelle impostazioni della macchina.",
     'net.problem.cause.exists': 'Esiste già qualcosa con quel nome. Scegli un altro nome.',
     'net.problem.cause.readOnly': 'Questa condivisione è in sola lettura: qui non si può scrivere.',
-    'net.problem.cause.keyUnknown': 'Questa macchina non è ancora stata confermata. Apri le sue impostazioni e conferma che è quella giusta.',
-    'net.problem.cause.keyChanged': "L'impronta di questa macchina è cambiata. Può essere stata reinstallata, o qualcuno la sta impersonando: non inviare password finché non ne conosci il motivo.",
-    'net.problem.cause.other': 'Qualcosa non ha funzionato. Riprova; se succede ancora, i dettagli qui sotto aiutano a capire.',
+    'net.problem.cause.keyUnknown':
+      'Questa macchina non è ancora stata confermata. Apri le sue impostazioni e conferma che è quella giusta.',
+    'net.problem.cause.keyChanged':
+      "L'impronta di questa macchina è cambiata. Può essere stata reinstallata, o qualcuno la sta impersonando: non inviare password finché non ne conosci il motivo.",
+    'net.problem.cause.other':
+      'Qualcosa non ha funzionato. Riprova; se succede ancora, i dettagli qui sotto aiutano a capire.',
     'net.connect.title': 'Nuova macchina',
     'net.connect.step': 'Passo {{n}} di 3',
     'net.connect.address.question': 'Che cosa vuoi raggiungere?',
@@ -413,7 +444,8 @@ export const IT: NetCatalog = {
     'net.connect.retry': 'Riprova',
     'net.connect.back': 'Indietro',
     'net.connect.silent.title': '{{address}} non risponde',
-    'net.connect.silent.body': "Controlla che la macchina sia accesa e che l'indirizzo sia giusto. Deve essere raggiungibile dalla rete dove si trova l'hub.",
+    'net.connect.silent.body':
+      "Controlla che la macchina sia accesa e che l'indirizzo sia giusto. Deve essere raggiungibile dalla rete dove si trova l'hub.",
     'net.connect.answers': '{{host}} risponde',
     'net.connect.access.question': 'Con quale utente entri?',
     'net.connect.username': 'Nome utente',
@@ -428,17 +460,23 @@ export const IT: NetCatalog = {
     'net.connect.saved': 'Accesso salvato',
     'net.connect.pickSaved': 'Scegli un accesso',
     'net.connect.continue': 'Continua',
-    'net.connect.refused': 'Nome utente o password non corretti. Controlla maiuscole e minuscole, poi riprova.',
-    'net.connect.savedNote': 'La macchina è salvata e confermata. Manca solo un accesso che funzioni.',
+    'net.connect.refused':
+      'Nome utente o password non corretti. Controlla maiuscole e minuscole, poi riprova.',
+    'net.connect.savedNote':
+      'La macchina è salvata e confermata. Manca solo un accesso che funzioni.',
     'net.connect.confirm.question': 'È la macchina giusta?',
-    'net.connect.confirm.body': "La prima volta ogni macchina mostra un codice che la identifica. Se sei tu ad aver scritto l'indirizzo e sei sulla tua rete, puoi confermare.",
-    'net.connect.confirm.after': 'Da ora in poi ti avvisiamo se questo codice cambia. La password viene inviata solo dopo la tua conferma.',
+    'net.connect.confirm.body':
+      "La prima volta ogni macchina mostra un codice che la identifica. Se sei tu ad aver scritto l'indirizzo e sei sulla tua rete, puoi confermare.",
+    'net.connect.confirm.after':
+      'Da ora in poi ti avvisiamo se questo codice cambia. La password viene inviata solo dopo la tua conferma.',
     'net.connect.confirm.code': 'Codice della macchina',
     'net.connect.confirm.yes': 'Sì, collega',
     'net.connect.confirm.unsure': 'Non sono sicuro',
-    'net.connect.confirm.noKey': 'La macchina risponde ma non ha mostrato un codice da confermare. Controlla la porta nelle opzioni avanzate.',
+    'net.connect.confirm.noKey':
+      'La macchina risponde ma non ha mostrato un codice da confermare. Controlla la porta nelle opzioni avanzate.',
     'net.connect.differs.title': 'Il codice è cambiato mentre confermavi',
-    'net.connect.differs.body': 'La macchina ora mostra un codice diverso da quello che hai letto. Non è stata confermata: fermati e controlla prima di riprovare.',
+    'net.connect.differs.body':
+      'La macchina ora mostra un codice diverso da quello che hai letto. Non è stata confermata: fermati e controlla prima di riprovare.',
     'net.device.phone': 'Telefono',
     'net.device.tablet': 'Tablet',
     'net.device.computer': 'Computer',
@@ -449,11 +487,15 @@ export const IT: NetCatalog = {
     'net.favourite.mark': 'Preferita',
     'net.upload.existsAsk': 'Esiste già un file con questo nome. Vuoi sostituirlo?',
     'net.upload.replace': 'Sostituisci',
-    'net.upload.replaceRefused': "L'hub non ha sostituito il file: la sua versione non sa farlo. Aggiorna l'hub, oppure elimina il file sulla macchina e caricalo di nuovo",
+    'net.upload.replaceRefused':
+      "L'hub non ha sostituito il file: la sua versione non sa farlo. Aggiorna l'hub, oppure elimina il file sulla macchina e caricalo di nuovo",
     'net.upload.interruptedTitle': 'Caricamenti interrotti',
-    'net.upload.interrupted_one': "L'app è stata chiusa mentre {{count}} file era ancora in invio: non è arrivato. Caricalo di nuovo.",
-    'net.upload.interrupted': "L'app è stata chiusa mentre {{count}} file erano ancora in invio: non sono arrivati. Caricali di nuovo.",
-    'net.upload.interrupted_other': "L'app è stata chiusa mentre {{count}} file erano ancora in invio: non sono arrivati. Caricali di nuovo.",
+    'net.upload.interrupted_one':
+      "L'app è stata chiusa mentre {{count}} file era ancora in invio: non è arrivato. Caricalo di nuovo.",
+    'net.upload.interrupted':
+      "L'app è stata chiusa mentre {{count}} file erano ancora in invio: non sono arrivati. Caricali di nuovo.",
+    'net.upload.interrupted_other':
+      "L'app è stata chiusa mentre {{count}} file erano ancora in invio: non sono arrivati. Caricali di nuovo.",
     'net.upload.pickFailedTitle': 'Impossibile scegliere i file',
     'net.upload.pickFailed': 'Il dispositivo non ha aperto la scelta dei file. Riprova.',
     'net.upload.cutTitle': 'Caricamenti annullati',
@@ -464,6 +506,7 @@ export const IT: NetCatalog = {
     'net.hostTabs.closeUploads': '{{count}} file sono ancora in invio: verranno annullati.',
     'net.hostTabs.closeUploads_other': '{{count}} file sono ancora in invio: verranno annullati.',
     'net.favourite.notKeptTitle': 'Preferito non salvato',
-    'net.favourite.notKept': "L'hub non ha tenuto il preferito: la sua versione non lo conosce. Aggiorna l'hub e riprova.",
+    'net.favourite.notKept':
+      "L'hub non ha tenuto il preferito: la sua versione non lo conosce. Aggiorna l'hub e riprova.",
   },
 }

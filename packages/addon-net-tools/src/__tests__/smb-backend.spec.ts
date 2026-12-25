@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createSmbShareBackend } from '../reach/smb.js'
 import type { SmbConnection } from '../reach/share-backend.js'
 import { createSmbWorker } from '../reach/smb-worker.js'
-import { fakeSmb, type FakeSmbOptions } from './fake-smb-worker.js'
+import { fakeSmb, type FakeSmbOptions, MODIFIED_AT } from './fake-smb-worker.js'
 
 const PASSWORD = 'pw-sentinel-9f3a'
 const conn: SmbConnection = {
@@ -50,7 +50,13 @@ describe('the smb share backend: operations', () => {
 
   it('stat answers the name and size of a file and refuses a folder as not-a-file', async () => {
     const { backend } = rig({ '/dir/a.txt': 'abcd' })
-    expect(await backend.stat(conn, '/dir/a.txt')).toEqual({ kind: 'file', name: 'a.txt', size: 4 })
+    expect(await backend.stat(conn, '/dir/a.txt')).toEqual({
+      kind: 'file',
+      name: 'a.txt',
+      size: 4,
+      modifiedAt: MODIFIED_AT,
+      writable: 'unknown',
+    })
     expect(await backend.stat(conn, '/dir')).toMatchObject({
       kind: 'refused',
       reason: 'not-a-file',

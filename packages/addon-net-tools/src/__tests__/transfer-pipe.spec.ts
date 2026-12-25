@@ -36,7 +36,12 @@ describe('byte pipe between two shares', () => {
     world = await transferWorld(HOSTS)
     world.host(from).fs.put('/data/src.bin', PAYLOAD)
     const { result, seen } = await copy(from, to)
-    expect(result).toEqual({ kind: 'written', bytes: PAYLOAD.length, size: PAYLOAD.length })
+    expect(result).toEqual({
+      kind: 'written',
+      bytes: PAYLOAD.length,
+      size: PAYLOAD.length,
+      lostAccess: null,
+    })
     expect(world.host(to).fs.entries.get('/data/dst.bin')?.bytes.equals(PAYLOAD)).toBe(true)
     expect(seen.at(-1)).toBe(PAYLOAD.length)
   })

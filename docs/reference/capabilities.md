@@ -232,9 +232,9 @@ Singleton or collection providers, addressed without a device.
 | `model-convert` | 1 | — | — | — | ✓ | `model-studio` |
 | `model-distributor` | 1 | — | — | — | ✓ | — |
 | `mqtt-broker` | 7 | ✓ | — | — | — | `mqtt-broker` |
-| `net-files` | 13 | — | — | — | — | `net-tools` |
+| `net-files` | 14 | — | — | — | — | `net-tools` |
 | `net-hosts` | 19 | — | — | — | — | `net-tools` |
-| `net-reach` | 22 | — | — | — | ✓ | `net-tools` |
+| `net-reach` | 25 | — | — | — | ✓ | `net-tools` |
 | `network-access` | 5 | — | — | — | — | `cloudflare-tunnel` `tailscale-client` `tailscale-ingress` |
 | `network-quality` | 3 | — | — | — | — | — |
 | `node-certificates` | 8 | — | — | — | ✓ | — |

@@ -217,6 +217,7 @@
     "unreachable": "L'host non ha risposto",
     "signInFailed": "L'host ha rifiutato l'accesso",
     "notFound": "Non trovato sull'host",
+    "denied": "La macchina non lo permette a questo account",
     "notAFile": "Questo non è un file",
     "exists": "Lì esiste già qualcosa con questo nome. Non è stato sovrascritto nulla.",
     "readOnly": "Questa condivisione è in sola lettura",
@@ -229,7 +230,8 @@
     "nodeUnreachable": "Il nodo che raggiunge questo host non ha risposto",
     "nodeStreams": "Questo hub non può aprire un canale verso un altro nodo",
     "nodeStreamFailed": "Non è stato possibile aprire la connessione con il nodo",
-    "notApplicable": "Non serve per questo protocollo"
+    "notApplicable": "Non serve per questo protocollo",
+    "outcomeUnknown": "Non si sa se il file è stato salvato. Controllalo prima di salvare di nuovo."
   },
   "connTest": {
     "title": "Prova di connessione",

@@ -4,17 +4,27 @@ import type {
   NetReachListResult,
   NetReachProbeResult,
   NetReachRefusal,
+  NetReachSaveResult,
 } from '@dominevo/types'
-import { NetFileEntrySchema } from '@dominevo/types'
-import { z } from 'zod'
 import {
+  NET_EDIT_MAX_BYTES,
+  NetFileEntrySchema,
+  NetFileWritableSchema,
+  NetSaveChangedSchema,
+  NetSha256Schema,
+} from '@dominevo/types'
+import { z } from 'zod'
+import { sha256Of } from '../shared/editable-text.js'
+import { savePartPathOf } from './save-part.js'
+import { alsoLeft, outcomeUnknown } from './save-progress.js'
+import {
+  connectionMismatch,
   type ShareBackend,
   type ShareConnection,
   type ShareFileStat,
   type ShareReadOpen,
   type ShareWriteOpen,
   type SmbConnection,
-  connectionMismatch,
 } from './share-backend.js'
 import {
   type SmbRequest,
@@ -32,11 +42,11 @@ import { swapOver } from './swap-over.js'
 const toRefusal = (refusal: WorkerRefusal): NetReachRefusal => ({
   kind: 'refused',
   reason: refusal.reason,
-  detail:
-    refusal.status === undefined || refusal.detail.includes(refusal.status)
-      ? refusal.detail
-      : `${refusal.detail} [${refusal.status}]`,
+  detail: detailOf(refusal),
 })
+
+const detailOf = ({ detail, status }: WorkerRefusal): string =>
+  status === undefined || detail.includes(status) ? detail : `${detail} [${status}]`
 
 /** The server states for which a rename-over is retried as the aside dance. */
 const REPLACE_FALLBACK_STATUSES: ReadonlySet<string> = new Set([
@@ -48,7 +58,36 @@ const ListAnswerSchema = z.object({ entries: z.array(NetFileEntrySchema) })
 const StatAnswerSchema = z.object({
   name: z.string(),
   size: z.number().int().nonnegative(),
+  modifiedAt: z.number().int().nonnegative().nullable(),
+  writable: NetFileWritableSchema,
 })
+const SaveAnswerSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('saved'),
+    sha256: NetSha256Schema,
+    size: z.number().int().nonnegative(),
+    modifiedAt: z.number().int().nonnegative().nullable(),
+    created: z.boolean(),
+    /** The temporary copy, when it could not be removed. */
+    leftover: z.string().nullable(),
+  }),
+  NetSaveChangedSchema.pick({ current: true }).extend({ outcome: z.literal('changed') }),
+])
+/**
+ * A save that was refused, or whose worker died: the stage it had reached decides whether the file is as it
+ * was. The worker names the copy itself when it still can.
+ */
+function refusedSave(refusal: WorkerRefusal, part: string): NetReachSaveResult {
+  const named = refusal.detail.includes(part)
+  if (refusal.stage === 'staged') {
+    const why = detailOf(refusal)
+    return outcomeUnknown(
+      named ? why : `${why}; the file may be cut, and the whole new text may be at ${part}`,
+    )
+  }
+  return alsoLeft(toRefusal(refusal), refusal.stage === 'staging' && !named ? part : null)
+}
+
 const ExistsAnswerSchema = z.object({ exists: z.boolean() })
 
 /** The temporary name a staged write fills before it is committed. */
@@ -102,9 +141,14 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
         }
   }
 
-  const stat = (c: ShareConnection, path: string): Promise<ShareFileStat> =>
+  const stat: ShareBackend['stat'] = (c, path, check) =>
     onSmb(c, async (_smb, wc): Promise<ShareFileStat> => {
-      const result = await worker.call(wc, { op: 'stat', path })
+      const result = await worker.call(wc, {
+        op: 'stat',
+        path,
+        checkRead: check?.read === true,
+        checkWrite: check?.write === true,
+      })
       if (result.kind === 'refused') return toRefusal(result)
       const parsed = StatAnswerSchema.safeParse(result.body)
       if (!parsed.success)
@@ -117,6 +161,63 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
         kind: 'file',
         name: posix.basename(parsed.data.name),
         size: parsed.data.size,
+        modifiedAt: parsed.data.modifiedAt,
+        writable: parsed.data.writable,
+      }
+    })
+
+  /**
+   * One worker does the whole save. It writes INSIDE the existing file, held so that nobody else can open
+   * it: that keeps the owner, the access list and a link the server resolves by itself, none of which a
+   * rename over the file would. A NEW file takes the access list of its folder, also when it is the copy of a
+   * more private one (`likePath` is not used): the client can not set one.
+   */
+  const saveText: ShareBackend['saveText'] = (c, path, request) =>
+    onSmb(c, async (_smb, wc): Promise<NetReachSaveResult> => {
+      const { content, guard, onLeftover } = request
+      const name = posix.basename(path)
+      const part = savePartPathOf(path)
+      const result = await worker.call(
+        wc,
+        {
+          op: 'save',
+          path,
+          part,
+          bytes: content.length,
+          expectSha256: guard.mode === 'replace' ? guard.expectSha256 : null,
+          maxBytes: NET_EDIT_MAX_BYTES,
+        },
+        content,
+      )
+      if (result.kind === 'refused') {
+        if (result.stage !== 'written' && result.stage !== 'placed')
+          return refusedSave(result, part)
+        // The text was whole in its place before the worker was lost; only the look at its time is missing.
+        const left = result.stage === 'written' ? part : null
+        if (left !== null) onLeftover(left)
+        return {
+          kind: 'saved',
+          name,
+          sha256: sha256Of(content),
+          size: content.length,
+          modifiedAt: null,
+          ownerKept: guard.mode === 'replace' ? true : null,
+          leftover: left,
+        }
+      }
+      const parsed = SaveAnswerSchema.safeParse(result.body)
+      if (!parsed.success) return outcomeUnknown('the SMB worker answered an unknown shape')
+      const answer = parsed.data
+      if (answer.outcome === 'changed') return { kind: 'changed', current: answer.current }
+      if (answer.leftover !== null) onLeftover(answer.leftover)
+      return {
+        kind: 'saved',
+        name,
+        sha256: answer.sha256,
+        size: answer.size,
+        modifiedAt: answer.modifiedAt,
+        ownerKept: answer.created ? null : true,
+        leftover: answer.leftover,
       }
     })
 
@@ -140,6 +241,7 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
       return {
         kind: 'stream',
         stream: upload.stream,
+        lostAccess: null,
         commit: async () => {
           const wrote = await upload.finished()
           if (wrote !== null) return toRefusal(wrote)
@@ -215,9 +317,10 @@ export function createSmbShareBackend(worker: SmbWorker): ShareBackend {
             }
       }),
     stat,
-    openRead: (c, path) =>
+    saveText,
+    openRead: (c, path, span) =>
       onSmb(c, async (_smb, wc): Promise<ShareReadOpen> => {
-        const open = await worker.openRead(wc, path)
+        const open = await worker.openRead(wc, path, span)
         return open.kind === 'refused'
           ? toRefusal(open)
           : { kind: 'stream', stream: open.stream, close: open.close }

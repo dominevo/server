@@ -9,6 +9,7 @@ diagnostic the node scrubs before it logs it.
 Built on smbprotocol's `smbclient` API (blocking calls, no asyncio: the same code runs on Windows
 where binary stdio must be used through `sys.stdin.buffer` / `sys.stdout.buffer`).
 """
+import hashlib
 import json
 import socket
 import stat as stat_mod
@@ -79,6 +80,8 @@ def classify(exc: BaseException, phase: str) -> Refusal:
         or (phase == "session" and name == "ACCESS_DENIED")
     ):
         return Refusal("sign-in-failed", "the server refused the sign-in (%s)" % (name or kind), name)
+    if name == "ACCESS_DENIED":
+        return Refusal("denied", "the server refused this account access (%s)" % name, name)
     if name in NOT_FOUND_STATUSES:
         return Refusal("not-found", "no such file or folder", name)
     if name == "OBJECT_NAME_COLLISION":
@@ -221,8 +224,23 @@ def op_stat(s: Session, req: Dict[str, Any]) -> Dict[str, Any]:
     info = s.smbclient.stat(s.path(req["path"]), **s.opts())
     if stat_mod.S_ISDIR(info.st_mode):
         raise Refusal("not-a-file", "not a regular file", "FILE_IS_A_DIRECTORY")
+    path = s.path(req["path"])
+    if req.get("checkRead") is True:
+        s.smbclient.open_file(path, mode="rb", share_access="rwd", **s.opts()).close()
+    writable = "unknown"
+    if req.get("checkWrite") is True:
+        try:
+            s.smbclient.open_file(path, mode="r+b", share_access="rwd", **s.opts()).close()
+            writable = "yes"
+        except Exception as exc:  # noqa: BLE001 - only a refusal of access says "no"
+            writable = "denied" if classify(exc, "op").reason == "denied" else "unknown"
     name = [p for p in req["path"].replace("\\", "/").split("/") if p][-1:] or [""]
-    return {"name": name[0], "size": int(info.st_size)}
+    return {
+        "name": name[0],
+        "size": int(info.st_size),
+        "modifiedAt": int(info.st_mtime * 1000),
+        "writable": writable,
+    }
 
 
 def exists(s: Session, path: str) -> bool:
@@ -307,6 +325,158 @@ def op_probe(s: Session, req: Dict[str, Any]) -> Dict[str, Any]:
     return {}
 
 
+def drop(s: Session, path: str) -> bool:
+    try:
+        s.smbclient.remove(path, **s.opts())
+        return True
+    except Exception:  # noqa: BLE001 - the caller names what is left
+        return False
+
+
+def saved(s: Session, path: str, body: bytes, created: bool, leftover: Optional[str]) -> Dict[str, Any]:
+    modified: Optional[int] = None
+    try:
+        modified = int(s.smbclient.stat(path, **s.opts()).st_mtime * 1000)
+    except Exception:  # noqa: BLE001 - null means "the server did not say"
+        pass
+    return {
+        "outcome": "saved",
+        "sha256": hashlib.sha256(body).hexdigest(),
+        "size": len(body),
+        "modifiedAt": modified,
+        "created": created,
+        "leftover": leftover,
+    }
+
+
+def overwrite(handle: Any, body: bytes) -> None:
+    handle.seek(0)
+    handle.write(body)
+    handle.truncate(len(body))
+    handle.flush()
+
+
+def op_save(s: Session, req: Dict[str, Any], stdin: BinaryIO, stderr: BinaryIO) -> Dict[str, Any]:
+    # The stages are told as they pass, because a worker that is killed names nothing: "staging", a
+    # temporary copy may exist and the file is untouched; "staged", that copy is whole and the file may be
+    # changing; "clear", neither; "written", the file is whole and the copy may still exist; "placed", the
+    # file is whole and the copy is gone. A failure that leaves as an answer closes with the stage that is true.
+    def tell(stage: str) -> None:
+        event(stderr, {"event": stage})
+
+    def undone(failure: Refusal) -> Refusal:
+        """The file is as it was: remove our copy, or name it."""
+        if drop(s, part):
+            tell("clear")
+            return failure
+        tell("staging")
+        return Refusal(
+            failure.reason,
+            "%s; a temporary copy is left at %s" % (failure.detail, req["part"]),
+            failure.status,
+        )
+
+    def write_part() -> None:
+        tell("staging")
+        try:
+            handle = s.smbclient.open_file(part, mode="xb", **s.opts())
+        except Exception:
+            tell("clear")
+            raise
+        try:
+            try:
+                handle.write(body)
+            finally:
+                handle.close()
+        except Exception as exc:  # noqa: BLE001
+            raise undone(classify(exc, "op"))
+        tell("staged")
+
+    body = stdin.read(int(req["bytes"]) + 1)
+    if len(body) != int(req["bytes"]):
+        raise Refusal("failed", "the text did not arrive whole; nothing was written")
+    path, part = s.path(req["path"]), s.path(req["part"])
+    expected = req.get("expectSha256")
+    if expected is None:
+        if exists(s, path):
+            raise Refusal("exists", "%s already exists" % req["path"].rsplit("/", 1)[-1])
+        write_part()
+        try:
+            s.smbclient.rename(part, path, **s.opts())
+        except Exception as exc:  # noqa: BLE001
+            failure = classify(exc, "op")
+            if failure.status is not None:
+                # The server answered no.
+                raise undone(failure)
+            if drop(s, part):
+                tell("clear")
+                raise failure
+            # No answer, and the copy is gone or out of reach: the rename may have happened, still "staged".
+            raise Refusal(
+                failure.reason,
+                "%s; the new file may be there, or its text at %s" % (failure.detail, req["part"]),
+                failure.status,
+            )
+        tell("placed")
+        return saved(s, path, body, True, None)
+    limit = int(req["maxBytes"])
+    try:
+        info = s.smbclient.stat(path, **s.opts())
+        if stat_mod.S_ISDIR(info.st_mode):
+            raise Refusal("not-a-file", "not a regular file", "FILE_IS_A_DIRECTORY")
+        # No share access: until it is closed nobody else can open the file, so nothing can change
+        # between the check and the write.
+        handle = s.smbclient.open_file(path, mode="r+b", **s.opts())
+    except Exception as exc:  # noqa: BLE001
+        if classify(exc, "op").reason == "not-found":
+            return {"outcome": "changed", "current": None}
+        raise
+    leftover: Optional[str] = None
+    try:
+        original = handle.read(limit + 1)
+        digest = hashlib.sha256(original).hexdigest()
+        if len(original) > limit or (
+            digest != expected and digest != hashlib.sha256(body).hexdigest()
+        ):
+            large = len(original) > limit
+            return {
+                "outcome": "changed",
+                "current": {
+                    "sha256": None if large else digest,
+                    "size": max(int(info.st_size), limit + 1) if large else len(original),
+                    "modifiedAt": int(info.st_mtime * 1000),
+                },
+            }
+        if original != body:
+            # The new text is whole on the server before one byte of the file changes.
+            write_part()
+            try:
+                overwrite(handle, body)
+            except Exception as exc:  # noqa: BLE001
+                failure = classify(exc, "op")
+                try:
+                    overwrite(handle, original)
+                except Exception:  # noqa: BLE001
+                    raise Refusal(
+                        failure.reason,
+                        "%s; the file may be cut, the whole new text is at %s"
+                        % (failure.detail, req["part"]),
+                        failure.status,
+                    )
+                raise undone(failure)
+            tell("written")
+            if drop(s, part):
+                tell("placed")
+            else:
+                leftover = req["part"]
+    finally:
+        try:
+            handle.close()
+        except Exception:  # noqa: BLE001 - every byte was already flushed, or the failure is on its way
+            pass
+    return saved(s, path, body, False, leftover)
+
+
 SHORT_OPS = {
     "list": op_list,
     "stat": op_stat,
@@ -336,12 +506,16 @@ def op_read(s: Session, req: Dict[str, Any], stdout: BinaryIO, stderr: BinaryIO)
     info = s.smbclient.stat(path, **s.opts())
     if stat_mod.S_ISDIR(info.st_mode):
         raise Refusal("not-a-file", "not a regular file", "FILE_IS_A_DIRECTORY")
-    handle = s.smbclient.open_file(path, mode="rb", **s.opts())
+    # Others may go on using the file: a log is read while its program writes it.
+    handle = s.smbclient.open_file(path, mode="rb", share_access="rwd", **s.opts())
     try:
         event(stderr, {"event": "opened", "size": int(info.st_size)})
+        left: Optional[int] = req.get("length")
+        if req.get("start"):
+            handle.seek(int(req["start"]))
         sent = 0
-        while True:
-            chunk = handle.read(CHUNK)
+        while left is None or sent < left:
+            chunk = handle.read(CHUNK if left is None else min(CHUNK, left - sent))
             if not chunk:
                 break
             stdout.write(chunk)
@@ -421,9 +595,11 @@ def main(
             op_read(session, req, stdout, stderr)
         elif op == "write":
             op_write(session, req, stdin, stderr)
-        elif op in SHORT_OPS:
+        elif op == "save" or op in SHORT_OPS:
             body = {"ok": True}
-            body.update(SHORT_OPS[op](session, req))
+            body.update(
+                op_save(session, req, stdin, stderr) if op == "save" else SHORT_OPS[op](session, req)
+            )
             stdout.write((json.dumps(body) + "\n").encode("utf-8"))
             stdout.flush()
         else:

@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises'
 import type {
   AddonNodeStreams,
   AddonPeerBytes,
@@ -13,23 +14,27 @@ import type {
   PeerBytesHandler,
   PeerBytesTicket,
 } from '@dominevo/types'
-import { pipeline } from 'node:stream/promises'
+import { writtenAnswer } from '../shared/upload-answer.js'
 import { offerDownloadStream, offerUploadStream } from './file-stream-offers.js'
+import { offerRead, type ReadOfferInput } from './read-offers.js'
+import { offerSaveStream, type SaveInput, saveFromTicket } from './save-offers.js'
+import { leftoverMarkOf, withoutLeftoverPaths } from './save-part.js'
+import { createTextSaver } from './save-text.js'
 import {
+  backendOrRefusal,
+  connectionOf,
+  refusalLogMeta,
   type ShareBackend,
   type ShareBackendRegistry,
   type ShareConnection,
-  type UnservedProtocolRefusal,
-  backendOrRefusal,
-  connectionOf,
-  unservedOnNodeDetail,
   shareBackends,
-  refusalLogMeta,
+  type UnservedProtocolRefusal,
+  unservedOnNodeDetail,
 } from './share-backend.js'
-import { tcpProbe } from './tcp-probe.js'
 import { offerShell } from './shell-offer.js'
-import type { OpenLocalShell } from './ssh-shell.js'
 import { scanSshHostKey } from './ssh-connect.js'
+import type { OpenLocalShell } from './ssh-shell.js'
+import { tcpProbe } from './tcp-probe.js'
 
 export interface ReachProviderDeps {
   readonly logger: IScopedLogger
@@ -125,6 +130,11 @@ function shareOperations(deps: ReachProviderDeps) {
     nodeStreams: deps.nodeStreams,
     backend,
   })
+  const byteDeps = (backend: ShareBackend) => ({
+    ...offerDeps(backend),
+    peerBytes: deps.peerBytes,
+  })
+  const save = createTextSaver()
   const outcome = (result: { readonly kind: string; readonly reason?: string }): string =>
     result.kind === 'refused' ? (result.reason ?? 'refused') : result.kind
 
@@ -137,7 +147,25 @@ function shareOperations(deps: ReachProviderDeps) {
         })
       return result
     },
-    stat: (backend: ShareBackend, conn: ShareConnection, path: string) => backend.stat(conn, path),
+    stat: async (
+      backend: ShareBackend,
+      conn: ShareConnection,
+      path: string,
+      checkWrite: boolean,
+    ) => {
+      const result = await backend.stat(conn, path, { write: checkWrite })
+      if (result.kind === 'refused')
+        logger.warn(`net-reach: ${backend.protocol} stat refused`, {
+          meta: { address: conn.target.address, ...refusalLogMeta(result) },
+        })
+      return result
+    },
+    offerRead: (backend: ShareBackend, input: ReadOfferInput) =>
+      offerRead(byteDeps(backend), input),
+    saveFromTicket: (backend: ShareBackend, input: SaveInput, ticket: PeerBytesTicket) =>
+      saveFromTicket({ ...byteDeps(backend), save }, input, ticket),
+    offerSave: async (backend: ShareBackend, input: SaveInput) =>
+      offerSaveStream({ ...byteDeps(backend), save }, input),
     mkdir: async (backend: ShareBackend, conn: ShareConnection, path: string) => {
       const result = await backend.mkdir(conn, path)
       logger.info(`net-reach: ${backend.protocol} mkdir`, {
@@ -256,7 +284,7 @@ function shareOperations(deps: ReachProviderDeps) {
       // The destination first: no byte is pulled for a write that cannot happen.
       const open = await backend.openWrite(conn, path, mode, (left) =>
         logger.warn(`net-reach: ${backend.protocol} replace left a temporary copy behind`, {
-          meta: { address, path: left },
+          meta: { address, leftover: leftoverMarkOf(left) },
         }),
       )
       if (open.kind !== 'stream') {
@@ -296,9 +324,9 @@ function shareOperations(deps: ReachProviderDeps) {
           return committed
         }
         logger.info(`net-reach: ${backend.protocol} write finished`, {
-          meta: { address, outcome: 'complete', mode, bytes },
+          meta: { address, outcome: 'complete', mode, bytes, lostAccess: open.lostAccess },
         })
-        return { kind: 'written', bytes }
+        return writtenAnswer(bytes, open.lostAccess)
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err)
         logger.warn(`net-reach: ${backend.protocol} write failed part-way`, {
@@ -318,7 +346,7 @@ function shareOperations(deps: ReachProviderDeps) {
           })
         else
           logger.warn(`net-reach: ${backend.protocol} partial file could not be removed`, {
-            meta: { address, path, bytes, detail: leftover.detail },
+            meta: { address, bytes, detail: withoutLeftoverPaths(leftover.detail) },
           })
         return { kind: 'refused', reason: 'failed', detail }
       } finally {
@@ -382,7 +410,14 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
         { hostId, target, signIn, cols, rows },
       ),
     shareList: ({ route, path }) => via(route, (b, c) => ops.list(b, c, path)),
-    shareStat: ({ route, path }) => via(route, (b, c) => ops.stat(b, c, path)),
+    shareStat: ({ route, path, checkWrite }) =>
+      via(route, (b, c) => ops.stat(b, c, path, checkWrite === true)),
+    shareOfferRead: ({ route, ...input }) =>
+      via(route, (b, conn) => ops.offerRead(b, { ...input, conn })),
+    shareSaveFromTicket: ({ route, ticket, ...input }) =>
+      via(route, (b, conn) => ops.saveFromTicket(b, { ...input, conn }, ticket)),
+    shareOfferSaveStream: ({ route, ...input }) =>
+      via(route, (b, conn) => ops.offerSave(b, { ...input, conn })),
     shareMkdir: ({ route, path }) => via(route, (b, c) => ops.mkdir(b, c, path)),
     shareRename: ({ route, from, to }) => via(route, (b, c) => ops.rename(b, c, from, to)),
     shareRemove: ({ route, path, recursive }) =>

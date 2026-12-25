@@ -16,6 +16,8 @@ const REFUSAL_KEYS: Readonly<Record<string, NetToolsKey>> = {
   'sign-in-failed': 'refusal.signInFailed',
   'not-found': 'refusal.notFound',
   'not-a-file': 'refusal.notAFile',
+  denied: 'refusal.denied',
+  'outcome-unknown': 'refusal.outcomeUnknown',
   exists: 'refusal.exists',
   'read-only': 'refusal.readOnly',
   'no-byte-transport': 'refusal.noByteTransport',

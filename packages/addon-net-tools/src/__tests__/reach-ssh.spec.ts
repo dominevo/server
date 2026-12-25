@@ -128,6 +128,8 @@ describe('net-reach over a real SSH server', () => {
       kind: 'file',
       name: 'dump.bin',
       size: PAYLOAD.length,
+      modifiedAt: 1_700_000_000_000,
+      writable: 'unknown',
     })
     expect(await sftpStatFile(target(pinnedSha256), signIn(), '/share/configs')).toMatchObject({
       kind: 'refused',

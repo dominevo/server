@@ -7,6 +7,7 @@ import type {
   NetSmbSigning,
 } from '@dominevo/types'
 import { z } from 'zod'
+import type { ByteSpan } from './sftp.js'
 
 /**
  * The Node side of `python/smb_worker.py`: ONE short-lived child per operation (a crashed worker
@@ -57,6 +58,7 @@ export const WorkerRefusalReasonSchema = z.enum([
   'sign-in-failed',
   'not-found',
   'not-a-file',
+  'denied',
   'exists',
   'failed',
 ])
@@ -76,6 +78,8 @@ export interface WorkerRefusal {
   readonly reason: WorkerRefusalReason
   readonly detail: string
   readonly status?: string
+  /** The last stage a save told. */
+  readonly stage?: SaveStage
 }
 
 const EventSchema = z.union([
@@ -88,9 +92,36 @@ const EventSchema = z.union([
 ])
 type WorkerEvent = z.infer<typeof EventSchema>
 
+/**
+ * How far a save got, told while it runs: a temporary copy may exist (`staging`), it is whole and the file is
+ * being written (`staged`), or neither any more (`clear`). Or the text is whole in its place, with the copy
+ * perhaps still there (`written`) or gone (`placed`).
+ */
+const StageEventSchema = z.object({
+  event: z.enum(['staging', 'staged', 'clear', 'written', 'placed']),
+})
+export type SaveStage = z.infer<typeof StageEventSchema>['event']
+
 /** What a request asks; every field beyond the connection is the operation's own. */
 export type SmbRequest =
-  | { readonly op: 'list' | 'stat' | 'exists' | 'mkdir'; readonly path: string }
+  | { readonly op: 'list' | 'exists' | 'mkdir'; readonly path: string }
+  | {
+      readonly op: 'stat'
+      readonly path: string
+      readonly checkRead: boolean
+      readonly checkWrite: boolean
+    }
+  | {
+      /** The text follows the request line on stdin. */
+      readonly op: 'save'
+      readonly path: string
+      /** The name of the temporary copy, beside `path`. */
+      readonly part: string
+      readonly bytes: number
+      /** The hash the file must still have; `null`: nothing may have the name. */
+      readonly expectSha256: string | null
+      readonly maxBytes: number
+    }
   | {
       readonly op: 'remove'
       readonly path: string
@@ -102,7 +133,13 @@ export type SmbRequest =
       readonly to: string
     }
   | { readonly op: 'probe' }
-  | { readonly op: 'read'; readonly path: string }
+  | {
+      readonly op: 'read'
+      readonly path: string
+      /** Part of the file; both absent: all of it. */
+      readonly start?: number
+      readonly length?: number
+    }
   | {
       readonly op: 'write'
       /** The file the bytes go to (the `.part`). */
@@ -156,8 +193,9 @@ export type SmbWriteOpen =
   | WorkerRefusal
 
 export interface SmbWorker {
-  call(conn: SmbWorkerConnection, request: SmbRequest): Promise<SmbShortResult>
-  openRead(conn: SmbWorkerConnection, path: string): Promise<SmbReadOpen>
+  /** `body` follows the request line on the worker's stdin. */
+  call(conn: SmbWorkerConnection, request: SmbRequest, body?: Buffer): Promise<SmbShortResult>
+  openRead(conn: SmbWorkerConnection, path: string, span?: ByteSpan): Promise<SmbReadOpen>
   openWrite(
     conn: SmbWorkerConnection,
     request: Extract<SmbRequest, { op: 'write' }>,
@@ -191,6 +229,7 @@ interface Launched {
   /** The first event the worker reported, or `null` when it closed without one. */
   readonly first: Promise<WorkerEvent | null>
   readonly closed: Promise<Closed>
+  readonly stage: () => SaveStage | undefined
 }
 
 /** SMB needs a user name and a password; a key-only identity is refused before anything starts. */
@@ -213,6 +252,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
     let outcome: WorkerEvent | null = null
     let resolveFirst: (event: WorkerEvent | null) => void = () => undefined
     let firstSeen = false
+    let stage: SaveStage | undefined
     const first = new Promise<WorkerEvent | null>((resolve) => {
       resolveFirst = resolve
     })
@@ -230,6 +270,11 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       try {
         json = JSON.parse(line.slice(EVENT_PREFIX.length))
       } catch {
+        return
+      }
+      const staged = StageEventSchema.safeParse(json)
+      if (staged.success) {
+        stage = staged.data.event
         return
       }
       const parsed = EventSchema.safeParse(json)
@@ -275,7 +320,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
         minDialect: rest.minDialect,
       })}\n`,
     )
-    return { child, first, closed, scrub }
+    return { child, first, closed, scrub, stage: () => stage }
   }
 
   const exitedWithout = (closed: Closed): WorkerRefusal => {
@@ -306,15 +351,20 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       : null
 
   return {
-    call: async (conn, request) => {
+    call: async (conn, request, body) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
-      const { child, closed, scrub } = launch(conn, request)
+      const { child, closed, scrub, stage } = launch(conn, request)
+      const staged = (r: WorkerRefusal): WorkerRefusal => {
+        const reached = stage()
+        return reached === undefined ? r : { ...r, stage: reached }
+      }
       let stdout = ''
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8')
       })
-      child.stdin.end()
+      if (body === undefined) child.stdin.end()
+      else child.stdin.end(body)
       let timedOut = false
       // not-a-state-poll: the deadline of one worker operation
       const timer = setTimeout(() => {
@@ -324,37 +374,44 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       const done = await closed
       clearTimeout(timer)
       if (timedOut)
-        return refusal('unreachable', `the SMB server did not answer within ${timeoutMs / 1000}s`)
+        return staged(
+          refusal('unreachable', `the SMB server did not answer within ${timeoutMs / 1000}s`),
+        )
       const line = stdout.split('\n').find((l) => l.trim() !== '')
-      if (line === undefined) return exitedWithout(done)
+      if (line === undefined) return staged(exitedWithout(done))
       let json: unknown
       try {
         json = JSON.parse(line)
       } catch {
-        return refusal(
-          'failed',
-          `the SMB worker answered something that is not JSON: ${scrub(line).slice(0, 120)}`,
-          WORKER_STATUS.protocol,
+        return staged(
+          refusal(
+            'failed',
+            `the SMB worker answered something that is not JSON: ${scrub(line).slice(0, 120)}`,
+            WORKER_STATUS.protocol,
+          ),
         )
       }
       const failed = RefusalBodySchema.safeParse(json)
       if (failed.success)
-        return refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status)
+        return staged(refusal(failed.data.reason, scrub(failed.data.detail), failed.data.status))
       const answered = z.looseObject({ ok: z.literal(true) }).safeParse(json)
       if (!answered.success)
-        return refusal(
-          'failed',
-          `the SMB worker answered an unknown shape: ${scrub(line).slice(0, 120)}`,
-          WORKER_STATUS.protocol,
+        return staged(
+          refusal(
+            'failed',
+            `the SMB worker answered an unknown shape: ${scrub(line).slice(0, 120)}`,
+            WORKER_STATUS.protocol,
+          ),
         )
       return { kind: 'answer', body: answered.data }
     },
-    openRead: async (conn, path) => {
+    openRead: async (conn, path, span) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
       const { child, first, closed, scrub } = launch(conn, {
         op: 'read',
         path,
+        ...span,
       })
       child.stdin.end()
       const head = await first

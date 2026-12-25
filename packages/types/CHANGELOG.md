@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mediaLibrary.browse: filter by age, with a count for each (ages)
 - mediaLibrary: an age limit has a switch for what has no rating (showUnrated), set with the limit or alone
 
+### Added
+
+- Net tools: file info, reading a part of a file and saving a text without losing somebody else's change
 ## [0.1.144] - 2026-12-25
 
 ### Added

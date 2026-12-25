@@ -21,8 +21,8 @@ import {
 } from './limits.js'
 import type { TransferItemBody } from './record-kinds.js'
 import type { TransferAddress } from './transfer-api.js'
+import { keepBothName, type LiveJob, parentOf } from './transfer-live.js'
 import { failureOfFilesRefusal, sameShare } from './transfer-planner.js'
-import { type LiveJob, keepBothName, parentOf } from './transfer-live.js'
 
 export type ItemOutcome =
   | { readonly kind: 'done'; readonly patch: Partial<TransferItemBody> }
@@ -386,6 +386,11 @@ async function runFile(ctx: ItemContext, item: TransferItemBody): Promise<ItemOu
       }
     }
     ok(ctx, nodes)
+    if (piped.lostAccess !== null)
+      ctx.logger.warn('net-transfer: a replace took a file away from someone who could read it', {
+        tags: { hostId: dest.hostId, ...(dstNode === undefined ? {} : { nodeId: dstNode }) },
+        meta: { jobId: job.body.jobId, itemId: item.itemId, lostAccess: piped.lostAccess },
+      })
     const names = job.listings.get(posix.dirname(decided.destAbs))
     if (names !== undefined)
       remember(names, posix.basename(decided.destAbs), piped.bytes, 'file', ctx.now())
@@ -393,6 +398,7 @@ async function runFile(ctx: ItemContext, item: TransferItemBody): Promise<ItemOu
       destPath: decided.destRel,
       bytesDone: piped.bytes,
       bytesTotal: piped.size,
+      ...(piped.lostAccess === null ? {} : { lostAccess: piped.lostAccess }),
     }
     if (job.body.operation !== 'move') return { kind: 'done', patch: done }
     return secondReadAndRemove(ctx, item, {

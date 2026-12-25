@@ -8,24 +8,26 @@ import { posix } from 'node:path'
 import type {
   AddonNodeStreams,
   NetFileEntry,
+  NetLostAccess,
   NetReachListResult,
   NetReachRefusal,
   NetShareRoute,
   NodeStreamSession,
 } from '@dominevo/types'
+import type { ReachPort } from '../reach-port.js'
+import { writtenAnswer } from '../shared/upload-answer.js'
+import type { PipeEnvironment, PipePlace } from '../transfers/byte-pipe.js'
 import {
   ALICE,
+  type HubFixtureOptions,
   hostInput,
   hubFixture,
   keyOf,
   shareInput,
   silentLogger,
-  type HubFixtureOptions,
 } from './hub-fixture.js'
-import type { PipeEnvironment, PipePlace } from '../transfers/byte-pipe.js'
-import { nodeStreamsPair, type NodeStreamsPair } from './node-streams-fixture.js'
-import { loopbackPeerBytes, type LoopbackPeerBytes } from './peer-bytes-fixture.js'
-import type { ReachPort } from '../reach-port.js'
+import { type NodeStreamsPair, nodeStreamsPair } from './node-streams-fixture.js'
+import { type LoopbackPeerBytes, loopbackPeerBytes } from './peer-bytes-fixture.js'
 
 interface FsEntry {
   readonly kind: 'file' | 'folder' | 'link'
@@ -119,6 +121,8 @@ export interface World {
   readonly refuseRemove: Set<string>
   /** Every node the hub asked about being offline, in order. */
   readonly asked: string[]
+  /** What the node says of a finished write: who may not read the file any more. */
+  lostAccess: { value: NetLostAccess | null }
   /** Slow every chunk by this many ms. */
   chunkDelayMs: { value: number }
   /** What the node's connector was asked, by operation name. */
@@ -172,6 +176,7 @@ export async function transferWorld(
   const refuseRemove = new Set<string>()
   const asked: string[] = []
   const chunkDelayMs = { value: 0 }
+  const lostAccess: { value: NetLostAccess | null } = { value: null }
   const gate: { hold: Promise<void> | null } = { hold: null }
   const sinkStall: { hold: Promise<void> | null } = { hold: null }
 
@@ -253,6 +258,10 @@ export async function transferWorld(
     scanSshHostKey: async () => ({ kind: 'presented', hostKey: keyOf('a') }),
     shareProbe: async () => ({ kind: 'reachable' }),
     sshOfferShell: unused,
+    shareStat: unused,
+    shareOfferRead: unused,
+    shareSaveFromTicket: unused,
+    shareOfferSaveStream: unused,
     nodeOffline: async (node) => {
       asked.push(node)
       return offline.has(node)
@@ -367,7 +376,7 @@ export async function transferWorld(
       }
       const body = Buffer.concat(chunks)
       const refused = commitWrite(fs, path, mode, body)
-      return refused ?? { kind: 'written', bytes: body.length }
+      return refused ?? writtenAnswer(body.length, lostAccess.value)
     },
     shareOfferUploadStream: async (node, _hostId, route, path, mode) => {
       ops.push(`offer-upload ${path} ${mode}`)
@@ -387,7 +396,7 @@ export async function transferWorld(
           wire.once('end', () => {
             const body = Buffer.concat(chunks)
             const refused = commitWrite(fs, path, mode, body)
-            wire.end(`${JSON.stringify(refused ?? { kind: 'written', bytes: body.length })}\n`)
+            wire.end(`${JSON.stringify(refused ?? writtenAnswer(body.length, lostAccess.value))}\n`)
           })
           wire.once('error', () => undefined)
           wire.once('close', () => {
@@ -446,6 +455,7 @@ export async function transferWorld(
     cutAfter,
     refuseRemove,
     asked,
+    lostAccess,
     chunkDelayMs,
     ops,
     routed,

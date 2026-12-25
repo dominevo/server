@@ -1,13 +1,13 @@
 import { z } from 'zod'
-import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import {
   NET_TOOLS_USE_FEATURE,
   NetHostSystemSchema,
   NetShareProtocolSchema,
 } from './net-hosts.cap.js'
-import { NetFileEntrySchema, NetSshHostKeySchema } from './net-reach.cap.js'
+import { NetFileEntrySchema, NetLostAccessSchema, NetSshHostKeySchema } from './net-reach.cap.js'
 
 /**
  * `net-files` — browsing a share of a Net tools host (planning#966, D1156).
@@ -44,6 +44,8 @@ export const NetFilesRefusalSchema = z.discriminatedUnion('reason', [
       'sign-in-failed',
       'not-found',
       'not-a-file',
+      /** The machine refused this account the file or folder; the sign-in itself was accepted. */
+      'denied',
       'exists',
       'read-only',
       'failed',
@@ -82,6 +84,31 @@ export const NetFilesOfferResultSchema = z.union([
   NetFilesRefusalSchema,
 ])
 export type NetFilesOfferResult = z.infer<typeof NetFilesOfferResultSchema>
+
+/** `read-only`: the share is marked so; `denied`: the machine says so; `unknown`: not asked, or it would not say. */
+export const NetFileWriteAccessSchema = z.enum(['yes', 'read-only', 'denied', 'unknown'])
+export type NetFileWriteAccess = z.infer<typeof NetFileWriteAccessSchema>
+
+export const NetFilesInfoResultSchema = z.union([
+  z.object({
+    kind: z.literal('info'),
+    name: z.string(),
+    size: z.number().int().nonnegative(),
+    /** Epoch milliseconds; `null` when the machine did not say. */
+    modifiedAt: z.number().int().nonnegative().nullable(),
+    /** Size and time as one opaque string; `null` without a time. Not enough to decide a save: that compares content. */
+    stamp: z.string().nullable(),
+    write: NetFileWriteAccessSchema,
+  }),
+  NetFilesRefusalSchema,
+  /** The reach node itself could not be asked. */
+  z.object({
+    kind: z.literal('refused'),
+    reason: z.enum(['node-offline', 'node-unreachable']),
+    detail: z.string(),
+  }),
+])
+export type NetFilesInfoResult = z.infer<typeof NetFilesInfoResultSchema>
 
 const ShareMove = z.object({
   hostId: z.string().min(1),
@@ -177,6 +204,7 @@ export const NetTransferFailureReasonSchema = z.enum([
   'sign-in-failed',
   'not-found',
   'not-a-file',
+  'denied',
   'exists',
   'read-only',
   'failed',
@@ -232,6 +260,8 @@ export const NetTransferItemSchema = z.object({
   sourceRemoved: z.boolean().nullable(),
   /** What became of a half-written file after a failure: `null` when nothing was left to wonder about. */
   partial: z.enum(['removed', 'left', 'unknown']).nullable(),
+  /** The copy replaced a file, and this one can no longer read it. Absent: nobody is known to have lost it. */
+  lostAccess: NetLostAccessSchema.optional(),
 })
 export type NetTransferItem = z.infer<typeof NetTransferItemSchema>
 
@@ -366,6 +396,16 @@ export const netFilesCapability = {
       kind: 'mutation',
       ...OWN,
     }),
+    /** One file's size, time, change stamp and whether it can be written. A mutation: it opens a connection. */
+    info: method(
+      ShareAddress.extend({
+        path: z.string().min(1),
+        /** Ask the machine too: the file is opened for writing and closed untouched. */
+        checkWrite: z.boolean().optional(),
+      }),
+      NetFilesInfoResultSchema,
+      { kind: 'mutation', ...OWN },
+    ),
     /** Offer one file's bytes as a one-shot ticket (addon to addon; a browser downloads through the data plane). */
     offerFile: method(ShareAddress, NetFilesOfferResultSchema, {
       kind: 'mutation',
