@@ -9,6 +9,7 @@ import {
   type DeviceContext,
   type IDeviceRuntimeState,
   type LocationStatus,
+  type NetworkLinkStatus,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -314,6 +315,32 @@ describe('a trail delivered hours late', () => {
       w.h.setSnapshots({ [DEVICE_ID]: { location: oldSlice } })
       await w.h.runtime.reconcile()
       expect(await w.asNewOwner()).toEqual([])
+    })
+
+    it('the name of the Wi-Fi the former owner was on goes with the position, the kind of link stays', async () => {
+      const w = await changedHands()
+      const link = () => w.device.runtimeState.getCapState<NetworkLinkStatus>('network-link')
+      w.device.runtimeState.setCapState('network-link', {
+        type: 'wifi',
+        signal: null,
+        linkUp: true,
+        ssid: 'Old house',
+        lastUpdated: w.since - 1,
+      })
+      await w.device.dropFormerOwnerPosition()
+      expect(link()).not.toHaveProperty('ssid')
+      expect(link()).toMatchObject({ type: 'wifi', linkUp: true, lastUpdated: w.since - 1 })
+      await w.device.applyReport(
+        {
+          deviceId: DEVICE_ID,
+          installationId: 'inst-1',
+          at: w.h.now(),
+          network: { type: 'wifi', ssid: 'New house' },
+        },
+        w.h.now(),
+      )
+      await w.device.dropFormerOwnerPosition()
+      expect(link()?.ssid).toBe('New house')
     })
 
     it('a phone started again after a change nobody told it about empties what it restored', async () => {

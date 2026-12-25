@@ -68,13 +68,17 @@ had in the hub's language. The open stay is never saved: it is computed on reque
 - **The live position after a change of owner.** The live `location` and `presence` of a personal
   device kept the last place of the former owner, for as long as the new one did not report. They
   are emptied, not masked per read. The phone empties its own `location` when its fix is older than
-  `ownerSince`: on the event of the change, when it is activated, when the hub is reachable again and
-  in the hourly pass. The event only makes it quick, the stored fix and the date decide. A report
+  `ownerSince`, by the phone's `fixAt` or by the time the hub received it (a phone clock can run up
+  to 5 min ahead), and the Wi-Fi name in its `network-link`: on the event of the change, when it is activated, when the hub is reachable again and
+  in the hourly pass. The event only makes it quick, the stored fix and the date decide. Until then
+  the new owner can read the old place: normally one event round trip, up to an hour when the event
+  is lost. The points of the history carry no receive time, so with a phone clock ahead those of the
+  last minutes before the change stay readable. A report
   never moves the live position to a fix from before the date; such a fix still goes to the history
   at its own time. The places engine answers an emptied location of a personal device by writing
   presence `unknown` and dropping the membership row, so the same place is written again when the
   new owner is there; an hourly check of the rows against the locations makes good a lost state
-  change. The reconcile of the device history dates a place by the time its slice was written, never
+  change. The reconcile of the device history dates a place of a personal device by the time its slice was written, never
   by the time of the reconcile, and leaves out one that is older than the newest point.
 - **What has no date.** A change of owner made before this version has no date: nothing is cut or
   emptied for it. A device owned through a parent is cut by the date of the nearest ancestor that

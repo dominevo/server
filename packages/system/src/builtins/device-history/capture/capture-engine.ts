@@ -23,7 +23,7 @@ import {
   type CapabilityHistoryItems,
   type DeviceHistoryRefusalReason,
   type DeviceHistorySubject,
-  type DeviceType,
+  DeviceType,
   type IScopedLogger,
   historyItemFieldPath,
 } from '@dominevo/types'
@@ -112,6 +112,14 @@ export function catalogMetrics(
     ),
   )
   return [...fields, ...items]
+}
+
+/**
+ * Only a personal device changes owner with its position (D1250), so only its places are dated by
+ * their slice and dropped with it. Any other source is healed like every other series.
+ */
+function isOwnedPosition(type: DeviceType, capName: string): boolean {
+  return type === DeviceType.PersonalDevice && isPositionCap(capName)
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -342,12 +350,20 @@ export class CaptureEngine {
       const key = capSeriesKey(capName, path)
       const value = this.readValue(slice, key, path, spec)
       if (value === null) {
-        // A position that is gone takes the one still waiting for its floor with it (D1250).
-        if (isPositionCap(capName)) this.pending.delete(identityOf(key, `d:${deviceId}`, ''))
+        // A phone's position that is gone takes the one still waiting for its floor with it (D1250).
+        if (isOwnedPosition(type, capName)) {
+          this.pending.delete(identityOf(key, `d:${deviceId}`, ''))
+        }
         continue
       }
       read = true
-      if (reconciling && isPositionCap(capName) && !this.isNewer(deviceId, key, value, at)) continue
+      if (
+        reconciling &&
+        isOwnedPosition(type, capName) &&
+        !this.isNewer(deviceId, key, value, at)
+      ) {
+        continue
+      }
       this.consider(deviceId, key, '', spec, value, at, reconciling)
     }
     const items = this.deps.itemCatalog[capName]
@@ -539,7 +555,7 @@ export class CaptureEngine {
 
   /**
    * Restore a missed change from the state mirror's whole snapshot: a field whose
-   * value differs from the last recorded one gets a point stamped `now`. A position is stamped
+   * value differs from the last recorded one gets a point stamped `now`. A position of a personal device is stamped
    * with the time its slice was written instead, and left out when that is not known or older than
    * the newest point: stamped `now`, the last place of a former owner would be read as the new
    * owner's (D1250).
@@ -554,7 +570,7 @@ export class CaptureEngine {
       const type = this.deps.directory.typeOf(deviceId)
       if (type === undefined || !isRealDeviceType(type)) continue
       for (const [capName, slice] of Object.entries(caps)) {
-        const at = isPositionCap(capName) ? positionWrittenAt(slice) : now
+        const at = isOwnedPosition(type, capName) ? positionWrittenAt(slice) : now
         if (at === null) {
           this.deps.counters.skip('position-not-newer')
           continue

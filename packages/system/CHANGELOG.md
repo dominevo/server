@@ -280,6 +280,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image upload that is too large is answered "too large" reliably: the connection is no longer closed while the upload is still being sent, which could turn the answer into a broken connection.
 - A request to an addon page sent without a declared length (chunked) whose body the hub had already read is no longer refused with an empty 400
 - The stays of a phone are saved with their address for a year, also when the phone delivers its trail hours late; an address that could not be found is tried again. To do so the hub now sends the position of every finished stay of every user's phone, tablet or watch to the configured address search service without being asked (by default the public OpenStreetMap Nominatim); clear the address search URL to stop it
+- When a phone passes to another user the name of its last Wi-Fi is cleared with its position, also when the phone's clock runs a few minutes ahead
 
 ### Removed
 

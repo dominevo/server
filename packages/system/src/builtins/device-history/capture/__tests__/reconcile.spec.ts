@@ -135,4 +135,33 @@ describe('reconcile', () => {
     await h.settle()
     expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.value)).toEqual([10])
   })
+
+  // Only a personal device changes owner with its position: everyone else is healed as before.
+  it.each([
+    ['its newest state is hours old', { lastChangedAt: 1 }],
+    ['it does not say when', {}],
+  ])('heals a missed presence of another provider, stamped now, when %s', async (_when, clock) => {
+    h = await makeHarness({ devices: { 1: DeviceType.Presence } })
+    emitState(h, 1, 'presence', { state: 'unknown' })
+    await h.settle()
+    h.advance(FIVE_MIN)
+    h.setSnapshots({ '1': { presence: { state: 'home', location: null, gps: null, ...clock } } })
+    await h.runtime.reconcile()
+    await h.settle()
+    const points = await rawOf(h, 'cap:presence.state', 1)
+    expect(points).toHaveLength(2)
+    expect(points[1]?.ts).toBe(h.now())
+  })
+
+  it('keeps the last position of a car waiting for the capture floor when its next fix is empty', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    emitState(h, 1, 'location', { latitude: 10, longitude: 20 })
+    h.advance(1_000)
+    emitState(h, 1, 'location', { latitude: 11, longitude: 21 })
+    h.advance(1_000)
+    emitState(h, 1, 'location', { latitude: null, longitude: null })
+    h.advance(FIVE_MIN)
+    await h.settle()
+    expect((await rawOf(h, 'cap:location.latitude', 1)).map((p) => p.value)).toEqual([10, 11])
+  })
 })

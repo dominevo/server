@@ -40,6 +40,8 @@ export interface LivePositionPorts {
   record(samples: readonly TrailSample[]): Promise<TrailRecordResult>
   /** Since when the device belongs to its present owner; null = always. Throws when it cannot be read. */
   ownerSince(): Promise<number | null>
+  /** Forget the name of the Wi-Fi the phone reported before `since`. */
+  dropNetworkNameBefore(since: number): void
   /** The history took a held trail, with no report to say so. */
   trailRecorded(): void
 }
@@ -56,6 +58,13 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 
 const fixTime = (fixes: readonly LocationStatus[]): number =>
   fixes[fixes.length - 1]?.fixAt ?? Number.NEGATIVE_INFINITY
+
+/**
+ * Taken, or received by the hub, before `since`. Both clocks count: a phone clock ahead of the
+ * hub's dates a fix after a change of owner that came later than the fix did.
+ */
+const isFromBefore = (status: LocationStatus, since: number): boolean =>
+  status.fixAt === null || since > Math.min(status.fixAt, status.lastChangedAt)
 
 /**
  * Where a phone is now, and how a report moves it.
@@ -103,8 +112,9 @@ export class LivePosition {
   }
 
   /**
-   * Empty the live position when its fix is from before the present owner. Not in the lane: a
-   * history that hangs must not keep a former owner's place on the map.
+   * Empty the live position when its fix is from before the present owner, and forget the name of
+   * the Wi-Fi the phone was on then. Not in the lane: a history that hangs must not keep a former
+   * owner's place on the map.
    */
   async dropFormerOwner(): Promise<boolean> {
     let since: number | null
@@ -117,8 +127,10 @@ export class LivePosition {
       })
       return false
     }
-    const fixAt = this.ports.read()?.fixAt ?? null
-    if (this.disposed || since === null || fixAt === null || fixAt >= since) return false
+    if (this.disposed || since === null) return false
+    this.ports.dropNetworkNameBefore(since)
+    const status = this.ports.read()
+    if (status === undefined || status.fixAt === null || !isFromBefore(status, since)) return false
     this.forgetPosition()
     return true
   }
@@ -178,7 +190,7 @@ export class LivePosition {
       return false
     }
     if (this.disposed) return true
-    if (since !== null && (newest.fixAt === null || newest.fixAt < since)) {
+    if (since !== null && isFromBefore(newest, since)) {
       this.ports.logger.info(
         'personal device position not moved: the fix is from before the present owner',
         { tags: { deviceId: this.ports.deviceId }, meta: { fixes: fixes.length } },

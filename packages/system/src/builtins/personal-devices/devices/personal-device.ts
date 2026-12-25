@@ -99,6 +99,7 @@ export class PersonalDevice
           (deviceId) => this.ctx.api.deviceManager.getDevice.query({ deviceId }),
           this.id,
         ),
+      dropNetworkNameBefore: (since) => this.dropNetworkNameBefore(since),
       trailRecorded: () => personalDeviceRegistry.trailRecorded(this.id),
     })
   }
@@ -177,6 +178,20 @@ export class PersonalDevice
 
   dropFormerOwnerPosition(): Promise<boolean> {
     return this.position.dropFormerOwner()
+  }
+
+  /**
+   * The name of a Wi-Fi says where the phone was. Only the name goes: a `type` that went to
+   * `unknown` and back would read as a change of link to an automation.
+   */
+  private dropNetworkNameBefore(since: number): void {
+    const link = this.runtimeState.getCapState<NetworkLinkStatus>(NETWORK_CAP)
+    if (link?.ssid === undefined || link.lastUpdated >= since) return
+    const { ssid: _forgotten, ...rest } = link
+    this.runtimeState.setCapState(NETWORK_CAP, rest)
+    this.ctx.logger.info("personal device Wi-Fi name forgotten: it was a former owner's", {
+      tags: { deviceId: this.id },
+    })
   }
 
   async applyReport(
