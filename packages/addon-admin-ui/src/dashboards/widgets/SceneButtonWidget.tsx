@@ -23,6 +23,7 @@ export function SceneButtonWidget({ widget }: CoreWidgetProps): ReactNode {
           deviceId={deviceId}
           tile={withoutState(tile)}
           title={title}
+          look={widget.look}
           restingLine={
             tile.kind === 'action'
               ? t(KIND_KEYS[tile.role] ?? 'dashboards.tile.kind.button')

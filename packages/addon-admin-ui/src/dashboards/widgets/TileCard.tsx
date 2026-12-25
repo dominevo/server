@@ -1,5 +1,6 @@
 /** A device as a tile. It draws what the hub says and never asks what type the device is. */
 import type { DeviceTile } from '@dominevo/types'
+import type { DashboardWidgetLook } from '@dominevo/types/client'
 import { Skeleton } from '@dominevo/ui-library'
 import { CircleHelp, CircleSlash, CloudOff, type LucideIcon, RefreshCw } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
@@ -73,6 +74,7 @@ export interface TileCardProps {
   readonly tile: DeviceTile
   /** The name the widget was given on the dashboard. */
   readonly title?: string | undefined
+  readonly look?: DashboardWidgetLook | undefined
   /** What the line says instead of a state nobody knows, for what has no state (a scene). */
   readonly restingLine?: string | undefined
 }
@@ -83,11 +85,16 @@ function knownLine({ stateText, value }: DeviceTile): string {
   return [...new Set(texts.filter((text) => text !== '' && text !== '—'))].join(' · ')
 }
 
-export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps): ReactNode {
+/** Not on, and nothing wrong: the only time the icon has the colour chosen for it. */
+const isResting = ({ tone }: DeviceTile, lit: boolean): boolean =>
+  !lit && tone !== 'danger' && tone !== 'warning'
+
+export function TileCard(props: TileCardProps): ReactNode {
+  const { deviceId, tile, title, look, restingLine } = props
   const { t } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const { ref, size } = useElementSize<HTMLDivElement>()
-  const icon = useIcon(tile.icon)
+  const icon = useIcon(look?.icon, tile.icon)
   const hidden = useContext(ControlsHidden)
   const name = title ?? tile.name
   if (tile.state === 'offline') {
@@ -101,6 +108,8 @@ export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps):
     tile.state === 'unknown'
       ? (restingLine ?? t('dashboards.tile.unknown'))
       : knownLine(tile) || restingLine
+  const fill = TONE_FILL[lit ? tile.tone : 'muted']
+  const accent = isResting(tile, lit) ? look?.accent : undefined
   const shown = shownControls(
     tile,
     size ? size.width - PADDING_PX : Number.POSITIVE_INFINITY,
@@ -114,10 +123,11 @@ export function TileCard({ deviceId, tile, title, restingLine }: TileCardProps):
         // The icon of a lock or a door shows a state: an unknown one is a question mark.
         <IconTile
           icon={unknown ? CircleHelp : icon}
-          className={unknown ? UNKNOWN_ICON : TONE_FILL[lit ? tile.tone : 'muted']}
+          className={unknown ? UNKNOWN_ICON : accent ? TONE_FILL[accent] : fill}
         />
       }
       name={name}
+      nameHidden={look?.title === 'hidden'}
       line={
         commands.problem === null ? (
           line

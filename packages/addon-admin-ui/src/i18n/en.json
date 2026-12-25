@@ -16328,7 +16328,8 @@
         "title": "Icon",
         "search": "Search icons",
         "none": "No icon",
-        "noMatches": "No icon matches"
+        "noMatches": "No icon matches",
+        "ofDevice": "The one of the device"
       },
       "rename": {
         "dashboard": "Name and icon of the dashboard",
@@ -16395,7 +16396,7 @@
       "settings": {
         "open": "Settings of {{name}}",
         "title": "{{name}}",
-        "name": "Name on the dashboard",
+        "name": "Name",
         "device": "Device",
         "size": "Size, columns × rows",
         "cells": "{{w}} × {{h}}",
@@ -16404,7 +16405,29 @@
         "contain": "Shown whole",
         "series": "Reading",
         "mainSeries": "The main one",
-        "unreadable": "The settings of this widget cannot be read, so it is shown without them. An update of its addon may bring them back."
+        "unreadable": "The settings of this widget cannot be read, so it is shown without them. An update of its addon may bring them back.",
+        "tab": {
+          "content": "Content",
+          "look": "Look"
+        },
+        "showName": "Show the name",
+        "accent": {
+          "label": "Icon colour",
+          "help": "At rest. On, alarm and fault keep their own colour.",
+          "auto": "Automatic",
+          "primary": "Main colour",
+          "info": "Blue",
+          "success": "Green",
+          "heat": "Pink"
+        },
+        "tap": {
+          "label": "When I press it",
+          "usual": "As usual",
+          "device": "Opens the card of the device",
+          "page": "Opens another page",
+          "none": "Nothing",
+          "whichPage": "Page"
+        }
       },
       "problem": {
         "title": "The changes were not saved",
@@ -16461,6 +16484,10 @@
       "confirm": "Delete",
       "notAllowed": "You are not allowed to delete it.",
       "notSent": "The hub is not connected: nothing was deleted. Try again when it is back."
+    },
+    "tap": {
+      "page": "Open {{title}}",
+      "device": "Open the card of {{name}}"
     }
   }
 }

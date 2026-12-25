@@ -1,8 +1,9 @@
 /** The settings of a chart: its reading belongs to its device. */
+import type { DashboardPage } from '@dominevo/types/client'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
-import { type WidgetChange, WidgetSettings } from '../WidgetSettings'
+import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
@@ -26,6 +27,8 @@ function settle(picked: string): WidgetChange | undefined {
     <WidgetSettings
       widget={widget('chart001', 'sensor-chart', [101], { series: 'humidity' })}
       name="Kitchen"
+      ownName="Kitchen"
+      pages={[]}
       size={{ w: 4, h: 1 }}
       columns={12}
       isAdmin
@@ -46,4 +49,78 @@ it('forgets the reading when the device changes', () => {
 
 it('keeps the reading when the same device is picked again', () => {
   expect(settle('Pick 101')).toMatchObject({ devices: [101], config: { series: 'humidity' } })
+})
+
+describe('the look', () => {
+  const PAGES: DashboardPage[] = [
+    { id: 'pagebeds', title: 'Bedrooms', sections: [], layouts: {} },
+    { id: 'pagehall', title: 'Hall', sections: [], layouts: {} },
+  ]
+
+  function openLook(widgetId: string, over: Partial<WidgetSettingsProps> = {}) {
+    const onDone = vi.fn<(change: WidgetChange) => void>()
+    render(
+      <WidgetSettings
+        widget={widget('one00001', widgetId, [101])}
+        name="Lamp"
+        ownName="Lamp"
+        pages={PAGES}
+        size={{ w: 2, h: 1 }}
+        columns={12}
+        isAdmin
+        onDone={onDone}
+        onClose={() => undefined}
+        {...over}
+      />,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: 'Look' }))
+    return () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      return onDone.mock.lastCall?.[0]
+    }
+  }
+  const choicesOf = (name: string): HTMLElement[] => {
+    fireEvent.click(screen.getByRole('combobox', { name }))
+    return screen.getAllByRole('option')
+  }
+  const choose = (name: string, choice: string): void => {
+    const found = choicesOf(name).find(({ textContent }) => textContent === choice)
+    if (!found) throw new Error(`"${name}" does not offer "${choice}"`)
+    fireEvent.click(found)
+  }
+
+  it('is stored whole, with what the other tab holds', () => {
+    const done = openLook('device-tile')
+    fireEvent.click(screen.getByRole('switch', { name: 'Show the name' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: ' Moss ' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Green' }))
+    choose('When I press it', 'Opens another page')
+    choose('Page', 'Hall')
+    expect(done()).toEqual({
+      config: { title: 'Moss' },
+      devices: [101],
+      size: { w: 2, h: 1 },
+      options: {
+        look: { title: 'hidden', accent: 'success' },
+        tap: { kind: 'page', pageId: 'pagehall' },
+      },
+    })
+  })
+
+  it('offers an icon and its colour only where the widget draws one', () => {
+    openLook('device-tile')
+    expect(screen.getByRole('button', { name: 'Choose the icon' })).toBeTruthy()
+    cleanup()
+    openLook('camera')
+    expect(screen.queryByRole('button', { name: 'Choose the icon' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Green' })).toBeNull()
+  })
+
+  it('offers a tap only on what it can open', () => {
+    openLook('device-tile')
+    expect(choicesOf('When I press it')).toHaveLength(4)
+    cleanup()
+    openLook('device-tile', { isAdmin: false, pages: [] })
+    expect(choicesOf('When I press it')).toHaveLength(2)
+  })
 })

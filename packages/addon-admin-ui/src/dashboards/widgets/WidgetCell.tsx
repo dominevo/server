@@ -10,7 +10,9 @@ import { AddonWidget } from './AddonWidget'
 import { CellBoundary } from './CellBoundary'
 import { CrashedTile } from './CrashedTile'
 import { coreWidgetOf } from './registry'
+import { TapCell } from './Tap'
 import { MissingTile } from './TileCard'
+import { useWidgetLabel } from './use-addon-widgets'
 import { textSetting } from './widget-props'
 
 /** Not a widget this version has: a core one is from a newer hub. */
@@ -58,15 +60,18 @@ export interface WidgetCellProps {
 
 export function WidgetCell({ widget, size }: WidgetCellProps): ReactNode {
   const answers = useAnswers(widget)
+  const labelOf = useWidgetLabel(usePageTilesContext())
   const Core = coreWidgetOf(widget)?.component
   if (!Core && widget.source !== 'addon') return <UnknownWidget widget={widget} />
   return (
-    <CellBoundary
-      name={`widget ${widget.widgetId}`}
-      drawnFrom={[widget, ...answers]}
-      fallback={(retry) => <CrashedWidget widget={widget} retry={retry} />}
-    >
-      {Core ? <Core widget={widget} /> : <AddonWidget widget={widget} size={size} />}
-    </CellBoundary>
+    <TapCell widget={widget} name={labelOf(widget)}>
+      <CellBoundary
+        name={`widget ${widget.widgetId}`}
+        drawnFrom={[widget, ...answers]}
+        fallback={(retry) => <CrashedWidget widget={widget} retry={retry} />}
+      >
+        {Core ? <Core widget={widget} /> : <AddonWidget widget={widget} size={size} />}
+      </CellBoundary>
+    </TapCell>
   )
 }

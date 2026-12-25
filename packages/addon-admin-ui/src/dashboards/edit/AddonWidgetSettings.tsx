@@ -1,26 +1,22 @@
 /** The settings of a widget an addon brings: its device if it needs one, and the form it declares. */
-import type { DashboardWidget } from '@dominevo/types/client'
+import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
 import {
-  Button,
   ConfigFormBuilder,
   DeviceValuePicker,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ErrorBox,
   FormField,
   type WidgetMetadataEntry,
 } from '@dominevo/ui-library'
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props'
-import { type AddonSettings, readAddonSettings } from '../widgets/addon-settings'
+import { type AddonSettings, asksFor, readAddonSettings } from '../widgets/addon-settings'
 import { CellBoundary } from '../widgets/CellBoundary'
+import { LookFields } from './LookFields'
+import { SettingsDialog } from './SettingsDialog'
 import type { WidgetContent } from './WidgetSettings'
+import { lookDraftOf, withLook, withSetting } from './widget-options'
 
 type WidgetConfig = DashboardWidget['config']
 
@@ -29,10 +25,6 @@ const ConfigSchema = z.record(z.string(), z.unknown())
 /** What a dashboard stores is JSON: a value a field left undefined is not there. */
 const asStored = (config: WidgetConfig): WidgetConfig =>
   ConfigSchema.parse(JSON.parse(JSON.stringify(config)))
-
-/** Whether there is anything to set, or to say about it. */
-export const hasAddonSettings = (entry: WidgetMetadataEntry): boolean =>
-  entry.requires.deviceContext || readAddonSettings(entry.configSchema).status !== 'none'
 
 function UnreadableNotice(): ReactNode {
   const { t } = useTranslation()
@@ -76,56 +68,77 @@ export interface AddonWidgetSettingsProps {
   readonly widget: DashboardWidget
   readonly entry: WidgetMetadataEntry
   readonly name: string
+  /** What it is called without a name of its own. */
+  readonly ownName: string
+  /** The other pages of the dashboard. */
+  readonly pages: readonly DashboardPage[]
+  readonly isAdmin: boolean
   readonly onDone: (change: WidgetContent) => void
   readonly onClose: () => void
 }
 
 export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode {
-  const { widget, entry, name, onDone, onClose } = props
+  const { widget, entry, name, ownName, pages, isAdmin, onDone, onClose } = props
   const { t } = useTranslation()
   const [config, setConfig] = useState(widget.config)
+  const [look, setLook] = useState(() => lookDraftOf(widget))
   const [deviceId, setDeviceId] = useState(widget.devices[0])
   const settings = useMemo(() => readAddonSettings(entry.configSchema), [entry.configSchema])
 
-  const submit = (event: FormEvent): void => {
-    event.preventDefault()
+  // A name the addon asks for itself is one of its settings.
+  const canName = !asksFor(settings, 'title')
+  const needsDevice = entry.requires.deviceContext
+
+  const submit = (): void => {
     const devices = deviceId === undefined ? [] : [deviceId, ...widget.devices.slice(1)]
-    onDone({ config: asStored(config), devices })
+    const named = canName ? withSetting(config, 'title', look.title.trim()) : config
+    onDone({ config: asStored(named), devices, options: withLook(widget, look) })
   }
 
+  const content = (
+    <>
+      {needsDevice && (
+        <FormField label={t('dashboards.edit.settings.device')}>
+          <DeviceValuePicker
+            pick="device"
+            clearable={false}
+            value={deviceId === undefined ? null : { deviceId }}
+            onChange={(next) => next !== null && setDeviceId(next.deviceId)}
+          />
+        </FormField>
+      )}
+      <SchemaForm
+        settings={settings}
+        widgetId={widget.widgetId}
+        config={config}
+        onChange={setConfig}
+      />
+    </>
+  )
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent width="sm" placement="sheet-on-mobile">
-        <form onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>{t('dashboards.edit.settings.title', { name })}</DialogTitle>
-          </DialogHeader>
-          <DialogBody className="flex flex-col gap-4">
-            {entry.requires.deviceContext && (
-              <FormField label={t('dashboards.edit.settings.device')}>
-                <DeviceValuePicker
-                  pick="device"
-                  clearable={false}
-                  value={deviceId === undefined ? null : { deviceId }}
-                  onChange={(next) => next !== null && setDeviceId(next.deviceId)}
-                />
-              </FormField>
-            )}
-            <SchemaForm
-              settings={settings}
-              widgetId={widget.widgetId}
-              config={config}
-              onChange={setConfig}
-            />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              {t('dashboards.edit.cancel')}
-            </Button>
-            <Button type="submit">{t('dashboards.edit.done')}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <SettingsDialog
+      name={name}
+      onDone={submit}
+      onClose={onClose}
+      tabs={{
+        ...((needsDevice || settings.status !== 'none') && { content }),
+        look: (
+          <LookFields
+            draft={look}
+            onChange={setLook}
+            name={ownName}
+            pages={pages}
+            // Its frame has a name and an icon to add; what it draws itself is the addon's.
+            can={{
+              hideTitle: false,
+              title: canName,
+              icon: true,
+              accent: false,
+              device: isAdmin && deviceId !== undefined,
+            }}
+          />
+        ),
+      }}
+    />
   )
 }

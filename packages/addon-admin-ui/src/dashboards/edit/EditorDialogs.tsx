@@ -15,6 +15,7 @@ import { DevicePickDialog, RoomPickDialog } from './PickDialogs'
 import type { Additions } from './use-additions'
 import type { Editor } from './use-editor'
 import { WidgetSettings } from './WidgetSettings'
+import { withSetting } from './widget-options'
 
 /** What is asked beside what the catalogue asks. */
 export type EditorQuestion =
@@ -63,25 +64,31 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
 
 type SettingsProps = EditorDialogsProps & { readonly widgetId: string }
 
-function SettingsDialog(props: SettingsProps): ReactNode {
+function WidgetSettingsDialog(props: SettingsProps): ReactNode {
   const { widgetId, editor, breakpoint, isAdmin, onClose } = props
   const labelOf = useWidgetLabel(usePageTilesContext())
   const registry = useOptionalWidgetRegistry()
-  const { page, edit } = editor
+  const { draft, page, edit } = editor
   const widget = page.sections.flatMap((one) => one.widgets).find(({ id }) => id === widgetId)
   const { layout } = layoutFor(page, breakpoint)
   const section = layout.sections.find(({ widgets }) => widgets.some(({ id }) => id === widgetId))
   const item = section?.widgets.find(({ id }) => id === widgetId)
   if (!widget || !section || !item) return null
+  const common = {
+    widget,
+    name: labelOf(widget),
+    ownName: labelOf({ ...widget, config: withSetting(widget.config, 'title', '') }),
+    pages: draft.content.pages.filter(({ id }) => id !== page.id),
+    isAdmin,
+    onClose,
+  }
   if (widget.source === 'addon') {
     const read = readAddonWidget(registry, widget.widgetId)
     if (read.status !== 'ok') return null
     return (
       <AddonWidgetSettings
-        widget={widget}
+        {...common}
         entry={read.entry}
-        name={labelOf(widget)}
-        onClose={onClose}
         onDone={(content) => {
           edit({ type: 'configure', widgetId, ...content })
           onClose()
@@ -91,14 +98,11 @@ function SettingsDialog(props: SettingsProps): ReactNode {
   }
   return (
     <WidgetSettings
-      widget={widget}
-      name={labelOf(widget)}
+      {...common}
       size={{ w: item.w, h: item.h }}
       columns={section.w}
-      isAdmin={isAdmin}
-      onClose={onClose}
-      onDone={({ config, devices, size: { w, h } }) => {
-        edit({ type: 'configure', widgetId, config, devices })
+      onDone={({ size: { w, h }, ...content }) => {
+        edit({ type: 'configure', widgetId, ...content })
         if (w !== item.w || h !== item.h) {
           const rect = { x: Math.min(item.x, section.w - w), y: item.y, w, h }
           edit({ type: 'resize', breakpoint, target: { kind: 'widget', id: widgetId }, rect })
@@ -117,7 +121,7 @@ export function EditorDialogs(props: EditorDialogsProps): ReactNode {
     case undefined:
       return <AdditionDialog {...props} />
     case 'settings':
-      return <SettingsDialog {...props} widgetId={question.widgetId} />
+      return <WidgetSettingsDialog {...props} widgetId={question.widgetId} />
     case 'new-page':
       return (
         <NameDialog

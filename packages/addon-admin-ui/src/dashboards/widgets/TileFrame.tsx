@@ -20,20 +20,31 @@ export interface TileFrameProps {
   readonly look: 'lit' | 'plain' | 'unknown' | 'offline' | 'missing'
   readonly icon: ReactNode
   readonly name: string
+  /** Read out only: the line takes its place. */
+  readonly nameHidden?: boolean | undefined
   readonly line: ReactNode
   readonly children?: ReactNode
 }
 
-export function TileFrame({ ref, look, icon, name, line, children }: TileFrameProps): ReactNode {
+export function TileFrame(props: TileFrameProps): ReactNode {
+  const { ref, look, icon, name, nameHidden = false, line, children } = props
   return (
     <div ref={ref} data-look={look} className="relative h-full bg-surface p-3">
       <div className="flex min-w-0 items-start gap-2.5">
         {icon}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold leading-4.5 text-foreground">{name}</p>
+          <p
+            className={
+              nameHidden ? 'sr-only' : 'truncate text-sm font-semibold leading-4.5 text-foreground'
+            }
+          >
+            {name}
+          </p>
           <div
             className={cn(
-              'mt-0.5 text-xs leading-4 text-foreground-muted',
+              nameHidden
+                ? 'text-sm font-semibold leading-9 text-foreground'
+                : 'mt-0.5 text-xs leading-4 text-foreground-muted',
               // What is wrong is read whole: nothing else is in the cell.
               look === 'missing' || look === 'offline' ? 'line-clamp-3' : 'truncate',
             )}
@@ -65,7 +76,15 @@ export function IconTile({ icon: Icon, className }: IconTileProps): ReactNode {
   )
 }
 
-/** The icon of a stored key; a key without a glyph (or not loaded yet) is drawn as a control. */
-export function useIcon(key: string): LucideIcon {
-  return useDisplayIconResolver()(key) ?? SlidersHorizontal
+/**
+ * The icon of a stored key, or of the next one: a key without a glyph (or not loaded yet) is passed
+ * over, and none at all is drawn as a control.
+ */
+export function useIcon(...keys: readonly (string | undefined)[]): LucideIcon {
+  const iconOf = useDisplayIconResolver()
+  for (const key of keys) {
+    const icon = key === undefined ? null : iconOf(key)
+    if (icon) return icon
+  }
+  return SlidersHorizontal
 }
