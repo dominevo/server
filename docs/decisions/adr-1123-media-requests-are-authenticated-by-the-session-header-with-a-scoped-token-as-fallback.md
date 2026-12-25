@@ -49,3 +49,5 @@ fallback is designed but not built. The P2 acceptance run is where it is decided
 
 Open verification, and then review. The P2 acceptance check (a remote HEVC or MKV episode
 on iPhone, with a mid-file seek) is the test that decides between the two designs.
+
+> **Amended by [D1261](./adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md), 2026-12-25:** the token in the playlist's path is the authority on every player; the header is not relied on.

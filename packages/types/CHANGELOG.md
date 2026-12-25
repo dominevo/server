@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A review answer on a training frame says when the box was called imprecise or was not touched, and a box says when its class has no macro class (#1499)
 - An integration's kind can declare how its devices are added; the hub reports the devices that have no valid integration, and repairs them on request
 - Device manager: the search for TVs names the add-ons that are switched off (switchedOff) apart from the ones that could not search
+- New media-transcode capability, and media-library methods to open, keep and close a film's stream
 
 ## [0.1.147] - 2026-12-25
 

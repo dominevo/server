@@ -4,7 +4,7 @@
 
 # Capabilities
 
-264 capability definitions in `packages/types/src/capabilities/`.
+265 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (148)
+## System-scoped (149)
 
 Singleton or collection providers, addressed without a device.
 
@@ -224,8 +224,9 @@ Singleton or collection providers, addressed without a device.
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
 | `map-provider` | 2 | — | — | — | — | `map-provider` |
 | `media-cast` | 6 | — | — | — | — | `media-library` |
-| `media-library` | 46 | — | — | — | — | `media-library` |
+| `media-library` | 50 | — | — | — | — | `media-library` |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
+| `media-transcode` | 3 | — | — | — | ✓ | `media-transcode` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
 | `migrations` | 13 | — | — | — | ✓ | `sqlite-settings` |

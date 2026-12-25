@@ -51,6 +51,7 @@ Read the page for what you are touching:
 | Admin UI architecture (mounting, data flow, where a schema lands) | `docs/architecture/ui.md` |
 | A native app the viewer shell runs: the `app-source` rn-plugin entry, the bundle, host modules, host API versions | `docs/architecture/native-apps.md` |
 | Casting library media to a TV: media-cast sessions, the Chromecast and DLNA providers, the LAN origin rule | `docs/architecture/media-cast.md` |
+| A film a player cannot take as it is: the decision, the converter, its stream | `docs/architecture/media-conversion.md` |
 | A password / token / key field, `secretStatePaths`, the keychain | `docs/architecture/secrets-keychain.md` |
 | Cloud training, the trainer, a training provider | `docs/architecture/cloud-training.md` |
 | System backups, restore, backup encryption | `docs/architecture/backups.md` |

@@ -39,7 +39,7 @@ export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Convert videos when needed',
           labelKey: `${KEY}.enabled.label`,
           description:
-            'The film is repackaged while it plays, and its sound converted when needed. The picture is not touched and the file is not changed. Off: such a film cannot be played on that device.',
+            'Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film cannot be played there.',
           descriptionKey: `${KEY}.enabled.description`,
           default: true,
         },

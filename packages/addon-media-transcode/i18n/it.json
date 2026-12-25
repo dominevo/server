@@ -1,0 +1,10 @@
+{
+  "manifest.media-transcode.name": "Conversione video",
+  "manifest.media-transcode.description": "Riproduce i film della libreria multimediale sui telefoni e nei browser che non accettano il file così com'è: lo riconfeziona durante la riproduzione, copia l'immagine e converte solo l'audio quando serve.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.title": "Conversione",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.description": "Per i film che un telefono o un browser non riesce a riprodurre così come sono.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.label": "Converti i video quando serve",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.description": "Riconfeziona il film durante la riproduzione e converte l'audio quando serve. Immagine e file non cambiano. Disattivato: lì quel film non si può riprodurre.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.label": "Cartella per i file temporanei",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.description": "Fino a 5 GB, eliminati quando il film finisce. Vuoto: la cartella dati di questo hub. Vale per i film aperti da ora in poi."
+}

@@ -3,15 +3,15 @@
  * copied, the sound copied or converted, and the result served as a segmented playlist (D1261).
  * Nothing survives a restart, on purpose: the folder of the last run is emptied before serving.
  */
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import {
   type AddonInitResult,
   BaseAddon,
   type ConfigUISchema,
-  errMsg,
   type IMediaTranscodeProvider,
   mediaTranscodeCapability,
 } from '@dominevo/types'
+import { emptyLastRun } from './clean-up.js'
 import { readDiskSpace } from './disk-budget.js'
 import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
@@ -26,7 +26,7 @@ import { createStreamPlaneHandler, HUB_PLANE_BASE, STREAM_PLANE_PREFIX } from '.
 
 export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
-  /** Held in memory: a start does not wait for the settings, and a failed read changes nothing. */
+  /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
 
   constructor() {
@@ -51,17 +51,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     await this.onScopedSettingsChanged()
     const ffmpegPath = await ctx.deps.ensureFfmpeg()
 
-    // The kernel kills the children of a dead runner, so nothing writes here any more.
     const own = sessionsFolderOf(ConversionSettingsSchema.parse({}), ctx.dataDir)
-    for (const dir of new Set([own, this.folder()])) {
-      try {
-        await rm(dir, { recursive: true, force: true })
-      } catch (error) {
-        logger.warn('the temporary films of the last run could not be deleted', {
-          meta: { dir, error: errMsg(error) },
-        })
-      }
-    }
+    await emptyLastRun(new Set([own, this.folder()]), logger)
 
     const sessions = new StreamSessions({
       source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),

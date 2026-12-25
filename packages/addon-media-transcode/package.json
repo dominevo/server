@@ -1,0 +1,89 @@
+{
+  "name": "@dominevo/addon-media-transcode",
+  "version": "0.1.0",
+  "description": "Films of the media library for players that cannot take the file as it is: the picture is copied, the sound converted when needed, and the result streamed while it plays.",
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon",
+    "media",
+    "conversion",
+    "streaming"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dominevo/server.git",
+    "directory": "packages/addon-media-transcode"
+  },
+  "homepage": "https://dominevo.app/docs",
+  "bugs": {
+    "url": "https://github.com/dominevo/server/issues"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Media Conversion",
+    "addons": [
+      {
+        "id": "media-transcode",
+        "dataFolders": [
+          {
+            "path": "sessions",
+            "policy": "never",
+            "label": "Films being converted (deleted when they end)"
+          }
+        ],
+        "category": "system",
+        "name": "Media Conversion",
+        "description": "Plays the films of the media library on phones and browsers that cannot take the file as it is: it repackages them while they play, copies the picture and converts only the sound when needed.",
+        "entry": "./dist/media-transcode.addon.js",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "media-transcode"
+          }
+        ],
+        "icon": "assets/icon.svg",
+        "color": "#0e7490"
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.219"
+    }
+  },
+  "files": [
+    "dist",
+    "i18n",
+    "assets",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run",
+    "publish:npm": "npm publish --access public"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^4.0.0"
+  }
+}

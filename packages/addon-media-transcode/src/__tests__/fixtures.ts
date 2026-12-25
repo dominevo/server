@@ -61,11 +61,11 @@ export function makeFilm(
 ): Film {
   const { seconds = 40, minSegmentSec = 4, keys, container = 'mkv', kbps } = options
   const path = join(dir, `${options.name ?? codec}.${container}`)
-  const source = kbps === undefined ? 'testsrc2' : 'nullsrc'
+  const size = kbps === undefined ? '160x90' : '640x360'
   ffmpeg([
-    ...['-f', 'lavfi', '-i', `${source}=size=160x90:rate=24000/1001:duration=${String(seconds)}`],
+    ...['-f', 'lavfi', '-i', `testsrc2=size=${size}:rate=24000/1001:duration=${String(seconds)}`],
     ...['-f', 'lavfi', '-i', `sine=duration=${String(seconds)}`],
-    ...(kbps === undefined ? [] : ['-vf', 'geq=random(1)*255:128:128', '-b:v', `${String(kbps)}k`]),
+    ...(kbps === undefined ? [] : ['-vf', 'noise=alls=100:allf=t', '-b:v', `${String(kbps)}k`]),
     ...PICTURE[codec],
     ...(options.gop === undefined ? [] : ['-g', String(options.gop)]),
     ...(keys === undefined ? [] : ['-force_key_frames', keys]),

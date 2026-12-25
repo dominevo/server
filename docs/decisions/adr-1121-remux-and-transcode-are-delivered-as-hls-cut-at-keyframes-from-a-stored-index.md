@@ -45,3 +45,5 @@ into the transcode addon's own scratch directory, and that addon's data plane se
 Review only. The ffmpeg argument construction is confined to `invocation.ts`, so a
 second construction site is visible in review. Playlist correctness is checked by the
 P2 acceptance run, a seek and a remux on a real MKV file.
+
+> **Amended by [D1261](./adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md), 2026-12-25:** the index is read from the file's own tables and not stored, and ffmpeg writes one fragmented stream that the addon cuts into segments.

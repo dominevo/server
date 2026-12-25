@@ -31,12 +31,18 @@ Package `@dominevo/addon-media-library` on npm.
 ## What it provides
 
 - **Media Library** (`media-library`): The series and movies on the hub's disks as a catalogue (from the arr apps and plain folders), with per-user progress, direct play and a native Media app in the viewer. Category: system.
-  - Capabilities: `media-library`, `app-source`.
+  - Capabilities: `media-library`, `media-cast`, `app-source`, `address-role-source`, `audit-source`, `notification-audience`, `notification-source`, `notification-answers`.
 
 ## Requirements
 
 - Placement: hub-only.
 - A Dominevo hub. An agent is used only where the placement above allows it.
+
+## Documentation
+
+- [docs/architecture/media-cast.md](https://github.com/dominevo/server/blob/main/docs/architecture/media-cast.md)
+- [docs/architecture/media-conversion.md](https://github.com/dominevo/server/blob/main/docs/architecture/media-conversion.md)
+- [docs/architecture/notifications.md](https://github.com/dominevo/server/blob/main/docs/architecture/notifications.md)
 
 See [CHANGELOG.md](./CHANGELOG.md) for what changed in each version.
 

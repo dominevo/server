@@ -70,3 +70,5 @@ receiver is given one address and cannot renew it.
 `packages/addon-media-library/src/__tests__/plane-visibility.spec.ts` drives the four planes and the link
 through the hub's proxy and a real listener. The handlers take the person as a required argument
 (`PersonPlaneHandler`), so a media plane served without `forPerson` does not compile.
+
+> **Amended by [D1261](./adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md), 2026-12-25:** a converted film is judged again at most ten seconds late, because the judge is another process.

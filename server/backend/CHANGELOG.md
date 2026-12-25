@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Deleting an integration is refused, and says which devices, when some of its devices could not be removed: before, it left them without an integration
+- Log lines about a refused request name the addon's plane only, never the token in the address
 
 ## [0.1.217] - 2026-12-25
 

@@ -4,7 +4,7 @@
 
 # Addons
 
-111 addon manifests across 58 packages.
+112 addon manifests across 59 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -70,6 +70,7 @@ this column exists to stop.
 | `map-provider` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `map-provider` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
 | `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` `notification-answers` `notification-audience` `notification-source` |
+| `media-transcode` | `@dominevo/addon-media-transcode` | system | own runner | `hub-only` | — | — | `media-transcode` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
 | `motion-wasm` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `motion-detection` |
@@ -138,4 +139,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 31
-- `system` — 53
+- `system` — 54
