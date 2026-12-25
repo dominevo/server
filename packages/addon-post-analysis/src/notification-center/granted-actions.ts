@@ -111,7 +111,9 @@ export interface GrantedActionsHost {
  * did not want.
  */
 export async function applyGrantedSnooze(
-  host: GrantedActionsHost,
+  host: Pick<GrantedActionsHost, 'actionStepsOf' | 'logger' | 'snoozes'> & {
+    readonly rules: Pick<NcRuleStore, 'get'>
+  },
   grant: NcSnoozeGrant,
 ): Promise<void> {
   const rule = host.rules.get(grant.ruleId)

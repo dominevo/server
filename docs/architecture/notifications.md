@@ -2482,6 +2482,14 @@ in advance: the rule's `snoozeAllowGlobal` for a rule-scoped one, admin for a
 camera or the whole feed. A request for one the caller may not have is refused,
 never quietly downgraded.
 
+**A notifier group is judged on its OWNER** (what the code does today, planning#1557;
+`group-snooze-facts.spec.ts`). A group is one target with one owner, so the owner's
+window silences the whole group. Another member's phone shows the same Silence buttons,
+but the tap is refused (`not-allowed`), and a camera window that member opens in the app
+silences nothing sent through the group. When the push carries the buttons by code (the
+hub has no public https address), that member's tap runs the OWNER's grant and silences
+everybody. The grouped close judges a group the same way.
+
 **Nothing ends a window but the clock.** `now >= expiresAt`, compared where the
 notification is delivered. There is no sweeper, so no background failure can
 extend a silence; "cancel" moves the expiry to now rather than deleting the row,
