@@ -1,5 +1,12 @@
 /** The tiles and the history of the demo dashboards; the dashboards are in `stubs/dashboards-port.ts`. */
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
+import brokerEn from '../../../../packages/addon-pipeline/i18n/en.json'
+import brokerIt from '../../../../packages/addon-pipeline/i18n/it.json'
+import { streamBrokerWidgets } from '../../../../packages/addon-pipeline/src/stream-broker/widget-catalog'
+import analyticsEn from '../../../../packages/addon-post-analysis/i18n/en.json'
+import analyticsIt from '../../../../packages/addon-post-analysis/i18n/it.json'
+import { createAnalyticsWidgetsProvider } from '../../../../packages/addon-post-analysis/src/pipeline-analytics/runtime/widget-manifest'
+import type { WidgetMetadata } from '../../../../packages/types/src/capabilities/addon-widgets-source.cap'
 import { defineFixtures } from './_define'
 
 const DAY_MS = 86_400_000
@@ -147,11 +154,53 @@ const ADDON_WIDGETS = [
   }),
 ]
 
+type Texts = Readonly<Record<string, string>>
+const textsIn = (en: Texts, it: Texts): Texts =>
+  document.documentElement.lang === 'it' ? { ...en, ...it } : en
+
+/** What a workspace addon declares, translated and stamped as the hub does it. */
+const listedOf = (addonId: string, texts: Texts, widgets: readonly WidgetMetadata[]) =>
+  widgets.map((one) => ({
+    ...one,
+    label: texts[`widget.${one.stableId}.label`] ?? one.label,
+    description: texts[`widget.${one.stableId}.description`] ?? one.description,
+    addonId,
+    bundleUrl: `/api/addon-widgets/${addonId}/remoteEntry.js`,
+  }))
+
+const ANALYTICS = await createAnalyticsWidgetsProvider().listWidgets()
+
+/** `?widgets=none`, `failed` or `pending`: the answers without a list. */
+function listWidgets(): unknown {
+  switch (new URLSearchParams(window.location.search).get('widgets')) {
+    case 'none':
+      return []
+    case 'failed':
+      return { __error: 'no answer' }
+    case 'pending':
+      return { __hang: true }
+    default:
+      return [
+        ...ADDON_WIDGETS,
+        ...listedOf('pipeline-analytics', textsIn(analyticsEn, analyticsIt), ANALYTICS),
+        ...listedOf('stream-broker', textsIn(brokerEn, brokerIt), streamBrokerWidgets),
+      ]
+  }
+}
+
+const addonNames = () =>
+  [
+    ['demo', 'Demo'],
+    ['pipeline-analytics', textsIn(analyticsEn, analyticsIt)['manifest.pipeline-analytics.name']],
+    ['stream-broker', textsIn(brokerEn, brokerIt)['manifest.stream-broker.name']],
+  ].map(([id, name]) => ({ manifest: { id, name }, source: 'installed' }))
+
 export default defineFixtures({
   area: 'dashboards',
   description: 'Dashboards: a home with every core widget, and a page with what has no state',
   handlers: {
-    'addonWidgets.listWidgets': ADDON_WIDGETS,
+    'addonWidgets.listWidgets': listWidgets,
+    'addons.list': addonNames,
     'deviceTiles.getTiles': ({ deviceIds }: { readonly deviceIds: readonly number[] }) => ({
       unchanged: false,
       revision: 'r1',

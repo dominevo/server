@@ -19,7 +19,7 @@ import { type DashboardBase, dashboardPath } from '../view/dashboard-path'
 import { StaleNotice } from '../view/PageCanvas'
 import { devicesOf } from '../view/page-parts'
 import { LoadingPage } from '../view/states'
-import { Catalogue } from './Catalogue'
+import { CatalogueColumn } from './CataloguePanels'
 import { EditorCanvas } from './EditorCanvas'
 import { EditorDialogs, type EditorQuestion } from './EditorDialogs'
 import { EditorHeader } from './EditorHeader'
@@ -216,23 +216,11 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
           </div>
         </div>
         {beside && (
-          <aside
-            aria-label={t('dashboards.edit.add')}
-            className="w-78 shrink-0 border-l border-border bg-surface"
-          >
-            <div className="sticky top-14.5 max-h-[calc(100dvh-3.625rem)] overflow-y-auto p-4">
-              <h2 className="pb-3 text-base font-bold text-foreground">
-                {t('dashboards.edit.add')}
-              </h2>
-              <Catalogue
-                isAdmin={isAdmin}
-                onPickOffer={additions.pickOffer}
-                onPickRoom={additions.askRoom}
-                onAddSection={additions.askSection}
-                onGrab={(event, offer) => grid.current?.grabNew(event, offer)}
-              />
-            </div>
-          </aside>
+          <CatalogueColumn
+            isAdmin={isAdmin}
+            additions={additions}
+            onGrab={(event, offer) => grid.current?.grabNew(event, offer)}
+          />
         )}
       </div>
       {!beside && (

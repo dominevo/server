@@ -3,6 +3,7 @@ import type { DashboardBreakpoint } from '@dominevo/types/client'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactElement, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { GridSize } from '../../model/layout'
 import type { GridAdditions, GridCanvasHandle, GridCanvasProps } from '../GridCanvas'
 import { drawCanvasAt1182, find, finger, frame, Host, mouse } from './grid-host'
 
@@ -17,7 +18,9 @@ const additions = {
 }
 const onOffer = vi.fn()
 
-function Editor(props: Partial<GridCanvasProps>): ReactElement {
+type EditorProps = Partial<GridCanvasProps> & { readonly offered?: GridSize }
+
+function Editor({ offered = { w: 3, h: 1 }, ...props }: EditorProps): ReactElement {
   const grid = useRef<GridCanvasHandle>(null)
   return (
     <>
@@ -25,7 +28,7 @@ function Editor(props: Partial<GridCanvasProps>): ReactElement {
         type="button"
         onClick={onOffer}
         onPointerDown={(event) =>
-          grid.current?.grabNew(event, { offer: 'camera', label: 'Camera', size: { w: 3, h: 1 } })
+          grid.current?.grabNew(event, { offer: 'camera', label: 'Camera', size: offered })
         }
       >
         Camera
@@ -102,6 +105,16 @@ describe('a widget dragged in from outside', () => {
     fireEvent.pointerMove(window, { ...finger, ...at(150, 100) })
     fireEvent.pointerUp(window, { ...finger, ...at(150, 100) })
     expect(additions.onDrop).toHaveBeenCalledOnce()
+  })
+
+  it('is drawn as wide as the section it is over, when that is narrower', () => {
+    const width = (): number => Number.parseFloat(find('[data-new-widget]').style.width)
+    render(<Editor offered={{ w: 12, h: 1 }} />)
+    fireEvent.pointerDown(offer(), { ...mouse, ...at(1300, 60) })
+    fireEvent.pointerMove(window, { ...mouse, ...at(1290, 100) })
+    const alone = width()
+    fireEvent.pointerMove(window, { ...mouse, ...at(150, 100) })
+    expect(width()).toBeLessThan(alone * 0.6)
   })
 
   it('goes on a page without sections too', () => {

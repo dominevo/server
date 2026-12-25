@@ -16,6 +16,12 @@ export interface GridSize {
 
 export interface GridRect extends GridPoint, GridSize {}
 
+/** The columns a widget may take, from the fewest to the most. */
+export interface WidthLimits {
+  readonly min: number
+  readonly max: number
+}
+
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(value, max))
 

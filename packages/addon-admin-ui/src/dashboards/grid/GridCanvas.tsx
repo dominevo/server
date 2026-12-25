@@ -57,6 +57,7 @@ import {
   NEW_WIDGET_ID,
   type NewWidgetGrab,
   samePlaces,
+  type WidthsOf,
 } from './gestures'
 import { newSectionBox, roomBox, roomRows } from './placeholders'
 import { type GridDrag, useGridDrag } from './use-grid-drag'
@@ -102,6 +103,8 @@ export interface GridCanvasProps {
   readonly renderSectionHeader: (sectionId: string) => ReactNode
   readonly renderWidgetActions?: (widgetId: string) => ReactNode
   readonly additions?: GridAdditions
+  /** The widths a widget can be resized to; without an answer, any. */
+  readonly widthsOf?: WidthsOf
 }
 
 const boxOf = ({ left, top, width, height }: PxRect): Box => ({
@@ -157,7 +160,7 @@ function useDrawing(layout: GridLayout, drag: GridDrag | null, editing: boolean)
     () => sectionBoxes(sections, DASHBOARD_COLUMNS[layout.breakpoint], editing, layout.minRows),
     [sections, layout.breakpoint, layout.minRows, editing],
   )
-  return { sections, boxes, ghost: drag ? ghostRect(layout, drag.pull) : undefined }
+  return { sections, boxes, ghost: drag ? ghostRect(layout, drag.pull, drag.edit) : undefined }
 }
 
 interface FreePlacesProps {
@@ -207,7 +210,7 @@ function NewGhost({ drag, ghost }: { readonly drag: GridDrag; readonly ghost: Px
 }
 
 export function GridCanvas(props: GridCanvasProps): ReactNode {
-  const { ref, breakpoint, editing, selectedId, onSelect, additions } = props
+  const { ref, breakpoint, editing, selectedId, onSelect, additions, widthsOf } = props
   const { onMoveWidget, onResizeWidget, onMoveSection, onResizeSection } = props
   const { t } = useTranslation()
   const hintId = useId()
@@ -219,8 +222,9 @@ export function GridCanvas(props: GridCanvasProps): ReactNode {
       sections: props.sections,
       breakpoint,
       ...(hasRoom && { minRows: roomRows(props.sections, breakpoint) }),
+      ...(widthsOf && { widthsOf }),
     }),
-    [props.sections, breakpoint, hasRoom],
+    [props.sections, breakpoint, hasRoom, widthsOf],
   )
 
   const report = useCallback(

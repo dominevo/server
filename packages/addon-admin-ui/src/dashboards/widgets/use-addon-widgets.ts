@@ -31,11 +31,13 @@ export function readAddonWidget(
     return { status: listState === 'answered' ? 'not-here' : listState }
   }
   const { hostApi = 1, integrationContext } = entry.requires
-  if (hostApi > DASHBOARD_HOST_API) return { status: 'newer', entry, hostApi }
   // A dashboard belongs to no integration, and is not the sign-in page.
-  return entry.hosts.includes('dashboard') && !integrationContext && entry.preAuth !== true
-    ? { status: 'ok', entry }
-    : { status: 'not-here' }
+  if (!entry.hosts.includes('dashboard') || integrationContext || entry.preAuth === true) {
+    return { status: 'not-here' }
+  }
+  return hostApi > DASHBOARD_HOST_API
+    ? { status: 'newer', entry, hostApi }
+    : { status: 'ok', entry }
 }
 
 /** What a widget is called: its title, else its own name for one of an addon, else its device. */

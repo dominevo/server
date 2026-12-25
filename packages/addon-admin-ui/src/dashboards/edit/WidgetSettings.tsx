@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../model/layout'
 import { coreWidgetOf } from '../widgets/registry'
 import { textSetting } from '../widgets/widget-props'
-import { offerOf } from './offers'
+import { coreOfferOf } from './offers'
 
 export interface WidgetContent {
   readonly config: DashboardWidget['config']
@@ -95,7 +95,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const offered = (coreWidgetOf(widget)?.sizes ?? []).filter(({ w }) => w <= columns)
   // The one it was dragged to is a size like the others.
   const sizes = offered.some((one) => sizeKey(one) === sizeKey(size)) ? offered : [size, ...offered]
-  const offer = offerOf(widget.widgetId)
+  const offer = coreOfferOf(widget.widgetId)
 
   const pickDevice = (next: number): void => {
     if (next === deviceId) return
