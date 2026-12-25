@@ -57,6 +57,9 @@ raise, the stamped source of the event), and it answers only a call stamped by t
   with an OLD centre fails OPEN: the old centre drops `subject` from a raise and does not look at the
   one of an event. A raise is closed by `raiseAboutSubject`; an EVENT is not, so until
   `addon-post-analysis` is updated a rule on it reaches every target, as it did before.
+- Rows that cross a version change are not covered. A row queued by an old centre has already lost its
+  ids: if the first drain after the update cannot read the roster, it is sent unchecked, with a
+  warning. A row queued by this centre and sent by an older one after a downgrade is not checked.
 - A barred title uses the rule's cooldown, which is one for all its targets: an allowed title that
   comes within it is not announced to that person either.
 - Not covered: a target with an owner that others can read too (a chat channel a person linked) is
