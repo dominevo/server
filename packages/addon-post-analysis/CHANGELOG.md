@@ -70,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications of addons are no longer held or lost when the list of installed addons does not answer.
 - The logs no longer write the name an addon gave to a notification about something not everybody may see
 - An addon that a node received with its server update is no longer announced as available, and an available addon in a grouped notification names its node (#1580)
+### Changed
+
+- Notifications app: a group shows its own picture, notifications you scroll past are marked read, the list remembers compact or expanded, and a notification whose text was removed says so
 
 ## [0.1.95] - 2026-12-25
 

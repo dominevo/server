@@ -43,9 +43,31 @@ export function hasMarkup(body: string): boolean {
   return formatBody(body) !== body.trim()
 }
 
+/** The words an entry carries; `null` for a part that is missing (a push without a title, or words the hub withheld). */
+export function entryWords(entry: Pick<InboxEntry, 'title' | 'body'>): {
+  readonly title: string | null
+  readonly body: string | null
+} {
+  return {
+    title: entry.title.trim() === '' ? null : entry.title,
+    body: entry.body.trim() === '' ? null : entry.body,
+  }
+}
+
+/** The one line that names an entry (a menu's title, a screen reader): its title, else its body, else `none`. */
+export function entryName(entry: Pick<InboxEntry, 'title' | 'body'>, none: string): string {
+  const { title, body } = entryWords(entry)
+  return title ?? (body === null ? none : formatBody(body))
+}
+
+/** The title over the body, without the part that is missing. */
+export function joinWords(title: string, body: string): string {
+  return [title, body].filter((part) => part.trim() !== '').join('\n\n')
+}
+
 /** What "Copy text" sends: the title and the formatted body. */
 export function contentText(title: string, body: string | undefined): string {
-  return body === undefined || body.trim() === '' ? title : `${title}\n\n${formatBody(body)}`
+  return joinWords(title, body === undefined ? '' : formatBody(body))
 }
 
 /** The entry as the hub serves it, with the source (camera or system) named. */
@@ -68,12 +90,11 @@ export function exportFileName(entry: InboxEntry): string {
 
 export type EntryMenuAction = 'raw' | 'share' | 'copyContent' | 'exportJson' | 'copyJson'
 
-/** The menu of an entry: the source toggle only for a body that has markup. */
+/** The menu of an entry: the source toggle only for a body that has markup, sharing and copying only when there are words. */
 export function entryMenuActions(entry: InboxEntry): readonly EntryMenuAction[] {
   return [
     ...(hasMarkup(entry.body) ? (['raw'] as const) : []),
-    'share',
-    'copyContent',
+    ...(joinWords(entry.title, entry.body) === '' ? [] : (['share', 'copyContent'] as const)),
     'exportJson',
     'copyJson',
   ]

@@ -6,6 +6,8 @@ import {
   exportFileName,
   formatBody,
   hasMarkup,
+  entryName,
+  entryWords,
 } from '../inbox-detail-model.js'
 import type { InboxEntry } from '../inbox-schemas.js'
 
@@ -37,6 +39,25 @@ describe('contentText', () => {
   it('is the title alone for an empty body, else title and formatted body', () => {
     expect(contentText('T', '')).toBe('T')
     expect(contentText('T', '<b>x</b>')).toBe('T\n\nx')
+  })
+})
+
+describe('an entry whose words are missing', () => {
+  it('tells which part is missing, blank counting as missing', () => {
+    expect(entryWords({ title: '', body: ' ' })).toEqual({ title: null, body: null })
+    expect(entryWords({ title: 'T', body: '' })).toEqual({ title: 'T', body: null })
+    expect(entryWords({ title: '', body: 'B' })).toEqual({ title: null, body: 'B' })
+  })
+  it('is named by its title, else its body, else the neutral text', () => {
+    expect(entryName({ title: 'T', body: 'B' }, 'none')).toBe('T')
+    expect(entryName({ title: '', body: '<b>B</b>' }, 'none')).toBe('B')
+    expect(entryName({ title: '', body: '' }, 'none')).toBe('none')
+  })
+  it('copies the body alone, without an empty first line', () => {
+    expect(contentText('', 'B')).toBe('B')
+  })
+  it('offers no sharing and no copy of a text that is not there', () => {
+    expect(entryMenuActions({ ...ENTRY, title: '', body: '' })).toEqual(['exportJson', 'copyJson'])
   })
 })
 
