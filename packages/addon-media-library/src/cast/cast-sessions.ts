@@ -143,6 +143,8 @@ interface LiveSession {
   wasPlaying: boolean
   /** True once the receiver reported this session's own link as its contentId. */
   seenOwn: boolean
+  /** The length of the file as the library knows it; a receiver may report another while it loads. */
+  readonly fileDurationMs: number | null
   /** Where the person asked to be: the start, or a later seek while the start was not taken yet. */
   requestedMs: number
   /**
@@ -182,6 +184,12 @@ function isForeign(status: CastReceiverStatus, link: string): boolean {
   return status.state === 'on'
 }
 
+/** The place asked for, inside the film: one past the end could never be reached. */
+function requestedPlace(entry: LiveSession): number {
+  const durationMs = entry.fileDurationMs ?? entry.session.durationMs
+  return durationMs === null ? entry.requestedMs : Math.min(entry.requestedMs, durationMs)
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -215,13 +223,27 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
   /** The receiver says where it is: a position at or past the requested one is the person's own. */
   const notePosition = (entry: LiveSession, positionMs: number | null): void => {
     if (entry.reachedRequested || positionMs === null) return
-    if (positionMs < entry.requestedMs - CAST_START_TOLERANCE_MS) return
+    if (positionMs < requestedPlace(entry) - CAST_START_TOLERANCE_MS) return
     entry.reachedRequested = true
     if (entry.heldTold)
       logger.info('media-cast progress resumed: the receiver reached the requested position', {
         tags: { deviceId: entry.session.deviceId },
-        meta: { itemId: entry.session.itemId, positionMs, requestedMs: entry.requestedMs },
+        meta: { itemId: entry.session.itemId, positionMs, requestedMs: requestedPlace(entry) },
       })
+  }
+
+  const noteHeld = (entry: LiveSession, why: 'tick' | 'end'): void => {
+    if (entry.heldTold) return
+    entry.heldTold = true
+    logger.info('media-cast progress held: the receiver is not at the requested position', {
+      tags: { deviceId: entry.session.deviceId },
+      meta: {
+        itemId: entry.session.itemId,
+        positionMs: entry.session.positionMs,
+        requestedMs: requestedPlace(entry),
+        why,
+      },
+    })
   }
 
   const writeProgress = async (
@@ -232,18 +254,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     const deviceId = session.deviceId
     // Watched to its end is watched, wherever it began.
     if (!entry.reachedRequested && why !== 'finished') {
-      if (!entry.heldTold) {
-        entry.heldTold = true
-        logger.info('media-cast progress held: the receiver is not at the requested position', {
-          tags: { deviceId },
-          meta: {
-            itemId: session.itemId,
-            positionMs: session.positionMs,
-            requestedMs: entry.requestedMs,
-            why,
-          },
-        })
-      }
+      noteHeld(entry, why)
       return
     }
     if (session.positionMs === null) {
@@ -291,7 +302,15 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     entry.ended = true
     clearInterval(entry.timer)
     live.delete(entry.session.sessionId)
-    entry.session = { ...entry.session, state: 'ended', endedReason: reason }
+    // Whoever continues from the ended session continues at the person's place, not the receiver's.
+    const atRequested = !entry.reachedRequested && reason !== 'finished'
+    if (atRequested) noteHeld(entry, 'end')
+    entry.session = {
+      ...entry.session,
+      state: 'ended',
+      endedReason: reason,
+      positionMs: atRequested ? requestedPlace(entry) : entry.session.positionMs,
+    }
     recent.unshift(entry.session)
     recent.length = Math.min(recent.length, RECENT_ENDED_LIMIT)
     logger.info('media-cast session ended', {
@@ -498,6 +517,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
         ended: false,
         wasPlaying: false,
         seenOwn: false,
+        fileDurationMs: item.durationMs,
         requestedMs: input.positionMs,
         reachedRequested: input.positionMs === 0,
         heldTold: false,
@@ -580,10 +600,14 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
       const fresh = await readStatus(deviceId)
       if (entry.ended) return { ok: false, reason: 'not-found' }
       if (fresh !== null && playsLink(fresh, entry.link) && fresh.position !== null) {
-        entry.session = { ...entry.session, positionMs: fresh.position }
+        entry.session = {
+          ...entry.session,
+          positionMs: fresh.position,
+          durationMs: fresh.duration ?? entry.session.durationMs,
+        }
         notePosition(entry, fresh.position)
       }
-      const positionMs = entry.reachedRequested ? entry.session.positionMs : entry.requestedMs
+      const positionMs = entry.reachedRequested ? entry.session.positionMs : requestedPlace(entry)
       try {
         await receivers.stop(deviceId)
       } catch (error) {

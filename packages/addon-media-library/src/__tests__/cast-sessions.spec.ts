@@ -718,6 +718,52 @@ describe('cast sessions', () => {
       expect(r.writes).toEqual([])
     })
 
+    it('stopped from the remote, the ended session answers the requested start to continue from', async () => {
+      const sessionId = await startedAt(HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = idle('stopped')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(await r.manager.get(ANN, { sessionId })).toMatchObject({
+        state: 'ended',
+        endedReason: 'stopped',
+        positionMs: HOUR,
+      })
+      expect(r.writes).toEqual([])
+      // What the receiver really showed stays readable in the log.
+      expect(
+        r.logs.find((l) => l.message.startsWith('media-cast progress held'))?.meta,
+      ).toMatchObject({ positionMs: 30_000, requestedMs: HOUR })
+    })
+
+    it('a start past the end of the film is the end of the film', async () => {
+      const sessionId = await startedAt(3 * HOUR)
+      r.status = playing(30_000)
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes).toEqual([])
+      r.status = playing(7_195_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(r.writes.map((w) => w.positionMs)).toEqual([7_195_000])
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 7_195_000 })
+    })
+
+    it('a length only the receiver knows bounds the start as soon as it says it', async () => {
+      r.sourceFor = () => ({ ...item(), durationMs: null })
+      const sessionId = await startedAt(3 * HOUR)
+      r.status = { ...playing(30_000), duration: null }
+      await vi.advanceTimersByTimeAsync(2_000)
+      r.status = playing(30_000)
+      expect(await r.manager.stop(ANN, { sessionId })).toEqual({ ok: true, positionMs: 7_200_000 })
+      expect(r.writes).toEqual([])
+    })
+
+    it('a wrong short length from the receiver does not make the start look reached', async () => {
+      await startedAt(HOUR)
+      r.status = { ...playing(0), duration: 10_000 }
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(r.writes).toEqual([])
+    })
+
     it('watched to its end all the same, it counts as watched', async () => {
       await startedAt(HOUR)
       r.status = playing(30_000)

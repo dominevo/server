@@ -77,7 +77,8 @@ feature. `listTargets` returns exactly those devices.
 **A start the receiver did not take never costs the person their place.** Until the receiver was
 once seen at the requested start (15 s before it counts: a seek lands on a key frame), its position
 is not the person's. Nothing is written, `media-cast progress held` is logged once, and `stop`
-answers the requested start. This holds for every kind of receiver and every way a session ends.
+answers the requested start, and so does the ended session, which is what "Continue here" opens at. A
+requested start past the end of the film means its end. This holds for every kind of receiver and every way a session ends.
 Saving resumes when the film gets to the requested start. A seek through the hub before that
 replaces the requested start. A film played to its end counts as watched wherever it began. A start
 at 0 is saved from its first position. The session still reports the position the receiver really
