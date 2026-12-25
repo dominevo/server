@@ -1,7 +1,8 @@
 import { posix } from 'node:path'
-import type { Readable, Writable } from 'node:stream'
+import { Readable, type Writable } from 'node:stream'
 import type {
   NetFileEntry,
+  NetFileWritable,
   NetReachDoneResult,
   NetReachListResult,
   NetReachProbeResult,
@@ -23,6 +24,8 @@ const S_IFREG = 0o100000
 const S_IFLNK = 0o120000
 /** SSH_FX_NO_SUCH_FILE. */
 const SFTP_NO_SUCH_FILE = 2
+/** SSH_FX_PERMISSION_DENIED. */
+const SFTP_PERMISSION_DENIED = 3
 
 function kindOfMode(mode: number | undefined): NetFileEntry['kind'] {
   if (mode === undefined) return 'other'
@@ -33,11 +36,15 @@ function kindOfMode(mode: number | undefined): NetFileEntry['kind'] {
   return 'other'
 }
 
-function sftpRefusal(err: Error): NetReachRefusal {
-  const notFound = 'code' in err && err.code === SFTP_NO_SUCH_FILE
-  return notFound
-    ? { kind: 'refused', reason: 'not-found', detail: 'no such file or folder' }
-    : { kind: 'refused', reason: 'failed', detail: err.message }
+export function sftpRefusal(err: Error): NetReachRefusal {
+  const code = 'code' in err ? err.code : undefined
+  if (code === SFTP_NO_SUCH_FILE)
+    return { kind: 'refused', reason: 'not-found', detail: 'no such file or folder' }
+  return {
+    kind: 'refused',
+    reason: code === SFTP_PERMISSION_DENIED ? 'denied' : 'failed',
+    detail: err.message,
+  }
 }
 
 function openSftp(client: Client): Promise<SFTPWrapper | NetReachRefusal> {
@@ -50,7 +57,7 @@ const isRefusal = (value: SFTPWrapper | NetReachRefusal): value is NetReachRefus
   'kind' in value && value.kind === 'refused'
 
 /** An SFTP session over a pinned connection, or the refusal; the caller ends `client`. */
-async function openPinnedSftp(
+export async function openPinnedSftp(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
 ): Promise<{ readonly client: Client; readonly sftp: SFTPWrapper } | NetReachRefusal> {
@@ -90,34 +97,86 @@ export async function sftpList(
   }
 }
 
+/** What a look at a file also asks the server; each is one open and close, nothing is read or written. */
+export interface FileAccessCheck {
+  /** Refuse when the account may not read the file. */
+  readonly read?: boolean
+  /** Say whether the account may write it. */
+  readonly write?: boolean
+}
+
 export type SftpFileStat =
-  | { readonly kind: 'file'; readonly name: string; readonly size: number }
+  | {
+      readonly kind: 'file'
+      readonly name: string
+      readonly size: number
+      /** Epoch milliseconds; `null` when the server did not say. */
+      readonly modifiedAt: number | null
+      readonly writable: NetFileWritable
+    }
   | NetReachRefusal
 
-/** Is `path` a regular file, and how big — asked BEFORE any byte is offered. */
+/** Epoch milliseconds of an SFTP time, which counts whole seconds. */
+export const modifiedAtOf = (stats: Stats): number | null =>
+  typeof stats.mtime === 'number' ? stats.mtime * 1000 : null
+
+/** Open and close `path`; `null` when the server let it be opened. */
+function tryOpen(
+  sftp: Pick<SFTPWrapper, 'open' | 'close'>,
+  path: string,
+  flags: 'r' | 'r+',
+): Promise<NetReachRefusal | null> {
+  return new Promise((resolve) => {
+    sftp.open(path, flags, (err, handle) => {
+      if (err !== undefined && err !== null) return resolve(sftpRefusal(err))
+      sftp.close(handle, () => resolve(null))
+    })
+  })
+}
+
+/** Is `path` a regular file, how big and how old — asked BEFORE any byte is offered. */
 export async function sftpStatFile(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
+  check: FileAccessCheck = {},
 ): Promise<SftpFileStat> {
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
   try {
-    return await new Promise<SftpFileStat>((resolve) => {
-      session.sftp.stat(path, (err, stats: Stats) => {
-        if (err !== undefined && err !== null) return resolve(sftpRefusal(err))
-        if (!stats.isFile())
-          return resolve({
-            kind: 'refused',
-            reason: 'not-a-file',
-            detail: 'not a regular file',
-          })
-        resolve({ kind: 'file', name: posix.basename(path), size: stats.size })
-      })
-    })
+    const stats = await sftpStat(session.sftp, path)
+    if (!isStats(stats)) return stats
+    if (!stats.isFile())
+      return { kind: 'refused', reason: 'not-a-file', detail: 'not a regular file' }
+    if (check.read === true) {
+      const refused = await tryOpen(session.sftp, path, 'r')
+      if (refused !== null) return refused
+    }
+    const wrote = check.write === true ? await tryOpen(session.sftp, path, 'r+') : undefined
+    return {
+      kind: 'file',
+      name: posix.basename(path),
+      size: stats.size,
+      modifiedAt: modifiedAtOf(stats),
+      // Only a plain refusal of permission says "no": any other failure says nothing about the account.
+      writable:
+        wrote === undefined
+          ? 'unknown'
+          : wrote === null
+            ? 'yes'
+            : wrote.reason === 'denied'
+              ? 'denied'
+              : 'unknown',
+    }
   } finally {
     session.client.end()
   }
+}
+
+/** Part of a file: `length` bytes from `start`. */
+export interface ByteSpan {
+  readonly start: number
+  readonly length: number
 }
 
 export type SftpReadOpen =
@@ -128,23 +187,28 @@ export type SftpReadOpen =
     }
   | NetReachRefusal
 
-/** Open one file for reading. `close` ends the connection; call it on every exit. */
+/** Open one file, or a span of it, for reading. `close` ends the connection; call it on every exit. */
 export async function sftpOpenRead(
   target: NetReachSshTarget,
   signIn: NetReachSignIn,
   path: string,
+  span?: ByteSpan,
 ): Promise<SftpReadOpen> {
+  if (span?.length === 0) return { kind: 'stream', stream: Readable.from([]), close: () => {} }
   const session = await openPinnedSftp(target, signIn)
   if ('kind' in session) return session
   return {
     kind: 'stream',
-    stream: session.sftp.createReadStream(path),
+    stream: session.sftp.createReadStream(
+      path,
+      span === undefined ? {} : { start: span.start, end: span.start + span.length - 1 },
+    ),
     close: () => session.client.end(),
   }
 }
 
 /** `true` when something exists at `path`; a refusal when the server could not say. */
-function pathExists(
+export function pathExists(
   sftp: Pick<SFTPWrapper, 'lstat'>,
   path: string,
 ): Promise<boolean | NetReachRefusal> {
@@ -190,14 +254,20 @@ type Done = Error | null | undefined
 const failed = (err: Done): NetReachRefusal | null =>
   err !== undefined && err !== null ? sftpRefusal(err) : null
 
-const sftpUnlink = (
+export const sftpUnlink = (
   sftp: Pick<SFTPWrapper, 'unlink'>,
   path: string,
 ): Promise<NetReachRefusal | null> =>
   new Promise((resolve) => sftp.unlink(path, (err) => resolve(failed(err))))
 const sftpRmdir = (sftp: SFTPWrapper, path: string): Promise<NetReachRefusal | null> =>
   new Promise((resolve) => sftp.rmdir(path, (err) => resolve(failed(err))))
-const sftpLstat = (sftp: SFTPWrapper, path: string): Promise<Stats | NetReachRefusal> =>
+export const sftpStat = (sftp: SFTPWrapper, path: string): Promise<Stats | NetReachRefusal> =>
+  new Promise((resolve) =>
+    sftp.stat(path, (err, stats) =>
+      resolve(err !== undefined && err !== null ? sftpRefusal(err) : stats),
+    ),
+  )
+export const sftpLstat = (sftp: SFTPWrapper, path: string): Promise<Stats | NetReachRefusal> =>
   new Promise((resolve) =>
     sftp.lstat(path, (err, stats) =>
       resolve(err !== undefined && err !== null ? sftpRefusal(err) : stats),
@@ -212,7 +282,7 @@ const sftpReaddir = (
       resolve(err !== undefined && err !== null ? sftpRefusal(err) : list),
     ),
   )
-const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in value)
+export const isStats = (value: Stats | NetReachRefusal): value is Stats => !('kind' in value)
 
 /** A tree deeper than this is refused rather than walked: it is a loop or not a tree worth deleting blind. */
 export const REMOVE_TREE_MAX_DEPTH = 64
@@ -388,7 +458,7 @@ export function renameOver(sftp: SwapSftp, from: string, to: string): Promise<Sw
  * Put a finished `create` copy in place WITHOUT overwriting: a name taken meanwhile is refused
  * `exists` and the other writer's file is never touched (the caller discards the `.part`).
  */
-async function commitCreate(
+export async function commitCreate(
   sftp: Pick<SFTPWrapper, 'lstat' | 'rename'>,
   from: string,
   to: string,

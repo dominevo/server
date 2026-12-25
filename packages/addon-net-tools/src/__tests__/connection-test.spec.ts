@@ -50,6 +50,18 @@ function fakeDeps(script: Script = {}) {
       shareOfferFile: async () => {
         throw new Error('not used')
       },
+      shareStat: async () => {
+        throw new Error('not used')
+      },
+      shareOfferRead: async () => {
+        throw new Error('not used')
+      },
+      shareSaveFromTicket: async () => {
+        throw new Error('not used')
+      },
+      shareOfferSaveStream: async () => {
+        throw new Error('not used')
+      },
       shareMkdir: async () => {
         throw new Error('not used')
       },

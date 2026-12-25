@@ -217,6 +217,7 @@
     "unreachable": "The host did not answer",
     "signInFailed": "The host refused the sign-in",
     "notFound": "Not found on the host",
+    "denied": "The machine does not let this account do that",
     "notAFile": "This is not a file",
     "exists": "Something with this name already exists there. Nothing was overwritten.",
     "readOnly": "This share is read only",

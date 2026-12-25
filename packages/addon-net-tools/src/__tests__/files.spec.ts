@@ -439,26 +439,35 @@ describe('net-files', () => {
     it('ask the reach node with the host id, the pinned key and the sign-in, and name the node in the answer', async () => {
       const fx = hubFixture()
       const { host, share } = await browsable(fx)
-      fx.streamAnswer.download = {
-        kind: 'offer',
-        offer: {
-          offerId: 'o1',
-          nodeId: 'node-02',
-          addonId: '@dominevo/addon-net-tools',
-          purpose: 'net-files-download',
-          expiresAtMs: 1,
-        },
+      fx.streamAnswer.read = {
+        kind: 'offered',
         name: 'a.bin',
         size: 3,
+        modifiedAt: null,
+        ranges: true,
+        part: null,
+        source: {
+          transport: 'node-stream',
+          offer: {
+            offerId: 'o1',
+            nodeId: 'node-02',
+            addonId: '@dominevo/addon-net-tools',
+            purpose: 'net-files-download',
+            expiresAtMs: 1,
+          },
+        },
       }
-      const result = await fx.filesService.offerDownloadStream({
+      const result = await fx.filesService.offerRead({
         owner: ALICE.userId,
         hostId: host.id,
         shareId: share.id,
         path: 'a.bin',
+        range: null,
+        onlyIfStamp: null,
+        transport: 'node-stream',
       })
-      expect(result).toMatchObject({ kind: 'offer', reachNodeId: 'node-02', size: 3 })
-      expect(fx.calls.find((c) => c.op === 'offer-download')).toMatchObject({
+      expect(result).toMatchObject({ kind: 'offered', reachNodeId: 'node-02', size: 3 })
+      expect(fx.calls.find((c) => c.op === 'offer-read')).toMatchObject({
         nodeId: 'node-02',
         hostId: host.id,
         path: '/volume1/a.bin',
@@ -470,11 +479,14 @@ describe('net-files', () => {
       const fx = hubFixture()
       const { host, share } = await browsable(fx)
       fx.offline.add('node-02')
-      const down = await fx.filesService.offerDownloadStream({
+      const down = await fx.filesService.offerRead({
         owner: ALICE.userId,
         hostId: host.id,
         shareId: share.id,
         path: 'a.bin',
+        range: null,
+        onlyIfStamp: null,
+        transport: 'node-stream',
       })
       const up = await fx.filesService.offerUploadStream({
         owner: ALICE.userId,

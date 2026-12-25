@@ -109,6 +109,7 @@ const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   'sign-in-failed': 'net.refusal.signInFailed',
   'not-found': 'net.refusal.notFound',
   'not-a-file': 'net.refusal.notAFile',
+  denied: 'net.refusal.denied',
   exists: 'net.refusal.exists',
   'read-only': 'net.refusal.readOnly',
   'no-byte-transport': 'net.refusal.noByteTransport',

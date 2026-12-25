@@ -7,6 +7,7 @@ import type {
   NetSmbSigning,
 } from '@dominevo/types'
 import { z } from 'zod'
+import type { ByteSpan } from './sftp.js'
 
 /**
  * The Node side of `python/smb_worker.py`: ONE short-lived child per operation (a crashed worker
@@ -57,6 +58,7 @@ export const WorkerRefusalReasonSchema = z.enum([
   'sign-in-failed',
   'not-found',
   'not-a-file',
+  'denied',
   'exists',
   'failed',
 ])
@@ -90,7 +92,24 @@ type WorkerEvent = z.infer<typeof EventSchema>
 
 /** What a request asks; every field beyond the connection is the operation's own. */
 export type SmbRequest =
-  | { readonly op: 'list' | 'stat' | 'exists' | 'mkdir'; readonly path: string }
+  | { readonly op: 'list' | 'exists' | 'mkdir'; readonly path: string }
+  | {
+      readonly op: 'stat'
+      readonly path: string
+      readonly checkRead: boolean
+      readonly checkWrite: boolean
+    }
+  | {
+      /** The text follows the request line on stdin. */
+      readonly op: 'save'
+      readonly path: string
+      /** The name of the temporary copy, beside `path`. */
+      readonly part: string
+      readonly bytes: number
+      /** The hash the file must still have; `null`: nothing may have the name. */
+      readonly expectSha256: string | null
+      readonly maxBytes: number
+    }
   | {
       readonly op: 'remove'
       readonly path: string
@@ -102,7 +121,13 @@ export type SmbRequest =
       readonly to: string
     }
   | { readonly op: 'probe' }
-  | { readonly op: 'read'; readonly path: string }
+  | {
+      readonly op: 'read'
+      readonly path: string
+      /** Part of the file; both absent: all of it. */
+      readonly start?: number
+      readonly length?: number
+    }
   | {
       readonly op: 'write'
       /** The file the bytes go to (the `.part`). */
@@ -156,8 +181,9 @@ export type SmbWriteOpen =
   | WorkerRefusal
 
 export interface SmbWorker {
-  call(conn: SmbWorkerConnection, request: SmbRequest): Promise<SmbShortResult>
-  openRead(conn: SmbWorkerConnection, path: string): Promise<SmbReadOpen>
+  /** `body` follows the request line on the worker's stdin. */
+  call(conn: SmbWorkerConnection, request: SmbRequest, body?: Buffer): Promise<SmbShortResult>
+  openRead(conn: SmbWorkerConnection, path: string, span?: ByteSpan): Promise<SmbReadOpen>
   openWrite(
     conn: SmbWorkerConnection,
     request: Extract<SmbRequest, { op: 'write' }>,
@@ -306,7 +332,7 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       : null
 
   return {
-    call: async (conn, request) => {
+    call: async (conn, request, body) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
       const { child, closed, scrub } = launch(conn, request)
@@ -314,7 +340,8 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8')
       })
-      child.stdin.end()
+      if (body === undefined) child.stdin.end()
+      else child.stdin.end(body)
       let timedOut = false
       // not-a-state-poll: the deadline of one worker operation
       const timer = setTimeout(() => {
@@ -349,12 +376,13 @@ export function createSmbWorker(deps: SmbWorkerDeps): SmbWorker {
         )
       return { kind: 'answer', body: answered.data }
     },
-    openRead: async (conn, path) => {
+    openRead: async (conn, path, span) => {
       const noSignIn = signInRefusal(conn.signIn)
       if (noSignIn !== null) return noSignIn
       const { child, first, closed, scrub } = launch(conn, {
         op: 'read',
         path,
+        ...span,
       })
       child.stdin.end()
       const head = await first

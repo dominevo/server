@@ -15,6 +15,9 @@ import type {
 } from '@dominevo/types'
 import { pipeline } from 'node:stream/promises'
 import { offerDownloadStream, offerUploadStream } from './file-stream-offers.js'
+import { type ReadOfferInput, offerRead } from './read-offers.js'
+import { type SaveInput, offerSaveStream, saveFromTicket } from './save-offers.js'
+import { createTextSaver } from './save-text.js'
 import {
   type ShareBackend,
   type ShareBackendRegistry,
@@ -125,6 +128,11 @@ function shareOperations(deps: ReachProviderDeps) {
     nodeStreams: deps.nodeStreams,
     backend,
   })
+  const byteDeps = (backend: ShareBackend) => ({
+    ...offerDeps(backend),
+    peerBytes: deps.peerBytes,
+  })
+  const save = createTextSaver()
   const outcome = (result: { readonly kind: string; readonly reason?: string }): string =>
     result.kind === 'refused' ? (result.reason ?? 'refused') : result.kind
 
@@ -137,7 +145,25 @@ function shareOperations(deps: ReachProviderDeps) {
         })
       return result
     },
-    stat: (backend: ShareBackend, conn: ShareConnection, path: string) => backend.stat(conn, path),
+    stat: async (
+      backend: ShareBackend,
+      conn: ShareConnection,
+      path: string,
+      checkWrite: boolean,
+    ) => {
+      const result = await backend.stat(conn, path, { write: checkWrite })
+      if (result.kind === 'refused')
+        logger.warn(`net-reach: ${backend.protocol} stat refused`, {
+          meta: { address: conn.target.address, ...refusalLogMeta(result) },
+        })
+      return result
+    },
+    offerRead: (backend: ShareBackend, input: ReadOfferInput) =>
+      offerRead(byteDeps(backend), input),
+    saveFromTicket: (backend: ShareBackend, input: SaveInput, ticket: PeerBytesTicket) =>
+      saveFromTicket({ ...byteDeps(backend), save }, input, ticket),
+    offerSave: async (backend: ShareBackend, input: SaveInput) =>
+      offerSaveStream({ ...byteDeps(backend), save }, input),
     mkdir: async (backend: ShareBackend, conn: ShareConnection, path: string) => {
       const result = await backend.mkdir(conn, path)
       logger.info(`net-reach: ${backend.protocol} mkdir`, {
@@ -382,7 +408,14 @@ export function createReachProvider(deps: ReachProviderDeps): INetReachProvider 
         { hostId, target, signIn, cols, rows },
       ),
     shareList: ({ route, path }) => via(route, (b, c) => ops.list(b, c, path)),
-    shareStat: ({ route, path }) => via(route, (b, c) => ops.stat(b, c, path)),
+    shareStat: ({ route, path, checkWrite }) =>
+      via(route, (b, c) => ops.stat(b, c, path, checkWrite === true)),
+    shareOfferRead: ({ route, ...input }) =>
+      via(route, (b, conn) => ops.offerRead(b, { ...input, conn })),
+    shareSaveFromTicket: ({ route, ticket, ...input }) =>
+      via(route, (b, conn) => ops.saveFromTicket(b, { ...input, conn }, ticket)),
+    shareOfferSaveStream: ({ route, ...input }) =>
+      via(route, (b, conn) => ops.offerSave(b, { ...input, conn })),
     shareMkdir: ({ route, path }) => via(route, (b, c) => ops.mkdir(b, c, path)),
     shareRename: ({ route, from, to }) => via(route, (b, c) => ops.rename(b, c, from, to)),
     shareRemove: ({ route, path, recursive }) =>

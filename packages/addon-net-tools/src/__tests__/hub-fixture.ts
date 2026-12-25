@@ -9,7 +9,9 @@ import type {
   NetReachListResult,
   NetReachOfferResult,
   NetReachProbeResult,
+  NetReachReadOfferResult,
   NetReachRefusal,
+  NetReachStatResult,
   NetReachScanResult,
   NetReachShellOfferResult,
   NetReachStreamOfferResult,
@@ -61,7 +63,10 @@ export interface ReachCall {
     | 'probe'
     | 'write'
     | 'shell'
-    | 'offer-download'
+    | 'offer-read'
+    | 'save'
+    | 'offer-save'
+    | 'stat'
     | 'offer-upload'
     | 'node-offline'
     | 'tcp-probe'
@@ -81,6 +86,8 @@ export interface ReachCall {
     readonly minDialect: string
   }
   readonly mode?: string
+  /** Whether a stat also asked if the file can be written. */
+  readonly checkWrite?: boolean
   readonly recursive?: boolean
 }
 
@@ -144,11 +151,15 @@ export function hubFixture(
   const offline = new Set<string>()
   const streamAnswer: {
     shell: NetReachShellOfferResult
-    download: NetReachStreamOfferResult
+    read: NetReachReadOfferResult
+    save: NetReachStreamOfferResult
+    stat: NetReachStatResult
     upload: NetReachStreamOfferResult
   } = {
     shell: { kind: 'refused', reason: 'failed', detail: 'no shell scripted' },
-    download: { kind: 'refused', reason: 'failed', detail: 'no download scripted' },
+    read: { kind: 'refused', reason: 'failed', detail: 'no read scripted' },
+    save: { kind: 'refused', reason: 'failed', detail: 'no save scripted' },
+    stat: { kind: 'refused', reason: 'failed', detail: 'no stat scripted' },
     upload: { kind: 'refused', reason: 'failed', detail: 'no upload scripted' },
   }
   let backends: readonly NetShareBackend[] = [
@@ -178,9 +189,24 @@ export function hubFixture(
       calls.push({ op: 'shell', nodeId, hostId, target, signIn })
       return streamAnswer.shell
     },
-    shareOfferDownloadStream: async (nodeId, hostId, route, path) => {
-      calls.push({ op: 'offer-download', nodeId, hostId, ...fromRoute(route), path })
-      return streamAnswer.download
+    shareOfferDownloadStream: async () => {
+      throw new Error('unused')
+    },
+    shareStat: async (nodeId, route, path, checkWrite) => {
+      calls.push({ op: 'stat', nodeId, ...fromRoute(route), path, checkWrite })
+      return streamAnswer.stat
+    },
+    shareOfferRead: async (nodeId, { hostId, route, path }) => {
+      calls.push({ op: 'offer-read', nodeId, hostId, ...fromRoute(route), path })
+      return streamAnswer.read
+    },
+    shareSaveFromTicket: async (nodeId, { hostId, route, path, guard }) => {
+      calls.push({ op: 'save', nodeId, hostId, ...fromRoute(route), path, mode: guard.mode })
+      return { kind: 'changed', current: null }
+    },
+    shareOfferSaveStream: async (nodeId, { hostId, route, path, guard }) => {
+      calls.push({ op: 'offer-save', nodeId, hostId, ...fromRoute(route), path, mode: guard.mode })
+      return streamAnswer.save
     },
     shareOfferUploadStream: async (nodeId, hostId, route, path, mode) => {
       calls.push({ op: 'offer-upload', nodeId, hostId, ...fromRoute(route), path, mode })

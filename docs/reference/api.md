@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**263 capabilities · 1965 methods.**
+**263 capabilities · 1969 methods.**
 
 ## Method index
 
@@ -1016,6 +1016,7 @@
 | `netFiles.listBrowsable` | query | protected | net-files |
 | `netFiles.listProtocols` | query | protected | net-files |
 | `netFiles.list` | mutation | protected | net-files |
+| `netFiles.info` | mutation | protected | net-files |
 | `netFiles.offerFile` | mutation | protected | net-files |
 | `netFiles.rename` | mutation | protected | net-files |
 | `netFiles.remove` | mutation | protected | net-files |
@@ -1063,6 +1064,9 @@
 | `netReach.shareOfferDownloadStream` | mutation | admin | net-reach |
 | `netReach.shareOfferUploadStream` | mutation | admin | net-reach |
 | `netReach.shareWriteFromTicket` | mutation | admin | net-reach |
+| `netReach.shareOfferRead` | mutation | admin | net-reach |
+| `netReach.shareSaveFromTicket` | mutation | admin | net-reach |
+| `netReach.shareOfferSaveStream` | mutation | admin | net-reach |
 | `netReach.shareProbe` | mutation | admin | net-reach |
 | `netReach.shareBackends` | query | admin | net-reach |
 | `netReach.retryShareBackend` | mutation | admin | net-reach |
@@ -4606,7 +4610,7 @@
 
 ### `net-files` → `netFiles.*`
 
-- **Source:** `packages/types/src/capabilities/net-files.cap.ts:338`
+- **Source:** `packages/types/src/capabilities/net-files.cap.ts:366`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetFilesProvider`
@@ -4616,6 +4620,7 @@
 | listBrowsable | `netFiles.listBrowsable` | query | protected | `{}` | `NetBrowsableHostSchema[]` |
 | listProtocols | `netFiles.listProtocols` | query | protected | `{ reachNodeId?: string }` | `{ known: boolean; protocols: NetShareProtocolSchema[] }` |
 | list | `netFiles.list` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesListResultSchema` |
+| info | `netFiles.info` | mutation | protected | `{ hostId: string; shareId: string; path: string; checkWrite?: boolean }` | `NetFilesInfoResultSchema` |
 | offerFile | `netFiles.offerFile` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesOfferResultSchema` |
 | rename | `netFiles.rename` | mutation | protected | `{ hostId: string; shareId: string; path: string; toPath: string }` | `NetFilesDoneResultSchema` |
 | remove | `netFiles.remove` | mutation | protected | `{ hostId: string; shareId: string; path?: string = "" }` | `NetFilesDoneResultSchema` |
@@ -4658,7 +4663,7 @@
 
 ### `net-reach` → `netReach.*`
 
-- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:261`
+- **Source:** `packages/types/src/capabilities/net-reach.cap.ts:370`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `INetReachProvider`
@@ -4675,7 +4680,7 @@
 | sftpRemove | `netReach.sftpRemove` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string }` | `NetReachDoneResultSchema` |
 | sftpWriteFromTicket | `netReach.sftpWriteFromTicket` | mutation | admin | `{ target: NetReachSshTargetSchema; signIn: NetReachSignInSchema; path: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `NetReachWrittenResultSchema` |
 | shareList | `netReach.shareList` | mutation | admin | `{ route: NetShareRouteSchema; path: string }` | `NetReachListResultSchema` |
-| shareStat | `netReach.shareStat` | mutation | admin | `{ route: NetShareRouteSchema; path: string }` | `NetReachStatResultSchema` |
+| shareStat | `netReach.shareStat` | mutation | admin | `{ route: NetShareRouteSchema; path: string; checkWrite?: boolean }` | `NetReachStatResultSchema` |
 | shareMkdir | `netReach.shareMkdir` | mutation | admin | `{ route: NetShareRouteSchema; path: string }` | `NetReachDoneResultSchema` |
 | shareRename | `netReach.shareRename` | mutation | admin | `{ route: NetShareRouteSchema; from: string; to: string }` | `NetReachDoneResultSchema` |
 | shareRemove | `netReach.shareRemove` | mutation | admin | `{ route: NetShareRouteSchema; path: string; recursive?: boolean = false }` | `NetReachDoneResultSchema` |
@@ -4683,6 +4688,9 @@
 | shareOfferDownloadStream | `netReach.shareOfferDownloadStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string }` | `NetReachStreamOfferResultSchema` |
 | shareOfferUploadStream | `netReach.shareOfferUploadStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; mode?: NetShareWriteModeSchema = "create" }` | `NetReachStreamOfferResultSchema` |
 | shareWriteFromTicket | `netReach.shareWriteFromTicket` | mutation | admin | `{ route: NetShareRouteSchema; path: string; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null }; mode?: NetShareWriteModeSchema = "create" }` | `NetReachWrittenResultSchema` |
+| shareOfferRead | `netReach.shareOfferRead` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; range: NetReadRangeSchema \| null; onlyIfStamp: string \| null; transport: NetReadTransportSchema }` | `NetReachReadOfferResultSchema` |
+| shareSaveFromTicket | `netReach.shareSaveFromTicket` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema; ticket: { url: string; hostNodeId: string; expiresAtMs: number; declaredBytes: number \| null } }` | `NetReachSaveResultSchema` |
+| shareOfferSaveStream | `netReach.shareOfferSaveStream` | mutation | admin | `{ hostId: string; route: NetShareRouteSchema; path: string; guard: NetSaveGuardSchema }` | `NetReachStreamOfferResultSchema` |
 | shareProbe | `netReach.shareProbe` | mutation | admin | `{ route: NetShareRouteSchema }` | `NetReachProbeResultSchema` |
 | shareBackends | `netReach.shareBackends` | query | admin | `{}` | `NetShareBackendSchema[]` |
 | retryShareBackend | `netReach.retryShareBackend` | mutation | admin | `{ protocol: NetRoutableProtocolSchema }` | `NetShareBackendSchema[]` |

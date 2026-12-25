@@ -292,6 +292,7 @@ const TransferFailureReasonSchema = z.enum([
   'sign-in-failed',
   'not-found',
   'not-a-file',
+  'denied',
   'exists',
   'read-only',
   'failed',

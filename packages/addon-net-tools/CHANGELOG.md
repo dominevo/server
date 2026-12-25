@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Files: the hub can send part of a file, and show images, video, audio and PDF as what they are; the file viewer that uses it comes with a later version
+- Files: the hub can save a text of up to 256 KB back to a machine without overwriting what somebody else changed meanwhile; the editor that uses it comes with a later version
+
+### Changed
+
+- Files: when a machine does not let the account use a file, the message says so instead of a generic failure
+
 ## [0.1.18] - 2026-12-25
 
 ### Changed

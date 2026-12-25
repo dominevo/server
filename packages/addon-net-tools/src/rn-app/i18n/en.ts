@@ -34,6 +34,7 @@ export const EN: NetCatalog = {
     'net.refusal.unreachable': 'The machine did not answer',
     'net.refusal.signInFailed': 'The machine refused the sign-in',
     'net.refusal.notFound': 'Not found',
+    'net.refusal.denied': 'The machine does not let this account do that',
     'net.refusal.notAFile': 'That is not a file',
     'net.refusal.exists': 'A file with that name already exists',
     'net.refusal.readOnly': 'This share is read-only',
@@ -68,11 +69,13 @@ export const EN: NetCatalog = {
     'net.host.tagsHint': 'Separated by commas',
     'net.host.sshPort': 'SSH port',
     'net.host.badPort': 'Enter a port from 1 to 65535',
-    'net.host.dropsKey': 'Changing the address or port drops the confirmed fingerprint: it will have to be confirmed again.',
+    'net.host.dropsKey':
+      'Changing the address or port drops the confirmed fingerprint: it will have to be confirmed again.',
     'net.host.offers': 'What answers',
     'net.host.remove': 'Delete machine',
     'net.host.removeTitle': 'Delete {{host}}?',
-    'net.host.removeMessage': 'Its shares and confirmed fingerprint are deleted with it. Its sign-in stays in Sign-ins.',
+    'net.host.removeMessage':
+      'Its shares and confirmed fingerprint are deleted with it. Its sign-in stays in Sign-ins.',
     'net.detail.about': 'About',
     'net.detail.hostKey': 'Fingerprint',
     'net.share.add': 'Add',
@@ -123,19 +126,22 @@ export const EN: NetCatalog = {
     'net.group.count': '{{name}} · {{count}}',
     'net.key.check': 'Check fingerprint',
     'net.key.checkFailed': 'Could not check the fingerprint',
-    'net.key.confirmBody': 'The machine presented this fingerprint. Confirm it if you typed the address yourself and you are on your own network.',
+    'net.key.confirmBody':
+      'The machine presented this fingerprint. Confirm it if you typed the address yourself and you are on your own network.',
     'net.key.presented': 'Presented fingerprint',
     'net.key.presentedNow': 'Presented now',
     'net.key.trust': 'Confirm fingerprint',
     'net.key.trustRefused': 'The fingerprint was not confirmed',
     'net.key.changedTitle': 'The fingerprint changed',
-    'net.key.changedBody': 'The machine now presents a different fingerprint than the one confirmed. This can mean the machine was reinstalled, or that something is impersonating it. Forget the old fingerprint only if you know why.',
+    'net.key.changedBody':
+      'The machine now presents a different fingerprint than the one confirmed. This can mean the machine was reinstalled, or that something is impersonating it. Forget the old fingerprint only if you know why.',
     'net.key.pinned': 'Confirmed fingerprint',
     'net.key.pinnedBody': 'This fingerprint is confirmed and matches what the machine presents.',
     'net.key.unreachable': 'The machine did not answer, so its fingerprint could not be read.',
     'net.key.forget': 'Forget fingerprint',
     'net.key.forgetTitle': 'Forget the fingerprint of {{host}}?',
-    'net.key.forgetMessage': 'The machine will need its fingerprint confirmed again before it can be used.',
+    'net.key.forgetMessage':
+      'The machine will need its fingerprint confirmed again before it can be used.',
     'net.key.forgetFailed': 'Could not forget the fingerprint',
     'net.identity.new': 'New sign-in',
     'net.identity.add': 'Add a sign-in',
@@ -213,14 +219,18 @@ export const EN: NetCatalog = {
     'net.terminal.closed': 'The connection closed',
     'net.terminal.couldNotConnect': 'Could not open the terminal on the hub',
     'net.terminal.reconnect': 'Reconnect',
-    'net.terminal.crossOrigin': "This page could not get permission from the hub to open the terminal. Check that you are signed in to this hub with access to net tools, or open the hub's own viewer.",
+    'net.terminal.crossOrigin':
+      "This page could not get permission from the hub to open the terminal. Check that you are signed in to this hub with access to net tools, or open the hub's own viewer.",
     'net.terminal.noWebView': 'The terminal needs a newer version of the app',
-    'net.terminal.refusal.tooManyForUser': 'You already have the most terminals open that one person may. Close one and try again.',
+    'net.terminal.refusal.tooManyForUser':
+      'You already have the most terminals open that one person may. Close one and try again.',
     'net.terminal.refusal.tooMany': 'The hub has too many terminals open right now',
     'net.terminal.refusal.sshOff': 'SSH is turned off for this machine',
-    'net.terminal.refusal.otherNode': 'This machine is reached from another node, which cannot open a terminal yet',
+    'net.terminal.refusal.otherNode':
+      'This machine is reached from another node, which cannot open a terminal yet',
     'net.terminal.refusal.shellError': 'The terminal failed',
-    'net.terminal.refusal.protocol': 'The terminal connection sent something the hub does not understand',
+    'net.terminal.refusal.protocol':
+      'The terminal connection sent something the hub does not understand',
     'net.terminal.refusal.tooManyOnHost': 'This machine already has its terminals open',
     'net.terminal.sessionEnded': 'Session ended',
     'net.terminal.sessionNotYours': 'This session belongs to someone else',
@@ -324,9 +334,11 @@ export const EN: NetCatalog = {
     'net.host.terminal': 'Terminal',
     'net.host.saveConnect': 'Save and connect',
     'net.host.sshPortHint': 'Also used for file connections over SFTP.',
-    'net.host.terminalOff': 'The Terminal is off and hidden on the machine page. The port still serves file connections.',
+    'net.host.terminalOff':
+      'The Terminal is off and hidden on the machine page. The port still serves file connections.',
     'net.host.editHost': 'Edit machine',
-    'net.host.removeMessageSignIn': 'Its shares and confirmed fingerprint are deleted with it. The sign-in {{signIn}} stays unless you delete it too.',
+    'net.host.removeMessageSignIn':
+      'Its shares and confirmed fingerprint are deleted with it. The sign-in {{signIn}} stays unless you delete it too.',
     'net.host.alsoRemoveSignIn': 'Also delete the sign-in {{signIn}}',
     'net.status.title': 'Status',
     'net.status.ready': 'Ready',
@@ -358,12 +370,14 @@ export const EN: NetCatalog = {
     'net.file.hint.info': 'Size, date and permissions',
     'net.file.hint.download': 'Save a copy on this device',
     'net.file.hint.copy': 'Then open the destination and paste',
-    'net.file.hint.move': 'Then open the destination and paste; the original is deleted after the copy',
+    'net.file.hint.move':
+      'Then open the destination and paste; the original is deleted after the copy',
     'net.file.hint.rename': 'Change its name, or move it inside this share',
     'net.file.hint.remove': 'Deleted from the machine. You are asked first',
     'net.file.largeTitle': 'Download {{size}}?',
     'net.file.largeMessage': 'This file is large: the download can take a while.',
-    'net.file.largeMessagePhone': 'This file is large. It is saved in the app first and then handed to you, so it needs that much free space.',
+    'net.file.largeMessagePhone':
+      'This file is large. It is saved in the app first and then handed to you, so it needs that much free space.',
     'net.file.dropHere': 'Drop here to upload to “{{folder}}”',
     'net.upload.title': 'Uploads',
     'net.upload.queued': 'Waiting',
@@ -390,16 +404,24 @@ export const EN: NetCatalog = {
     'net.problem.folder.title': 'The folder was not created',
     'net.problem.save.title': 'It was not saved',
     'net.problem.connect.title': 'The connection did not work',
-    'net.problem.cause.gone': 'It is no longer there: someone moved, renamed or deleted it. Go up one folder and refresh the list.',
-    'net.problem.cause.interrupted': 'The link dropped halfway. Your files are intact: try again in a moment.',
-    'net.problem.cause.bridge': 'The computer that bridges to this machine is off or disconnected. Turn it on and try again.',
-    'net.problem.cause.silent': 'The machine does not answer. Check that it is on and reachable from the network the hub is on.',
-    'net.problem.cause.signIn': "The machine did not accept the user name or password. Check the sign-in in the machine's settings.",
+    'net.problem.cause.gone':
+      'It is no longer there: someone moved, renamed or deleted it. Go up one folder and refresh the list.',
+    'net.problem.cause.interrupted':
+      'The link dropped halfway. Your files are intact: try again in a moment.',
+    'net.problem.cause.bridge':
+      'The computer that bridges to this machine is off or disconnected. Turn it on and try again.',
+    'net.problem.cause.silent':
+      'The machine does not answer. Check that it is on and reachable from the network the hub is on.',
+    'net.problem.cause.signIn':
+      "The machine did not accept the user name or password. Check the sign-in in the machine's settings.",
     'net.problem.cause.exists': 'Something with that name already exists. Choose another name.',
     'net.problem.cause.readOnly': 'This share is read-only: nothing can be written here.',
-    'net.problem.cause.keyUnknown': 'This machine has not been confirmed yet. Open its settings and confirm it is the right one.',
-    'net.problem.cause.keyChanged': "This machine's fingerprint changed. It may have been reinstalled, or someone is impersonating it: send no password until you know why.",
-    'net.problem.cause.other': 'Something did not work. Try again; if it happens again, the details below help to understand why.',
+    'net.problem.cause.keyUnknown':
+      'This machine has not been confirmed yet. Open its settings and confirm it is the right one.',
+    'net.problem.cause.keyChanged':
+      "This machine's fingerprint changed. It may have been reinstalled, or someone is impersonating it: send no password until you know why.",
+    'net.problem.cause.other':
+      'Something did not work. Try again; if it happens again, the details below help to understand why.',
     'net.connect.title': 'New machine',
     'net.connect.step': 'Step {{n}} of 3',
     'net.connect.address.question': 'What do you want to reach?',
@@ -413,7 +435,8 @@ export const EN: NetCatalog = {
     'net.connect.retry': 'Try again',
     'net.connect.back': 'Back',
     'net.connect.silent.title': '{{address}} does not answer',
-    'net.connect.silent.body': 'Check that the machine is on and that the address is right. It has to be reachable from the network the hub is on.',
+    'net.connect.silent.body':
+      'Check that the machine is on and that the address is right. It has to be reachable from the network the hub is on.',
     'net.connect.answers': '{{host}} answers',
     'net.connect.access.question': 'Which user do you sign in as?',
     'net.connect.username': 'User name',
@@ -428,17 +451,23 @@ export const EN: NetCatalog = {
     'net.connect.saved': 'Saved sign-in',
     'net.connect.pickSaved': 'Choose a sign-in',
     'net.connect.continue': 'Continue',
-    'net.connect.refused': 'The user name or password is not correct. Check upper and lower case, then try again.',
-    'net.connect.savedNote': 'The machine is saved and confirmed. It only needs a sign-in that works.',
+    'net.connect.refused':
+      'The user name or password is not correct. Check upper and lower case, then try again.',
+    'net.connect.savedNote':
+      'The machine is saved and confirmed. It only needs a sign-in that works.',
     'net.connect.confirm.question': 'Is this the right machine?',
-    'net.connect.confirm.body': 'The first time, every machine shows a code that identifies it. If you typed the address yourself and you are on your own network, you can confirm.',
-    'net.connect.confirm.after': 'From now on we warn you if this code changes. The password is sent only after you confirm.',
+    'net.connect.confirm.body':
+      'The first time, every machine shows a code that identifies it. If you typed the address yourself and you are on your own network, you can confirm.',
+    'net.connect.confirm.after':
+      'From now on we warn you if this code changes. The password is sent only after you confirm.',
     'net.connect.confirm.code': "The machine's code",
     'net.connect.confirm.yes': 'Yes, connect',
     'net.connect.confirm.unsure': 'I am not sure',
-    'net.connect.confirm.noKey': 'The machine answers but showed no code to confirm. Check the port in the advanced options.',
+    'net.connect.confirm.noKey':
+      'The machine answers but showed no code to confirm. Check the port in the advanced options.',
     'net.connect.differs.title': 'The code changed while you were confirming',
-    'net.connect.differs.body': 'The machine now shows a different code from the one you read. It was not confirmed: stop and check before trying again.',
+    'net.connect.differs.body':
+      'The machine now shows a different code from the one you read. It was not confirmed: stop and check before trying again.',
     'net.device.phone': 'Phone',
     'net.device.tablet': 'Tablet',
     'net.device.computer': 'Computer',
@@ -449,11 +478,15 @@ export const EN: NetCatalog = {
     'net.favourite.mark': 'Favourite',
     'net.upload.existsAsk': 'A file with this name is already there. Replace it?',
     'net.upload.replace': 'Replace',
-    'net.upload.replaceRefused': 'The hub did not replace the file: its version cannot. Update the hub, or delete the file on the machine and upload it again',
+    'net.upload.replaceRefused':
+      'The hub did not replace the file: its version cannot. Update the hub, or delete the file on the machine and upload it again',
     'net.upload.interruptedTitle': 'Uploads interrupted',
-    'net.upload.interrupted_one': 'The app was closed while {{count}} file was still uploading: it did not arrive. Upload it again.',
-    'net.upload.interrupted': 'The app was closed while {{count}} files were still uploading: they did not arrive. Upload them again.',
-    'net.upload.interrupted_other': 'The app was closed while {{count}} files were still uploading: they did not arrive. Upload them again.',
+    'net.upload.interrupted_one':
+      'The app was closed while {{count}} file was still uploading: it did not arrive. Upload it again.',
+    'net.upload.interrupted':
+      'The app was closed while {{count}} files were still uploading: they did not arrive. Upload them again.',
+    'net.upload.interrupted_other':
+      'The app was closed while {{count}} files were still uploading: they did not arrive. Upload them again.',
     'net.upload.pickFailedTitle': 'The files could not be chosen',
     'net.upload.pickFailed': 'The device did not open the file chooser. Try again.',
     'net.upload.cutTitle': 'Uploads cancelled',
@@ -462,8 +495,10 @@ export const EN: NetCatalog = {
     'net.upload.cut_other': '{{count}} files uploading to this machine were cancelled.',
     'net.hostTabs.closeUploads_one': '{{count}} file is still uploading: it will be cancelled.',
     'net.hostTabs.closeUploads': '{{count}} files are still uploading: they will be cancelled.',
-    'net.hostTabs.closeUploads_other': '{{count}} files are still uploading: they will be cancelled.',
+    'net.hostTabs.closeUploads_other':
+      '{{count}} files are still uploading: they will be cancelled.',
     'net.favourite.notKeptTitle': 'Favourite not saved',
-    'net.favourite.notKept': 'The hub did not keep the favourite: its version does not know it. Update the hub and try again.',
+    'net.favourite.notKept':
+      'The hub did not keep the favourite: its version does not know it. Update the hub and try again.',
   },
 }

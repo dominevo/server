@@ -44,6 +44,24 @@ describe('share routing by protocol', () => {
       await reach.shareRemove({ route: sftpRoute, path: '/a', recursive: true }),
     ).toMatchObject(refused)
     expect(await reach.shareProbe({ route: sftpRoute })).toMatchObject(refused)
+    expect(
+      await reach.shareOfferRead({
+        hostId: 'h',
+        route: sftpRoute,
+        path: '/a',
+        range: null,
+        onlyIfStamp: null,
+        transport: 'node-stream',
+      }),
+    ).toMatchObject(refused)
+    expect(
+      await reach.shareOfferSaveStream({
+        hostId: 'h',
+        route: sftpRoute,
+        path: '/a',
+        guard: { mode: 'create' },
+      }),
+    ).toMatchObject(refused)
     expect(await reach.sftpList({ ...sftpRoute.connection, path: '/' })).toMatchObject({
       ...refused,
       detail: expect.stringContaining('"sftp"'),
@@ -61,6 +79,8 @@ describe('share routing by protocol', () => {
       kind: 'file',
       name: 'a.txt',
       size: 1,
+      modifiedAt: 1700000000000,
+      writable: 'unknown',
     })
   })
 })

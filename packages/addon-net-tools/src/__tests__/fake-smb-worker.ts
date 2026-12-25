@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto'
 import { EventEmitter, once } from 'node:events'
 import { PassThrough } from 'node:stream'
 import type { SpawnWorker, WorkerProcess } from '../reach/smb-worker.js'
+
+/** The time every file of the fake share has. */
+export const MODIFIED_AT = 1_700_000_000_000
 
 /** What the fake worker saw: the argv and the first stdin line of every child it started. */
 export interface SpawnRecord {
@@ -56,6 +60,8 @@ class FakeChild extends EventEmitter implements WorkerProcess {
     return true
   }
 }
+
+const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
 
 const norm = (path: string): string => {
   const parts = path.split('/').filter((p) => p !== '' && p !== '.')
@@ -114,18 +120,23 @@ export function fakeSmb(
       stdin.destroy()
       close(137)
     })
-    async function readHeader(): Promise<{ header: Record<string, unknown>; rest: Buffer }> {
-      let buffered = Buffer.alloc(0)
-      for (;;) {
-        const at = buffered.indexOf(10)
-        if (at >= 0)
-          return {
+    /** The request line. The input is paused on it, so no byte behind it is missed; whoever reads on resumes. */
+    function readHeader(): Promise<{ header: Record<string, unknown>; rest: Buffer }> {
+      return new Promise((resolve) => {
+        let buffered = Buffer.alloc(0)
+        const take = (data: Buffer): void => {
+          buffered = Buffer.concat([buffered, data])
+          const at = buffered.indexOf(10)
+          if (at < 0) return
+          stdin.pause()
+          stdin.off('data', take)
+          resolve({
             header: JSON.parse(buffered.subarray(0, at).toString('utf8')),
             rest: buffered.subarray(at + 1),
-          }
-        const [data] = await once(stdin, 'data')
-        buffered = Buffer.concat([buffered, data])
-      }
+          })
+        }
+        stdin.on('data', take)
+      })
     }
     const event = (body: Record<string, unknown>): void => {
       stderr.write(`@@ ${JSON.stringify(body)}\n`)
@@ -150,6 +161,7 @@ export function fakeSmb(
         }
         if (op === 'read') return await read(header)
         if (op === 'write') return await write(header, rest)
+        if (op === 'save') return await save(header, rest)
         return shortOp(op, header)
       } catch {
         return close(1)
@@ -195,7 +207,13 @@ export function fakeSmb(
           const body = files.get(path)
           if (body === undefined)
             return fail('not-found', 'no such file or folder', 'OBJECT_NAME_NOT_FOUND')
-          answer({ ok: true, name: baseOf(path), size: body.length })
+          answer({
+            ok: true,
+            name: baseOf(path),
+            size: body.length,
+            modifiedAt: MODIFIED_AT,
+            writable: req['checkWrite'] === true ? 'yes' : 'unknown',
+          })
           return close(0)
         }
         case 'exists':
@@ -245,18 +263,50 @@ export function fakeSmb(
           return fail('failed', `unknown operation ${op}`)
       }
     }
+    /** The outcomes of the worker's save; what it does on the wire is proven against the worker itself. */
+    async function save(req: Record<string, unknown>, first: Buffer): Promise<void> {
+      const chunks = [first]
+      for await (const data of stdin) chunks.push(Buffer.from(data))
+      const body = Buffer.concat(chunks)
+      if (body.length !== req['bytes']) return fail('failed', 'the text did not arrive whole')
+      const path = norm(String(req['path']))
+      const now = files.get(path)
+      const creating = req['expectSha256'] === null
+      if (creating && now !== undefined) return fail('exists', 'already exists')
+      if (!creating && (now === undefined || sha256(now) !== req['expectSha256'])) {
+        const current =
+          now === undefined
+            ? null
+            : { sha256: sha256(now), size: now.length, modifiedAt: MODIFIED_AT }
+        answer({ ok: true, outcome: 'changed', current })
+        return close(0)
+      }
+      files.set(path, body)
+      answer({
+        ok: true,
+        outcome: 'saved',
+        sha256: sha256(body),
+        size: body.length,
+        modifiedAt: MODIFIED_AT,
+        created: creating,
+        leftover: null,
+      })
+      close(0)
+    }
     async function read(req: Record<string, unknown>): Promise<void> {
       const path = norm(String(req['path']))
       if (dirs.has(path)) {
         event({ ok: false, reason: 'not-a-file', detail: 'not a regular file' })
         return close(1)
       }
-      const body = files.get(path)
-      if (body === undefined) {
+      const whole = files.get(path)
+      const start = Number(req['start'] ?? 0)
+      const body = whole?.subarray(start, start + Number(req['length'] ?? whole.length))
+      if (whole === undefined || body === undefined) {
         event({ ok: false, reason: 'not-found', detail: 'no such file or folder' })
         return close(1)
       }
-      event({ event: 'opened', size: body.length })
+      event({ event: 'opened', size: whole.length })
       let at = 0
       while (at < body.length && !killed) {
         if (options.crashReadAfter !== undefined && at >= options.crashReadAfter) return close(1)
@@ -299,6 +349,7 @@ export function fakeSmb(
         })
         stdin.once('end', resolve)
         stdin.once('close', resolve)
+        stdin.resume()
       })
       if (killed) return
       if (options.crashWriteAfter !== undefined && written >= options.crashWriteAfter)

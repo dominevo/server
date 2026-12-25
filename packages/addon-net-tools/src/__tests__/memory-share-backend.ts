@@ -33,10 +33,19 @@ export function memoryShare(initial: Record<string, Buffer> = {}): MemoryShare {
       const bytes = files.get(path)
       if (bytes === undefined)
         return { kind: 'refused', reason: 'not-found', detail: 'no such file' }
-      return { kind: 'file', name: path.split('/').pop() ?? path, size: bytes.length }
+      return {
+        kind: 'file',
+        name: path.split('/').pop() ?? path,
+        size: bytes.length,
+        modifiedAt: 1_700_000_000_000,
+        writable: 'unknown',
+      }
     },
-    openRead: async (_c, path) => {
-      const bytes = files.get(path)
+    saveText: unused,
+    openRead: async (_c, path, span) => {
+      const whole = files.get(path)
+      const bytes =
+        span === undefined ? whole : whole?.subarray(span.start, span.start + span.length)
       if (bytes === undefined)
         return { kind: 'refused', reason: 'not-found', detail: 'no such file' }
       reads.opened += 1

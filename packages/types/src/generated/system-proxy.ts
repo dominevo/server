@@ -174,7 +174,7 @@ export interface SystemProxy {
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
-  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'listProtocols' | 'list' | 'offerFile' | 'rename' | 'remove' | 'mkdir' | 'startTransfer' | 'listTransfers' | 'resolveConflict' | 'cancelTransfer' | 'retryFailed' | 'dismissTransfer'>
+  readonly netFiles: Pick<InferProvider<typeof netFilesCapability>, 'listBrowsable' | 'listProtocols' | 'list' | 'info' | 'offerFile' | 'rename' | 'remove' | 'mkdir' | 'startTransfer' | 'listTransfers' | 'resolveConflict' | 'cancelTransfer' | 'retryFailed' | 'dismissTransfer'>
   readonly netHosts: Pick<InferProvider<typeof netHostsCapability>, 'listHosts' | 'getHost' | 'createHost' | 'updateHost' | 'removeHost' | 'addShare' | 'updateShare' | 'removeShare' | 'listIdentities' | 'saveIdentity' | 'removeIdentity' | 'testConnection' | 'listReachNodes' | 'listKnownHosts' | 'checkHostKey' | 'trustHostKey' | 'forgetHostKey' | 'listMyShells' | 'closeShell'>
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
@@ -981,6 +981,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     listBrowsable: (input?: unknown) => dispatch('netFiles', 'listBrowsable', 'query', input),
     listProtocols: (input?: unknown) => dispatch('netFiles', 'listProtocols', 'query', input),
     list: (input?: unknown) => dispatch('netFiles', 'list', 'mutation', input),
+    info: (input?: unknown) => dispatch('netFiles', 'info', 'mutation', input),
     offerFile: (input?: unknown) => dispatch('netFiles', 'offerFile', 'mutation', input),
     rename: (input?: unknown) => dispatch('netFiles', 'rename', 'mutation', input),
     remove: (input?: unknown) => dispatch('netFiles', 'remove', 'mutation', input),

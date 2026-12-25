@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1949 of 1965 methods.
+ * Coverage: 1953 of 1969 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -997,6 +997,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "navigation.stop": "Halt all motion immediately (zero drive vector).",
   "netFiles.cancelTransfer": "Stop a running transfer: the active copy is aborted and its partial file discarded; done items stay done.",
   "netFiles.dismissTransfer": "Forget a finished transfer. A running one is refused not-finished.",
+  "netFiles.info": "One file's size, time, change stamp and whether it can be written. A mutation: it opens a connection.",
   "netFiles.list": "List one folder of a share. A mutation: it opens a connection.",
   "netFiles.listBrowsable": "The caller's own hosts and shares — a reduced view of their registry.",
   "netFiles.listProtocols": "The protocols a share backend serves on the asked node (the hub by default), so a form offers only those.",
@@ -1041,11 +1042,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "netReach.shareMkdir": "Create one folder. Refused exists when the name is taken.",
   "netReach.shareOfferDownloadStream": "sftpOfferDownloadStream for any protocol.",
   "netReach.shareOfferFile": "Offer one file's bytes as a one-shot peer-bytes ticket (D613).",
+  "netReach.shareOfferRead": "Offer a file, or one range of it, over the transport the hub can take. The range is resolved HERE, against the size the bytes are then bounded by. onlyIfStamp: another stamp offers the whole file.",
+  "netReach.shareOfferSaveStream": "The same from a node stream (net-files-save): the node reads the text until EOF, saves it and answers ONE JSON line, a NetReachSaveResult, on the reverse direction.",
   "netReach.shareOfferUploadStream": "sftpOfferUploadStream for any protocol, with a write mode: create refuses a name that is taken, replace writes beside the target and swaps it in at the end, so a failed upload leaves the original untouched.",
   "netReach.shareProbe": "Reach the server and sign in, then hang up: the protocol's own connection test.",
   "netReach.shareRemove": "Delete a file or a folder; a folder with content needs recursive.",
   "netReach.shareRename": "Rename or move one entry. Refused exists when the destination is taken.",
-  "netReach.shareStat": "Is path a regular file, and how big.",
+  "netReach.shareSaveFromTicket": "Save an edited text from the body behind a peer-bytes ticket minted on this node's host (D613).",
+  "netReach.shareStat": "Is path a regular file, how big and how old. checkWrite also opens it for writing and closes it untouched, the only answer that counts every rule of the machine.",
   "netReach.shareWriteFromTicket": "sftpWriteFromTicket for any protocol, with the same write mode.",
   "netReach.sshOfferShell": "Open an interactive SSH shell on this node and offer it as a node stream (net-terminal). The host key and the sign-in are settled FIRST, so their refusals come back here, before any offer exists. The stream carries terminal-relay-framing frames.",
   "netReach.tcpProbe": "Open a TCP connection to address:port from this node and hang up: a port test for protocols with no SSH scan.",

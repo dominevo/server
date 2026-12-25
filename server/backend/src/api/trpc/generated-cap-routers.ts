@@ -11784,6 +11784,15 @@ export function createCapRouter_netFiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.list(methodInput as any)
       }),
+    info: protectedProcedure
+      .input(netFilesCapability.methods.info.input.loose())
+      .output(netFilesCapability.methods.info.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-files', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.info(methodInput as any)
+      }),
     offerFile: protectedProcedure
       .input(netFilesCapability.methods.offerFile.input.loose())
       .output(netFilesCapability.methods.offerFile.output)
@@ -12230,6 +12239,33 @@ export function createCapRouter_netReach(
         const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.shareWriteFromTicket(methodInput as any)
+      }),
+    shareOfferRead: adminProcedure
+      .input(netReachCapability.methods.shareOfferRead.input.loose())
+      .output(netReachCapability.methods.shareOfferRead.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareOfferRead(methodInput as any)
+      }),
+    shareSaveFromTicket: adminProcedure
+      .input(netReachCapability.methods.shareSaveFromTicket.input.loose())
+      .output(netReachCapability.methods.shareSaveFromTicket.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareSaveFromTicket(methodInput as any)
+      }),
+    shareOfferSaveStream: adminProcedure
+      .input(netReachCapability.methods.shareOfferSaveStream.input.loose())
+      .output(netReachCapability.methods.shareOfferSaveStream.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('net-reach', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.shareOfferSaveStream(methodInput as any)
       }),
     shareProbe: adminProcedure
       .input(netReachCapability.methods.shareProbe.input.loose())

@@ -5,13 +5,19 @@ import type {
   IScopedLogger,
   NetBrowsableHost,
   NetFilesDoneResult,
+  NetFilesInfoResult,
   NetFilesRefusal,
   NetHost,
   NetReachListResult,
+  NetReachReadOfferResult,
+  NetReachSaveResult,
   NetShare,
   NetShareBackend,
   NetShareProtocol,
   NetReachWrittenResult,
+  NetReadRange,
+  NetReadTransport,
+  NetSaveGuard,
   NetShareRoute,
   NodeStreamOffer,
   PeerBytesTicket,
@@ -23,6 +29,7 @@ import { resolveRouteCredentials, resolveSignIn } from '../hosts/route-credentia
 import { resolveSharePath } from '../hosts/share-path.js'
 import type { TrustLedger } from '../hosts/trust-ledger.js'
 import type { ReachPort } from '../reach-port.js'
+import { fileStamp } from '../shared/file-stamp.js'
 import type { TransferApi } from '../transfers/transfer-api.js'
 
 export interface FilesProviderDeps {
@@ -36,13 +43,24 @@ export interface FilesProviderDeps {
   readonly transfers: TransferApi
 }
 
-/** One file a stream is offered for. `replace` only means something for an upload. */
-interface StreamOfferInput {
+/** One file of one owner's host. */
+interface OwnedFile {
   readonly owner: string
   readonly hostId: string
   readonly shareId: string
   readonly path: string
-  readonly replace?: boolean
+}
+
+export interface OfferReadInput extends OwnedFile {
+  /** `null`: the whole file. */
+  readonly range: NetReadRange | null
+  /** The range counts only while the file still has this stamp. */
+  readonly onlyIfStamp: string | null
+  readonly transport: NetReadTransport
+}
+
+export interface SaveInput extends OwnedFile {
+  readonly guard: NetSaveGuard
 }
 
 export interface ShareRoute {
@@ -77,6 +95,15 @@ export type NetFilesNodeRefusal = {
   readonly detail: string
 }
 
+type ReadOffered = Extract<NetReachReadOfferResult, { kind: 'offered' }>
+export type FileReadOffer =
+  | (ReadOffered & { readonly reachNodeId: string })
+  | Extract<NetReachReadOfferResult, { kind: 'unsatisfiable' }>
+  | NetFilesRefusal
+  | NetFilesNodeRefusal
+
+export type NetFilesSaveResult = NetReachSaveResult | NetFilesRefusal | NetFilesNodeRefusal
+
 export type NetFilesCheckResult = { readonly kind: 'file' } | NetFilesRefusal | NetFilesNodeRefusal
 
 /** The cap provider plus the one write the cap does not carry: an upload's bytes come by ticket. */
@@ -105,27 +132,23 @@ export interface FilesService extends INetFilesProvider {
     readonly path: string
   }): Promise<NetFilesCheckResult>
   /**
-   * The file as a node stream, for a share reached from ANOTHER node. The node checks the file is
-   * readable first and refuses with no stream minted; a node that is offline is refused before
-   * any keychain read.
+   * A file or one range of it, over the transport the hub can take from the host's node. The node checks
+   * the file is readable first, and a refusal mints nothing.
    */
-  offerDownloadStream(input: {
-    readonly owner: string
-    readonly hostId: string
-    readonly shareId: string
-    readonly path: string
-  }): Promise<NetFilesStreamOfferResult>
+  offerRead(input: OfferReadInput): Promise<FileReadOffer>
+  /** Save a text from a peer-bytes ticket minted on the reach node's host. */
+  saveFromTicket(
+    input: SaveInput & { readonly ticket: PeerBytesTicket },
+  ): Promise<NetFilesSaveResult>
+  /** The same as a node stream, for a share reached from ANOTHER node. */
+  offerSaveStream(input: SaveInput): Promise<NetFilesStreamOfferResult>
   /**
-   * The same for a file written from the stream: a NEW one unless `replace` is set, and the node checks
-   * it can be created first.
+   * A file written from a node stream: a NEW one unless `replace` is set, and the node checks it can be
+   * created first.
    */
-  offerUploadStream(input: {
-    readonly owner: string
-    readonly hostId: string
-    readonly shareId: string
-    readonly path: string
-    readonly replace?: boolean
-  }): Promise<NetFilesStreamOfferResult>
+  offerUploadStream(
+    input: OwnedFile & { readonly replace?: boolean },
+  ): Promise<NetFilesStreamOfferResult>
   /** The node a share is reached from, or `null` for a host that is not the owner's. */
   reachNodeOf(owner: string, hostId: string): Promise<string | null>
 }
@@ -289,12 +312,17 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   const isShareRoot = (r: ShareRoute, path: string): boolean =>
     path === resolveSharePath(r.startPath, '')
 
-  /** Offline is asked BEFORE the route, so no keychain entry is read for a node that is not there. */
-  const streamOffer = async (
-    op: 'offerDownloadStream' | 'offerUploadStream',
-    input: StreamOfferInput,
-  ): Promise<NetFilesStreamOfferResult> => {
-    const { owner, hostId, shareId, path } = input
+  /**
+   * Run `call` on the node a file's host is reached from. Every way it does not happen is a typed, logged
+   * refusal: a node that is away (asked BEFORE the route, so no keychain entry is read for it), a route
+   * there is not, a write to the share folder itself, a node that does not answer.
+   */
+  const onReachNode = async <T extends { readonly kind: string }>(
+    op: string,
+    { owner, hostId, shareId, path }: OwnedFile,
+    intent: RouteIntent,
+    call: (r: ShareRoute) => Promise<T>,
+  ): Promise<T | NetFilesRefusal | NetFilesNodeRefusal> => {
     const host = await registry.get(owner, hostId)
     if (host === null) {
       const refusal = refuse('unknown-host', 'no such host')
@@ -305,41 +333,22 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
       logger.warn(`net-files: ${op} refused, the reach node is offline`, {
         tags: { hostId, nodeId: host.reachNodeId },
       })
-      return {
-        kind: 'refused',
-        reason: 'node-offline',
-        detail: host.reachNodeId,
-      }
+      return { kind: 'refused', reason: 'node-offline', detail: host.reachNodeId }
     }
-    const r = await route(
-      owner,
-      hostId,
-      shareId,
-      path,
-      op === 'offerUploadStream' ? 'write' : 'read',
-    )
+    const r = await route(owner, hostId, shareId, path, intent)
     if (r.kind !== 'route') {
       logOutcome(op, hostId, r)
       return r
     }
-    if (op === 'offerUploadStream' && isShareRoot(r, r.path)) {
-      const refusal = refuse('failed', 'an upload needs a file name')
+    if (intent === 'write' && isShareRoot(r, r.path)) {
+      const refusal = refuse('failed', 'a file name is needed')
       logOutcome(op, hostId, refusal)
       return refusal
     }
     try {
-      const result =
-        op === 'offerDownloadStream'
-          ? await reach.shareOfferDownloadStream(r.reachNodeId, hostId, r.route, r.path)
-          : await reach.shareOfferUploadStream(
-              r.reachNodeId,
-              hostId,
-              r.route,
-              r.path,
-              input.replace === true ? 'replace' : 'create',
-            )
+      const result = await call(r)
       logOutcome(op, hostId, result)
-      return result.kind === 'refused' ? result : { ...result, reachNodeId: r.reachNodeId }
+      return result
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err)
       logger.warn(`net-files: ${op} failed, the reach node did not answer`, {
@@ -350,9 +359,63 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
     }
   }
 
+  const requestOf = (hostId: string, r: ShareRoute) => ({ hostId, route: r.route, path: r.path })
+
   return {
-    offerDownloadStream: (input) => streamOffer('offerDownloadStream', input),
-    offerUploadStream: (input) => streamOffer('offerUploadStream', input),
+    offerRead: ({ range, onlyIfStamp, transport, ...file }) =>
+      onReachNode('offerRead', file, 'read', async (r) => {
+        const offer = await reach.shareOfferRead(r.reachNodeId, {
+          ...requestOf(file.hostId, r),
+          range,
+          onlyIfStamp,
+          transport,
+        })
+        return offer.kind === 'offered' ? { ...offer, reachNodeId: r.reachNodeId } : offer
+      }),
+    saveFromTicket: ({ guard, ticket, ...file }) =>
+      onReachNode('saveText', file, 'write', (r) =>
+        reach.shareSaveFromTicket(r.reachNodeId, { ...requestOf(file.hostId, r), guard }, ticket),
+      ),
+    offerSaveStream: ({ guard, ...file }) =>
+      onReachNode('offerSaveStream', file, 'write', async (r) => {
+        const offer = await reach.shareOfferSaveStream(r.reachNodeId, {
+          ...requestOf(file.hostId, r),
+          guard,
+        })
+        return offer.kind === 'refused' ? offer : { ...offer, reachNodeId: r.reachNodeId }
+      }),
+    offerUploadStream: ({ replace, ...file }) =>
+      onReachNode('offerUploadStream', file, 'write', async (r) => {
+        const offer = await reach.shareOfferUploadStream(
+          r.reachNodeId,
+          file.hostId,
+          r.route,
+          r.path,
+          replace === true ? 'replace' : 'create',
+        )
+        return offer.kind === 'refused' ? offer : { ...offer, reachNodeId: r.reachNodeId }
+      }),
+    info: async ({ caller, checkWrite, ...file }): Promise<NetFilesInfoResult> => {
+      const owner = caller.userId
+      const share = (await registry.get(owner, file.hostId))?.shares.find(
+        (s) => s.id === file.shareId,
+      )
+      const readOnly = share?.readOnly === true
+      const stat = await onReachNode('info', { ...file, owner }, 'read', (r) =>
+        // A share marked read only is never opened for writing, not even to ask.
+        reach.shareStat(r.reachNodeId, r.route, r.path, checkWrite === true && !readOnly),
+      )
+      if (stat.kind === 'refused') return stat
+      const modifiedAt = stat.modifiedAt ?? null
+      return {
+        kind: 'info',
+        name: stat.name,
+        size: stat.size,
+        modifiedAt,
+        stamp: fileStamp(stat.size, modifiedAt),
+        write: readOnly ? 'read-only' : (stat.writable ?? 'unknown'),
+      }
+    },
     listProtocols: async ({ reachNodeId }) => {
       if (reachNodeId === undefined) return { known: true, protocols: shareBackends.protocols() }
       const adverts = await backendsOf(reachNodeId)

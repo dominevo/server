@@ -3,12 +3,17 @@ import type {
   NetReachListResult,
   NetReachProbeResult,
   NetReachRefusal,
+  NetReachSaveResult,
+  NetSaveGuard,
   NetShareProtocol,
   NetShareRoute,
   NetShareWriteMode,
 } from '@dominevo/types'
 import { NET_SHARE_PROTOCOLS, NetShareProtocolSchema } from '@dominevo/types'
+import { sftpSaveText } from './sftp-save.js'
 import {
+  type ByteSpan,
+  type FileAccessCheck,
   type SftpFileStat,
   type SftpReadOpen,
   type SftpWriteOpen,
@@ -53,6 +58,17 @@ export type ShareFileStat = SftpFileStat
 export type ShareReadOpen = SftpReadOpen
 export type ShareWriteOpen = SftpWriteOpen
 
+/** One text to save. The content was already checked: UTF-8, under the edit limit. */
+export interface SaveTextRequest {
+  readonly content: Buffer
+  readonly guard:
+    | Extract<NetSaveGuard, { mode: 'replace' }>
+    /** `likePath`: the file this is a copy of, so the copy is no more readable than it. */
+    | { readonly mode: 'create'; readonly likePath?: string }
+  /** Told the path of a temporary copy that could not be removed. */
+  readonly onLeftover: (path: string) => void
+}
+
 /**
  * The file operations a share protocol offers, one connection per call. A
  * backend is stateless; bytes leave and enter as streams (they reach another
@@ -61,8 +77,19 @@ export type ShareWriteOpen = SftpWriteOpen
 export interface ShareBackend {
   readonly protocol: NetShareProtocol
   list(conn: ShareConnection, path: string): Promise<NetReachListResult>
-  stat(conn: ShareConnection, path: string): Promise<ShareFileStat>
-  openRead(conn: ShareConnection, path: string): Promise<ShareReadOpen>
+  stat(conn: ShareConnection, path: string, check?: FileAccessCheck): Promise<ShareFileStat>
+  /** The whole file, or `span` of it and never a byte more. */
+  openRead(conn: ShareConnection, path: string, span?: ByteSpan): Promise<ShareReadOpen>
+  /**
+   * Save an edited text. `replace` writes only over the content it expects and otherwise answers
+   * `changed`; `create` only where nothing has the name. The mode of a replaced file is kept, its owner
+   * where the account may, and a link's target is written while the link stays.
+   */
+  saveText(
+    conn: ShareConnection,
+    path: string,
+    request: SaveTextRequest,
+  ): Promise<NetReachSaveResult>
   /** Both modes fill a `.part`; `commit` puts it in place. `create` refuses a taken name (never overwrites); `replace` swaps it in (a failed write leaves the original). */
   openWrite(
     conn: ShareConnection,
@@ -93,8 +120,9 @@ const onSftp = <T>(
 export const sftpShareBackend: ShareBackend = {
   protocol: 'sftp',
   list: (c, path) => onSftp(c, (x) => sftpList(x.target, x.signIn, path)),
-  stat: (c, path) => onSftp(c, (x) => sftpStatFile(x.target, x.signIn, path)),
-  openRead: (c, path) => onSftp(c, (x) => sftpOpenRead(x.target, x.signIn, path)),
+  stat: (c, path, check) => onSftp(c, (x) => sftpStatFile(x.target, x.signIn, path, check)),
+  openRead: (c, path, span) => onSftp(c, (x) => sftpOpenRead(x.target, x.signIn, path, span)),
+  saveText: (c, path, request) => onSftp(c, (x) => sftpSaveText(x.target, x.signIn, path, request)),
   openWrite: (c, path, mode, onLeftover) =>
     onSftp(c, (x) => sftpOpenWrite(x.target, x.signIn, path, mode, onLeftover)),
   mkdir: (c, path) => onSftp(c, (x) => sftpMkdir(x.target, x.signIn, path)),

@@ -6,6 +6,12 @@ covers:
   - packages/addon-net-tools/src/reach/smb-worker.ts
   - packages/addon-net-tools/src/reach/smb-prepare.ts
   - packages/addon-net-tools/src/reach/swap-over.ts
+  - packages/addon-net-tools/src/reach/read-offers.ts
+  - packages/addon-net-tools/src/reach/save-offers.ts
+  - packages/addon-net-tools/src/reach/save-text.ts
+  - packages/addon-net-tools/src/reach/sftp-save.ts
+  - packages/addon-net-tools/src/hub/download-plane.ts
+  - packages/addon-net-tools/src/hub/edit-plane.ts
   - packages/addon-net-tools/python/**
 ---
 
@@ -45,6 +51,37 @@ are never used.
 A write is staged in `<name>.part`. `create` commits by a rename that never replaces; `replace`
 commits with an atomic replace and, for ACCESS_DENIED or SHARING_VIOLATION only, falls back to
 the aside swap in `swap-over.ts` (shared with SFTP).
+
+## Reading a file, whole or in part
+
+`GET /download/...` (`hub/download-plane.ts`) asks the node through `net-reach.shareOfferRead`. The
+node looks at the file, resolves the range against the size it sees and offers exactly those bytes, as
+a peer-bytes ticket or a node stream; the hub answers `206`, `416` or a whole `200`. A file that
+shrinks meanwhile ends in a cut connection. A node that predates the method offers the whole file, and
+the answer says `200` with `accept-ranges: none`. `&view=1` serves a real type for images, video,
+audio and PDF only (`shared/media-type.ts`); HTML, SVG and XML are always bytes to save.
+
+`net-files.info` gives the size, the time and a stamp made of the two. Whether the file can be written
+is asked only with `checkWrite`, because that opens it, and a program that watches the file may react.
+
+`denied` means the machine refused the account that file or folder; `sign-in-failed` that it refused
+the account; `read-only` that the share is marked so here.
+
+## Saving an edited text
+
+`GET` and `PUT /edit/...` (`hub/edit-plane.ts`), at most `NET_EDIT_MAX_BYTES`, checked by the hub and
+again by the node. The rule is D1252: a save names the hash of the content it replaces, and a file
+that holds anything else is answered `changed` and left alone.
+
+- **SFTP** (`reach/sftp-save.ts`): links are followed first. The text goes to a private temporary copy
+  with a random name beside the target, takes the target's owner and mode, the content is compared once
+  more, and the copy is renamed over. What is left of the race is one rename. Access lists and extended
+  attributes are not carried.
+- **SMB** (`op_save` in the worker): the file is held so that nobody else can open it, compared, and
+  written in place. The complete text is put beside it first; if the write breaks and the old text
+  cannot be put back, that copy is kept and the refusal names it.
+
+Both need permission to create a file in the folder.
 
 ## Manual check
 

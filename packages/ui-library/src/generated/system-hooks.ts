@@ -2720,6 +2720,9 @@ export const useNetFilesListProtocols: typeof trpc.netFiles.listProtocols.useQue
 /** Generated alias around `trpc.netFiles.list.useMutation`. */
 export const useNetFilesList: typeof trpc.netFiles.list.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.list.useMutation)
 
+/** Generated alias around `trpc.netFiles.info.useMutation`. */
+export const useNetFilesInfo: typeof trpc.netFiles.info.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.info.useMutation)
+
 /** Generated alias around `trpc.netFiles.offerFile.useMutation`. */
 export const useNetFilesOfferFile: typeof trpc.netFiles.offerFile.useMutation = /*#__PURE__*/ alias(() => trpc.netFiles.offerFile.useMutation)
 

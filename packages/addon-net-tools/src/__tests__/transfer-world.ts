@@ -253,6 +253,10 @@ export async function transferWorld(
     scanSshHostKey: async () => ({ kind: 'presented', hostKey: keyOf('a') }),
     shareProbe: async () => ({ kind: 'reachable' }),
     sshOfferShell: unused,
+    shareStat: unused,
+    shareOfferRead: unused,
+    shareSaveFromTicket: unused,
+    shareOfferSaveStream: unused,
     nodeOffline: async (node) => {
       asked.push(node)
       return offline.has(node)

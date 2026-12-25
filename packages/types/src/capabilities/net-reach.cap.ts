@@ -66,6 +66,8 @@ export const NetReachRefusalSchema = z.discriminatedUnion('reason', [
       'sign-in-failed',
       'not-found',
       'not-a-file',
+      /** The machine refused this account the file or folder; the sign-in itself was accepted. */
+      'denied',
       'exists',
       /** The protocol is unknown, or no backend on this node serves it; `detail` names it. */
       'kind-not-supported',
@@ -222,12 +224,119 @@ export const ROUTE_PROTOCOLS_MATCH: SameProtocols<NetShareRoute['protocol'], Net
 export const NetShareWriteModeSchema = z.enum(['create', 'replace'])
 export type NetShareWriteMode = z.infer<typeof NetShareWriteModeSchema>
 
-/** A file's name and size, asked before any byte is offered. */
+/** Whether the machine lets the account write a file; `unknown`: not asked, or it would not say. */
+export const NetFileWritableSchema = z.enum(['yes', 'denied', 'unknown'])
+export type NetFileWritable = z.infer<typeof NetFileWritableSchema>
+
+/** A file's name, size and time, asked before any byte is offered. */
 export const NetReachStatResultSchema = z.union([
-  z.object({ kind: z.literal('file'), name: z.string(), size: z.number().int().nonnegative() }),
+  z.object({
+    kind: z.literal('file'),
+    name: z.string(),
+    size: z.number().int().nonnegative(),
+    /** Epoch milliseconds; `null` when the server did not say; absent from a node that predates it. */
+    modifiedAt: z.number().int().nonnegative().nullable().optional(),
+    /** Absent from a node that predates it. */
+    writable: NetFileWritableSchema.optional(),
+  }),
   NetReachRefusalSchema,
 ])
 export type NetReachStatResult = z.infer<typeof NetReachStatResultSchema>
+
+/**
+ * One range as an HTTP client asks for it, before the size is known: `a-b`, `a-` (`end: null`) or the last
+ * `end` bytes (`start: null`).
+ */
+export const NetReadRangeSchema = z.object({
+  start: z.number().int().nonnegative().nullable(),
+  end: z.number().int().nonnegative().nullable(),
+})
+export type NetReadRange = z.infer<typeof NetReadRangeSchema>
+
+/** How the hub takes the bytes: a peer-bytes ticket (same host, D613) or a node stream (another node). */
+export const NetReadTransportSchema = z.enum(['ticket', 'node-stream'])
+export type NetReadTransport = z.infer<typeof NetReadTransportSchema>
+
+export const NetReachReadOfferResultSchema = z.union([
+  z.object({
+    kind: z.literal('offered'),
+    name: z.string(),
+    /** The WHOLE file's size, also when a part is offered. */
+    size: z.number().int().nonnegative(),
+    modifiedAt: z.number().int().nonnegative().nullable(),
+    /** `false`: this node can only send a whole file, so a range that was asked is not honoured. */
+    ranges: z.boolean(),
+    /** The bytes offered, both ends included; `null`: the whole file. */
+    part: z
+      .object({ start: z.number().int().nonnegative(), end: z.number().int().nonnegative() })
+      .nullable(),
+    source: z.discriminatedUnion('transport', [
+      z.object({ transport: z.literal('ticket'), ticket: PeerBytesTicketSchema }),
+      z.object({ transport: z.literal('node-stream'), offer: NodeStreamOfferSchema }),
+    ]),
+  }),
+  /** The range starts past the end of the file. Nothing is offered. */
+  z.object({
+    kind: z.literal('unsatisfiable'),
+    size: z.number().int().nonnegative(),
+    modifiedAt: z.number().int().nonnegative().nullable(),
+  }),
+  NetReachRefusalSchema,
+])
+export type NetReachReadOfferResult = z.infer<typeof NetReachReadOfferResultSchema>
+
+/** The largest text that can be edited and saved, in bytes. Enforced by the hub and by the node. */
+export const NET_EDIT_MAX_BYTES = 256 * 1024
+
+export const NetSha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
+
+/** What a save may do to the name it is given. No arm overwrites content nobody was told about. */
+export const NetSaveGuardSchema = z.discriminatedUnion('mode', [
+  /** Write only when the file still has exactly this content. */
+  z.object({ mode: z.literal('replace'), expectSha256: NetSha256Schema }),
+  /** Write beside it, under a free name chosen here. */
+  z.object({ mode: z.literal('copy') }),
+  /** Write only when nothing has the name. */
+  z.object({ mode: z.literal('create') }),
+])
+export type NetSaveGuard = z.infer<typeof NetSaveGuardSchema>
+
+export const NetSaveChangedSchema = z.object({
+  kind: z.literal('changed'),
+  /** What is there now; `null`: the file was deleted. */
+  current: z
+    .object({
+      /** `null`: larger than {@link NET_EDIT_MAX_BYTES}, so it was not read. */
+      sha256: NetSha256Schema.nullable(),
+      size: z.number().int().nonnegative(),
+      modifiedAt: z.number().int().nonnegative().nullable(),
+    })
+    .nullable(),
+})
+
+/** A content that is never written, whatever the machine says. */
+export const NetSaveContentRefusalSchema = z.object({
+  kind: z.literal('refused'),
+  reason: z.enum(['too-large', 'not-text']),
+  detail: z.string(),
+})
+
+export const NetReachSaveResultSchema = z.union([
+  z.object({
+    kind: z.literal('saved'),
+    /** The name written; a copy's is the free one that was chosen. */
+    name: z.string().min(1),
+    sha256: NetSha256Schema,
+    size: z.number().int().nonnegative(),
+    modifiedAt: z.number().int().nonnegative().nullable(),
+    /** `false`: the machine did not let the account keep the owner; `null`: a new file. */
+    ownerKept: z.boolean().nullable(),
+  }),
+  NetSaveChangedSchema,
+  NetSaveContentRefusalSchema,
+  NetReachRefusalSchema,
+])
+export type NetReachSaveResult = z.infer<typeof NetReachSaveResultSchema>
 
 /** The server answered and the sign-in was accepted, or why not. */
 export const NetReachProbeResultSchema = z.union([
@@ -380,9 +489,16 @@ export const netReachCapability = {
       NetReachListResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** Is `path` a regular file, and how big. */
+    /**
+     * Is `path` a regular file, how big and how old. `checkWrite` also opens it for writing and closes it
+     * untouched, the only answer that counts every rule of the machine.
+     */
     shareStat: method(
-      z.object({ route: NetShareRouteSchema, path: z.string() }),
+      z.object({
+        route: NetShareRouteSchema,
+        path: z.string(),
+        checkWrite: z.boolean().optional(),
+      }),
       NetReachStatResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
@@ -444,6 +560,49 @@ export const netReachCapability = {
         mode: NetShareWriteModeSchema.default('create'),
       }),
       NetReachWrittenResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Offer a file, or one range of it, over the transport the hub can take. The range is resolved HERE,
+     * against the size the bytes are then bounded by. `onlyIfStamp`: another stamp offers the whole file.
+     */
+    shareOfferRead: method(
+      z.object({
+        /** Only names the host in log lines (`tags.hostId`); it grants nothing. */
+        hostId: z.string().min(1),
+        route: NetShareRouteSchema,
+        path: z.string(),
+        range: NetReadRangeSchema.nullable(),
+        onlyIfStamp: z.string().nullable(),
+        transport: NetReadTransportSchema,
+      }),
+      NetReachReadOfferResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** Save an edited text from the body behind a peer-bytes ticket minted on this node's host (D613). */
+    shareSaveFromTicket: method(
+      z.object({
+        hostId: z.string().min(1),
+        route: NetShareRouteSchema,
+        path: z.string().min(1),
+        guard: NetSaveGuardSchema,
+        ticket: PeerBytesTicketSchema,
+      }),
+      NetReachSaveResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * The same from a node stream (`net-files-save`): the node reads the text until EOF, saves it and answers
+     * ONE JSON line, a `NetReachSaveResult`, on the reverse direction.
+     */
+    shareOfferSaveStream: method(
+      z.object({
+        hostId: z.string().min(1),
+        route: NetShareRouteSchema,
+        path: z.string().min(1),
+        guard: NetSaveGuardSchema,
+      }),
+      NetReachStreamOfferResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
     /** Reach the server and sign in, then hang up: the protocol's own connection test. */
