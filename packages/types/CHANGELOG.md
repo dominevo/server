@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The rules of the apps say which of a rule's destinations are switched on, switched off or gone (knownTargets), and each destination to choose from says whether it is switched on
+
+### Changed
+
+- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
+- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
+- An add-on can name the fields that hold notification targets (targetFields), and a rule can say that its targets are not shown to its reader
+- The examples of the app rules contract are exported for tests (@dominevo/types/testing, appRulesContractFixture)
+- Add-ons that offer notification rules import what they need from @dominevo/types/notification-source, so the other add-ons do not pay memory for it
+- The default seconds of a notification clip are exported for the apps (@dominevo/types/client)
+
 ## [0.1.142] - 2026-12-25
 
 ### Changed
@@ -14,11 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification rule's picture is the clean scene, a crop or nothing; the clean scene is the default for every rule.
 - Contract wording: a notification sent to a person means that person's own phones and tablets; a calendar reminder with no chosen destination is sent to nobody
 - Calendar reminder destinations say whether each device is switched on, and whether all devices could be read
-- New capability for add-ons: an add-on can offer its own notification rules, with its own form, through one shared list (notification-source, app-rules)
-- The calendars take over the calendar digest rules of the notification centre, each exactly once (calendar-digest-adoption)
-- An add-on can name the fields that hold notification targets (targetFields), and a rule can say that its targets are not shown to its reader
-- The examples of the app rules contract are exported for tests (@dominevo/types/testing, appRulesContractFixture)
-- Add-ons that offer notification rules import what they need from @dominevo/types/notification-source, so the other add-ons do not pay memory for it
 
 ## [0.1.141] - 2026-12-24
 

@@ -292,6 +292,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendar digests and event reminders are now notification rules of the calendars: a digest is sent by the calendars at the same time, to the same destinations, and waits up to 10 minutes when a calendar cannot be read instead of leaving its events out
 - A person who may read a house rule of an add-on no longer sees which phones it sends to, in the rule or in its form
 - A calendar reminder rule with no device chosen is shown as sending to nobody, no longer to all of the person's devices
+- A rule of an add-on says which of its destinations are switched off or gone, only to a person who may see all of them
 
 ### Removed
 

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendar digests move to the calendars: the notification centre hands each one over once, and keeps sending any it cannot move, with the reason in the rules list.
+- A calendar digest still sent by the notification centre is not sent when its owner is deleted, disabled or no longer allowed to see the calendars; the rule is kept
+
+### Fixed
+
+- The rule editor on the phone shows the seconds the hub really uses for a GIF or clip (4 before, 6 after) and keeps 3 and 7 when you choose them
+
 ## [0.1.93] - 2026-12-25
 
 ### Changed
@@ -14,8 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Debug tools: a notifier that takes several pictures now sends the rule's own picture first and the debug picture second; one that takes a single picture still sends the debug picture in its place. The debug picture and the correction bar also show the path the subject walked.
 - Notification pictures are clean: a rule ships the whole scene, a crop or no picture, and a rule with no choice ships the whole scene. Boxes, zones and the path are drawn only with a notifier's debug tools. Saved rules that asked for the boxed scene are moved to the whole scene once.
 - A notification an addon sends to a person reaches only that person's own phones and tablets; a group, speaker, e-mail or messaging target is reached only when it is chosen
-- Calendar digests move to the calendars: the notification centre hands each one over once, and keeps sending any it cannot move, with the reason in the rules list.
-- A calendar digest still sent by the notification centre is not sent when its owner is deleted, disabled or no longer allowed to see the calendars; the rule is kept
 
 ## [0.1.92] - 2026-12-24
 

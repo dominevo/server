@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The calls for the rules of the apps are listed with the other API methods
+- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
+- The Apps area says when each rule was last sent, names the app rules that could not be read, and shows the messages in your language
+- An app rule whose targets you may not see says Not shown in the Targets column
+- An app rule that is on but has no destination says so in the rules list: nothing is sent
+- An app rule whose every destination is switched off or gone says so in the rules list: nothing is sent
+
 ## [0.1.170] - 2026-12-25
 
 ### Changed
@@ -17,11 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Customize tab: saving a linked trigger that someone else changed while you were editing it is refused with a message, instead of overwriting their change
 - A command (unlock, open, arm) given while the page knows the hub is not connected fails with an error instead of running when the hub returns; one given in the first seconds of a silent network drop may still run, and its result is reported as unknown
 - Updating or restarting a node while the hub is not connected says that the command was not sent, instead of that its result is unknown
-- The calls for the rules of the apps are listed with the other API methods
-- The Rules page has one Apps area for the rules an add-on offers (calendar digests and reminders); the separate calendar digest page is gone. A new digest has no tags, no title or text of its own, no settings for single targets and no season or holiday schedule; a digest that uses one of these stays in the notification centre as it is.
-- The Apps area says when each rule was last sent, names the app rules that could not be read, and shows the messages in your language
-- An app rule whose targets you may not see says Not shown in the Targets column
-- An app rule that is on but has no destination says so in the rules list: nothing is sent
 
 ## [0.1.169] - 2026-12-24
 
