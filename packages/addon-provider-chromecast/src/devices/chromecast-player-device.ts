@@ -1,4 +1,5 @@
 import {
+  addressWithoutSecrets,
   BaseDevice,
   type DeviceContext,
   DeviceFeature,
@@ -308,7 +309,10 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   private requireLink(action: string): CastLink {
     if (this.link === null) {
       this.log('warn', 'cast command refused: receiver not connected', { action })
-      throw new CastPlayRefusedError('not-connected', `${MEDIA_PLAYER_NOT_CONNECTED_MESSAGE} (${action})`)
+      throw new CastPlayRefusedError(
+        'not-connected',
+        `${MEDIA_PLAYER_NOT_CONNECTED_MESSAGE} (${action})`,
+      )
     }
     return this.link
   }
@@ -316,7 +320,9 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   private async playMedia(input: Parameters<NonNullable<IMediaPlayerProvider['playMedia']>>[0]) {
     const { contentType } = input
     if (contentType === undefined) {
-      this.log('warn', 'playMedia refused: contentType is required', { mediaId: input.mediaId })
+      this.log('warn', 'playMedia refused: contentType is required', {
+        mediaId: addressWithoutSecrets(input.mediaId),
+      })
       throw new CastPlayRefusedError(
         'content-type-required',
         'a cast load needs a contentType; the receiver cannot guess the container',

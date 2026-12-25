@@ -2,16 +2,25 @@
  * MediaBrowseRoot — the frame of the media sections: the page under the shell's top bar (which
  * this DECLARES — title, Search, Settings) and the section selector: the kit's `AppSections` (the
  * viewer's bottom section bar), or on a computer the side column of `media-frame`. Home, Series,
- * Movies and Videos are one route; the selector switches the section without growing the stack.
+ * Movies, Videos and Catalogue are one route; the selector switches the section without growing the stack.
  */
 import { MediaCastBar } from './MediaCastBar.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useIsFocused } from '@react-navigation/native'
-import { AppSections, useKitTheme, type KitAppSection } from '@dominevo/viewer-kit'
+import {
+  AppSections,
+  useAppSectionsSettingsAction,
+  useKitTheme,
+  type KitAppSection,
+  type KitAppSettings,
+} from '@dominevo/viewer-kit'
 import { MediaBrowseScreen } from './MediaBrowseScreen.js'
+import { MediaCatalogueScreen } from './MediaCatalogueScreen.js'
 import { MediaHomeScreen } from './MediaHomeScreen.js'
 import { useMediaFrame } from './media-frame.js'
+import { offeredSection, offeredSections } from './media-offered.js'
+import { MediaSettingsBody } from './MediaSettingsScreen.js'
 import {
   MEDIA_SEARCH,
   MEDIA_SECTIONS,
@@ -60,6 +69,8 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
   const title = t(MEDIA_SECTIONS.find((s) => s.id === id)?.labelKey ?? 'media.nav.home')
   const searchLabel = t('media.search.open')
   const settingsLabel = t('media.settings.title')
+  // With five sections the bar has no room for Settings and the kit hands it over as an action.
+  const kitSettings = useAppSectionsSettingsAction()
   const actions = useMemo(
     () => [
       {
@@ -72,7 +83,7 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
       ...(framed
         ? []
         : [
-            {
+            kitSettings ?? {
               id: 'media-settings',
               icon: 'settings',
               label: settingsLabel,
@@ -82,7 +93,7 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
     ],
     // `nav` is rebuilt on every render; its calls read the live navigation object
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searchLabel, settingsLabel, framed],
+    [searchLabel, settingsLabel, framed, kitSettings],
   )
   useMediaHeader(hidden ? null : { form: 'root', title, actions })
   // the kit's bar restores and switches sections by itself: the page it shows says which one it is
@@ -90,12 +101,14 @@ function MediaSectionPage({ id, hidden = false }: MediaSectionPageProps): React.
     if (!hidden) noteSection(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, hidden])
-  return id === 'home' ? <MediaHomeScreen /> : <MediaBrowseScreen section={id} />
+  if (id === 'home') return <MediaHomeScreen />
+  if (id === 'catalogue') return <MediaCatalogueScreen />
+  return <MediaBrowseScreen section={id} />
 }
 
 /** The sections of a computer: every one that was opened stays as it was left, one is on screen. */
 function ColumnSections(): React.JSX.Element {
-  const { section } = useMediaFrame()
+  const section = offeredSection(useMediaFrame().section)
   const [opened, setOpened] = useState<readonly MediaSection[]>([section])
   const mounted = opened.includes(section) ? opened : [...opened, section]
   useEffect(() => setOpened(mounted), [section])
@@ -110,6 +123,11 @@ function ColumnSections(): React.JSX.Element {
     </>
   )
 }
+
+/** The app's settings as the kit's own page, for a bar that has no room for them. */
+const KIT_SETTINGS: KitAppSettings = { render: () => <MediaSettingsBody /> }
+/** Up to this many sections the bar would add a Settings entry of its own beside the page's action. */
+const SECTIONS_BESIDE_SETTINGS = 4
 
 interface BarSectionsProps {
   readonly initial: MediaSection
@@ -126,7 +144,7 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
   })
   const sections = useMemo<readonly KitAppSection[]>(
     () =>
-      MEDIA_SECTIONS.map((spec) => ({
+      offeredSections().map((spec) => ({
         id: spec.id,
         label: t(spec.labelKey),
         icon: spec.icon,
@@ -137,8 +155,9 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
   return (
     <AppSections
       sections={sections}
-      initial={initial}
+      initial={offeredSection(initial)}
       stateKey={stateKey}
+      {...(sections.length > SECTIONS_BESIDE_SETTINGS ? { settings: KIT_SETTINGS } : {})}
       persistent={<MediaCastBar />}
     />
   )

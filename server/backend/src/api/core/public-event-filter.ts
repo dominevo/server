@@ -10,10 +10,26 @@
  * never costs the caller a slot. The ring is bounded (`MAX_RECENT_EVENTS`), so
  * reading it whole and cutting afterwards is one bounded pass.
  */
-import { type EventFilter, isOwnerOnlyEventCategory, type SystemEvent } from '@dominevo/types'
+import {
+  EventCategory,
+  type EventFilter,
+  isOwnerOnlyEventCategory,
+  type SystemEvent,
+} from '@dominevo/types'
 
 export function isPublicEvent(evt: Pick<SystemEvent, 'category'>): boolean {
   return !isOwnerOnlyEventCategory(evt.category)
+}
+
+/**
+ * The event as `user` may read it. What an addon says in its own event (`payload`) is for
+ * administrators and for notification rules: it can name a title hidden from this person, or where
+ * somebody is, and the hub cannot tell which. Anybody else learns that the event happened, which is
+ * what a screen refreshes on (planning#1589).
+ */
+export function eventAs(user: { readonly isAdmin: boolean }, evt: SystemEvent): SystemEvent {
+  if (user.isAdmin || evt.category !== EventCategory.AddonEvent) return evt
+  return { ...evt, data: { ...evt.data, payload: {} } }
 }
 
 /** What a procedure reads history from: the bus, or a service wrapping it. */

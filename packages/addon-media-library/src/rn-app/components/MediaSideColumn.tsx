@@ -6,7 +6,8 @@
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, haptics, useKitTheme } from '@dominevo/viewer-kit'
-import { MEDIA_SECTIONS, type MediaSection } from '../media-routes.js'
+import { offeredSections } from '../media-offered.js'
+import type { MediaSection } from '../media-routes.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useFootInset } from '../media-bottom-inset.js'
 import { useMediaT } from '../use-media-t.js'
@@ -80,7 +81,7 @@ export function MediaSideColumn({
       <Text style={[styles.heading, { color: colors.foreground }]} accessibilityRole="header">
         {t('media.nav.media')}
       </Text>
-      {MEDIA_SECTIONS.map((spec) => (
+      {offeredSections().map((spec) => (
         <Row
           key={spec.id}
           icon={spec.icon}

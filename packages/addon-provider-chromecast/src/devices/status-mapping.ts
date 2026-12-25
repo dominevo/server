@@ -1,4 +1,9 @@
-import type { MediaPlayerIdleReason, MediaPlayerState, MediaPlayerStatus } from '@dominevo/types'
+import {
+  addressWithoutSecrets,
+  type MediaPlayerIdleReason,
+  type MediaPlayerState,
+  type MediaPlayerStatus,
+} from '@dominevo/types'
 import {
   DEFAULT_MEDIA_RECEIVER_APP_ID,
   type CastPlayerState,
@@ -67,7 +72,9 @@ export function mapSnapshot(
     shuffle: null,
     repeat: null,
     positionUpdatedAt: s.currentTimeMs === null ? null : s.positionReportedAtMs,
-    contentId: otherApp || noApp ? null : s.contentId,
+    // Everybody who sees the device reads the slice, and the address of a load can be a signed link.
+    contentId:
+      otherApp || noApp || s.contentId === null ? null : addressWithoutSecrets(s.contentId),
     idleReason:
       state === 'idle' && s.idleReason !== null ? (IDLE_REASON[s.idleReason] ?? null) : null,
     lastChangedAt: nowMs,

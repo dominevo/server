@@ -12,7 +12,7 @@ import { trpcRouter, protectedProcedure, iterableSubscription } from '../trpc/tr
 import { liveEventInShareScope } from '@dominevo/server/system'
 import { deviceAccessOf } from '../trpc/device-access.js'
 import { scopedEventVisibility } from '../trpc/principal-visibility.js'
-import { isPublicEvent, publicRecent } from './public-event-filter.js'
+import { eventAs, isPublicEvent, publicRecent } from './public-event-filter.js'
 import { shareViewGrantOf, userError } from '@dominevo/types'
 
 // The pushed wire shape is `SystemEvent` from @dominevo/types — the exact
@@ -47,7 +47,7 @@ export function createLiveEventsRouter(eb: EventBusService, ar: AddonRegistrySer
           input?.category ? { category: input.category } : {},
           input?.limit ?? 50,
           keep,
-        )
+        ).map((event) => eventAs(ctx.user, event))
       }),
 
     onEvent: protectedProcedure
@@ -70,16 +70,17 @@ export function createLiveEventsRouter(eb: EventBusService, ar: AddonRegistrySer
           if (shareScope) {
             const allowedDeviceIds: ReadonlySet<number> = new Set(shareScope.deviceIds)
             return eb.subscribe(filter, (evt) => {
-              if (isPublicEvent(evt) && liveEventInShareScope(evt, allowedDeviceIds)) push(evt)
+              if (isPublicEvent(evt) && liveEventInShareScope(evt, allowedDeviceIds))
+                push(eventAs(ctx.user, evt))
             })
           }
           if (scopedKeep) {
             return eb.subscribe(filter, (evt) => {
-              if (isPublicEvent(evt) && scopedKeep(evt)) push(evt)
+              if (isPublicEvent(evt) && scopedKeep(evt)) push(eventAs(ctx.user, evt))
             })
           }
           return eb.subscribe(filter, (evt) => {
-            if (isPublicEvent(evt)) push(evt)
+            if (isPublicEvent(evt)) push(eventAs(ctx.user, evt))
           })
         })
       }),

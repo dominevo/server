@@ -23,6 +23,9 @@ export interface JudgedItem {
   readonly age: MediaAgeStep | null
 }
 
+/** A title the library does not hold: no administrator hid it, and nobody told its age. */
+export const NOT_HELD: JudgedItem = { id: '', parentId: null, age: null }
+
 /**
  * THE rule of who sees what. Every list, count, search result, shelf, item and media file is cut by
  * it, from the rows (`LibraryStore`) or from the index (`LibraryBrowser`), and by nothing after it.

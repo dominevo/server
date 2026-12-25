@@ -3400,6 +3400,7 @@ export {
   parseJsonUnknown,
 } from './utils/json-safe.js'
 export { maskUrlCredentials } from './utils/mask-url.js'
+export { addressWithoutSecrets } from './utils/address-without-secrets.js'
 export {
   VendorLoginProxy,
   rewriteBody as rewriteLoginProxyBody,

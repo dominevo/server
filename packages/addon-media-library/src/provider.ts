@@ -6,7 +6,7 @@ import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import type { SubtitleService } from './online-subtitles.js'
-import type { FollowService } from './follow-service.js'
+import type { FollowService, SeesTitle } from './follow-service.js'
 import type { DominevoUserRef } from './plex-users.js'
 import { mintPlaybackLinksFor, type PlaybackLinkSigner } from './playback-link.js'
 
@@ -82,6 +82,10 @@ export function createMediaLibraryProvider(
   browser: LibraryBrowser = new LibraryBrowser(store),
 ): IMediaLibraryProvider {
   const ageLimits = createAgeLimitAdmin(store, browser, listUsers)
+  // The follow list is the household's, the rule about who sees what is the store's. The addon that
+  // looks for files asks without a session: it is served the whole list.
+  const seenBy = async (caller: CapCaller | undefined): Promise<SeesTitle | undefined> =>
+    caller === undefined ? undefined : store.titleRuleFor(caller.userId)
   return {
     listSeries: ({ limit, offset, language, caller }) =>
       store.listSeries(caller.userId, limit, offset, language),
@@ -242,14 +246,15 @@ export function createMediaLibraryProvider(
       audited(audit, { action: 'unfollow', subject: { kind: 'follow', id } }, () =>
         follows.unfollow(id),
       ),
-    listFollowed: () => follows.listFollowed(),
-    wanted: (input) => follows.wanted(input),
-    followEpisodes: ({ followId }) => follows.followEpisodes(followId),
-    calendar: (input) => follows.calendar(input),
+    listFollowed: async ({ caller }) => follows.listFollowed(await seenBy(caller)),
+    wanted: async ({ caller, ...input }) => follows.wanted(input, await seenBy(caller)),
+    followEpisodes: async ({ followId, caller }) =>
+      follows.followEpisodes(followId, await seenBy(caller)),
+    calendar: async ({ caller, ...input }) => follows.calendar(input, await seenBy(caller)),
     destination: ({ followId, season }) => follows.destination(followId, season),
     movieDestination: ({ tmdbId }) => follows.movieDestination(tmdbId),
-    lookupMovies: (input) => follows.lookupMovies(input),
-    searchSeries: (input) => follows.searchSeries(input),
+    lookupMovies: async ({ caller, ...input }) => follows.lookupMovies(input, await seenBy(caller)),
+    searchSeries: async ({ caller, ...input }) => follows.searchSeries(input, await seenBy(caller)),
     rescanPath: ({ path }) =>
       audited(audit, { action: 'rescan-path', detail: { path } }, () => follows.rescanPath(path)),
     getScanStatus: async () => scans.status(),

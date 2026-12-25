@@ -8,6 +8,8 @@ applies-to:
   - packages/addon-media-library/src/playback-link*.ts
   - packages/addon-media-library/src/plane-access.ts
   - packages/types/src/interfaces/data-plane-caller.ts
+  - packages/types/src/utils/address-without-secrets.ts
+  - packages/addon-provider-chromecast/src/devices/status-mapping.ts
 ---
 
 ## Context
@@ -29,6 +31,12 @@ signed-in planes, and never reads who the request says it is from. A link for a 
 made (`getPlaybackLinks` and a cast answer as for an unknown title), and one made earlier answers 404
 from the next request on. A link without a person, or with another one, is refused with 403.
 
+Whoever holds the whole address is let in as that person, so nobody else is shown it. A TV reports what it
+plays, and everybody who sees the TV reads that in its state and in the live event stream. The driver
+publishes the address without its query (`addressWithoutSecrets`): it names the file and opens nothing. A
+cast session recognises its own file by that address. As a second line, `sig` is one of the parameters
+`maskUrlCredentials` masks, in logs, command records and the device state a non-administrator reads.
+
 When what is hidden from a person cannot be read, every media plane answers 503 with `Retry-After` for
 every id, and logs it. It is asked before the item is looked up, so the answer says nothing about a title.
 
@@ -44,6 +52,8 @@ every id, and logs it. It is asked before the item is looked up, so the answer s
   the store's one visibility rule.
 - Links minted before this change are refused. The app mints a new one; a cast in progress across the
   update must be started again.
+- The TV's state names the file and not the person it was cast for. Which session holds a TV is the hub's
+  own record; after a restart of the addon, casting the file the TV already plays is not refused as busy.
 - The person's internal id is readable in the URL a TV is given. It is not a name and not a credential.
 - A link whose person was deleted or disabled is refused with 403. The accounts are read from the user
   directory and held for 5 seconds, so a player's many requests cost one read; when they cannot be read the

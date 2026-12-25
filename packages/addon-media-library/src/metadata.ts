@@ -99,6 +99,14 @@ export interface MetadataProvider {
    * `null` when the provider holds none. Absent for a provider that knows no release dates.
    */
   movieReleaseDate?(match: ProviderMatch): Promise<string | null>
+  /** Series: whether more episodes may come, and the poster. Absent for a provider that does not know. */
+  seriesOutlook?(match: ProviderMatch): Promise<SeriesOutlook>
+}
+
+export interface SeriesOutlook {
+  /** Ended or cancelled; `null` when the provider does not say. */
+  readonly ended: boolean | null
+  readonly poster: string | null
 }
 
 /** The pictures an image-only provider holds for one known title; either may be absent. */

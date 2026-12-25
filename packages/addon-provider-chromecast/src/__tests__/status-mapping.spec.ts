@@ -35,6 +35,15 @@ describe('mapSnapshot', () => {
       contentId: 'u1',
     },
     {
+      name: 'a signed link is published without what opens it',
+      s: snap({
+        playerState: 'PLAYING',
+        contentId: 'https://hub.example/link/file/m7?u=ann&exp=9&sig=abc',
+      }),
+      state: 'playing',
+      contentId: 'https://hub.example/link/file/m7',
+    },
+    {
       name: 'PAUSED is paused',
       s: snap({ playerState: 'PAUSED', contentId: 'u1' }),
       state: 'paused',
@@ -87,16 +96,32 @@ describe('mapSnapshot', () => {
     expect(idle('ERROR').idleReason).toBe('error')
     expect(idle('INTERRUPTED').idleReason).toBe('interrupted')
     expect(idle('SOMETHING_NEW').idleReason).toBeNull()
-    expect(mapSnapshot(snap({ playerState: 'PLAYING', idleReason: 'FINISHED' }), NOW).idleReason).toBeNull()
+    expect(
+      mapSnapshot(snap({ playerState: 'PLAYING', idleReason: 'FINISHED' }), NOW).idleReason,
+    ).toBeNull()
   })
 
   it('a pending media status keeps the previous slice and follows only the volume', () => {
     const playing = mapSnapshot(
-      snap({ playerState: 'PLAYING', contentId: 'u', currentTimeMs: 5_000, positionReportedAtMs: NOW }),
+      snap({
+        playerState: 'PLAYING',
+        contentId: 'u',
+        currentTimeMs: 5_000,
+        positionReportedAtMs: NOW,
+      }),
       NOW,
     )
-    const out = mapSnapshot(snap({ mediaPending: true, volume: 0.5, muted: false }), NOW + 1, playing)
-    expect(out).toMatchObject({ state: 'playing', contentId: 'u', position: 5_000, volumeLevel: 50 })
+    const out = mapSnapshot(
+      snap({ mediaPending: true, volume: 0.5, muted: false }),
+      NOW + 1,
+      playing,
+    )
+    expect(out).toMatchObject({
+      state: 'playing',
+      contentId: 'u',
+      position: 5_000,
+      volumeLevel: 50,
+    })
     expect(mapSnapshot(snap({ mediaPending: true }), NOW, null).state).toBe('on')
   })
 

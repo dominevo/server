@@ -25,13 +25,23 @@ export function createAgeLimitAdmin(
   browser: LibraryBrowser,
   listUsers: () => Promise<readonly DominevoUserRef[]>,
 ): AgeLimitAdmin {
+  /** How much `userId` can see, `null` when it cannot be counted: it only describes their limit. */
+  const seenBy = async (userId: string): Promise<MediaTitleCounts | null> => {
+    try {
+      return countsOf(await browser.titlesFor(userId))
+    } catch (error) {
+      store.logger.warn('age limit answered without how much its person can see', {
+        meta: { userId, error: error instanceof Error ? error.message : String(error) },
+      })
+      return null
+    }
+  }
   const personOf = async (user: DominevoUserRef): Promise<MediaPersonAgeLimit> => {
     const person = { userId: user.id, username: user.username }
     const limit = await store.ageLimits.stored(user.id)
     if (limit === UNREADABLE_LIMIT)
       return { ...person, maxAge: null, showUnrated: false, unreadable: true, sees: null }
-    const sees = countsOf(await browser.titlesFor(user.id))
-    return { ...person, ...limit, unreadable: false, sees }
+    return { ...person, ...limit, unreadable: false, sees: await seenBy(user.id) }
   }
   return {
     list: async () => {
@@ -47,9 +57,16 @@ export function createAgeLimitAdmin(
     set: async (userId, patch) => {
       const user = (await listUsers()).find((entry) => entry.id === userId)
       if (user === undefined) throw new Error(`unknown-user: ${userId}`)
-      await store.ageLimits.set(userId, patch)
+      const limit = await store.ageLimits.set(userId, patch)
       store.logger.info('age limit set', { meta: { userId, ...patch } })
-      return personOf(user)
+      // The write is what was asked and what is audited: it stands even when the count fails.
+      return {
+        userId: user.id,
+        username: user.username,
+        ...limit,
+        unreadable: false,
+        sees: await seenBy(user.id),
+      }
     },
   }
 }

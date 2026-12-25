@@ -4307,7 +4307,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:830`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:853`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4353,7 +4353,7 @@
 | listFollowed | `mediaLibrary.listFollowed` | query | admin | `{}` | `FollowedSchema[]` |
 | wanted | `mediaLibrary.wanted` | query | admin | `{ limit?: number }` | `WantedSchema[]` |
 | followEpisodes | `mediaLibrary.followEpisodes` | query | admin | `{ followId: string }` | `FollowEpisodeSchema[]` |
-| calendar | `mediaLibrary.calendar` | query | admin | `{ days: number }` | `FollowCalendarItemSchema[]` |
+| calendar | `mediaLibrary.calendar` | query | admin | `{ days: number; includeToday?: boolean }` | `FollowCalendarItemSchema[]` |
 | destination | `mediaLibrary.destination` | query | admin | `{ followId: string; season: number }` | `FollowDestinationSchema` |
 | movieDestination | `mediaLibrary.movieDestination` | query | admin | `{ tmdbId: number }` | `MovieDestinationSchema` |
 | lookupMovies | `mediaLibrary.lookupMovies` | query | admin | `{ term: string }` | `MovieLookupHitSchema[]` |
@@ -4363,7 +4363,7 @@
 
 ### `media-player` → `mediaPlayer.*`
 
-- **Source:** `packages/types/src/capabilities/media-player.cap.ts:200`
+- **Source:** `packages/types/src/capabilities/media-player.cap.ts:204`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `media-player`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IMediaPlayerProvider`

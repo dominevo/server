@@ -48,6 +48,20 @@ const SUBTITLE_SIZE_LABEL: Record<SubtitleSize, string> = {
 
 export function MediaSettingsScreen(): React.JSX.Element {
   const t = useMediaT()
+  const { colors } = useKitTheme()
+  useMediaHeader({ form: 'inner', title: t('media.settings.title') })
+  return (
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <KitScreenScroll contentContainerStyle={styles.content}>
+        <MediaSettingsBody />
+      </KitScreenScroll>
+    </View>
+  )
+}
+
+/** The settings without a page of their own: the kit's Settings page draws the bar and the scroller. */
+export function MediaSettingsBody(): React.JSX.Element {
+  const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
   const { computer } = useMediaDevice()
@@ -82,112 +96,108 @@ export function MediaSettingsScreen(): React.JSX.Element {
     ],
     [t, language],
   )
-  useMediaHeader({ form: 'inner', title: t('media.settings.title') })
   useEffect(() => {
     void hydrate()
   }, [hydrate])
   const note = { color: colors.foregroundMuted }
   return (
-    <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <KitScreenScroll contentContainerStyle={styles.content}>
-        {/* save-discard: a personal preference, applies at once (the hub keeps it per person) */}
-        <Section
-          title={t(
-            prefs.source === 'hub'
-              ? 'media.settings.playbackEverywhere'
-              : 'media.settings.playback',
-          )}
-          testID="media-settings-everywhere"
-        >
-          <ToggleRow
-            label={t('media.settings.autoplayNext')}
-            description={t('media.settings.autoplayNextHint')}
-            value={values.autoplayNext}
-            onValueChange={(autoplayNext) => set({ autoplayNext })}
+    <View style={styles.body}>
+      {/* save-discard: a personal preference, applies at once (the hub keeps it per person) */}
+      <Section
+        title={t(
+          prefs.source === 'hub' ? 'media.settings.playbackEverywhere' : 'media.settings.playback',
+        )}
+        testID="media-settings-everywhere"
+      >
+        <ToggleRow
+          label={t('media.settings.autoplayNext')}
+          description={t('media.settings.autoplayNextHint')}
+          value={values.autoplayNext}
+          onValueChange={(autoplayNext) => set({ autoplayNext })}
+        />
+        <ToggleRow
+          label={t('media.settings.stillWatching')}
+          description={t('media.settings.stillWatchingHint')}
+          value={values.stillWatching}
+          onValueChange={(stillWatching) => set({ stillWatching })}
+        />
+        {values.stillWatching ? (
+          <SelectRow
+            label={t('media.settings.stillWatchingAfter')}
+            options={afterOptions}
+            value={values.stillWatchingAfter}
+            onChange={(stillWatchingAfter) => set({ stillWatchingAfter })}
           />
-          <ToggleRow
-            label={t('media.settings.stillWatching')}
-            description={t('media.settings.stillWatchingHint')}
-            value={values.stillWatching}
-            onValueChange={(stillWatching) => set({ stillWatching })}
-          />
-          {values.stillWatching ? (
-            <SelectRow
-              label={t('media.settings.stillWatchingAfter')}
-              options={afterOptions}
-              value={values.stillWatchingAfter}
-              onChange={(stillWatchingAfter) => set({ stillWatchingAfter })}
+        ) : null}
+        <SelectRow
+          label={t('media.settings.introSkip')}
+          options={introOptions}
+          value={values.introSkip}
+          onChange={(introSkip) => set({ introSkip })}
+        />
+        <SelectRow
+          label={t('media.settings.audioLanguage')}
+          options={languageOptions}
+          value={values.audioLanguage}
+          onChange={(audioLanguage) => set({ audioLanguage })}
+        />
+        <SelectRow
+          label={t('media.settings.subtitleLanguage')}
+          options={languageOptions}
+          value={values.subtitleLanguage}
+          onChange={(subtitleLanguage) => set({ subtitleLanguage })}
+          last
+        />
+      </Section>
+      {prefs.source === 'pending' ? (
+        <Text style={[styles.note, note]} testID="media-settings-pending">
+          {t('media.settings.pending')}
+        </Text>
+      ) : null}
+      {prefs.source === 'failed' ? (
+        <View style={styles.failed}>
+          <Text style={[styles.note, note]} testID="media-settings-failed">
+            {t('media.settings.loadFailed')}
+          </Text>
+          <View style={styles.retry}>
+            <MediaOutlineButton
+              icon="rotate-cw"
+              label={t('media.common.retry')}
+              testID="media-settings-retry"
+              onPress={prefs.retry}
             />
-          ) : null}
-          <SelectRow
-            label={t('media.settings.introSkip')}
-            options={introOptions}
-            value={values.introSkip}
-            onChange={(introSkip) => set({ introSkip })}
-          />
-          <SelectRow
-            label={t('media.settings.audioLanguage')}
-            options={languageOptions}
-            value={values.audioLanguage}
-            onChange={(audioLanguage) => set({ audioLanguage })}
-          />
-          <SelectRow
-            label={t('media.settings.subtitleLanguage')}
-            options={languageOptions}
-            value={values.subtitleLanguage}
-            onChange={(subtitleLanguage) => set({ subtitleLanguage })}
-            last
-          />
-        </Section>
-        {prefs.source === 'pending' ? (
-          <Text style={[styles.note, note]} testID="media-settings-pending">
-            {t('media.settings.pending')}
-          </Text>
-        ) : null}
-        {prefs.source === 'failed' ? (
-          <View style={styles.failed}>
-            <Text style={[styles.note, note]} testID="media-settings-failed">
-              {t('media.settings.loadFailed')}
-            </Text>
-            <View style={styles.retry}>
-              <MediaOutlineButton
-                icon="rotate-cw"
-                label={t('media.common.retry')}
-                testID="media-settings-retry"
-                onPress={prefs.retry}
-              />
-            </View>
           </View>
-        ) : null}
-        {prefs.source === 'hub' ? (
-          <Text style={[styles.note, note]}>{t('media.settings.seriesLanguageNote')}</Text>
-        ) : null}
-        {prefs.source === 'device' ? (
-          <Text style={[styles.note, note]} testID="media-settings-device-only">
-            {t('media.settings.onDeviceOnly')}
-          </Text>
-        ) : null}
-        <Section
-          title={t(computer ? 'media.settings.thisComputer' : 'media.settings.thisPhone')}
-          testID="media-settings-this-device"
-        >
-          <SelectRow
-            label={t('media.settings.subtitleSize')}
-            options={sizeOptions}
-            value={subtitleSize}
-            onChange={setSubtitleSize}
-            last
-          />
-        </Section>
-        <MediaAdminSection />
-      </KitScreenScroll>
+        </View>
+      ) : null}
+      {prefs.source === 'hub' ? (
+        <Text style={[styles.note, note]}>{t('media.settings.seriesLanguageNote')}</Text>
+      ) : null}
+      {prefs.source === 'device' ? (
+        <Text style={[styles.note, note]} testID="media-settings-device-only">
+          {t('media.settings.onDeviceOnly')}
+        </Text>
+      ) : null}
+      <Section
+        title={t(computer ? 'media.settings.thisComputer' : 'media.settings.thisPhone')}
+        testID="media-settings-this-device"
+      >
+        <SelectRow
+          label={t('media.settings.subtitleSize')}
+          options={sizeOptions}
+          value={subtitleSize}
+          onChange={setSubtitleSize}
+          last
+        />
+      </Section>
+      <MediaAdminSection />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
+  content: { padding: SCREEN_GUTTER },
+  body: { gap: SPACING.xl },
   note: { fontSize: TYPOGRAPHY.size.sm, paddingHorizontal: SPACING.md },
   failed: { gap: SPACING.md },
   retry: { flexDirection: 'row', paddingHorizontal: SPACING.md },

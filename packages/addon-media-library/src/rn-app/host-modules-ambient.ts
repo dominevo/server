@@ -43,6 +43,8 @@ declare module 'react-native' {
     readonly borderTopRightRadius?: number
     readonly borderWidth?: number
     readonly borderBottomWidth?: number
+    readonly borderTopWidth?: number
+    readonly borderTopColor?: string
     readonly borderColor?: string
     readonly borderBottomColor?: string
     readonly borderRightWidth?: number
@@ -157,6 +159,8 @@ declare module 'react-native' {
     readonly scrollEventThrottle?: number
     /** Off while a bar inside the page is dragged: the native scroll would take the finger. */
     readonly scrollEnabled?: boolean
+    /** A tap on a button while the keyboard is up presses it, instead of only closing the keyboard. */
+    readonly keyboardShouldPersistTaps?: 'always' | 'never' | 'handled'
     readonly children?: ReactNode
   }
   /** The imperative handle of a ScrollView ref. */

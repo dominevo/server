@@ -74,7 +74,8 @@ export type ItemRow = z.infer<typeof ItemRowSchema>
 export const BlockRowSchema = z.object({
   userId: z.string(),
   itemId: z.string(),
-  blockedAt: z.number().int(),
+  /** Only a record: a row whose time cannot be read still hides its title from its person. */
+  blockedAt: z.number().int().catch(0),
 })
 export type BlockRow = z.infer<typeof BlockRowSchema>
 
@@ -245,6 +246,12 @@ export const FollowedRowSchema = z.object({
   releaseDate: z.string().nullish(),
   /** Movies: when the release date was last fetched, ms since epoch. */
   releaseCheckedAt: z.number().int().nullish(),
+  /** Series: when TMDB last answered with the catalog, an empty one too (a series with no episode yet). */
+  catalogCheckedAt: z.number().int().nullish(),
+  /** Series: TMDB says no episode will follow. */
+  ended: z.boolean().nullish(),
+  /** The TMDB poster, shown while the library has none. */
+  posterUrl: z.string().nullish(),
 })
 export type FollowedRow = z.infer<typeof FollowedRowSchema>
 
@@ -456,6 +463,9 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('kind'),
       text('releaseDate'),
       int('releaseCheckedAt'),
+      int('catalogCheckedAt'),
+      { name: 'ended', type: 'BOOLEAN' },
+      text('posterUrl'),
     ],
     indexes: [
       // One follow per TMDB series: tmdbId = ?.

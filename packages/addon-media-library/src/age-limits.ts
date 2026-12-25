@@ -65,16 +65,19 @@ export class AgeLimits {
 
   /**
    * Write the fields `patch` names and keep the other one as it is stored. One write at a time: two
-   * that overlap would each put back what the other changed.
+   * that overlap would each put back what the other changed. Answers what is stored now.
    */
-  set(userId: string, patch: AgeLimitPatch): Promise<void> {
+  set(userId: string, patch: AgeLimitPatch): Promise<AgeLimit> {
     const next = this.writing.then(() => this.write(userId, patch))
     // The next writer waits for this one and does not fail with it; this caller gets the failure.
-    this.writing = next.catch(() => undefined)
+    this.writing = next.then(
+      () => undefined,
+      () => undefined,
+    )
     return next
   }
 
-  private async write(userId: string, patch: AgeLimitPatch): Promise<void> {
+  private async write(userId: string, patch: AgeLimitPatch): Promise<AgeLimit> {
     // From the store and not from memory: what is kept must be what is there.
     const [row] = await this.db.query(AGE_LIMITS, { where: { userId }, limit: 1 })
     const maxAge = patch.maxAge === undefined ? storedMaxAge(userId, row) : patch.maxAge
@@ -82,13 +85,14 @@ export class AgeLimits {
     const showUnrated = patch.showUnrated ?? row?.['showUnrated'] === true
     if (maxAge === null && !showUnrated) {
       await this.db.deleteWhere(AGE_LIMITS, { where: { userId } })
-      return
+      return NO_LIMIT
     }
     await this.db.upsertMany(
       AGE_LIMITS,
       ['userId'],
       [{ userId, maxAge, showUnrated, setAt: this.now() }],
     )
+    return { maxAge, showUnrated }
   }
 
   private async read(): Promise<ReadonlyMap<string, StoredLimit>> {
