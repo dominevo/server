@@ -40,9 +40,10 @@ interface Drawn {
   readonly one?: DashboardWidget
   readonly tileOf?: (id: number) => DeviceTile
   readonly isPressed?: boolean
+  readonly stale?: boolean
 }
 
-function draw({ read, one = list(), tileOf = lampOn, isPressed = false }: Drawn) {
+function draw({ read, one = list(), tileOf = lampOn, isPressed = false, stale = false }: Drawn) {
   const rows = read.status === 'ok' && read.answer.kind === 'list' ? read.answer.rows : []
   const auto: AutoWidgets = {
     readOf: () => read,
@@ -50,6 +51,7 @@ function draw({ read, one = list(), tileOf = lampOn, isPressed = false }: Drawn)
     isEmpty: () => false,
     pressed,
     reload: vi.fn(),
+    stale,
     deviceIds: [],
   }
   const tiles: PageTiles = {
@@ -131,6 +133,33 @@ describe('what it says', () => {
     // A low battery is not a reason to switch the lamp off.
     expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull()
   })
+})
+
+it('an answer that could not be read again is not good news any more', () => {
+  draw({ read: ok(found([])), stale: true })
+  expect(screen.getByText('All off · May be out of date')).toBeTruthy()
+  expect(screen.queryByText('11 checked')).toBeNull()
+  expect(document.querySelector('.lucide-circle-check')).toBeNull()
+  cleanup()
+  // Short enough for the one line such a card has.
+  draw({ read: ok(found([], { checked: 3, unread: 1 })), stale: true })
+  expect(screen.getByText('1 of 3 cannot be read · May be out of date')).toBeTruthy()
+  cleanup()
+  draw({ read: ok(found([101])), stale: true })
+  expect(screen.getByText('May be out of date')).toBeTruthy()
+})
+
+it('a list of numbers has no command, with or without the number', () => {
+  const numbers = (value: number | null) =>
+    draw({
+      one: list({ kind: 'battery', test: 'any' }),
+      read: ok(found([], { rows: [{ deviceId: 101, room: null, value }], matched: 1 })),
+    })
+  numbers(null)
+  expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull()
+  cleanup()
+  numbers(80)
+  expect(within(screen.getByRole('listitem')).queryByRole('button')).toBeNull()
 })
 
 describe('a command', () => {

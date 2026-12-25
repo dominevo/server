@@ -44,13 +44,14 @@ const NO_TILES: PageTiles = {
   settle: vi.fn(),
 }
 
-function draw(read: AutoRead, one = value({ title: 'House power' })) {
+function draw(read: AutoRead, one = value({ title: 'House power' }), stale = false) {
   const auto: AutoWidgets = {
     readOf: () => read,
     rowsOf: () => [],
     isEmpty: () => false,
     pressed: vi.fn(),
     reload: vi.fn(),
+    stale,
     deviceIds: [],
   }
   const { container } = render(
@@ -102,6 +103,7 @@ describe('what is missing', () => {
   it.each([
     ['formula', 'Not available: the formula gives no number'],
     ['mixed', 'Not available: the readings do not measure the same thing'],
+    ['unknown', 'Not available: it is not known what every reading measures'],
   ] as const)('%s says why', (reason, said) => {
     expect(draw(answer({ value: null, reason }))).toContain(said)
   })
@@ -134,4 +136,11 @@ describe('how many devices a rule finds', () => {
     draw(answer({ ...counted, value: 0, used: 0, total: 0 }), value(lights))
     expect(screen.getByText('You have no device of this kind here')).toBeTruthy()
   })
+})
+
+it('says that a number could not be read again, next to what of it is missing', () => {
+  draw(answer(), undefined, true)
+  expect(screen.getByText('May be out of date')).toBeTruthy()
+  cleanup()
+  expect(draw(answer({ used: 2 }), undefined, true)).toContain('Sum, 2 of 3 · May be out of date')
 })

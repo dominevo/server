@@ -16735,7 +16735,8 @@
       "unread_one": "{{count}} of {{total}} cannot be read",
       "unread_other": "{{count}} of {{total}} cannot be read",
       "noneButUnread_one": "None found, {{count}} of {{total}} cannot be read",
-      "noneButUnread_other": "None found, {{count}} of {{total}} cannot be read"
+      "noneButUnread_other": "None found, {{count}} of {{total}} cannot be read",
+      "old": "May be out of date"
     },
     "value": {
       "op": {
@@ -16765,7 +16766,8 @@
         "unread_one": "Not available: {{count}} of {{total}} readings cannot be read",
         "unread_other": "Not available: {{count}} of {{total}} readings cannot be read",
         "formula": "Not available: the formula gives no number",
-        "mixed": "Not available: the readings do not measure the same thing"
+        "mixed": "Not available: the readings do not measure the same thing",
+        "unknown": "Not available: it is not known what every reading measures"
       },
       "edit": {
         "op": "Calculation",

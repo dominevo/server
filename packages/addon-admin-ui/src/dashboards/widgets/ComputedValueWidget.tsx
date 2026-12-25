@@ -10,7 +10,7 @@ import { CircleSlash } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutoWidgets } from '../data/auto-widgets'
-import { answerOf, AutoState, NotAllRead } from './AutoState'
+import { answerOf, AutoState, MayBeOld, NotAllRead } from './AutoState'
 import { numberText } from './number-text'
 import { autoName, KIND_ICONS } from './rule-texts'
 import { UNKNOWN_ICON } from './TileCard'
@@ -65,13 +65,23 @@ export interface ValueLineProps {
   readonly answer: ValueAnswer
   /** The name above says what it is made of. */
   readonly namedAfterIt?: boolean
+  /** It could not be read again. */
+  readonly stale?: boolean
 }
 
 /** What the number is made of, or what of it is missing. */
-export function ValueLine({ op, answer, namedAfterIt = false }: ValueLineProps): ReactNode {
+export function ValueLine({
+  op,
+  answer,
+  namedAfterIt = false,
+  stale = false,
+}: ValueLineProps): ReactNode {
   const { t } = useTranslation()
   const partial = partialText(op, answer, t)
-  if (partial !== null) return <NotAllRead>{partial}</NotAllRead>
+  if (partial !== null) {
+    return <NotAllRead>{stale ? `${partial} · ${t('dashboards.auto.old')}` : partial}</NotAllRead>
+  }
+  if (stale) return <MayBeOld />
   const said =
     op !== 'count'
       ? namedAfterIt
@@ -105,7 +115,9 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
   const { look } = widget
   const { op } = parsed.spec
   const { value, tone, unit } = answer
-  const isIncomplete = value === null || answer.used < answer.total
+  const isPartial = value === null || answer.used < answer.total
+  const saysTwoThings = value !== null && isPartial && auto.stale
+  const isIncomplete = isPartial || auto.stale
   const chosen = look?.icon === undefined ? null : chosenIcon(look.icon)
   // The colour chosen for it gives way to one that warns.
   const fill = TONE_FILL[tone === 'normal' ? (look?.accent ?? 'muted') : tone]
@@ -121,11 +133,11 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
         <div className="@[13rem]:row-span-2">{icon}</div>
         <div className="min-w-0">
           <p
-            className={
-              look?.title === 'hidden'
-                ? 'sr-only'
-                : 'line-clamp-2 text-xs leading-3.5 text-foreground-muted'
-            }
+            className={cn(
+              look?.title === 'hidden' ? 'sr-only' : 'text-xs leading-3.5 text-foreground-muted',
+              // Two things to say under the number take the second line of the name.
+              look?.title !== 'hidden' && (saysTwoThings ? 'truncate' : 'line-clamp-2'),
+            )}
           >
             {name}
           </p>
@@ -143,7 +155,12 @@ export function ComputedValueWidget({ widget }: CoreWidgetProps): ReactNode {
           {value === null ? (
             <p className="text-xs leading-4 text-foreground">{noValueText(answer, t)}</p>
           ) : (
-            <ValueLine op={op} answer={answer} namedAfterIt={title === undefined} />
+            <ValueLine
+              op={op}
+              answer={answer}
+              namedAfterIt={title === undefined}
+              stale={auto.stale}
+            />
           )}
         </div>
       </div>

@@ -50,3 +50,9 @@ export function NotAllRead({ children }: { readonly children: ReactNode }): Reac
     </p>
   )
 }
+
+/** Under an answer that could not be read again. */
+export function MayBeOld(): ReactNode {
+  const { t } = useTranslation()
+  return <NotAllRead>{t('dashboards.auto.old')}</NotAllRead>
+}

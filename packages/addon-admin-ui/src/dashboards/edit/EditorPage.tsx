@@ -214,7 +214,7 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
               onAdd={() => ask({ kind: 'new-page' })}
             />
             <div className={cn('mx-auto mt-4 w-full', !narrow && CANVAS_WIDTH[breakpoint])}>
-              {tiles.stale && <StaleNotice tiles={tiles} />}
+              <StaleNotice tiles={tiles} auto={auto} />
               <EditorCanvas
                 key={page.id}
                 ref={grid}

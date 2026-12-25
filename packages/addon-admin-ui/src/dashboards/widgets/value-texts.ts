@@ -34,7 +34,7 @@ export function valueIcon(op: string, unit: string): LucideIcon {
 
 /** Why there is no number: the reader is not left to take it for 0. */
 export function noValueText({ reason, used, total }: ValueAnswer, t: TFunction): string {
-  if (reason === 'formula' || reason === 'mixed') return t(`dashboards.value.none.${reason}`)
+  if (reason !== undefined && reason !== 'unread') return t(`dashboards.value.none.${reason}`)
   return t('dashboards.value.none.unread', { count: total - used, total })
 }
 

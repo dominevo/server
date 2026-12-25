@@ -3,14 +3,16 @@ import { RESOLVE_WIDGETS_MAX, type ResolveWidgetItem } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAutoWidgetsRead } from '../auto-widgets'
 import { SAFETY_READ_MS } from '../page-tiles'
 
 const hub = vi.hoisted(() => ({
   resolve: vi.fn(),
   listener: { current: (_event: unknown): void => undefined },
+  health: { kind: 'connected' },
 }))
+vi.mock('../../../hooks/useConnectionHealth', () => ({ useConnectionHealth: () => hub.health }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => ({ deviceTiles: { resolveWidgets: { query: hub.resolve } } }),
@@ -56,6 +58,7 @@ async function open(asked: readonly ResolveWidgetItem[]) {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  hub.health = { kind: 'connected' }
   hub.resolve
     .mockReset()
     .mockImplementation(async (input: { items: readonly ResolveWidgetItem[] }) => ({
@@ -157,4 +160,63 @@ it('a new name is not a new question', async () => {
   await passes(0)
   expect(hub.resolve).toHaveBeenCalledTimes(1)
   expect(JSON.stringify(hub.resolve.mock.calls)).not.toContain('Lights')
+})
+
+describe('an answer that is not confirmed any more', () => {
+  const nothingFound = {
+    unchanged: false,
+    revision: 'r',
+    widgets: [listOf('w0', [])],
+    watch: [],
+  }
+
+  it('is said to be old after a failed read, and hides nothing', async () => {
+    hub.resolve.mockResolvedValueOnce(nothingFound).mockRejectedValueOnce(new Error('timeout'))
+    const { result } = await open(items(1))
+    expect(result.current.stale).toBe(false)
+    expect(result.current.isEmpty('w0')).toBe(true)
+    await passes(SAFETY_READ_MS + 100)
+    expect(hub.resolve).toHaveBeenCalledTimes(2)
+    expect(result.current.readOf('w0').status).toBe('ok')
+    expect(result.current.stale).toBe(true)
+    expect(result.current.isEmpty('w0')).toBe(false)
+    // Confirmed again.
+    hub.resolve.mockResolvedValue(nothingFound)
+    await passes(SAFETY_READ_MS + 100)
+    expect(result.current.stale).toBe(false)
+    expect(result.current.isEmpty('w0')).toBe(true)
+  })
+
+  it('is old too while the hub is away', async () => {
+    hub.resolve.mockResolvedValue(nothingFound)
+    const { result, rerender } = await open(items(1))
+    hub.health = { kind: 'hub-unreachable' }
+    rerender({ now: items(1) })
+    expect(result.current.stale).toBe(true)
+    expect(result.current.isEmpty('w0')).toBe(false)
+  })
+})
+
+it('a changed rule waits for its own answer, and the others keep theirs', async () => {
+  const { result, rerender } = await open(items(2))
+  hub.resolve.mockReturnValue(new Promise(() => undefined))
+  const changed = {
+    ...item('w0'),
+    config: { rule: { kind: 'light', test: 'inactive' }, title: '' },
+  }
+  rerender({ now: [changed, item('w1')] })
+  await passes(0)
+  expect(result.current.readOf('w0')).toEqual({ status: 'pending' })
+  expect(result.current.rowsOf('w0')).toEqual([])
+  expect(result.current.readOf('w1').status).toBe('ok')
+  // Another order or limit is the same rule.
+  rerender({ now: [item('w0'), { ...item('w1'), config: { ...changed.config, sort: 'name' } }] })
+  await passes(0)
+  expect(result.current.readOf('w0').status).toBe('ok')
+  expect(result.current.readOf('w1')).toEqual({ status: 'pending' })
+  rerender({
+    now: [{ ...item('w0'), config: { rule: { kind: 'light', test: 'active' }, sort: 'name' } }],
+  })
+  await passes(0)
+  expect(result.current.readOf('w0').status).toBe('ok')
 })
