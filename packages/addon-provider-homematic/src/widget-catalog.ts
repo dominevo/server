@@ -9,6 +9,7 @@ export const homematicWidgets: readonly WidgetMetadata[] = [
   {
     tab: 'device-tab',
     label: 'Homematic device',
+    labelKey: 'provider-homematic:widget.device-panel.label',
     preAuth: false,
     kind: 'remote' as const,
     remote: {
@@ -19,6 +20,7 @@ export const homematicWidgets: readonly WidgetMetadata[] = [
     stableId: 'device-panel',
     description:
       'CCU values, diagnostics, manual actuation and MASTER configuration of one device.',
+    descriptionKey: 'provider-homematic:widget.device-panel.description',
     icon: 'plug',
     bundle: 'widgets/remoteEntry.js',
     hosts: ['device-tab'] as const,

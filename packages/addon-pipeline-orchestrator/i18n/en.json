@@ -109,5 +109,9 @@
   "events.place-entered": "Entered a place",
   "events.place-left": "Left a place",
   "events.place-entered-description": "A located device came inside one of the places.",
-  "events.place-left-description": "A located device went out of one of the places, or the place was deleted while it was inside."
+  "events.place-left-description": "A located device went out of one of the places, or the place was deleted while it was inside.",
+  "widget.pipeline-quick-stats.label": "Pipeline Quick Stats",
+  "widget.pipeline-quick-stats.description": "Phase / Detection FPS / Inference / Active Tracks tile row.",
+  "widget.zone-editor.label": "Zone Editor",
+  "widget.zone-editor.description": "Polygon / tripwire CRUD + per-stage rule editor."
 }

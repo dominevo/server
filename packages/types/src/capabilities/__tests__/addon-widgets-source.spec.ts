@@ -37,6 +37,15 @@ describe('a widget declaration', () => {
     expect(read.configSchema).toEqual(SCHEMA)
   })
 
+  it('carries the keys of its texts, for the hub to translate', () => {
+    const keys = { labelKey: 'demo:widget.clock.label', descriptionKey: 'demo:widget.clock.about' }
+    expect(WidgetMetadataSchema.parse({ ...CLOCK, ...keys })).toMatchObject({
+      ...keys,
+      label: 'Clock',
+    })
+    expect(WidgetMetadataSchema.parse(CLOCK)).not.toHaveProperty('labelKey')
+  })
+
   it.each([0, 1.5, '2'])('refuses %j as a host API', (hostApi) => {
     expect(WidgetMetadataSchema.safeParse({ ...CLOCK, requires: { hostApi } }).success).toBe(false)
   })

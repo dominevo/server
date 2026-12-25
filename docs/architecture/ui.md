@@ -162,6 +162,12 @@ dashboard is stored in clear and can be shared, and so is a field that acts on a
 node, a storage location or another device: the devices of a widget are in its `devices`, never in
 `config`, since access is derived from there.
 
+Its texts are translated by the hub like every settings text (D863): `labelKey` and `descriptionKey`
+beside `label` and `description`, and the same keys inside `configSchema`, name an entry of the
+addon package's `i18n/<lang>.json`. `addonWidgets.listWidgets` answers in the language of the
+request, and the English beside the key is shown when there is no text for it. A widget with
+`preAuth` belongs to the sign-in page and is never drawn on a dashboard.
+
 A widget whose addon is not installed keeps its cell and its settings. The page says so only after
 the hub answered (`WidgetRegistry.listState`).
 

@@ -67,6 +67,10 @@ void _widgetRemoteSchemaCheck
  *                widget declares the target device-detail tab id.
  *  - `subTab`  — optional sub-tab within `tab`.
  *  - `label`   — operator-facing label.
+ *  - `labelKey` / `descriptionKey` — `"<namespace>:<key>"` in the addon
+ *                package's own `i18n/<lang>.json`. The hub answers with that
+ *                text in the reader's language; the English beside the key is
+ *                what is shown when there is none.
  *  - `order`   — ordering within `(tab, subTab)`.
  *  - `kind`    — always `'remote'` for widgets.
  *  - `remote`  — the MF remote `{ remoteName, exposedModule, componentKey }`.
@@ -98,6 +102,8 @@ const WidgetMetadataSchema = z.object({
   subTab: z.string().optional(),
   /** Operator-facing label. */
   label: z.string(),
+  /** The label in the addon's catalog, as `"<namespace>:<key>"`. */
+  labelKey: z.string().optional(),
   /** Ordering within `(tab, subTab)`, ascending. */
   order: z.number().optional(),
   /** Always `'remote'` — a widget is a Module Federation remote. */
@@ -109,6 +115,8 @@ const WidgetMetadataSchema = z.object({
   /** Stable id within the addon — kebab-case. Equals `remote.componentKey`. */
   stableId: z.string(),
   description: z.string().optional(),
+  /** The description in the addon's catalog, as `"<namespace>:<key>"`. */
+  descriptionKey: z.string().optional(),
   icon: z.string().optional(),
   /**
    * Bundle filename inside the addon's `dist/` dir served at

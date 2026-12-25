@@ -3398,11 +3398,13 @@ Enum: `"image" \| "text"`
 - `tab`: `string`
 - `subTab?`: `string`
 - `label`: `string`
+- `labelKey?`: `string`
 - `order?`: `number`
 - `kind`: `"remote"`
 - `remote`: `WidgetRemoteSchema`
 - `stableId`: `string`
 - `description?`: `string`
+- `descriptionKey?`: `string`
 - `icon?`: `string`
 - `bundle`: `string`
 - `hosts`: `WidgetHostEnum[]`
@@ -12301,11 +12303,13 @@ Enum: `"limit" \| "not-found" \| "not-author" \| "unavailable" \| "too-deep" \| 
 - `tab`: `string`
 - `subTab?`: `string`
 - `label`: `string`
+- `labelKey?`: `string`
 - `order?`: `number`
 - `kind`: `"remote"`
 - `remote`: `WidgetRemoteSchema`
 - `stableId`: `string`
 - `description?`: `string`
+- `descriptionKey?`: `string`
 - `icon?`: `string`
 - `bundle`: `string`
 - `hosts`: `WidgetHostEnum[]`

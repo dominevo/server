@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Its widgets have Italian names and descriptions
+
 ## [0.1.27] - 2026-12-24
 
 ### Changed

@@ -249,5 +249,19 @@
   "manifest.embedding-encoder.description": "Codificatore di embedding di immagini con ONNX Runtime. Produce vettori semantici dai ritagli dei rilevamenti per la ricerca per somiglianza e il tracciamento dello stato della scena.",
   "manifest.pipeline-analytics.name": "Analisi della pipeline",
   "manifest.pipeline-analytics.description": "Analisi delle zone e aggregazione delle metriche audio. Consuma gli eventi della pipeline per mostrare i contatori di zona per telecamera e gli istogrammi del livello audio.",
-  "apps.notifications": "Notifiche"
+  "apps.notifications": "Notifiche",
+  "widget.audio-history-chart.label": "Storico livello audio",
+  "widget.audio-history-chart.description": "Livello audio in dBFS nel periodo scelto, con i suoni riconosciuti.",
+  "widget.audio-metrics-panel.label": "Audio in tempo reale",
+  "widget.audio-metrics-panel.description": "Livello in dBFS, suono prevalente e riepilogo per tipo di suono.",
+  "widget.occupancy-history-chart.label": "Storico occupazione",
+  "widget.occupancy-history-chart.description": "Quanti oggetti sono stati seguiti nell'inquadratura nel tempo.",
+  "widget.motion-history-chart.label": "Storico movimento",
+  "widget.motion-history-chart.description": "Quanti eventi di movimento ci sono stati nel periodo scelto.",
+  "widget.detection-history-chart.label": "Storico rilevamenti",
+  "widget.detection-history-chart.description": "Quanti oggetti sono stati rilevati nel tempo, divisi per tipo.",
+  "widget.live-occupancy-panel.label": "Occupazione in tempo reale",
+  "widget.live-occupancy-panel.description": "Quanti oggetti ci sono in ogni zona e in tutta l'inquadratura.",
+  "widget.live-stats.label": "Statistiche in tempo reale",
+  "widget.live-stats.description": "Occupazione, audio e storico di audio, occupazione, movimento e rilevamenti in una sola vista."
 }
