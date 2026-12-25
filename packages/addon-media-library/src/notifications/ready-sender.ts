@@ -12,6 +12,7 @@
 import {
   type IScopedLogger,
   type Locale,
+  type NotificationRaiseAboutInput,
   type NotificationRaiseChoice,
   type NotificationRaiseInput,
   type NotificationRaiseOutput,
@@ -28,7 +29,6 @@ import { partsOf } from './library-title.js'
 import { GONE, type Occurrence, type ReadyOccurrences } from './occurrences.js'
 import type { MediaPerson } from './people.js'
 import type { ReadyPosters } from './posters.js'
-import type { RaiseWithSubject } from './raise-subject.js'
 import { type ReadyMessage, type ReadyTitle, readyMessage } from './ready-message.js'
 import type { ReadyRuleStore } from './rule-store.js'
 import { notifyText } from './texts.js'
@@ -60,7 +60,8 @@ export interface ReadySenderDeps {
   /** Everybody and their access NOW. A throw: could not be read. */
   readonly people: () => Promise<readonly MediaPerson[]>
   readonly targets: () => Promise<NotificationTargetsRead>
-  readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
+  /** A centre that does not check the subject answers `failed`, and nothing left: it stays owed. */
+  readonly raise: (input: NotificationRaiseAboutInput) => Promise<NotificationRaiseOutput>
   readonly language: () => Locale
   /** The quiet window of a series, in minutes: the setting the `ready` event uses too. */
   readonly windowMin: () => number
@@ -71,7 +72,12 @@ export interface ReadySenderDeps {
 type Outcome =
   | { readonly kind: 'sent' }
   | { readonly kind: 'refused'; readonly why: string }
-  | { readonly kind: 'owed'; readonly why: string; readonly retryMs: number }
+  | {
+      readonly kind: 'owed'
+      readonly why: string
+      readonly retryMs: number
+      readonly detail?: string
+    }
 
 /** Refusals no later try can change. */
 const FINAL: readonly string[] = [
@@ -91,7 +97,9 @@ const POSTER_REFUSALS: readonly string[] = [
 function outcomeOf(result: NotificationRaiseResult | undefined): Outcome {
   if (result === undefined) return { kind: 'owed', why: 'no-answer', retryMs: RETRY_MS }
   if (result.status === 'queued' || result.status === 'duplicate') return { kind: 'sent' }
-  if (result.status === 'failed') return { kind: 'owed', why: 'not-stored', retryMs: RETRY_MS }
+  if (result.status === 'failed') {
+    return { kind: 'owed', why: 'not-raised', retryMs: RETRY_MS, detail: result.error }
+  }
   if (FINAL.includes(result.reason)) return { kind: 'refused', why: result.reason }
   const wait = result.retryAfterMs ?? RETRY_MS
   return {
@@ -262,7 +270,7 @@ export class ReadySender {
         `${occurrence.id}:${miss.ruleId}:${miss.targetId ?? ''}:${miss.reason}`,
         'info',
         'ready notification: not sent there',
-        { title: titleKey, ...miss },
+        { itemId: occurrence.titleId, ...miss },
       )
     }
     const owedTo = ready.filter(({ targetId }) => !occurrence.settledTargetIds.includes(targetId))
@@ -281,6 +289,7 @@ export class ReadySender {
     let current = await this.withoutAbsent(occurrence, partsOf(title))
     const why: string[] = unchecked.map((miss) => miss.reason)
     let retryMs = RETRY_MS
+    let detail: string | undefined
     const noPoster = new Set<string>()
     for (const destination of owedTo) {
       const { targetId, ownerUserId, ruleIds } = destination
@@ -293,6 +302,7 @@ export class ReadySender {
       const outcome = await this.raiseTo(current, targetId, message, poster.posterId)
       if (outcome.kind === 'owed') {
         why.push(outcome.why)
+        detail = outcome.detail ?? detail
         retryMs = Math.max(retryMs, outcome.retryMs)
         continue
       }
@@ -306,7 +316,7 @@ export class ReadySender {
         })
       }
     }
-    if (why.length > 0) return this.owe(current, why, retryMs)
+    if (why.length > 0) return this.owe(current, why, retryMs, detail)
     return this.finish(current, 'sent')
   }
 
@@ -330,7 +340,7 @@ export class ReadySender {
     posterId: string | null,
   ): Promise<Outcome> {
     const { content, ...words } = message
-    const base: RaiseWithSubject = {
+    const base: NotificationRaiseAboutInput = {
       occurrenceKey: occurrenceKeyOf(
         occurrence.titleKey,
         occurrence.items.map(({ part }) => part),
@@ -346,7 +356,7 @@ export class ReadySender {
     for (;;) {
       let result: NotificationRaiseResult | undefined
       try {
-        const input: RaiseWithSubject = { ...base, ...poster, ...drawing }
+        const input: NotificationRaiseAboutInput = { ...base, ...poster, ...drawing }
         result = (await this.deps.raise(input)).results[0]
         this.logged.delete('door')
       } catch (error: unknown) {
@@ -441,7 +451,7 @@ export class ReadySender {
       `${occurrence.id}:owed:${reasons.join(',')}`,
       'warn',
       'ready notification not sent yet; it stays owed',
-      { title: occurrence.titleKey, reasons, ...(detail !== undefined ? { detail } : {}) },
+      { itemId: occurrence.titleId, reasons, ...(detail !== undefined ? { detail } : {}) },
     )
     await this.deps.occurrences.patch(occurrence.id, { dueAt: now + retryMs })
   }

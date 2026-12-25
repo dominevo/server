@@ -7,18 +7,19 @@
  */
 import {
   type Locale,
+  NOTIFICATION_RAISE_MAX_SUBJECT_IDS,
   type NotificationContentDraft,
   type NotificationContentNode,
   type NotificationRaiseInput,
+  type NotificationRaiseSubject,
   SUPPORTED_LOCALES,
 } from '@dominevo/types'
 import { genresIn, resolveItemText } from '../item-text.js'
 import type { ItemRow } from '../rows.js'
-import { RAISE_SUBJECT_MAX_IDS, type RaiseSubject } from './raise-subject.js'
 import { notifyCountText, notifyText } from './texts.js'
 
 /** One id of the subject is the series itself. */
-export const NAMED_EPISODES_MAX = RAISE_SUBJECT_MAX_IDS - 1
+export const NAMED_EPISODES_MAX = NOTIFICATION_RAISE_MAX_SUBJECT_IDS - 1
 const TITLE_MAX = 200
 const BODY_MAX = 3_900
 const PLOT_MAX = 600
@@ -52,7 +53,7 @@ export type ReadyTitle = ReadyMovieTitle | ReadySeriesTitle
 export interface ReadyMessage
   extends Required<Pick<NotificationRaiseInput, 'title' | 'body' | 'translations' | 'open'>> {
   readonly content: NotificationContentDraft
-  readonly subject: RaiseSubject
+  readonly subject: NotificationRaiseSubject
 }
 
 function cut(text: string, max: number): string {

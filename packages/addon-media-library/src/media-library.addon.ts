@@ -415,7 +415,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           return { catalog: catalog.entries, roleOverrides: overrides.viewer }
         },
       },
-      raise: (input) => ctx.api.notificationSend.raise.mutate(input),
+      notificationSend: ctx.api.notificationSend,
       language: () => localeOf(serverLanguage.current()),
       windowMin: () => this.readyWindowMin,
       logger,

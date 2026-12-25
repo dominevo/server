@@ -1,15 +1,15 @@
 /** Media's own notifications: the pieces wired together for the addon. */
 import { randomUUID } from 'node:crypto'
-import type {
-  AddonPeerBytes,
-  ConfigOption,
-  INotificationAnswersProvider,
-  INotificationSourceProvider,
-  IScopedLogger,
-  Locale,
-  NotificationRaiseInput,
-  NotificationRaiseOutput,
-  RecordsAccess,
+import {
+  type AddonPeerBytes,
+  type ConfigOption,
+  type INotificationAnswersProvider,
+  type INotificationSourceProvider,
+  type IScopedLogger,
+  type Locale,
+  type NotificationSendDoor,
+  raiseAboutSubject,
+  type RecordsAccess,
 } from '@dominevo/types'
 import type { FollowService } from '../follow-service.js'
 import type { LibraryStore } from '../library-store.js'
@@ -39,7 +39,7 @@ export interface NotificationsDeps {
   readonly artifacts: PosterArtifactsApi
   readonly targetsApi: Parameters<typeof readAllTargets>[0] & RosterApi
   readonly people: PeopleReads
-  readonly raise: (input: NotificationRaiseInput) => Promise<NotificationRaiseOutput>
+  readonly notificationSend: NotificationSendDoor
   readonly language: () => Locale
   readonly windowMin: () => number
   readonly logger: IScopedLogger
@@ -94,7 +94,7 @@ export function createMediaNotifications(deps: NotificationsDeps): MediaNotifica
         }),
       ),
     targets: () => readAllTargets(deps.targetsApi),
-    raise: deps.raise,
+    raise: (input) => raiseAboutSubject(deps.notificationSend, input),
     language: deps.language,
     windowMin: deps.windowMin,
     logger,

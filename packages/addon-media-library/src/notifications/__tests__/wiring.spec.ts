@@ -87,7 +87,10 @@ describe('the titles a form offers and a save takes', () => {
         accounts: async () => [],
         features: async () => ({ catalog: [], roleOverrides: {} }),
       },
-      raise: async () => ({ results: [] }),
+      notificationSend: {
+        getSupport: { query: () => Promise.reject(new Error('unused')) },
+        raise: { mutate: () => Promise.reject(new Error('unused')) },
+      },
       language: () => 'en',
       windowMin: () => 10,
       logger: recordingLogger(),

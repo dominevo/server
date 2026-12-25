@@ -6303,8 +6303,9 @@ chosen ones; no recipient means nothing is sent.
 - **A rule takes only titles its person may see**, as its form offers them; one already in the rule may
   stay.
 - **`subject`** names the film, or the series and at most 49 episodes; only those are in the text.
-  `notification-send.raise` does not have the field yet and drops it without a word:
-  `raise-subject.ts` is the one place to swap.
+  The raise goes through `raiseAboutSubject`, so with a notification centre that does not check who
+  may see it nothing leaves: it stays owed like any other failure, for a day, and is told when the
+  centre is updated.
 - **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
   the owners of the targets, and a second one for any signed-in person only when a target belongs to
   nobody. It is released 7 days after the send. Without a poster the notification goes all the same.
