@@ -31,6 +31,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   }),
   useLiveEvent: () => undefined,
   // The real one searches the hub; it has specs of its own.
+  useDeviceManagerListAll: () => ({ data: [] }),
   DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) => (
     <button type="button" onClick={() => props.onChange({ deviceId: 103 })}>
       Pick 103
@@ -574,7 +575,7 @@ describe('adding', () => {
   it('a device goes in the last section and is selected', async () => {
     const { update } = await openEditor()
     await tileFrame()
-    press(/^Device/)
+    press(/^Device ?Large/)
     fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
     expect(await screen.findByRole('button', { name: 'Delete Device 103' })).toBeTruthy()
     // What was already read stays on the screen while the new one is read.
@@ -601,7 +602,7 @@ describe('adding', () => {
     const port = newPort()
     await port.create(tall)
     openAt('/dashboard/dash1?edit', port)
-    fireEvent.click(await screen.findByRole('button', { name: /^Device/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Device ?Large/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Pick 103' }))
     await screen.findByRole('button', { name: 'Delete Device 103' })
     press('Save')

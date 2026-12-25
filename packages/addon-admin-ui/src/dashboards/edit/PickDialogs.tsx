@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   Skeleton,
+  useDeviceManagerListAll,
   useTrpcClient,
 } from '@dominevo/ui-library'
 import { type UseQueryResult, useQuery } from '@tanstack/react-query'
@@ -41,7 +42,7 @@ function PickDialog({ title, onClose, children }: PickDialogProps): ReactNode {
 
 export interface DevicePickDialogProps {
   readonly offer: WidgetOffer
-  readonly onPick: (deviceId: number) => void
+  readonly onPick: (deviceId: number, type?: string) => void
   readonly onClose: () => void
 }
 
@@ -49,6 +50,9 @@ export interface DevicePickDialogProps {
 export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogProps): ReactNode {
   const { t } = useTranslation()
   const { deviceTypes } = offer
+  const excludeTypes = offer.source === 'core' ? offer.excludeTypes : undefined
+  const devices = useDeviceManagerListAll({ projection: 'slim' }).data
+  const typeOf = (id: number) => devices?.find((one) => one.id === id)?.type
   const camerasOnly = deviceTypes?.every((type) => type === DeviceType.Camera) === true
   const kind = offer.source === 'core' ? offer.id : camerasOnly ? 'camera' : 'device-tile'
   return (
@@ -57,10 +61,11 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         pick="device"
         variant="embedded"
         value={null}
-        onChange={(picked) => picked !== null && onPick(picked.deviceId)}
+        onChange={(picked) => picked !== null && onPick(picked.deviceId, typeOf(picked.deviceId))}
         recentKey={`dashboard-${offer.id}`}
         {...(camerasOnly && { noun: 'camera' as const })}
         {...(deviceTypes && { fixedTypes: deviceTypes })}
+        {...(excludeTypes && { excludeTypes })}
       />
     </PickDialog>
   )

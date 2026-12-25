@@ -40,7 +40,8 @@ export interface Additions {
   readonly openCatalogue: (sectionId: string | null) => void
   readonly pickOffer: (offer: WidgetOffer) => void
   readonly drop: (offerId: string, sectionId: string | null, rect: GridRect) => void
-  readonly pickDevice: (deviceId: number) => void
+  /** Its type, when it is known: the size may depend on it. */
+  readonly pickDevice: (deviceId: number, type?: string) => void
   readonly askRoom: () => void
   readonly pickRoom: (room: TileLocation, sections: TileSections) => void
   readonly askSection: () => void
@@ -71,7 +72,7 @@ export function useAdditions(
   )
 
   const add = useCallback(
-    (offer: WidgetOffer, place: AddPlace, devices: readonly number[]): void => {
+    (offer: WidgetOffer, place: AddPlace, devices: readonly number[], type?: string): void => {
       const widget: DashboardWidget = {
         id: newId(),
         source: offer.source,
@@ -92,7 +93,7 @@ export function useAdditions(
         type: 'add-widget',
         sectionId,
         widget,
-        size: place.size ?? sizeOf(offer),
+        size: place.size ?? sizeOf(offer, type),
         ...(place.at && { at: place.at }),
       })
       select(widget.id)
@@ -118,8 +119,8 @@ export function useAdditions(
     },
     [breakpoint, registry, addOrAsk],
   )
-  const pickDevice = (deviceId: number): void => {
-    if (step?.kind === 'device') add(step.offer, step.place, [deviceId])
+  const pickDevice = (deviceId: number, type?: string): void => {
+    if (step?.kind === 'device') add(step.offer, step.place, [deviceId], type)
   }
 
   const pickRoom = (room: TileLocation, sections: TileSections): void => {

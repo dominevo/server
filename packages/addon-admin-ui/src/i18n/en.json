@@ -16274,7 +16274,8 @@
       "agenda": "Agenda",
       "clock": "Date and time",
       "note": "Note",
-      "camera-events": "Latest events"
+      "camera-events": "Latest events",
+      "device-card": "Device card"
     },
     "tile": {
       "device": "Device",
@@ -16424,6 +16425,11 @@
           "title": "Latest events",
           "description": "Who and what the cameras saw",
           "pick": "Which camera? You can add more later"
+        },
+        "device-card": {
+          "title": "Device card",
+          "description": "The large card: weather, energy, alarm, climate",
+          "pick": "Which device?"
         }
       },
       "settings": {
@@ -16583,6 +16589,9 @@
     },
     "events": {
       "none": "Nothing seen yet"
+    },
+    "card": {
+      "none": "This device has no large card"
     }
   }
 }
