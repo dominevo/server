@@ -8,6 +8,7 @@ import {
 } from './arr-client.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
+import { type HeldParts, heldBefore, heldPartsOf } from './held-parts.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
@@ -40,7 +41,10 @@ export interface FileStat {
 export type AppearedFile = Pick<
   ItemRow,
   'id' | 'kind' | 'parentId' | 'title' | 'year' | 'seasonNumber' | 'episodeNumber' | 'tmdbId'
->
+> & {
+  /** The library had a file of this film, or of this season and episode, before the scan. */
+  readonly heldBefore: boolean
+}
 
 export interface ScanDeps {
   readonly db: LibraryDb
@@ -53,10 +57,12 @@ export interface ScanDeps {
   readonly now: () => number
   /** Told, once the items are stored, which ids this scan INSERTED (no row before): the new ones, whatever date the source gives them. */
   readonly onInserted?: (ids: readonly string[]) => void
+  /** The files `onFilesAppeared` will be told, before their items are stored. Must not throw. */
+  readonly onFilesExpected?: (files: readonly AppearedFile[]) => Promise<void>
   /**
    * Told, once the files are stored, which episodes and movies GAINED a readable file in this scan: the
-   * item had no row, or a row without a file, and its source already held items before (the first scan
-   * of a source is a catalogue import, not news), and no file the library already stored (same size and
+   * item had no row, or a row without a file, and its source, or its folder root, already held items before (the first scan
+   * of one is a catalogue import, not news), and no file the library already stored (same size and
    * mtime, its old path gone) moved to this path. A folder source derives an item id from the path, so a
    * renamed file or folder, or a moved root, is a new id: the stored file rows tell it from a new file.
    * A rescan of known files and a boot scan never appear here. A copy that does not keep the mtime
@@ -231,6 +237,9 @@ function stampRecentAt(writes: DbData[], existing: ReadonlyMap<string, ItemRow>)
   })
 }
 
+/** The origin of a folder item whose root is not configured any more. */
+const NO_ROOT = 'folder:none'
+
 /** True when `path` is `root` or lies below it, on a directory boundary (`/a/yt` is not under `/a/y`). */
 function isUnder(roots: readonly string[], path: string): boolean {
   return roots.some((root) => {
@@ -269,7 +278,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const errors: string[] = []
   const inserted: string[] = []
   /** Items whose file is new to the library (no row, or a row without one), by id, until the file is seen readable. */
-  const newlyFiled = new Map<string, AppearedFile>()
+  const newlyFiled = new Map<string, NewItem>()
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -468,7 +477,16 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Items: keep the first time the library saw one, stamp the scan that saw it now.
   const writes: DbData[] = []
   const seenIds = new Set<string>()
-  const sourcesWithItems = new Set([...existingItems.values()].map((item) => item.sourceId))
+  // Where a file comes from: its source, or for the folder source its root, the innermost configured one.
+  const originOf = ({ sourceId, filePath }: Pick<ItemRow, 'sourceId' | 'filePath'>): string => {
+    if (sourceId !== FOLDER || filePath === null) return sourceId
+    const root = walkRoots
+      .map((entry) => entry.root)
+      .filter((candidate) => isUnder([candidate], filePath))
+      .toSorted((a, b) => b.length - a.length)[0]
+    return root === undefined ? NO_ROOT : `${FOLDER}:${root}`
+  }
+  const originsWithItems = new Set([...existingItems.values()].map(originOf))
   const firstScanLogged = new Set<string>()
   for (const entry of harvests) {
     for (const item of entry.items) {
@@ -484,21 +502,22 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       if (previous === undefined) inserted.push(item.id)
       // The one gate of "a file became present": the item is an episode or a movie, it has a file now and
       // had none before (no row, or a row with filePath null). A known file never passes, whatever else
-      // changed on the row; a source with no row at all is being imported for the first time, so its
+      // changed on the row; a source, or a folder root, with no row at all is being imported for the first time, so its
       // files are the existing library, not news (no flood on first connect or an empty library).
       if (
-        deps.onFilesAppeared !== undefined &&
+        (deps.onFilesAppeared !== undefined || deps.onFilesExpected !== undefined) &&
         item.filePath !== null &&
         (item.kind === 'episode' || item.kind === 'movie') &&
         (previous === undefined || previous.filePath === null)
       ) {
-        if (sourcesWithItems.has(item.sourceId)) newlyFiled.set(item.id, item)
-        else if (!firstScanLogged.has(item.sourceId)) {
-          firstScanLogged.add(item.sourceId)
+        const origin = originOf(item)
+        if (originsWithItems.has(origin)) newlyFiled.set(item.id, item)
+        else if (!firstScanLogged.has(origin)) {
+          firstScanLogged.add(origin)
           logger.info(
             'new files not announced: the first scan of a source imports an existing library',
             {
-              meta: { sourceId: item.sourceId, reason: 'first-scan' },
+              meta: { origin, reason: 'first-scan' },
             },
           )
         }
@@ -515,11 +534,6 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
     }
   }
-  stampRecentAt(writes, existingItems)
-  if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
-  deps.onInserted?.(inserted)
-
-  // Files: ONE probe per changed file, keyed by path + size + mtime.
   const knownFiles = new Map<string, FileRow>()
   for (const raw of await queryAll(db, FILES, 'path')) {
     const parsed = FileRowSchema.safeParse(raw)
@@ -537,8 +551,46 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       if (item.filePath !== null) filePaths.set(item.filePath, item.id)
   }
   outcome.files = filePaths.size
-  const fileWrites: DbData[] = []
+
+  // Which new files are news, decided BEFORE the items are stored: a file is new only until then, so
+  // whoever tells people about it writes it down first and a stop of the hub during the probes loses
+  // nothing.
   const appeared: AppearedFile[] = []
+  const harvestedById = new Map(harvests.flatMap(({ items }) => items.map((i) => [i.id, i])))
+  let held: HeldParts | null = null
+  // The rows of a source or folder that was disconnected are never pruned: they hold nothing. A source
+  // that only failed this time is in `harvests` too.
+  const connected = new Set(harvests.map(({ sourceId }) => sourceId))
+  for (const [path, id] of filePaths) {
+    const fresh = newlyFiled.get(id)
+    const stat = fresh === undefined ? null : await deps.stat(path)
+    if (fresh === undefined || stat === null) continue
+    // The same bytes the library already stored under a path that is no longer catalogued: the file
+    // moved (renamed file or folder, moved root), it did not arrive.
+    const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
+      (old) => old !== path && !filePaths.has(old),
+    )
+    if (movedFrom === undefined) {
+      held ??= heldPartsOf(
+        existingItems.values(),
+        (row) => connected.has(row.sourceId) && originOf(row) !== NO_ROOT,
+      )
+      const series = harvestedById.get(fresh.parentId ?? '')
+      appeared.push({ ...fresh, heldBefore: heldBefore(held, fresh, series) })
+    } else
+      logger.info('new file not announced: it is a file the library already knew, moved', {
+        tags: { itemId: id },
+        meta: { path, movedFrom, reason: 'moved-file' },
+      })
+  }
+  if (appeared.length > 0) await deps.onFilesExpected?.(appeared)
+
+  stampRecentAt(writes, existingItems)
+  if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
+  deps.onInserted?.(inserted)
+
+  // Files: ONE probe per changed file, keyed by path + size + mtime.
+  const fileWrites: DbData[] = []
   let chaptersReprobed = 0
   for (const [path, id] of filePaths) {
     const stat = await deps.stat(path)
@@ -549,20 +601,6 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       })
       outcome.skipped += 1
       continue
-    }
-    const fresh = newlyFiled.get(id)
-    if (fresh !== undefined) {
-      // The same bytes the library already stored under a path that is no longer catalogued: the file
-      // moved (renamed file or folder, moved root), it did not arrive.
-      const movedFrom = (storedByIdentity.get(identityOf(stat)) ?? []).find(
-        (old) => old !== path && !filePaths.has(old),
-      )
-      if (movedFrom === undefined) appeared.push(fresh)
-      else
-        logger.info('new file not announced: it is a file the library already knew, moved', {
-          tags: { itemId: id },
-          meta: { path, movedFrom, reason: 'moved-file' },
-        })
     }
     const known = knownFiles.get(path)
     const unchanged =

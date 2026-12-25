@@ -21,6 +21,7 @@ export const LINK_SECRET_KEY = 'mediaLinkSecret'
 export function createLinkSecret(
   state: LinkSecretState,
   warn: (message: string) => void,
+  name = 'media link secret',
 ): () => Promise<string | null> {
   let cached: string | null = null
   return async () => {
@@ -34,15 +35,13 @@ export function createLinkSecret(
       const minted = randomUUID().replace(/-/g, '')
       await state.set(minted)
       if ((await state.get()) !== minted) {
-        warn('media link secret did not persist: links are deferred')
+        warn(`${name} did not persist: what needs it is deferred`)
         return null
       }
       cached = minted
       return minted
     } catch (err) {
-      warn(
-        `media link secret could not be established: ${err instanceof Error ? err.message : String(err)}`,
-      )
+      warn(`${name} could not be established: ${err instanceof Error ? err.message : String(err)}`)
       return null
     }
   }

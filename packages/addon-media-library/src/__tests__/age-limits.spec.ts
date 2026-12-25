@@ -287,6 +287,25 @@ describe('an age limit holds wherever the library is read', () => {
     await expect(ask(['m-all'])).rejects.toThrow()
   })
 
+  it('who could not be judged is named apart from who may not see, and a change is told', async () => {
+    const people = ['kid', 'ann', 'root']
+    const before = store.accessVersion()
+    await real.db.upsertMany(
+      BLOCKS,
+      ['userId', 'itemId'],
+      [{ userId: 'root', itemId: '[]', blockedAt: 1 }],
+    )
+    const hidden = store.accessVersion()
+    expect(hidden).not.toBe(before)
+    expect(await store.audienceOf(['m-adult'], people)).toMatchObject({
+      seen: ['ann'],
+      unread: ['root'],
+    })
+    await limit('ann', 12)
+    expect(store.accessVersion()).not.toBe(hidden)
+    expect((await store.audienceOf(['m-adult'], people)).seen).toEqual([])
+  })
+
   it('the lists of a kind, and the browsed ones with their counts', async () => {
     expect(ids((await provider.listMovies({ caller: KID })).items)).toEqual(['m-all', 'm-ten'])
     expect((await provider.listSeries({ caller: KID })).total).toBe(1)

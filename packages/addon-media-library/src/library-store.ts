@@ -183,6 +183,17 @@ interface ContinueRow {
   readonly upNext: boolean
 }
 
+/** Who may see all of some items. */
+export interface TitleAudience {
+  readonly seen: readonly string[]
+  /** Their own rule could not be read: neither a yes nor a no. */
+  readonly unread: readonly string[]
+  /** How many of the items the library does not hold: with one, nobody is in `seen`. */
+  readonly unknownIds: number
+  /** Why the first of `unread` could not be read. */
+  readonly error?: unknown
+}
+
 export class LibraryStore {
   private readonly locks = new Map<string, Promise<unknown>>()
   /** What each person chose about playback; a row per user id. */
@@ -340,32 +351,49 @@ export class LibraryStore {
     ids: readonly string[],
     userIds: readonly string[],
   ): Promise<readonly string[]> {
+    const { seen, unread, unknownIds, error } = await this.audienceOf(ids, userIds)
+    if (unknownIds > 0) {
+      this.logger.info('nobody may be told about a subject the library does not hold', {
+        meta: { ids: ids.length, unknown: unknownIds },
+      })
+      return []
+    }
+    if (unread.length === 0) return seen
+    if (unread.length === userIds.length) throw error
+    this.logger.warn('some people are told about nothing: what they may see could not be read', {
+      meta: { count: unread.length, error: String(error) },
+    })
+    return seen
+  }
+
+  /**
+   * The same question, with who could not be judged named apart from who may not see: what is taken
+   * back from a person needs a "may not", never a read that failed.
+   */
+  async audienceOf(ids: readonly string[], userIds: readonly string[]): Promise<TitleAudience> {
     const wanted = [...new Set(ids)]
     const rows: ItemRow[] = []
     for (const part of chunksOf(wanted, PARENT_BATCH))
       rows.push(...(await this.queryItems({ whereIn: { id: part }, limit: part.length })))
-    const unknown = wanted.length - new Set(rows.map((row) => row.id)).size
-    if (unknown > 0) {
-      this.logger.info('nobody may be told about a subject the library does not hold', {
-        meta: { ids: wanted.length, unknown },
-      })
-      return []
-    }
+    const unknownIds = wanted.length - new Set(rows.map((row) => row.id)).size
+    if (unknownIds > 0) return { seen: [], unread: [], unknownIds }
     const seen: string[] = []
-    const failures: unknown[] = []
+    const unread: string[] = []
+    let failure: unknown
     for (const userId of userIds) {
       try {
         if ((await this.visible(userId, rows)).length === rows.length) seen.push(userId)
       } catch (error) {
-        failures.push(error)
+        unread.push(userId)
+        failure ??= error
       }
     }
-    if (failures.length === 0) return seen
-    if (failures.length === userIds.length) throw failures[0]
-    this.logger.warn('some people are told about nothing: what they may see could not be read', {
-      meta: { count: failures.length, error: String(failures[0]) },
-    })
-    return seen
+    return { seen, unread, unknownIds, ...(unread.length > 0 ? { error: failure } : {}) }
+  }
+
+  /** Changes when a title was hidden or shown, or an age limit set, in this process. */
+  accessVersion(): string {
+    return `${String(this.db.versions.of(BLOCKS))}:${String(this.db.versions.of(AGE_LIMITS))}`
   }
 
   /** `rows` without what the caller may not see. */
@@ -1017,7 +1045,20 @@ export class LibraryStore {
    */
   async imageSource(userId: string, itemId: string, which: ImageKind): Promise<ImageSource[]> {
     const item = await this.visibleItem(userId, itemId)
-    if (item === undefined) return []
+    return item === undefined ? [] : this.imageSourcesOf(item, which)
+  }
+
+  /**
+   * Where the poster of a title may come from, for the hub itself. No person asks: whoever hands the
+   * picture on decides who may read it.
+   */
+  async posterSources(itemId: string): Promise<ImageSource[]> {
+    const [item] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    return item === undefined ? [] : this.imageSourcesOf(item, 'poster')
+  }
+
+  private async imageSourcesOf(item: ItemRow, which: ImageKind): Promise<ImageSource[]> {
+    const itemId = item.id
     const personId = personIdOf(which)
     if (personId !== null) {
       // Only a person of THIS item's stored credits, and only the source's https picture: nothing a client names.

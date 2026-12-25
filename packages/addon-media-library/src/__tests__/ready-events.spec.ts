@@ -47,6 +47,7 @@ const episode = (series: string, season: number, number: number): AppearedFile =
   seasonNumber: season,
   episodeNumber: number,
   tmdbId: null,
+  heldBefore: false,
 })
 const movie = (id: string, title: string): AppearedFile => ({
   id,
@@ -57,6 +58,7 @@ const movie = (id: string, title: string): AppearedFile => ({
   seasonNumber: null,
   episodeNumber: null,
   tmdbId: 5,
+  heldBefore: false,
 })
 
 describe('ReadyNotifier', () => {
@@ -100,6 +102,7 @@ describe('ReadyNotifier', () => {
           followed: true,
           kind: file.kind === 'movie' ? 'movie' : 'series',
           itemId: key,
+          tmdbId: 1,
           title: titles[key] ?? key,
           year: 2020,
         }
@@ -108,6 +111,20 @@ describe('ReadyNotifier', () => {
   })
 
   const payloads = (): Record<string, unknown>[] => emitted.map((e) => e.data.payload)
+
+  it('the log names the item and never the title', async () => {
+    await notifier.note([movie('m1', 'Gamma')])
+    await notifier.note([episode('sa', 1, 1)])
+    clock.advance(10 * MIN)
+    await notifier.note([episode('sb', 1, 1)])
+    notifier.dispose()
+    const written = JSON.stringify(logger.lines)
+    expect(written).toContain('followed movie announced')
+    expect(written).toContain('series batch announced')
+    expect(written).toContain('stopped with a batch still open')
+    expect(written).toContain('sb')
+    for (const title of ['Alpha', 'Beta', 'Gamma']) expect(written).not.toContain(title)
+  })
 
   it('six episodes inside one window make ONE event with the count and the range', async () => {
     for (let n = 13; n <= 18; n++) {

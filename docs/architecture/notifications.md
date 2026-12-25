@@ -124,6 +124,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/stream-broker/stream-broker-manager.ts
   - packages/types/src/notification/alarm-settings.ts
 covers:
+  - packages/addon-media-library/src/notifications/**
   - packages/addon-post-analysis/src/notification-center/**
   - packages/addon-notifiers/src/**
 last-verified: 2026-11-12
@@ -1937,13 +1938,13 @@ and the external group post call it.
 | --- | --- |
 | A rule-authored or sender-supplied click URL | `{url, icon: 'external-link'}` (wins over everything) |
 | A detection (a device with a camera id) | `{app: 'viewer', target: 'camera:<deviceId>@<epochMs>', icon: 'camera'}` |
-| A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
+| A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}`, given by the media library in its raise |
 | A calendar reminder or digest | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}`, given by the calendars builtin in its raise |
 | A system event | `{url: <admin page>, icon: 'settings'}` |
 | A notification named by its `dlv_` delivery reference | `{app: 'notifications', target: 'delivery:<dlv_ref>', icon: 'bell'}` (an external group post: each app member's push carries a reference of its own, saved on the post before the push and credited to that owner's inbox row) |
 | An external group post with no link | none: the app does what `tap` does |
 
-`app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`; `media` and `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.
+`app` is the `apps.listApps` id; an app declares `acceptsTargets` only for kinds it parses (`viewer` `camera`, `calendar` `day`/`event`, `media` `item`; `notifications` none yet). `open` is the first thing the relay budget gives up (a `no-open` step before any media, button, Delete or body is cut; it costs the phone nothing visible, so the push is not marked trimmed), and it reaches only the personal app's kind, and only where the target carries a link. `{url}` is http(s) only: any other scheme gives no `open` and `tap` is unchanged. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries carry `tap` only.
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 
@@ -6288,3 +6289,63 @@ whoever holds the rule, within 36 hours.
   until a newer digest is due or 36 hours have passed; then the log names who missed it and why. The
   other destinations are not made to wait and get it once. The mute of the calendar reminders stops
   no digest.
+
+### Media: "Ready to watch" (planning#1597)
+
+`packages/addon-media-library/src/notifications/`. Two kinds, because a level belongs to a kind:
+`ready` (one per person) and `ready-everyone` (administrators). Both name all followed titles or
+chosen ones; no recipient means nothing is sent.
+
+- **One raise per target, about one title.** The occurrence key is `ready:v1:<random id of the
+  occurrence>`, fixed when its first file is written down: the centre logs keys, and a TMDB id or a
+  hash of one names the title. A retry keeps the key whatever is still in the library, and the answer
+  to a choice finds the series by it. An occurrence is made of parts, the film, or a season and
+  episode, and not of rules or files: a person reached by their own rule and by one for everyone gets
+  one notification, and a better file, or the same film in two sources, is told once. What was told is
+  remembered for three years (`ready-announced`, one small row per part); the occurrence with its
+  posters goes after 30 days. A file that was away before anybody was told is new when it returns. When
+  some targets were told and others are owed, the occurrence stays owed for its day under the same key:
+  a file that returns in it is told to the others only, and after it to nobody.
+- **A new file is written down before its item is stored** (`ready-arrivals`): the scan names it in
+  `onFilesExpected`, and looks at it only when it is done measuring, so a restart in between loses
+  nothing. Whether its title is followed is asked by the send pass, again for a day if a read fails
+  or while TMDB has not matched the title.
+  The merge window counts from when the file appeared.
+- **A new file of what the library already held is not news** (`held-parts.ts`): decided per scan, from
+  the rows it read, before the items are stored. Any connected source counts, also
+  one that failed this time; same title means same TMDB id, or
+  same name and year when one of the two has no id. If the older file is still waiting to be told, the
+  new one takes its place. The first scan of a source, or of an added folder, is an import and tells
+  nothing. The event `media-library/ready` is still
+  emitted for another file of a held title.
+- **A window and what is owed are stored too** (`ready-occurrences`). What is owed is tried again for a
+  day; then the log names it.
+- **The log names an occurrence by its random id** (`occurrenceId`), and a new file that has none yet by
+  its kind only: a library id can be a hash of the title, so a guessed title could be confirmed.
+- **Everybody who gets one may use Media now**: the owner of the rule and the owner of each target,
+  whoever wrote the rule. "Not known" is asked again, never taken for yes.
+- **A rule takes only titles its person may see**, as its form offers them; one already in the rule may
+  stay. Outside the addon a title in a rule is a keyed digest (`title-tokens.ts`; the key is in the
+  keychain), because `listRules` does not say who reads. The form, which is made for one person,
+  names the titles they may see and lists the others the rule holds as "a title you cannot see, or
+  that is no longer followed", so a save brings them back.
+- **`subject`** names the film, or the series and at most 49 episodes; only those are in the text.
+  The raise goes through `raiseAboutSubject`, so with a notification centre that does not check who
+  may see it nothing leaves: it stays owed like any other failure, for a day, and is told when the
+  centre is updated.
+- **The poster** is an artifact of the media library (`/addon/artifacts/a/<id>`): one body readable by
+  the owners of the targets who may use Media and see the title (`audienceOf`, the rule the centre asks
+  too), and a second one for any signed-in person only when a target belongs to nobody and everybody
+  may use Media and see it. A disabled account cannot sign in, and counts there only for what is hidden
+  from it.
+  When who may see it cannot be read, there is no picture.
+  The hub's store judges a reader by that list alone, so the addon judges every poster again for as
+  long as it exists (`judgePosters`): at the start, within 15 seconds of a changed age limit or hidden
+  title, and every 10 minutes, which is when a lost permission or a disabled or removed account is seen.
+  When a reader may not see the title any more the picture is taken back from all its readers. A failed read takes nothing back and is asked again after 2 minutes.
+  It is released 7 days after the send. Without a poster the notification goes all the same.
+- **"Stop for this series"** adds the series to `exceptTitles` of the rule of the person who tapped.
+  That list also counts for the rules for everyone, and while the person's own rule is off. The hub
+  sends the button only to a person's own app, never to a shared target.
+- **An older rule on the event `media-library/ready`** is not moved: it is replaced by hand. The event
+  is still emitted, so a person who has both gets two.

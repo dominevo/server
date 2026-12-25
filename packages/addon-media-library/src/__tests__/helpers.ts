@@ -11,6 +11,7 @@ export interface LoggedLine {
   readonly level: 'debug' | 'info' | 'warn' | 'error'
   readonly message: string
   readonly tags: Readonly<Record<string, string | number>>
+  readonly meta?: Readonly<Record<string, unknown>>
 }
 
 export type RecordingLogger = IScopedLogger & {
@@ -23,9 +24,17 @@ export function recordingLogger(): RecordingLogger {
     (level: LoggedLine['level']) =>
     (
       message: string,
-      extras?: { readonly tags?: Readonly<Record<string, string | number>> },
+      extras?: {
+        readonly tags?: Readonly<Record<string, string | number>>
+        readonly meta?: Readonly<Record<string, unknown>>
+      },
     ): void => {
-      lines.push({ level, message, tags: extras?.tags ?? {} })
+      lines.push({
+        level,
+        message,
+        tags: extras?.tags ?? {},
+        ...(extras?.meta === undefined ? {} : { meta: extras.meta }),
+      })
     }
   const logger: RecordingLogger = {
     lines,

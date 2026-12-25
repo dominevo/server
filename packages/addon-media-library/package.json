@@ -72,6 +72,12 @@
           },
           {
             "name": "notification-audience"
+          },
+          {
+            "name": "notification-source"
+          },
+          {
+            "name": "notification-answers"
           }
         ],
         "icon": "assets/icon.svg",

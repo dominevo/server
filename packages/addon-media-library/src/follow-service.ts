@@ -190,6 +190,8 @@ export interface FollowedSubject {
   readonly kind: 'series' | 'movie'
   /** The library series id, or the movie item id. */
   readonly itemId: string
+  /** The TMDB id of the follow itself: the same after an unfollow and a new follow. */
+  readonly tmdbId: number
   readonly title: string
   readonly year: number | null
 }
@@ -588,6 +590,7 @@ export class FollowService {
             followed: true,
             kind: 'movie',
             itemId: file.id,
+            tmdbId: follow.tmdbId,
             title: file.title,
             year: file.year,
           }
@@ -605,6 +608,7 @@ export class FollowService {
           followed: true,
           kind: 'series',
           itemId: series.id,
+          tmdbId: follow.tmdbId,
           title: series.title,
           year: series.year,
         }
