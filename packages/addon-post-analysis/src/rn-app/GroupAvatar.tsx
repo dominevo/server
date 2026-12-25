@@ -6,7 +6,7 @@
 import React, { useState } from 'react'
 import { StyleSheet, Text, View, Image } from 'react-native'
 import { Icon, useKitTheme, useAuthHeaders, useHubUrl } from '@dominevo/viewer-kit'
-import { GLYPH_ICONS, type GroupLook } from './groups-model.js'
+import { GLYPH_ICONS, isLightColor, type GroupLook } from './groups-model.js'
 import { TYPOGRAPHY } from './nc-tokens.js'
 import { artifactReadPath } from './nc-artifact-thumb.js'
 
@@ -26,7 +26,11 @@ export function GroupAvatar({
   const [shown, setShown] = useState<string | null>(null)
   const [broken, setBroken] = useState<string | null>(null)
   const imageId = look.imageId === broken ? null : look.imageId
+  const letter = name.trim().charAt(0).toUpperCase()
   const drawn = imageId !== null && shown === imageId
+  const pale = look.color !== null && isLightColor(look.color)
+  const ink =
+    look.color === null ? colors.primaryForeground : pale ? colors.mediaBlack : colors.onPicture
   const circle = { width: size, height: size, borderRadius: size / 2 }
   return (
     <View
@@ -34,22 +38,23 @@ export function GroupAvatar({
         styles.root,
         circle,
         { backgroundColor: drawn ? colors.surface : (look.color ?? colors.primary) },
+        // A pale colour has no edge of its own on a pale page.
+        !drawn && pale
+          ? { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }
+          : null,
       ]}
     >
-      {drawn ? null : look.glyph === null ? (
+      {drawn ? null : look.glyph === null && letter !== '' ? (
         <Text
-          style={[
-            styles.initial,
-            { color: colors.primaryForeground, fontSize: size * (size < SMALL ? 0.6 : 0.42) },
-          ]}
+          style={[styles.initial, { color: ink, fontSize: size * (size < SMALL ? 0.6 : 0.42) }]}
         >
-          {name.trim().charAt(0).toUpperCase()}
+          {letter}
         </Text>
       ) : (
         <Icon
-          name={GLYPH_ICONS[look.glyph]}
+          name={look.glyph === null ? 'users' : GLYPH_ICONS[look.glyph]}
           size={size * (size < SMALL ? 0.65 : 0.5)}
-          color={colors.primaryForeground}
+          color={ink}
         />
       )}
       {imageId === null ? null : (

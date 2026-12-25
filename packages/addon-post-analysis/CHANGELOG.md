@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The History of the Notifications app has two named views, compact (one block per day) and expanded (every photo, GIF, clip and sound of a notification on its card, full width), chosen in the header; the filters open from a button in the search field
 - Notifications app: pull the History down to refresh it; it also refreshes when you come back after a while. The app's own Refresh entry is gone, the viewer's menu already has Reload.
 - The History of the Notifications app has a third view, a timeline: the time and a dot on the day's line beside each notification, with its picture when it has one
+- Notifications app: a new group can start from a template, a group can have its own picture (from a file or a web address, framed by dragging and zooming), and its page has Send from outside: the group's code, examples to copy and a test
 
 ## [0.1.95] - 2026-12-25
 
