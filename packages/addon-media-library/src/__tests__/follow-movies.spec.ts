@@ -40,6 +40,8 @@ describe('followed movies', () => {
   /** The release date TMDB answers per TMDB id; an Error throws; absent is `null`. */
   let releases: Map<number, string | null | Error>
   let releaseCalls: number
+  /** The TMDB ids a title search finds. */
+  let found: readonly number[]
 
   beforeEach(async () => {
     vi.useFakeTimers()
@@ -49,6 +51,7 @@ describe('followed movies', () => {
     clock = NOW
     releases = new Map()
     releaseCalls = 0
+    found = []
     const provider: MetadataProvider = {
       id: 'tmdb',
       kinds: ['series', 'movie'],
@@ -83,7 +86,13 @@ describe('followed movies', () => {
       tmdb: async () => provider,
       seriesRoots: async () => ['/library/tv'],
       movieRoots: async () => ['/library/movies'],
-      tmdbClient: async () => null,
+      tmdbClient: async () => ({
+        language: 'en-US',
+        call: async () => ({ results: found.map((id) => ({ id, title: `movie ${id}` })) }),
+        withLanguage: () => {
+          throw new Error('not used here')
+        },
+      }),
       libraryRoots: async () => ['/library/tv'],
       rescan: () => true,
     })
@@ -229,6 +238,49 @@ describe('followed movies', () => {
     await service.settled()
     expect(releaseCalls).toBeGreaterThan(calls)
     expect((await service.wanted({})).map((entry) => entry.followId)).toEqual(['tmdb-movie:8'])
+  })
+
+  it('a movie with any hidden copy is in no list and no search of that person, and in those of the others', async () => {
+    for (const [id, date] of [
+      [1, day(-1)],
+      [2, day(-1)],
+      [3, day(5)],
+      [4, day(5)],
+    ] as const) {
+      releases.set(id, date)
+      await service.followMovie({ tmdbId: id })
+    }
+    found = [1, 2, 3, 4]
+    const copy = (id: string, tmdbId: number) =>
+      libraryRow({ id, kind: 'movie', title: id, tmdbId })
+    // Movies 1 and 3 have two copies: the hidden one is the second, not the one a follow is linked to.
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      [copy('a:1', 1), copy('b:1', 1), copy('a:2', 2), copy('a:3', 3), copy('b:3', 3)],
+    )
+    const linked = (await service.listFollowed()).map((entry) => entry.libraryItemId)
+    expect(linked).toEqual(['a:1', 'a:2', 'a:3', null])
+    const reads = async (sees?: (id: string) => boolean) => ({
+      followed: (await service.listFollowed(sees)).map((entry) => entry.tmdbId),
+      wanted: (await service.wanted({}, sees)).map((entry) => entry.tmdbId),
+      calendar: (await service.calendar({ days: 10 }, sees)).map((entry) => entry.followId),
+      found: (await service.lookupMovies({ term: 'movie' }, sees)).map((hit) => hit.tmdbId),
+    })
+    expect(await reads((id) => !id.startsWith('b:'))).toEqual({
+      followed: [2, 4],
+      wanted: [2],
+      calendar: ['tmdb-movie:4'],
+      found: [2, 4],
+    })
+    const all = {
+      followed: [1, 2, 3, 4],
+      wanted: [1, 2],
+      calendar: ['tmdb-movie:3', 'tmdb-movie:4'],
+      found: [1, 2, 3, 4],
+    }
+    expect(await reads(() => true)).toEqual(all)
+    expect(await reads()).toEqual(all)
   })
 
   it('unfollow removes a movie follow, and a movie id is not a series for followEpisodes', async () => {

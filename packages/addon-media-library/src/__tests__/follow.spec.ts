@@ -747,6 +747,49 @@ describe('followed series', () => {
     })
   })
 
+  it('a series with no episode yet is read again once a day, like any other, not at every sweep', async () => {
+    await service.follow({ tmdbId: 1399 })
+    world.episodeCalls = 0
+    const sweepAt = async (clock: number): Promise<number> => {
+      world.clock = clock
+      await service.sweep()
+      await service.settled()
+      return world.episodeCalls
+    }
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS - 1)).toBe(0)
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS)).toBe(1)
+    expect(await sweepAt(NOW + FOLLOW_REFRESH_MS + 3_600_000)).toBe(1)
+  })
+
+  it('a series with one hidden copy is hidden from every read, whichever copy the follow is linked to', async () => {
+    const copy = 'arr:s:bbb'
+    world.tmdbEpisodes.set(1399, [ep(1, 1, day(-2)), ep(1, 2, day(2))])
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011), seriesRow(copy, 'Alpha', 1399, 2011)])
+    await service.follow({ seriesId: SERIES })
+    const reads = async (sees?: (id: string) => boolean) => [
+      (await service.listFollowed(sees)).length,
+      (await service.wanted({}, sees)).length,
+      (await service.calendar({ days: 5 }, sees)).length,
+    ]
+    for (const hidden of [SERIES, copy]) {
+      const sees = (id: string): boolean => id !== hidden
+      expect(await reads(sees)).toEqual([0, 0, 0])
+      const refused = await service.followEpisodes(SERIES, sees).catch(String)
+      const unknown = await service.followEpisodes('nobody', sees).catch(String)
+      expect(refused).toBe(String(unknown).replace('nobody', SERIES))
+    }
+    expect(await reads(() => true)).toEqual([1, 1, 1])
+    expect(await reads()).toEqual([1, 1, 1])
+    expect(await service.followEpisodes(SERIES)).toHaveLength(2)
+  })
+
+  it('a series whose library item got another number stays hidden by that item', async () => {
+    await library([seriesRow(SERIES, 'Alpha', 1399, 2011)])
+    await service.follow({ seriesId: SERIES })
+    await library([seriesRow(SERIES, 'Alpha', 1400, 2011)])
+    expect(await service.listFollowed((id) => id !== SERIES)).toEqual([])
+  })
+
   describe('destination', () => {
     it('is the season folder the library already sees, named as it is on disk', async () => {
       await library([

@@ -3,8 +3,9 @@
  * library, and what comes out next. On a phone three tabs, on a computer all three at once.
  *
  * Following keeps track of a title and nothing else: no word here promises a file. The follow list is
- * an administrator's (the hub refuses its calls to anybody else), so another person is told whom to ask
- * and nothing is asked for them.
+ * an administrator's. The kit says "administrator" only once the hub confirmed it, and "no" also while it
+ * does not know, so the refusal is the hub's own: until then the first list is read, and only a person
+ * the hub refuses is told whom to ask.
  */
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -21,9 +22,9 @@ import { MediaCatalogueCalendar } from './components/MediaCatalogueCalendar.js'
 import { MediaCatalogueFollowed, MediaCatalogueHits } from './components/MediaCatalogueFollowed.js'
 import { MediaCatalogueWanted } from './components/MediaCatalogueWanted.js'
 import { MediaFollowSheet } from './components/MediaFollowSheet.js'
-import { usePhrases } from './components/MediaCatalogueParts.js'
+import { CatalogueList, usePhrases } from './components/MediaCatalogueParts.js'
 import { useBottomInset } from './media-bottom-inset.js'
-import { followedLine } from './media-catalogue.js'
+import { followedLine, isForbidden } from './media-catalogue.js'
 import { useMediaFrame } from './media-frame.js'
 import { moviePath, seriesPath } from './media-routes.js'
 import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
@@ -48,14 +49,25 @@ type CatalogueTab = 'followed' | 'wanted' | 'calendar'
 export function MediaCatalogueScreen(): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  if (useKitIsAdmin()) return <Catalogue />
+  const confirmed = useKitIsAdmin()
+  const first = useFollowed(true)
+  const refused = isForbidden(first.error)
+  if (!refused && (confirmed || first.data !== undefined)) return <Catalogue />
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <EmptyState
-        icon="library"
-        title={t('media.catalogue.adminOnly')}
-        body={t('media.catalogue.adminOnlyBody')}
-      />
+      {refused ? (
+        <EmptyState
+          icon="library"
+          title={t('media.catalogue.adminOnly')}
+          body={t('media.catalogue.adminOnlyBody')}
+        />
+      ) : (
+        <View style={styles.content}>
+          <CatalogueList query={first} failedTitle={t('media.catalogue.followedFailed')}>
+            {() => null}
+          </CatalogueList>
+        </View>
+      )}
     </View>
   )
 }

@@ -206,7 +206,8 @@ export function createMediaLibraryProvider(
       ),
     listFollowed: async ({ caller }) => follows.listFollowed(await seenBy(caller)),
     wanted: async ({ caller, ...input }) => follows.wanted(input, await seenBy(caller)),
-    followEpisodes: ({ followId }) => follows.followEpisodes(followId),
+    followEpisodes: async ({ followId, caller }) =>
+      follows.followEpisodes(followId, await seenBy(caller)),
     calendar: async ({ caller, ...input }) => follows.calendar(input, await seenBy(caller)),
     destination: ({ followId, season }) => follows.destination(followId, season),
     movieDestination: ({ tmdbId }) => follows.movieDestination(tmdbId),

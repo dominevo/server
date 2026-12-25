@@ -68,6 +68,10 @@ function held(): { readonly answer: HubAnswer; readonly give: (value: unknown) =
   })
   return { answer: () => later, give: (value) => give(value) }
 }
+/** The hub's refusal as the client hands it over: the code is beside the message, not in it. */
+const forbid = (): never => {
+  throw Object.assign(new Error('Admin required'), { data: { code: 'FORBIDDEN' } })
+}
 const admin = (host: FakeHost): void => {
   host.isAdmin = true
 }
@@ -116,20 +120,58 @@ describe('where the Catalogue is offered', () => {
 })
 
 describe('who may use it', () => {
-  it('another person is told whom to ask, and the hub is asked nothing', async () => {
+  const REFUSED = 'The catalogue is for administrators'
+  const unconfirmed = (): void => undefined
+
+  it('a person the hub refuses is told whom to ask, and only the first list was asked for', async () => {
     const asked: string[] = []
     const note =
       (method: string): HubAnswer =>
-      () =>
-        void asked.push(method)
+      () => {
+        asked.push(method)
+        return forbid()
+      }
     open(
       { listFollowed: note('listFollowed'), wanted: note('wanted'), calendar: note('calendar') },
-      () => undefined,
+      unconfirmed,
     )
-    expect(screen.getByText('The catalogue is for administrators')).toBeTruthy()
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    await screen.findByText(REFUSED)
     expect(screen.queryByTestId('media-catalogue-search')).toBeNull()
-    await new Promise((done) => setTimeout(done, 20))
-    expect(asked).toEqual([])
+    expect(asked).toEqual(['listFollowed'])
+  })
+
+  it('an administrator not confirmed yet sees it load, then the catalogue, never the refusal', async () => {
+    const list = held()
+    open({ listFollowed: list.answer }, unconfirmed)
+    expect(screen.getByTestId('media-catalogue-loading')).toBeTruthy()
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    list.give([FOLLOWED])
+    await screen.findByTestId('media-followed-series:7')
+    expect(screen.getByTestId('media-catalogue-search')).toBeTruthy()
+    expect(screen.queryByText(REFUSED)).toBeNull()
+  })
+
+  it('confirmed while the list is still read, the catalogue is there at once', () => {
+    const view = open({ listFollowed: held().answer }, unconfirmed)
+    expect(screen.queryByTestId('media-catalogue-search')).toBeNull()
+    fakeHost.isAdmin = true
+    view.again()
+    expect(screen.getByTestId('media-catalogue-search')).toBeTruthy()
+  })
+
+  it('a hub that does not answer is not a refusal: it says so and can be asked again', async () => {
+    let up = false
+    const flaky: HubAnswer = () => {
+      if (!up) throw new Error('no answer')
+      return []
+    }
+    open({ listFollowed: flaky }, unconfirmed)
+    await screen.findByText('Could not load the titles you follow')
+    expect(screen.queryByText(REFUSED)).toBeNull()
+    up = true
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText('You do not follow anything yet')
   })
 })
 

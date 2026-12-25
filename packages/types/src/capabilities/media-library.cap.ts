@@ -1171,11 +1171,11 @@ export const mediaLibraryCapability = {
       z.array(WantedSchema).readonly(),
       { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
-    /** The whole catalog of one follow (aired or not, specials excluded). Refused with `unknown-follow`. */
+    /** The whole catalog of one follow (aired or not, specials excluded). Refused with `unknown-follow`, also for a title hidden from the caller. */
     followEpisodes: method(
       z.object({ followId: z.string().min(1) }),
       z.array(FollowEpisodeSchema).readonly(),
-      { auth: 'admin', role: 'admin' },
+      { auth: 'admin', role: 'admin', caller: 'required', systemCaller: true },
     ),
     /** Episodes of followed series airing, and followed movies releasing, after today and within `days` days, soonest first; `includeToday` adds today's, on disk or not. */
     calendar: method(

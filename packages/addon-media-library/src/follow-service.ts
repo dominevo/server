@@ -256,8 +256,11 @@ export class FollowService {
       latest.set(row.followId, Math.max(latest.get(row.followId) ?? 0, row.refreshedAt))
     let queued = 0
     for (const follow of follows) {
-      const last = isMovie(follow) ? follow.releaseCheckedAt : latest.get(follow.id)
-      if (last === undefined || last === null || now - last >= FOLLOW_REFRESH_MS) {
+      // A series with no episode yet has no row to read a date from: the follow keeps when it was checked.
+      const last = isMovie(follow)
+        ? (follow.releaseCheckedAt ?? null)
+        : Math.max(follow.catalogCheckedAt ?? 0, latest.get(follow.id) ?? 0)
+      if (last === null || now - last >= FOLLOW_REFRESH_MS) {
         this.lanes.add(follow.id, 'backlog')
         queued += 1
       }
@@ -607,7 +610,7 @@ export class FollowService {
   // ── reads ────────────────────────────────────────────────────────────
 
   async listFollowed(sees?: SeesItem): Promise<Followed[]> {
-    const rows = (await this.followRows()).toSorted((a, b) =>
+    const rows = (await this.shownRows(await this.followRows(), sees)).toSorted((a, b) =>
       foldTitle(a.title).localeCompare(foldTitle(b.title)),
     )
     const series = new Map(
@@ -616,7 +619,7 @@ export class FollowService {
     const movies = new Map((await this.movieEntries(rows.filter(isMovie))).map((e) => [e.id, e]))
     return rows.flatMap((row) => {
       const entry = series.get(row.id) ?? movies.get(row.id)
-      return entry === undefined || !shows(entry, sees) ? [] : [entry]
+      return entry === undefined ? [] : [entry]
     })
   }
 
@@ -628,8 +631,8 @@ export class FollowService {
   async wanted(input: { readonly limit?: number }, sees?: SeesItem): Promise<Wanted[]> {
     const today = dayOf(this.deps.now())
     const out: Wanted[] = []
-    for (const movie of await this.movieEntries(await this.movieRows())) {
-      if (!shows(movie, sees)) continue
+    const movies = await this.shownRows(await this.movieRows(), sees)
+    for (const movie of await this.movieEntries(movies)) {
       if (movie.releaseDate === null || movie.releaseDate > today || movie.hasFile) continue
       out.push({
         kind: 'movie',
@@ -640,9 +643,8 @@ export class FollowService {
         releaseDate: movie.releaseDate,
       })
     }
-    for (const follow of await this.seriesRows()) {
+    for (const follow of await this.shownRows(await this.seriesRows(), sees)) {
       const library = await this.libraryOf(follow)
-      if (!shows({ libraryItemId: library?.id ?? null }, sees)) continue
       const catalog = await this.catalogRows(follow.id)
       const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
       const absolutes = absoluteNumbers(catalog)
@@ -666,9 +668,12 @@ export class FollowService {
     return input.limit === undefined ? ordered : ordered.slice(0, input.limit)
   }
 
-  /** The whole catalog of one follow (aired or not), with absolute numbers and whether a file is on disk. */
-  async followEpisodes(followId: string): Promise<FollowEpisode[]> {
-    const follow = await this.seriesFollow(followId)
+  /**
+   * The whole catalog of one follow (aired or not), with absolute numbers and whether a file is on disk.
+   * One hidden from the person who asks is refused like an id nobody follows.
+   */
+  async followEpisodes(followId: string, sees?: SeesItem): Promise<FollowEpisode[]> {
+    const follow = await this.seriesFollow(followId, sees)
     const catalog = await this.catalogRows(follow.id)
     const onDisk = this.filedEpisodes(
       await this.libraryEpisodes(await this.libraryOf(follow)),
@@ -772,8 +777,9 @@ export class FollowService {
     const within = (date: string | null): date is string =>
       date !== null && date <= last && (input.includeToday === true ? date >= today : date > today)
     const out: FollowCalendarItem[] = []
-    for (const movie of await this.movieEntries(await this.movieRows()))
-      if (within(movie.releaseDate) && shows(movie, sees))
+    const movies = await this.shownRows(await this.movieRows(), sees)
+    for (const movie of await this.movieEntries(movies))
+      if (within(movie.releaseDate))
         out.push({
           kind: 'movie',
           followId: movie.id,
@@ -782,13 +788,14 @@ export class FollowService {
           releaseDate: movie.releaseDate,
           hasFile: movie.hasFile,
         })
-    for (const follow of await this.seriesRows()) {
+    for (const follow of await this.shownRows(await this.seriesRows(), sees)) {
       const catalog = await this.catalogRows(follow.id)
       const due = catalog.filter((row) => isWantedSeason(row, follow) && within(row.airDate))
       if (due.length === 0) continue
-      const library = await this.libraryOf(follow)
-      if (!shows({ libraryItemId: library?.id ?? null }, sees)) continue
-      const onDisk = this.filedEpisodes(await this.libraryEpisodes(library), catalog)
+      const onDisk = this.filedEpisodes(
+        await this.libraryEpisodes(await this.libraryOf(follow)),
+        catalog,
+      )
       for (const row of due) {
         if (row.airDate === null) continue
         out.push({
@@ -945,13 +952,36 @@ export class FollowService {
   ): Promise<T[]> {
     if (sees === undefined) return [...hits]
     const out: T[] = []
-    for (const hit of hits) {
-      const held = (await this.itemRows({ tmdbId: hit.id })).filter(
-        (row) => row.kind === kind && row.topLevel,
-      )
-      if (held.every((row) => sees(row.id))) out.push(hit)
+    for (const hit of hits) if (await this.everyCopySeen(kind, hit.id, sees)) out.push(hit)
+    return out
+  }
+
+  /** The follows without the titles hidden from the person who asks; one the library does not hold is hidden from nobody. */
+  private async shownRows(
+    rows: readonly FollowedRow[],
+    sees: SeesItem | undefined,
+  ): Promise<FollowedRow[]> {
+    if (sees === undefined) return [...rows]
+    const out: FollowedRow[] = []
+    for (const row of rows) {
+      // The item a series is followed by may carry another TMDB id by now: it counts all the same.
+      const own = isMovie(row) ? undefined : await this.seriesItem(row.id)
+      if (own !== undefined && !sees(own.id)) continue
+      if (await this.everyCopySeen(isMovie(row) ? 'movie' : 'series', row.tmdbId, sees))
+        out.push(row)
     }
     return out
+  }
+
+  /** The one rule of a hidden title: with any of its library copies hidden, the title is hidden. */
+  private async everyCopySeen(
+    kind: 'movie' | 'series',
+    tmdbId: number,
+    sees: SeesItem,
+  ): Promise<boolean> {
+    return (await this.itemRows({ tmdbId }))
+      .filter((row) => row.kind === kind && row.topLevel)
+      .every((row) => sees(row.id))
   }
 
   /**
@@ -1037,9 +1067,9 @@ export class FollowService {
     return out
   }
 
-  private async seriesFollow(followId: string): Promise<FollowedRow> {
-    const all = await this.followRows()
-    const follow = all.find((row) => row.id === followId)
+  private async seriesFollow(followId: string, sees?: SeesItem): Promise<FollowedRow> {
+    const held = (await this.followRows()).filter((row) => row.id === followId)
+    const [follow] = await this.shownRows(held, sees)
     if (follow === undefined) throw new FollowError('unknown-follow', `${followId} is not followed`)
     if (isMovie(follow)) throw new FollowError('not-a-series', `${followId} is a followed movie`)
     return follow
@@ -1188,14 +1218,6 @@ export class FollowService {
     )
     return run
   }
-}
-
-/** Whether a follow is shown to who asks: one the library does not hold is hidden from nobody. */
-function shows(
-  entry: { readonly libraryItemId: string | null },
-  sees: SeesItem | undefined,
-): boolean {
-  return sees === undefined || entry.libraryItemId === null || sees(entry.libraryItemId)
 }
 
 /**

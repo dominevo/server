@@ -398,6 +398,17 @@ export function dayHeading(date: string, clock: Clock): string {
 /** Why the hub refused a call, when it said so with a code of its own. */
 export type CatalogueRefusal = 'not-configured' | 'not-found' | 'other'
 
+function codeOf(value: unknown): unknown {
+  return typeof value === 'object' && value !== null && 'code' in value ? value.code : undefined
+}
+
+/** Whether the hub refused the call because the person may not make it: its own word on who is an administrator. */
+export function isForbidden(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'data' in error
+    ? codeOf(error.data) === 'FORBIDDEN'
+    : false
+}
+
 export function refusalOf(error: unknown): CatalogueRefusal {
   const message = error instanceof Error ? error.message : ''
   if (message.includes('tmdb-not-configured')) return 'not-configured'

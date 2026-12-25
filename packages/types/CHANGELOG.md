@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - mediaLibrary.browse: the full list of a home shelf (shelf) and only titles with a file to play (playable)
-- mediaLibrary: followed titles carry their online poster, seasons and whether they ended; the calendar can include today and says what is already in the library; the follow lists apply hidden titles
+- mediaLibrary: followed titles carry their online poster, seasons and whether they ended; the calendar can include today and says what is already in the library; the follow lists and the episodes of a followed series apply hidden titles
 
 ## [0.1.143] - 2026-12-25
 

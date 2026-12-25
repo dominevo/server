@@ -1,8 +1,8 @@
 /**
  * use-catalogue — the reads and the writes of the Catalogue section over the hub's follow list. Every
  * read is its own query and throws when the hub does not answer, so a list that could not be read is
- * said to be so and never drawn as an empty one. They are an administrator's calls: they are asked
- * only for one.
+ * said to be so and never drawn as an empty one. They are an administrator's calls: a person the
+ * kit has not confirmed as one is asked for the first list only, and the hub answers or refuses.
  *
  * A follow is shown as done only from the hub's answer. One write per title at a time: what is on its
  * way is read from the mutation cache at the tap, so a second tap, here or on a page mounted

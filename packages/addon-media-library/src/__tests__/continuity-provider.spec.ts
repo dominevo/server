@@ -234,5 +234,10 @@ describe('mediaLibrary continuity through the provider: a person, admins include
       calendar: ['Beta'],
       found: ['Beta'],
     })
+    const episodes = (caller: CapCaller | undefined) =>
+      provider.followEpisodes(Object.assign({ caller: ADMIN }, { followId: SERIES }, { caller }))
+    expect(await episodes(ADMIN)).toHaveLength(1)
+    expect(await episodes(undefined)).toHaveLength(1)
+    await expect(episodes(VIEWER)).rejects.toThrow(`unknown-follow: ${SERIES} is not followed`)
   })
 })
