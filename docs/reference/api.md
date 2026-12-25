@@ -3145,7 +3145,7 @@
 | setLocation | `deviceManager.setLocation` | mutation | admin | `{ deviceId: number; location?: string \| null; locationId?: string \| null }` | `void` |
 | setTags | `deviceManager.setTags` | mutation | admin | `{ deviceId: number; tags?: string[]; tagIds?: string[] }` | `void` |
 | setType | `deviceManager.setType` | mutation | admin | `{ deviceId: number; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload" }` | `void` |
-| setIntegrationId | `deviceManager.setIntegrationId` | mutation | admin | `{ deviceId: number; integrationId: string }` | `void` |
+| setIntegrationId | `deviceManager.setIntegrationId` | mutation | admin | `{ deviceId: number; integrationId: string; parentDeviceId?: number \| null }` | `void` |
 | moveToIntegration | `deviceManager.moveToIntegration` | mutation | admin | `{ deviceId: number; integrationId: string }` | `{ success: true }` |
 | previewDeviceOwner | `deviceManager.previewDeviceOwner` | query | admin | `{ addonId: string; integrationId?: string }` | `DeviceOwnerPreviewSchema` |
 | setLinkDeviceId | `deviceManager.setLinkDeviceId` | mutation | admin | `{ deviceId: number; linkDeviceId: number \| null }` | `void` |
@@ -3886,7 +3886,7 @@
 
 ### `integration-instances` → `integrationInstances.*`
 
-- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:264`
+- **Source:** `packages/types/src/capabilities/integration-instances.cap.ts:270`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationInstancesProvider`
